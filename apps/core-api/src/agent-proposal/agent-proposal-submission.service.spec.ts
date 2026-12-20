@@ -40,6 +40,31 @@ describe('AgentProposalSubmissionService', () => {
     });
   });
 
+  it('stores a flat customer.update payload in the checked form (AUT-2788)', async () => {
+    h.mockPrisma.agentProposal.create.mockResolvedValue(createMockProposal());
+    h.mockSubmitPayloadNormalizer.normalize.mockResolvedValueOnce({
+      action: 'customer.update',
+      customer_id: 'c-1',
+      changes: { phone: '+43 664 1' },
+      before_digest: 'abc',
+    });
+
+    await h.submissions.createProposal({
+      action_type: 'customer.update',
+      payload_json: { customer_id: 'c-1', phone: '+43 664 1' },
+    });
+
+    expect(h.mockSubmitPayloadNormalizer.normalize).toHaveBeenCalledWith(
+      'customer.update',
+      { customer_id: 'c-1', phone: '+43 664 1' },
+    );
+    expect(h.mockPrisma.agentProposal.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        payload_json: expect.objectContaining({ before_digest: 'abc' }),
+      }),
+    });
+  });
+
   it('rejects an unknown action type with its own code and stores nothing', async () => {
     h.mockAgentPolicyService.getEffectiveRule.mockResolvedValue(null);
 

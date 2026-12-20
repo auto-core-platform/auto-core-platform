@@ -55,7 +55,7 @@ export function OrderAdvisorSidePanels({ order }: { order: WorkshopOrder }) {
 
   return (
     <>
-      <MechanicFindingAdvisorPanel orderId={order.id} />
+      <MechanicFindingAdvisorPanel orderId={order.id} tasks={order.tasks} />
       <OrderPartiesSummary
         order={order}
         customerName={order.customer ? (getCustomerDisplayName(order.customer) ?? '') : ''}

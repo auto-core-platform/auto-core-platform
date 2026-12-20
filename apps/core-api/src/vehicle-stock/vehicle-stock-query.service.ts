@@ -27,7 +27,10 @@ import { QueryBuilder } from '../common/utils/query-builder.js';
 import {
   cappedVehicleListCount,
   fetchKeysetListPage,
+  GLOBAL_LIST_LIMIT_MAX,
   listCursorStockFilterRequiredException,
+  LIST_DEFAULT_LIMIT,
+  resolveListLimit,
   VEHICLE_STOCK_LIST_LIMIT_MAX,
 } from '../common/list-cursor/index.js';
 import {
@@ -231,15 +234,18 @@ function concatPageWindow(
 function parsePagination(params: { page?: number; limit?: number }) {
   const page = params.page && params.page > 0 ? params.page : 1;
   const limit = Math.min(
-    params.limit && params.limit > 0 ? params.limit : 25,
-    100,
+    params.limit && params.limit > 0 ? params.limit : LIST_DEFAULT_LIMIT,
+    GLOBAL_LIST_LIMIT_MAX,
   );
   return { page, limit };
 }
 
 function parseVehicleStockCursorLimit(limit?: number): number {
-  const raw = limit && limit > 0 ? limit : 25;
-  return Math.min(Math.max(1, raw), VEHICLE_STOCK_LIST_LIMIT_MAX);
+  return resolveListLimit(
+    limit,
+    LIST_DEFAULT_LIMIT,
+    VEHICLE_STOCK_LIST_LIMIT_MAX,
+  );
 }
 
 function vehicleStockListFilterContext(params: {

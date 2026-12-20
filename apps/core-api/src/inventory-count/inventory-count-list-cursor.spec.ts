@@ -38,9 +38,9 @@ describe('inventory count list cursor helpers (AUT-2135)', () => {
     expect(() => assertNoInventoryCountOffsetParams({})).not.toThrow();
   });
 
-  it('WHEN the limit is missing or out of range THEN it defaults to 50 and clamps to 1..100', () => {
+  it('WHEN the limit is missing or out of range THEN it defaults to 50 and rejects invalid values and caps at 100', () => {
     expect(resolveInventoryCountCursorLimit()).toBe(50);
-    expect(resolveInventoryCountCursorLimit('0')).toBe(1);
+    expect(() => resolveInventoryCountCursorLimit('0')).toThrow();
     expect(resolveInventoryCountCursorLimit('1000')).toBe(100);
   });
 

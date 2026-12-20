@@ -7,7 +7,9 @@ import {
   type PurchaseInvoiceDueFilter,
 } from './purchase-invoice-due.js';
 import {
-  GLOBAL_LIST_LIMIT_MAX,
+  LIST_DEFAULT_LIMIT,
+  parsePageModeParams,
+  resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   LIST_STATUS_INVALID_CODE,
   listCursorSortUnsupportedException,
@@ -17,9 +19,6 @@ import {
 
 export const PURCHASE_INVOICE_CURSOR_ENDPOINT =
   LIST_CURSOR_ENDPOINT.purchaseInvoices;
-
-/** Block size of the infinite list; the ceiling is the global list ceiling. */
-const PURCHASE_INVOICE_CURSOR_DEFAULT_LIMIT = 50;
 
 /**
  * Cursor-capable incoming bill sorts (ADR-0035 §3): scalar, never-null columns of the row. `status` and
@@ -76,12 +75,10 @@ export function resolvePurchaseInvoiceOffsetPaging(
   page?: string,
   pageSize?: string,
 ): { page: number; pageSize: number } {
-  const pageNum = page ? parseInt(page, 10) : 1;
-  const sizeNum = pageSize ? parseInt(pageSize, 10) : 25;
+  const parsed = parsePageModeParams(page, pageSize);
   return {
-    page: Number.isFinite(pageNum) && pageNum >= 1 ? pageNum : 1,
-    pageSize:
-      Number.isFinite(sizeNum) && sizeNum >= 1 ? Math.min(sizeNum, 100) : 25,
+    page: parsed.page ?? 1,
+    pageSize: Math.min(parsed.pageSize ?? LIST_DEFAULT_LIMIT, 100),
   };
 }
 
@@ -110,11 +107,7 @@ export function resolvePurchaseInvoiceCursorSort(
 }
 
 export function resolvePurchaseInvoiceCursorLimit(limit?: string): number {
-  const parsed = Number.parseInt(limit ?? '', 10);
-  const requested = Number.isFinite(parsed)
-    ? parsed
-    : PURCHASE_INVOICE_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return resolveListLimit(limit);
 }
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */

@@ -217,6 +217,13 @@ describe('autoscan receipt reversal for scanner mis-scans (e2e, AUT-1193)', () =
     });
     expect(staged.status).toBe('STAGED');
     expect(await stockOf(part.id, tote.id)).toBe(2);
+    const taskLineOf = () =>
+      tp.workshopTaskLineItem.findFirstOrThrow({
+        where: { id: staged.workshop_task_line_item_id },
+        select: { part_execution_status: true },
+      });
+    // AUT-2760: the whole quantity is in the tote, so the line is "bereitgelegt".
+    expect((await taskLineOf()).part_execution_status).toBe('STAGED');
 
     const result = await accept(order, order.itemIds[0], '-1');
 
@@ -228,6 +235,8 @@ describe('autoscan receipt reversal for scanner mis-scans (e2e, AUT-1193)', () =
     expect(Number(undone.quantity_received)).toBe(1);
     expect(Number(undone.quantity_staged)).toBe(1);
     expect(undone.status).toBe('ORDERED');
+    // AUT-2760: a reversal that leaves the line short sets it back to open.
+    expect((await taskLineOf()).part_execution_status).toBe('PENDING_PICK');
 
     await accept(order, order.itemIds[0], '-1');
     const empty = await tp.partsReservation.findFirstOrThrow({

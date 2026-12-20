@@ -288,9 +288,9 @@ describe('VehicleQueryBuilder', () => {
       const result = VehicleQueryBuilder.resolvePagination();
       expect(result).toEqual({
         page: 1,
-        pageSize: 25,
+        pageSize: 50,
         skip: 0,
-        take: 25,
+        take: 50,
       });
     });
 
@@ -324,9 +324,9 @@ describe('VehicleQueryBuilder', () => {
       const result = VehicleQueryBuilder.resolvePagination(0, -5);
       expect(result).toEqual({
         page: 1,
-        pageSize: 25,
+        pageSize: 50,
         skip: 0,
-        take: 25,
+        take: 50,
       });
     });
   });

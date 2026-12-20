@@ -7,7 +7,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PendingActionExecutorService } from '../pending-action-executor/pending-action-executor.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { assertSupervisorAccess } from './agent-proposal.authorization.js';
+import { assertTenantWideSupervisor } from './agent-proposal.authorization.js';
 import { AgentProposalPolicyEvaluator } from './agent-proposal-policy-evaluator.service.js';
 import { toAgentProposalResponseDto } from './agent-proposal-response.mapper.js';
 import type {
@@ -64,10 +64,9 @@ export class AgentProposalSubmissionService {
   async createProposal(
     dto: CreateAgentProposalDto,
   ): Promise<AgentProposalResponseDto> {
-    assertSupervisorAccess(this.tenantContext);
+    assertTenantWideSupervisor(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const traceId = dto.trace_id ?? randomUUID();
-
     const { tier, payload } = await this.validateCreateInput(dto);
 
     const created = await this.prisma.agentProposal.create({

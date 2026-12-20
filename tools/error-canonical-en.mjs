@@ -4,6 +4,7 @@ export const CANONICAL_EN_MESSAGES = {
   AGENT_PROPOSAL_PAYLOAD_INVALID: "The action details are invalid or incomplete.",
   DEMO_ACTION_FORBIDDEN: "This action is not available in the demo account.",
   FORBIDDEN_PERMISSION: "You do not have permission for this.",
+  AGENT_PROPOSAL_ACTION_NOT_PERMITTED: "You cannot approve this action with your role.",
   WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED: "The vehicle can only be handed over on a completed order.",
   CUSTOMER_NOT_FOUND: "Customer not found.",
   BAY_NOT_FOUND: "Bay not found.",
@@ -700,12 +701,10 @@ export const CANONICAL_EN_MESSAGES = {
     'Choose another sort or use page-based listing for this view.',
   LIST_CURSOR_PARAM_FORBIDDEN:
     'Page parameters are not allowed while this list loads in blocks.',
+  INVALID_PAGINATION:
+    'Page size or page number is invalid. Use whole numbers from 1.',
   LIST_PARAMS_UNSUPPORTED:
     'These filter or sort parameters are not supported while this list loads in blocks.',
-  LIST_PAGE_INVALID:
-    'The page number must be a whole number from 1.',
-  LIST_LIMIT_INVALID:
-    'The page size must be a whole number from 1 to 100.',
   SENT_RANGE_INVALID:
     'Choose a valid sent period: both days as YYYY-MM-DD, start not after end.',
   ESTIMATE_PDF_NOT_GENERATED:
@@ -837,6 +836,10 @@ export const CANONICAL_EN_MESSAGES = {
   SETTLEMENT_NOTHING_OUTSTANDING: 'Nothing is outstanding on this invoice.',
   INVOICE_PAYMENT_TERMS_MISSING:
     'No payment term is set for the customer or the business. Please add a payment term.',
+  PURCHASE_RECEIPT_LOCATION_REQUIRED:
+    'Please choose a storage bin for this item. It is no longer reserved for an order.',
+  PURCHASE_RECEIPT_LOCATION_UNAVAILABLE:
+    'The chosen storage bin is not available at this site. Please choose another bin.',
   RECEIPT_GENERAL_BIN_CONFLICT:
     'The code of the general bin is already used by another location. Please change the code of the other location or choose another warehouse.',
   RECEIPT_WAREHOUSE_REQUIRED:

@@ -91,11 +91,14 @@ export function bankUndoInvoiceChanged(): ConflictException {
   });
 }
 
-export function bankPeriodLocked(): UnprocessableEntityException {
+export function bankPeriodLocked(
+  lockDay?: string,
+): UnprocessableEntityException {
   return new UnprocessableEntityException({
     code: 'BANK_PERIOD_LOCKED',
     message:
-      'The invoice is in a locked period. Book the correction in an open one.',
+      'The booking day is in a locked period. Book the correction in an open one.',
+    ...(lockDay ? { lockDay } : {}),
   });
 }
 

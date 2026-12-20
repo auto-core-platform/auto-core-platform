@@ -7,7 +7,7 @@ type ReceiveTargetKind = { kind: 'tote'; code: string } | { kind: 'stock' } | { 
 
 /**
  * Where received goods of an item go: the job tote of its reservation, else the warehouse.
- * A live reservation whose job has no tote cannot be received (the API answers 422).
+ * A live reservation whose job has no tote gets the next free tote at receipt, else the stock stays reserved (AUT-2759).
  */
 export function receiveTargetOf(item: PurchaseOrderItem): ReceiveTargetKind {
   const job = item.job_reservation
@@ -56,7 +56,7 @@ export function ReceiveTarget({
   if (!text) return null
   return (
     <div
-      className={target.kind === 'no-tote' ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
+      className='text-xs text-muted-foreground'
       data-testid="receive-target"
     >
       {text}

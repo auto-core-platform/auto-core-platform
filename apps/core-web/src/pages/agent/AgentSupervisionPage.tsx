@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSupervisionTab } from './use-supervision-tab'
+import { useVisibleSupervisionTab } from './use-supervision-tab'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -18,7 +18,7 @@ const TAB_TRIGGER_CLASS = 'max-sm:min-h-11 max-sm:shrink-0'
 export default function AgentSupervisionPage() {
   const { t } = useTranslation('agent')
   const [selectedTraceId, setSelectedTraceId] = useState<string | null>(null)
-  const { tab: currentTab, setTab: setCurrentTab } = useSupervisionTab()
+  const { tab: currentTab, setTab: setCurrentTab, showActivity, showDecisionShadow } = useVisibleSupervisionTab()
   const [agentLocaleReady, setAgentLocaleReady] = useState(() =>
     i18n.hasResourceBundle(i18n.language, 'agent'),
   )
@@ -58,25 +58,33 @@ export default function AgentSupervisionPage() {
           <TabsTrigger value="approvals" data-testid="tab-approvals" className={TAB_TRIGGER_CLASS}>
             {t('tabs.approvals')}
           </TabsTrigger>
-          <TabsTrigger value="activity" data-testid="tab-activity" className={TAB_TRIGGER_CLASS}>
-            {t('tabs.activity')}
-          </TabsTrigger>
-          <TabsTrigger value="decision-shadow" data-testid="tab-decision-shadow" className={TAB_TRIGGER_CLASS}>
-            {t('tabs.decisionShadow')}
-          </TabsTrigger>
+          {showActivity ? (
+            <TabsTrigger value="activity" data-testid="tab-activity" className={TAB_TRIGGER_CLASS}>
+              {t('tabs.activity')}
+            </TabsTrigger>
+          ) : null}
+          {showDecisionShadow ? (
+            <TabsTrigger value="decision-shadow" data-testid="tab-decision-shadow" className={TAB_TRIGGER_CLASS}>
+              {t('tabs.decisionShadow')}
+            </TabsTrigger>
+          ) : null}
         </TabsList>
 
         <TabsContent value="approvals" className="mt-0 space-y-6 focus-visible:outline-none">
           <ApprovalsTab onSelectTraceId={(traceId) => setSelectedTraceId(traceId)} />
         </TabsContent>
 
-        <TabsContent value="activity" className="mt-0 space-y-6 focus-visible:outline-none">
-          <ActivityTab onSelectTraceId={(traceId) => setSelectedTraceId(traceId)} />
-        </TabsContent>
+        {showActivity ? (
+          <TabsContent value="activity" className="mt-0 space-y-6 focus-visible:outline-none">
+            <ActivityTab onSelectTraceId={(traceId) => setSelectedTraceId(traceId)} />
+          </TabsContent>
+        ) : null}
 
-        <TabsContent value="decision-shadow" className="mt-0 space-y-6 focus-visible:outline-none">
-          <DecisionShadowTab />
-        </TabsContent>
+        {showDecisionShadow ? (
+          <TabsContent value="decision-shadow" className="mt-0 space-y-6 focus-visible:outline-none">
+            <DecisionShadowTab />
+          </TabsContent>
+        ) : null}
       </Tabs>
 
       <TraceAuditDetailDialog

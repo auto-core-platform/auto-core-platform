@@ -172,7 +172,7 @@ export function createAddCurrentListToDashboardAction(
   )
 }
 
-export type RemovableLine = { key: string; label: string }
+export type RemovableLine = { key: string; label: string; description?: string }
 export type LineRemoveRecord = { id: string; lines: RemovableLine[] }
 export type LineRemoveContext = { removeLine: (key: string) => void }
 
@@ -254,6 +254,7 @@ function createDecisionAction(
       record.proposals.map((proposal) => ({
         id: lineRemoveChildId(id, proposal.key),
         label: proposal.label,
+        description: proposal.description,
         icon,
         run: (_record: AgentProposalDecisionRecord, context: AgentProposalDecisionContext) =>
           context.decide(proposal.key),

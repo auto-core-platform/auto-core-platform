@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { can } from '@/access/access'
+import { useActionAccess } from '@/features/actions/use-action-access'
 
 const SUPERVISION_TABS = ['approvals', 'activity', 'decision-shadow'] as const
 export type SupervisionTab = (typeof SUPERVISION_TABS)[number]
@@ -34,4 +36,17 @@ export function useSupervisionTab() {
     [setParams],
   )
   return { tab, setTab }
+}
+
+/**
+ * The activity trail and the shadow log stay with OWNER and ADMIN; the service advisor (SALES) only
+ * decides proposals (AUT-2792). A tab the role may not open falls back to the approvals tab.
+ */
+export function useVisibleSupervisionTab() {
+  const access = useActionAccess()
+  const showActivity = can(access, 'agent.action.read')
+  const showDecisionShadow = can(access, 'decision_shadow_log.read')
+  const { tab, setTab } = useSupervisionTab()
+  const hidden = (tab === 'activity' && !showActivity) || (tab === 'decision-shadow' && !showDecisionShadow)
+  return { tab: hidden ? ('approvals' as const) : tab, setTab, showActivity, showDecisionShadow }
 }

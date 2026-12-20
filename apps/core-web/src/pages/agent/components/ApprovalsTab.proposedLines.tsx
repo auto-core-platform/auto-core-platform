@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { AgentProposal } from '@/api/agent-proposals'
 import { formatCurrency, formatNumber } from '@/lib/format'
@@ -61,28 +62,32 @@ export function useFormatMoneyWithTaxBasis() {
   }
 }
 
+function lineTypeLabel(t: TFunction<'agent'>, type: ProposedLine['type']) {
+  return type === 'LABOR'
+    ? t('approvals.lineTypeLabor')
+    : type === 'FEE'
+      ? t('approvals.lineTypeFee')
+      : t('approvals.lineTypePart')
+}
+
 export function useLineTypeLabel() {
   const { t } = useTranslation('agent')
-  return (type: ProposedLine['type']) =>
-    type === 'LABOR'
-      ? t('approvals.lineTypeLabor')
-      : type === 'FEE'
-        ? t('approvals.lineTypeFee')
-        : t('approvals.lineTypePart')
+  return (type: ProposedLine['type']) => lineTypeLabel(t, type)
 }
 
 /** "Teil: Bremsscheiben vorne · € 179,80": names the position, so cards of one order group differ. */
+export function proposedLineTitle(t: TFunction<'agent'>, payload: Record<string, unknown>) {
+  const line = getProposedLine(payload)
+  return t('approvals.lineTitle', {
+    type: lineTypeLabel(t, line.type),
+    name: line.name ?? t('approvals.unnamedLine'),
+    amount: line.amountEur === null ? '—' : formatCurrency(line.amountEur),
+  })
+}
+
 export function useProposedLineTitle() {
   const { t } = useTranslation('agent')
-  const typeLabel = useLineTypeLabel()
-  return (payload: Record<string, unknown>) => {
-    const line = getProposedLine(payload)
-    return t('approvals.lineTitle', {
-      type: typeLabel(line.type),
-      name: line.name ?? t('approvals.unnamedLine'),
-      amount: line.amountEur === null ? '—' : formatCurrency(line.amountEur),
-    })
-  }
+  return (payload: Record<string, unknown>) => proposedLineTitle(t, payload)
 }
 
 /** Quantity, unit price and amount as a list, for cards in an order group (no wide table on phones). */

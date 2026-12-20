@@ -40,12 +40,14 @@ describe('throwIfSettlementResponseNotOk', () => {
       JSON.stringify({
         code: 'FISCAL_PERIOD_LOCKED',
         message: 'Fiscal period is locked for the selected date.',
+        lockDay: '2026-11-30',
       }),
       { status: 422 },
     )
     const body = {
       code: 'FISCAL_PERIOD_LOCKED',
       message: 'Fiscal period is locked for the selected date.',
+      lockDay: '2026-11-30',
     }
 
     let thrown: unknown
@@ -56,7 +58,7 @@ describe('throwIfSettlementResponseNotOk', () => {
     }
 
     expect(getErrorCode(thrown)).toBe('FISCAL_PERIOD_LOCKED')
-    expect(getErrorMessage(thrown, 'Reconciliation failed')).toBe('Fiskalperiode ist gesperrt.')
+    expect(getErrorMessage(thrown, 'Reconciliation failed')).toBe('Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026).')
   })
 
   it('maps SETTLEMENT_NOTHING_OUTSTANDING to the localized German error line', () => {

@@ -76,7 +76,10 @@ export function customerCreateExecutor(
 /**
  * Applies the changed fields of an approved update proposal (AUT-613). The
  * legacy customer.update payload, which carries the fields at the top level,
- * keeps working for proposals that were submitted before AUT-613.
+ * keeps working for proposals that were submitted before AUT-613. It stays
+ * only for proposals stored before AUT-2788: both entry points (`POST
+ * /agent-proposals` and `/submit`) now store the checked form, so a flat
+ * payload no longer arises from new proposals.
  */
 export function customerUpdateExecutor(
   deps: CustomerExecutorDeps,

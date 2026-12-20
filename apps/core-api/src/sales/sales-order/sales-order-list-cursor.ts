@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { SalesOrderStatus, type Prisma } from '@prisma/client';
 import {
-  GLOBAL_LIST_LIMIT_MAX,
+  resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   LIST_PARAMS_UNSUPPORTED_CODE,
   LIST_STATUS_INVALID_CODE,
@@ -12,8 +12,6 @@ import {
 } from '../../common/list-cursor/index.js';
 
 export const SALES_ORDER_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.salesOrders;
-
-const SALES_ORDER_CURSOR_DEFAULT_LIMIT = 25;
 
 export type SalesOrderCursorSortField = 'createdAt' | 'order_number';
 
@@ -147,11 +145,7 @@ export function resolveSalesOrderCursorSort(
 }
 
 export function resolveSalesOrderCursorLimit(limit?: string): number {
-  const parsed = Number.parseInt(limit ?? '', 10);
-  const requested = Number.isFinite(parsed)
-    ? parsed
-    : SALES_ORDER_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return resolveListLimit(limit);
 }
 
 function parseRawParamsObject(rawParams: string): Record<string, unknown> {

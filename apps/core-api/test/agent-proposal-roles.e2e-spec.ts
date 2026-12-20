@@ -1,0 +1,209 @@
+import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { AuthService } from '../src/auth/auth.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  cleanupTestTenantGraph,
+  createMemberBearer,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+  resolveTestMainSiteId,
+  seedTestTenantMember,
+} from './tenant-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+/** AUT-2792: agent proposals per role against the real database (guard, site scope, own submissions, blocked actions). */
+describe('Agent proposals per role (e2e)', () => {
+  let app: INestApplication;
+  let basePrisma: PrismaService;
+  let authService: AuthService;
+  let tenant: Awaited<ReturnType<typeof createTestTenant>>;
+  let prisma: ReturnType<typeof createTenantAwarePrisma<PrismaService>>;
+  let bearer: Record<'OWNER' | 'ADMIN' | 'SALES' | 'TECH' | 'ACCOUNTING', string>;
+  let ids: Record<'own' | 'foreign' | 'submitted' | 'closed', string>;
+
+  const previewFor = (siteId: string) => ({ execution_context: { site_id: siteId } });
+
+  async function seedProposal(data: {
+    actionType: string;
+    siteId?: string;
+    traceId?: string;
+  }) {
+    const created = await prisma.agentProposal.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        trace_id: data.traceId ?? randomUUID(),
+        action_type: data.actionType,
+        payload_json: {},
+        preview_json: data.siteId ? previewFor(data.siteId) : undefined,
+        tier: 'PROPOSE',
+        status: 'PENDING',
+      },
+    });
+    return created.id;
+  }
+
+  beforeAll(async () => {
+    app = await createE2eApp();
+    basePrisma = app.get(PrismaService);
+    authService = app.get(AuthService);
+  });
+
+  afterAll(async () => {
+    await teardownTestApp(app);
+  });
+
+  beforeEach(async () => {
+    tenant = await createTestTenant(basePrisma, 'agent-proposal-roles');
+    prisma = createTenantAwarePrisma(basePrisma, tenant.tenantId);
+    const mainSiteId = await resolveTestMainSiteId(basePrisma, tenant.tenantId);
+    const legalEntity = await prisma.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId },
+    });
+    const westSite = await prisma.site.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        legal_entity_id: legalEntity.id,
+        code: 'WEST',
+        name: 'West site',
+        timezone: 'Europe/Vienna',
+        slot_minutes: 30,
+        holiday_country_iso: 'AT',
+        is_active: true,
+      },
+    });
+
+    // SALES works in MAIN only.
+    const salesUid = `e2e-sales-${randomUUID()}`;
+    const salesUser = await basePrisma.user.create({
+      data: { firebaseUid: salesUid, email: `${salesUid}@example.com` },
+    });
+    await seedTestTenantMember(basePrisma, {
+      tenantId: tenant.tenantId,
+      userId: salesUser.id,
+      role: 'SALES',
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        user_id: salesUser.id,
+        site_id: mainSiteId,
+        is_active: true,
+      },
+    });
+    await basePrisma.user.update({
+      where: { id: salesUser.id },
+      data: { active_site_id: mainSiteId },
+    });
+
+    const submittedTrace = randomUUID();
+    ids = {
+      own: await seedProposal({
+        actionType: 'workshop_order.create',
+        siteId: mainSiteId,
+      }),
+      foreign: await seedProposal({
+        actionType: 'workshop_order.create',
+        siteId: westSite.id,
+      }),
+      submitted: await seedProposal({
+        actionType: 'workshop_order.create',
+        siteId: westSite.id,
+        traceId: submittedTrace,
+      }),
+      closed: await seedProposal({ actionType: 'decision.document_sort' }),
+    };
+    await prisma.agentActionLog.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        trace_id: submittedTrace,
+        actor_type: 'USER',
+        on_behalf_of_user_id: salesUid,
+        action_type: 'workshop_order.create',
+        tier: 'PROPOSE',
+        status: 'PROPOSED',
+      },
+    });
+
+    bearer = {
+      OWNER: `Bearer ${createTestAuthToken(authService, tenant, { role: 'OWNER' })}`,
+      ADMIN: `Bearer ${createTestAuthToken(authService, tenant)}`,
+      SALES: `Bearer ${createTestAuthToken(authService, tenant, { sub: salesUid, email: `${salesUid}@example.com`, role: 'SALES' })}`,
+      TECH: await createMemberBearer(basePrisma, authService, tenant, 'TECH'),
+      ACCOUNTING: await createMemberBearer(basePrisma, authService, tenant, 'ACCOUNTING'),
+    };
+  });
+
+  afterEach(async () => {
+    await cleanupTestTenantGraph(basePrisma, tenant.tenantId);
+  });
+
+  const listIds = async (role: keyof typeof bearer) => {
+    const res = await request(app.getHttpServer())
+      .get('/api/agent-proposals')
+      .set('Authorization', bearer[role]);
+    return { status: res.status, ids: (res.body.data ?? []).map((p: { id: string }) => p.id) };
+  };
+
+  it.each(['OWNER', 'ADMIN'] as const)('%s lists every proposal of the tenant', async (role) => {
+    const { status, ids: listed } = await listIds(role);
+    expect(status).toBe(200);
+    expect(listed.sort()).toEqual(Object.values(ids).sort());
+  });
+
+  it('SALES lists own-site proposals and own submissions, not foreign ones', async () => {
+    const { status, ids: listed } = await listIds('SALES');
+    expect(status).toBe(200);
+    expect(listed).toEqual(expect.arrayContaining([ids.own, ids.submitted]));
+    expect(listed).not.toContain(ids.foreign);
+  });
+
+  it('SALES gets 404 on a foreign proposal for approve and reject', async () => {
+    for (const action of ['approve', 'reject']) {
+      const res = await request(app.getHttpServer())
+        .post(`/api/agent-proposals/${ids.foreign}/${action}`)
+        .set('Authorization', bearer.SALES)
+        .send({});
+      expect(res.status).toBe(404);
+    }
+  });
+
+  it('SALES gets 403 AGENT_PROPOSAL_ACTION_NOT_PERMITTED approving decision.document_sort, ADMIN passes the role gate', async () => {
+    const sales = await request(app.getHttpServer())
+      .post(`/api/agent-proposals/${ids.closed}/approve`)
+      .set('Authorization', bearer.SALES);
+    expect(sales.status).toBe(403);
+    expect(sales.body.code).toBe('AGENT_PROPOSAL_ACTION_NOT_PERMITTED');
+
+    const admin = await request(app.getHttpServer())
+      .post(`/api/agent-proposals/${ids.closed}/approve`)
+      .set('Authorization', bearer.ADMIN);
+    expect(admin.body.code).not.toBe('AGENT_PROPOSAL_ACTION_NOT_PERMITTED');
+  });
+
+  it('SALES rejects an own-site proposal', async () => {
+    const res = await request(app.getHttpServer())
+      .post(`/api/agent-proposals/${ids.own}/reject`)
+      .set('Authorization', bearer.SALES)
+      .send({ reason: 'nicht nötig' });
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('REJECTED');
+  });
+
+  it.each(['TECH', 'ACCOUNTING'] as const)('%s gets 403 on list, approve and reject', async (role) => {
+    const list = await request(app.getHttpServer())
+      .get('/api/agent-proposals')
+      .set('Authorization', bearer[role]);
+    expect(list.status).toBe(403);
+    for (const action of ['approve', 'reject']) {
+      const res = await request(app.getHttpServer())
+        .post(`/api/agent-proposals/${ids.own}/${action}`)
+        .set('Authorization', bearer[role])
+        .send({});
+      expect(res.status).toBe(403);
+    }
+  });
+});
