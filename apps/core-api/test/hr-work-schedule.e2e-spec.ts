@@ -335,6 +335,19 @@ describe('HR Work Schedule API (e2e)', () => {
     }
   });
 
+  it('refuses to change the weekly minutes of a planned version', async () => {
+    const { id: scheduleId } = await createOwnerVersion(isoDaysFromNow(400));
+    const shorter = scheduleDays.map((day) =>
+      day.weekday === 1 ? { ...day, endTime: '12:00' } : day,
+    );
+
+    await request(app.getHttpServer())
+      .patch(`/api/hr/employees/${employeeId}/work-schedule/${scheduleId}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ days: shorter })
+      .expect(400);
+  });
+
   it('rejects schedule corrections from SALES', async () => {
     const { id: scheduleId } = await createOwnerVersion('2026-11-01');
 
@@ -373,7 +386,9 @@ describe('HR Work Schedule API (e2e)', () => {
     const { id: scheduleId } = await createOwnerVersion('2027-01-01');
 
     const correctedDays = scheduleDays.map((day) =>
-      day.weekday === 1 ? { ...day, startTime: '08:00' } : day,
+      day.weekday === 1
+        ? { ...day, startTime: '08:00', endTime: '17:30' }
+        : day,
     );
     const response = await request(app.getHttpServer())
       .patch(`/api/hr/employees/${employeeId}/work-schedule/${scheduleId}`)

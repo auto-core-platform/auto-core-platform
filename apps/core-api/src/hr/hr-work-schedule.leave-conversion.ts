@@ -120,6 +120,63 @@ export class HrWorkScheduleLeaveConversion {
     ).then((result) => result.conversion);
   }
 
+  /**
+   * A version that is planned for later cannot be converted on its date, so its weekly minutes must equal its
+   * neighbours': the version before it (when `checkPredecessor`) and the one after it.
+   */
+  async assertWeekStable(
+    db: DbClient,
+    params: {
+      tenantId: string;
+      employeeId: string;
+      effectiveFrom: Date;
+      days: ScheduleDayInput[];
+      excludeScheduleId?: string;
+      checkPredecessor: boolean;
+    },
+  ): Promise<void> {
+    const weekly = weeklyScheduleMinutes(params.days);
+    const scope = {
+      tenant_id: params.tenantId,
+      employee_id: params.employeeId,
+      ...(params.excludeScheduleId
+        ? { id: { not: params.excludeScheduleId } }
+        : {}),
+    };
+    const select = {
+      days: {
+        select: {
+          weekday: true,
+          is_working: true,
+          start_time: true,
+          end_time: true,
+          break_minutes: true,
+        },
+      },
+    };
+    const [predecessor, successor] = await Promise.all([
+      params.checkPredecessor
+        ? db.employeeWorkSchedule.findFirst({
+            where: { ...scope, effective_from: { lt: params.effectiveFrom } },
+            orderBy: { effective_from: 'desc' },
+            select,
+          })
+        : Promise.resolve(null),
+      db.employeeWorkSchedule.findFirst({
+        where: { ...scope, effective_from: { gt: params.effectiveFrom } },
+        orderBy: { effective_from: 'asc' },
+        select,
+      }),
+    ]);
+    for (const neighbour of [predecessor, successor]) {
+      if (neighbour && weeklyScheduleMinutes(neighbour.days) !== weekly) {
+        throw new BadRequestException(
+          'This work schedule version cannot change the weekly minutes before a neighbouring version; the leave cannot be converted on its date.',
+        );
+      }
+    }
+  }
+
   /** Applies the conversion inside the schedule transaction. */
   async applyOnCreate(
     transaction: Prisma.TransactionClient,
@@ -128,6 +185,13 @@ export class HrWorkScheduleLeaveConversion {
     effectiveFrom: Date,
     days: ScheduleDayInput[],
   ): Promise<void> {
+    await this.assertWeekStable(transaction, {
+      tenantId,
+      employeeId,
+      effectiveFrom,
+      days,
+      checkPredecessor: false,
+    });
     const { conversion, bookingsAfter, factor } = await this.compute(
       transaction,
       tenantId,
@@ -170,6 +234,65 @@ export class HrWorkScheduleLeaveConversion {
         carryover_minutes: conversion.newCarryoverMinutes,
       },
     });
+    await this.convertLaterYears(
+      transaction,
+      tenantId,
+      employeeId,
+      conversion,
+      factor,
+    );
+  }
+
+  /**
+   * The yearly entitlement is kept in weeks too: the employee default and every later year (balance rows and
+   * their bookings) follow the same factor, so 1 January does not bring the old minutes back.
+   */
+  private async convertLaterYears(
+    transaction: Prisma.TransactionClient,
+    tenantId: string,
+    employeeId: string,
+    conversion: LeaveConversion,
+    factor: number,
+  ): Promise<void> {
+    await transaction.employee.updateMany({
+      where: { id: employeeId, tenant_id: tenantId },
+      data: { annual_leave_minutes: conversion.newAllowanceMinutes },
+    });
+    const [balances, bookings] = await Promise.all([
+      transaction.employeeLeaveBalance.findMany({
+        where: {
+          tenant_id: tenantId,
+          employee_id: employeeId,
+          year: { gt: conversion.year },
+        },
+        select: { id: true, allowance_minutes: true, carryover_minutes: true },
+      }),
+      transaction.leaveRequest.findMany({
+        where: {
+          tenant_id: tenantId,
+          employee_id: employeeId,
+          status: { in: ACTIVE_LEAVE_STATUSES },
+          leave_type: 'VACATION',
+          start_on: { gte: new Date(Date.UTC(conversion.year + 1, 0, 1)) },
+        },
+        select: { id: true, minutes_charged: true },
+      }),
+    ]);
+    for (const balance of balances) {
+      await transaction.employeeLeaveBalance.updateMany({
+        where: { id: balance.id, tenant_id: tenantId },
+        data: {
+          allowance_minutes: Math.round(balance.allowance_minutes * factor),
+          carryover_minutes: Math.round(balance.carryover_minutes * factor),
+        },
+      });
+    }
+    for (const booking of bookings) {
+      await transaction.leaveRequest.updateMany({
+        where: { id: booking.id, tenant_id: tenantId },
+        data: { minutes_charged: Math.round(booking.minutes_charged * factor) },
+      });
+    }
   }
 
   private async compute(

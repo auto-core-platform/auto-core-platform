@@ -107,13 +107,21 @@ describe('HrWorkScheduleLeaveConversion', () => {
         findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
       employeeWorkSchedule: {
-        findFirst: jest.fn().mockResolvedValue({ days: FULL }),
+        findFirst: jest
+          .fn()
+          .mockImplementation(
+            (args: { where: { effective_from: { gt?: Date } } }) =>
+              Promise.resolve(
+                args.where.effective_from.gt ? null : { days: FULL },
+              ),
+          ),
       },
       employee: {
         findFirst: jest.fn().mockResolvedValue({
           annual_leave_minutes: 12000,
           hired_on: null,
         }),
+        updateMany: jest.fn(),
       },
       employeeLeaveBalance: {
         findFirst: jest.fn().mockResolvedValue({
@@ -121,6 +129,8 @@ describe('HrWorkScheduleLeaveConversion', () => {
           carryover_minutes: 0,
         }),
         upsert: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn(),
       },
       leaveRequest: {
         findMany: jest.fn().mockResolvedValue([]),
@@ -212,7 +222,7 @@ describe('HrWorkScheduleLeaveConversion', () => {
 
   it('rescales bookings that end on or after the effective date, not earlier ones', async () => {
     const { prisma, service } = build();
-    prisma.leaveRequest.findMany.mockResolvedValue([
+    const current = [
       {
         id: 'before',
         minutes_charged: 2550,
@@ -223,7 +233,13 @@ describe('HrWorkScheduleLeaveConversion', () => {
         minutes_charged: 2550,
         end_on: new Date('2026-10-09T00:00:00.000Z'),
       },
-    ]);
+    ];
+    prisma.leaveRequest.findMany.mockImplementation(
+      (args: { where: { start_on: { gte: Date } } }) =>
+        Promise.resolve(
+          args.where.start_on.gte.getUTCFullYear() === 2026 ? current : [],
+        ),
+    );
     await service.applyOnCreate(
       prisma as never,
       'tenant-1',
@@ -257,6 +273,98 @@ describe('HrWorkScheduleLeaveConversion', () => {
     expect(call.update.allowance_minutes).toBe(
       Math.round(12000 * (1200 / 2550)),
     );
+  });
+
+  it('converts the employee default and every later year so 1 January keeps the days', async () => {
+    const { prisma, service } = build();
+    prisma.employeeLeaveBalance.findMany.mockResolvedValue([
+      { id: 'next', allowance_minutes: 12000, carryover_minutes: 2550 },
+    ]);
+    prisma.leaveRequest.findMany.mockImplementation(
+      (args: { where: { start_on: { gte: Date } } }) =>
+        Promise.resolve(
+          args.where.start_on.gte.getUTCFullYear() === 2027
+            ? [{ id: 'next-booking', minutes_charged: 2550 }]
+            : [],
+        ),
+    );
+    await service.applyOnCreate(
+      prisma as never,
+      'tenant-1',
+      'employee-1',
+      new Date('2026-06-01T00:00:00.000Z'),
+      HALF,
+    );
+
+    const factor = 1200 / 2550;
+    expect(prisma.employee.updateMany).toHaveBeenCalledWith({
+      where: { id: 'employee-1', tenant_id: 'tenant-1' },
+      data: { annual_leave_minutes: Math.round(12000 * factor) },
+    });
+    expect(prisma.employeeLeaveBalance.updateMany).toHaveBeenCalledWith({
+      where: { id: 'next', tenant_id: 'tenant-1' },
+      data: {
+        allowance_minutes: Math.round(12000 * factor),
+        carryover_minutes: 1200,
+      },
+    });
+    expect(prisma.leaveRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: 'next-booking', tenant_id: 'tenant-1' },
+      data: { minutes_charged: 1200 },
+    });
+    // 2027: 5647 min / 240 = 23.5 days, same as 12000 / 510 today.
+    expect(Math.round(12000 * factor) / 240).toBeCloseTo(12000 / 510, 1);
+  });
+
+  it('refuses a version whose weekly minutes differ from a neighbour', async () => {
+    const { prisma, service } = build();
+    prisma.employeeWorkSchedule.findFirst.mockImplementation(
+      (args: { where: { effective_from: { gt?: Date } } }) =>
+        Promise.resolve({ days: args.where.effective_from.gt ? FULL : HALF }),
+    );
+    await expect(
+      service.assertWeekStable(prisma as never, {
+        tenantId: 'tenant-1',
+        employeeId: 'employee-1',
+        effectiveFrom: new Date('2026-09-01T00:00:00.000Z'),
+        days: HALF,
+        checkPredecessor: true,
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.assertWeekStable(prisma as never, {
+        tenantId: 'tenant-1',
+        employeeId: 'employee-1',
+        effectiveFrom: new Date('2026-09-01T00:00:00.000Z'),
+        days: FULL,
+        checkPredecessor: false,
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('refuses creating a version before a planned successor with other weekly minutes', async () => {
+    const { prisma, service } = build({
+      employeeWorkSchedule: {
+        findFirst: jest
+          .fn()
+          .mockImplementation(
+            (args: { where: { effective_from: { gt?: Date } } }) =>
+              Promise.resolve({
+                days: FULL,
+              }),
+          ),
+      },
+    });
+    await expect(
+      service.applyOnCreate(
+        prisma as never,
+        'tenant-1',
+        'employee-1',
+        new Date('2026-06-01T00:00:00.000Z'),
+        HALF,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
   });
 
   it('writes nothing without a previous version', async () => {

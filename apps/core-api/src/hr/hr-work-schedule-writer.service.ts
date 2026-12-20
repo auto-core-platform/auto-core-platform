@@ -115,6 +115,13 @@ export class HrWorkScheduleWriter {
       await assertAuthorizedScheduleSite(this.siteContext, targetSiteId);
     }
     const move = await this.planMove(tenantId, existing, dto.effectiveFrom);
+    await this.assertPlannedWeekStable(
+      tenantId,
+      employeeId,
+      existing,
+      dto,
+      move,
+    );
 
     try {
       const updated = await this.prisma.$transaction((transaction) =>
@@ -235,6 +242,26 @@ export class HrWorkScheduleWriter {
     );
     await this.prisma.employeeWorkSchedule.deleteMany({
       where: { id: scheduleId, tenant_id: tenantId, employee_id: employeeId },
+    });
+  }
+
+  /** A version that has not started cannot be converted on its date, so it must keep its neighbours' weekly minutes. */
+  private async assertPlannedWeekStable(
+    tenantId: string,
+    employeeId: string,
+    existing: ScheduleWithDays,
+    dto: UpdateEmployeeWorkScheduleDto,
+    move: { effectiveFrom: Date; today: Date } | null,
+  ): Promise<void> {
+    const today = move?.today ?? (await this.today(tenantId));
+    if (existing.effective_from <= today && !move) return;
+    await this.leaveConversion.assertWeekStable(this.prisma, {
+      tenantId,
+      employeeId,
+      effectiveFrom: move?.effectiveFrom ?? existing.effective_from,
+      days: dto.days.map(toScheduleDayRow),
+      excludeScheduleId: existing.id,
+      checkPredecessor: true,
     });
   }
 
