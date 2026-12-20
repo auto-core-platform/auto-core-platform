@@ -176,7 +176,7 @@ describe('Auftragszeit nach korrigiertem automatischem Gehen (AUT-3001, e2e)', (
         occurredAt: at('14:00:00').toISOString(),
         reason: 'Gegangen um 16:00',
       })
-      .expect(201);
+      .expect(200);
 
     expect(await trackedHours()).toBe(8);
     expect(await kpiClockedHours()).toBe('8.00');
