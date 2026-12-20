@@ -500,13 +500,14 @@ describe('HR Work Schedule API (e2e)', () => {
   });
 
   it('creates a new schedule version for ADMIN', async () => {
+    const days = await latestStoredDays();
     const response = await request(app.getHttpServer())
       .post(`/api/hr/employees/${employeeId}/work-schedule`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         siteId,
         effectiveFrom: '2028-01-01',
-        days: await latestStoredDays(),
+        days,
       })
       .expect(201);
 
@@ -544,6 +545,7 @@ describe('HR Work Schedule API (e2e)', () => {
 
   it('emits EMPLOYEE_WORK_SCHEDULE realtime events on POST and PATCH', async () => {
     emitEntityUpdatedSpy.mockClear();
+    const days = await latestStoredDays();
 
     const createResponse = await request(app.getHttpServer())
       .post(`/api/hr/employees/${employeeId}/work-schedule`)
@@ -551,7 +553,7 @@ describe('HR Work Schedule API (e2e)', () => {
       .send({
         siteId,
         effectiveFrom: '2028-04-01',
-        days: await latestStoredDays(),
+        days,
       })
       .expect(201);
 
