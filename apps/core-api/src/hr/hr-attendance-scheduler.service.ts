@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import {
   AttendanceEventSource,
   AttendanceEventType,
+  LaborPauseReason,
   Prisma,
 } from '@prisma/client';
 import { isRetryableTransactionError } from '../common/prisma/is-retryable-transaction-error.js';
@@ -208,18 +209,34 @@ export class HrAttendanceSchedulerService {
               return false;
             }
 
-            // AUT-2590: never book hours until 23:59 for an inactive employee. The
+            // AUT-2590: never book hours up to the cut-off for an inactive employee. The
             // shift is closed at its last known event (no booked time) and stays
             // flagged needsReview (AUTO_SHIFT_CLOSE, not yet corrected).
             const inactive = latest.employee?.is_active === false;
+            const closedAt = inactive ? latest.occurred_at : now;
             await tx.attendanceEvent.create({
               data: {
                 tenant_id: tenantId,
                 employee_id: employeeId,
                 type: AttendanceEventType.CLOCK_OUT,
                 source: AttendanceEventSource.AUTO_SHIFT_CLOSE,
-                occurred_at: inactive ? latest.occurred_at : now,
+                occurred_at: closedAt,
                 ...(inactive ? { note: INACTIVE_AUTO_CLOSE_NOTE } : {}),
+              },
+            });
+            // AUT-3007: order time must end with the attendance (AUT-1478/1492),
+            // so the employee's open labor entries close at the same moment.
+            // Task and order status stay unchanged (resumable next shift).
+            await tx.laborEntry.updateMany({
+              where: {
+                tenant_id: tenantId,
+                employee_id: employeeId,
+                ended_at: null,
+                started_at: { lte: closedAt },
+              },
+              data: {
+                ended_at: closedAt,
+                pause_reason: LaborPauseReason.AUTO_SHIFT_CLOSE,
               },
             });
             return true;

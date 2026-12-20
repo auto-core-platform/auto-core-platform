@@ -6,7 +6,7 @@ import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { openShiftCutoff } from '../scheduler/open-shift-max-age.js';
 
 /**
- * Nightly scheduled job that force-closes orphaned `LaborEntry` records.
+ * Hourly scheduled job that force-closes orphaned `LaborEntry` records.
  *
  * Runs hourly (ADR-0014 §4.1.1, AUT-3007) and closes only entries that were
  * started more than 14 hours ago, so night shifts across midnight stay open.

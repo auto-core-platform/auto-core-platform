@@ -34,6 +34,7 @@ describe('Shift-close scheduler 14-hour rule (e2e)', () => {
   let forgottenEmployeeId: string;
   let nightEntryId: string;
   let forgottenEntryId: string;
+  let lateEntryId: string;
   let runAt: Date;
 
   const ago = (ms: number) => new Date(runAt.getTime() - ms);
@@ -93,6 +94,12 @@ describe('Shift-close scheduler 14-hour rule (e2e)', () => {
         name: 'Forgotten Mechanic',
         role: 'MECHANIC',
       });
+      // No attendance shift: only the mechanic job can close its labor entry.
+      const laborOnly = await seedTestEmployee(basePrisma, {
+        tenantId,
+        name: 'Labor Only Mechanic',
+        role: 'MECHANIC',
+      });
       nightEmployeeId = night.id;
       forgottenEmployeeId = forgotten.id;
 
@@ -139,13 +146,14 @@ describe('Shift-close scheduler 14-hour rule (e2e)', () => {
         employeeId: string,
         title: string,
         startedAt: Date,
+        sequence = 1,
       ) => {
         const task = await basePrisma.workshopTask.create({
           data: {
             tenant_id: tenantId,
             workshop_order_id: order.id,
             title,
-            sequence: 1,
+            sequence,
             status: 'IN_PROGRESS',
           },
         });
@@ -161,9 +169,16 @@ describe('Shift-close scheduler 14-hour rule (e2e)', () => {
       };
       nightEntryId = await makeEntry(night.id, 'Night job', ago(2 * HOUR_MS));
       forgottenEntryId = await makeEntry(
-        forgotten.id,
+        laborOnly.id,
         'Forgotten job',
         ago(15 * HOUR_MS),
+      );
+      // Started 9 h before the run (< 14 h): must still end with the attendance.
+      lateEntryId = await makeEntry(
+        forgotten.id,
+        'Late job',
+        ago(9 * HOUR_MS),
+        2,
       );
     });
 
@@ -179,7 +194,7 @@ describe('Shift-close scheduler 14-hour rule (e2e)', () => {
   });
 
   // Runs first: a later Gehen of the night employee closes their labor entry.
-  it('closes only the labor entry that was open for more than 14 hours', async () => {
+  it('closes a labor entry open for more than 14 hours and keeps a night-shift entry open', async () => {
     const entries = await runWithTenantContext(tenantId, () =>
       basePrisma.laborEntry.findMany({
         where: {
@@ -194,6 +209,25 @@ describe('Shift-close scheduler 14-hour rule (e2e)', () => {
     expect(night?.pause_reason).toBeNull();
     expect(forgotten?.ended_at).toBeInstanceOf(Date);
     expect(forgotten?.pause_reason).toBe('AUTO_SHIFT_CLOSE');
+  });
+
+  it('ends order time together with the attendance auto-close, even if the entry started later than the shift', async () => {
+    const [late, autoClose] = await runWithTenantContext(tenantId, () =>
+      Promise.all([
+        basePrisma.laborEntry.findUniqueOrThrow({
+          where: { tenant_id_id: { tenant_id: tenantId, id: lateEntryId } },
+        }),
+        basePrisma.attendanceEvent.findFirstOrThrow({
+          where: {
+            tenant_id: tenantId,
+            employee_id: forgottenEmployeeId,
+            source: 'AUTO_SHIFT_CLOSE',
+          },
+        }),
+      ]),
+    );
+    expect(late.pause_reason).toBe('AUTO_SHIFT_CLOSE');
+    expect(late.ended_at).toEqual(autoClose.occurred_at);
   });
 
   it('keeps the night shift open and lets Gehen succeed afterwards', async () => {
