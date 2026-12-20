@@ -63,9 +63,9 @@ for (const viewport of [
       await page.getByRole('option', { name: 'WH-VIE-01-BIN-01 — Regal A, Fach 01' }).click();
       await expect(page.getByTestId('adjust-reserved-stock')).toContainText('Reserviert: 2');
 
-      await page.getByLabel(dialog.signedQuantity).fill('-13');
       await page.getByRole('combobox').nth(1).click();
-      await page.getByRole('option').first().click();
+      await page.getByRole('option', { name: 'Inventurdifferenz' }).click();
+      await page.getByLabel(dialog.countedQuantity).fill('0');
       await page.getByRole('button', { name: DE_INVENTORY.actions.applyAdjustment }).click();
 
       await expect(page.getByRole('alert').filter({ hasText: 'sind reserviert (WO-1001)' })).toBeVisible();
@@ -74,6 +74,29 @@ for (const viewport of [
       const box = await link.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       await testInfo.attach(`adjust-below-reserved-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
+      expect(errors).toEqual([]);
+    });
+
+    test('WHEN a bin is reserved above on-hand THEN the detail loads with Verfügbar 0, the hint and Korrigieren', async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      const clamped = { ...item, status: 'OUT_OF_STOCK', quantity_available: 0, availability_clamped: true };
+      await mockInventoryPageChrome(page);
+      await mockCursorList(page, { path: '/api/inventory', rows: [clamped] });
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: locations }));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => route.fulfill({ json: { ...clamped, cost_price: 4.5 } }));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-other-sites`), (route) => route.fulfill({ json: [] }));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) =>
+        route.fulfill({ json: inventoryHistoryPage([]) }),
+      );
+      await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`);
+      await page.waitForLoadState('networkidle');
+
+      const hint = page.getByText(DE_INVENTORY.itemInfoCard.availabilityClamped);
+      await expect(hint).toBeVisible();
+      await expect(page.getByRole('button', { name: DE_INVENTORY.actions.adjust })).toBeVisible();
+      await hint.scrollIntoViewIfNeeded();
+      await testInfo.attach(`item-detail-availability-clamped-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
       expect(errors).toEqual([]);
     });
   });

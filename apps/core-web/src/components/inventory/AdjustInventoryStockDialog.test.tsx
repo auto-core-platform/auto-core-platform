@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchWithAuth } from '@/api/client'
@@ -20,9 +19,7 @@ function renderDialog() {
   })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <AdjustInventoryStockDialog itemId="item-1" open={true} onOpenChange={vi.fn()} />
-      </MemoryRouter>
+      <AdjustInventoryStockDialog itemId="item-1" open={true} onOpenChange={vi.fn()} />
     </QueryClientProvider>,
   )
 }
@@ -186,56 +183,6 @@ describe('AdjustInventoryStockDialog', () => {
 
     fireEvent.change(quantity, { target: { value: '-2' } })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('shows the reserved quantity and links the holding orders when a count below it is rejected (AUT-3123)', async () => {
-    vi.mocked(fetchWithAuth).mockImplementation((input, init) => {
-      const url = String(input)
-      if (url.includes('/locations')) {
-        return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }]))
-      }
-      if (url.includes('/stock-by-location')) {
-        return Promise.resolve(
-          jsonResponse([
-            { location_id: 'bin-1', location_code: 'F1', location_name: 'Fach 1', quantity_on_hand: 13, quantity_reserved: 2, last_movement_at: null },
-          ]),
-        )
-      }
-      if (url.includes('/adjustment-valuation')) {
-        return Promise.resolve(
-          jsonResponse({ unitCost: '1.0000', valueSource: 'AVG', quantityOnHand: '13', canOverrideValue: false }),
-        )
-      }
-      if ((init?.method ?? 'GET') === 'POST' && url.endsWith('/adjust')) {
-        return Promise.resolve(
-          jsonResponse(
-            {
-              statusCode: 400,
-              code: 'STOCK_ADJUST_BELOW_RESERVED',
-              message: 'Adjustment would take the bin below its reserved quantity.',
-              locationName: 'Fach 1',
-              reserved: '2',
-              orderNumbers: 'WO-1001',
-              orderIds: 'wo-1',
-            },
-            400,
-          ),
-        )
-      }
-      return Promise.resolve(jsonResponse({}))
-    })
-    renderDialog()
-
-    fireEvent.click(screen.getAllByRole('combobox')[0])
-    fireEvent.click(await screen.findByRole('option', { name: 'F1 — Fach 1' }))
-    expect(await screen.findByTestId('adjust-reserved-stock')).toHaveTextContent('Reserviert: 2')
-    fireEvent.change(screen.getByLabelText(deInventory.dialogs.adjustStock.signedQuantity), { target: { value: '-12' } })
-    fireEvent.click(screen.getAllByRole('combobox')[1])
-    fireEvent.click(await screen.findByRole('option', { name: deEnums.stockAdjustmentReason.SHRINKAGE }))
-    fireEvent.click(screen.getByRole('button', { name: deInventory.actions.applyAdjustment }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('2 Stk. am Platz Fach 1 sind reserviert (WO-1001)')
-    expect(screen.getByRole('link', { name: 'WO-1001' })).toHaveAttribute('href', '/workshop/orders/wo-1')
   })
 
   describe('counted quantity mode (AUT-1469)', () => {

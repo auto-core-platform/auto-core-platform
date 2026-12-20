@@ -34850,7 +34850,7 @@
           },
           "availability_clamped": {
             "type": "boolean",
-            "description": "A bin is reserved above on-hand; availability is shown as 0 (AUT-3123)"
+            "description": "Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)"
           },
           "unit": {
             "type": "string",
@@ -34926,7 +34926,6 @@
           "price",
           "status",
           "quantity_available",
-          "availability_clamped",
           "unit",
           "warehouse_location",
           "revision",
@@ -35219,7 +35218,7 @@
           },
           "availability_clamped": {
             "type": "boolean",
-            "description": "A bin is reserved above on-hand; availability is shown as 0 (AUT-3123)"
+            "description": "Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)"
           },
           "unit": {
             "type": "string",
@@ -35281,7 +35280,6 @@
           "price",
           "status",
           "quantity_available",
-          "availability_clamped",
           "unit",
           "warehouse_location",
           "revision"
