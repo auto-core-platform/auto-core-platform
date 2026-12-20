@@ -357,6 +357,8 @@
     "HR_ATTENDANCE_LATER_EVENT_EXISTS": "Es gibt bereits eine spätere Stempelung. Bitte informieren Sie Ihre Vorgesetzten.",
     "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": "Der Zeitpunkt liegt in der Zukunft.",
     "HR_FIELD_TOO_LONG": "Der Text ist zu lang.",
+    "HR_WORK_SCHEDULE_VERSION_CONFLICT": "Eine Arbeitszeitversion ab {{conflictingEffectiveFrom}} steht im Weg. Wählen Sie ein späteres Datum oder löschen Sie diese Version.",
+    "HR_WORK_SCHEDULE_VERSION_STARTED": "Diese Arbeitszeitversion gilt seit {{conflictingEffectiveFrom}} und kann nicht gelöscht oder verschoben werden.",
     "HTTP_400": "Die Anfrage konnte nicht verarbeitet werden.",
     "HTTP_401": "Bitte melden Sie sich an.",
     "HTTP_403": "Sie haben keine Berechtigung für diese Aktion.",

@@ -121,6 +121,7 @@ describe('HrWorkScheduleService', () => {
           identityService as never,
           tenantContext as never,
           siteContext as never,
+          settingsService as never,
         ),
         new HrWorkScheduleSeeder(siteContext as never),
       );
@@ -287,7 +288,7 @@ describe('HrWorkScheduleService', () => {
 
       await service.updateForEmployee('employee-1', 'schedule-1', {
         days: scheduleDays,
-        effectiveFrom: '2099-01-01',
+        effectiveFrom: '2026-01-01',
         siteId: 'site-1',
       });
 

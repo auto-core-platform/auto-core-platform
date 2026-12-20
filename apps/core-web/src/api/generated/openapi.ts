@@ -7379,10 +7379,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a work schedule version that has not started yet */
+        delete: operations["HrController_deleteWorkSchedule"];
         options?: never;
         head?: never;
-        /** Correct times on an existing employee work schedule version */
+        /** Correct times, site or (before it starts) date of a work schedule version */
         patch: operations["HrController_updateWorkSchedule"];
         trace?: never;
     };
@@ -20706,7 +20707,7 @@ export interface components {
             siteId?: string;
             /**
              * Format: date
-             * @description Accepted for compatibility but ignored; effectiveFrom is immutable.
+             * @description New start date. Only a version that has not started yet may change it.
              */
             effectiveFrom?: string | null;
         };
@@ -38687,6 +38688,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EmployeeWorkScheduleVersionResponseDto"];
                 };
+            };
+        };
+    };
+    HrController_deleteWorkSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

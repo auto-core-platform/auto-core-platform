@@ -639,6 +639,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ATTENDANCE_SHIFT_TOO_LONG',
   'CUSTOMER_BILL_TO_SELF',
   'CUSTOMER_EMAIL_TAKEN',
+  // AUT-3042: work schedule version date conflicts.
+  'HR_WORK_SCHEDULE_VERSION_CONFLICT',
+  'HR_WORK_SCHEDULE_VERSION_STARTED',
   'VEHICLE_VIN_DUPLICATE',
   'VENDOR_ACCOUNT_NUMBER_TAKEN',
   'CUSTOMER_BILL_TO_CHAIN',
@@ -1481,6 +1484,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the customer of the same tenant that already uses the email (AUT-1238).
   CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
+  // Names the date of the work schedule version that blocks the change (AUT-3042).
+  HR_WORK_SCHEDULE_VERSION_CONFLICT: ['conflictingEffectiveFrom'],
+  HR_WORK_SCHEDULE_VERSION_STARTED: ['conflictingEffectiveFrom'],
   // Names the vehicle of the same tenant that already has the VIN (AUT-1747).
   VEHICLE_VIN_DUPLICATE: ['existingVehicleId', 'existingVehicleLabel'],
   // Names the vendor of the same tenant that already uses the account number (AUT-1833).
