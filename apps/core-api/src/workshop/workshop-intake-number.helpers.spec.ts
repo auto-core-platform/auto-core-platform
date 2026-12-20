@@ -96,21 +96,18 @@ describe('generateNextWorkshopOrderNumber', () => {
     ).resolves.toBe('WO-2027-0007');
   });
 
-  it('keeps one continuous series for a prefix without {YYYY}', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2027-06-01T10:00:00Z'));
-    const db = buildDb({ nextWorkshopOrderNumber: 12, prefix: 'AUF-' });
+  it.each(['AUF-', 'WO-2026-'])(
+    'never resets the counter for the fixed prefix %s, even with a stale sequence year',
+    async (prefix) => {
+      jest.useFakeTimers().setSystemTime(new Date('2027-06-01T10:00:00Z'));
+      const db = buildDb({ nextWorkshopOrderNumber: 12, prefix });
 
-    await expect(generateNextWorkshopOrderNumber(db, 'tenant-1')).resolves.toBe(
-      'AUF-0011',
-    );
-    expect(db.financeSettings.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          workshop_order_sequence_year: { not: 0 },
-        }),
-      }),
-    );
-  });
+      await expect(
+        generateNextWorkshopOrderNumber(db, 'tenant-1'),
+      ).resolves.toBe(`${prefix}0011`);
+      expect(db.financeSettings.updateMany).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps sequences of four or more digits intact', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2027-03-01T10:00:00Z'));

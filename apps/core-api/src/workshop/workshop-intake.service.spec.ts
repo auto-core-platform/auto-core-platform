@@ -137,7 +137,6 @@ describe('WorkshopIntakeService', () => {
       }),
     );
     expect(result.order_number).toBe('WO-2026-0001');
-    jest.useRealTimers();
   });
 
   it.each([

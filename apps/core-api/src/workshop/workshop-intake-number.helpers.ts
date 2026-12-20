@@ -8,7 +8,7 @@ import {
 /**
  * Next workshop order number of the tenant (AUT-3472). The stored prefix keeps `{YYYY}`; the
  * counter restarts at 1 when the calendar year changes. A prefix without `{YYYY}` keeps one
- * continuous series (sequence year 0). The reset is one conditional update, so concurrent
+ * continuous series and never resets the counter. The reset is one conditional update, so concurrent
  * allocations queue on the settings row lock and never hand out the same number twice.
  */
 export async function generateNextWorkshopOrderNumber(
@@ -38,19 +38,20 @@ export async function generateNextWorkshopOrderNumber(
     where: { tenant_id: tenantId },
     select: { workshop_order_prefix: true },
   });
-  const sequenceYear = stored?.workshop_order_prefix.includes('{YYYY}')
-    ? year
-    : 0;
-  await db.financeSettings.updateMany({
-    where: {
-      tenant_id: tenantId,
-      workshop_order_sequence_year: { not: sequenceYear },
-    },
-    data: {
-      next_workshop_order_number: 1,
-      workshop_order_sequence_year: sequenceYear,
-    },
-  });
+  // Only a {YYYY} prefix restarts per year. A fixed prefix never resets the counter: a stale
+  // writer (old revision during a release) may put WO-<year>- back, and a reset would reissue numbers.
+  if (stored?.workshop_order_prefix.includes('{YYYY}')) {
+    await db.financeSettings.updateMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_order_sequence_year: { not: year },
+      },
+      data: {
+        next_workshop_order_number: 1,
+        workshop_order_sequence_year: year,
+      },
+    });
+  }
 
   const settings = await db.financeSettings.update({
     where: { tenant_id: tenantId },
