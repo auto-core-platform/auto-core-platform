@@ -138,6 +138,33 @@ function TeamUnavailable({ t }: { t: TFunction<'hr'> }) {
   )
 }
 
+type TeamRowListProps = {
+  rows: readonly TeamAttendanceRow[]
+  loading: boolean
+  timezone: string
+  selectedEmployeeId: string
+  onSelect: TeamAttendanceOverviewProps['onSelectEmployee']
+  t: TFunction<'hr'>
+}
+
+function TeamRowList({ rows, loading, timezone, selectedEmployeeId, onSelect, t }: TeamRowListProps) {
+  if (loading) return <Skeleton className='h-24 w-full' />
+  if (rows.length === 0) {
+    return (
+      <Empty className='p-4 md:p-4'>
+        <EmptyDescription>{t('clock.team.empty')}</EmptyDescription>
+      </Empty>
+    )
+  }
+  return (
+    <ul className='space-y-2'>
+      {rows.map((row) => (
+        <TeamRow key={row.employeeId} row={row} timezone={timezone} selected={row.employeeId === selectedEmployeeId} onSelect={onSelect} t={t} />
+      ))}
+    </ul>
+  )
+}
+
 /** One row per active employee for the chosen day; a click selects the employee for punching and details. */
 export function TeamAttendanceOverview({
   day,
@@ -172,26 +199,14 @@ export function TeamAttendanceOverview({
   return (
     <section className='space-y-3' aria-label={t('clock.team.overview')} data-testid='team-attendance-overview'>
       <FilterBar value={filter} onChange={setFilter} t={t} />
-      {isLoading || totalsLoading ? (
-        <Skeleton className='h-24 w-full' />
-      ) : visibleRows.length === 0 ? (
-        <Empty className='p-4 md:p-4'>
-          <EmptyDescription>{t('clock.team.empty')}</EmptyDescription>
-        </Empty>
-      ) : (
-        <ul className='space-y-2'>
-          {visibleRows.map((row) => (
-            <TeamRow
-              key={row.employeeId}
-              row={row}
-              timezone={timezone}
-              selected={row.employeeId === selectedEmployeeId}
-              onSelect={onSelectEmployee}
-              t={t}
-            />
-          ))}
-        </ul>
-      )}
+      <TeamRowList
+        rows={visibleRows}
+        loading={isLoading || totalsLoading}
+        timezone={timezone}
+        selectedEmployeeId={selectedEmployeeId}
+        onSelect={onSelectEmployee}
+        t={t}
+      />
     </section>
   )
 }
