@@ -1493,6 +1493,10 @@ describe('BankReconciliationPage ignore reason (AUT-1320)', () => {
       }
       if (url === '/api/bank-reconciliation/transactions/tx-2/suggestions') return jsonResponse({ data: [] })
       if (url === '/api/bank-reconciliation/transactions/tx-2/ignore' && init?.method === 'POST') {
+        if (ignoreStatus === 0) throw new TypeError('Failed to fetch')
+        if (ignoreStatus === 409) {
+          return jsonResponse({ statusCode: 409, code: 'BANK_RECONCILIATION_CONFLICT', message: 'nope' }, 409)
+        }
         if (ignoreStatus !== 200) return jsonResponse({ message: 'nope' }, ignoreStatus)
         return jsonResponse({ id: 'tx-2', status: 'IGNORED', version: 2, unallocatedAmount: '400.00', allocations: [] })
       }
@@ -1544,9 +1548,22 @@ describe('BankReconciliationPage ignore reason (AUT-1320)', () => {
     expect(ignoreCalls()).toHaveLength(0)
   })
 
+  it('shows the translated reason when the ignore request hits a 409 conflict (AUT-2910)', async () => {
+    const errorSpy = vi.spyOn(toast, 'error')
+    mockIgnoreApi(409)
+    renderPage()
+    expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
+
+    await ignoreViaDialog()
+
+    await waitFor(() => {
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(deErrors.codes.BANK_RECONCILIATION_CONFLICT))
+    })
+  })
+
   it('shows the ignoreFailed toast when the ignore request fails', async () => {
     const errorSpy = vi.spyOn(toast, 'error')
-    mockIgnoreApi(500)
+    mockIgnoreApi(0)
     renderPage()
     expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
 
