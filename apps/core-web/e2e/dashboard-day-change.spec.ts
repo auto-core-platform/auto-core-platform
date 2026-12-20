@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockCursorList } from './utils/cursor-list-mock'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 
 // AUT-2846: a dashboard left open overnight asks again with the new site day (Europe/Vienna).
@@ -20,6 +21,10 @@ const WIDGETS = [
   createdAt: '2026-01-01T00:00:00.000Z',
 }))
 
+const DAY_20_END = '2026-12-20T23:00:00.000Z'
+
+const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+
 /** The mocked orders by site day: five planned on the 19th and one overdue on the 20th, none planned on the 20th. */
 function totalFor(params: URLSearchParams): number {
   const from = params.get('scheduledFrom')
@@ -31,8 +36,29 @@ function totalFor(params: URLSearchParams): number {
   return 0
 }
 
+/** The other dashboard cards answer empty, so the screenshots hold no error cards. */
+async function mockOtherCards(page: Page) {
+  await mockCursorList(page, { path: '/api/vehicle-stock/gewaehrleistung-due', rows: [] })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) => route.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 1 } })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
+    route.fulfill(json({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' }, meta: { total: 0 } })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: 'null' }))
+}
+
+function card(page: Page, title: string): Locator {
+  return page.locator('div.rounded-xl').filter({ has: page.getByText(title, { exact: true }) }).last()
+}
+
+async function attachCards(page: Page, testInfo: { attach: (name: string, options: { body: Buffer; contentType: string }) => Promise<void> }, name: string) {
+  const today = card(page, 'Heute geplant')
+  await today.scrollIntoViewIfNeeded()
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
 async function mockApis(page: Page, requestedDays: string[]) {
   await mockScopeContextHandshake(page)
+  await mockOtherCards(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: WIDGETS }) }),
   )
@@ -56,17 +82,18 @@ test.describe('AUT-2846 dashboard across midnight', () => {
       await page.clock.install({ time: EVENING })
       await mockApis(page, requestedDays)
       await page.goto('/dashboard')
-      await expect(page.getByText('Heute geplant', { exact: true })).toBeVisible()
-      await expect(page.getByText('5', { exact: true }).first()).toBeVisible()
-      await testInfo.attach(`dashboard-evening-before-midnight-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await expect(card(page, 'Heute geplant').getByText('5', { exact: true })).toBeVisible()
+      await expect(card(page, 'Überfällig').getByText('0', { exact: true })).toBeVisible()
+      await attachCards(page, testInfo, `dashboard-evening-before-midnight-de-${width}`)
 
       await page.clock.setFixedTime(MORNING)
       await page.clock.runFor(60_000)
 
-      await expect.poll(() => requestedDays).toContain(`${DAY_20_START}|2026-12-20T23:00:00.000Z`)
-      await expect(page.getByText('1', { exact: true }).first()).toBeVisible()
-      await expect(page.getByText('4', { exact: true }).first()).toBeVisible()
-      await testInfo.attach(`dashboard-morning-new-day-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await expect.poll(() => requestedDays).toContain(`${DAY_20_START}|${DAY_20_END}`)
+      await expect.poll(() => requestedDays).toContain(`|${DAY_20_START}`)
+      await expect(card(page, 'Heute geplant').getByText('1', { exact: true })).toBeVisible()
+      await expect(card(page, 'Überfällig').getByText('4', { exact: true })).toBeVisible()
+      await attachCards(page, testInfo, `dashboard-morning-new-day-de-${width}`)
     })
   }
 })
