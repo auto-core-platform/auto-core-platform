@@ -332,7 +332,7 @@ describe('Vehicle sale trade-in (e2e)', () => {
     expect(lowered.body.code).toBe('TRADE_IN_ALLOWANCE_INVALID');
   });
 
-  it('blocks credit notes on a trade-in invoice instead of silently dropping the trade-in line', async () => {
+  it('AUT-2943: a full credit note on a trade-in invoice reverses the trade-in line too', async () => {
     const vehicleId = await receiveStockVehicle(soldVin('0006'), 10000);
     const saleId = await createDraftSale(vehicleId, 20000);
     await putTradeIn(saleId, { allowance: 15000 }).expect(200);
@@ -349,8 +349,13 @@ describe('Vehicle sale trade-in (e2e)', () => {
         reason: 'Customer return',
         mode: 'FULL',
       })
-      .expect(422);
-    expect(credit.body.code).toBe('NEGATIVE_LINE_CREDIT_UNSUPPORTED');
+      .expect(201);
+    expect(Number(credit.body.totalGross)).toBeGreaterThan(0);
+    expect(
+      credit.body.remainingLines.some(
+        (line: { remainingNet: string }) => Number(line.remainingNet) < 0,
+      ),
+    ).toBe(true);
   });
 
   it('hides another tenant\'s sale from the trade-in endpoints', async () => {

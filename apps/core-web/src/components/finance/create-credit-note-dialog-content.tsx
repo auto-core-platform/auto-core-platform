@@ -67,6 +67,12 @@ type PartialLineState = {
   originalTax?: string
 }
 
+/** True when quantities are typed on negative lines only: such a credit would charge the customer, so it is blocked. */
+function onlyNegativeLinesSelected(lines: PartialLineState[]): boolean {
+  const typed = lines.filter((line) => parseCreditQuantity(toApiDecimalString(line.quantity)) !== null)
+  return typed.length > 0 && typed.every((line) => Number(line.remainingNet) < 0)
+}
+
 /** Expected gross credit shown before the draft is created; hidden until the credit context is loaded. */
 function CreditPreview({
   invoice,
@@ -122,9 +128,11 @@ function submitBlocker(
   mode: DialogMode,
   selectedCount: number,
   invalidCount: number,
+  negativeOnly: boolean,
 ): SubmitBlocker | null {
   if (!reason.trim()) return 'reason'
   if (mode === 'FULL') return null
+  if (mode === 'PARTIAL' && negativeOnly) return 'negativeOnly'
   const [required, fix] = mode === 'AMOUNT' ? (['amountRequired', 'fixAmounts'] as const) : (['partialRequired', 'fixQuantities'] as const)
   if (selectedCount === 0) return required
   return invalidCount > 0 ? fix : null
@@ -186,17 +194,24 @@ function QuantityError({
   )
 }
 
-type SubmitBlocker = 'reason' | 'partialRequired' | 'fixQuantities' | 'amountRequired' | 'fixAmounts'
+type SubmitBlocker = 'reason' | 'negativeOnly' | 'partialRequired' | 'fixQuantities' | 'amountRequired' | 'fixAmounts'
 
 /** Which submit blocker is shown inline, plus the refs to move focus to its message. */
-function useSubmitGuard(open: boolean, reason: string, mode: DialogMode, selectedCount: number, invalidCount: number) {
+function useSubmitGuard(
+  open: boolean,
+  reason: string,
+  mode: DialogMode,
+  selectedCount: number,
+  invalidCount: number,
+  negativeOnly: boolean,
+) {
   const [submitError, setSubmitError] = React.useState<SubmitBlocker | null>(null)
   const reasonRef = React.useRef<HTMLInputElement>(null)
   const quantityErrorRef = React.useRef<HTMLParagraphElement>(null)
   React.useEffect(() => {
     if (open) setSubmitError(null)
   }, [open])
-  const liveBlocker = submitBlocker(reason, mode, selectedCount, invalidCount)
+  const liveBlocker = submitBlocker(reason, mode, selectedCount, invalidCount, negativeOnly)
   const reasonInvalid = submitError === 'reason' && liveBlocker === 'reason'
   const quantityError = submitError !== 'reason' && liveBlocker === submitError ? liveBlocker : null
   /** True when submitting may go ahead; otherwise shows the blocker inline and focuses it. */
@@ -315,7 +330,7 @@ export function CreateCreditNoteDialog({
       invoice.items
         .map((item): PartialLineState | null => {
           const remaining = remainingByItemId.get(item.id)
-          if (!remaining || Number(remaining.remainingQuantity) <= 0 || Number(remaining.remainingNet) <= 0) {
+          if (!remaining || Number(remaining.remainingQuantity) <= 0 || Number(remaining.remainingNet) === 0) {
             return null
           }
 
@@ -366,6 +381,7 @@ export function CreateCreditNoteDialog({
     mode,
     isAmountMode ? amount.selectedCount : selectedPartialLines.length,
     isAmountMode ? amount.errors.size : partialLineErrors.size,
+    onlyNegativeLinesSelected(partialLines),
   )
 
   const invoiceDate = invoice.date.slice(0, 10)

@@ -203,3 +203,64 @@ describe('CreateCreditNoteDialog amount credit (AUT-1348)', () => {
     expect(await screen.findByText(deFinance.creditNotes.createDialog.noPartialLines)).toBeVisible()
   })
 })
+
+describe('CreateCreditNoteDialog invoice with a negative line (AUT-2943)', () => {
+  afterEach(() => {
+    cleanup()
+    mocks.creditContext = undefined
+    vi.clearAllMocks()
+  })
+
+  const negativeInvoice = {
+    ...invoice,
+    items: [
+      { id: 'item-a', description: 'Lichtmaschine AT', unit_price: '300.00', tax_rate: 20 },
+      { id: 'item-d', description: 'Altteilpfand Rückgabe', unit_price: '-50.00', tax_rate: 20 },
+    ],
+  } as unknown as Invoice
+  const context = {
+    remainingLines: [
+      { originalItemId: 'item-a', remainingQuantity: '1.000', remainingNet: '300.00', remainingTax: '60.00', remainingGross: '360.00', originalQuantity: '1.000', originalNet: '300.00', originalTax: '60.00' },
+      { originalItemId: 'item-d', remainingQuantity: '1.000', remainingNet: '-50.00', remainingTax: '-10.00', remainingGross: '-60.00', originalQuantity: '1.000', originalNet: '-50.00', originalTax: '-10.00' },
+    ],
+  }
+
+  async function openPartial() {
+    mocks.creditContext = context
+    renderDialog(negativeInvoice)
+    fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Rückgabe' } })
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modePartial }))
+  }
+
+  it('WHEN the full credit is previewed THEN it shows 300,00 gross including the negative line', () => {
+    mocks.creditContext = context
+    renderDialog(negativeInvoice)
+    expect(screen.getByTestId('credit-note-preview-gross')).toHaveTextContent('300,00')
+  })
+
+  it('WHEN partial credit is chosen THEN the negative line is listed with its note and both lines add up', async () => {
+    await openPartial()
+    expect(await screen.findByTestId('credit-negative-line')).toHaveTextContent(deFinance.creditNotes.createDialog.negativeLine)
+    fireEvent.change(await screen.findByRole('textbox', { name: /Lichtmaschine AT/ }), { target: { value: '1' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /Altteilpfand/ }), { target: { value: '1' } })
+    expect(screen.getByTestId('credit-note-preview-gross')).toHaveTextContent('300,00')
+  })
+
+  it('WHEN only the negative line has a quantity THEN a blocker with the next step shows and nothing is sent', async () => {
+    await openPartial()
+    fireEvent.change(await screen.findByRole('textbox', { name: /Altteilpfand/ }), { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+    expect(await screen.findByText(deFinance.creditNotes.createDialog.toast.negativeOnly)).toHaveAttribute('role', 'alert')
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('WHEN price reduction is chosen THEN the negative line is not offered', async () => {
+    mocks.creditContext = context
+    renderDialog(negativeInvoice)
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modeAmount }))
+    expect(await screen.findByRole('textbox', { name: /Lichtmaschine AT/ })).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: /Altteilpfand/ })).toBeNull()
+  })
+})

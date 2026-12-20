@@ -69,7 +69,13 @@ import {
   computeCreditNoteTaxSummary,
   extractOriginalLineSnapshots,
   isMarginSchemeSnapshot,
+  applyOriginalLineSigns,
+  originalLineSigns,
 } from './credit-note-snapshot.js';
+import {
+  assertCreditRefundsMoney,
+  assertCreditWithinInvoiceTotals,
+} from './credit-note-limits.js';
 import type {
   CreateCreditNoteDto,
   CreditNoteListQueryDto,
@@ -113,10 +119,10 @@ function toPriorCreditLine(item: CreditNoteItem): PriorCreditLine {
   } | null;
   return {
     originalItemId: item.original_invoice_item_id,
-    quantity: item.quantity,
-    net: new Prisma.Decimal(snapshot?.net ?? 0),
-    tax: new Prisma.Decimal(snapshot?.tax ?? 0),
-    gross: new Prisma.Decimal(snapshot?.gross ?? 0),
+    quantity: item.quantity.abs(),
+    net: new Prisma.Decimal(snapshot?.net ?? 0).abs(),
+    tax: new Prisma.Decimal(snapshot?.tax ?? 0).abs(),
+    gross: new Prisma.Decimal(snapshot?.gross ?? 0).abs(),
   };
 }
 
@@ -148,7 +154,7 @@ export class CreditNotesService {
 
     this.assertInvoiceIssued(invoice);
     const originalSnapshot = this.requireV2Snapshot(invoice);
-    this.assertEligibleOriginal(invoice, originalSnapshot);
+    this.assertEligibleOriginal(invoice);
     const priorCredits = await this.loadPriorCredits(tenantId, invoice.id);
     const originalLines = extractOriginalLineSnapshots(originalSnapshot);
     const remaining = computeRemainingLineBalances(originalLines, priorCredits);
@@ -405,7 +411,6 @@ export class CreditNotesService {
       creditNote.original_invoice_id,
     );
     const originalSnapshot = this.requireV2Snapshot(invoice);
-    this.assertNoNegativeOriginalLines(originalSnapshot);
     const priorCredits = await this.loadPriorCredits(tenantId, invoice.id);
     const originalLines = extractOriginalLineSnapshots(originalSnapshot);
     const remaining = computeRemainingLineBalances(originalLines, priorCredits);
@@ -554,7 +559,6 @@ export class CreditNotesService {
           where: { id: creditNote.original_invoice_id, tenant_id: tenantId },
         });
         const originalSnapshot = this.requireV2Snapshot(invoice);
-        this.assertNoNegativeOriginalLines(originalSnapshot);
         await lockSitesAndAssertActive(tx, tenantId, [creditNote.site_id]);
         const siteTimeZone = await resolveSiteTimeZone(
           tx,
@@ -843,10 +847,7 @@ export class CreditNotesService {
     return invoice.snapshot;
   }
 
-  private assertEligibleOriginal(
-    invoice: Invoice,
-    originalSnapshot: InvoiceSnapshotV2,
-  ) {
+  private assertEligibleOriginal(invoice: Invoice) {
     if (
       !invoice.site_id ||
       !invoice.legal_entity_id ||
@@ -855,24 +856,6 @@ export class CreditNotesService {
       throw new UnprocessableEntityException({
         code: 'LEGACY_DOCUMENT_UNSUPPORTED',
         message: 'Invoice ownership or numbering evidence is incomplete.',
-      });
-    }
-    this.assertNoNegativeOriginalLines(originalSnapshot);
-  }
-
-  // The credit engine only reverses positive lines. A negative line (discount line, trade-in credit) would be
-  // dropped from a full credit and over-refund the customer, so every such invoice is refused fail-closed.
-  private assertNoNegativeOriginalLines(originalSnapshot: InvoiceSnapshotV2) {
-    const hasNegativeLine = originalSnapshot.items.some(
-      (item) =>
-        new Prisma.Decimal(item.net).lt(0) ||
-        new Prisma.Decimal(item.quantity).lt(0),
-    );
-    if (hasNegativeLine) {
-      throw new UnprocessableEntityException({
-        code: 'NEGATIVE_LINE_CREDIT_UNSUPPORTED',
-        message:
-          'Invoices with a negative line, such as a discount line or trade-in credit, cannot be credited yet.',
       });
     }
   }
@@ -999,7 +982,22 @@ export class CreditNotesService {
       }
       seen.add(line.originalItemId);
 
-      return this.resolveLineKind(input.remaining, line);
+      const resolved = this.resolveLineKind(input.remaining, line);
+      const snapshotItem = input.originalSnapshot.items.find(
+        (item) => item.id === line.originalItemId,
+      );
+      if (
+        resolved.netAmount !== undefined &&
+        snapshotItem &&
+        originalLineSigns(snapshotItem).money < 0
+      ) {
+        throw new UnprocessableEntityException({
+          code: 'NEGATIVE_LINE_CREDIT_UNSUPPORTED',
+          message:
+            'A price reduction cannot be applied to a negative line. Credit its quantity instead.',
+        });
+      }
+      return resolved;
     });
   }
 
@@ -1138,10 +1136,7 @@ export class CreditNotesService {
       const lineSnapshot = buildCreditNoteLineSnapshot({
         originalItemId: line.originalItemId,
         originalSnapshotItem: snapshotItem,
-        quantity: amounts.quantity,
-        net: amounts.net,
-        tax: amounts.tax,
-        gross: amounts.gross,
+        ...applyOriginalLineSigns(snapshotItem, amounts),
         isAmountCredit: line.netAmount !== undefined,
         language: resolveDocumentLanguage(input.originalSnapshot),
       });
@@ -1158,6 +1153,15 @@ export class CreditNotesService {
       lineSnapshots: itemPayloads.map((item) => item.snapshot),
       isFullCredit: input.isFullCredit,
       priorCreditTaxBuckets: input.priorCreditTaxBuckets,
+    });
+    assertCreditWithinInvoiceTotals({
+      originalSnapshot: input.originalSnapshot,
+      taxBreakdown: summary.taxBreakdown,
+      priorCreditTaxBuckets: input.priorCreditTaxBuckets,
+    });
+    assertCreditRefundsMoney({
+      net: summary.totalNet,
+      gross: summary.totalGross,
     });
 
     return {
@@ -1345,17 +1349,30 @@ export class CreditNotesService {
 
     const originalLines = extractOriginalLineSnapshots(originalSnapshot);
     const originalById = new Map(originalLines.map((line) => [line.id, line]));
+    const moneySignById = new Map(
+      originalSnapshot.items.map((item) => [
+        item.id,
+        originalLineSigns(item).money,
+      ]),
+    );
+    const sign = (id: string) => moneySignById.get(id) ?? 1;
     return [
       ...computeRemainingLineBalances(originalLines, priorCredits).entries(),
     ].map(([originalItemId, balance]) => ({
       originalItemId,
       originalQuantity: originalById.get(originalItemId)!.quantity.toFixed(3),
-      originalNet: originalById.get(originalItemId)!.net.toFixed(2),
-      originalTax: originalById.get(originalItemId)!.tax.toFixed(2),
+      originalNet: originalById
+        .get(originalItemId)!
+        .net.mul(sign(originalItemId))
+        .toFixed(2),
+      originalTax: originalById
+        .get(originalItemId)!
+        .tax.mul(sign(originalItemId))
+        .toFixed(2),
       remainingQuantity: balance.quantity.toFixed(3),
-      remainingNet: balance.net.toFixed(2),
-      remainingTax: balance.tax.toFixed(2),
-      remainingGross: balance.gross.toFixed(2),
+      remainingNet: balance.net.mul(sign(originalItemId)).toFixed(2),
+      remainingTax: balance.tax.mul(sign(originalItemId)).toFixed(2),
+      remainingGross: balance.gross.mul(sign(originalItemId)).toFixed(2),
     }));
   }
 
@@ -1370,7 +1387,7 @@ export class CreditNotesService {
     const hasRemaining = remainingLines.some(
       (line) =>
         Number.parseFloat(line.remainingQuantity) > 0 &&
-        Number.parseFloat(line.remainingNet) > 0,
+        Number.parseFloat(line.remainingNet) !== 0,
     );
     return hasRemaining ? 'PARTIALLY_CREDITED' : 'FULLY_CREDITED';
   }
