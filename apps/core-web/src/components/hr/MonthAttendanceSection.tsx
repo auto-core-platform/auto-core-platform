@@ -118,6 +118,18 @@ function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionPr
   }, [t, onOpenDay, firstDayOf])
 }
 
+/** Events (times, review flags) and server day totals (minutes) of the month, loaded together. */
+function useMonthData(from: string, to: string) {
+  const eventsQuery = useHrAttendance(from, to)
+  const totalsQuery = useHrAttendanceDayTotals(from, to)
+  return {
+    events: eventsQuery.data ?? [],
+    totals: totalsQuery.data ?? [],
+    isLoading: eventsQuery.isLoading || totalsQuery.isLoading,
+    error: eventsQuery.error ?? totalsQuery.error,
+  }
+}
+
 /** Month overview for payroll: one row per employee with work, break and doctor totals and incomplete days; CSV has every day. */
 export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenDay }: MonthAttendanceSectionProps) {
   const { t } = useTranslation('hr')
@@ -125,10 +137,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
   const [monthParam, setMonth] = useSearchParamValue('month')
   const month = parseMonthParam(monthParam) ?? currentMonth
   const { from, to } = monthRange(month)
-  const { data: events = [], isLoading: eventsLoading, error: eventsError } = useHrAttendance(from, to)
-  const { data: totals = [], isLoading: totalsLoading, error: totalsError } = useHrAttendanceDayTotals(from, to)
-  const isLoading = eventsLoading || totalsLoading
-  const error = eventsError ?? totalsError
+  const { events, totals, isLoading, error } = useMonthData(from, to)
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
 
   const { data: allEmployees } = useEmployees({ includeInactive: true, fetchAll: true })
