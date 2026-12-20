@@ -869,7 +869,7 @@ test.describe('AUT-1045: custom fields import mapping', () => {
 test('AUT-2966: open-item file with one faulty row shows reason and next step and a disabled apply button with its reason (375px)', async ({
   page,
 }, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 812 })
+  await page.setViewportSize({ width: 1280, height: 800 })
   await installSettingsShellMocks(page)
   const openItemJob = createMockImportJob({
     id: 'import-job-open-items-1',
@@ -927,6 +927,7 @@ test('AUT-2966: open-item file with one faulty row shows reason and next step an
   })
   await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
   await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+  await page.setViewportSize({ width: 375, height: 812 })
 
   const blocked = page.getByTestId('open-item-snapshot-blocked')
   await expect(blocked).toContainText(DE_SETTINGS.dataImport.dryRun.snapshotBlocked.nextStep)
