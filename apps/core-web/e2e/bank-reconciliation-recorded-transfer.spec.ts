@@ -50,6 +50,8 @@ for (const viewport of [
     await expect(notice.getByRole('heading', { name: rec.heading })).toBeVisible()
     const button = notice.getByRole('button', { name: rec.link })
     expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 30)
+    const fits = await button.evaluate((element) => element.scrollWidth <= element.clientWidth)
+    expect(fits).toBe(true)
     await testInfo.attach(`recorded-transfer-suggestion-de-${viewport.width}`, {
       body: await page.screenshot(),
       contentType: 'image/png',

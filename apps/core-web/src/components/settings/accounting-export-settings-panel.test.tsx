@@ -401,6 +401,29 @@ describe('AccountingExportSettingsPanel', () => {
     expect(warning.textContent).not.toContain('DATEV')
   })
 
+  it('AUT-2887: export-only role without profile access sees the RZL draft mark once the preview names the profile', async () => {
+    previewMutateAsync.mockResolvedValue({ ...previewResult, profileCode: 'ACP-RZL-AT-EUR-1' })
+
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports={true} hideProfile />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByTestId('rzl-draft-format-notice-export')).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), {
+      target: { value: '01.01.2026' },
+    })
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), {
+      target: { value: '31.01.2026' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+    expect(await screen.findByTestId('rzl-draft-format-notice-export')).toHaveTextContent(
+      deSettings.legalEntities.profile.rzl.draft.text,
+    )
+  })
+
   it('AUT-1298: prefills entity and period from the URL, starts the preview and links back', async () => {
     previewMutateAsync.mockResolvedValue(previewResult)
     render(

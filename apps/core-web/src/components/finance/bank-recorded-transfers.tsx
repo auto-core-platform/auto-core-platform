@@ -41,7 +41,7 @@ function RecordedTransferRow({
         })}
       </span>
       <Button
-        className="max-sm:min-h-11"
+        className="max-sm:h-auto max-sm:min-h-11 max-sm:whitespace-normal max-sm:text-left"
         data-action-id={ENTITY_ACTION_IDS.bankTransactionLink}
         disabled={disabled}
         onClick={() => onLink(transfer)}

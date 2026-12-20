@@ -658,6 +658,8 @@ export class BankAllocationService {
           id: { not: payment.id },
           status: PaymentStatus.SETTLED,
           bank_transaction_id: { not: null },
+          // A manual transfer linked later changes no balance and never blocks an older undo (AUT-2913).
+          transfer_date: null,
           createdAt: { gt: payment.createdAt },
         },
         select: { id: true },

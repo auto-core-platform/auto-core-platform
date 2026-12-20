@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { type InfiniteData, type QueryClient, hashKey, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useScopeContextDigest } from '@/auth/use-scope-context-digest'
-import { getErrorMessageFromResponse, throwHttpError } from '@/lib/error-utils'
+import { getErrorMessageFromResponse, getHttpErrorStatus, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { cancelInfiniteList, infiniteListQueryOptions, refreshInfiniteList } from '@/lib/infinite-list-query'
 import { fetchWithAuth } from './client'
@@ -135,6 +135,26 @@ function dropTransactionAndSuggestions(
     queryKey: bankReconciliationKeys.suggestions(scopeDigest, transactionId),
     exact: true,
   })
+}
+
+/** A 409 means another user already handled the transaction: reload list, counters and suggestions (AUT-2910). */
+function reloadAfterConflict(
+  queryClient: QueryClient,
+  scopeDigest: string | undefined,
+  transactionId: string,
+  error: unknown,
+) {
+  if (getHttpErrorStatus(error) !== 409) return
+  // Fire and forget: the conflict toast must not wait for the reload, and a failing reload must not replace the 409.
+  void Promise.all([
+    refreshBankTransactions(queryClient, scopeDigest, 'UNMATCHED'),
+    refreshBankTransactions(queryClient, scopeDigest, 'MATCHED'),
+    refreshBankTransactions(queryClient, scopeDigest, 'IGNORED'),
+    queryClient.invalidateQueries({
+      queryKey: bankReconciliationKeys.suggestions(scopeDigest, transactionId),
+      exact: true,
+    }),
+  ]).catch(() => undefined)
 }
 
 async function parseJsonOrThrow<T>(response: Response, fallbackMessage: string): Promise<T> {
@@ -389,6 +409,7 @@ export function useConfirmBankTransaction() {
       }
       await refreshBankTransactions(queryClient, scopeDigest, 'MATCHED')
     },
+    onError: (error, variables) => reloadAfterConflict(queryClient, scopeDigest, variables.transactionId, error),
   })
 }
 
@@ -440,15 +461,14 @@ export function useIgnoreBankTransaction() {
           }),
         },
       )
-      return parseJsonOrThrow<BankTransactionActionResult>(
-        response,
-        i18n.t('finance:bankReconciliation.toast.ignoreFailed'),
-      )
+      if (!response.ok) await throwHttpError(response, i18n.t('finance:bankReconciliation.toast.ignoreFailed'))
+      return (await response.json()) as BankTransactionActionResult
     },
     onSuccess: async (_data, variables) => {
       dropTransactionAndSuggestions(queryClient, scopeDigest, variables.transactionId)
       await refreshBankTransactions(queryClient, scopeDigest, 'IGNORED')
     },
+    onError: (error, variables) => reloadAfterConflict(queryClient, scopeDigest, variables.transactionId, error),
   })
 }
 

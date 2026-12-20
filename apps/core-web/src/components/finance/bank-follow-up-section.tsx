@@ -15,7 +15,7 @@ import {
 import { InfoHint } from '@/components/ui/info-hint'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
 
 export const FOLLOW_UP_NOTE_MAX_LENGTH = 240
@@ -111,7 +111,11 @@ export function BankFollowUpSection({ open }: { open: boolean }) {
         </InfoHint>
       </div>
       {followUp.isLoading ? <Skeleton className="h-16 w-full" /> : null}
-      {followUp.isError ? <Alert variant="destructive">{t('bankReconciliation.accounting.loadFailed')}</Alert> : null}
+      {followUp.isError ? (
+        <Alert variant="destructive">
+          {getPermissionAwareErrorMessage(followUp.error, t('bankReconciliation.accounting.loadFailed'))}
+        </Alert>
+      ) : null}
       {followUp.isSuccess && items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('bankReconciliation.accounting.followUpEmpty')}</p>
       ) : null}

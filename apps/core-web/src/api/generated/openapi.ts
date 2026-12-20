@@ -11859,6 +11859,7 @@ export interface components {
             export_missing_fields: string[];
             mapping_rules: components["schemas"]["AccountingMappingRuleDto"][];
             required_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
+            optional_source_categories: components["schemas"]["SourceCategoryDefinitionDto"][];
             mapping_readiness: components["schemas"]["AccountingProfileReadinessDto"];
         };
         UpdateAccountingProfileDto: {
@@ -13989,6 +13990,8 @@ export interface components {
             dateFrom: string;
             dateTo: string;
             profileVersion: number;
+            /** @example ACP-RZL-AT-EUR-1 */
+            profileCode: string;
             previewHash: string;
             documentCount: number;
             /** @description Documents the profile cannot book; not in the file. */

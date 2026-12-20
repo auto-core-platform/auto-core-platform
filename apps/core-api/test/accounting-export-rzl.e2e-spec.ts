@@ -18,6 +18,7 @@ import {
 import {
   buildDeMappingRules,
   closeFinancePeriod,
+  openAccountingExportFinancePeriod,
 } from './accounting-export-test-utils.js';
 import { seedInvoiceReadyCustomer } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -208,22 +209,7 @@ describe('RZL accounting export (e2e)', () => {
   });
 
   async function openFinancePeriod() {
-    const currentYear = new Date().getFullYear();
-    await tenantPrisma.financeSettings.upsert({
-      where: { tenant_id: tenant.tenantId },
-      update: { lock_date: null },
-      create: {
-        tenant_id: tenant.tenantId,
-        fiscal_year_start_month: 1,
-        lock_date: null,
-        next_invoice_number: 1001,
-        invoice_prefix: `RE-${currentYear}-`,
-        next_sales_order_number: 1001,
-        sales_order_prefix: `SO-${currentYear}-`,
-        next_workshop_order_number: 1,
-        workshop_order_prefix: `WO-${currentYear}-`,
-      },
-    });
+    await openAccountingExportFinancePeriod(tenantPrisma, tenant.tenantId);
   }
 
   async function finalizeAtInvoice(
