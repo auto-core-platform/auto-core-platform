@@ -2212,7 +2212,6 @@
     "bankAccounts": {
       "title": "Weitere Empfangskonten",
       "hintLabel": "Hinweis zu weiteren Konten anzeigen",
-      "hint": "Auszüge dieser Konten lassen sich im Bankabgleich importieren. Auf Rechnungen steht weiterhin die IBAN oben. Eine IBAN gehört zu genau einem Rechtsträger.",
       "empty": "Keine weiteren Konten.",
       "label": "Bezeichnung (optional)",
       "add": "Konto hinzufügen",
@@ -2222,7 +2221,8 @@
       "removed": "Konto entfernt.",
       "removeFailed": "Konto konnte nicht entfernt werden.",
       "loadFailed": "Konten konnten nicht geladen werden.",
-      "removeAria": "Konto {{iban}} entfernen"
+      "removeAria": "Konto {{iban}} entfernen",
+      "accountsInfo": "Auszüge dieser Konten lassen sich im Bankabgleich importieren. Auf Rechnungen steht weiterhin die IBAN oben. Eine IBAN gehört zu genau einem Rechtsträger."
     }
   },
   "accountingExport": {

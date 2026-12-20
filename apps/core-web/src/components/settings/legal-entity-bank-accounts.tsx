@@ -67,7 +67,7 @@ export function LegalEntityBankAccounts({ legalEntityId }: { legalEntityId: stri
         <h4 id="seller-bank-accounts-heading" className="text-sm font-medium">
           {t('legalEntities.bankAccounts.title')}
         </h4>
-        <InfoHint label={t('legalEntities.bankAccounts.hintLabel')}>{t('legalEntities.bankAccounts.hint')}</InfoHint>
+        <InfoHint label={t('legalEntities.bankAccounts.hintLabel')}>{t('legalEntities.bankAccounts.accountsInfo')}</InfoHint>
       </div>
 
       {accountsQuery.isError ? (

@@ -23,6 +23,7 @@ export function useLegalEntityBankAccounts(legalEntityId: string) {
 export function useAddLegalEntityBankAccount(legalEntityId: string) {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['legal-entity-bank-accounts', 'add'],
     mutationFn: (payload: { iban: string; label?: string }) =>
       fetchJsonWithAuth<LegalEntityBankAccount>(
         `/api/legal-entities/${legalEntityId}/bank-accounts`,
@@ -40,6 +41,7 @@ export function useAddLegalEntityBankAccount(legalEntityId: string) {
 export function useRemoveLegalEntityBankAccount(legalEntityId: string) {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['legal-entity-bank-accounts', 'remove'],
     mutationFn: (accountId: string) =>
       fetchJsonWithAuth<void>(
         `/api/legal-entities/${legalEntityId}/bank-accounts/${accountId}`,

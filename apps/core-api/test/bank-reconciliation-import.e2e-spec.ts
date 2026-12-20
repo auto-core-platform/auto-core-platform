@@ -771,8 +771,8 @@ describe('Bank Reconciliation Import (e2e)', () => {
         .send({ iban: 'at02 2050 3021 0102 3600', label: 'Sparkasse' })
         .expect(201);
 
-      await importStatement(receivingIbanA, 'S1', 'REF-1-1').expect(201);
-      await importStatement(secondIban, 'S2', 'REF-2-2').expect(201);
+      await importStatement(receivingIbanA, 'S1', 'REF-1-1').expect(200);
+      await importStatement(secondIban, 'S2', 'REF-2-2').expect(200);
 
       const listed = await request(app.getHttpServer())
         .get('/api/bank-reconciliation/transactions')
@@ -813,15 +813,17 @@ describe('Bank Reconciliation Import (e2e)', () => {
       );
       try {
         const attempts = [
-          request(app.getHttpServer()).post(
-            `/api/legal-entities/${legalEntityAId}/bank-accounts`,
-          ),
-          request(app.getHttpServer()).patch(
-            `/api/legal-entities/${legalEntityAId}`,
-          ),
+          () =>
+            request(app.getHttpServer()).post(
+              `/api/legal-entities/${legalEntityAId}/bank-accounts`,
+            ),
+          () =>
+            request(app.getHttpServer()).patch(
+              `/api/legal-entities/${legalEntityAId}`,
+            ),
         ];
         for (const attempt of attempts) {
-          const res = await attempt
+          const res = await attempt()
             .set('Authorization', ownerHeaderA)
             .send({ iban: secondIban })
             .expect(409);

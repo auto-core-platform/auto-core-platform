@@ -2212,7 +2212,6 @@
     "bankAccounts": {
       "title": "Additional receiving accounts",
       "hintLabel": "Show hint about additional accounts",
-      "hint": "Statements of these accounts can be imported in bank reconciliation. Invoices still show the IBAN above. An IBAN belongs to exactly one legal entity.",
       "empty": "No additional accounts.",
       "label": "Label (optional)",
       "add": "Add account",
@@ -2222,7 +2221,8 @@
       "removed": "Account removed.",
       "removeFailed": "Could not remove the account.",
       "loadFailed": "Could not load the accounts.",
-      "removeAria": "Remove account {{iban}}"
+      "removeAria": "Remove account {{iban}}",
+      "accountsInfo": "Statements of these accounts can be imported in bank reconciliation. Invoices still show the IBAN above. An IBAN belongs to exactly one legal entity."
     }
   },
   "accountingExport": {
