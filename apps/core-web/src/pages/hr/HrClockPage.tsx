@@ -684,7 +684,6 @@ function EmployeeNotFoundAlert({ t }: { t: TFunction<'hr'> }) {
   return (
     <Alert data-testid='clock-employee-not-found'>
       <AlertTitle>{t('clock.employeeNotFound.title')}</AlertTitle>
-      <AlertDescription>{t('clock.employeeNotFound.description')}</AlertDescription>
     </Alert>
   )
 }

@@ -173,7 +173,6 @@
     "inactiveSuffix": "inaktiv",
     "employeeNotFound": {
       "title": "Mitarbeiter nicht gefunden",
-      "description": "Der Link verweist auf keinen Mitarbeiter. Bitte oben einen auswählen.",
       "placeholder": "Mitarbeiter wählen"
     },
     "unavailable": "Nicht verfügbar",
