@@ -351,9 +351,7 @@ describe('PurchaseInvoiceService', () => {
       });
       mockPrisma.legalEntity.findFirst.mockResolvedValue({ id: ENTITY });
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
-      jest
-        .spyOn(service, 'findOne')
-        .mockResolvedValue({ id: 'inv-1' } as never);
+      service.findOne = jest.fn().mockResolvedValue({ id: 'inv-1' });
     });
 
     it('sets the entity of a posted bill, scoped to the tenant', async () => {

@@ -13,8 +13,11 @@ import { seedDeAccountingExportProfile } from './accounting-export-test-utils.js
 import { teardownTestApp } from './test-lifecycle.js';
 
 const READINESS_PATH = '/api/finance/accounting-export-readiness';
-// Historical fixture dates: never compared with "today".
-const PERIOD = { dateFrom: '2026-03-01', dateTo: '2026-03-31' };
+// Fixed March 2026 scenario: the period and the bill date are built from the same parts.
+const day = (month: number, date: number) =>
+  new Date(Date.UTC(2026, month - 1, date));
+const iso = (value: Date) => value.toISOString().slice(0, 10);
+const PERIOD = { dateFrom: iso(day(3, 1)), dateTo: iso(day(3, 31)) };
 
 type Row = { id: string; kind: string; blockers: { code: string }[] };
 
@@ -48,8 +51,8 @@ describe('Accounting export readiness: purchase invoices with two legal entities
         vendor_invoice_number: number,
         invoice_number: `ER-${number}`,
         status: 'POSTED',
-        invoice_date: new Date('2026-03-10T00:00:00.000Z'),
-        due_date: new Date('2026-04-10T00:00:00.000Z'),
+        invoice_date: day(3, 10),
+        due_date: day(4, 10),
         total_amount: 120,
         legal_entity_id: legalEntityId,
         lines: {
