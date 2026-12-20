@@ -6,6 +6,9 @@ import {
 import { CustomFieldsGdprService } from './custom-fields-gdpr.service.js';
 
 describe('CustomFieldsGdprService', () => {
+  const signatureRequests = {
+    cancelOpenInTx: jest.fn().mockResolvedValue([]),
+  };
   const tenantId = 'tenant-1';
   const customerId = 'cust-1';
 
@@ -76,29 +79,25 @@ describe('CustomFieldsGdprService', () => {
         ]),
       },
       customerContactPoint: {
-        findMany: jest
-          .fn()
-          .mockResolvedValue([
-            {
-              id: 'cp-1',
-              channel: 'EMAIL',
-              is_current: true,
-              transport_validity: 'VALID',
-            },
-          ]),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'cp-1',
+            channel: 'EMAIL',
+            is_current: true,
+            transport_validity: 'VALID',
+          },
+        ]),
       },
       customerConsent: {
-        findMany: jest
-          .fn()
-          .mockResolvedValue([
-            {
-              id: 'consent-1',
-              channel: 'EMAIL',
-              purpose: 'SERVICE',
-              status: 'GRANTED',
-              sequence: 1,
-            },
-          ]),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'consent-1',
+            channel: 'EMAIL',
+            purpose: 'SERVICE',
+            status: 'GRANTED',
+            sequence: 1,
+          },
+        ]),
       },
       salesOrder: {
         findMany: jest
@@ -139,9 +138,16 @@ describe('CustomFieldsGdprService', () => {
         ]),
       },
       vehicleParty: {
-        findMany: jest.fn().mockResolvedValue([
-          { id: 'vp-1', vehicle_id: 'veh-1', role: 'OWNER', source: 'MANUAL' },
-        ]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            {
+              id: 'vp-1',
+              vehicle_id: 'veh-1',
+              role: 'OWNER',
+              source: 'MANUAL',
+            },
+          ]),
       },
       auditLog: {
         findMany: jest.fn().mockResolvedValue([
@@ -173,6 +179,7 @@ describe('CustomFieldsGdprService', () => {
           .mockReturnValue({ role: 'ADMIN', userId: 'u1' }),
       } as never,
       { recordTenantMutation: jest.fn() } as never,
+      signatureRequests as never,
     );
 
     const pkg = await service.exportCustomerArt15Package(customerId);
@@ -260,6 +267,14 @@ describe('CustomFieldsGdprService', () => {
       vehicle: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      site: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopBookingRequest: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      importJob: { findMany: jest.fn().mockResolvedValue([]) },
+      importJobRow: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       customerNote: {
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -280,6 +295,7 @@ describe('CustomFieldsGdprService', () => {
           .mockReturnValue({ role: 'OWNER', userId: 'u1' }),
       } as never,
       auditService as never,
+      signatureRequests as never,
     );
 
     const res = await service.eraseCustomerPersonalData(customerId);
@@ -288,6 +304,13 @@ describe('CustomFieldsGdprService', () => {
       erased: true,
       already_erased: false,
     });
+    expect(signatureRequests.cancelOpenInTx).toHaveBeenCalledWith(
+      prisma,
+      { tenantId, customerId },
+      'CUSTOMER_ERASED',
+      'u1',
+    );
+    expect(prisma.importJob.findMany).toHaveBeenCalled();
     expect(prisma.customer.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: customerId, tenant_id: tenantId },
@@ -357,6 +380,7 @@ describe('CustomFieldsGdprService', () => {
           .mockReturnValue({ role: 'OWNER', userId: 'u1' }),
       } as never,
       auditService as never,
+      signatureRequests as never,
     );
 
     await expect(
@@ -378,6 +402,14 @@ describe('CustomFieldsGdprService', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      site: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopBookingRequest: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      importJob: { findMany: jest.fn().mockResolvedValue([]) },
+      importJobRow: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       customerContactPoint: { updateMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
       auditLog: {
@@ -398,6 +430,7 @@ describe('CustomFieldsGdprService', () => {
           .mockReturnValue({ role: 'OWNER', userId: 'u1' }),
       } as never,
       auditService as never,
+      signatureRequests as never,
     );
 
     const res = await service.eraseCustomerPersonalData(customerId);
@@ -430,6 +463,7 @@ describe('CustomFieldsGdprService', () => {
           .mockReturnValue({ role: 'ADMIN', userId: 'u1' }),
       } as never,
       { recordTenantMutation: jest.fn() } as never,
+      signatureRequests as never,
     );
 
     await expect(

@@ -1222,6 +1222,7 @@
   "SIGNATURE_REQUEST_BUSY": "Die Unterschriftsanfrage wird gerade geändert. Bitte erneut versuchen.",
   "SIGNATURE_REQUEST_OPEN": "Für diese Version läuft bereits eine Unterschriftsanfrage.",
   "SIGNATURE_REQUEST_SIGNED": "Die Unterschriftsanfrage ist bereits unterschrieben.",
+  "SIGNATURE_CUSTOMER_ERASED": "Der Kunde ist gelöscht. Keine neue Unterschrift möglich.",
   "SIGNATURE_REMINDER_NOT_POSSIBLE": "Für diese Unterschriftsanfrage ist keine Erinnerung möglich.",
   "SIGNATURE_REMINDER_LIMIT": "Es wurden bereits drei Erinnerungen gesendet.",
   "SIGNATURE_REMINDER_TOO_SOON": "Die letzte Erinnerung liegt weniger als 24 Stunden zurück.",

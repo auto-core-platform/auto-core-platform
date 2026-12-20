@@ -934,6 +934,7 @@
     "SETTLEMENT_NOTHING_OUTSTANDING": "Nothing is outstanding on this invoice.",
     "SETTLEMENT_NOT_IN_SLICE": "Settlement not in slice.",
     "SIGNATURE_CLIENT_REQUIRED": "Choose the tablet the customer signs on.",
+    "SIGNATURE_CUSTOMER_ERASED": "The customer is erased. No new signature possible.",
     "SIGNATURE_LINK_EMAIL_INCOMPLETE": "The signing-link email cannot be written for this request.",
     "SIGNATURE_LINK_NOT_AVAILABLE": "The link is no longer available.",
     "SIGNATURE_RECIPIENT_INVALID": "The email address for the signing link is not valid.",

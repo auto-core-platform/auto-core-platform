@@ -11,6 +11,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { auditEntityTypeSpellings } from '../audit/audit-entity-type.util.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
+import { SignatureRequestService } from '../signature/signature-request.service.js';
+import {
+  anonymizeBookingRequests,
+  anonymizeImportRows,
+} from './customer-erasure-residue.js';
 import { asPlainRecord } from './custom-fields.validation.js';
 
 export interface Art15CustomFieldEntry {
@@ -54,6 +59,7 @@ export class CustomFieldsGdprService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly auditService: AuditService,
+    private readonly signatureRequests: SignatureRequestService,
   ) {}
 
   private mapCustomFieldEntries(
@@ -416,7 +422,7 @@ export class CustomFieldsGdprService {
 
     const existing = await this.prisma.customer.findFirst({
       where: { id: customerId, tenant_id: tenantId },
-      select: { id: true },
+      select: { id: true, email: true },
     });
     if (!existing) {
       throw new NotFoundException(`Customer with ID ${customerId} not found`);
@@ -465,6 +471,21 @@ export class CustomFieldsGdprService {
         if (await this.isCustomerErased(tenantId, customerId, tx)) {
           throw new CustomerAlreadyErasedError();
         }
+
+        // Open signature requests end here; a new one for this customer is refused afterwards (AUT-2818).
+        await this.signatureRequests.cancelOpenInTx(
+          tx,
+          { tenantId, customerId },
+          'CUSTOMER_ERASED',
+          actorUserId,
+        );
+        await anonymizeBookingRequests(
+          tx,
+          tenantId,
+          customerId,
+          existing.email,
+        );
+        await anonymizeImportRows(tx, tenantId, customerId);
 
         await tx.customerContactPoint.updateMany({
           where: { tenant_id: tenantId, customer_id: customerId },

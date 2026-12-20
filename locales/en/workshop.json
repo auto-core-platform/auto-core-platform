@@ -3563,6 +3563,7 @@
       "SIGNATURE_REMINDER_LIMIT": "At most 3 reminders.",
       "SIGNATURE_REMINDER_NOT_POSSIBLE": "A reminder is not possible.",
       "SIGNATURE_REQUEST_SIGNED": "The request is already signed.",
+      "SIGNATURE_CUSTOMER_ERASED": "The customer is erased. No new signature possible.",
       "SIGNATURE_REQUEST_BUSY": "The request is being processed.",
       "SIGNATURE_LINK_NOT_AVAILABLE": "The link is no longer available.",
       "SIGNED_DOCUMENT_NOT_AVAILABLE": "No signed PDF available.",

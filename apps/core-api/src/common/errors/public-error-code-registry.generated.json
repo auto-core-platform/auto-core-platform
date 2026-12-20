@@ -3716,6 +3716,10 @@
       "public": true,
       "params": []
     },
+    "SIGNATURE_CUSTOMER_ERASED": {
+      "public": true,
+      "params": []
+    },
     "SIGNATURE_LINK_EMAIL_INCOMPLETE": {
       "public": true,
       "params": []

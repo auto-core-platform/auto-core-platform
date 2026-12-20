@@ -1,0 +1,108 @@
+import { Prisma } from '@prisma/client';
+
+/** Placeholder for the NOT NULL e-mail columns of an anonymised booking request. */
+export const ERASED_BOOKING_EMAIL = 'anonymisiert@erased.invalid';
+const ERASED_BOOKING_NAME = 'Anonymisiert';
+
+/**
+ * Online booking requests of a customer (AUT-2818): the ones that became one of the customer's orders, the ones
+ * attached to such an order, and the ones sent with the customer's e-mail address. Every query carries `tenant_id`.
+ */
+async function findBookingRequestIds(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+  customerEmail: string | null,
+): Promise<string[]> {
+  const sites = await tx.site.findMany({
+    where: { tenant_id: tenantId },
+    select: { id: true },
+  });
+  const orders = await tx.workshopOrder.findMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      OR: [{ site_id: { in: sites.map((s) => s.id) } }, { site_id: null }],
+    },
+    select: { id: true, online_booking_request_id: true },
+  });
+  const ids = new Set(
+    orders.flatMap((o) =>
+      o.online_booking_request_id ? [o.online_booking_request_id] : [],
+    ),
+  );
+  const normalizedEmail = customerEmail?.trim().toLowerCase();
+  const matches = await tx.workshopBookingRequest.findMany({
+    where: {
+      tenant_id: tenantId,
+      OR: [
+        ...(orders.length
+          ? [{ attached_order_id: { in: orders.map((o) => o.id) } }]
+          : []),
+        ...(normalizedEmail ? [{ email_normalized: normalizedEmail }] : []),
+      ],
+    },
+    select: { id: true },
+  });
+  for (const match of matches) ids.add(match.id);
+  return [...ids];
+}
+
+/** Removes name, e-mail, phone, free text and OTP hash of the customer's booking requests. */
+export async function anonymizeBookingRequests(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+  customerEmail: string | null,
+): Promise<number> {
+  const ids = await findBookingRequestIds(
+    tx,
+    tenantId,
+    customerId,
+    customerEmail,
+  );
+  if (ids.length === 0) return 0;
+  const result = await tx.workshopBookingRequest.updateMany({
+    where: { tenant_id: tenantId, id: { in: ids } },
+    data: {
+      customer_name: ERASED_BOOKING_NAME,
+      email: ERASED_BOOKING_EMAIL,
+      email_normalized: ERASED_BOOKING_EMAIL,
+      phone: null,
+      message: null,
+      vehicle_label: null,
+      otp_hash: null,
+    },
+  });
+  return result.count;
+}
+
+/**
+ * Clears the personal payload of the customer's import rows: the normalised row, the issue lists and the
+ * before-snapshot. An UPDATE row without snapshot cannot be undone, so an undo never restores erased data.
+ */
+export async function anonymizeImportRows(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+): Promise<number> {
+  const jobs = await tx.importJob.findMany({
+    where: { tenant_id: tenantId, entity_type: 'CUSTOMER' },
+    select: { id: true },
+  });
+  if (jobs.length === 0) return 0;
+  const result = await tx.importJobRow.updateMany({
+    where: {
+      tenant_id: tenantId,
+      import_job_id: { in: jobs.map((j) => j.id) },
+      entity_id: customerId,
+    },
+    data: {
+      normalized_json: Prisma.DbNull,
+      before_snapshot_json: Prisma.DbNull,
+      errors_json: Prisma.DbNull,
+      warnings_json: Prisma.DbNull,
+    },
+  });
+  return result.count;
+}
