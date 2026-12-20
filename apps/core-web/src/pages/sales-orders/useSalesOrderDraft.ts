@@ -67,6 +67,25 @@ async function persistDraft(
   return saved
 }
 
+/**
+ * Schedules an autosave when the form content changes. `watch` returns new references on every render, so the
+ * effect is keyed on the serialized content: otherwise each save (which re-renders) would schedule the next one.
+ */
+function useAutoSaveOnChange(
+  form: UseFormReturn<SalesOrderForm>,
+  triggerAutoSave: FlushDeps['triggerAutoSave'],
+  markInvalid: () => void,
+  contentKey: string,
+) {
+  const isDirty = form.formState.isDirty
+  useEffect(() => {
+    if (!isDirty) return
+    const values = form.getValues()
+    if (hasInvalidLines(values.items)) markInvalid()
+    else void triggerAutoSave(values)
+  }, [contentKey, isDirty, form, triggerAutoSave, markInvalid])
+}
+
 /** Debounced draft autosave for the sales order form, plus the "done" navigation. */
 export function useSalesOrderDraft(
   form: UseFormReturn<SalesOrderForm>,
@@ -116,19 +135,7 @@ export function useSalesOrderDraft(
     shouldSave: (snapshot) => Boolean(snapshot.customer_id) && (orderIdRef.current !== null || snapshot.items.length > 0),
   })
 
-  // `watch` returns new references on every render: key the effect on the content, or each save (which
-  // re-renders) would schedule the next one.
-  const isDirty = form.formState.isDirty
-  const snapshotKey = JSON.stringify({ customerId, vehicleId, notes, items })
-  useEffect(() => {
-    if (!isDirty) return
-    const values = form.getValues()
-    if (hasInvalidLines(values.items)) {
-      markInvalid()
-      return
-    }
-    void triggerAutoSave(values)
-  }, [snapshotKey, isDirty, form, triggerAutoSave, markInvalid])
+  useAutoSaveOnChange(form, triggerAutoSave, markInvalid, JSON.stringify({ customerId, vehicleId, notes, items }))
 
   const finish = async () => {
     if (hasInvalidLines(items)) {
@@ -144,11 +151,7 @@ export function useSalesOrderDraft(
       },
       { immediate: true },
     )
-    if (orderIdRef.current) {
-      navigate(`/sales-orders/${orderIdRef.current}`)
-      return
-    }
-    navigate('/sales-orders')
+    navigate(orderIdRef.current ? `/sales-orders/${orderIdRef.current}` : '/sales-orders')
   }
 
   // Entries the server does not have yet: never saved, or changed since the last confirmed save
