@@ -16,10 +16,10 @@ Lock helper: `SystemPrismaService.withCronJobLock(jobName, fn)` pins one connect
 | `document-branding-extraction-recovery` | Every minute | `DocumentBrandingExtractionRecoveryService` | Re-dispatch stalled logo extractions and retention cleanup. |
 | `document-branding-upload-recovery` | Every minute | `DocumentBrandingUploadRecoveryService` | Requeue stalled branding uploads and purge expired quarantine assets. |
 | `domain-event-consumer-recovery` | Every minute | `DomainEventConsumerRecoveryService` | Catch up workshop estimate-decided domain event consumers. |
-| `hr-shift-close` | `59 23 * * *` | `HrAttendanceSchedulerService` | Nightly auto `CLOCK_OUT` for open HR attendance shifts. |
+| `hr-shift-close` | `0 * * * *` | `HrAttendanceSchedulerService` | Hourly run: auto `CLOCK_OUT` for HR attendance shifts open for more than 14 hours. |
 | `import-job-row-purge` | `31 3 * * *` | `ImportRetentionService` | Purge legacy import row payloads after 180 days per tenant (job headers and external IDs kept). |
 | `landing-demo-access-cleanup` | Daily 03:00 | `LandingDemoAccessCleanupService` | Deactivate expired demo memberships and stale public rate-limit counters. |
-| `mechanic-shift-close` | `59 23 * * *` | `MechanicSchedulerService` | Nightly auto-close open mechanic `LaborEntry` rows. |
+| `mechanic-shift-close` | `0 * * * *` | `MechanicSchedulerService` | Hourly run: closes mechanic `LaborEntry` rows open for more than 14 hours. |
 | `notification-outbox-recovery` | Every minute | `NotificationOutboxRecoveryService` | Fail stale notices, release expired leases, wake due outbox rows. |
 | `notification-outbox-body-purge` | `17 3 * * *` | `NotificationOutboxRetentionService` | Clear terminal notification bodies after retention. |
 | `registration-intake-byte-purge` | Every minute | `RegistrationIntakeBytePurgeService` | Delete registration intake page bytes after apply (outbox claim). |
