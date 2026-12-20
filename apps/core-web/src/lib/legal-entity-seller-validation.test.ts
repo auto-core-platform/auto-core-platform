@@ -66,4 +66,10 @@ describe('sellerFieldErrorsFromIssues', () => {
       vatId: 'LEGAL_ENTITY_VAT_ID_INVALID',
     })
   })
+
+  it('reports an IBAN of another legal entity as its own error (AUT-2922)', () => {
+    expect(
+      sellerFieldErrorsFromIssues([{ field: 'iban', code: 'LEGAL_ENTITY_IBAN_IN_USE' }]),
+    ).toEqual({ iban: 'LEGAL_ENTITY_IBAN_IN_USE' })
+  })
 })

@@ -1,7 +1,11 @@
 import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Upload } from 'lucide-react'
-import type { BankTransactionStatus, BankTransactionSummary } from '@/api/useBankReconciliation'
+import {
+  useBankAccountIbans,
+  type BankTransactionStatus,
+  type BankTransactionSummary,
+} from '@/api/useBankReconciliation'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { BankIgnoreReasonDialog } from '@/components/finance/bank-ignore-reason-dialog'
 import { Button } from '@/components/ui/button'
@@ -98,6 +102,7 @@ export default function BankReconciliationPage() {
   }, [])
 
   const accounting = useBankAccountingSheet()
+  const accountIbans = useBankAccountIbans()
 
   const compact = useIsBelowWidth(DETAIL_INLINE_MIN_WIDTH)
   const review = useBankReconciliationReview(triggerUpload, compact, accounting.openAccounting)
@@ -163,6 +168,9 @@ export default function BankReconciliationPage() {
         hasFilters={review.filterState.hasFilters}
         periodReversed={review.filterState.periodReversed}
         onClear={review.filterState.clear}
+        accounts={accountIbans}
+        account={review.filterState.filters.iban}
+        onAccountChange={review.filterState.setIban}
       />
 
       <Tabs
@@ -197,6 +205,7 @@ export default function BankReconciliationPage() {
                     isFetchingNextPage={review.transactionsQuery.isFetchingNextPage}
                     onLoadMore={() => void review.transactionsQuery.fetchNextPage()}
                     onUploadClick={triggerUpload}
+                    showAccount={accountIbans.length > 1}
                   />
                 </div>
 

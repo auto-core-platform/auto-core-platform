@@ -15,6 +15,7 @@ import { CreateLegalEntityDto, UpdateLegalEntityDto } from './dto/site.dto.js';
 import { toLegalEntityResponse } from './legal-entity.mapper.js';
 import { buildLegalEntitySellerUpdateData } from './legal-entity-seller.validation.js';
 import { buildLegalEntityProfileUpdateData } from './legal-entity-profile-update.data.js';
+import { assertIbanFreeForEntity } from './legal-entity-bank-account.service.js';
 import { assertTenantAdmin } from './site.authorization.js';
 import { isForeignKeyViolation } from './site.helpers.js';
 import { validateLegalEntityCreateInput } from './site.validator.js';
@@ -160,12 +161,35 @@ export class LegalEntityService {
     }
 
     const sellerUpdate = buildLegalEntitySellerUpdateData(existing, dto);
+    const newIban =
+      typeof sellerUpdate.iban === 'string' &&
+      sellerUpdate.iban !== existing.iban
+        ? sellerUpdate.iban
+        : null;
+    if (newIban) {
+      await assertIbanFreeForEntity(
+        this.prisma,
+        tenantId,
+        existing.id,
+        newIban,
+      );
+    }
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const row = await tx.legalEntity.update({
         where: { id: existing.id },
         data: buildLegalEntityProfileUpdateData(existing, dto, sellerUpdate),
       });
+      if (newIban) {
+        // Promoting an additional account to the main account must not list it twice.
+        await tx.legalEntityBankAccount.deleteMany({
+          where: {
+            tenant_id: tenantId,
+            legal_entity_id: existing.id,
+            iban: newIban,
+          },
+        });
+      }
       if (dto.isActive !== undefined && dto.isActive !== existing.is_active) {
         await advanceScopeEpoch(tx, {
           kind: 'tenantAuthorization',

@@ -1254,7 +1254,9 @@
         "quarter": "Quartal",
         "all": "Alle"
       },
-      "toBeforeFrom": "Bis liegt vor Von."
+      "toBeforeFrom": "Bis liegt vor Von.",
+      "account": "Konto",
+      "allAccounts": "Alle Konten"
     },
     "ignoreDialog": {
       "title": "Grund für Ignorieren",

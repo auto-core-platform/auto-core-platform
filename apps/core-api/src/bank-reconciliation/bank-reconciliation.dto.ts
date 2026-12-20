@@ -234,6 +234,18 @@ export class BankTransactionFilterQueryDto {
   @IsOptional()
   @IsUUID()
   legal_entity_id?: string;
+
+  @ApiPropertyOptional({
+    description: 'AUT-2922: only transactions of this receiving account.',
+    maxLength: 42,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(42)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.replace(/\s+/g, '').toUpperCase() : value,
+  )
+  receiving_iban?: string;
 }
 
 export class BankTransactionSummaryDto {

@@ -302,6 +302,8 @@
   "ACP_RKSV_UNAVAILABLE": "ACP RKSV (fiskaly) ist in dieser Umgebung noch nicht verfügbar.",
   "LEGAL_ENTITY_NAME_TAKEN": "Ein Rechtsträger mit diesem Namen existiert bereits.",
   "LEGAL_ENTITY_HAS_ACTIVE_SITES": "Der Rechtsträger hat noch aktive Standorte. Zuerst Standorte umziehen oder deaktivieren.",
+  "LEGAL_ENTITY_IBAN_IN_USE": "Diese IBAN gehört bereits zu einem Rechtsträger dieses Betriebs.",
+  "LEGAL_ENTITY_BANK_ACCOUNT_IBAN_INVALID": "Die IBAN ist ungültig. Bitte prüfen.",
   "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": "Bitte einen Grund für die Stornierung angeben.",
   "PURCHASE_INVOICE_HAS_PAYMENTS": "Die Rechnung hat Zahlungen. Bitte zuerst die Zahlungen stornieren.",
   "PURCHASE_INVOICE_NOT_CANCELLABLE": "Nur gebuchte, nicht bezahlte Rechnungen lassen sich stornieren.",

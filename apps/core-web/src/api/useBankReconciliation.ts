@@ -24,13 +24,15 @@ export type BankTransactionStatus = components['schemas']['BankTransactionStatus
 export type BankTransactionSummary = components['schemas']['BankTransactionSummaryDto']
 
 /** Search and booking date filters shared by the list and its summary. */
-export type BankTransactionFilters = { q: string; dateFrom: string; dateTo: string }
-export const NO_BANK_FILTERS: BankTransactionFilters = { q: '', dateFrom: '', dateTo: '' }
+/** `iban` narrows the list to one receiving account (AUT-2922); empty = all accounts. */
+export type BankTransactionFilters = { q: string; dateFrom: string; dateTo: string; iban: string }
+export const NO_BANK_FILTERS: BankTransactionFilters = { q: '', dateFrom: '', dateTo: '', iban: '' }
 
 function filterParams(filters: BankTransactionFilters, params = new URLSearchParams()) {
   if (filters.q.trim()) params.set('q', filters.q.trim())
   if (filters.dateFrom) params.set('dateFrom', filters.dateFrom)
   if (filters.dateTo) params.set('dateTo', filters.dateTo)
+  if (filters.iban) params.set('receiving_iban', filters.iban)
   return params
 }
 
@@ -239,6 +241,12 @@ export function useBankImportAccounts() {
       )
     },
   })
+}
+
+/** IBANs of all accounts that have imported statements, sorted; the list shows account filter and column from two on. */
+export function useBankAccountIbans(): string[] {
+  const { data } = useBankImportAccounts()
+  return useMemo(() => (data?.data ?? []).map((account) => account.receiving_iban), [data])
 }
 
 export function useBankImportHistory(iban: string | null) {

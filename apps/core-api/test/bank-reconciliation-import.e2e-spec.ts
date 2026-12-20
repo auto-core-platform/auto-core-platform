@@ -184,6 +184,9 @@ describe('Bank Reconciliation Import (e2e)', () => {
         await prismaA.bankStatementImport.deleteMany({
           where: { tenant_id: tenantAId },
         });
+        await prismaA.legalEntityBankAccount.deleteMany({
+          where: { tenant_id: tenantAId },
+        });
       });
     }
     if (prismaB) {
@@ -712,6 +715,134 @@ describe('Bank Reconciliation Import (e2e)', () => {
         expect(res.body.code).toBe('BANK_STATEMENT_UNKNOWN_ACCOUNT');
         expect(JSON.stringify(res.body)).not.toContain('AT000000000000000000');
       });
+  });
+
+  describe('two receiving accounts of one legal entity (AUT-2922)', () => {
+    const secondIban = 'AT022050302101023600';
+    const credit = (bankRef: string, amount: string) => ({
+      amount,
+      currency: 'EUR',
+      cdtDbtInd: 'CRDT' as const,
+      bookingDate: '2026-11-10',
+      bankRef,
+      remitterName: 'Muster GmbH',
+    });
+    const importStatement = (iban: string, id: string, ref: string) =>
+      request(app.getHttpServer())
+        .post('/api/bank-reconciliation/imports')
+        .set('Authorization', ownerHeaderA)
+        .attach(
+          'file',
+          buildCamt053Fixture({
+            receivingIban: iban,
+            statementId: id,
+            entries: [credit(ref, '10.00')],
+          }),
+          `${id}.xml`,
+        );
+
+    afterEach(async () => {
+      await runWithTenantContext(tenantAId, async () => {
+        await prismaA.legalEntityBankAccount.deleteMany({
+          where: { tenant_id: tenantAId },
+        });
+        await prismaA.legalEntity.update({
+          where: { id: legalEntityAId },
+          data: { iban: receivingIbanA },
+        });
+      });
+    });
+
+    it('imports both accounts, filters the list by account and keeps old rows after the main IBAN changes', async () => {
+      await request(app.getHttpServer())
+        .patch('/api/finance/settings')
+        .set('Authorization', ownerHeaderA)
+        .send({ bank_reconciliation_enabled: true })
+        .expect(200);
+
+      await importStatement(secondIban, 'S2-before', 'REF-2-1').expect(400);
+      await request(app.getHttpServer())
+        .post(`/api/legal-entities/${legalEntityAId}/bank-accounts`)
+        .set('Authorization', ownerHeaderA)
+        .send({ iban: 'at02 2050 3021 0102 3600', label: 'Sparkasse' })
+        .expect(201);
+
+      await importStatement(receivingIbanA, 'S1', 'REF-1-1').expect(201);
+      await importStatement(secondIban, 'S2', 'REF-2-2').expect(201);
+
+      const listed = await request(app.getHttpServer())
+        .get('/api/bank-reconciliation/transactions')
+        .set('Authorization', ownerHeaderA)
+        .query({ status: 'UNMATCHED', receiving_iban: secondIban })
+        .expect(200);
+      expect(
+        listed.body.data.map(
+          (row: { receiving_iban: string }) => row.receiving_iban,
+        ),
+      ).toEqual([secondIban]);
+
+      // The main account (invoices) is replaced: earlier rows stay visible.
+      await request(app.getHttpServer())
+        .patch(`/api/legal-entities/${legalEntityAId}`)
+        .set('Authorization', ownerHeaderA)
+        .send({ iban: 'DE89370400440532013000' })
+        .expect(200);
+      const afterChange = await request(app.getHttpServer())
+        .get('/api/bank-reconciliation/transactions')
+        .set('Authorization', ownerHeaderA)
+        .query({ status: 'UNMATCHED' })
+        .expect(200);
+      expect(afterChange.body.data).toHaveLength(2);
+    });
+
+    it('reports an IBAN of another legal entity when saving, not at import', async () => {
+      const other = await runWithTenantContext(tenantAId, async () =>
+        prismaA.legalEntity.create({
+          data: {
+            tenant_id: tenantAId,
+            name: 'Other Entity GmbH',
+            country_iso: 'AT',
+            is_active: true,
+            iban: secondIban,
+          },
+        }),
+      );
+      try {
+        await request(app.getHttpServer())
+          .post(`/api/legal-entities/${legalEntityAId}/bank-accounts`)
+          .set('Authorization', ownerHeaderA)
+          .send({ iban: secondIban })
+          .expect(409)
+          .expect((res) => {
+            expect(res.body.code).toBe('LEGAL_ENTITY_IBAN_IN_USE');
+          });
+        await request(app.getHttpServer())
+          .patch(`/api/legal-entities/${legalEntityAId}`)
+          .set('Authorization', ownerHeaderA)
+          .send({ iban: secondIban })
+          .expect(409)
+          .expect((res) => {
+            expect(res.body.code).toBe('LEGAL_ENTITY_IBAN_IN_USE');
+          });
+      } finally {
+        await runWithTenantContext(tenantAId, async () => {
+          await prismaA.legalEntity.delete({ where: { id: other.id } });
+        });
+      }
+    });
+
+    it('denies non-admin roles and other tenants', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/legal-entities/${legalEntityAId}/bank-accounts`)
+        .set('Authorization', accountingHeaderA)
+        .send({ iban: secondIban })
+        .expect(403);
+      await request(app.getHttpServer())
+        .post(`/api/legal-entities/${legalEntityAId}/bank-accounts`)
+        .set('Authorization', ownerHeaderB)
+        .send({ iban: secondIban })
+        .expect(404);
+    });
   });
 
   describe('rejects unusable files with a specific error code', () => {

@@ -1254,7 +1254,9 @@
         "quarter": "Quarter",
         "all": "All"
       },
-      "toBeforeFrom": "To is before From."
+      "toBeforeFrom": "To is before From.",
+      "account": "Account",
+      "allAccounts": "All accounts"
     },
     "ignoreDialog": {
       "title": "Reason for ignoring",

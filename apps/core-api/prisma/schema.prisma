@@ -132,6 +132,7 @@ model Tenant {
   legalEntityFinanceSettings       LegalEntityFinanceSettings[]
   invoiceItems                     InvoiceItem[]
   bankStatementImports             BankStatementImport[]
+  legalEntityBankAccounts          LegalEntityBankAccount[]
   bankTransactions                 BankTransaction[]
   bankExportBatches                BankExportBatch[]
   creditNotes                      CreditNote[]
@@ -697,6 +698,7 @@ model LegalEntity {
   sites                            Site[]
   fiscal_registers                 FiscalRegister[]
   payments                         Payment[]
+  bankAccounts                     LegalEntityBankAccount[]
   bankStatementImports             BankStatementImport[]
   bankTransactions                 BankTransaction[]
   bankExportBatches                BankExportBatch[]
@@ -732,6 +734,23 @@ model LegalEntity {
   @@index([tax_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "legal_entities_tax_number_trgm_idx")
   @@index([registration_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "legal_entities_registration_number_trgm_idx")
   @@map("legal_entities")
+}
+
+/// AUT-2922: additional receiving accounts of a legal entity (the main account stays legal_entities.iban and is the one on invoices). An IBAN belongs to one legal entity per tenant.
+model LegalEntityBankAccount {
+  id              String      @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id String
+  legal_entity    LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  iban            String
+  label           String?
+  createdAt       DateTime    @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, iban])
+  @@index([tenant_id, legal_entity_id])
+  @@map("legal_entity_bank_accounts")
 }
 
 model FiscalRegister {

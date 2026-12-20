@@ -10,6 +10,7 @@ import {
   type BankTransactionItem,
   type BankTransactionStatus,
 } from '@/api/useBankReconciliation'
+import { shortIban } from './BankImportStatus'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import {
   AlertDialog,
@@ -103,10 +104,12 @@ function TransactionRow({
   tx,
   isSelected,
   onSelect,
+  showAccount,
 }: {
   tx: BankTransactionItem
   isSelected: boolean
   onSelect: (id: string) => void
+  showAccount: boolean
 }) {
   const { t } = useTranslation(['finance'])
   return (
@@ -140,6 +143,11 @@ function TransactionRow({
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           {tx.reference_text ? (
             <span className="max-w-full truncate">{tx.reference_text}</span>
+          ) : null}
+          {showAccount ? (
+            <span className="shrink-0" data-testid="bank-row-account">
+              {shortIban(tx.receiving_iban)}
+            </span>
           ) : null}
         </div>
         <span className="shrink-0">{formatDate(tx.booking_date)}</span>
@@ -210,6 +218,7 @@ function TransactionListRows({
   hasNextPage,
   isFetchingNextPage,
   onLoadMore,
+  showAccount,
 }: {
   transactions: readonly BankTransactionItem[]
   selectedTxId: string | null
@@ -217,6 +226,7 @@ function TransactionListRows({
   hasNextPage: boolean
   isFetchingNextPage: boolean
   onLoadMore: () => void
+  showAccount: boolean
 }) {
   const { t } = useTranslation(['finance'])
   return (
@@ -227,7 +237,13 @@ function TransactionListRows({
         className="space-y-2"
       >
         {transactions.map((tx) => (
-          <TransactionRow key={tx.id} tx={tx} isSelected={tx.id === selectedTxId} onSelect={onSelect} />
+          <TransactionRow
+            key={tx.id}
+            tx={tx}
+            isSelected={tx.id === selectedTxId}
+            onSelect={onSelect}
+            showAccount={showAccount}
+          />
         ))}
       </div>
       {hasNextPage ? (
@@ -267,6 +283,8 @@ export function TransactionListPane({
   isFetchingNextPage: boolean
   onLoadMore: () => void
   onUploadClick: () => void
+  /** More than one receiving account: each row names its account. */
+  showAccount: boolean
 }) {
   useRestoreRowFocus(rows.selectedTxId, rows.transactions)
 

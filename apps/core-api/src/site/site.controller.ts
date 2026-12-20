@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -32,13 +33,21 @@ import {
   SetActiveSiteDto,
   UpdateSiteDto,
 } from './dto/site.dto.js';
+import {
+  CreateLegalEntityBankAccountDto,
+  LegalEntityBankAccountDto,
+} from './dto/legal-entity-bank-account.dto.js';
+import { LegalEntityBankAccountService } from './legal-entity-bank-account.service.js';
 import { SiteService } from './site.service.js';
 
 @ApiTags('legal-entities')
 @UseGuards(PermissionGuard)
 @Controller('legal-entities')
 export class LegalEntityController {
-  constructor(private readonly siteService: SiteService) {}
+  constructor(
+    private readonly siteService: SiteService,
+    private readonly bankAccounts: LegalEntityBankAccountService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -79,6 +88,40 @@ export class LegalEntityController {
   @ApiOkResponse({ type: LegalEntityResponseDto })
   getLegalEntity(@Param('id') id: string) {
     return this.siteService.getLegalEntity(id);
+  }
+
+  @Get(':id/bank-accounts')
+  @ApiOperation({
+    summary:
+      'List the additional receiving accounts of a legal entity (OWNER/ADMIN/ACCOUNTING)',
+  })
+  @ApiOkResponse({ type: [LegalEntityBankAccountDto] })
+  listBankAccounts(@Param('id') id: string) {
+    return this.bankAccounts.list(id);
+  }
+
+  @Post(':id/bank-accounts')
+  @ApiOperation({
+    summary: 'Add an additional receiving account (OWNER/ADMIN)',
+  })
+  @ApiOkResponse({ type: LegalEntityBankAccountDto })
+  addBankAccount(
+    @Param('id') id: string,
+    @Body() dto: CreateLegalEntityBankAccountDto,
+  ) {
+    return this.bankAccounts.add(id, dto);
+  }
+
+  @Delete(':id/bank-accounts/:accountId')
+  @ApiOperation({
+    summary: 'Remove an additional receiving account (OWNER/ADMIN)',
+  })
+  @HttpCode(204)
+  removeBankAccount(
+    @Param('id') id: string,
+    @Param('accountId') accountId: string,
+  ) {
+    return this.bankAccounts.remove(id, accountId);
   }
 
   @Post()

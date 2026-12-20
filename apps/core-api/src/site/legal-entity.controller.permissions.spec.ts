@@ -32,6 +32,8 @@ const writes: [string, Handler][] = [
   ['createLegalEntity', proto.createLegalEntity],
   ['updateLegalEntity', proto.updateLegalEntity],
   ['updateAccountingProfile', proto.updateAccountingProfile],
+  ['addBankAccount', proto.addBankAccount],
+  ['removeBankAccount', proto.removeBankAccount],
 ];
 
 describe('LegalEntityController role matrix (AUT-1661)', () => {
