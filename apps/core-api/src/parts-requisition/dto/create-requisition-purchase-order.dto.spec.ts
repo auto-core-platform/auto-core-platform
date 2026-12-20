@@ -28,7 +28,9 @@ describe('CreateRequisitionPurchaseOrderDto', () => {
 
   it('rejects string, empty, null, negative and over-precision unit costs', async () => {
     for (const unitCost of ['', ' ', '0', '10.50', null, -1, 10.001]) {
-      const messages = collectConstraintMessages(await validate(build(unitCost)));
+      const messages = collectConstraintMessages(
+        await validate(build(unitCost)),
+      );
 
       expect(messages.length).toBeGreaterThan(0);
     }

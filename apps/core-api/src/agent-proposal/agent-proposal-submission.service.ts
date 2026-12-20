@@ -7,7 +7,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PendingActionExecutorService } from '../pending-action-executor/pending-action-executor.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { assertSupervisorAccess } from './agent-proposal.authorization.js';
+import { assertTenantWideSupervisor } from './agent-proposal.authorization.js';
 import { AgentProposalPolicyEvaluator } from './agent-proposal-policy-evaluator.service.js';
 import { toAgentProposalResponseDto } from './agent-proposal-response.mapper.js';
 import type {
@@ -57,16 +57,20 @@ export class AgentProposalSubmissionService {
   async createProposal(
     dto: CreateAgentProposalDto,
   ): Promise<AgentProposalResponseDto> {
-    assertSupervisorAccess(this.tenantContext);
+    assertTenantWideSupervisor(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const traceId = dto.trace_id ?? randomUUID();
+    const payload =
+      dto.action_type === 'customer.update'
+        ? await this.normalizeSubmitPayload(dto.action_type, dto.payload_json)
+        : dto.payload_json;
 
     const created = await this.prisma.agentProposal.create({
       data: {
         tenant_id: tenantId,
         trace_id: traceId,
         action_type: dto.action_type,
-        payload_json: dto.payload_json as Prisma.InputJsonValue,
+        payload_json: payload as Prisma.InputJsonValue,
         preview_json: dto.preview_json
           ? (dto.preview_json as Prisma.InputJsonValue)
           : Prisma.JsonNull,

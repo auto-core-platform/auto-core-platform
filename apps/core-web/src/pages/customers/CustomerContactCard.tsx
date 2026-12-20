@@ -158,7 +158,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
           <Mail className='h-4 w-4 text-muted-foreground' />
           {/* w-full keeps the same flex basis the button has on its own; min-w-0 then lets it shrink below the
               address, so the text truncates instead of breaking inside `grok-bot`. */}
-          <div className='w-full min-w-0'>
+          <div id='customer-email-field' className='w-full min-w-0'>
             <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.email')}</div>
             <ContactValue
               kind='email'

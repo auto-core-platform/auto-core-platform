@@ -53,9 +53,9 @@ describe('purchase order list cursor helpers', () => {
     expect(() => assertNoPurchaseOrderOffsetParams({})).not.toThrow();
   });
 
-  it('WHEN the limit is missing or out of range THEN it defaults to 50 and clamps to 1..100', () => {
+  it('WHEN the limit is missing or out of range THEN it defaults to 50 and rejects invalid values and caps at 100', () => {
     expect(resolvePurchaseOrderCursorLimit()).toBe(50);
-    expect(resolvePurchaseOrderCursorLimit('0')).toBe(1);
+    expect(() => resolvePurchaseOrderCursorLimit('0')).toThrow();
     expect(resolvePurchaseOrderCursorLimit('500')).toBe(100);
   });
 

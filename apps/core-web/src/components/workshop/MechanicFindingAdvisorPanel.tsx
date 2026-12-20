@@ -5,6 +5,13 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { fetchWithAuth } from '@/api/client'
 import { workshopKeys } from '@/api/workshop'
 import { throwHttpError } from '@/lib/error-utils'
+import type { WorkshopTask } from '@/api/types'
+import { MechanicFindingLines } from '@/components/workshop/MechanicFindingLines'
+import { useAdoptFindingLines, type AdoptableFinding } from '@/components/workshop/useAdoptFindingLines'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { parseFindingLines } from '@/lib/mechanic-finding-lines'
+import { useAccess } from '@/access/use-access'
 
 export type WorkshopMechanicFinding = {
   proposal_id: string
@@ -14,6 +21,7 @@ export type WorkshopMechanicFinding = {
   finding_text: string
   media: Array<{ id: string; mime_type: string; caption: string | null; read_url: string }>
   summary: string | null
+  proposed_line_items?: unknown[]
   created_at: string
 }
 
@@ -39,13 +47,23 @@ export function useOrderMechanicFindings(orderId: string | null | undefined) {
 
 type MechanicFindingAdvisorPanelProps = {
   orderId: string
+  /** Tasks of the order; without them the proposed lines are shown but cannot be adopted. */
+  tasks?: WorkshopTask[]
 }
 
-export function MechanicFindingAdvisorPanel({ orderId }: MechanicFindingAdvisorPanelProps) {
+export function MechanicFindingAdvisorPanel({ orderId, tasks }: MechanicFindingAdvisorPanelProps) {
   const { t } = useTranslation('workshop')
+  const access = useAccess()
   const query = useOrderMechanicFindings(orderId)
 
   const findings = query.data ?? []
+  const adoptable: AdoptableFinding[] = findings.flatMap((finding) => {
+    const lines = parseFindingLines(finding.proposed_line_items)
+    return lines.length > 0 && tasks?.some((task) => task.id === finding.workshop_task_id)
+      ? [{ proposalId: finding.proposal_id, taskId: finding.workshop_task_id, lines }]
+      : []
+  })
+  const adopt = useAdoptFindingLines(orderId, tasks, adoptable)
   if (findings.length === 0) {
     return null
   }
@@ -70,6 +88,12 @@ export function MechanicFindingAdvisorPanel({ orderId }: MechanicFindingAdvisorP
               )}
             </div>
             <p className='text-sm whitespace-pre-wrap text-foreground'>{finding.finding_text}</p>
+            <FindingLinesBlock
+              finding={finding}
+              adoptable={adoptable.find((entry) => entry.proposalId === finding.proposal_id)}
+              adopt={adopt}
+              access={access}
+            />
             {finding.media.length > 0 && (
               <ul className='text-xs text-muted-foreground list-disc pl-4 space-y-1'>
                 {finding.media.map((item) => (
@@ -95,5 +119,44 @@ export function MechanicFindingAdvisorPanel({ orderId }: MechanicFindingAdvisorP
         ))}
       </CardContent>
     </Card>
+  )
+}
+
+type FindingLinesBlockProps = {
+  finding: WorkshopMechanicFinding
+  adoptable: AdoptableFinding | undefined
+  adopt: ReturnType<typeof useAdoptFindingLines>
+  access: ReturnType<typeof useAccess>
+}
+
+/** Proposed lines of one finding and the one-click adoption into its task. */
+function FindingLinesBlock({ finding, adoptable, adopt, access }: FindingLinesBlockProps) {
+  const { t } = useTranslation('workshop')
+  const lines = parseFindingLines(finding.proposed_line_items)
+  if (lines.length === 0) return null
+  const open = adoptable ? adopt.isOpen(adoptable) : false
+  const reasonId = `finding-adopt-reason-${finding.proposal_id}`
+  const reason = adoptable && !open ? t('mechanicFinding.lines.alreadyAdopted') : null
+  const record = { proposalId: finding.proposal_id, adoptable: open }
+  return (
+    <div className='space-y-2'>
+      <MechanicFindingLines lines={lines} testId={`mechanic-finding-lines-${finding.proposal_id}`} />
+      {adoptable && (
+        <div className='space-y-1'>
+          <RegistryActionButton
+            action={adopt.action}
+            record={record}
+            runContext={adopt.runContext}
+            access={access}
+            loading={adopt.isPending}
+            variant='default'
+            className='min-h-11'
+            aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+            data-testid={`finding-adopt-${finding.proposal_id}`}
+          />
+          <DisabledReason id={reasonId} reason={reason} />
+        </div>
+      )}
+    </div>
   )
 }

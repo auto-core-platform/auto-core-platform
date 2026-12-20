@@ -45,9 +45,9 @@ describe('tyre set list cursor helpers', () => {
     expect(() => assertNoTyreSetOffsetParams({})).not.toThrow();
   });
 
-  it('WHEN the limit is missing or out of range THEN it defaults to 50 and clamps to 1..100', () => {
+  it('WHEN the limit is missing or out of range THEN it defaults to 50 and rejects invalid values and caps at 100', () => {
     expect(resolveTyreSetCursorLimit()).toBe(50);
-    expect(resolveTyreSetCursorLimit('0')).toBe(1);
+    expect(() => resolveTyreSetCursorLimit('0')).toThrow();
     expect(resolveTyreSetCursorLimit('500')).toBe(100);
   });
 

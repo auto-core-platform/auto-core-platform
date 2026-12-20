@@ -1,22 +1,38 @@
 import type { PartsShortage, Vendor } from '@/api/types'
+import { parseEuroInput } from '@/lib/euro-input'
 
 export type ShortageGroup = {
-  /** Vehicle-make brand the requisition sheet is raised for; null when the make is not mapped to a brand. */
+  /** Vehicle-make brand the requisition sheet is raised for; null when the make is not linked to a brand (still orderable). */
   brandId: number | null
   make: string
   shortages: PartsShortage[]
 }
 
-/** Lines the purchase flow can order: a catalog article and a brand are both required by the API. */
+/** Lines the purchase flow can order: a catalog article is required; the vehicle-make brand is optional (AUT-2780). */
 export function isOrderable(shortage: PartsShortage) {
-  return Boolean(shortage.catalogItemId) && shortage.vehicleMakeBrandId != null
+  return Boolean(shortage.catalogItemId)
+}
+
+/** Stable key of a group or pending requisition: brand id (or none) plus make name. */
+export function shortageGroupKey(brandId: number | null, make: string) {
+  return `${brandId ?? 'none'}:${make}`
+}
+
+/** The free stock of the active site already covers the whole shortage: no reason to buy it again. */
+export function isCoveredByStock(shortage: PartsShortage) {
+  return Number(shortage.freeQuantity) >= Number(shortage.shortageQuantity)
+}
+
+/** One bin alone covers the shortage, so it can be reserved in one step. */
+export function canReserveFromStock(shortage: PartsShortage) {
+  return Boolean(shortage.catalogItemId) && shortage.reserveLocationId != null
 }
 
 /** One group per vehicle make, in first-seen order; lines keep their server order. */
 export function groupShortagesByMake(shortages: PartsShortage[]): ShortageGroup[] {
   const groups = new Map<string, ShortageGroup>()
   for (const shortage of shortages) {
-    const key = `${shortage.vehicleMakeBrandId ?? 'none'}:${shortage.vehicleMake}`
+    const key = shortageGroupKey(shortage.vehicleMakeBrandId ?? null, shortage.vehicleMake)
     const group = groups.get(key)
     if (group) {
       group.shortages.push(shortage)
@@ -27,10 +43,9 @@ export function groupShortagesByMake(shortages: PartsShortage[]): ShortageGroup[
   return [...groups.values()]
 }
 
-/** Parses a unit-cost input (comma or dot); null when it is empty, negative or not a number. */
+/** Parses a unit-cost input in German or English style ("1.234,50" = 1234.5); null when empty, negative or malformed. */
 export function parseUnitCost(raw: string): number | null {
-  const value = Number(raw.trim().replace(',', '.'))
-  return raw.trim() !== '' && Number.isFinite(value) && value >= 0 ? Math.round(value * 100) / 100 : null
+  return parseEuroInput(raw)
 }
 
 const carriesBrand = (vendor: Vendor, brandId: number) => (vendor.supportedBrands ?? []).some((brand) => brand.id === brandId)

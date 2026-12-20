@@ -1,5 +1,8 @@
 {
   "consent": {
+    "noEffect": "No effect: no address on file",
+    "noEmail": "No email address on file",
+    "goToEmail": "Go to email field",
     "tab": "Contact preferences",
     "title": "Contact preferences",
     "description": "Marketing and transactional contact choices for this customer (per controller).",

@@ -774,6 +774,7 @@
       "cancelledBy": "Cancelled by {{user}}: {{reason}}",
       "errors": {
         "dateRequired": "Choose a date.",
+        "amountFormat": "Enter amount like 1234.50 or 1.234,50",
         "amountInvalid": "Enter an amount above 0.",
         "exceedsOpen": "At most {{open}} possible.",
         "dateBeforeInvoice": "Date must not precede the invoice date.",
@@ -1474,8 +1475,15 @@
     "appointment": "Appt. {{date}}",
     "selectLine": "Select {{item}}",
     "missing": "Missing: {{quantity}}",
+    "stockFree": "Free {{quantity}}",
+    "stockOrdered": "Ordered {{quantity}}",
+    "stockLink": "Open stock of {{item}}",
+    "stockSplit": "Free, split across bins",
+    "reserve": "Reserve",
+    "reserveLine": "Reserve {{item}}",
+    "reserved": "Reserved",
+    "reserveFailed": "Reservation failed.",
     "assign": "Assign article",
-    "noBrand": "Vehicle make unknown.",
     "noVendors": "No matching vendor.",
     "noVendorForParts": "No vendor for all parts: {{parts}}",
     "vendorPlaceholder": "Choose vendor",
@@ -1487,8 +1495,6 @@
       "lines": "Select a line"
     },
     "ordered": "Purchase order {{orderNumber}} created",
-    "requisitionFailed": "Parts request could not be created.",
-    "orderFailed": "Purchase order could not be created.",
-    "pendingNotice": "Order failed – order again"
+    "orderFailed": "Purchase order could not be created."
   }
 }

@@ -748,7 +748,7 @@ describe('InventoryService', () => {
       (prisma.catalogItem.findMany as jest.Mock).mockResolvedValue(mockItems);
       (prisma.catalogItem.count as jest.Mock).mockResolvedValue(2);
 
-      const result = await service.findAll({ page: 1, limit: 10 });
+      const result = await service.findAll({ page: 1, pageSize: '10' });
 
       expect(result).toEqual({
         data: [
@@ -879,7 +879,7 @@ describe('InventoryService', () => {
         tenant_id: 'tenant-1',
       });
 
-      await service.findAll({ page: 1, limit: 10 });
+      await service.findAll({ page: 1, pageSize: '10' });
       expect(
         (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(-1)[0].include
           .brand,

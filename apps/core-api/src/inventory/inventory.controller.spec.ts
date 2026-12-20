@@ -121,17 +121,72 @@ describe('InventoryController', () => {
       );
     });
 
-    it('should use default values for page and pageSize', async () => {
+    it('leaves page and pageSize to the service default of 50', async () => {
       await controller.findAll();
 
       expect(service.findAll).toHaveBeenCalledWith({
-        page: 1,
-        pageSize: 10,
+        page: undefined,
+        pageSize: undefined,
         search: undefined,
         location: undefined,
         brand: undefined,
         brandId: undefined,
       });
+    });
+
+    it.each([
+      ['page', 'abc', undefined],
+      ['pageSize', undefined, '-1'],
+    ])(
+      'rejects an invalid %s with INVALID_PAGINATION',
+      async (_n, page, size) => {
+        await expect(controller.findAll(page, size)).rejects.toMatchObject({
+          response: { code: 'INVALID_PAGINATION' },
+        });
+      },
+    );
+
+    it.each(['-1', '0', 'abc', '1.5'])(
+      'rejects cursor-mode limit=%s with INVALID_PAGINATION',
+      async (limit) => {
+        const call = controller.findAll(
+          ...([
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            limit,
+            'cursor',
+          ] as unknown as Parameters<typeof controller.findAll>),
+        );
+        await expect(call).rejects.toMatchObject({
+          response: { code: 'INVALID_PAGINATION' },
+        });
+      },
+    );
+
+    it('rejects limit in page mode', async () => {
+      await expect(
+        controller.findAll(
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          '10',
+        ),
+      ).rejects.toMatchObject({ response: { code: 'INVALID_PAGINATION' } });
     });
   });
 
@@ -225,14 +280,22 @@ describe('InventoryController', () => {
     it('uses the plain create path without opening stock', async () => {
       mockInventoryService.createItem.mockResolvedValue({ id: 'i1' });
       await expect(controller.createItem(base)).resolves.toEqual({ id: 'i1' });
-      expect(mockMutationsService.createItemWithInitialStock).not.toHaveBeenCalled();
+      expect(
+        mockMutationsService.createItemWithInitialStock,
+      ).not.toHaveBeenCalled();
     });
 
     it('books opening stock through the mutations service in one step', async () => {
       const initial_stock = { locationId: 'loc-1', quantity: 2 };
-      mockMutationsService.createItemWithInitialStock.mockResolvedValue({ id: 'i2' });
-      await expect(controller.createItem({ ...base, initial_stock })).resolves.toEqual({ id: 'i2' });
-      expect(mockMutationsService.createItemWithInitialStock).toHaveBeenCalledWith({ ...base, initial_stock });
+      mockMutationsService.createItemWithInitialStock.mockResolvedValue({
+        id: 'i2',
+      });
+      await expect(
+        controller.createItem({ ...base, initial_stock }),
+      ).resolves.toEqual({ id: 'i2' });
+      expect(
+        mockMutationsService.createItemWithInitialStock,
+      ).toHaveBeenCalledWith({ ...base, initial_stock });
     });
   });
 });

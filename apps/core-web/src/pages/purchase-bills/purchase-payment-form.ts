@@ -1,4 +1,4 @@
-import { parseDecimalInput } from '@/lib/decimal-input'
+import { parseEuroInput } from '@/lib/euro-input'
 import type { RecordPurchaseInvoicePaymentDto } from '@/api/types'
 import { skontoAmount, skontoState, type SkontoTerms } from './purchase-payment-skonto'
 
@@ -12,6 +12,7 @@ export type PaymentFormValues = {
 export type PaymentFormError =
     | 'dateRequired'
     | 'dateBeforeInvoice'
+    | 'amountFormat'
     | 'amountInvalid'
     | 'amountForSkonto'
     | 'exceedsOpen'
@@ -30,12 +31,25 @@ const toCents = (value: number) => Math.round(value * 100)
 
 /** Skonto beyond rate (total x percent, 0.01 slack) or after the deadline. */
 export function skontoDeviates(values: PaymentFormValues, terms: PaymentTerms): boolean {
-    const discount = values.discount.trim() === '' ? 0 : parseDecimalInput(values.discount)
+    const discount = values.discount.trim() === '' ? 0 : parseEuroInput(values.discount)
     if (discount === null || discount <= 0) return false
     if (terms.skontoPercent === null) return true
     const allowed = skontoAmount(terms.total, terms.skontoPercent)
     const late = terms.skontoDeadline !== null && values.paidAt > terms.skontoDeadline
     return late || toCents(discount) > toCents(allowed) + 1
+}
+
+type ParsedAmounts = { amount: number; discount: number }
+
+/** Amount and Skonto as euros, or the field error: empty or negative is "above 0", unreadable is a format error. */
+function parseAmounts(values: PaymentFormValues): ParsedAmounts | 'amountFormat' | 'amountInvalid' {
+    const amountText = values.amount.trim()
+    const discountText = values.discount.trim()
+    if (amountText === '' || amountText.startsWith('-') || discountText.startsWith('-')) return 'amountInvalid'
+    const amount = parseEuroInput(amountText)
+    const discount = discountText === '' ? 0 : parseEuroInput(discountText)
+    if (amount === null || discount === null) return 'amountFormat'
+    return toCents(amount) + toCents(discount) <= 0 ? 'amountInvalid' : { amount, discount }
 }
 
 /** First reason the dialog cannot be saved yet, or null. Drives the disabled button and its visible reason. */
@@ -46,11 +60,9 @@ export function paymentBlocker(
 ): PaymentFormError | null {
     if (!values.paidAt) return 'dateRequired'
     if (terms && values.paidAt < terms.invoiceDate) return 'dateBeforeInvoice'
-    const amount = parseDecimalInput(values.amount)
-    const discount = values.discount.trim() === '' ? 0 : parseDecimalInput(values.discount)
-    if (amount === null || discount === null || amount < 0 || discount < 0 || toCents(amount) + toCents(discount) <= 0) {
-        return 'amountInvalid'
-    }
+    const parsed = parseAmounts(values)
+    if (typeof parsed === 'string') return parsed
+    const { amount, discount } = parsed
     if (amount === 0) return 'amountForSkonto'
     if (toCents(amount) + toCents(discount) > toCents(openAmount)) return 'exceedsOpen'
     if (terms && skontoDeviates(values, terms)) {
@@ -68,8 +80,8 @@ export function buildPaymentPayload(
 ): { payload: RecordPurchaseInvoicePaymentDto } | { error: PaymentFormError } {
     const error = paymentBlocker(values, openAmount, terms)
     if (error) return { error }
-    const amount = parseDecimalInput(values.amount) ?? 0
-    const discount = values.discount.trim() === '' ? 0 : (parseDecimalInput(values.discount) ?? 0)
+    const amount = parseEuroInput(values.amount) ?? 0
+    const discount = values.discount.trim() === '' ? 0 : (parseEuroInput(values.discount) ?? 0)
     const note = values.note.trim()
     return {
         payload: {
@@ -116,15 +128,15 @@ export function changePaymentValue(
     const next = { ...values, [key]: value }
     if (!terms) return next
     if (key === 'paidAt') {
-        const amount = parseDecimalInput(values.amount)
-        const discount = values.discount.trim() === '' ? 0 : parseDecimalInput(values.discount)
+        const amount = parseEuroInput(values.amount)
+        const discount = values.discount.trim() === '' ? 0 : parseEuroInput(values.discount)
         const full = amount !== null && discount !== null && toCents(amount) + toCents(discount) === toCents(openAmount)
         return full ? { ...next, ...fullPaymentFields(value, openAmount, terms) } : next
     }
     if (key === 'amount') {
         const offer = skontoState(values.paidAt, openAmount, terms)
         const preset = offer?.kind === 'offer' && values.discount === formatInput(offer.discount)
-        const typed = parseDecimalInput(value)
+        const typed = parseEuroInput(value)
         if (preset && (typed === null || toCents(typed) !== toCents(offer.pay))) return { ...next, discount: '' }
     }
     return next

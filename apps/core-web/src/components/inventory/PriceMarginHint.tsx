@@ -1,13 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { formatPercent } from '@/lib/format'
-import { parseDecimalInput } from '@/lib/decimal-input'
+import { parseEuroInput } from '@/lib/euro-input'
 
 export type PriceMargin = { markup: number; margin: number | null; belowCost: boolean }
 
 /** Markup on cost and margin on retail in percent; null while cost is missing or zero or retail is empty. */
 export function priceMargin(costText: string, retailText: string): PriceMargin | null {
-  const cost = parseDecimalInput(costText)
-  const retail = parseDecimalInput(retailText)
+  const cost = parseEuroInput(costText)
+  const retail = parseEuroInput(retailText)
   if (cost === null || retail === null || cost <= 0 || retail < 0) return null
   return {
     markup: ((retail - cost) / cost) * 100,

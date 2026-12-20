@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PartsShortage } from '@/api/types'
 import type { Vendor } from '@/api/types'
-import { articleBrandIds, blockingShortages, groupShortagesByMake, isOrderable, parseUnitCost, vendorsForBrands } from './shortage-groups'
+import { articleBrandIds, blockingShortages, canReserveFromStock, groupShortagesByMake, isCoveredByStock, isOrderable, parseUnitCost, vendorsForBrands } from './shortage-groups'
 
 const shortage = (overrides: Partial<PartsShortage>): PartsShortage => ({
   workshopOrderId: 'wo-1',
@@ -21,6 +21,10 @@ const shortage = (overrides: Partial<PartsShortage>): PartsShortage => ({
   scheduledStartAt: null,
   catalogItemId: 'cat-1',
   suggestedUnitCost: null,
+  freeQuantity: '0',
+  reserveLocationId: null,
+  openOrderQuantity: '0',
+  openOrders: [],
   catalogItemBrandId: null,
   catalogItemBrandName: null,
   ...overrides,
@@ -44,21 +48,39 @@ describe('shortage-groups', () => {
     expect(groups[0]?.brandId).toBeNull()
   })
 
-  it('orders only lines with a catalog item and a brand', () => {
+  it('orders lines with a catalog item, with or without a brand (AUT-2780)', () => {
     expect(isOrderable(shortage({}))).toBe(true)
     expect(isOrderable(shortage({ catalogItemId: null }))).toBe(false)
-    expect(isOrderable(shortage({ vehicleMakeBrandId: null }))).toBe(false)
+    expect(isOrderable(shortage({ vehicleMakeBrandId: null }))).toBe(true)
   })
 
   it.each([
     ['12,5', 12.5],
-    ['3.456', 3.46],
+    ['1.234', 1234],
+    ['1.234,50', 1234.5],
+    ['3.5', 3.5],
+    ['3.456', 3456],
+    ['3.4567', null],
     ['0', 0],
     ['', null],
     ['-1', null],
     ['abc', null],
   ])('parses unit cost %j as %j', (raw, expected) => {
     expect(parseUnitCost(raw)).toBe(expected)
+  })
+})
+
+describe('stock coverage (AUT-2763)', () => {
+  it('is covered only when the free stock reaches the whole shortage', () => {
+    expect(isCoveredByStock(shortage({ shortageQuantity: '4', freeQuantity: '20' }))).toBe(true)
+    expect(isCoveredByStock(shortage({ shortageQuantity: '4', freeQuantity: '4' }))).toBe(true)
+    expect(isCoveredByStock(shortage({ shortageQuantity: '4', freeQuantity: '3' }))).toBe(false)
+  })
+
+  it('reserves only when the server named one bin and the line has a catalog item', () => {
+    expect(canReserveFromStock(shortage({ reserveLocationId: 'bin-1' }))).toBe(true)
+    expect(canReserveFromStock(shortage({ reserveLocationId: null }))).toBe(false)
+    expect(canReserveFromStock(shortage({ reserveLocationId: 'bin-1', catalogItemId: null }))).toBe(false)
   })
 })
 

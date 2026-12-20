@@ -6,12 +6,23 @@ import { translateEnumWithGenericFallback } from '@/lib/i18n'
 import { notAppliedFields, notAppliedReason } from './privacy-declaration-view'
 import { PrivacyEvidenceButton } from './PrivacyEvidenceButton'
 
+/** A grant stored without contact point never takes effect (AUT-2816). */
+function isGrantWithoutContactPoint(event: CommunicationEventSummary): boolean {
+  return event.status === 'GRANTED' && event.channel !== 'POST' && event.has_contact_point === false
+}
+
 /** Fassung and shown text of a ledger entry; the text opens on demand so the list stays compact. */
 export function TimelineEventDetail({ event }: { event: CommunicationEventSummary }) {
   const { t } = useTranslation('customers')
-  if (!event.text_version && !event.text_snapshot && event.source !== 'SIGNATURE') return null
+  const withoutEffect = isGrantWithoutContactPoint(event)
+  if (!event.text_version && !event.text_snapshot && event.source !== 'SIGNATURE' && !withoutEffect) return null
   return (
     <div className='mt-1 space-y-1 text-xs text-muted-foreground' data-testid='consent-event-detail'>
+      {withoutEffect ? (
+        <p className='font-medium text-foreground' data-testid='consent-event-no-effect'>
+          {t('consent.noEffect')}
+        </p>
+      ) : null}
       {event.source === 'SIGNATURE' ? <p>{t('privacy.source.signature')}</p> : null}
       {event.text_version ? <p>{t('privacy.timeline.version', { version: event.text_version })}</p> : null}
       {event.text_snapshot ? (

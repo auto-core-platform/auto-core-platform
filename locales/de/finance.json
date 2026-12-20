@@ -774,6 +774,7 @@
       "cancelledBy": "Storniert von {{user}}: {{reason}}",
       "errors": {
         "dateRequired": "Bitte ein Datum wählen.",
+        "amountFormat": "Betrag so eingeben: 1.234,50",
         "amountInvalid": "Bitte einen Betrag über 0 eingeben.",
         "exceedsOpen": "Maximal {{open}} möglich.",
         "dateBeforeInvoice": "Datum nicht vor dem Rechnungsdatum.",
@@ -1474,8 +1475,15 @@
     "appointment": "Termin {{date}}",
     "selectLine": "{{item}} auswählen",
     "missing": "Fehlt: {{quantity}}",
+    "stockFree": "Frei {{quantity}}",
+    "stockOrdered": "Bestellt {{quantity}}",
+    "stockLink": "Bestand von {{item}} öffnen",
+    "stockSplit": "Frei auf mehrere Plätze verteilt",
+    "reserve": "Reservieren",
+    "reserveLine": "{{item}} reservieren",
+    "reserved": "Reserviert",
+    "reserveFailed": "Reservierung fehlgeschlagen.",
     "assign": "Artikel zuordnen",
-    "noBrand": "Marke des Fahrzeugs unbekannt.",
     "noVendors": "Kein passender Lieferant.",
     "noVendorForParts": "Kein Lieferant für alle Teile: {{parts}}",
     "vendorPlaceholder": "Lieferant wählen",
@@ -1487,8 +1495,6 @@
       "lines": "Position wählen"
     },
     "ordered": "Bestellung {{orderNumber}} angelegt",
-    "requisitionFailed": "Teileanforderung konnte nicht angelegt werden.",
-    "orderFailed": "Bestellung konnte nicht angelegt werden.",
-    "pendingNotice": "Bestellung fehlgeschlagen – erneut bestellen"
+    "orderFailed": "Bestellung konnte nicht angelegt werden."
   }
 }

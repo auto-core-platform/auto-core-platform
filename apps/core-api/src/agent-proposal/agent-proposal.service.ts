@@ -94,7 +94,8 @@ export class AgentProposalService {
       );
       const message =
         error instanceof HttpException ? error.message : 'Apply failed';
-      const errorCode = agentProposalReasonCode(message);
+      const errorCode =
+        readHttpErrorCode(error) ?? agentProposalReasonCode(message);
       return {
         id,
         status: 'failed',
@@ -136,4 +137,15 @@ export class AgentProposalService {
   ): LineItemFinancials {
     return resolveLineItemFinancials(record);
   }
+}
+
+function readHttpErrorCode(error: unknown): string | undefined {
+  if (!(error instanceof HttpException)) return undefined;
+  const body = error.getResponse();
+  return typeof body === 'object' &&
+    body !== null &&
+    'code' in body &&
+    typeof body.code === 'string'
+    ? body.code
+    : undefined;
 }
