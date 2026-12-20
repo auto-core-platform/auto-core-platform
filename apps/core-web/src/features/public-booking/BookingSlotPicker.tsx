@@ -66,9 +66,11 @@ type CalendarDayProps = {
 
 /** Background and text of one calendar day: chosen, free, closed inside the window, or outside it. */
 function dayStateClass(count: number, inWindow: boolean, isActive: boolean): string {
-  if (isActive) return 'bg-primary font-semibold text-primary-foreground shadow-sm'
-  if (count > 0) return 'bg-primary/10 font-semibold text-foreground hover:bg-primary/20'
-  return inWindow ? 'text-muted-foreground/70' : 'text-muted-foreground/40'
+  if (isActive) return 'cursor-pointer bg-primary font-semibold text-primary-foreground shadow-sm'
+  if (count > 0) {
+    return 'cursor-pointer border border-primary/25 bg-card font-semibold text-foreground shadow-2xs hover:border-primary hover:bg-primary/10'
+  }
+  return inWindow ? 'cursor-default text-muted-foreground/70' : 'cursor-default text-muted-foreground/40'
 }
 
 /** The small dot under the number: only free days have one, inverted on the chosen day. */
@@ -113,14 +115,14 @@ function CalendarDay({
         onClick={() => onPick(dayKey)}
         onKeyDown={(event) => onKeyDown(event, dayKey)}
         className={cn(
-          'flex h-11 w-full flex-col items-center justify-center rounded-lg text-sm leading-none tabular-nums transition-colors',
+          'flex h-12 w-full flex-col items-center justify-center rounded-lg text-sm leading-none tabular-nums transition-colors',
           FOCUS_RING,
           dayStateClass(count, inWindow, isActive),
           todayRingClass(isToday, isActive),
         )}
       >
         {inWindow && showMonth && (
-          <span aria-hidden='true' className='mb-0.5 text-xs font-medium'>
+          <span aria-hidden='true' className='mb-0.5 text-xs font-medium opacity-80'>
             {formatMonthShort(dayKey, locale)}
           </span>
         )}
@@ -165,7 +167,7 @@ function BookingCalendar({ days, firstKey, lastKey, todayKey, activeKey, onPick 
   }
 
   return (
-    <div className='space-y-2'>
+    <div className='space-y-3 rounded-xl border border-border/80 bg-muted/25 p-3 sm:p-4'>
       <div className='flex items-baseline justify-between gap-2'>
         <p id={captionId} className='text-sm font-semibold'>
           {months.length === 1
@@ -252,7 +254,7 @@ function TimeGrid({
                     aria-pressed={pressed}
                     onClick={() => onSelect(slot.startAt)}
                     className={cn(
-                      'min-h-11 w-full rounded-lg border text-sm font-medium tabular-nums transition-colors',
+                      'min-h-11 w-full cursor-pointer rounded-lg border text-sm font-medium tabular-nums transition-colors',
                       FOCUS_RING,
                       pressed
                         ? 'border-primary bg-primary text-primary-foreground shadow-sm'
@@ -285,8 +287,9 @@ export function BookingSlotPicker({
   onRetry,
 }: BookingSlotPickerProps) {
   const { t } = useTranslation('workshop')
-  const [pickedDay, setPickedDay] = useState<string | null>(null)
   const slots = state.status === 'ready' ? state.slots : null
+  const [picked, setPicked] = useState<{ day: string; forSlots: typeof slots } | null>(null)
+  const pickedDay = picked && picked.forSlots === slots ? picked.day : null
   const days = useMemo(() => (slots ? groupSlotsByDay(slots, timezone) : []), [slots, timezone])
 
   if (state.status === 'idle') {
@@ -294,7 +297,10 @@ export function BookingSlotPicker({
   }
   if (state.status === 'loading') {
     return (
-      <p className='flex min-h-11 items-center gap-2 text-sm text-muted-foreground' role='status'>
+      <p
+        className='flex min-h-40 items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 text-sm text-muted-foreground'
+        role='status'
+      >
         <Loader2 className='h-4 w-4 animate-spin' />
         {t('publicBooking.slotsLoading')}
       </p>
@@ -329,7 +335,7 @@ export function BookingSlotPicker({
         lastKey={lastKey}
         todayKey={todayKey}
         activeKey={activeDay?.key}
-        onPick={setPickedDay}
+        onPick={(day) => setPicked({ day, forSlots: slots })}
       />
       {activeDay ? (
         <TimeGrid day={activeDay} selected={selected} onSelect={onSelect} />

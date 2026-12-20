@@ -16,6 +16,9 @@ type FieldSpec = {
   type?: string
   autoComplete: string
   inputMode?: 'email' | 'tel'
+  autoCorrect?: 'off'
+  autoCapitalize?: 'none' | 'characters'
+  spellCheck?: boolean
   required?: boolean
 }
 
@@ -27,9 +30,19 @@ const FIELDS: FieldSpec[] = [
     type: 'email',
     autoComplete: 'email',
     inputMode: 'email',
+    autoCorrect: 'off',
+    autoCapitalize: 'none',
+    spellCheck: false,
     required: true,
   },
-  { key: 'plate', labelKey: 'plate', autoComplete: 'off', required: true },
+  {
+    key: 'plate',
+    labelKey: 'plate',
+    autoComplete: 'off',
+    autoCapitalize: 'characters',
+    spellCheck: false,
+    required: true,
+  },
   {
     key: 'phone',
     labelKey: 'phone',
@@ -65,6 +78,10 @@ export function BookingContactFields({ values, onChange }: BookingContactFieldsP
             type={field.type ?? 'text'}
             inputMode={field.inputMode}
             autoComplete={field.autoComplete}
+            autoCorrect={field.autoCorrect}
+            autoCapitalize={field.autoCapitalize}
+            spellCheck={field.spellCheck}
+            enterKeyHint='next'
             aria-required={field.required || undefined}
             className='bg-card'
             maxLength={MAX_LENGTH[field.key]}
@@ -81,7 +98,7 @@ export function BookingContactFields({ values, onChange }: BookingContactFieldsP
           maxLength={MAX_LENGTH.message}
           value={values.message}
           onChange={(event) => set('message', event.target.value)}
-          className='flex w-full rounded-md border border-input bg-card px-3 py-2 text-base shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm'
+          className='bg-card'
         />
       </div>
     </div>

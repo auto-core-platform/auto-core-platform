@@ -22,7 +22,9 @@ export function BookingTypePicker({ types, value, onChange }: BookingTypePickerP
             className={cn(
               'flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm transition-colors',
               'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background',
-              checked ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-input hover:border-primary/60',
+              checked
+                ? 'border-primary bg-primary/5 ring-1 ring-primary shadow-xs'
+                : 'border-input hover:border-primary/60 hover:bg-muted/40',
             )}
           >
             <input

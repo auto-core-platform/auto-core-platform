@@ -371,7 +371,7 @@ test.describe('Public booking page /book/<slug>', () => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await mockBookingApi(page)
       const HOUR = 3_600_000
-      const listed: string[] = []
+      const listed = new Set<string>()
       // Server behaviour of the fix: a pool with past, too-early and too-late starts is cut to the booking window
       // [now + minLeadHours, now + maxDaysAhead] and to the requested range.
       await page.route('**/api/public/online-booking/*/slots*', (route) => {
@@ -389,7 +389,7 @@ test.describe('Public booking page /book/<slug>', () => {
             startAt: new Date(start).toISOString(),
             endAt: new Date(start + 1_800_000).toISOString(),
           }))
-        listed.splice(0, listed.length, ...slots.map((slot) => slot.startAt))
+        for (const slot of slots) listed.add(slot.startAt)
         return json(route, 200, { timezone: PROFILE.timezone, appointmentType: TYPES[0], slots })
       })
       await page.goto(`/book/${SLUG}`)
@@ -397,8 +397,16 @@ test.describe('Public booking page /book/<slug>', () => {
       const buttons = page.locator('[data-testid="booking-slots"] button[aria-pressed]')
       await expect(buttons.first()).toBeVisible()
 
-      expect(listed.length).toBe(4)
-      await expect(buttons).toHaveCount(listed.length)
+      expect(listed.size).toBe(4)
+      const dayButtons = page.locator('[data-testid="booking-calendar"] button:not([disabled])')
+      const dayCount = await dayButtons.count()
+      expect(dayCount).toBeGreaterThan(0)
+      let shownCount = 0
+      for (let index = 0; index < dayCount; index += 1) {
+        await dayButtons.nth(index).click()
+        shownCount += await buttons.count()
+      }
+      expect(shownCount).toBe(listed.size)
       const now = Date.now()
       for (const startAt of listed) {
         expect(Date.parse(startAt)).toBeGreaterThanOrEqual(now - 60_000 + PROFILE.minLeadHours * HOUR)

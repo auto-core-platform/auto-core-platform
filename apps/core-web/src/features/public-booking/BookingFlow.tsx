@@ -46,13 +46,13 @@ function StepProgress({ current }: { current: number }) {
             />
             <span
               className={cn(
-                'flex items-center gap-1 truncate text-xs',
+                'flex min-w-0 items-center gap-1 text-xs',
                 active ? 'font-semibold text-foreground' : 'text-muted-foreground',
               )}
             >
               {done && <Check aria-hidden='true' className='h-3 w-3 shrink-0 text-primary' />}
-              {t(`publicBooking.step.${step}`)}
-              {done && <span className='sr-only'>{t('publicBooking.progress.done')}</span>}
+              <span className='truncate'>{t(`publicBooking.step.${step}`)}</span>
+              {done && <span className='sr-only'>{`, ${t('publicBooking.progress.done')}`}</span>}
             </span>
           </li>
         )
@@ -81,32 +81,29 @@ function StepSection({ index, title, children }: { index: number; title: string;
 
 /**
  * The bottom bar stays pinned to the viewport, above the on-screen keyboard: what is chosen so far, and the primary
- * action. At the end of the page it sits in its natural place below the privacy notice.
+ * submit action. At the end of the page it sits in its natural place below the privacy notice.
  */
 function BottomBar({
   busy,
   label,
   busyLabel,
   summary,
-  onClick,
 }: {
   busy: boolean
   label: string
   busyLabel: string
   summary: ReactNode
-  onClick: () => void
 }) {
   return (
-    <div className='sticky bottom-0 z-10 -mx-4 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:-mb-8 sm:rounded-b-2xl sm:bg-card sm:px-8 sm:pb-4'>
+    <div className='sticky bottom-0 z-10 -mx-4 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_-4px_rgb(0_0_0/0.06)] backdrop-blur-sm dark:shadow-none sm:-mx-8 sm:-mb-8 sm:rounded-b-2xl sm:bg-card/95 sm:px-8 sm:pb-4'>
       <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4'>
         <div role='status' aria-live='polite' className='min-w-0 text-sm' data-testid='booking-summary'>
           {summary}
         </div>
         <button
-          type='button'
+          type='submit'
           className={cn(buttonVariants(), 'h-11 w-full text-base sm:w-auto sm:min-w-40 sm:px-6')}
           disabled={busy}
-          onClick={onClick}
         >
           {busy ? busyLabel : label}
         </button>
@@ -214,7 +211,7 @@ function CodeActions({ flow }: { flow: Flow }) {
   const { t } = useTranslation('workshop')
   const linkClass = cn(buttonVariants({ variant: 'link' }), 'h-auto min-h-11 justify-start px-0')
   return (
-    <div className='flex flex-col items-start'>
+    <div className='flex flex-wrap items-center gap-x-5 gap-y-1'>
       <button type='button' className={linkClass} disabled={flow.busy || flow.resending} onClick={() => void flow.resendCode()}>
         {flow.resending ? t('publicBooking.resending') : t('publicBooking.resendCode')}
       </button>
@@ -228,7 +225,15 @@ function CodeActions({ flow }: { flow: Flow }) {
 function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile }) {
   const { t } = useTranslation('workshop')
   return (
-    <>
+    <form
+      noValidate
+      className='space-y-6'
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (flow.busy) return
+        void flow.verify()
+      }}
+    >
       <StepSection index={4} title={t('publicBooking.codeTitle')}>
         <p className='text-sm text-muted-foreground'>
           {t('publicBooking.codeSent', { email: flow.contact.email.trim() })}
@@ -239,6 +244,11 @@ function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
             id='booking-code'
             inputMode='numeric'
             autoComplete='one-time-code'
+            autoCorrect='off'
+            autoCapitalize='none'
+            spellCheck={false}
+            enterKeyHint='done'
+            aria-required='true'
             maxLength={6}
             value={flow.code}
             onChange={(event) => flow.setCode(event.target.value.replace(/\D/g, ''))}
@@ -260,16 +270,23 @@ function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
         label={t('publicBooking.verify')}
         busyLabel={t('publicBooking.verifying')}
         summary={<SelectionSummary flow={flow} profile={profile} />}
-        onClick={() => void flow.verify()}
       />
-    </>
+    </form>
   )
 }
 
 function FormStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile }) {
   const { t } = useTranslation('workshop')
   return (
-    <>
+    <form
+      noValidate
+      className='space-y-6'
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (flow.busy) return
+        void flow.submit()
+      }}
+    >
       <StepSection index={1} title={t('publicBooking.step.type')}>
         <BookingTypePicker types={profile.appointmentTypes} value={flow.typeId} onChange={flow.chooseType} />
       </StepSection>
@@ -284,9 +301,8 @@ function FormStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
         label={t('publicBooking.submit')}
         busyLabel={t('publicBooking.submitting')}
         summary={<SelectionSummary flow={flow} profile={profile} />}
-        onClick={() => void flow.submit()}
       />
-    </>
+    </form>
   )
 }
 
