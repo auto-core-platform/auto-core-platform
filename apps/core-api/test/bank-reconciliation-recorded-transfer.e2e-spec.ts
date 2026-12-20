@@ -1,19 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
-import { AuthService } from '../src/auth/auth.service.js';
-import { createGlobalValidationPipe } from '../src/common/index.js';
 import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { bankFixture } from './support/bank-reconciliation-fixture.js';
-import {
-  createMemberBearer,
-  createTenantAwarePrisma,
-  createTestAuthToken,
-  createTestTenant,
-} from './tenant-test-utils.js';
+import type { PrismaService } from '../src/prisma/prisma.service.js';
+import { startBankApp } from './support/bank-recorded-transfer-app.js';
+import type { bankFixture } from './support/bank-reconciliation-fixture.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 describe('Bank reconciliation: manually recorded transfer (AUT-2913, e2e)', () => {
@@ -26,23 +17,8 @@ describe('Bank reconciliation: manually recorded transfer (AUT-2913, e2e)', () =
   const path = (id: string) => `/api/bank-reconciliation/transactions/${id}`;
 
   beforeAll(async () => {
-    app = (await Test.createTestingModule({ imports: [AppModule] }).compile())
-      .createNestApplication()
-      .setGlobalPrefix('api')
-      .useGlobalPipes(createGlobalValidationPipe());
-    await app.init();
-    base = app.get(PrismaService);
-    const tenant = await createTestTenant(base, 'bank-recorded');
-    prisma = createTenantAwarePrisma(base, tenant.tenantId);
-    fixture = await bankFixture(prisma, tenant.tenantId);
-    admin = `Bearer ${createTestAuthToken(app.get(AuthService), tenant)}`;
-    sales = await createMemberBearer(
-      base,
-      app.get(AuthService),
-      tenant,
-      'SALES',
-    );
-    await fixture.enable(true);
+    ({ app, base, prisma, fixture, admin, sales } =
+      await startBankApp('bank-recorded'));
   });
 
   afterAll(async () => teardownTestApp(app, base));

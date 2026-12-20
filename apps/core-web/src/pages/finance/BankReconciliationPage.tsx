@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Upload } from 'lucide-react'
-import type { BankRecordedTransfer, BankTransactionStatus, BankTransactionSummary } from '@/api/useBankReconciliation'
+import type { BankTransactionStatus, BankTransactionSummary } from '@/api/useBankReconciliation'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { BankIgnoreReasonDialog } from '@/components/finance/bank-ignore-reason-dialog'
 import { Button } from '@/components/ui/button'
@@ -90,8 +90,6 @@ function StatusTabs({ summary }: { summary: BankTransactionSummary | undefined }
   )
 }
 
-const NO_RECORDED_TRANSFERS: readonly BankRecordedTransfer[] = []
-
 export default function BankReconciliationPage() {
   const { t } = useTranslation('finance')
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -109,7 +107,6 @@ export default function BankReconciliationPage() {
   const suggestionsLoading =
     review.suggestionsQuery.isLoading || (review.suggestions.length === 0 && review.suggestionsQuery.isFetching)
   const referencedInvoices = review.suggestionsQuery.data?.referencedInvoices ?? []
-  const recordedTransfers = review.suggestionsQuery.data?.recordedTransfers ?? NO_RECORDED_TRANSFERS
 
   return (
     <div className="space-y-6 pb-20 sm:pb-0">
@@ -215,7 +212,7 @@ export default function BankReconciliationPage() {
                     transaction={review.selectedTx}
                     suggestions={review.suggestions}
                     referencedInvoices={referencedInvoices}
-                    recordedTransfers={recordedTransfers}
+                    recordedTransfers={review.recordedTransfers}
                     onLinkRecordedTransfer={(transfer) => void review.handleLink(transfer)}
                     isLinking={review.isLinking}
                     isLoadingSuggestions={suggestionsLoading}

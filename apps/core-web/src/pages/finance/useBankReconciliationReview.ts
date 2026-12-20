@@ -19,6 +19,7 @@ import {
   type BankSuggestion,
   type BankTransactionFilters,
   type BankRecordedTransfer,
+  type BankSuggestionsResponse,
   type BankTransactionAllocation,
   type BankTransactionItem,
   type BankTransactionDirection,
@@ -48,6 +49,11 @@ import { formatCurrency } from '@/lib/format'
 import { getErrorCode, getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
 
 const NO_ALLOCATIONS: readonly BankTransactionAllocation[] = []
+const NO_RECORDED_TRANSFERS: readonly BankRecordedTransfer[] = []
+
+function recordedTransfersOf(data: BankSuggestionsResponse | undefined) {
+  return data?.recordedTransfers ?? NO_RECORDED_TRANSFERS
+}
 
 function allocationsOf(tx: BankTransactionItem | null): readonly BankTransactionAllocation[] {
   return tx?.allocations ?? NO_ALLOCATIONS
@@ -374,7 +380,8 @@ function useBankReconciliationPalette(params: {
   isOpenTx: boolean
   canIgnore: boolean
   hasSuggestion: boolean
-  onLinkRecorded: (() => void) | null
+  recordedTransfers: readonly BankRecordedTransfer[]
+  onLinkRecorded: (transfer: BankRecordedTransfer) => void
   canUndo: boolean
   allocations: readonly BankTransactionAllocation[]
   onConfirm: () => void
@@ -390,6 +397,7 @@ function useBankReconciliationPalette(params: {
     isOpenTx,
     canIgnore,
     hasSuggestion,
+    recordedTransfers,
     onLinkRecorded,
     canUndo,
     allocations,
@@ -410,8 +418,8 @@ function useBankReconciliationPalette(params: {
       ...(isOpenTx && hasSuggestion
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionConfirm, label: t('bankReconciliation.actions.confirm'), description: '', icon: Check, onSelect: onConfirm }]
         : []),
-      ...(isOpenTx && onLinkRecorded
-        ? [{ id: ENTITY_ACTION_IDS.bankTransactionLink, label: t('bankReconciliation.recorded.link'), description: '', icon: Link2, onSelect: onLinkRecorded }]
+      ...(isOpenTx
+        ? recordedTransfers.slice(0, 1).map((transfer) => ({ id: ENTITY_ACTION_IDS.bankTransactionLink, label: t('bankReconciliation.recorded.link'), description: '', icon: Link2, onSelect: () => onLinkRecorded(transfer) }))
         : []),
       ...(canIgnore
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionIgnore, label: t('bankReconciliation.actions.ignore'), description: '', icon: EyeOff, onSelect: onIgnore }]
@@ -435,7 +443,7 @@ function useBankReconciliationPalette(params: {
     ]
     publishSelectionPaletteSection({ heading: t('bankReconciliation.cmdk.heading'), items })
     return () => publishSelectionPaletteSection(null)
-  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, onLinkRecorded, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, t])
+  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, recordedTransfers, onLinkRecorded, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, t])
 }
 
 function useBankIgnoreDialog(canManage: boolean, canIgnore: boolean, ignore: (reason: string) => Promise<void>) {
@@ -838,6 +846,7 @@ function useBankTransactionData(
     selectedTx,
     suggestions,
     suggestionsQuery,
+    recordedTransfers: recordedTransfersOf(suggestionsQuery.data),
     selectedSuggestionIndex,
     setSelectedSuggestionIndex: selectSuggestion,
     selectedSuggestion,
@@ -939,8 +948,6 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     recordUndoAndNotify: undo.recordUndoAndNotify,
   })
 
-  const firstRecordedTransfer = data.suggestionsQuery.data?.recordedTransfers?.[0] ?? null
-
   useBankRowShortcuts({
     transactions: data.transactions,
     selectedTx: data.selectedTx,
@@ -985,7 +992,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     isOpenTx,
     canIgnore,
     hasSuggestion: Boolean(confirmTarget),
-    onLinkRecorded: firstRecordedTransfer ? () => void mutations.handleLink(firstRecordedTransfer) : null,
+    recordedTransfers: data.recordedTransfers,
+    onLinkRecorded: (transfer) => void mutations.handleLink(transfer),
     canUndo: canUndoInPalette,
     allocations: allocationsOf(data.selectedTx),
     onUndoAllocation: undo.requestAllocationUndo,
