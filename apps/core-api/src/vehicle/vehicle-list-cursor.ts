@@ -1,5 +1,5 @@
 import {
-  GLOBAL_LIST_LIMIT_MAX,
+  resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   listCursorParamForbiddenException,
   listCursorSortUnsupportedException,
@@ -8,8 +8,6 @@ import {
 import type { VehicleKind } from './vehicle-query.builder.js';
 
 export const VEHICLE_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.vehicles;
-
-const VEHICLE_CURSOR_DEFAULT_LIMIT = 50;
 
 /**
  * Cursor-capable customer vehicle sorts (ADR-0035 §3). Only `createdAt` is shipped: `make`, `model`,
@@ -61,11 +59,7 @@ export function resolveVehicleCursorSort(
 }
 
 export function resolveVehicleCursorLimit(limit?: string): number {
-  const parsed = Number.parseInt(limit ?? '', 10);
-  const requested = Number.isFinite(parsed)
-    ? parsed
-    : VEHICLE_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return resolveListLimit(limit);
 }
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */

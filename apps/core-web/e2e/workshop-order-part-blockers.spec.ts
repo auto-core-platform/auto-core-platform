@@ -11,6 +11,7 @@ import { createMockWorkshopOrder } from './utils/mock-factories'
 const ORDER_ID = 'order-aut-2404'
 const TASK_PATCH = new RegExp(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1(\\?.*)?$`)
 const ISSUE_POST = new RegExp(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1/line-items/l-1/issue$`)
+const UNDO_POST = new RegExp(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1/line-items/l-1/undo-issue$`)
 const CANCEL_POST = /\/api\/workshop\/part-requests\/l-1\/cancel$/
 const checkboxName = 'Aufgabe „Bremsen vorne“ als erledigt markieren'
 
@@ -49,7 +50,7 @@ function buildOrder(state: PartState, options: { otherTaskOpen?: boolean; finish
 }
 
 async function mockOrder(page: Page, start: PartState, options: { otherTaskOpen?: boolean } = {}) {
-  const calls = { patches: [] as unknown[], issues: 0, cancels: 0 }
+  const calls = { patches: [] as unknown[], issues: 0, cancels: 0, undos: 0 }
   let state = start
   let finished = false
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -61,6 +62,11 @@ async function mockOrder(page: Page, start: PartState, options: { otherTaskOpen?
   await page.route(ISSUE_POST, async (route) => {
     calls.issues += 1
     state = 'CONSUMED'
+    await route.fulfill(json({ id: 'l-1' }))
+  })
+  await page.route(UNDO_POST, async (route) => {
+    calls.undos += 1
+    state = 'STAGED'
     await route.fulfill(json({ id: 'l-1' }))
   })
   await page.route(CANCEL_POST, async (route) => {
@@ -219,3 +225,62 @@ test.describe('Workshop order line: part actions (AUT-2404)', () => {
     expect(problems).toEqual([])
   })
 })
+
+for (const viewport of [
+  { name: '1280', width: 1280, height: 800 },
+  { name: '375', width: 375, height: 812 },
+]) {
+  test.describe(`Workshop order line: "Entnehmen" can be undone (AUT-2708, ${viewport.name}px)`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } })
+
+    test('WHEN "Entnehmen" is triggered THEN the toast offers "Rückgängig" and "Rückgängig" brings the line back as staged', async ({ page }, testInfo) => {
+      const calls = await mockOrder(page, 'STAGED')
+      const problems = watchFlowErrors(page)
+      await openOrder(page)
+      await page.getByText('Bremsen vorne', { exact: true }).first().click()
+
+      const row = page.getByTestId('part-blocker-l-1')
+      await row.getByRole('button', { name: /^Entnehmen:/ }).click()
+
+      const undo = page.getByRole('button', { name: 'Rückgängig' })
+      await expect(undo).toBeVisible()
+      await expect(row).toHaveCount(0)
+      expect(calls.issues).toBe(1)
+      await testInfo.attach(`aut-2708-issue-toast-undo-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await undo.click()
+
+      await expect(page.getByTestId('part-blocker-l-1')).toContainText('Bereitgelegt, nicht entnommen')
+      expect(calls.undos).toBe(1)
+      expect(problems).toEqual([])
+      await testInfo.attach(`aut-2708-undo-restored-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN "+ Hinzufügen" is disabled and Tab leaves the search field THEN focus lands on the add area, not on "Entnehmen"', async ({ page }, testInfo) => {
+      await mockOrder(page, 'STAGED')
+      await openOrder(page)
+      await page.getByText('Bremsen vorne', { exact: true }).first().click()
+
+      await page.getByRole('combobox', { name: 'Arbeit oder Teilenummer suchen…' }).or(page.getByRole('textbox', { name: 'Arbeit oder Teilenummer suchen…' })).focus()
+      await page.keyboard.press('Tab')
+
+      const add = page.getByRole('button', { name: '+ Hinzufügen' })
+      await expect(add).toBeFocused()
+      await expect(add).toHaveAttribute('aria-disabled', 'true')
+      await expect(page.getByRole('button', { name: /^Entnehmen:/ })).not.toBeFocused()
+      // Focus must not end up behind the sticky total bar (WCAG 2.4.11).
+      await expect(add).toBeFocused()
+      await expect
+        .poll(() =>
+          add.evaluate((el) => {
+            const bar = document.querySelector('[data-sticky-bottom-chrome]')
+            return !bar || el.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top
+          }),
+        )
+        .toBe(true)
+      await add.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await expect(add).toBeFocused()
+      await testInfo.attach(`aut-2708-tab-lands-on-add-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+}

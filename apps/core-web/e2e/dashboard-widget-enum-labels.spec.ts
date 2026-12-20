@@ -26,7 +26,7 @@ function ordersResponse(page: Page) {
 const PICKERL_WIDGET = { id: 'a3', name: 'Pickerl Liste', sourceKey: 'pickerl-due', sourceLabel: 'Pickerl fällig', href: '/vehicles/pickerl-due', displayType: 'list', createdAt: '2026-12-05T20:57:26.528Z' }
 const PICKERL_ROWS = [{ id: 'v1', plate: 'W-PK05', pickerl_due: { status: 'DUE_SOON', due_month: '2026-08' } }]
 
-async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[]; pickerlRows?: unknown[] | ((url: URL) => unknown[]) } = {}) {
+async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[]; pickerlRows?: unknown[] | ((url: URL) => unknown[]); billRows?: unknown[] | ((url: URL) => unknown[]); customerRows?: (url: URL) => unknown[]; salesOrderRows?: (url: URL) => unknown[] } = {}) {
   const errors = trackErrors(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: options.widgets ?? WIDGETS }) }),
@@ -47,9 +47,12 @@ async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => route.fulfill(json(null)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => route.fulfill(json(null)))
   // The onboarding checklist asks each list for one row (AUT-1259); an empty tenant keeps the card, which is not under test here.
-  for (const path of ['/api/customers', '/api/vehicles', '/api/inventory']) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => route.fulfill(json(createMockListResponse(options.customerRows?.(new URL(route.request().url())) ?? []))))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) => route.fulfill(json(createMockListResponse(options.salesOrderRows?.(new URL(route.request().url())) ?? []))))
+  for (const path of ['/api/vehicles', '/api/inventory']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(createMockListResponse([]))))
   }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) => route.fulfill(json(createMockListResponse(typeof options.billRows === 'function' ? options.billRows(new URL(route.request().url())) : (options.billRows ?? [])))))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill(json({ mechanics: [], bays: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/capped-count'), (route) =>
     route.fulfill(json({ count: 3, isCapped: false, scopeContextDigest: e2eActiveScopeContextDigest(page) })),
@@ -117,5 +120,88 @@ test.describe('AUT-1254 dashboard widgets show status labels, not codes', () => 
     await expect(page.getByText('W-PK06')).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('dashboard-pickerl-donut-click-filtered-list-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  const BILL_WIDGET = { id: 'b1', name: 'Offene Eingangsrechnungen', sourceKey: 'purchase-bills', sourceLabel: 'Eingangsrechnungen', href: '/purchase-bills', displayType: 'list', createdAt: '2026-12-05T20:57:26.528Z' }
+  const bill = (id: string, status: string) => ({ id, vendor_invoice_number: `ER-${id}`, vendor: { name: 'Lieferant' }, status })
+
+  for (const viewport of [{ name: '375', width: 375, height: 800 }, { name: '1280', width: 1280, height: 900 }]) {
+    test(`AUT-2691 bills with the same status show no status per row (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const errors = await openDashboardWithOrders(page, { widgets: [BILL_WIDGET], billRows: [bill('1', 'POSTED'), bill('2', 'POSTED')] })
+      await expect(page.getByText('ER-1 · Lieferant', { exact: true })).toBeVisible()
+      await expect(page.getByText('ER-2 · Lieferant', { exact: true })).toBeVisible()
+      await expect(page.getByText('Gebucht')).toHaveCount(0)
+      expect(errors).toEqual([])
+      await testInfo.attach(`dashboard-bills-same-status-hidden-de-${viewport.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+
+    test(`AUT-2691 bills with different status show the status per row (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const errors = await openDashboardWithOrders(page, { widgets: [BILL_WIDGET], billRows: [bill('1', 'POSTED'), bill('2', 'DRAFT')] })
+      await expect(page.getByText('ER-1 · Lieferant · Gebucht', { exact: true })).toBeVisible()
+      await expect(page.getByText('ER-2 · Lieferant · Entwurf', { exact: true })).toBeVisible()
+      expect(errors).toEqual([])
+      await testInfo.attach(`dashboard-bills-different-status-shown-de-${viewport.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+
+    test(`AUT-2691 a count widget has no caption repeating its title (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const metric = { id: 'm1', name: 'Eingangsrechnungen gesamt', sourceKey: 'purchase-bills', sourceLabel: 'Eingangsrechnungen', href: '/purchase-bills', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-12-05T20:57:26.528Z' }
+      const errors = await openDashboardWithOrders(page, { widgets: [metric], billRows: [bill('1', 'POSTED')] })
+      await expect(page.getByRole('heading', { name: 'Eingangsrechnungen gesamt' })).toBeVisible()
+      const card = page.locator('[data-slot="card"]').filter({ has: page.getByRole('heading', { name: 'Eingangsrechnungen gesamt' }) })
+      await expect(card.getByText('Eingangsrechnungen', { exact: true })).toHaveCount(0)
+      expect(errors).toEqual([])
+      await testInfo.attach(`dashboard-metric-no-repeated-caption-de-${viewport.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2844 a count widget from the overdue bills list asks the API with the list filters and shows its count', async ({ page }, testInfo) => {
+    const metric = { id: 'm2', name: 'Überfällige Eingangsrechnungen', sourceKey: 'purchase-bills', sourceLabel: 'Eingangsrechnungen', href: '/purchase-bills?filter_status=POSTED&filter_due=overdue', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-12-05T20:57:26.528Z' }
+    const billUrls: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/api/purchase-invoices')) billUrls.push(request.url())
+    })
+    const errors = await openDashboardWithOrders(page, { widgets: [metric], billRows: [bill('1', 'POSTED')] })
+    await expect(page.getByRole('heading', { name: 'Überfällige Eingangsrechnungen' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '1', exact: true })).toBeVisible()
+    expect(billUrls.some((url) => url.includes('status=POSTED') && url.includes('due=overdue'))).toBe(true)
+    expect(errors).toEqual([])
+    await testInfo.attach('dashboard-bills-overdue-count-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('AUT-2844 count widgets from filtered lists show the same count as the list', async ({ page }, testInfo) => {
+    const metric = (id: string, name: string, sourceKey: string, sourceLabel: string, href: string) =>
+      ({ id, name, sourceKey, sourceLabel, href, displayType: 'metric', metricCalculation: 'count', createdAt: '2026-12-05T20:57:26.528Z' })
+    const widgets = [
+      metric('c1', 'Rechnungen Lieferant', 'purchase-bills', 'Eingangsrechnungen', '/purchase-bills?filter_vendorId=v-1'),
+      metric('c2', 'Aufträge offen', 'sales-orders', 'Kundenaufträge', '/sales-orders?filter_status=DRAFT,CONFIRMED,IN_PROGRESS,COMPLETED'),
+      metric('c3', 'Aufträge Entwurf bestätigt', 'sales-orders', 'Kundenaufträge', '/sales-orders?filter_status=DRAFT,CONFIRMED'),
+      metric('c4', 'Kunden gesperrt', 'customers', 'Kunden', '/customers?filter_restricted=true'),
+      metric('c5', 'Pickerl 90 Tage', 'pickerl-due', 'Pickerl fällig', '/vehicles/pickerl-due?filter_window=90'),
+    ]
+    const rows = (count: number, prefix: string) => Array.from({ length: count }, (_, index) => ({ id: `${prefix}${index}`, plate: `W-${prefix}${index}`, last_name: 'Kunde', type: 'PRIVATE', order_number: `${prefix}-${index}`, status: 'DRAFT', vendor_invoice_number: `${prefix}-${index}`, vendor: { name: 'Lieferant' } }))
+    const errors = await openDashboardWithOrders(page, {
+      widgets,
+      billRows: (url) => (url.searchParams.get('vendorId') === 'v-1' ? rows(2, 'B') : []),
+      salesOrderRows: (url) => (url.searchParams.get('status') === 'DRAFT,CONFIRMED' ? rows(2, 'S') : rows(5, 'O')),
+      customerRows: (url) => (url.searchParams.get('restricted') === 'true' ? rows(1, 'K') : []),
+      pickerlRows: (url) => (url.searchParams.get('window') === '90' ? rows(4, 'P') : []),
+    })
+    await expect(page.getByRole('heading', { name: 'Rechnungen Lieferant' })).toBeVisible()
+    for (const [name, value] of [['Rechnungen Lieferant', '2'], ['Aufträge offen', '5'], ['Aufträge Entwurf bestätigt', '2'], ['Kunden gesperrt', '1'], ['Pickerl 90 Tage', '4']]) {
+      await expect(page.getByRole('heading', { name }).locator('xpath=ancestor::div[contains(@class,"h-full")][1]').getByText(value, { exact: true })).toBeVisible()
+    }
+    expect(errors).toEqual([])
+    await testInfo.attach('dashboard-list-filter-counts-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('AUT-2844 a widget with a filter its source does not know says so instead of showing 0', async ({ page }, testInfo) => {
+    const metric = { id: 'm3', name: 'Kunden mit Filter', sourceKey: 'customers', sourceLabel: 'Kunden', href: '/customers?filter_madeUpFilter=x', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-12-05T20:57:26.528Z' }
+    const errors = await openDashboardWithOrders(page, { widgets: [metric] })
+    await expect(page.getByTestId('widget-unsupported-filter')).toHaveText('Filter wird hier nicht unterstützt: madeUpFilter')
+    expect(errors).toEqual([])
+    await testInfo.attach('dashboard-widget-unsupported-filter-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })

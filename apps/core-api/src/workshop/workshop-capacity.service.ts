@@ -23,6 +23,7 @@ import {
   buildCapacityTotals,
   buildUnassignedCells,
   CAPACITY_DAY_COUNT,
+  holdToCapacitySource,
   toCapacityOrderRows,
 } from './workshop-capacity.helpers.js';
 import {
@@ -31,6 +32,8 @@ import {
   worksAtSiteOn,
   type CapacityMechanicInput,
 } from './workshop-capacity.mechanics.js';
+import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
+import { findOccupyingHolds } from './workshop-booking-holds.js';
 import { effectiveHours } from './workshop-planner.hours.js';
 import {
   addIsoDays,
@@ -131,7 +134,7 @@ export class WorkshopCapacityService {
       ? { lt: to }
       : { gte: from, lt: to };
 
-    const [bays, holidays, orders] = await Promise.all([
+    const [bays, holidays, orders, holds] = await Promise.all([
       this.prisma.bay.findMany({
         where: { tenant_id: tenantId, site_id: siteId, is_active: true },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
@@ -190,6 +193,13 @@ export class WorkshopCapacityService {
           },
         },
       }),
+      // Same source as planner and MCP (AUT-2515). Requester names follow online_booking.request.read.
+      findOccupyingHolds(this.prisma, {
+        tenantId,
+        siteId,
+        now: new Date(),
+        overlapping: { from, to },
+      }),
     ]);
 
     const dayInputs = dates.map((date) => ({
@@ -203,9 +213,18 @@ export class WorkshopCapacityService {
       hoursFor: (date: string) =>
         effectiveHours(date, holidays, settings.openingHours),
     };
-    const orderRows = orders.flatMap((order) =>
-      toCapacityOrderRows(order, week),
-    );
+    const mayReadNames = legacyAccessOfRole(
+      this.tenantContext.getAuthenticatedUser()?.role,
+    ).permissions.has('online_booking.request.read');
+    const orderRows = [
+      ...orders,
+      ...holds.map((hold) =>
+        holdToCapacitySource({
+          ...hold,
+          customerName: mayReadNames ? hold.customerName : null,
+        }),
+      ),
+    ].flatMap((order) => toCapacityOrderRows(order, week));
     // Orders on a deactivated bay keep their own (inactive) row: never lost.
     const knownBayIds = new Set(bays.map((bay) => bay.id));
     const retiredBayIds = [

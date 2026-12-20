@@ -4,7 +4,7 @@ import { collectFlowErrors } from './helpers/flow-errors'
 import { mockCursorList } from './utils/cursor-list-mock'
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 
-/** AUT-1783: both deadline columns explain their term; the description names the target group and next step. */
+/** AUT-1783: both deadline columns explain their term; the target group and next step sit behind an info icon, not in a subtitle (AUT-2456). */
 const PATH = '/vehicles/gewaehrleistung-due'
 const API = '/api/vehicle-stock/gewaehrleistung-due'
 
@@ -29,11 +29,10 @@ async function open(page: Page, rows: unknown[]) {
 }
 
 test.describe('Gewährleistung fällig: Fachbegriffe erklärt (AUT-1783)', () => {
-  test('presumption hint opens its explanation and the description names the next step', async ({ page }, testInfo) => {
+  test('presumption hint opens its explanation', async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await page.setViewportSize({ width: 1280, height: 800 })
     await open(page, [saleRow])
-    await expect(page.getByText(deVehicles.gewaehrleistungDue.description)).toBeVisible()
 
     await page.getByRole('button', { name: deVehicles.gewaehrleistungDue.presumptionEndsInfoAria }).click()
     await expect(page.getByRole('dialog').getByText(deVehicles.gewaehrleistungDue.presumptionEndsInfo)).toBeVisible()
@@ -55,12 +54,12 @@ test.describe('Gewährleistung fällig: Fachbegriffe erklärt (AUT-1783)', () =>
     })
   })
 
-  test('empty list still shows the description (375px)', async ({ page }, testInfo) => {
+  test('empty list shows the empty state and no subtitle (375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await open(page, [])
-    await expect(page.getByText(deVehicles.gewaehrleistungDue.description)).toBeVisible()
+    await expect(page.getByText(deVehicles.gewaehrleistungDue.targetInfo)).toHaveCount(0)
     await expect(page.getByText(deVehicles.gewaehrleistungDue.empty)).toBeVisible()
-    await testInfo.attach('gewaehrleistung-due-empty-description-de-375', {
+    await testInfo.attach('gewaehrleistung-due-empty-no-subtitle-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

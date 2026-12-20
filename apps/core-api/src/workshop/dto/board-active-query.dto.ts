@@ -16,7 +16,7 @@ export class BoardActiveQueryDto {
   @ApiPropertyOptional({
     enum: ['true', 'false'],
     description:
-      'Also return orders completed or invoiced on the board day, for the status view.',
+      'Also return orders invoiced on the board day, for the status view.',
   })
   @IsOptional()
   @IsIn(['true', 'false'])

@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { parseHttpError } from '@/lib/error-utils'
 import type { HttpError } from '@/lib/error-utils'
 import { employeeKeys } from './employees'
@@ -7,6 +9,7 @@ import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import { mechanicQueueKeys } from './mechanic'
 import { workshopKeys } from './workshop'
+import { isNetworkError } from './network-error'
 
 const HR_API = '/api/hr'
 
@@ -197,10 +200,13 @@ export function useMyLeave(year: number) {
   })
 }
 
+/** Team leave needs `hr.leave.read` (AUT-2748): without it no request is sent. */
 export function useTeamLeave(from = '', to = '', employeeId?: string) {
+  const enabled = can(useAccess(), 'hr.leave.read')
   const normalizedEmployeeId = normalizeOptionalEmployeeId(employeeId)
 
   return useQuery<LeaveRequest[], HrApiError>({
+    enabled,
     queryKey: hrKeys.leave(from, to, normalizedEmployeeId),
     queryFn: async () => {
       const params = new URLSearchParams()
@@ -287,7 +293,10 @@ export function useLeavePreview(params: LeavePreviewParams, enabled: boolean) {
 export function usePunchClock() {
   const queryClient = useQueryClient()
 
+  // AUT-2999: offline must fail at once; a paused punch would be booked later with the reconnect time.
   return useMutation<PunchResponse, HrApiError, PunchClockPayload>({
+    networkMode: "always",
+    retry: false,
     mutationFn: async (payload) => {
       const response = await fetchWithAuth(`${HR_API}/me/clock`, {
         method: 'POST',
@@ -303,15 +312,18 @@ export function usePunchClock() {
         queryClient.invalidateQueries({ queryKey: mechanicQueueKeys.all }),
       ])
     },
-    // AUT-1380: a stale punch (409) must reload the real state.
-    onError: () => invalidateHrQueries(queryClient),
+    // AUT-1380: a stale punch (409) must reload the real state. Offline changed nothing: keep the bar as it is (AUT-2999).
+    onError: (error) => (isNetworkError(error) ? undefined : invalidateHrQueries(queryClient)),
   })
 }
 
 export function usePunchEmployeeClock() {
   const queryClient = useQueryClient()
 
+  // AUT-2999: offline must fail at once; a paused punch would be booked later with the reconnect time.
   return useMutation<PunchResponse, HrApiError, CreateHrAttendancePayload>({
+    networkMode: "always",
+    retry: false,
     mutationFn: async (payload) => {
       const response = await fetchWithAuth(`${HR_API}/attendance`, {
         method: 'POST',
@@ -321,7 +333,7 @@ export function usePunchEmployeeClock() {
       return parseHrResponse<PunchResponse>(response)
     },
     onSuccess: () => invalidateHrQueries(queryClient),
-    onError: () => invalidateHrQueries(queryClient),
+    onError: (error) => (isNetworkError(error) ? undefined : invalidateHrQueries(queryClient)),
   })
 }
 
@@ -496,6 +508,22 @@ export function useUpdateWorkSchedule(employeeId: string) {
         },
       )
       return parseHrResponse<EmployeeWorkScheduleVersion>(response)
+    },
+    onSuccess: () => invalidateWorkScheduleQueries(queryClient, employeeId),
+  })
+}
+
+export function useDeleteWorkSchedule(employeeId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, HrApiError, string>({
+    mutationKey: ['hr', 'work-schedule', 'delete'],
+    mutationFn: async (scheduleId) => {
+      const response = await fetchWithAuth(
+        `${HR_API}/employees/${employeeId}/work-schedule/${scheduleId}`,
+        { method: 'DELETE' },
+      )
+      if (!response.ok) await parseHrResponse<unknown>(response)
     },
     onSuccess: () => invalidateWorkScheduleQueries(queryClient, employeeId),
   })

@@ -194,9 +194,17 @@ export class MechanicTaskDetailDto {
     type: [String],
     required: false,
     description:
-      'Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them.',
+      'Ids of the media this mechanic uploaded for the task that no finding carries yet.',
   })
   mediaIds?: string[];
+
+  @ApiProperty({
+    type: [String],
+    required: false,
+    description:
+      'Ids of the mechanic media that an earlier finding of this task already carries.',
+  })
+  sentMediaIds?: string[];
 
   @ApiProperty({ type: [MechanicTaskLineItemDto] })
   lineItems!: MechanicTaskLineItemDto[];

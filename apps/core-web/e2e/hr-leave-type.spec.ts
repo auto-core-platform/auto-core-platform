@@ -56,7 +56,7 @@ for (const width of [1280, 375]) {
     expect((await dialog.getByLabel('Art').boundingBox())!.height).toBeGreaterThanOrEqual(40)
     await testInfo.attach(`hr-leave-type-sick-form-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-    await dialog.getByRole('button', { name: '+ Urlaub' }).click()
+    await dialog.getByRole('button', { name: 'Buchen', exact: true }).click()
     await expect(dialog).toHaveCount(0)
     expect(posted).toEqual([expect.objectContaining({ employeeId: OTHER_ID, leaveType: 'SICK', startOn: '2027-01-11' })])
 

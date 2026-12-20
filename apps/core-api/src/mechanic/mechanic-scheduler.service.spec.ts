@@ -29,8 +29,8 @@ describe('MechanicSchedulerService', () => {
 
   it('closes all open entries with AUTO_SHIFT_CLOSE reason', async () => {
     (mockSystemPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([
-      { id: 'entry-1' },
-      { id: 'entry-2' },
+      { id: 'entry-1', tenant_id: 'tenant-1' },
+      { id: 'entry-2', tenant_id: 'tenant-2' },
     ]);
     (mockSystemPrisma.laborEntry.updateMany as jest.Mock).mockResolvedValue({
       count: 1,
@@ -42,25 +42,40 @@ describe('MechanicSchedulerService', () => {
 
     const call1 = (mockSystemPrisma.laborEntry.updateMany as jest.Mock).mock
       .calls[0][0];
-    expect(call1.where).toEqual({ id: 'entry-1', ended_at: null });
+    expect(call1.where).toEqual({
+      id: 'entry-1',
+      tenant_id: 'tenant-1',
+      ended_at: null,
+    });
     expect(call1.data.pause_reason).toBe(LaborPauseReason.AUTO_SHIFT_CLOSE);
     expect(call1.data.ended_at).toBeInstanceOf(Date);
 
     const call2 = (mockSystemPrisma.laborEntry.updateMany as jest.Mock).mock
       .calls[1][0];
-    expect(call2.where).toEqual({ id: 'entry-2', ended_at: null });
+    expect(call2.where).toEqual({
+      id: 'entry-2',
+      tenant_id: 'tenant-2',
+      ended_at: null,
+    });
     expect(call2.data.pause_reason).toBe(LaborPauseReason.AUTO_SHIFT_CLOSE);
   });
 
-  it('queries for entries where ended_at IS NULL', async () => {
+  it('AUT-3007: queries only open entries started more than 14 hours ago (cutoff filter of the query)', async () => {
     (mockSystemPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([]);
+    const before = Date.now();
 
-    await scheduler.closeOrphanedLaborEntries();
+    await scheduler.run();
 
-    expect(mockSystemPrisma.laborEntry.findMany).toHaveBeenCalledWith({
-      where: { ended_at: null },
-      select: { id: true },
-    });
+    const args = (mockSystemPrisma.laborEntry.findMany as jest.Mock).mock
+      .calls[0][0] as {
+      where: { ended_at: null; started_at: { lt: Date } };
+      select: unknown;
+    };
+    expect(args.where.ended_at).toBeNull();
+    expect(args.select).toEqual({ id: true, tenant_id: true });
+    const cutoffAge = before - args.where.started_at.lt.getTime();
+    expect(cutoffAge).toBeGreaterThanOrEqual(14 * 60 * 60 * 1000);
+    expect(cutoffAge).toBeLessThan(14 * 60 * 60 * 1000 + 60_000);
   });
 
   it('does not overwrite ended_at or set AUTO_SHIFT_CLOSE when mechanic stops between read and write', async () => {
@@ -80,7 +95,7 @@ describe('MechanicSchedulerService', () => {
 
     const matchesWhere = (
       row: (typeof entries)[number],
-      where: { id?: string; ended_at?: null | Date },
+      where: { id?: string; tenant_id?: string; ended_at?: null | Date },
     ) => {
       if (where.id !== undefined && row.id !== where.id) return false;
       if ('ended_at' in where && row.ended_at !== where.ended_at) return false;
@@ -92,7 +107,7 @@ describe('MechanicSchedulerService', () => {
         findMany: jest.fn(async ({ where }: { where: { ended_at: null } }) => {
           const open = entries
             .filter((e) => matchesWhere(e, where))
-            .map((e) => ({ id: e.id }));
+            .map((e) => ({ id: e.id, tenant_id: 't1' }));
           // Simulate mechanic stopping entry-closed-in-between right after job read.
           entries[0].ended_at = mechanicStoppedAt;
           entries[0].pause_reason = LaborPauseReason.OTHER;
@@ -103,7 +118,7 @@ describe('MechanicSchedulerService', () => {
             where,
             data,
           }: {
-            where: { id: string; ended_at?: null };
+            where: { id: string; tenant_id: string; ended_at?: null };
             data: { ended_at: Date; pause_reason: LaborPauseReason };
           }) => {
             const row = entries.find((e) => matchesWhere(e, where));
@@ -118,7 +133,7 @@ describe('MechanicSchedulerService', () => {
             where,
             data,
           }: {
-            where: { id: string; ended_at?: null };
+            where: { id: string; tenant_id: string; ended_at?: null };
             data: { ended_at: Date; pause_reason: LaborPauseReason };
           }) => {
             let count = 0;

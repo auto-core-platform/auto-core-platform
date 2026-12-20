@@ -4,7 +4,10 @@ export interface BankImportResult {
   importedCount: number
   importedCreditCount: number
   importedDebitCount: number
+  importedReturnDebitCount: number
   duplicateCount: number
+  skippedZeroCount: number
+  rejectedFutureCount: number
   deduplicated: boolean
 }
 
@@ -17,12 +20,24 @@ export function bankImportToast(t: TFunction<'finance'>, result: BankImportResul
   if (result.deduplicated) {
     return { kind: 'info', message: t('bankReconciliation.uploadAlreadyImported') }
   }
+  const skipped = []
+  if (result.skippedZeroCount > 0) {
+    skipped.push(t('bankReconciliation.uploadZeroSkipped', { count: result.skippedZeroCount }))
+  }
+  if (result.rejectedFutureCount > 0) {
+    skipped.push(t('bankReconciliation.uploadFutureRejected', { count: result.rejectedFutureCount }))
+  }
   if (result.importedCount === 0) {
-    return { kind: 'info', message: t('bankReconciliation.uploadNothingNew') }
+    const message =
+      skipped.length > 0 ? `${skipped.join(', ')}.` : t('bankReconciliation.uploadNothingNew')
+    return { kind: 'info', message }
   }
   const parts = []
   if (result.importedCreditCount > 0) {
     parts.push(t('bankReconciliation.uploadCredits', { count: result.importedCreditCount }))
+  }
+  if (result.importedReturnDebitCount > 0) {
+    parts.push(t('bankReconciliation.uploadReturnDebits', { count: result.importedReturnDebitCount }))
   }
   if (result.importedDebitCount > 0) {
     parts.push(t('bankReconciliation.uploadDebitsSkipped', { count: result.importedDebitCount }))
@@ -30,5 +45,6 @@ export function bankImportToast(t: TFunction<'finance'>, result: BankImportResul
   if (result.duplicateCount > 0) {
     parts.push(t('bankReconciliation.uploadDuplicatesSkipped', { count: result.duplicateCount }))
   }
-  return { kind: 'success', message: `${parts.join(', ')}.`, showOpen: result.importedCreditCount > 0 }
+  parts.push(...skipped)
+  return { kind: 'success', message: `${parts.join(', ')}.`, showOpen: result.importedCreditCount + result.importedReturnDebitCount > 0 }
 }

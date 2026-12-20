@@ -1,11 +1,18 @@
 import type { Access } from '@/access/access'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { MapPin } from 'lucide-react'
+import { toast } from 'sonner'
+import { useSetActiveSite } from '@/api/sites'
+import { shellSwitchSiteFailedMessage } from '@/lib/shell-session-toasts'
+import { useInvoiceSite, type InvoiceSiteState } from './use-invoice-site'
 import type { Invoice } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { InvoiceSettlementActions } from '@/components/finance/InvoiceSettlementActions'
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { InvoiceStatusBadge } from './InvoiceStatusBadge'
+import { InvoicePreviewDialog } from './InvoicePreviewDialog'
+import { InvoiceStatusBadge, showInvoiceStatusBadge } from './InvoiceStatusBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
 import { invoiceDetailActions, isInvoiceCreditEligible } from '@/features/actions/invoice-actions'
@@ -44,18 +51,28 @@ function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; cov
   const { t } = useTranslation('sales')
   const coverageLabelKey = coverageStatus ? COVERAGE_LABEL_KEYS[coverageStatus] : undefined
   const partiallyPaid = isInvoicePartiallyPaid(invoice)
+  const site = useInvoiceSite(invoice)
 
   return (
     <div className="flex flex-wrap items-center gap-3 max-sm:gap-y-2">
       <h1 className="whitespace-nowrap text-2xl font-semibold tracking-tight">
         {invoiceDisplayTitle(t, invoice) ?? t('shared.breadcrumbInvoice')}
       </h1>
-      <InvoiceStatusBadge invoice={invoice} />
+      {showInvoiceStatusBadge(invoice) ? <InvoiceStatusBadge invoice={invoice} /> : null}
       {partiallyPaid ? (
         <StatusBadge status="PARTIAL" label={t('invoices.paymentState.partiallyPaid')} />
       ) : null}
       {coverageLabelKey ? (
         <StatusBadge status="PARTIAL" label={t(coverageLabelKey)} />
+      ) : null}
+      {site.multiSite && site.siteName ? (
+        <span
+          data-testid="invoice-site-badge"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground"
+        >
+          <MapPin aria-hidden="true" className="size-4 shrink-0" />
+          {site.siteName}
+        </span>
       ) : null}
       {invoice.customer ? (
         <CustomerBlockBadge
@@ -64,6 +81,90 @@ function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; cov
         />
       ) : null}
     </div>
+  )
+}
+
+interface InvoiceActionContext {
+  onCreateCreditNote: () => void
+  onDownloadPdf: () => Promise<unknown>
+  onOpenPreview: () => void
+}
+
+/** Credit note, preview and PDF. A draft has no PDF: its preview is the primary action. */
+function InvoiceActionButtons({
+  invoice,
+  record,
+  context,
+  access,
+  isDownloadingPdf,
+}: {
+  invoice: Invoice
+  record: Invoice & { coverageStatus?: CoverageStatus }
+  context: InvoiceActionContext
+  access: Access
+  isDownloadingPdf: boolean
+}) {
+  const { t } = useTranslation('sales')
+  const { createCreditNote, downloadPdf, preview } = invoiceDetailActions(t)
+  const isDraft = invoice.status === 'DRAFT'
+  return (
+    <>
+      <RegistryActionButton action={createCreditNote} record={record} runContext={context} access={access} />
+      <RegistryActionButton
+        action={preview}
+        record={record}
+        runContext={context}
+        access={access}
+        variant={isDraft ? 'default' : 'outline'}
+      />
+      {isDraft ? null : (
+        <RegistryActionButton
+          action={downloadPdf}
+          record={record}
+          runContext={context}
+          access={access}
+          variant="default"
+          loading={isDownloadingPdf}
+          label={isDownloadingPdf ? t('invoices.detail.generatingPdf') : undefined}
+        />
+      )}
+    </>
+  )
+}
+
+/** The always-offered actions plus each optional one whose flag is set. */
+function publishedActions<T>(base: T[], optional: T[], enabled: boolean[]): T[] {
+  return [...base, ...optional.filter((_action, index) => enabled[index])]
+}
+
+/** Switching the active site to the invoice's site, offered only when the member may activate it. */
+function useInvoiceSiteSwitch(site: InvoiceSiteState) {
+  const setActiveSite = useSetActiveSite()
+  const mutateSite = setActiveSite.mutateAsync
+  const switchSiteTo = useCallback(
+    (siteId: string) => {
+      mutateSite(siteId).catch((error: unknown) => toast.error(shellSwitchSiteFailedMessage(error)))
+    },
+    [mutateSite],
+  )
+  return {
+    switchableSiteId: site.isOtherSite && site.canSwitch ? site.siteId : null,
+    switchSiteTo,
+    isSwitching: setActiveSite.isPending,
+  }
+}
+
+function hasPdfAction(invoice: Invoice, isDownloadingPdf: boolean) {
+  return invoice.status !== 'DRAFT' && !isDownloadingPdf
+}
+
+function CreditNoteGuidance({ show }: { show: boolean }) {
+  const { t } = useTranslation('sales')
+  if (!show) return null
+  return (
+    <p className="max-w-sm text-right text-xs text-muted-foreground max-sm:max-w-none max-sm:text-left">
+      {t('invoices.detail.creditNoteGuidance')}
+    </p>
   )
 }
 
@@ -78,23 +179,30 @@ function InvoiceDetailActions({
   isDownloadingPdf,
 }: InvoiceDetailActionsProps) {
   const { t } = useTranslation('sales')
-  const record = { ...invoice, coverageStatus }
-  const context = { onCreateCreditNote, onDownloadPdf }
-  const { createCreditNote, downloadPdf } = invoiceDetailActions(t)
+  const site = useInvoiceSite(invoice)
+  const { switchableSiteId, switchSiteTo, isSwitching } = useInvoiceSiteSwitch(site)
+  const record = { ...invoice, coverageStatus, switchableSiteId }
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const context = useMemo(
+    () => ({ onCreateCreditNote, onDownloadPdf, onOpenPreview: () => setPreviewOpen(true), switchSite: switchSiteTo }),
+    [onCreateCreditNote, onDownloadPdf, switchSiteTo],
+  )
+  const { createCreditNote, downloadPdf, preview, switchSite } = invoiceDetailActions(t, site.siteName)
+  // A draft has no PDF (its preview is the customer document); a running PDF download hides the PDF action.
+  const withPdf = hasPdfAction(invoice, isDownloadingPdf)
   usePublishCurrentRecordActions(
-    'invoice', record, isDownloadingPdf ? [createCreditNote] : [createCreditNote, downloadPdf],
+    'invoice', record,
+    publishedActions([createCreditNote, preview], [downloadPdf, switchSite], [withPdf, Boolean(switchableSiteId)]),
     context, access, invoice.invoice_number ?? invoice.id,
   )
-  const showCreditNoteGuidance = isInvoiceCreditEligible(invoice) && !canManageCreditNote
 
   return (
     <div className="flex flex-col items-end gap-2 max-sm:items-stretch">
-      {showCreditNoteGuidance ? (
-        <p className="max-w-sm text-right text-xs text-muted-foreground max-sm:max-w-none max-sm:text-left">
-          {t('invoices.detail.creditNoteGuidance')}
-        </p>
-      ) : null}
+      <CreditNoteGuidance show={isInvoiceCreditEligible(invoice) && !canManageCreditNote} />
       <div className="flex flex-wrap items-start justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
+        {switchableSiteId ? (
+          <RegistryActionButton action={switchSite} record={record} runContext={context} access={access} variant="default" loading={isSwitching} />
+        ) : null}
         {showSettlement ? (
           <InvoiceSettlementActions
             invoiceId={invoice.id}
@@ -103,17 +211,15 @@ function InvoiceDetailActions({
           />
         ) : null}
         <AuditHistoryLink record="invoice" id={invoice.id} />
-        <RegistryActionButton action={createCreditNote} record={record} runContext={context} access={access} />
-        <RegistryActionButton
-          action={downloadPdf}
+        <InvoiceActionButtons
+          invoice={invoice}
           record={record}
-          runContext={context}
+          context={context}
           access={access}
-          variant="default"
-          loading={isDownloadingPdf}
-          label={isDownloadingPdf ? t('invoices.detail.generatingPdf') : undefined}
+          isDownloadingPdf={isDownloadingPdf}
         />
       </div>
+      <InvoicePreviewDialog invoiceId={invoice.id} open={previewOpen} onClose={() => setPreviewOpen(false)} />
     </div>
   )
 }

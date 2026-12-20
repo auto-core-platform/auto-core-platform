@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -89,6 +89,11 @@ describe('Bank reconciliation matching (e2e)', () => {
       where: { ...fixture.ownership, id },
       select: { status: true, payments: { select: { status: true } } },
     });
+
+  const getSettlement = (invoiceId: string) =>
+    request(app.getHttpServer())
+      .get(`/api/invoices/${invoiceId}/settlement`)
+      .set('Authorization', admin);
 
   const undo = (id: string, expectedVersion = 2, allocationId?: string) =>
     request(app.getHttpServer())
@@ -244,7 +249,9 @@ describe('Bank reconciliation matching (e2e)', () => {
         }),
       });
       const previous = await state();
-      const lockDate = new Date(invoice.date.toISOString().slice(0, 10));
+      const lockDate = new Date(
+        transfer.booking_date.toISOString().slice(0, 10),
+      );
       const where = { tenant_id: fixture.ownership.tenant_id };
       await seedTenantLockDate(prisma, where.tenant_id, lockDate);
       try {
@@ -253,13 +260,38 @@ describe('Bank reconciliation matching (e2e)', () => {
             ? confirm(transfer.id, invoice.id)
             : undo(transfer.id);
         const result = await attempt.expect(422);
-        expect(result.body.code).toBe('FISCAL_PERIOD_LOCKED');
+        expect(result.body.code).toBe(
+          operation === 'undo' ? 'BANK_PERIOD_LOCKED' : 'FISCAL_PERIOD_LOCKED',
+        );
+        expect(result.body.lockDay).toBe(lockDate.toISOString().slice(0, 10));
         expect(await state()).toEqual(previous);
       } finally {
         await seedTenantLockDate(prisma, where.tenant_id, null);
       }
     },
   );
+
+  it('allocates and undoes a payment booked after the lock date on an invoice dated before it (AUT-2907)', async () => {
+    const invoice = await fixture.invoice('RE-LOCK-OLD-INVOICE');
+    const day = 86_400_000;
+    const invoiceDay = new Date(Date.now() - 10 * day);
+    await prisma.invoice.update({
+      where: { id: invoice.id },
+      data: { date: invoiceDay, due_date: invoiceDay },
+    });
+    const transfer = await fixture.transfer('RE-LOCK-OLD-INVOICE');
+    const lockDate = new Date(
+      new Date(Date.now() - 5 * day).toISOString().slice(0, 10),
+    );
+    await seedTenantLockDate(prisma, tenantId, lockDate);
+    try {
+      await confirm(transfer.id, invoice.id).expect(200);
+      const undone = await undo(transfer.id).expect(200);
+      expect(undone.body).toMatchObject({ status: 'UNMATCHED' });
+    } finally {
+      await seedTenantLockDate(prisma, tenantId, null);
+    }
+  });
 
   it('excludes an invoice with an unresolved fiscal settlement from suggestions', async () => {
     const invoice = await fixture.invoice('RE-PENDING');
@@ -337,6 +369,22 @@ describe('Bank reconciliation matching (e2e)', () => {
         select: { status: true, payments: { select: { id: true } } },
       }),
     ).toEqual({ status: 'ISSUED', payments: [] });
+  });
+
+  it('AUT-2594: refuses to allocate a booking dated in the future and leaves the invoice unpaid', async () => {
+    const invoice = await fixture.invoice('RE-FUTURE');
+    const transfer = await fixture.transfer('RE-FUTURE');
+    await prisma.bankTransaction.update({
+      where: { id: transfer.id },
+      data: { booking_date: new Date(Date.now() + 3 * 86_400_000) },
+    });
+    const refused = await confirm(transfer.id, invoice.id).expect(422);
+    expect(refused.body.code).toBe('BANK_BOOKING_DATE_IN_FUTURE');
+    expect(
+      await prisma.payment.count({
+        where: { ...fixture.ownership, invoice_id: invoice.id },
+      }),
+    ).toBe(0);
   });
 
   it('confirms a full bank payment once without a fiscal receipt', async () => {
@@ -423,8 +471,10 @@ describe('Bank reconciliation matching (e2e)', () => {
         'bookingDate',
         'currency',
         'id',
+        'manual',
         'method',
         'reference',
+        'reversalReason',
         'status',
       ].sort(),
     );
@@ -456,6 +506,62 @@ describe('Bank reconciliation matching (e2e)', () => {
         select: { status: true, payments: { select: { status: true } } },
       }),
     ).toEqual({ status: 'ISSUED', payments: [{ status: 'REVERSED' }] });
+    const settlement = await getSettlement(invoice.id).expect(200);
+    expect(settlement.body).toMatchObject({
+      invoiceStatus: 'ISSUED',
+      payment: null,
+      outstanding: '120.00',
+    });
+    expect(settlement.body.bankPayments).toEqual([
+      expect.objectContaining({ amount: '120.00', status: 'REVERSED' }),
+    ]);
+  });
+
+  it('AUT-2542 settlement shows the valid payment after undoing the second one and keeps the reversal in the history', async () => {
+    const invoice = await fixture.invoice('RE-UNDO-TWO', 372.18);
+    const first = await fixture.transfer('RE-UNDO-TWO', 60);
+    const second = await fixture.transfer('RE-UNDO-TWO', 312.18);
+    await confirm(first.id, invoice.id).expect(200);
+    await confirm(second.id, invoice.id).expect(200);
+    await undo(second.id).expect(200);
+    const result = await getSettlement(invoice.id).expect(200);
+    expect(result.body.payment).toMatchObject({
+      amount: '60.00',
+      status: 'SETTLED',
+    });
+    expect(result.body.outstanding).toBe('312.18');
+    expect(result.body.invoiceStatus).toBe('ISSUED');
+    expect(result.body.bankPayments).toEqual([
+      expect.objectContaining({ amount: '60.00', status: 'SETTLED' }),
+      expect.objectContaining({ amount: '312.18', status: 'REVERSED' }),
+    ]);
+  });
+
+  it('AUT-2542 keeps a reversed cash payment (Storno) in the payment history', async () => {
+    const invoice = await fixture.invoice('RE-CASH-STORNO');
+    await prisma.payment.create({
+      data: {
+        ...fixture.ownership,
+        site_id: fixture.site.id,
+        invoice_id: invoice.id,
+        status: 'REVERSED',
+        method: 'CASH',
+        amount: 120,
+        currency: 'EUR',
+        idempotency_key: `storno:${invoice.id}`,
+        request_hash: 'storno-hash',
+      },
+    });
+    const result = await getSettlement(invoice.id).expect(200);
+    expect(result.body.payment).toBeNull();
+    expect(result.body.outstanding).toBe('120.00');
+    expect(result.body.bankPayments).toEqual([
+      expect.objectContaining({
+        method: 'CASH',
+        amount: '120.00',
+        status: 'REVERSED',
+      }),
+    ]);
   });
 
   it('rejects undo atomically when the invoice was edited after confirm', async () => {
@@ -469,7 +575,8 @@ describe('Bank reconciliation matching (e2e)', () => {
         updatedAt: new Date(fixture.date.getTime() + 86400000),
       },
     });
-    await undo(transfer.id).expect(409);
+    const conflict = await undo(transfer.id).expect(409);
+    expect(conflict.body.code).toBe('BANK_UNDO_INVOICE_CHANGED');
     expect(
       await prisma.invoice.findFirst({
         where: { ...fixture.ownership, id: invoice.id },
@@ -482,6 +589,195 @@ describe('Bank reconciliation matching (e2e)', () => {
         select: { status: true, version: true },
       }),
     ).toEqual({ status: 'MATCHED', version: 2 });
+  });
+
+  describe('undo after a finalized credit note (AUT-2659)', () => {
+    const finalizeCredit = (invoiceId: string, total: number) =>
+      prisma.creditNote.create({
+        data: {
+          ...fixture.ownership,
+          original_invoice_id: invoiceId,
+          site_id: fixture.site.id,
+          date: fixture.date,
+          reason: 'Synthetic credit',
+          status: 'FINALIZED',
+          total_gross: total,
+          finalized_at: new Date(),
+        },
+      });
+    const creditState = (id: string) =>
+      prisma.creditNote.findFirstOrThrow({
+        where: { ...fixture.ownership, id },
+        select: { status: true, total_gross: true, finalized_at: true },
+      });
+    const twoPayments = async (label: string) => {
+      const invoice = await fixture.invoice(label, 288);
+      const older = await fixture.transfer(label, 100);
+      const latest = await fixture.transfer(label, 188);
+      const olderResult = await confirm(older.id, invoice.id).expect(200);
+      const latestResult = await confirm(latest.id, invoice.id).expect(200);
+      return { invoice, older, latest, olderResult, latestResult };
+    };
+
+    it('undoes the latest and then the older allocation after a partial credit, leaving the credit untouched', async () => {
+      const { invoice, older, latest } = await twoPayments('RE-CN-UNDO');
+      const credit = await finalizeCredit(invoice.id, 120);
+      const before = await creditState(credit.id);
+      const first = await undo(latest.id).expect(200);
+      expect(first.body).toMatchObject({ status: 'UNMATCHED' });
+      expect((await invoiceState(invoice.id))?.status).toBe('ISSUED');
+      expect(
+        (await getSettlement(invoice.id).expect(200)).body.outstanding,
+      ).toBe('68.00');
+      await undo(older.id).expect(200);
+      expect(
+        (await getSettlement(invoice.id).expect(200)).body.outstanding,
+      ).toBe('168.00');
+      expect(await invoiceState(invoice.id)).toMatchObject({
+        status: 'ISSUED',
+        payments: [{ status: 'REVERSED' }, { status: 'REVERSED' }],
+      });
+      expect(await creditState(credit.id)).toEqual(before);
+      const audits = await prisma.auditLog.count({
+        where: {
+          tenant_id: fixture.ownership.tenant_id,
+          entity_type: 'BankTransaction',
+          entity_id: { in: [older.id, latest.id] },
+          after: { path: ['event'], equals: 'bank_reconciliation.undo' },
+        },
+      });
+      expect(audits).toBe(2);
+    });
+
+    it('undoes an allocation made before the credit without a migration (revision without v2)', async () => {
+      const invoice = await fixture.invoice('RE-CN-LEGACY', 120);
+      const transfer = await fixture.transfer('RE-CN-LEGACY', 120);
+      await confirm(transfer.id, invoice.id).expect(200);
+      const stored = await prisma.invoice.findFirstOrThrow({
+        where: { ...fixture.ownership, id: invoice.id },
+        select: { updatedAt: true, status: true, total_gross: true },
+      });
+      const legacy = createHash('sha256')
+        .update(
+          JSON.stringify({
+            updatedAt: stored.updatedAt,
+            status: stored.status,
+            gross: stored.total_gross,
+            credits: [],
+            payments: [],
+          }),
+        )
+        .digest('hex');
+      await prisma.payment.updateMany({
+        where: { ...fixture.ownership, invoice_id: invoice.id },
+        data: { bank_invoice_revision: legacy },
+      });
+      await finalizeCredit(invoice.id, 20);
+      await undo(transfer.id).expect(200);
+      expect((await invoiceState(invoice.id))?.status).toBe('ISSUED');
+    });
+
+    it('still undoes when the credit was finalized before the allocation', async () => {
+      const invoice = await fixture.invoice('RE-CN-BEFORE', 120);
+      const credit = await finalizeCredit(invoice.id, 20);
+      const transfer = await fixture.transfer('RE-CN-BEFORE', 100);
+      await confirm(transfer.id, invoice.id).expect(200);
+      await undo(transfer.id).expect(200);
+      expect((await creditState(credit.id)).status).toBe('FINALIZED');
+    });
+
+    it('rejects undoing an older allocation first with BANK_UNDO_NOT_LATEST', async () => {
+      const { older, olderResult } = await twoPayments('RE-CN-ORDER');
+      const result = await undo(
+        older.id,
+        2,
+        olderResult.body.allocations[0].id,
+      ).expect(409);
+      expect(result.body.code).toBe('BANK_UNDO_NOT_LATEST');
+    });
+
+    it('refuses undoing the first of three allocations after the third was undone', async () => {
+      const invoice = await fixture.invoice('RE-CN-THREE', 300);
+      const transfers = [
+        await fixture.transfer('RE-CN-THREE', 100),
+        await fixture.transfer('RE-CN-THREE', 100),
+        await fixture.transfer('RE-CN-THREE', 100),
+      ];
+      for (const transfer of transfers)
+        await confirm(transfer.id, invoice.id).expect(200);
+      await undo(transfers[2].id).expect(200);
+      const result = await undo(transfers[0].id).expect(409);
+      expect(result.body.code).toBe('BANK_UNDO_NOT_LATEST');
+      await undo(transfers[1].id).expect(200);
+      await undo(transfers[0].id).expect(200);
+    });
+
+    it.each([
+      ['a site the user does not belong to', 'site'],
+      ['another legal entity of the same tenant', 'entity'],
+    ] as const)(
+      'refuses undo of an allocation in %s and changes nothing',
+      async (_label, kind) => {
+        const { tenant_id } = fixture.ownership;
+        const invoice = await fixture.invoice(`RE-CN-SCOPE-${kind}`, 120);
+        const credit = await finalizeCredit(invoice.id, 20);
+        const transfer = await fixture.transfer(`RE-CN-SCOPE-${kind}`, 100);
+        await confirm(transfer.id, invoice.id).expect(200);
+        const entity =
+          kind === 'entity'
+            ? await prisma.legalEntity.create({
+                data: { tenant_id, name: 'Undo Entity', country_iso: 'AT' },
+              })
+            : null;
+        const site = await prisma.site.create({
+          data: {
+            tenant_id,
+            legal_entity_id: entity?.id ?? fixture.ownership.legal_entity_id,
+            name: `Undo ${kind}`,
+            code: `UNDO-${kind.toUpperCase()}`,
+          },
+        });
+        if (entity) {
+          const member = await prisma.tenantMember.findFirstOrThrow({
+            where: { tenant_id, role: 'ADMIN', is_active: true },
+          });
+          await prisma.siteMembership.create({
+            data: { tenant_id, user_id: member.user_id, site_id: site.id },
+          });
+        }
+        await prisma.invoice.update({
+          where: { id: invoice.id },
+          data: { site_id: site.id, legal_entity_id: site.legal_entity_id },
+        });
+        if (kind === 'site')
+          await prisma.payment.updateMany({
+            where: { invoice_id: invoice.id },
+            data: { site_id: site.id },
+          });
+        const before = await creditState(credit.id);
+        await undo(transfer.id).expect(404);
+        // The invoice moved out of the fixture's legal entity, so look it up by tenant only.
+        expect(
+          await prisma.invoice.findFirst({
+            where: { tenant_id, id: invoice.id },
+            select: { status: true, payments: { select: { status: true } } },
+          }),
+        ).toEqual({ status: 'PAID', payments: [{ status: 'SETTLED' }] });
+        expect(await creditState(credit.id)).toEqual(before);
+      },
+    );
+
+    it('keeps the credit note and refuses undo from another tenant', async () => {
+      const invoice = await fixture.invoice('RE-CN-FOREIGN', 120);
+      const credit = await finalizeCredit(invoice.id, 20);
+      const transfer = await fixture.transfer('RE-CN-FOREIGN', 100);
+      await confirm(transfer.id, invoice.id).expect(200);
+      const other = await createTestTenant(base, 'bank-undo-foreign');
+      const foreign = `Bearer ${createTestAuthToken(app.get(AuthService), other)}`;
+      await undo(transfer.id).set('Authorization', foreign).expect(404);
+      expect(await invoiceState(invoice.id)).toMatchObject({ status: 'PAID' });
+      expect((await creditState(credit.id)).status).toBe('FINALIZED');
+    });
   });
 
   it('hides all routes when disabled and preserves the admin grant when enabled', async () => {
@@ -985,6 +1281,73 @@ describe('Bank reconciliation matching (e2e)', () => {
     await confirm(transfer.id, foreign.id).expect(404);
   });
 
+  describe('one code per refusal ground (AUT-2546)', () => {
+    const allocate = (id: string, allocations: unknown) =>
+      request(app.getHttpServer())
+        .post(`${path(id)}/confirm`)
+        .set('Authorization', admin)
+        .send({ transactionVersion: 1, allocations });
+
+    it('answers 400 BANK_ALLOCATION_INVALID_AMOUNT for amount 0', async () => {
+      const invoice = await fixture.invoice('RE-2546-ZERO');
+      const transfer = await fixture.transfer('RE-2546-ZERO');
+      const res = await allocate(transfer.id, [
+        { invoiceId: invoice.id, amount: '0' },
+      ]).expect(400);
+      expect(res.body.code).toBe('BANK_ALLOCATION_INVALID_AMOUNT');
+    });
+
+    it('answers 409 BANK_FOREIGN_CURRENCY for a CHF booking', async () => {
+      const invoice = await fixture.invoice('RE-2546-CHF');
+      const transfer = await fixture.transfer('RE-2546-CHF');
+      await prisma.bankTransaction.update({
+        where: { id: transfer.id },
+        data: { currency: 'CHF' },
+      });
+      const res = await confirm(transfer.id, invoice.id).expect(409);
+      expect(res.body.code).toBe('BANK_FOREIGN_CURRENCY');
+    });
+
+    it('answers 409 BANK_INVOICE_NOT_OPEN with the status for a draft', async () => {
+      const invoice = await fixture.invoice('RE-2546-DRAFT');
+      await prisma.invoice.update({
+        where: { id: invoice.id },
+        data: { status: 'DRAFT' },
+      });
+      const transfer = await fixture.transfer('RE-2546-DRAFT');
+      const res = await confirm(transfer.id, invoice.id).expect(409);
+      expect(res.body.code).toBe('BANK_INVOICE_NOT_OPEN');
+      expect(res.body.invoiceStatus).toBe('DRAFT');
+    });
+
+    it('answers 409 BANK_ALLOCATION_EXCEEDS_BALANCE above the invoice balance', async () => {
+      const invoice = await fixture.invoice('RE-2546-BAL', 50);
+      const transfer = await fixture.transfer('RE-2546-BAL', 120);
+      const res = await allocate(transfer.id, [
+        { invoiceId: invoice.id, amount: '80.00' },
+      ]).expect(409);
+      expect(res.body.code).toBe('BANK_ALLOCATION_EXCEEDS_BALANCE');
+    });
+
+    it('answers 409 BANK_ALLOCATION_EXCEEDS_TRANSFER above the transfer', async () => {
+      const invoice = await fixture.invoice('RE-2546-TRF', 300);
+      const transfer = await fixture.transfer('RE-2546-TRF', 120);
+      const res = await allocate(transfer.id, [
+        { invoiceId: invoice.id, amount: '200.00' },
+      ]).expect(409);
+      expect(res.body.code).toBe('BANK_ALLOCATION_EXCEEDS_TRANSFER');
+    });
+
+    it('answers 404 BANK_INVOICE_NOT_FOUND for an unknown invoice', async () => {
+      const transfer = await fixture.transfer('RE-2546-404');
+      const res = await confirm(
+        transfer.id,
+        '00000000-0000-4000-8000-000000002546',
+      ).expect(404);
+      expect(res.body.code).toBe('BANK_INVOICE_NOT_FOUND');
+    });
+  });
+
   describe('referenced invoices that cannot be allocated (AUT-1317)', () => {
     it('names a credited invoice with its credit note', async () => {
       const credited = await fixture.invoice('RE-2026-7001', 100);
@@ -1175,9 +1538,10 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
 
     it('finds an open invoice by amount and confirms it manually with an edited amount', async () => {
-      const invoice = await fixture.invoice('RE-CAND-AMOUNT');
+      // A distinctive amount: many invoices of this file share 120,00 and the search returns at most 20 hits.
+      const invoice = await fixture.invoice('RE-CAND-AMOUNT', 123.45);
       const transfer = await fixture.transfer('Sonstiges', 200);
-      const response = await search(transfer.id, '120,00').expect(200);
+      const response = await search(transfer.id, '123,45').expect(200);
       expect(candidateIds(response.body)).toContain(invoice.id);
       await confirmManual(transfer.id, invoice.id);
     });
@@ -1419,5 +1783,200 @@ describe('Bank reconciliation matching (e2e)', () => {
         expect.objectContaining({ invoiceNumber: legacy.doc_no }),
       ]),
     );
+  });
+
+  describe('return debit (AUT-2912)', () => {
+    /** A matched credit for the invoice plus the bank's return debit of the same amount. */
+    async function paidAndReturned(number: string, amount = 120) {
+      const invoice = await fixture.invoice(number, amount);
+      const credit = await fixture.transfer(`Payment ${number}`, amount);
+      await request(app.getHttpServer())
+        .post(`${path(credit.id)}/confirm`)
+        .set('Authorization', admin)
+        .send({ invoiceId: invoice.id, transactionVersion: 1 })
+        .expect(200);
+      const debit = await returnDebitRow(amount, `RETURN-${number}`, {
+        reference_text: `RUECKLASTSCHRIFT ${number} mangels Deckung`,
+      });
+      return { invoice, credit, debit };
+    }
+
+    async function returnDebitRow(
+      amount: number,
+      bankRef: string,
+      extra: { reference_text?: string } = {},
+    ) {
+      const statement = await prisma.bankStatementImport.findFirstOrThrow({
+        where: { ...fixture.ownership },
+      });
+      return prisma.bankTransaction.create({
+        data: {
+          ...fixture.ownership,
+          import_id: statement.id,
+          receiving_iban: fixture.receivingIban,
+          booking_date: fixture.date,
+          amount,
+          currency: 'EUR',
+          is_credit: false,
+          is_return_debit: true,
+          bank_ref: bankRef,
+          ...extra,
+        },
+      });
+    }
+
+    async function ignoredCredits(): Promise<Array<{ id: string }>> {
+      const list = await request(app.getHttpServer())
+        .get(
+          '/api/bank-reconciliation/transactions?status=IGNORED&direction=CREDIT&limit=50',
+        )
+        .set('Authorization', admin)
+        .expect(200);
+      return list.body.data;
+    }
+
+    const returnSuggestions = (id: string, header = admin) =>
+      request(app.getHttpServer())
+        .get(`${path(id)}/return-suggestions`)
+        .set('Authorization', header);
+
+    const confirmReturn = (
+      id: string,
+      originalTransactionId: string,
+      expectedVersion = 1,
+      header = admin,
+    ) =>
+      request(app.getHttpServer())
+        .post(`${path(id)}/confirm-return`)
+        .set('Authorization', header)
+        .send({ originalTransactionId, expectedVersion });
+
+    it('suggests the original payment by invoice reference and amount', async () => {
+      const { credit, debit } = await paidAndReturned('RE-RET-SUGGEST');
+      await fixture.transfer('Other payment', 120);
+      const response = await returnSuggestions(debit.id).expect(200);
+      expect(response.body.data[0]).toMatchObject({
+        transactionId: credit.id,
+        amount: '120.00',
+        invoiceNumbers: ['RE-RET-SUGGEST'],
+        reasons: expect.arrayContaining(['INVOICE_REFERENCE', 'SAME_AMOUNT']),
+      });
+    });
+
+    it('reopens the invoice and settles both transactions on confirm', async () => {
+      const { invoice, credit, debit } =
+        await paidAndReturned('RE-RET-CONFIRM');
+      expect(
+        (await prisma.invoice.findFirstOrThrow({ where: { id: invoice.id } }))
+          .status,
+      ).toBe('PAID');
+
+      const response = await confirmReturn(debit.id, credit.id).expect(200);
+      expect(response.body).toMatchObject({ id: debit.id, status: 'MATCHED' });
+
+      const reopened = await prisma.invoice.findFirstOrThrow({
+        where: { id: invoice.id },
+        select: { status: true, payments: { select: { status: true } } },
+      });
+      expect(reopened.status).toBe('ISSUED');
+      expect(reopened.payments.map(({ status }) => status)).toEqual([
+        'REVERSED',
+      ]);
+
+      const settledDebit = await prisma.bankTransaction.findFirstOrThrow({
+        where: { ...fixture.ownership, id: debit.id },
+      });
+      expect(settledDebit).toMatchObject({
+        status: 'MATCHED',
+        returns_transaction_id: credit.id,
+        has_open_remainder: false,
+      });
+      const settledCredit = await prisma.bankTransaction.findFirstOrThrow({
+        where: { ...fixture.ownership, id: credit.id },
+      });
+      expect(settledCredit.status).toBe('IGNORED');
+
+      const history = await prisma.auditLog.findMany({
+        where: {
+          tenant_id: tenantId,
+          entity_type: 'BankTransaction',
+          entity_id: { in: [debit.id, credit.id] },
+        },
+        select: { entity_id: true, after: true },
+      });
+      expect(history.map(({ entity_id }) => entity_id)).toEqual(
+        expect.arrayContaining([debit.id, credit.id]),
+      );
+      expect(
+        history.some(
+          ({ after }) =>
+            (after as { event?: string }).event ===
+            'bank_reconciliation.return_debit_confirm',
+        ),
+      ).toBe(true);
+
+      const open = await request(app.getHttpServer())
+        .get('/api/bank-reconciliation/transactions?status=UNMATCHED&limit=50')
+        .set('Authorization', admin)
+        .expect(200);
+      const openIds = open.body.data.map(({ id }: { id: string }) => id);
+      expect(openIds).not.toContain(debit.id);
+      expect(openIds).not.toContain(credit.id);
+    });
+
+    it('refuses a stale version and a credit of another amount', async () => {
+      const { credit, debit } = await paidAndReturned('RE-RET-STALE');
+      await confirmReturn(debit.id, credit.id, 7).expect(409);
+      const other = await fixture.transfer('Other amount', 55);
+      await confirmReturn(debit.id, other.id).expect(409);
+      const unchanged = await prisma.bankTransaction.findFirstOrThrow({
+        where: { ...fixture.ownership, id: debit.id },
+      });
+      expect(unchanged.status).toBe('UNMATCHED');
+    });
+
+    it('does not offer suggestions for an ordinary transaction', async () => {
+      const credit = await fixture.transfer('Plain credit', 120);
+      const response = await returnSuggestions(credit.id).expect(200);
+      expect(response.body.data).toEqual([]);
+    });
+
+    it('refuses to restore a payment that a return debit took back', async () => {
+      const { credit, debit } = await paidAndReturned('RE-RET-RESTORE');
+      await confirmReturn(debit.id, credit.id).expect(200);
+      const settled = await prisma.bankTransaction.findFirstOrThrow({
+        where: { ...fixture.ownership, id: credit.id },
+      });
+      expect(settled.status).toBe('IGNORED');
+      await undo(credit.id, settled.version).expect(409);
+      const after = await prisma.bankTransaction.findFirstOrThrow({
+        where: { ...fixture.ownership, id: credit.id },
+      });
+      expect(after.status).toBe('IGNORED');
+      expect(
+        (await ignoredCredits()).find(({ id }) => id === credit.id),
+      ).toMatchObject({ ignored_return_debit_id: debit.id });
+    });
+
+    it('ignores a return debit without a matching payment and restores it', async () => {
+      const debit = await returnDebitRow(77, 'RETURN-NO-MATCH');
+      const ignored = await request(app.getHttpServer())
+        .post(`${path(debit.id)}/ignore`)
+        .set('Authorization', admin)
+        .send({ expectedVersion: 1, reason: 'Bankkorrektur' })
+        .expect(200);
+      expect(ignored.body.status).toBe('IGNORED');
+      expect(
+        (await ignoredCredits()).find(({ id }) => id === debit.id),
+      ).toMatchObject({ ignored_reason: 'Bankkorrektur' });
+      const restored = await undo(debit.id, ignored.body.version).expect(200);
+      expect(restored.body.status).toBe('UNMATCHED');
+    });
+
+    it('refuses roles without bank access (403)', async () => {
+      const { credit, debit } = await paidAndReturned('RE-RET-ROLE');
+      await returnSuggestions(debit.id, tech).expect(403);
+      await confirmReturn(debit.id, credit.id, 1, tech).expect(403);
+    });
   });
 });

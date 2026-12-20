@@ -68,6 +68,11 @@ vi.mock("@/api/useFinance", () => ({
     mockUseUpdateFinanceSettings(legalEntityId),
 }));
 
+vi.mock("@/components/settings/default-revenue-groups-settings", () => ({
+  DefaultRevenueGroupsSettings: () => (
+    <div data-testid="default-revenue-groups-settings" />
+  ),
+}));
 vi.mock("@/components/settings/inventory-count-four-eyes-settings", () => ({
   InventoryCountFourEyesSettings: () => (
     <div data-testid="inventory-count-four-eyes-settings" />
@@ -91,8 +96,14 @@ vi.mock("@/components/settings/split-invoicing-settings", () => ({
 
 registerGermanUiForTests();
 
-function FinanceTabHarness({ canEdit }: { canEdit: boolean }) {
-  const form = useFinanceSettingsForm();
+function FinanceTabHarness({
+  canEdit,
+  initialLegalEntityId,
+}: {
+  canEdit: boolean;
+  initialLegalEntityId?: string;
+}) {
+  const form = useFinanceSettingsForm(initialLegalEntityId);
   return (
     <>
       <FinanceSettingsTab
@@ -196,6 +207,15 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("opens the settings of the legal entity named by the link (AUT-2881)", () => {
+    render(
+      <FinanceTabHarness canEdit={true} initialLegalEntityId="le-linked" />,
+    );
+
+    expect(mockUseFinanceSettings).toHaveBeenCalledWith("le-linked");
+    expect(mockUseUpdateFinanceSettings).toHaveBeenCalledWith("le-linked");
+  });
+
   it("omits lock_date from PATCH payload when only invoice_prefix is edited", async () => {
     render(<FinanceTabHarness canEdit={true} />);
 
@@ -210,7 +230,6 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
         invoice_prefix: "RE-2027-",
-        next_invoice_number: 1001,
       });
     });
   });
@@ -260,8 +279,6 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
         lock_date: "2026-10-31",
-        invoice_prefix: "RE-2026-",
-        next_invoice_number: 1001,
       });
     });
   });
@@ -280,6 +297,17 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
       { target: { value: "RE-{YYYY}-" } },
     );
     expect(preview).toHaveTextContent("RE-2026-0011");
+  });
+
+  it("AUT-2599: titles the lock section once, shows the placeholder example and no {YYYY} help line", () => {
+    render(<FinanceTabHarness canEdit={true} />);
+    expect(screen.getByRole("heading", { name: deSettings.finance.fiscal.title })).toBeInTheDocument();
+    expect(screen.queryByText(deSettings.finance.invoicing.prefixHint)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(deSettings.finance.invoicing.prefix)).toHaveAttribute(
+      "placeholder",
+      deSettings.finance.invoicing.prefixPlaceholder,
+    );
+    expect(screen.getByRole("button", { name: deSettings.finance.invoicing.prefixHintLabel })).toBeInTheDocument();
   });
 
   it("shows a field error and does not save when the prefix is empty", () => {
@@ -423,7 +451,6 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
         invoice_prefix: "RE-X-",
-        next_invoice_number: 1001,
       });
     });
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();

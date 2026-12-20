@@ -92,6 +92,8 @@ export type InvoiceCommitmentContext = {
   sourceIdentity: InvoiceSourceIdentity;
   authorizedSiteIds: string[];
   ownership: ResolvedInvoiceOwnership;
+  /** AUT-3314: set when the draft date lay in a locked period and the issue day replaces it. */
+  issueDate?: Date;
 };
 
 type CustomerRequiredFieldDescriptor = {
@@ -769,6 +771,8 @@ export function resolveLineAllocation(params: {
     revenue_group_id: number | null;
     revenue_group: { id: number; name: string } | null;
   } | null;
+  /** Type of the workshop line this invoice line was built from (AUT-2595), if any. */
+  workshopLineType?: string | null;
 }): ResolvedAccountingAllocation | null {
   const taxMode: AccountingTaxMode =
     params.invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
@@ -803,10 +807,27 @@ export function resolveLineAllocation(params: {
     );
   }
 
+  // AUT-2595: a line with a configured group (default group or named group) uses that group's mapping.
+  if (typeof params.item.revenue_group_id === 'number') {
+    return resolveAccountingAllocation(
+      params.profile,
+      params.seller.country_iso,
+      {
+        sourceCategoryKey: `revenue_group:${params.item.revenue_group_id}`,
+        sourceCategoryLabel:
+          params.item.revenue_group_name ?? 'Manual invoice lines',
+        taxMode,
+        taxRate,
+        revenueGroupId: params.item.revenue_group_id,
+      },
+    );
+  }
+
+  // Labor is a workshop line without catalog item and group; ancillary-service (FEE) lines are manual lines.
   if (
     params.invoice.workshop_order_id &&
-    !params.catalogItem?.revenue_group &&
     !params.item.catalog_item_id &&
+    params.workshopLineType !== 'FEE' &&
     (params.item.revenue_group_name === null ||
       params.item.revenue_group_name === 'Labor / workshop services')
   ) {
@@ -866,6 +887,19 @@ export async function resolveInvoiceLineAllocations(
         })
       : [];
   const catalogItemMap = new Map(catalogItems.map((item) => [item.id, item]));
+  const workshopLineIds = invoice.items
+    .map((item) => item.workshop_task_line_item_id)
+    .filter((id): id is string => Boolean(id));
+  const workshopLines =
+    workshopLineIds.length > 0
+      ? await tx.workshopTaskLineItem.findMany({
+          where: { tenant_id: tenantId, id: { in: workshopLineIds } },
+          select: { id: true, type: true },
+        })
+      : [];
+  const workshopTypeById = new Map(
+    workshopLines.map((line) => [line.id, line.type]),
+  );
 
   return invoice.items.map((item, index) => {
     const allocation = resolveLineAllocation({
@@ -875,6 +909,9 @@ export async function resolveInvoiceLineAllocations(
       seller,
       catalogItem: item.catalog_item_id
         ? (catalogItemMap.get(item.catalog_item_id) ?? null)
+        : null,
+      workshopLineType: item.workshop_task_line_item_id
+        ? (workshopTypeById.get(item.workshop_task_line_item_id) ?? null)
         : null,
     });
     if (!allocation) {

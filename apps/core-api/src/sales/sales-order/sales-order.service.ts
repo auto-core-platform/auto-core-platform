@@ -1,3 +1,8 @@
+import {
+  loadCatalogRevenueGroups,
+  loadDefaultRevenueGroups,
+  revenueGroupColumns,
+} from '../../finance/default-revenue-groups.helpers.js';
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
@@ -125,7 +130,6 @@ export class SalesOrderService {
     const totalAmount = sumSalesOrderItemTotals(itemsData);
 
     // Get and increment sales order number atomically under site lock
-    const currentYear = new Date().getFullYear();
     const createdOrder = await this.prisma.$transaction(async (tx) => {
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
 
@@ -141,7 +145,7 @@ export class SalesOrderService {
           next_sales_order_number: 1001,
           sales_order_prefix: 'SO-{YYYY}-',
           next_workshop_order_number: 1,
-          workshop_order_prefix: `WO-${currentYear}-`,
+          workshop_order_prefix: 'WO-{YYYY}-',
         },
       });
 
@@ -451,6 +455,16 @@ export class SalesOrderService {
       throw orderHasNoItems();
     }
 
+    // The line's revenue group: its catalog group, else the default group for manual lines (AUT-2595).
+    const [defaultGroups, catalogGroups] = await Promise.all([
+      loadDefaultRevenueGroups(this.prisma, tenantId),
+      loadCatalogRevenueGroups(
+        this.prisma,
+        tenantId,
+        order.items.map((item) => item.catalog_item_id),
+      ),
+    ]);
+
     // 1. Calculate Invoice Totals using the shared snapshot-parity calculation
     const invoiceItemsData = order.items.map((item, index) => ({
       tenant_id: tenantId,
@@ -463,7 +477,11 @@ export class SalesOrderService {
       line_discount_value: item.line_discount_value,
       // Invoice lines keep the list value; the discount is carried in the line discount fields.
       line_total: item.quantity.mul(item.unit_price),
-      revenue_group_name: 'Sales', // Default for now
+      ...revenueGroupColumns(
+        (item.catalog_item_id
+          ? catalogGroups.get(item.catalog_item_id)
+          : undefined) ?? defaultGroups.manual,
+      ),
       position: index, // display order; legacy rows all carry position 0
     }));
 

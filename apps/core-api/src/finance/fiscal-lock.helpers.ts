@@ -34,6 +34,8 @@ export function assertNotInLockedFiscalPeriod(
       code: 'FISCAL_PERIOD_LOCKED',
       message: `Transaction date ${date.toISOString()} is in a locked fiscal period.`,
       lockDate: lockDate.toISOString(),
+      // Calendar day for the client copy (DE/EN), so the message can name the lock date.
+      lockDay: lockDate.toISOString().slice(0, 10),
     });
   }
 }
@@ -51,29 +53,42 @@ export async function lockFinanceSettings(
   `;
 }
 
+async function loadEffectiveLockDate(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  legalEntityId?: string | null,
+): Promise<Date | null> {
+  if (legalEntityId) {
+    return loadLegalEntityLockDate(tx, tenantId, legalEntityId);
+  }
+  const settings = await tx.financeSettings.findFirst({
+    where: { tenant_id: tenantId },
+    select: { lock_date: true },
+  });
+  return settings?.lock_date ?? null;
+}
+
 /**
  * Locks the tenant finance row and asserts the date is open. With a legal entity (AUT-1651) only that
  * entity's lock date applies; without one the primary entity's mirrored tenant value is used.
+ *
+ * AUT-3314: with `fallbackDate` (the issue day) a date inside the lock is replaced by that day when it is open,
+ * and the date to use is returned. The lock is not bypassed: a locked fallback still throws FISCAL_PERIOD_LOCKED.
  */
 export async function lockFinanceSettingsAndAssertOpen(
   tx: Prisma.TransactionClient,
   tenantId: string,
   date: Date,
   legalEntityId?: string | null,
-): Promise<void> {
+  fallbackDate?: Date,
+): Promise<Date> {
   await lockFinanceSettings(tx, tenantId);
 
-  if (legalEntityId) {
-    assertNotInLockedFiscalPeriod(
-      date,
-      await loadLegalEntityLockDate(tx, tenantId, legalEntityId),
-    );
-    return;
+  const lockDate = await loadEffectiveLockDate(tx, tenantId, legalEntityId);
+  if (fallbackDate && isInLockedFiscalPeriod(date, lockDate)) {
+    assertNotInLockedFiscalPeriod(fallbackDate, lockDate);
+    return fallbackDate;
   }
-  const settings = await tx.financeSettings.findFirst({
-    where: { tenant_id: tenantId },
-    select: { lock_date: true },
-  });
-
-  assertNotInLockedFiscalPeriod(date, settings?.lock_date ?? null);
+  assertNotInLockedFiscalPeriod(date, lockDate);
+  return date;
 }

@@ -125,6 +125,28 @@ describe('workshop-planner.slots', () => {
   });
 
   describe('findWorkshopSlots', () => {
+    it('offers no slot that starts before now (AUT-2517)', () => {
+      // Vienna Mon 2026-08-24, now = 12:10 local (10:10Z)
+      const now = new Date('2026-08-24T10:10:00.000Z');
+      const slots = findWorkshopSlots({
+        timeZone: TZ,
+        slotMinutes: 30,
+        durationMinutes: 60,
+        range: {
+          from: new Date('2026-08-24T00:00:00.000Z'),
+          to: new Date('2026-08-25T00:00:00.000Z'),
+        },
+        bays: [{ id: 'bay-1', sort_order: 0 }],
+        holidays: [],
+        openingHours: [...OPENINGS],
+        orders: [],
+        now,
+      });
+      expect(slots.length).toBeGreaterThan(0);
+      expect(slots.some((slot) => slot.startAt < now)).toBe(false);
+      expect(slots[0].startAt.toISOString()).toBe('2026-08-24T10:30:00.000Z');
+    });
+
     it('skips fully closed holidays', () => {
       const slots = findWorkshopSlots({
         timeZone: TZ,

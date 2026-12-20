@@ -45,7 +45,7 @@ export type LandingDemoAccessConfig = {
   enabled: boolean;
   landingPageOrigins: string[];
   demoTenantSlug: string;
-  operatorEmail: string;
+  operatorEmail: string | undefined;
   signInContinueUrl: string | undefined;
   turnstileEnabled: boolean;
   turnstileSecret: string | undefined;
@@ -54,7 +54,6 @@ export type LandingDemoAccessConfig = {
   consentTextVersion: string;
 };
 
-const DEFAULT_OPERATOR_EMAIL = 'van.dean25@gmail.com';
 const DEFAULT_DEMO_TENANT_SLUG = 'selbstservice-demo';
 const DEFAULT_CONSENT_VERSION = 'landing-demo-2026-10';
 
@@ -79,7 +78,7 @@ export function readLandingDemoAccessConfig(
     enabled: parsed.LANDING_DEMO_ACCESS_ENABLED ?? false,
     landingPageOrigins,
     demoTenantSlug: parsed.LANDING_DEMO_TENANT_SLUG ?? DEFAULT_DEMO_TENANT_SLUG,
-    operatorEmail: parsed.LANDING_DEMO_OPERATOR_EMAIL ?? DEFAULT_OPERATOR_EMAIL,
+    operatorEmail: parsed.LANDING_DEMO_OPERATOR_EMAIL,
     signInContinueUrl: parsed.LANDING_DEMO_SIGN_IN_CONTINUE_URL,
     turnstileEnabled: parsed.LANDING_DEMO_TURNSTILE_ENABLED ?? false,
     turnstileSecret: parsed.LANDING_DEMO_TURNSTILE_SECRET,

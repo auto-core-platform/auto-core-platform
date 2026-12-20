@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import {
   AttendanceEventSource,
   AttendanceEventType,
+  LaborPauseReason,
   Prisma,
 } from '@prisma/client';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
@@ -12,6 +13,7 @@ describe('HrAttendanceSchedulerService', () => {
   let service: HrAttendanceSchedulerService;
   let systemPrisma: {
     $transaction: jest.Mock;
+    laborEntry: { updateMany: jest.Mock };
     attendanceEvent: {
       groupBy: jest.Mock;
       findMany: jest.Mock;
@@ -25,6 +27,7 @@ describe('HrAttendanceSchedulerService', () => {
       $transaction: jest.fn(async (cb: (tx: unknown) => Promise<unknown>) =>
         cb(systemPrisma),
       ),
+      laborEntry: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       attendanceEvent: {
         groupBy: jest.fn(),
         findMany: jest.fn(),
@@ -44,6 +47,42 @@ describe('HrAttendanceSchedulerService', () => {
     service = module.get<HrAttendanceSchedulerService>(
       HrAttendanceSchedulerService,
     );
+  });
+
+  it('AUT-2590: closes an inactive employee shift at its last event (no hours to 23:59) and keeps it needsReview', async () => {
+    const lastEvent = new Date('2026-08-22T08:00:00Z');
+    systemPrisma.attendanceEvent.groupBy.mockResolvedValue([
+      {
+        tenant_id: 'tenant-1',
+        employee_id: 'e1',
+        _max: { occurred_at: lastEvent },
+      },
+    ]);
+    systemPrisma.attendanceEvent.findMany.mockResolvedValue([
+      {
+        id: 'a1',
+        tenant_id: 'tenant-1',
+        employee_id: 'e1',
+        type: AttendanceEventType.CLOCK_IN,
+        occurred_at: lastEvent,
+      },
+    ]);
+    systemPrisma.attendanceEvent.findFirst.mockResolvedValue({
+      type: AttendanceEventType.CLOCK_IN,
+      occurred_at: lastEvent,
+      employee: { is_active: false },
+    });
+
+    await service.run(new Date('2026-08-22T23:59:00Z'));
+
+    expect(systemPrisma.attendanceEvent.create).toHaveBeenCalledTimes(1);
+    const { data } = systemPrisma.attendanceEvent.create.mock.calls[0][0] as {
+      data: Record<string, unknown>;
+    };
+    expect(data.source).toBe(AttendanceEventSource.AUTO_SHIFT_CLOSE);
+    expect(data.occurred_at).toEqual(lastEvent);
+    expect(data.occurred_at).not.toEqual(new Date('2026-08-22T23:59:00Z'));
+    expect(String(data.note)).toContain('inaktiv');
   });
 
   it('inserts CLOCK_OUT AUTO_SHIFT_CLOSE when latest event is CLOCK_IN', async () => {
@@ -137,7 +176,7 @@ describe('HrAttendanceSchedulerService', () => {
         occurred_at: new Date('2026-08-22T14:00:00Z'),
       });
 
-    const closeTime = new Date('2026-08-22T23:59:00Z');
+    const closeTime = new Date('2026-08-23T05:00:00Z');
     await service.run(closeTime);
 
     expect(systemPrisma.attendanceEvent.create).toHaveBeenCalledTimes(2);
@@ -154,6 +193,134 @@ describe('HrAttendanceSchedulerService', () => {
       data: {
         tenant_id: 'tenant-1',
         employee_id: 'e3',
+        type: AttendanceEventType.CLOCK_OUT,
+        source: AttendanceEventSource.AUTO_SHIFT_CLOSE,
+        occurred_at: closeTime,
+      },
+    });
+  });
+
+  it('AUT-3007: closes the open labor entries of the employee together with the auto CLOCK_OUT', async () => {
+    const shiftStart = new Date('2026-08-22T05:00:00Z');
+    const closeTime = new Date('2026-08-22T22:30:00Z');
+    systemPrisma.attendanceEvent.groupBy.mockResolvedValue([
+      {
+        tenant_id: 'tenant-1',
+        employee_id: 'e1',
+        _max: { occurred_at: shiftStart },
+      },
+    ]);
+    systemPrisma.attendanceEvent.findMany.mockResolvedValue([
+      {
+        id: 'a1',
+        tenant_id: 'tenant-1',
+        employee_id: 'e1',
+        type: AttendanceEventType.CLOCK_IN,
+        occurred_at: shiftStart,
+      },
+    ]);
+    systemPrisma.attendanceEvent.findFirst.mockResolvedValue({
+      type: AttendanceEventType.CLOCK_IN,
+      occurred_at: shiftStart,
+    });
+
+    await service.run(closeTime);
+
+    expect(systemPrisma.laborEntry.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 'tenant-1',
+        employee_id: 'e1',
+        ended_at: null,
+        started_at: { lte: closeTime },
+      },
+      data: {
+        ended_at: closeTime,
+        pause_reason: LaborPauseReason.AUTO_SHIFT_CLOSE,
+      },
+    });
+  });
+
+  it('AUT-3007: keeps a night shift 22:00 open after midnight but closes a forgotten 07:00 shift', async () => {
+    const closeTime = new Date('2026-08-22T22:30:00Z');
+    const history: Record<
+      string,
+      { type: AttendanceEventType; occurred_at: Date }[]
+    > = {
+      night: [
+        {
+          type: AttendanceEventType.CLOCK_IN,
+          occurred_at: new Date('2026-08-22T20:00:00Z'),
+        },
+      ],
+      // Kommen 05:00, then pause and return in the afternoon: the latest event
+      // (17:00) is only 5.5 h old, but the shift started 17.5 h ago.
+      morning: [
+        {
+          type: AttendanceEventType.CLOCK_IN,
+          occurred_at: new Date('2026-08-22T05:00:00Z'),
+        },
+        {
+          type: AttendanceEventType.PAUSE,
+          occurred_at: new Date('2026-08-22T12:00:00Z'),
+        },
+        {
+          type: AttendanceEventType.CLOCK_IN,
+          occurred_at: new Date('2026-08-22T12:30:00Z'),
+        },
+        {
+          type: AttendanceEventType.DOCTOR,
+          occurred_at: new Date('2026-08-22T15:00:00Z'),
+        },
+        {
+          type: AttendanceEventType.CLOCK_IN,
+          occurred_at: new Date('2026-08-22T17:00:00Z'),
+        },
+      ],
+    };
+    systemPrisma.attendanceEvent.groupBy.mockResolvedValue(
+      Object.entries(history).map(([employee_id, rows]) => ({
+        tenant_id: 'tenant-1',
+        employee_id,
+        _max: { occurred_at: rows[rows.length - 1].occurred_at },
+      })),
+    );
+    systemPrisma.attendanceEvent.findMany.mockResolvedValue(
+      Object.entries(history).map(([employee_id, rows]) => ({
+        id: `latest-${employee_id}`,
+        tenant_id: 'tenant-1',
+        employee_id,
+        ...rows[rows.length - 1],
+      })),
+    );
+    systemPrisma.attendanceEvent.findFirst.mockImplementation(
+      async (args: {
+        where: {
+          employee_id: string;
+          type?: AttendanceEventType;
+          occurred_at?: { gt: Date };
+        };
+        orderBy: { occurred_at: 'asc' | 'desc' }[];
+      }) => {
+        const { employee_id, type, occurred_at } = args.where;
+        const rows = history[employee_id]
+          .filter((r) => !type || r.type === type)
+          .filter((r) => !occurred_at || r.occurred_at > occurred_at.gt);
+        const sorted = [...rows].sort(
+          (x, y) =>
+            (args.orderBy[0].occurred_at === 'asc' ? 1 : -1) *
+            (x.occurred_at.getTime() - y.occurred_at.getTime()),
+        );
+        return sorted[0] ?? null;
+      },
+    );
+
+    await service.run(closeTime);
+
+    expect(systemPrisma.attendanceEvent.create).toHaveBeenCalledTimes(1);
+    expect(systemPrisma.attendanceEvent.create).toHaveBeenCalledWith({
+      data: {
+        tenant_id: 'tenant-1',
+        employee_id: 'morning',
         type: AttendanceEventType.CLOCK_OUT,
         source: AttendanceEventSource.AUTO_SHIFT_CLOSE,
         occurred_at: closeTime,
@@ -304,7 +471,10 @@ describe('HrAttendanceSchedulerService', () => {
     const racePrisma = {
       attendanceEvent: attendanceEventDelegate,
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
-        fn({ attendanceEvent: attendanceEventDelegate }),
+        fn({
+          attendanceEvent: attendanceEventDelegate,
+          laborEntry: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+        }),
       ),
       ...cronJobLockTestStub(),
     } as unknown as SystemPrismaService;
@@ -347,15 +517,24 @@ describe('HrAttendanceSchedulerService', () => {
         occurred_at: yesterdayMorning,
       },
     ]);
-    systemPrisma.attendanceEvent.findFirst
-      .mockResolvedValueOnce({
-        type: AttendanceEventType.CLOCK_IN,
-        occurred_at: yesterdayMorning,
-      })
-      .mockResolvedValueOnce({
-        type: AttendanceEventType.CLOCK_OUT,
-        occurred_at: employeeClockOutTime,
-      });
+    let txAttempt = 0;
+    systemPrisma.attendanceEvent.findFirst.mockImplementation(
+      async (args: { where: { type?: AttendanceEventType } }) => {
+        if (args.where.type === AttendanceEventType.CLOCK_OUT) return null;
+        if (args.where.type === AttendanceEventType.CLOCK_IN) {
+          return { occurred_at: yesterdayMorning };
+        }
+        return txAttempt < 2
+          ? {
+              type: AttendanceEventType.CLOCK_IN,
+              occurred_at: yesterdayMorning,
+            }
+          : {
+              type: AttendanceEventType.CLOCK_OUT,
+              occurred_at: employeeClockOutTime,
+            };
+      },
+    );
 
     const p2034 = new Prisma.PrismaClientKnownRequestError(
       'Transaction failed due to a write conflict or a deadlock',
@@ -366,6 +545,7 @@ describe('HrAttendanceSchedulerService', () => {
     systemPrisma.$transaction.mockImplementation(
       async (cb: (tx: unknown) => Promise<unknown>) => {
         txCalls++;
+        txAttempt = txCalls;
         const result = await cb(systemPrisma);
         if (txCalls === 1) {
           throw p2034;
@@ -377,7 +557,8 @@ describe('HrAttendanceSchedulerService', () => {
     await service.run(closeTime);
 
     expect(txCalls).toBe(2);
-    expect(systemPrisma.attendanceEvent.findFirst).toHaveBeenCalledTimes(2);
+    // Attempt 1: latest + last CLOCK_OUT + shift start; attempt 2: latest only.
+    expect(systemPrisma.attendanceEvent.findFirst).toHaveBeenCalledTimes(4);
     // First attempt attempted create before P2034 aborted it; second attempt saw CLOCK_OUT and skipped.
     expect(systemPrisma.attendanceEvent.create).toHaveBeenCalledTimes(1);
   });
@@ -419,6 +600,7 @@ describe('HrAttendanceSchedulerService', () => {
         txCalls++;
         const stagedCreates: unknown[] = [];
         const tx = {
+          laborEntry: systemPrisma.laborEntry,
           attendanceEvent: {
             findFirst: systemPrisma.attendanceEvent.findFirst,
             create: jest.fn(async (args: { data: unknown }) => {
@@ -439,7 +621,7 @@ describe('HrAttendanceSchedulerService', () => {
     await service.run(closeTime);
 
     expect(txCalls).toBe(2);
-    expect(systemPrisma.attendanceEvent.findFirst).toHaveBeenCalledTimes(2);
+    expect(systemPrisma.attendanceEvent.findFirst).toHaveBeenCalledTimes(6);
     expect(committedCreates).toHaveLength(1);
     expect(committedCreates[0]).toEqual({
       tenant_id: 'tenant-1',
@@ -498,6 +680,7 @@ describe('HrAttendanceSchedulerService', () => {
         // Distinguish e1 vs e2 by checking the create/findFirst argument via a proxy tx
         let currentEmployeeId: string | undefined;
         const tx = {
+          laborEntry: systemPrisma.laborEntry,
           attendanceEvent: {
             findFirst: jest.fn(
               async (args: { where: { employee_id: string } }) => {

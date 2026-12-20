@@ -1,3 +1,4 @@
+import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import {
   BadRequestException,
   ConflictException,
@@ -18,9 +19,11 @@ import {
   findUninvoicedBearers,
   isSplitInvoicingEnabled,
 } from './invoice-split-creation.helpers.js';
+import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
+import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 
 const INVOICE_DRAFT_STALE_CODE = 'INVOICE_DRAFT_STALE';
 const INVOICE_DRAFT_COST_BEARER_MISSING_CODE =
@@ -223,7 +226,7 @@ export async function assertDraftMatchesOrder(
 }
 
 const DRAFT_INCLUDE = {
-  items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+  items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
   customer: true,
   vehicle: true,
   workshop_order: true,
@@ -243,7 +246,7 @@ async function findDraft(
     throw new BadRequestException('Invoice is not linked to a workshop order');
   }
   if (invoice.status !== InvoiceStatus.DRAFT) {
-    throw new BadRequestException('Only DRAFT invoices can be changed');
+    throw invoiceNotDraft();
   }
   return invoice;
 }
@@ -287,6 +290,7 @@ export async function executeRegenerateDraftInvoice(
     draft.global_discount_type,
     draft.global_discount_value,
   );
+  const defaults = await loadDefaultRevenueGroups(tx, tenantId);
   await tx.invoiceItem.deleteMany({
     where: { tenant_id: tenantId, invoice_id: invoiceId },
   });
@@ -298,7 +302,7 @@ export async function executeRegenerateDraftInvoice(
       total_gross: totals.totalGross,
       items: {
         create: withDiscounts.map((line, index) =>
-          buildDraftInvoiceLineItem(line, index, tenantId),
+          buildDraftInvoiceLineItem(line, index, tenantId, defaults),
         ),
       },
     },

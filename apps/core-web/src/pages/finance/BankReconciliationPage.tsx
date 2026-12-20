@@ -1,10 +1,15 @@
 import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Upload } from 'lucide-react'
-import type { BankTransactionStatus, BankTransactionSummary } from '@/api/useBankReconciliation'
+import {
+  useBankAccountIbans,
+  type BankTransactionStatus,
+  type BankTransactionSummary,
+} from '@/api/useBankReconciliation'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { BankIgnoreReasonDialog } from '@/components/finance/bank-ignore-reason-dialog'
 import { Button } from '@/components/ui/button'
+import { InfoHint } from '@/components/ui/info-hint'
 import { BankTransactionFilterBar } from '@/components/finance/bank-transaction-filters'
 import { formatCurrency } from '@/lib/format'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -16,6 +21,8 @@ import {
   TransactionListPane,
   UndoBankTransactionDialog,
 } from '@/components/finance/bank-reconciliation-parts'
+import { InfiniteListRefreshNotice } from '@/components/list/InfiniteListRefreshNotice'
+import { DuplicateRecordedTransferDialog } from '@/components/finance/bank-recorded-transfers'
 import { BankDetailSlot } from '@/components/finance/bank-detail-slot'
 import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { IgnoredKindFilter } from '@/components/finance/bank-ignored-info'
@@ -96,6 +103,7 @@ export default function BankReconciliationPage() {
   }, [])
 
   const accounting = useBankAccountingSheet()
+  const accountIbans = useBankAccountIbans()
 
   const compact = useIsBelowWidth(DETAIL_INLINE_MIN_WIDTH)
   const review = useBankReconciliationReview(triggerUpload, compact, accounting.openAccounting)
@@ -110,7 +118,6 @@ export default function BankReconciliationPage() {
       <PageHeader
         className="mb-0"
         title={t('bankReconciliation.title')}
-        description={<span data-testid="bank-statement-format-hint">{t('bankReconciliation.uploadFormatHint')}</span>}
         actions={
           <>
             <input
@@ -118,6 +125,8 @@ export default function BankReconciliationPage() {
               type="file"
               accept=".xml,.053,application/xml,text/xml"
               className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
               aria-label={t('bankReconciliation.aria.uploadInput')}
               onChange={(event) => {
                 const file = event.target.files?.[0]
@@ -144,6 +153,9 @@ export default function BankReconciliationPage() {
                 ? t('bankReconciliation.uploading')
                 : t('bankReconciliation.uploadStatement')}
             </Button>
+            <InfoHint label={t('bankReconciliation.uploadFormatHintLabel')} data-testid="bank-statement-format-hint">
+              {t('bankReconciliation.uploadFormatHint')}
+            </InfoHint>
           </>
         }
       />
@@ -155,7 +167,11 @@ export default function BankReconciliationPage() {
         period={review.filterState.filters}
         onPeriodChange={review.filterState.setPeriod}
         hasFilters={review.filterState.hasFilters}
+        periodReversed={review.filterState.periodReversed}
         onClear={review.filterState.clear}
+        accounts={accountIbans}
+        account={review.filterState.filters.iban}
+        onAccountChange={review.filterState.setIban}
       />
 
       <Tabs
@@ -166,7 +182,7 @@ export default function BankReconciliationPage() {
 
         {STATUS_TABS.map((status) => (
           <TabsContent key={status} value={status} className="mt-6">
-            {review.statusFilter === status ? (
+            {review.statusFilter === status && !review.filterState.periodReversed ? (
               <>
               <TabIntro
                 status={status}
@@ -175,7 +191,8 @@ export default function BankReconciliationPage() {
                 onIgnoredKindChange={review.setIgnoredKind}
               />
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <div className="min-w-0 lg:col-span-5">
+                <div className="min-w-0 space-y-3 lg:col-span-5">
+                  <InfiniteListRefreshNotice queryKey={review.transactionsQueryKey} />
                   <TransactionListPane
                     transactions={review.transactions}
                     statusFilter={review.statusFilter}
@@ -189,6 +206,7 @@ export default function BankReconciliationPage() {
                     isFetchingNextPage={review.transactionsQuery.isFetchingNextPage}
                     onLoadMore={() => void review.transactionsQuery.fetchNextPage()}
                     onUploadClick={triggerUpload}
+                    showAccount={accountIbans.length > 1}
                   />
                 </div>
 
@@ -203,6 +221,9 @@ export default function BankReconciliationPage() {
                     transaction={review.selectedTx}
                     suggestions={review.suggestions}
                     referencedInvoices={referencedInvoices}
+                    recordedTransfers={review.recordedTransfers}
+                    onLinkRecordedTransfer={(transfer) => void review.handleLink(transfer)}
+                    isLinking={review.isLinking}
                     isLoadingSuggestions={suggestionsLoading}
                     isSuggestionsError={review.suggestionsQuery.isError}
                     onRetrySuggestions={() => void review.suggestionsQuery.refetch()}
@@ -218,6 +239,8 @@ export default function BankReconciliationPage() {
                     onRequestUndo={review.requestUndoConfirmation}
                     onRequestAllocationUndo={review.requestAllocationUndo}
                     canUndoTransaction={review.canUndoTransaction}
+                    returnDebit={review.returnDebit}
+                    canManageReturn={review.canManageReconciliation}
                     isConfirming={review.isConfirming}
                     isIgnoring={review.isIgnoring}
                     isUndoing={review.isUndoing}
@@ -237,6 +260,13 @@ export default function BankReconciliationPage() {
         open={review.ignoreDialogOpen}
         onOpenChange={review.setIgnoreDialogOpen}
         onSubmit={review.submitIgnore}
+      />
+
+      <DuplicateRecordedTransferDialog
+        open={review.duplicateDialogOpen}
+        isConfirming={review.isConfirming}
+        onOpenChange={review.setDuplicateDialogOpen}
+        onConfirm={() => void review.confirmDuplicate()}
       />
 
       <UndoBankTransactionDialog

@@ -20,10 +20,13 @@ export const CUSTOMER_TEMPLATE_VERSION = 1;
 export const CUSTOMER_TEMPLATE_IDS = {
   estimateSent: 'customer.estimate_sent',
   estimateApprovalConfirmed: 'customer.estimate_approval_confirmed',
+  estimateSignatureLink: 'customer.estimate_signature_link',
   orderReady: 'customer.order_ready',
   tyreSwapReminder: 'customer.tyre_swap_reminder',
   appointmentRescheduled: 'customer.appointment_rescheduled',
   appointmentConfirmation: 'customer.appointment_confirmation',
+  privacyDeclarationSignatureLink:
+    'customer.privacy_declaration_signature_link',
 } as const;
 
 /** The recipient and sender details every customer message shares. */
@@ -62,6 +65,16 @@ export interface EstimateSentInput extends CustomerMessageContext {
   validUntil: Date;
 }
 
+export interface EstimateSignatureLinkInput extends CustomerMessageContext {
+  estimateNumber: string;
+  vehicleLabel: string;
+  /** The autosign signing link (a bearer capability): it goes into the body and nowhere else. */
+  signingUrl: string;
+  validUntil: Date;
+  /** A reminder says that the signature is still pending. */
+  reminder?: boolean;
+}
+
 export interface EstimateApprovalConfirmedInput extends CustomerMessageContext {
   estimateNumber: string;
   /** The instant the customer's approval was recorded. */
@@ -94,6 +107,13 @@ export interface AppointmentConfirmationInput extends CustomerMessageContext {
   vehicleLabel: string;
   /** The appointment start, already formatted in the site time zone (AUT-2079). */
   appointmentLabel: string;
+}
+
+export interface PrivacyDeclarationSignatureLinkInput extends CustomerMessageContext {
+  /** The controller (legal entity) whose declaration the customer signs. */
+  controllerName: string;
+  /** The bearer signing link of autosign (ADR-0049 §3.4); never logged, never stored in the draft body elsewhere. */
+  signingUrl: string;
 }
 
 function resolveDocumentLocale(input: CustomerMessageContext): DisplayLanguage {
@@ -160,6 +180,44 @@ export function renderEstimateSentEmail(input: EstimateSentInput): EmailDraft {
       }),
     ],
   });
+}
+
+export function renderEstimateSignatureLinkEmail(
+  input: EstimateSignatureLinkInput,
+): EmailDraft {
+  const documentLocale = resolveDocumentLocale(input);
+  const t = createEmailTranslator(documentLocale);
+  const estimateNumber = requiredText('estimateNumber', input.estimateNumber);
+  const vehicleLabel = requiredText('vehicleLabel', input.vehicleLabel);
+  const signingUrl = requiredHttpsUrl('signingUrl', input.signingUrl);
+  const validUntil = requiredInstant('validUntil', input.validUntil);
+  const reminder = input.reminder === true;
+  return draft(
+    input,
+    CUSTOMER_TEMPLATE_IDS.estimateSignatureLink,
+    documentLocale,
+    {
+      subject: t(
+        reminder
+          ? 'customer.estimateSignatureLink.reminderSubject'
+          : 'customer.estimateSignatureLink.subject',
+        { estimateNumber },
+      ),
+      paragraphs: [
+        t(
+          reminder
+            ? 'customer.estimateSignatureLink.reminderIntro'
+            : 'customer.estimateSignatureLink.intro',
+          { vehicleLabel, estimateNumber },
+        ),
+        t('customer.estimateSignatureLink.link', { signingUrl }),
+        t('customer.estimateSignatureLink.validity', {
+          validUntil: formatWorkshopEstimateValidUntil(validUntil),
+          contactSentence: t('shared.contactSentence'),
+        }),
+      ],
+    },
+  );
 }
 
 export function renderEstimateApprovalConfirmedEmail(
@@ -254,6 +312,34 @@ function requiredBookingUrl(name: string, value: string): string {
     throw new Error(message);
   }
   return url.href;
+}
+
+export function renderPrivacyDeclarationSignatureLinkEmail(
+  input: PrivacyDeclarationSignatureLinkInput,
+): EmailDraft {
+  const documentLocale = resolveDocumentLocale(input);
+  const t = createEmailTranslator(documentLocale);
+  const controllerName = requiredText('controllerName', input.controllerName);
+  const signingUrl = requiredHttpsUrl('signingUrl', input.signingUrl);
+  return draft(
+    input,
+    CUSTOMER_TEMPLATE_IDS.privacyDeclarationSignatureLink,
+    documentLocale,
+    {
+      subject: t('customer.privacyDeclarationSignatureLink.subject', {
+        controllerName,
+      }),
+      paragraphs: [
+        t('customer.privacyDeclarationSignatureLink.intro', {
+          controllerName,
+        }),
+        t('customer.privacyDeclarationSignatureLink.link', { signingUrl }),
+        t('customer.privacyDeclarationSignatureLink.note', {
+          contactSentence: t('shared.contactSentence'),
+        }),
+      ],
+    },
+  );
 }
 
 export function renderAppointmentRescheduledEmail(

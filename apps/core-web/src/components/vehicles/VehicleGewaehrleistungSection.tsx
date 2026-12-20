@@ -21,13 +21,15 @@ type VehicleGewaehrleistungSectionProps = {
 
 export function VehicleGewaehrleistungSection({ sales }: VehicleGewaehrleistungSectionProps) {
   const { t } = useTranslation('vehicles')
-  const sale = sales.find((item) => item.status !== 'DRAFT')
+  const sale = sales.find((item) => item.status !== 'DRAFT' && item.status !== 'REVERSED')
   const hasCompleteConsumerSnapshot = Boolean(
     sale?.buyer_is_consumer === true &&
     sale.gewaehrleistung_ends_on &&
     sale.presumption_ends_on,
   )
   const badge = sale?.gewaehrleistung_status ? gewaehrleistungStatusBadge(sale.gewaehrleistung_status) : null
+
+  if (!sale) return null
 
   return (
     <section aria-labelledby="gewaehrleistung-title" className="rounded-lg border p-4 space-y-2">
@@ -38,14 +40,12 @@ export function VehicleGewaehrleistungSection({ sales }: VehicleGewaehrleistungS
         </div>
         {badge ? <StatusBadge status={badge.status} label={badge.label} /> : null}
       </div>
-      {sale ? (
-        sale.buyer_is_consumer === false ? (
-          <p className="text-sm">{t('gewaehrleistungSection.b2b')}</p>
-        ) : hasCompleteConsumerSnapshot ? (
-          <GewaehrleistungFristen sale={sale} />
-        ) : <p className="text-sm">{t('gewaehrleistungSection.dataUnknown')}</p>
-      ) : null}
-      {sale ? <GewaehrleistungSaleLinks sale={sale} /> : null}
+      {sale.buyer_is_consumer === false ? (
+        <p className="text-sm">{t('gewaehrleistungSection.b2b')}</p>
+      ) : hasCompleteConsumerSnapshot ? (
+        <GewaehrleistungFristen sale={sale} />
+      ) : <p className="text-sm">{t('gewaehrleistungSection.dataUnknown')}</p>}
+      <GewaehrleistungSaleLinks sale={sale} />
     </section>
   )
 }

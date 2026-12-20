@@ -56,6 +56,23 @@ describe('useCustomerDeleteHandler', () => {
     )
   })
 
+  it('names block or GDPR erasure, not archive, for a customer with references', async () => {
+    mockDelete(() =>
+      Promise.reject(
+        Object.assign(new Error('Customer cannot be deleted because it has linked orders or invoices.'), {
+          data: { code: 'CUSTOMER_HAS_ACTIVE_REFERENCES', message: 'Customer cannot be deleted.' },
+        }),
+      ),
+    )
+    const { result } = renderHook(() => useCustomerDeleteHandler())
+
+    await act(() => result.current('cust-1'))
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'Dieser Kunde hat verknüpfte Aufträge oder Rechnungen und kann nicht gelöscht werden. Sperren Sie ihn (Vollsperre) oder nutzen Sie die DSGVO-Löschung.',
+    )
+  })
+
   it('shows the generic delete failure when the error carries no stable code', async () => {
     mockDelete(() => Promise.reject(new Error('Network down')))
     const { result } = renderHook(() => useCustomerDeleteHandler())

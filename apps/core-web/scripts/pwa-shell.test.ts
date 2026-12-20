@@ -9,7 +9,7 @@ const webRoot = resolve(import.meta.dirname, '..')
 const repoRoot = resolve(webRoot, '../..')
 
 type HeaderRule = { source: string; headers: { key: string; value: string }[] }
-type Hosting = { headers: HeaderRule[]; rewrites: { source?: string; regex?: string; destination?: string }[] }
+type Hosting = { ignore: string[]; headers: HeaderRule[]; rewrites: { source?: string; regex?: string; destination?: string }[] }
 const hosting = (JSON.parse(readFileSync(join(repoRoot, 'firebase.json'), 'utf8')) as { hosting: Hosting }).hosting
 
 const headersOf = (source: string) => hosting.headers.find((rule) => rule.source === source)?.headers ?? []
@@ -186,4 +186,19 @@ describe('production build output', () => {
       rmSync(outDir, { recursive: true, force: true })
     }
   }, 180_000)
+})
+
+describe('firebase.json hosting security (AUT-2750)', () => {
+  it('never deploys source maps', () => {
+    expect(hosting.ignore).toContain('**/*.map')
+  })
+
+  it('sets a Permissions-Policy that keeps camera and microphone for self only', () => {
+    const value = headerValue('**', 'Permissions-Policy') ?? ''
+    expect(value).toContain('camera=(self)')
+    expect(value).toContain('microphone=(self)')
+    for (const feature of ['geolocation', 'payment', 'usb']) {
+      expect(value).toContain(`${feature}=()`)
+    }
+  })
 })

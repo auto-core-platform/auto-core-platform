@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto'
 import { QueryClient } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,7 +10,11 @@ import {
   useClientSessionGeneration,
   useClientSessionResetting,
 } from '@/auth/client-session-reset'
-import { PENDING_REQUISITIONS_STORAGE_KEY } from '@/pages/purchase-orders/pending-requisitions'
+import {
+  listAllCheckInOfflineDrafts,
+  saveCheckInOfflineDraft,
+  type CheckInOfflineDraftRecord,
+} from '@/features/workshop/check-in/check-in-offline-store'
 import { mePermissionKeys } from '@/api/me-permissions'
 import { savedViewsStorageKey } from '@/features/saved-views/SavedViewsProvider'
 import { readListScrollAnchor, rememberListScrollAnchor } from '@/lib/list-scroll-anchors'
@@ -26,6 +31,11 @@ const SESSION_LOCAL_STORAGE_KEYS = [
   'acp.push.keep-alive',
   'emailForSignIn',
   'acp:mechanic-id',
+  'acp.inventory.priceOps.intents.v1',
+  'acp.inventory.priceOps.seen.v1',
+  'purchase-order-recent-vendors',
+  'receive-warehouse:last',
+  'tyre-storage:last-location-id',
 ]
 
 /** Kept across a full reset by the AUT-819 product decision: per user, never shown to another user. */
@@ -57,14 +67,6 @@ function deferred<T>() {
   })
   return { promise, resolve }
 }
-
-describe('resetClientSession pending shortage requisitions (AUT-1575)', () => {
-  it.each(['session', 'context'] as const)('drops another tenant\'s pending requisitions on a %s reset', async (scope) => {
-    window.sessionStorage.setItem(PENDING_REQUISITIONS_STORAGE_KEY, '[{"brandId":7}]')
-    await resetClientSession(new QueryClient(), scope)
-    expect(window.sessionStorage.getItem(PENDING_REQUISITIONS_STORAGE_KEY)).toBeNull()
-  })
-})
 
 describe('resetClientSession', () => {
   beforeEach(() => {
@@ -245,5 +247,38 @@ describe('resetClientSession', () => {
     await resetClientSession(queryClient, 'context')
     vi.advanceTimersByTime(100)
     expect(prefetchSpy).toHaveBeenCalledTimes(0)
+  })
+})
+
+describe('resetClientSession check-in drafts on sign-out (AUT-2755)', () => {
+  const snapshot = {
+    odometer: 1,
+    fuel_level: 50,
+    items_left: '',
+    key_count: 0,
+    warning_lights: [],
+    condition: { tyre_season: 'UNKNOWN', exterior_notes: '', interior_notes: '' },
+    damage_markers: [],
+  } as CheckInOfflineDraftRecord['draft']
+
+  function draft(orderId: string, unsynced: boolean) {
+    return {
+      scope: { userId: 'u', tenantId: 't', siteId: 's', orderId, checkInId: orderId },
+      serverBaseRevision: 1,
+      draft: snapshot,
+      dirty: unsynced,
+      pendingServerSync: unsynced,
+      pendingCreate: false,
+    }
+  }
+
+  it('drops synced drafts and keeps unsynced ones on a session reset', async () => {
+    await saveCheckInOfflineDraft(draft('synced', false))
+    await saveCheckInOfflineDraft(draft('unsynced', true))
+
+    await resetClientSession(new QueryClient(), 'session')
+
+    const left = await listAllCheckInOfflineDrafts()
+    expect(left.map((row) => row.scope.orderId)).toEqual(['unsynced'])
   })
 })

@@ -705,7 +705,7 @@ describe('work order page actions in the palette (AUT-703)', () => {
   // WHEN an advisor opens Cmd+K on an order without loaner THEN "book loaner" opens the order with its action id (AUT-2015).
   it('offers booking a loaner on an order without one and opens the order page dialog', () => {
     const navigate = vi.fn()
-    const order: WorkshopOrder = { ...completedOrder, customer_id: 'customer-1', loanerBooking: null }
+    const order: WorkshopOrder = { ...completedOrder, status: 'IN_PROGRESS', customer_id: 'customer-1', loanerBooking: null }
     const section = buildPaletteContextSection(
       { entity: 'workshop_order', id: order.id },
       accessForRole('SALES'),
@@ -724,6 +724,29 @@ describe('work order page actions in the palette (AUT-703)', () => {
     )
     section?.items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderLoanerBook)?.onSelect()
     expect(navigate).toHaveBeenCalledWith('/workshop/orders/order-1?action=workOrder.loanerBook')
+  })
+
+  // WHEN the order is completed THEN Cmd+K does not offer "book loaner" (AUT-2653).
+  it('offers no loaner booking on a completed order', () => {
+    const navigate = vi.fn()
+    const order: WorkshopOrder = { ...completedOrder, status: 'COMPLETED', customer_id: 'customer-1', loanerBooking: null }
+    const section = buildPaletteContextSection(
+      { entity: 'workshop_order', id: order.id },
+      accessForRole('SALES'),
+      '',
+      { order },
+      translations,
+      {
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+      },
+    )
+    expect(section?.items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderLoanerBook)).toBeUndefined()
   })
 
   it('cancels a reserved loaner booking from Cmd+K after a single confirmation when the workshop context provides the mutation', () => {
@@ -968,6 +991,9 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     send_enabled: true,
     customer_send_blockers: [],
     overrun_threshold_pct: '15.00',
+    current_total_gross: null,
+    deviation_pct: null,
+    deviates: false,
   }
 
   function buildOrderSection(
@@ -976,17 +1002,19 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     noticeCode: NonNullable<WorkshopOrder['ready_email_notice']>['code'] | null = null,
     rescheduleNoticePending = false,
     workOrderDraftHasNoLines = false,
+    orderOverrides: Partial<WorkshopOrder> = {},
   ) {
     const navigate = vi.fn()
     const baseOrder = rescheduleNoticePending
-      ? { ...openOrder, reschedule_notice_from_start_at: '2026-12-01T08:00:00.000Z' }
+      ? { ...openOrder, status: 'SCHEDULED' as const, reschedule_notice_from_start_at: '2026-12-01T08:00:00.000Z' }
       : openOrder
+    const shown = { ...baseOrder, ...orderOverrides }
     const section = buildPaletteContextSection(
       { entity: 'workshop_order', id: openOrder.id },
       accessForRole(role),
       '',
       {
-        order: noticeCode ? { ...baseOrder, ready_email_notice: { code: noticeCode, message: '' } } : baseOrder,
+        order: noticeCode ? { ...shown, ready_email_notice: { code: noticeCode, message: '' } } : shown,
         workOrderEstimate,
         workOrderDraftHasNoLines,
       },
@@ -1055,6 +1083,16 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     expect(closed).not.toContain(ENTITY_ACTION_IDS.workOrderInformRescheduledCustomer)
     const tech = buildOrderSection('TECH', null, null, true).items.map((entry) => entry.id)
     expect(tech).not.toContain(ENTITY_ACTION_IDS.workOrderInformRescheduledCustomer)
+  })
+
+  it('hides "Kunde informieren" once the order left SCHEDULED, even with an old marker (AUT-2649)', () => {
+    const marker = { reschedule_notice_from_start_at: '2026-12-01T08:00:00.000Z' }
+    const ids = (status: WorkshopOrder['status']) =>
+      buildOrderSection('SALES', null, null, true, false, { ...marker, status }).items.map((entry) => entry.id)
+    expect(ids('SCHEDULED')).toContain(ENTITY_ACTION_IDS.workOrderInformRescheduledCustomer)
+    for (const status of ['INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED'] as const) {
+      expect(ids(status)).not.toContain(ENTITY_ACTION_IDS.workOrderInformRescheduledCustomer)
+    }
   })
 
   it('withholds the ready notice actions from TECH and without a notice', () => {
@@ -1223,7 +1261,7 @@ describe('invoice workshop order action in Cmd+K', () => {
     }
     expect(item?.label).toBe('Im Werkstattauftrag ausstellen')
     item!.onSelect()
-    expect(navigate.mock.calls).toEqual([['/workshop/orders/wo-9']])
+    expect(navigate.mock.calls).toEqual([['/workshop/orders/wo-9?action=workOrder.issueInvoice']])
   })
 })
 
@@ -1309,5 +1347,38 @@ describe('vehicle palette context: VIN copy (AUT-1761)', () => {
   it('does not offer VIN copy without a VIN', () => {
     const ids = vehicleSection(null)?.items.map((entry) => entry.id) ?? []
     expect(ids).not.toContain(ENTITY_ACTION_IDS.vehicleCopyVin)
+  })
+})
+
+describe('customer privacy palette entry (AUT-2736)', () => {
+  function customerSection(role: TestRole) {
+    const navigate = vi.fn()
+    const section = buildPaletteContextSection(
+      { entity: 'customer', id: 'customer-1' }, accessForRole(role), '',
+      { customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Alex', last_name: 'Example', vehicles: [] } as never },
+      translations,
+      {
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+      },
+    )
+    return { section, navigate }
+  }
+
+  it('offers one entry that opens the consent tab, without claiming that a signature can be requested', () => {
+    const { section, navigate } = customerSection('OWNER')
+    const items = section?.items.filter((item) => item.id.startsWith('customer.privacy')) ?? []
+    expect(items.map((item) => [item.id, item.label])).toEqual([['customer.privacy.open', 'Datenschutzerklärung öffnen']])
+    items[0]!.onSelect()
+    expect(navigate).toHaveBeenCalledWith('/customers/customer-1?tab=consent')
+  })
+
+  it('offers it only to roles that may read the consent ledger', () => {
+    expect(customerSection('TECH').section?.items.some((item) => item.id === 'customer.privacy.open')).toBe(false)
   })
 })

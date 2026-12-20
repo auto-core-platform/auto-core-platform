@@ -1,10 +1,13 @@
 import { verifyWebhook } from './standard-webhooks.js';
-import type { WebhookNetwork, WebhookPostRequest } from './webhook-network.js';
+import type {
+  OutboundNetwork,
+  OutboundPostRequest,
+} from '../../common/net/outbound-network.js';
 import {
   WEBHOOK_MAX_BODY_BYTES,
   WebhookSenderService,
 } from './webhook-sender.service.js';
-import { generateWebhookSecret } from './webhook-secret-envelope.js';
+import { generateWebhookSecret } from './webhook-secret.js';
 
 const NOW = new Date('2026-12-05T10:00:00.000Z');
 const PUBLIC_IP = '93.184.216.34';
@@ -13,7 +16,7 @@ const secret = generateWebhookSecret();
 
 function harness(
   addresses: string[] | Error,
-  post: WebhookNetwork['post'] = () => Promise.resolve({ status: 204 }),
+  post: OutboundNetwork['post'] = () => Promise.resolve({ status: 204 }),
 ) {
   const network = {
     resolve: jest.fn(() =>
@@ -38,7 +41,7 @@ describe('WebhookSenderService', () => {
     );
 
     expect(result).toEqual({ outcome: 'DELIVERED', statusCode: 204 });
-    const sent = network.post.mock.calls[0][0] as WebhookPostRequest;
+    const sent = network.post.mock.calls[0][0] as OutboundPostRequest;
     expect(sent.address).toBe(PUBLIC_IP);
     expect(sent.hostname).toBe('hooks.example.com');
     expect(sent.path).toBe('/in?x=1');
@@ -116,7 +119,7 @@ describe('WebhookSenderService', () => {
     ).resolves.toEqual({ outcome: 'HTTP_ERROR', statusCode: 500 });
     await expect(
       harness([PUBLIC_IP], () =>
-        Promise.reject(new Error('WEBHOOK_TIMEOUT')),
+        Promise.reject(new Error('OUTBOUND_TIMEOUT')),
       ).sender.send('https://example.com/', [secret], BODY, NOW),
     ).resolves.toEqual({ outcome: 'TIMEOUT', statusCode: null });
     await expect(
@@ -136,7 +139,7 @@ describe('WebhookSenderService', () => {
 
   it('reports a resolve that runs into the deadline as TIMEOUT', async () => {
     const network = {
-      resolve: jest.fn(() => Promise.reject(new Error('WEBHOOK_TIMEOUT'))),
+      resolve: jest.fn(() => Promise.reject(new Error('OUTBOUND_TIMEOUT'))),
       post: jest.fn(),
     };
 

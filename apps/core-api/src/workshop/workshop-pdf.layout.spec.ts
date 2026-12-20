@@ -84,7 +84,10 @@ describe('workshop-pdf.layout', () => {
 
       expect(header).toContain('data-testid="workshop-order-barcode"');
       expect(header).toContain('<svg');
-      expect(header).toContain('>W:WO-100</div>');
+      // The scanner reads `W:WO-100`; the printed text below omits the prefix.
+      expect(barcode).toContain('data-testid="workshop-order-barcode"');
+      expect(header).toContain('>WO-100</div>');
+      expect(header).not.toContain('>W:WO-100</div>');
     });
 
     it('prints no barcode for a number Code 128 B cannot hold', () => {
@@ -143,7 +146,8 @@ describe('workshop-pdf.layout', () => {
         'VIN: <span style="font-family: monospace;">WAUZZZ12345</span>',
       );
       expect(html).toContain('Plate: <strong>W-9999X</strong>');
-      expect(html).toContain('45000 km');
+      expect(html).not.toContain('45000 km');
+      expect(html).toMatch(/45\s000 km/);
       expect(html).toContain('80%');
     });
 
@@ -266,6 +270,30 @@ describe('workshop-pdf.layout', () => {
       expect(html).toContain('<td style="text-align: right">2</td>');
     });
 
+    it('AUT-2502: shows the line item types in the document language', () => {
+      const tasks = [
+        {
+          title: 'Types',
+          mechanic_notes: null,
+          line_items: ['LABOR', 'PART', 'FEE'].map((type) => ({
+            type,
+            item_no: null,
+            description: type,
+            quantity: 1,
+          })),
+        },
+      ];
+      const de = buildWorkshopTasksSection(tasks, escapeHtml, deCopy, 'de');
+      expect(de).toContain('>Arbeit</span>');
+      expect(de).toContain('>Teil</span>');
+      expect(de).toContain('>Gebühr</span>');
+      expect(de).not.toMatch(/>(LABOR|PART|FEE)<\/span>/);
+      const en = buildWorkshopTasksSection(tasks, escapeHtml, enCopy, 'en');
+      expect(en).toContain('>Labor</span>');
+      expect(en).toContain('>Part</span>');
+      expect(en).toContain('>Fee</span>');
+    });
+
     // AUT-985 Scenario 3: decimal qty 1.5 in DE locale renders 1,5
     it('formats decimal qty 1.5 with comma in DE locale', () => {
       const html = buildWorkshopTasksSection(
@@ -338,6 +366,14 @@ describe('workshop-pdf.layout', () => {
       );
       expect(html).toContain('Internal Notes');
       expect(html).toContain('Keep until 5pm');
+    });
+
+    it('AUT-2502: keeps heading and text together on one page', () => {
+      const html = buildWorkshopInternalNotesSection('Note', escapeHtml, enCopy);
+      expect(html).toContain('class="section keep-together"');
+      expect(buildWorkshopDocumentStyles()).toMatch(
+        /\.keep-together \{[^}]*break-inside: avoid/,
+      );
     });
   });
 

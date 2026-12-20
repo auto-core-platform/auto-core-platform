@@ -18,7 +18,8 @@ import {
   presentationFromForm,
   suggestedWidgetName,
 } from '@/features/dashboard-widgets/widget-filter-name'
-import { defaultBuiltInWidgetTitleKey, resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
+import { groupableFields } from '@/features/dashboard-widgets/widget-drilldown'
+import { builtInWidgetTitle, resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
 import type {
   DashboardWidget,
   DashboardWidgetDisplayType,
@@ -59,20 +60,16 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
   const [nameInvalid, setNameInvalid] = React.useState(false)
   const nameInputRef = React.useRef<HTMLInputElement>(null)
 
-  const categoricalFields = React.useMemo(
-    () => source.fields.filter((field) => field.type === 'categorical'),
-    [source.fields],
-  )
+  const categoricalFields = React.useMemo(() => groupableFields(source), [source])
   const numericFields = React.useMemo(
     () => source.fields.filter((field) => field.type === 'number' || field.type === 'currency'),
     [source.fields],
   )
 
   const builtInNameFor = React.useCallback(
-    (type: DashboardWidgetDisplayType, calculation: DashboardWidgetMetricCalculation) => {
-      const sourceLabel = t(source.labelKey)
-      const title = t(defaultBuiltInWidgetTitleKey(type, calculation), { sourceLabel })
-      return suggestedWidgetName(type, sourceLabel, title, describeWidgetFilters(source, href, t))
+    (type: DashboardWidgetDisplayType, calculation: DashboardWidgetMetricCalculation, groupField: string) => {
+      const title = builtInWidgetTitle(t, source, type, calculation, groupField)
+      return suggestedWidgetName(type, t(source.labelKey), title, describeWidgetFilters(source, href, t))
     },
     [href, source, t],
   )
@@ -83,16 +80,18 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
       previousCalculation: DashboardWidgetMetricCalculation,
       nextType: DashboardWidgetDisplayType,
       nextCalculation: DashboardWidgetMetricCalculation,
+      previousGroup: string = groupByField,
+      nextGroup: string = groupByField,
     ) => {
       setName((current) => {
-        const previousDefault = builtInNameFor(previousType, previousCalculation)
+        const previousDefault = builtInNameFor(previousType, previousCalculation, previousGroup)
         if (!current.trim() || current === previousDefault) {
-          return builtInNameFor(nextType, nextCalculation)
+          return builtInNameFor(nextType, nextCalculation, nextGroup)
         }
         return current
       })
     },
-    [builtInNameFor],
+    [builtInNameFor, groupByField],
   )
 
   React.useEffect(() => {
@@ -100,7 +99,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
     setNameInvalid(false)
     if (widget) {
       setDisplayType(widget.displayType)
-      setGroupByField(widget.groupByField ?? categoricalFields[0]?.key ?? '')
+      setGroupByField(categoricalFields.find((field) => field.key === widget.groupByField)?.key ?? categoricalFields[0]?.key ?? '')
       setMetricCalculation(widget.metricCalculation ?? 'count')
       setMetricField(widget.metricField ?? numericFields[0]?.key ?? '')
       // Prefill what the card shows: built-in and legacy names are translated, so they stay recognisable as defaults.
@@ -111,7 +110,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
     setGroupByField(categoricalFields[0]?.key ?? '')
     setMetricCalculation('count')
     setMetricField(numericFields[0]?.key ?? '')
-    setName(builtInNameFor('list', 'count'))
+    setName(builtInNameFor('list', 'count', ''))
   }, [open, widget, source, t, builtInNameFor, categoricalFields, numericFields])
 
   const isDuplicate = hasIdenticalWidget(
@@ -164,7 +163,13 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
         {displayType === 'donut' ? (
           <div className="space-y-2">
             <label htmlFor="dashboard-widget-group-by" className="text-sm font-medium">{t('dashboard.groupBy')}</label>
-            <Select value={groupByField} onValueChange={setGroupByField}>
+            <Select
+              value={groupByField}
+              onValueChange={(value) => {
+                maybeAdoptBuiltInNameForSelection(displayType, metricCalculation, displayType, metricCalculation, groupByField, value)
+                setGroupByField(value)
+              }}
+            >
               <SelectTrigger id="dashboard-widget-group-by">
                 <SelectValue placeholder={t('dashboard.groupByPlaceholder')} />
               </SelectTrigger>

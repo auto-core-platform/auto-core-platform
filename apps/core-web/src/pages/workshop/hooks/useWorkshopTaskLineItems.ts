@@ -12,8 +12,10 @@ import type {
   WorkshopTask,
   WorkshopTaskLineItem,
 } from '@/api/types'
-import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import { getErrorBody, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
+import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
+import { detectLineEdit, markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
 
 export interface TaskLineItemInput {
   id?: string
@@ -27,6 +29,7 @@ export interface TaskLineItemInput {
   actualHours?: number | null
   internalCostRate?: number | null
   catalogItemId?: string | null
+  partExecutionStatus?: string | null
 }
 
 export function buildUiLineItems(
@@ -45,6 +48,7 @@ export function buildUiLineItems(
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
+    partExecutionStatus: item.partExecutionStatus as WorkshopTaskLineItem['partExecutionStatus'],
   }))
 }
 
@@ -55,7 +59,7 @@ function isClientTempLineItemId(id: string): boolean {
 export function buildApiLineItemsPayload(
   items: TaskLineItemInput[],
 ): ReplaceWorkshopTaskLineItemPayload[] {
-  return items.map(
+  return withoutCancelledLineItems(items).map(
     ({
       id,
       type,
@@ -100,6 +104,23 @@ function readTaskLineItemsVersion(
   const nextVersion = updatedOrder.tasks?.find((task) => task.id === taskId)
     ?.lineItemsVersion
   return typeof nextVersion === 'number' ? nextVersion : undefined
+}
+
+/** A coded error keeps its own translated reason; a bare 400 gets the line-specific text. */
+function lineItemsErrorMessage(error: unknown, status: number | null): string {
+  const invalidLineItems = i18n.t('taskLineItems.toast.invalidLineItems', { ns: 'workshop' })
+  if (status === 400) {
+    return getErrorBody(error)?.code ? getErrorMessage(error, invalidLineItems) : invalidLineItems
+  }
+  return getErrorMessage(error, i18n.t('taskLineItems.toast.updateFailed', { ns: 'workshop' }))
+}
+
+/** The one field the user changed, with the value that was refused. */
+function refusedInput(previous: TaskLineItemInput[], next: TaskLineItemInput[]) {
+  const edit = detectLineEdit(previous, next)
+  const item = edit && next.find((candidate) => candidate.id === edit.id)
+  if (!edit || !item) return null
+  return { ...edit, value: item[edit.field as 'qty' | 'unitPrice' | 'actualHours'] ?? null }
 }
 
 export interface UseWorkshopTaskLineItemsOptions {
@@ -149,6 +170,9 @@ export function useWorkshopTaskLineItems({
       [taskId]: nextItemsForUi,
     }))
 
+    markTaskLineItemEdit(taskId, detectLineEdit(previousItems, items))
+    setTaskLineItemError(taskId, null)
+
     const saveOperation = async () => {
       const expectedLineItemsVersion =
         lineItemsVersionByTaskRef.current[taskId] ??
@@ -192,12 +216,9 @@ export function useWorkshopTaskLineItems({
           [taskId]: previousItems,
         }))
 
-        const fallbackMessage =
-          status === 400
-            ? i18n.t('taskLineItems.toast.invalidLineItems', { ns: 'workshop' })
-            : i18n.t('taskLineItems.toast.updateFailed', { ns: 'workshop' })
-
-        toast.error(getErrorMessage(error, fallbackMessage))
+        const message = lineItemsErrorMessage(error, status)
+        setTaskLineItemError(taskId, message, refusedInput(previousItems, items))
+        toast.error(message)
       }
     }
 

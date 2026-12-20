@@ -4,6 +4,7 @@ import {
   calculateAvailableHours,
   calculatePartsTurnover,
   calculateProductivity,
+  calculateRevenuePerClockedHour,
   calculateUtilisation,
   reportPeriodBounds,
   reportPeriodKey,
@@ -31,6 +32,20 @@ describe('workshop KPI report math', () => {
   it('calculates utilisation and productivity as percentages', () => {
     expect(calculateUtilisation(new Prisma.Decimal(6), new Prisma.Decimal(8))?.toFixed(2)).toBe('75.00');
     expect(calculateProductivity(new Prisma.Decimal(5), new Prisma.Decimal(8))?.toFixed(2)).toBe('62.50');
+  });
+
+  it('returns null productivity and revenue per clocked hour under 1 h clocked (no 11,288 % outlier)', () => {
+    const sold = new Prisma.Decimal(3.4);
+    const clocked = new Prisma.Decimal('0.03');
+    expect(calculateProductivity(sold, clocked)).toBeNull();
+    expect(calculateRevenuePerClockedHour(new Prisma.Decimal(355.58), clocked)).toBeNull();
+    expect(calculateProductivity(sold, new Prisma.Decimal('0.99'))).toBeNull();
+  });
+
+  it('calculates productivity and revenue per clocked hour from exactly 1 h clocked', () => {
+    const one = new Prisma.Decimal(1);
+    expect(calculateProductivity(new Prisma.Decimal('0.5'), one)?.toFixed(2)).toBe('50.00');
+    expect(calculateRevenuePerClockedHour(new Prisma.Decimal(60), one)?.toFixed(2)).toBe('60.00');
   });
 
   it('labels dates with ISO week-year at the year boundary', () => {

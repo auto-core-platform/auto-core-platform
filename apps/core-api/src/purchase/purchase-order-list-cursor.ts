@@ -1,7 +1,7 @@
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import { PurchaseOrderStatus, type Prisma } from '@prisma/client';
 import {
-  GLOBAL_LIST_LIMIT_MAX,
+  resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   listCursorParamForbiddenException,
   listCursorSortUnsupportedException,
@@ -11,9 +11,6 @@ import {
 
 export const PURCHASE_ORDER_CURSOR_ENDPOINT =
   LIST_CURSOR_ENDPOINT.purchaseOrders;
-
-/** Block size of the infinite list; the ceiling is the global list ceiling. */
-const PURCHASE_ORDER_CURSOR_DEFAULT_LIMIT = 50;
 
 /**
  * Cursor-capable purchase order sorts (ADR-0035 §3): scalar, never-null columns of the row. `status`, the
@@ -75,11 +72,7 @@ export function resolvePurchaseOrderCursorSort(
 }
 
 export function resolvePurchaseOrderCursorLimit(limit?: string): number {
-  const parsed = Number.parseInt(limit ?? '', 10);
-  const requested = Number.isFinite(parsed)
-    ? parsed
-    : PURCHASE_ORDER_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return resolveListLimit(limit);
 }
 
 /** Derived list filter: an open (sent or partly received) order whose delivery day has passed. */
@@ -142,6 +135,16 @@ export function buildPurchaseOrderCursorWhere(
       {
         vendor: {
           name: { contains: escapeLike(query.search), mode: 'insensitive' },
+        },
+      },
+      {
+        // Part number of a line (AUT-2575).
+        items: {
+          some: {
+            catalog_item: {
+              sku: { contains: escapeLike(query.search), mode: 'insensitive' },
+            },
+          },
         },
       },
     ];

@@ -18,6 +18,26 @@ export class WorkshopMechanicFindingMediaDto {
   read_url!: string;
 }
 
+export class WorkshopMechanicFindingLineItemDto {
+  @ApiProperty({ enum: ['PART', 'LABOR'] })
+  type!: 'PART' | 'LABOR';
+
+  @ApiProperty()
+  item_no!: string;
+
+  @ApiProperty()
+  description!: string;
+
+  @ApiProperty()
+  quantity!: number;
+
+  @ApiProperty({ type: 'integer', description: 'Net unit price in cents.' })
+  unit_price_cents!: number;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  labor_operation_id!: string | null;
+}
+
 export class WorkshopMechanicFindingDto {
   @ApiProperty({ format: 'uuid' })
   proposal_id!: string;
@@ -39,6 +59,13 @@ export class WorkshopMechanicFindingDto {
 
   @ApiProperty({ type: String, nullable: true })
   summary!: string | null;
+
+  @ApiProperty({
+    type: [WorkshopMechanicFindingLineItemDto],
+    description:
+      'Lines the mechanic proposed with the finding. Approving the proposal does not add them to the task.',
+  })
+  proposed_line_items!: WorkshopMechanicFindingLineItemDto[];
 
   @ApiProperty({ type: String })
   created_at!: string;

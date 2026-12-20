@@ -37,7 +37,9 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
   if (!context) return null
 
   const canInformCustomer =
-    booking.customerNotInformed === true && openRescheduleNotice !== undefined && can(access, 'workshop.order.update')
+    booking.customerNotInformed === true &&
+    booking.status === 'SCHEDULED' &&
+    openRescheduleNotice !== undefined && can(access, 'workshop.order.update')
   const date = formatLocalDate(new Date(booking.scheduledStartAt), context.timezone)
   const options = canAssign
     ? buildContextMechanicOptions(resources, context, date)
@@ -79,14 +81,14 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
         onKeyDown={stop}
       >
         <DropdownMenuItem
-          className="min-h-11 md:min-h-0"
+          className="min-h-11 md:min-h-0 pointer-coarse:min-h-11"
           onSelect={() => navigate(`/workshop/orders/${booking.orderId}`)}
         >
           {t('planner.bookingMenu.openOrder')}
         </DropdownMenuItem>
         {canInformCustomer && (
           <DropdownMenuItem
-            className="min-h-11 md:min-h-0"
+            className="min-h-11 md:min-h-0 pointer-coarse:min-h-11"
             data-testid={`planner-inform-customer-${booking.orderId}`}
             onSelect={() => openRescheduleNotice?.(rescheduleNoticeTarget(booking))}
           >
@@ -105,7 +107,7 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
                 key={option.id}
                 disabled={option.away || assignBoard.isPending}
                 data-testid={`planner-mechanic-option-${option.id}`}
-                className="min-h-11 flex-col items-start gap-0 md:min-h-0"
+                className="min-h-11 flex-col items-start gap-0 md:min-h-0 pointer-coarse:min-h-11"
                 onSelect={() => assign(option.id)}
               >
                 <span className="font-medium">
@@ -127,7 +129,7 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
             {booking.mechanicId && (
               <DropdownMenuItem
                 disabled={assignBoard.isPending}
-                className="min-h-11 md:min-h-0"
+                className="min-h-11 md:min-h-0 pointer-coarse:min-h-11"
                 onSelect={() => assign(null)}
               >
                 {t('planner.bookingMenu.unassign')}

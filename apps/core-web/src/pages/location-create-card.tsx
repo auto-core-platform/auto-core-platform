@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useCreateLocation, type LocationType, type StorageLocation } from '@/api/locations'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { LocationTextInput } from './location-text-field'
+import { LocationTextInput, upperCaseLocationCode } from './location-text-field'
 import { allowedParentTypes, parentRequired, selectableParents } from '@/lib/location-parent-rules'
 import { LocationSeriesFields } from './location-series-fields'
 import { useLocationCreateForm } from './use-location-create-form'
@@ -65,6 +66,7 @@ export function LocationCreateCard({ tree, refetch, initialType, returnTo }: Loc
     const createMutation = useCreateLocation()
     const form = useLocationCreateForm({ tree, createMutation, refetch, initialType })
     const { newItem, isTote, seriesEnabled, fieldErrors, clearFieldError } = form
+    const submitReason = createMutation.isPending ? null : form.submitReason
 
     return (
         <div>
@@ -73,9 +75,10 @@ export function LocationCreateCard({ tree, refetch, initialType, returnTo }: Loc
                     <CardTitle>{t('storageLocations.add.title')}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <form onSubmit={form.handleCreate} className="space-y-4">
+                    <form onSubmit={form.handleCreate} noValidate className="space-y-4">
                         <LocationTextInput
                             id="location-name"
+                            focusOnMount
                             label={t('storageLocations.form.name')}
                             value={newItem.name}
                             errorCode={fieldErrors.name}
@@ -86,9 +89,9 @@ export function LocationCreateCard({ tree, refetch, initialType, returnTo }: Loc
                             id="location-code"
                             label={t('storageLocations.form.code')}
                             value={newItem.code}
-                            errorCode={fieldErrors.code}
+                            errorCode={fieldErrors.code ?? form.codeError}
                             placeholder={t('storageLocations.form.codePlaceholder')}
-                            onChange={code => { form.setNewItem({ ...newItem, code }); clearFieldError('code') }}
+                            onChange={code => { form.setNewItem({ ...newItem, code: upperCaseLocationCode(code) }); clearFieldError('code') }}
                         />
 
                         <div className="space-y-2">
@@ -122,10 +125,16 @@ export function LocationCreateCard({ tree, refetch, initialType, returnTo }: Loc
                             />
                         )}
 
-                        <Button type="submit" className="w-full max-md:min-h-11" disabled={createMutation.isPending || form.needsParent}>
+                        <Button
+                            type="submit"
+                            className="w-full max-md:min-h-11"
+                            disabled={createMutation.isPending || form.submitReason !== null}
+                            aria-describedby={disabledReasonDescribedBy('location-submit-reason', submitReason)}
+                        >
                             {createMutation.isPending && <Loader2 className="animate-spin mr-2 h-4 w-4" />}
                             {isTote && seriesEnabled ? t('storageLocations.series.submit') : t('storageLocations.form.submit')}
                         </Button>
+                        <DisabledReason id="location-submit-reason" reason={submitReason} />
                     </form>
                     {returnTo && (
                         <Link to={returnTo} className="mt-4 inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">

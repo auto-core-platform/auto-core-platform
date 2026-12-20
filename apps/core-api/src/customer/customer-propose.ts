@@ -4,7 +4,9 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import type { Customer } from '@prisma/client';
+import { ZodError } from 'zod';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { assertValidDefaultBillTo } from './customer-bill-to.helpers.js';
 import {
@@ -15,11 +17,13 @@ import {
   assertCustomerProposalFieldsValid,
   changedFields,
   currentFields,
+  customerProposalWarnings,
   toCustomerCreateData,
   toCustomerUpdateData,
 } from './customer-propose.fields.js';
 import {
   CUSTOMER_DUPLICATE_CODE,
+  CUSTOMER_PROPOSAL_VALUE_INVALID_CODE,
   CUSTOMER_STALE_PROPOSAL_CODE,
 } from './customer-propose.constants.js';
 import {
@@ -50,6 +54,7 @@ export type CustomerProposalOutcome = {
   op: 'create' | 'update';
   diff: CustomerProposalDiffEntry[];
   duplicate_candidates: CustomerMatchCandidate[];
+  warnings: string[];
 };
 
 type ProposalContext = {
@@ -118,6 +123,59 @@ export async function enrichCustomerUpdateProposal(
       candidate_ids: candidates.map((candidate) => candidate.customer_id),
     },
   };
+}
+
+const FLAT_UPDATE_FIELDS = ['first_name', 'last_name', 'email', 'phone'];
+
+/**
+ * Submit path of `customer.update` (AUT-2788): the flat payload of
+ * `/agent-proposals/submit` becomes the checked proposal form, so values are
+ * validated now and the customer state is pinned for the approval.
+ */
+export async function enrichCustomerUpdateSubmit(
+  context: ProposalContext,
+  input: unknown,
+): Promise<CustomerUpdateProposalPayload> {
+  const record = (input && typeof input === 'object' ? input : {}) as Record<
+    string,
+    unknown
+  >;
+  const nested = record.changes;
+  const changes =
+    nested && typeof nested === 'object'
+      ? nested
+      : Object.fromEntries(
+          Object.entries(record).filter(([key]) =>
+            FLAT_UPDATE_FIELDS.includes(key),
+          ),
+        );
+  const candidate = {
+    customer_id: record.customer_id ?? record.customerId,
+    changes,
+    reason:
+      typeof record.reason === 'string' && record.reason.trim()
+        ? record.reason
+        : 'Customer data change',
+    idempotency_key:
+      typeof record.idempotency_key === 'string' && record.idempotency_key
+        ? record.idempotency_key
+        : randomUUID(),
+  };
+  try {
+    return await enrichCustomerUpdateProposal(context, candidate);
+  } catch (error) {
+    if (error instanceof ZodError) {
+      throw new BadRequestException({
+        code: CUSTOMER_PROPOSAL_VALUE_INVALID_CODE,
+        message: `${CUSTOMER_PROPOSAL_VALUE_INVALID_CODE}: ${error.issues
+          .map(
+            (issue) => `${issue.path.join('.') || 'payload'} ${issue.message}`,
+          )
+          .join('; ')}`,
+      });
+    }
+    throw error;
+  }
 }
 
 /** Creates the customer of an approved create proposal. */
@@ -344,5 +402,6 @@ async function proposalOutcome(
     duplicate_candidates: candidates.filter(
       (candidate) => candidate.customer_id !== customer.id,
     ),
+    warnings: op === 'create' ? customerProposalWarnings(after) : [],
   };
 }

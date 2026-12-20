@@ -78,6 +78,10 @@ export class DecisionDocumentSortApplier {
         this.agentPolicy,
         DOCUMENT_SORT_ACTION_TYPE,
       );
+      // Tier OFF (HUMAN_ONLY) sends nothing: the check runs before any text leaves.
+      if (evaluation.tier === AgentPolicyTier.HUMAN_ONLY) {
+        return;
+      }
       const redacted = redactShadowParams({
         tenantId: params.tenantId,
         traceId,

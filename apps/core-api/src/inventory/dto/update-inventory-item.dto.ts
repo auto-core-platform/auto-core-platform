@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Min } from 'class-validator';
 import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 import {
   CATALOG_ITEM_NAME_ERROR_CODES,
@@ -9,6 +9,7 @@ import {
 } from './inventory-item-text.js';
 
 import { INVENTORY_UNITS } from '../inventory-unit.js';
+import { InventoryPrice } from './inventory-price.js';
 
 export class UpdateInventoryItemDto {
   @ApiProperty()
@@ -26,13 +27,11 @@ export class UpdateInventoryItemDto {
   name!: string;
 
   @ApiProperty()
-  @IsNumber()
-  @Min(0)
+  @InventoryPrice()
   cost_price!: number;
 
   @ApiProperty()
-  @IsNumber()
-  @Min(0)
+  @InventoryPrice()
   retail_price!: number;
 
   @ApiPropertyOptional({

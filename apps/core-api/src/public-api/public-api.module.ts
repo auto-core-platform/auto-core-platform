@@ -17,9 +17,9 @@ import {
 } from './webhooks/webhook-endpoint.controller.js';
 import { WebhookEndpointService } from './webhooks/webhook-endpoint.service.js';
 import {
-  defaultWebhookNetwork,
-  WEBHOOK_NETWORK,
-} from './webhooks/webhook-network.js';
+  defaultOutboundNetwork,
+  OUTBOUND_NETWORK,
+} from '../common/net/outbound-network.js';
 import { systemWebhookClock, WEBHOOK_CLOCK } from './webhooks/webhook-clock.js';
 import { WebhookDeliveryRunnerService } from './webhooks/webhook-delivery-runner.service.js';
 import { WebhookDispatchService } from './webhooks/webhook-dispatch.service.js';
@@ -70,7 +70,7 @@ import { PublicWorkshopOrdersController } from './v1/public-workshop-orders.cont
     WebhookFanoutService,
     WebhookDispatchService,
     WebhookDeliveryRunnerService,
-    { provide: WEBHOOK_NETWORK, useValue: defaultWebhookNetwork },
+    { provide: OUTBOUND_NETWORK, useValue: defaultOutboundNetwork },
     PublicApiReadService,
     PublicAppointmentsService,
   ],

@@ -81,6 +81,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'InvoicesController.getPreview': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'SalesOrderController.create': op('sales.order.create', BACK_OFFICE, 'site'),
   'SalesOrderController.findAll': op(
     'sales.order.read',
@@ -187,6 +193,42 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'SettlementController.recordTransferPayment': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'SettlementController.reverseTransferPayment': op(
+    'invoice.transfer.reverse',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'SettlementController.recordCreditPayout': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'SettlementController.recordCreditOffset': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'SettlementController.creditOffsetCandidates': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'SettlementController.reverseCreditMovement': op(
+    'invoice.transfer.reverse',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'SettlementController.reconcileSettlement': op(
     'invoice.settlement.reconcile',
     ADMINS,
@@ -259,11 +301,6 @@ export const SALES_OPERATIONS: OperationTable = {
     'finance.revenue_group.update',
     BACK_OFFICE_ACCOUNTING,
     'tenant',
-  ),
-  'FinanceController.getRevenueAnalytics': op(
-    'finance.revenue_analytics.read',
-    BACK_OFFICE_DEMO_ACCOUNTING,
-    'site',
   ),
   'ReceivablesController.list': op(
     'finance.receivables.read',
@@ -459,6 +496,21 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'CustomerPrivacyDeclarationController.create': op(
+    'customer.privacy.signature.request',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerPrivacyDeclarationController.options': op(
+    'customer.privacy.signature.request',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerPrivacyDeclarationController.list': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'DunningBlockController.setCustomerBlock': op(
     'finance.dunning.block.update',
     ADMINS,
@@ -493,7 +545,24 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'BankReconciliationController.listReturnSuggestions': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'BankReconciliationController.confirmReturn': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
   'BankReconciliationController.confirm': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.linkPayment': op(
     'bank_reconciliation.manage',
     ADMINS_ACCOUNTING,
     'tenant',

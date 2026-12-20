@@ -62,6 +62,29 @@ describe('import wizard logic', () => {
     ).toBe(true)
   })
 
+  const openItemTotals = { rows: 3, create: 2, update: 0, skip: 0, error: 1 }
+  const openItemBase = { dryRunStale: false, errorThreshold: 5, isApplying: false }
+
+  it.each([
+    ['an open-item dry run with an error row', 'LEGACY_OPEN_ITEM', 'DRY_RUN_DONE', openItemTotals, false],
+    ['a customer dry run with an error row below the threshold', 'CUSTOMER', 'DRY_RUN_DONE', openItemTotals, true],
+    [
+      'an open-item dry run without error rows',
+      'LEGACY_OPEN_ITEM',
+      'DRY_RUN_DONE',
+      { ...openItemTotals, error: 0 },
+      true,
+    ],
+    ['a failed open-item job whose error rows may be technical (retryable)', 'LEGACY_OPEN_ITEM', 'FAILED', openItemTotals, true],
+  ] as const)('WHEN %s THEN apply enabled is %s', (_name, entityType, status, totals, expected) => {
+    expect(
+      canApplyImport({
+        ...openItemBase,
+        dryRunJob: mockJob({ entity_type: entityType, status, totals }),
+      }),
+    ).toBe(expected)
+  })
+
   it('blocks apply when errors exceed threshold or dry-run is stale', () => {
     const job = mockJob({ totals: { rows: 1, create: 0, update: 0, skip: 0, error: 2 } })
 

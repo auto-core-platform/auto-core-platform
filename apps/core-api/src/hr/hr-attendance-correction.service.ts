@@ -7,6 +7,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { runSerializableWithRetry } from './hr-serializable-retry.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -23,20 +24,39 @@ import {
   ATTENDANCE_PARTNER_MISMATCH,
   deriveAttendanceState,
   assertNotInFuture,
+  assertPastDayClosed,
+  assertShiftsNotTooLong,
   EFFECTIVE_ATTENDANCE_WHERE,
   findCancelPartner,
   findSequenceViolation,
   loadAttendanceTimezone,
   loadSequenceWindow,
+  reviewFlaggedIds,
   requireNote,
   sequenceInvalid,
   type SequenceEvent,
 } from './hr-attendance-sequence.js';
+import {
+  closeOpenLaborEntries,
+  emitPausedTasks,
+  toPausedTaskDtos,
+  type PausedTaskWithSite,
+} from './hr-attendance-labor.js';
 import { mapAttendanceEvent } from './hr-attendance.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
 
 function apiError(status: HttpStatus, code: string, message: string) {
   return new HttpException({ statusCode: status, code, message }, status);
+}
+
+/** True when a plain cancel marker exists and no replacement row (a correction). */
+function isCancelledOnly(event: {
+  corrections: { voids_original: boolean }[];
+}): boolean {
+  return (
+    event.corrections.some((c) => c.voids_original) &&
+    !event.corrections.some((c) => !c.voids_original)
+  );
 }
 
 /**
@@ -51,6 +71,7 @@ export class HrAttendanceCorrectionService {
     private readonly identity: HrIdentityService,
     private readonly tenantContext: TenantContextService,
     private readonly audit: AuditService,
+    private readonly realtime: DashboardRealtimeService,
   ) {}
 
   async cancel(
@@ -99,10 +120,25 @@ export class HrAttendanceCorrectionService {
   ): Promise<PunchResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
 
+    let pausedTasks: PausedTaskWithSite[] = [];
     const done = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
-          const original = await this.loadOriginal(tx, tenantId, eventId);
+          pausedTasks = [];
+          const original = await this.loadOriginal(
+            tx,
+            tenantId,
+            eventId,
+            replacement === null,
+          );
+          if (isCancelledOnly(original)) {
+            // Repeated cancel is idempotent (AUT-2690): same answer as the first cancel, nothing written.
+            return {
+              employeeId: original.employee_id,
+              eventId: original.id,
+              longShift: false,
+            };
+          }
           const partner = partnerRequest
             ? await this.loadPartner(
                 tx,
@@ -113,7 +149,20 @@ export class HrAttendanceCorrectionService {
             : null;
           const removed = partner ? [original, partner] : [original];
           const next = this.replacementOf(original, replacement);
-          await this.assertSequence(tx, tenantId, removed, next);
+          const remaining = await this.assertSequence(
+            tx,
+            tenantId,
+            removed,
+            next,
+          );
+
+          // AUT-3000: not clocked in any more after the change, so no order time may keep running.
+          pausedTasks = await this.stopLaborIfNotClockedIn(
+            tx,
+            tenantId,
+            original,
+            remaining,
+          );
 
           let replacementId: string | null = null;
           for (const event of removed) {
@@ -143,11 +192,20 @@ export class HrAttendanceCorrectionService {
           return {
             employeeId: original.employee_id,
             eventId: replacementId ?? original.id,
+            longShift:
+              replacementId !== null &&
+              reviewFlaggedIds(
+                remaining.map((e) =>
+                  e === next ? { ...e, id: replacementId } : e,
+                ),
+              ).has(replacementId),
           };
         },
         { isolationLevel: 'Serializable' },
       ),
     );
+
+    emitPausedTasks(this.realtime, tenantId, pausedTasks);
 
     const [last, event] = await Promise.all([
       this.prisma.attendanceEvent.findFirst({
@@ -165,14 +223,47 @@ export class HrAttendanceCorrectionService {
     ]);
     return {
       state: deriveAttendanceState(last?.type),
-      event: mapAttendanceEvent(event),
+      event: mapAttendanceEvent(event, done.longShift),
+      ...(pausedTasks.length > 0
+        ? { pausedTasks: toPausedTaskDtos(pausedTasks) }
+        : {}),
     };
+  }
+
+  /**
+   * AUT-3000: the new latest state ends open labor time at that event's time (a cancelled only Kommen: at the
+   * cancelled time). Entries starting later end at their own start, never before it.
+   */
+  private async stopLaborIfNotClockedIn(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    original: AttendanceEvent,
+    remaining: SequenceEvent[],
+  ): Promise<PausedTaskWithSite[]> {
+    const latest = [...remaining]
+      .sort(
+        (a, b) =>
+          a.occurredAt.getTime() - b.occurredAt.getTime() ||
+          (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0),
+      )
+      .at(-1);
+    if (deriveAttendanceState(latest?.type) === 'CLOCKED_IN') {
+      return [];
+    }
+    return closeOpenLaborEntries(
+      tx,
+      tenantId,
+      original.employee_id,
+      latest?.occurredAt ?? original.occurred_at,
+      true,
+    );
   }
 
   private async loadOriginal(
     tx: Prisma.TransactionClient,
     tenantId: string,
     eventId: string,
+    allowCancelled = false,
   ) {
     const original = await tx.attendanceEvent.findFirst({
       where: { id: eventId, tenant_id: tenantId, voids_original: false },
@@ -198,6 +289,9 @@ export class HrAttendanceCorrectionService {
           },
           HttpStatus.CONFLICT,
         );
+      }
+      if (allowCancelled) {
+        return original;
       }
       throw apiError(
         HttpStatus.CONFLICT,
@@ -285,7 +379,7 @@ export class HrAttendanceCorrectionService {
     tenantId: string,
     removed: AttendanceEvent[],
     next: SequenceEvent | null,
-  ): Promise<void> {
+  ): Promise<SequenceEvent[]> {
     const from = new Date(
       Math.min(
         ...removed.map((e) => e.occurred_at.getTime()),
@@ -305,11 +399,27 @@ export class HrAttendanceCorrectionService {
     if (next) {
       remaining.push(next);
     }
+    const timezone = await loadAttendanceTimezone(tx, tenantId);
     const violation = findSequenceViolation(remaining);
     if (violation) {
-      const timezone = await loadAttendanceTimezone(tx, tenantId);
       throw sequenceInvalid(violation, timezone, next === null);
     }
+    const touchedAt = [
+      ...removed.map((e) => e.occurred_at),
+      ...(next ? [next.occurredAt] : []),
+    ];
+    assertShiftsNotTooLong(remaining, touchedAt);
+    assertPastDayClosed(
+      remaining,
+      {
+        touchedAt,
+        removedClockOuts: removed
+          .filter((e) => e.type === AttendanceEventType.CLOCK_OUT)
+          .map((e) => e.occurred_at),
+      },
+      timezone,
+    );
+    return remaining;
   }
 
   private row(original: AttendanceEvent, reason: string, voids: boolean) {

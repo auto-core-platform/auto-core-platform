@@ -18,6 +18,7 @@ export type UseTaskLifecycleOptions = {
 
 const ESTIMATE_NOT_APPROVED = 'WORKSHOP_ESTIMATE_NOT_APPROVED'
 export const MECHANIC_ATTENDANCE_REQUIRED = 'MECHANIC_ATTENDANCE_REQUIRED'
+const LABOR_ENTRY_ALREADY_OPEN = 'LABOR_ENTRY_ALREADY_OPEN'
 
 export interface ExecuteTaskStartParams {
   taskId: string
@@ -52,8 +53,9 @@ export async function executeTaskStart({
       onAttendanceRequired()
       return
     }
-    if (getErrorStatus(error) === 409 && onOtherTaskRunning) {
-      // The page did not know yet that another task runs: reload, then ask how it continues there.
+    if (getErrorStatus(error) === 409 && getErrorCode(error) === LABOR_ENTRY_ALREADY_OPEN && onOtherTaskRunning) {
+      // The page did not know yet that another task runs: say so, reload, then ask how it continues there.
+      toast.info(getErrorMessage(error, i18n.t('mechanic.taskDetail.lifecycle.toast.taskStartFailed', { ns: 'workshop' })))
       await refetch?.()
       onOtherTaskRunning()
       return
@@ -139,7 +141,7 @@ export async function executeTaskComplete({
           ),
     )
     // A retry cannot succeed while parts are open or the estimate is not approved: close the dialog so the hint shows.
-    if (code === 'MECHANIC_TASK_PARTS_OPEN' || code === ESTIMATE_NOT_APPROVED) onFailure?.()
+    if (code === 'MECHANIC_TASK_PARTS_OPEN' || code === ESTIMATE_NOT_APPROVED || code === 'TASK_ALREADY_COMPLETED') onFailure?.()
     await refetch?.()
   }
 }
@@ -271,8 +273,8 @@ export function useTaskLifecycle({
 
   const [pauseDialogOpen, setPauseDialogOpen] = useState(false)
   const [switchDialogOpen, setSwitchDialogOpen] = useState(false)
-  const [selectedSwitchReason, setSelectedSwitchReason] =
-    useState<SwitchReason>('SWITCHED_TO_HIGHER_PRIORITY')
+  // No preselection: the mechanic picks the reason (AUT-2612), the server rejects a switch without one.
+  const [selectedSwitchReason, setSelectedSwitchReason] = useState<SwitchReason | null>(null)
   const [switchRetrying, setSwitchRetrying] = useState(false)
   const [completeDialogOpen, setCompleteDialogOpen] = useState(false)
   const [clockInStartOpen, setClockInStartOpen] = useState(false)
@@ -282,6 +284,7 @@ export function useTaskLifecycle({
   const [justCompleted, setJustCompleted] = useState(false)
 
   const openSwitchDialog = () => {
+    setSelectedSwitchReason(null)
     setSwitchRetrying(false)
     setSwitchDialogOpen(true)
   }
@@ -310,7 +313,7 @@ export function useTaskLifecycle({
 
   // AUT-1492: one tap books "Kommen" and starts (or switches to) the task; the sheet stays open on failure.
   const handleClockInStart = async () => {
-    if (clockInForSwitch) {
+    if (clockInForSwitch && selectedSwitchReason) {
       await executeTaskSwitch({
         taskId,
         reason: selectedSwitchReason,
@@ -345,6 +348,7 @@ export function useTaskLifecycle({
   }
 
   const handleSwitchConfirm = async () => {
+    if (!selectedSwitchReason) return
     await executeTaskSwitch({
       taskId,
       reason: selectedSwitchReason,

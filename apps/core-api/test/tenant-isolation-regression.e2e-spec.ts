@@ -8,6 +8,7 @@ import { createGlobalValidationPipe } from '../src/common/index.js';
 import { RequestContextService } from '../src/common/services/request-context.service.js';
 import { DryRunService } from '../src/dry-run/dry-run.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { upsertLocationByCode } from '../src/inventory/location-upsert.helpers.js';
 import { normalizeVehicleMakeAlias } from '../src/catalog/vehicle-make-alias.util.js';
 import {
   createMemberBearer,
@@ -258,41 +259,31 @@ describe('Tenant Isolation Regression (e2e)', () => {
       where: { tenant_id: tenantBId, code: 'MAIN' },
     });
 
-    const upsertA = await tenantAPrisma.storageLocation.upsert({
-      where: {
-        tenant_id_site_id_code: {
-          tenant_id: tenantAId,
-          site_id: siteA.id,
-          code: sharedCode,
-        },
-      },
-      update: { name: `${prefix}-A-updated` },
-      create: {
+    const upsertA = await upsertLocationByCode(
+      tenantAPrisma,
+      { tenant_id: tenantAId, site_id: siteA.id, code: sharedCode },
+      {
         tenant_id: tenantAId,
         site_id: siteA.id,
         code: sharedCode,
         name: `${prefix}-A-created`,
         type: 'warehouse',
       },
-    });
+      { name: `${prefix}-A-updated` },
+    );
 
-    const upsertB = await tenantBPrisma.storageLocation.upsert({
-      where: {
-        tenant_id_site_id_code: {
-          tenant_id: tenantBId,
-          site_id: siteB.id,
-          code: sharedCode,
-        },
-      },
-      update: { name: `${prefix}-B-updated` },
-      create: {
+    const upsertB = await upsertLocationByCode(
+      tenantBPrisma,
+      { tenant_id: tenantBId, site_id: siteB.id, code: sharedCode },
+      {
         tenant_id: tenantBId,
         site_id: siteB.id,
         code: sharedCode,
         name: `${prefix}-B-created`,
         type: 'warehouse',
       },
-    });
+      { name: `${prefix}-B-updated` },
+    );
 
     expect(upsertA.id).not.toBe(upsertB.id);
 

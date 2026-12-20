@@ -13,6 +13,7 @@ import {
   createDocumentNumberFormatter,
   type DocumentNumberFormatter,
 } from '../common/format/document-number-format.js';
+import { formatAddressCountry } from './format-address-country.js';
 import { readDocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
 import {
   DEFAULT_DISPLAY_LANGUAGE,
@@ -362,6 +363,11 @@ export const buildInvoiceCustomerSection = (
   ]
     .filter(Boolean)
     .join(' ');
+  const countryLine = formatAddressCountry(
+    snapshot.customer.address_country,
+    snapshot.seller?.country_iso,
+    isDachRechnungSnapshot(snapshot) ? 'de' : 'en',
+  );
   const recipientLabel = isDachRechnungSnapshot(snapshot)
     ? 'Rechnungsempfänger'
     : 'Bill to:';
@@ -375,7 +381,7 @@ export const buildInvoiceCustomerSection = (
       <div style="font-weight: 600;">${escapeHtml(customerName)}</div>
       ${snapshot.customer.address_street ? `<div>${escapeHtml(snapshot.customer.address_street)}</div>` : ''}
       ${cityLine ? `<div>${escapeHtml(cityLine)}</div>` : ''}
-      ${snapshot.customer.address_country ? `<div>${escapeHtml(snapshot.customer.address_country)}</div>` : ''}
+      ${countryLine ? `<div>${escapeHtml(countryLine)}</div>` : ''}
       ${snapshot.customer.vat_id ? `<div>${vatLabel}: ${escapeHtml(snapshot.customer.vat_id)}</div>` : ''}
       ${snapshot.ordering_customer ? `<div style="margin-top: 6px;">${isDachRechnungSnapshot(snapshot) ? 'Auftraggeber' : 'Ordered by'}: ${escapeHtml(buildOrderingCustomerName(snapshot.ordering_customer))}</div>` : ''}
     </div>

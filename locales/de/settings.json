@@ -57,12 +57,13 @@
     "customFields": "Benutzerdefinierte Felder für Datensätze.",
     "team": "Benutzer, Rollen und Zugriffsrechte verwalten.",
     "apiKeys": "API-Schlüssel für Integrationen verwalten.",
-    "auditLogs": "Änderungsprotokoll und Aktivitäten einsehen.",
+    "auditLogs": "Änderungsverlauf und Aktivitäten einsehen.",
     "notifications": "E-Mail- und Systembenachrichtigungen steuern.",
     "onlineBooking": "Online-Termine für Kunden.",
     "tyreStorage": "QR-Scan, Vorbereiten, Einlagerungsschein.",
     "scanner": "Scanner-Integration mit autoscan einrichten.",
-    "webhooks": "Webhook-Endpunkte für Ereignisse verwalten."
+    "webhooks": "Webhook-Endpunkte für Ereignisse verwalten.",
+    "autosign": "Digitale Unterschrift mit autosign einrichten."
   },
   "keywords": {
     "finance": "Rechnungsnummer, Rechnungsnummern, Nummernkreis, Sperrdatum, Buchhaltung, Export, DATEV, Zahlungsziel, Skonto, Mahnung",
@@ -87,7 +88,8 @@
     "onlineBooking": "Terminbuchung, Online-Termin, Buchung, Kundenportal, Termin",
     "tyreStorage": "Reifen, Reifeneinlagerung, Einlagerung, Räder, Radsatz, Reifenhotel, QR",
     "scanner": "autoscan, Barcode, Scan, Strichcode, Duplikate",
-    "webhooks": "Webhook, Ereignis, Callback, URL, Schnittstelle"
+    "webhooks": "Webhook, Ereignis, Callback, URL, Schnittstelle",
+    "autosign": "autosign, Unterschrift, Signatur, Tablet, AVV, Kostenvoranschlag"
   },
   "tabs": {
     "finance": "Finanzen",
@@ -112,10 +114,11 @@
     "onlineBooking": "Online-Buchung",
     "tyreStorage": "Reifenlager",
     "scanner": "Scanner (autoscan)",
-    "webhooks": "Webhooks"
+    "webhooks": "Webhooks",
+    "autosign": "autosign"
   },
   "employees": {
-    "movedHint": "Mitarbeiter pflegst du unter Personal.",
+    "movedHint": "Mitarbeiter werden unter Personal gepflegt.",
     "openHr": "Zu Personal"
   },
   "finance": {
@@ -129,7 +132,7 @@
       "info": "Präfix, nächste Nummer und Sperrdatum gelten je Rechtsträger."
     },
     "fiscal": {
-      "title": "Fiskalsteuerung",
+      "title": "Buchungssperre",
       "adminOnlyHint": "Nur Inhaber/Admin dürfen Sperrdatum und Rechnungsnummern ändern.",
       "lockDate": "Sperrdatum",
       "lockDateHint": "Buchungen an oder vor diesem Datum können nicht mehr geändert werden.",
@@ -145,7 +148,9 @@
       "preview": "Nächste Rechnung: {{number}}",
       "prefixEmpty": "Präfix darf nicht leer sein.",
       "prefixInvalid": "Max. 20 Zeichen: Buchstaben, Ziffern, - _ / . und {YYYY}.",
-      "nextNumberInvalid": "Nächste Nummer muss mindestens 1 sein."
+      "nextNumberInvalid": "Nächste Nummer muss mindestens 1 sein.",
+      "prefixHintLabel": "Hinweis zum Jahresplatzhalter",
+      "prefixPlaceholder": "RE-{YYYY}-"
     },
     "saveChanges": "Änderungen speichern",
     "toast": {
@@ -190,6 +195,21 @@
       "toggle": "Vier-Augen-Prinzip",
       "toggleHint": "Wer eine Inventur abgeschlossen hat, darf sie nicht selbst buchen. Eine zweite Person muss buchen. Nur der Inhaber kann das ändern.",
       "ownerOnly": "Nur Inhaber"
+    },
+    "defaultRevenueGroups": {
+      "title": "Standard-Erlösgruppen",
+      "info": "Positionen ohne Katalog-Erlösgruppe bekommen die Gruppe ihrer Quelle. Ohne Auswahl erscheinen sie im Umsatzbericht unter „Ohne Erlösgruppe“.",
+      "none": "Keine Gruppe",
+      "option": "{{name}} ({{rate}} %)",
+      "loadFailed": "Erlösgruppen konnten nicht geladen werden",
+      "saved": "Standardgruppe gespeichert",
+      "saveFailed": "Standardgruppe konnte nicht gespeichert werden",
+      "sources": {
+        "labor": "Arbeit",
+        "fee": "Nebenleistung",
+        "vehicleMargin": "Fahrzeugverkauf (Marge)",
+        "manual": "Manuelle Positionen"
+      }
     }
   },
   "revenueGroups": {
@@ -231,7 +251,9 @@
       "editAria": "{{name}} bearbeiten",
       "deactivateAria": "{{name}} deaktivieren",
       "activate": "Aktivieren",
-      "inactiveBadge": "Inaktiv"
+      "inactiveBadge": "Inaktiv",
+      "openMapping": "Zuordnung öffnen",
+      "openMappingAria": "Zuordnung öffnen: {{entity}}"
     },
     "intro": "Erlösgruppen legen USt-Satz und Erlöskonto für Rechnungen fest.",
     "introHint": "Jede neue Gruppe braucht ein Konto im Buchhaltungsprofil jedes Rechtsträgers.",
@@ -259,14 +281,14 @@
       "typesLabel": "Markentypen",
       "vehicleMake": "Fahrzeugmarke (OEM)",
       "partManufacturer": "Teilehersteller (Aftermarket)",
-      "logoUrl": "Logo-URL (optional)",
+      "logoUrl": "Logo-URL",
       "saveChanges": "Änderungen speichern",
       "create": "Marke anlegen",
       "logoUrlPlaceholder": "https://…",
-      "logoUrlInvalid": "Bitte eine gültige Adresse mit https:// angeben."
+      "logoUrlInvalid": "Bitte eine gültige Adresse mit https:// angeben.",
+      "typeRequired": "Mindestens ein Typ nötig"
     },
     "toast": {
-      "typeRequired": "Marke muss mindestens einen Typ haben",
       "updated": "Marke aktualisiert",
       "created": "Marke angelegt",
       "saveFailed": "Marke konnte nicht gespeichert werden",
@@ -335,7 +357,9 @@
     "form": {
       "name": "Name",
       "namePlaceholder": "z. B. Hauptlager",
-      "code": "Code (eindeutig)",
+      "code": "Kürzel",
+      "codeShort": "Kürzel",
+      "codeInvalidReason": "Kürzel: nur A–Z, 0–9 und „-“",
       "codePlaceholder": "z. B. WH-001",
       "type": "Typ",
       "parent": "Übergeordneter Lagerort",
@@ -384,7 +408,8 @@
       "save": "Speichern",
       "active": "Aktiv",
       "activeHint": "Inaktive Orte erscheinen nicht in Auswahlen. Unterorte werden mit deaktiviert.",
-      "activeHintAria": "Hinweis zu Aktiv"
+      "activeHintAria": "Hinweis zu Aktiv",
+      "stockRemains": "Im Fach liegt noch Bestand ({{count}} Positionen)."
     },
     "editAria": "Lagerort {{name}} ({{code}}) bearbeiten",
     "inactive": "Inaktiv",
@@ -423,7 +448,7 @@
       "actions": "Aktionen"
     },
     "loading": "Lade Margenregeln…",
-    "empty": "Keine Margenregeln definiert. Erstellen Sie eine neue Regel mit \"Margenregel\".",
+    "empty": "Noch keine Margenregeln.",
     "costRange": {
       "all": "Alle",
       "from": "ab {{amount}}",
@@ -535,7 +560,6 @@
     "revoke": "Schlüssel widerrufen…",
     "createDialog": {
       "title": "Neuer API-Schlüssel",
-      "description": "Wählen Sie einen Namen und die Lesebereiche, die dieser Schlüssel nutzen darf.",
       "name": "Name",
       "namePlaceholder": "Lager-Dashboard",
       "scopeLocked": "Nicht freigeschaltet. Support kontaktieren.",
@@ -552,33 +576,27 @@
     },
     "revokeDialog": {
       "title": "API-Schlüssel widerrufen?",
-      "description": "„{{name}}“ funktioniert sofort nicht mehr. Integrationen, die ihn verwenden, erhalten bei der nächsten Anfrage den Fehler 401. Das kann nicht rückgängig gemacht werden.",
+      "description": "„{{name}}“ funktioniert sofort nicht mehr. Integrationen, die ihn verwenden, werden abgewiesen. Das kann nicht rückgängig gemacht werden.",
       "confirm": "Schlüssel widerrufen"
     },
     "scopes": {
       "customers_read": {
-        "label": "Kunden",
-        "description": "Namen, Kontaktdaten und Adressen."
+        "label": "Kunden"
       },
       "vehicles_read": {
-        "label": "Fahrzeuge",
-        "description": "Fahrzeugidentität: Marke, Modell, FIN und Kennzeichen."
+        "label": "Fahrzeuge"
       },
       "invoices_read": {
-        "label": "Rechnungen",
-        "description": "Rechnungsköpfe und Summen."
+        "label": "Rechnungen"
       },
       "workshop_orders_read": {
-        "label": "Werkstattaufträge",
-        "description": "Status und Terminierung von Werkstattaufträgen."
+        "label": "Werkstattaufträge"
       },
       "stock_read": {
-        "label": "Teilebestand",
-        "description": "Teilemengen je Lagerort."
+        "label": "Teilebestand"
       },
       "appointments_write": {
-        "label": "Termine (schreiben)",
-        "description": "Termine anfragen."
+        "label": "Termine (schreiben)"
       }
     },
     "toast": {
@@ -626,12 +644,10 @@
         "3": "3 Monate",
         "6": "6 Monate",
         "12": "12 Monate",
-        "custom": "Datum",
-        "never": "Unbefristet"
+        "custom": "Datum"
       },
       "customDate": "Ablaufdatum",
-      "dateRequired": "Wählen Sie ein Ablaufdatum.",
-      "neverNote": "Bleibt gültig, bis Sie ihn widerrufen."
+      "dateRequired": "Wählen Sie ein Ablaufdatum."
     },
     "renewDialog": {
       "title": "API-Schlüssel erneuern",
@@ -788,6 +804,288 @@
       }
     }
   },
+  "autosign": {
+    "heading": "autosign – digitale Unterschrift",
+    "infoLabel": "Hinweise zu autosign",
+    "infoAvv": "Vor der Aktivierung ist ein AVV mit der AUTOSCAN GmbH nötig, wenn deren Public Endpoint oder Cloud Kundendaten verarbeitet. Bestätigen Sie ihn je Verbindung.",
+    "infoApiUser": "Legen Sie in autosign einen eigenen API-Benutzer für ACP an. Teilen Sie ihn nicht mit anderen Systemen, sonst verschwinden deren Unterschriftsmappen.",
+    "infoRecommended": "Empfohlen in autosign: ClientRegistrationExpiryInHours größer 0, sonst verschwinden Tablets offline. Die Ablaufzeiten der Mappen sind ein Hinweis, kein Zwang.",
+    "loadFailed": "autosign-Verbindungen konnten nicht geladen werden",
+    "retry": "Erneut versuchen",
+    "emptyState": "Noch keine Verbindung. Legen Sie eine an.",
+    "keyStored": "Schlüssel gespeichert",
+    "keyStoredAt": "Schlüssel gespeichert, zuletzt geändert am {{date}}",
+    "avvConfirmed": "AVV bestätigt am {{date}} von {{user}}",
+    "avvMissing": "AVV noch nicht bestätigt",
+    "retiredAt": "Ausgemustert am {{date}}",
+    "status": {
+      "enabled": "Aktiv",
+      "disabled": "Inaktiv",
+      "retired": "Ausgemustert"
+    },
+    "fields": {
+      "legalEntity": "Firma",
+      "baseUrl": "Base-URL",
+      "apiUser": "API-Benutzer",
+      "apiKey": "API-Key",
+      "flows": "Aktivierte Abläufe",
+      "sites": "Standorte",
+      "defaultTablet": "Standard-Tablet je Standort",
+      "initiatorName": "Absender-Name",
+      "initiatorAddress": "Absender-Adresse"
+    },
+    "kinds": {
+      "WORKSHOP_ESTIMATE": "Kostenvoranschlag",
+      "CUSTOMER_PRIVACY_DECLARATION": "Datenschutzerklärung"
+    },
+    "actions": {
+      "create": "+ Verbindung",
+      "createPalette": "autosign-Verbindung anlegen",
+      "test": "Verbindung testen",
+      "confirmAvv": "AVV liegt vor",
+      "enable": "Aktivieren",
+      "disable": "Deaktivieren",
+      "replaceKey": "Schlüssel ersetzen",
+      "retire": "Ausmustern",
+      "setup": "Einstellungen"
+    },
+    "disabled": {
+      "avv": "AVV mit AUTOSCAN bestätigen",
+      "create": {
+        "entity": "Firma wählen",
+        "baseUrl": "Base-URL eingeben",
+        "apiUser": "API-Benutzer eingeben",
+        "apiKey": "API-Key eingeben"
+      }
+    },
+    "test": {
+      "connected": "Verbunden",
+      "credentialsInvalid": "Zugangsdaten falsch",
+      "unreachable": "Nicht erreichbar",
+      "tablets": "Tablets",
+      "noTablets": "Keine Tablets gefunden.",
+      "active": "Aktiv",
+      "inactive": "Inaktiv",
+      "group": "Gruppe"
+    },
+    "createDialog": {
+      "title": "autosign-Verbindung anlegen",
+      "entityPlaceholder": "Firma wählen",
+      "baseUrlRejected": "Nur öffentliche HTTPS-Adresse auf Port 443.",
+      "replaces": "Die vorhandene Verbindung dieser Firma wird ausgemustert.",
+      "submit": "Anlegen",
+      "creating": "Legt an …"
+    },
+    "keyDialog": {
+      "title": "Schlüssel ersetzen",
+      "submit": "Ersetzen"
+    },
+    "setupDialog": {
+      "title": "autosign-Einstellungen",
+      "sitesHint": "Ohne Auswahl gilt die Verbindung für alle Standorte der Firma.",
+      "noTablet": "Kein Standard",
+      "tabletsUnavailable": "Tablets nicht abrufbar. Verbindung testen.",
+      "submit": "Speichern"
+    },
+    "avvDialog": {
+      "title": "AVV bestätigen",
+      "description": "Bestätigen Sie, dass ein AVV mit der AUTOSCAN GmbH vorliegt. Ihr Name und die Zeit werden gespeichert.",
+      "confirm": "AVV liegt vor"
+    },
+    "retireDialog": {
+      "title": "Verbindung ausmustern?",
+      "description": "Es werden keine neuen Unterschriften mehr über diese Verbindung gesendet. Das ist nicht umkehrbar.",
+      "confirm": "Ausmustern"
+    },
+    "toast": {
+      "created": "Verbindung angelegt",
+      "saved": "Einstellungen gespeichert",
+      "keyReplaced": "Schlüssel ersetzt",
+      "avvConfirmed": "AVV bestätigt",
+      "enabled": "Verbindung aktiviert",
+      "disabled": "Verbindung deaktiviert",
+      "retired": "Verbindung ausgemustert",
+      "actionFailed": "Aktion fehlgeschlagen",
+      "retried": "Neue Anfrage erstellt"
+    },
+    "paused": {
+      "title": "autosign-Verbindung unterbrochen",
+      "since": "Seit {{date}}.",
+      "auto": "Läuft von selbst weiter, sobald autosign antwortet.",
+      "reason": {
+        "UNAUTHORIZED": "Zugangsdaten abgelehnt.",
+        "SYNC_FAILURES": "Mehrere Abrufe fehlgeschlagen.",
+        "OTHER": "Verbindung gestört."
+      }
+    },
+    "failed": {
+      "heading": "Fehlgeschlagene Anfragen",
+      "infoLabel": "Hinweis zu fehlgeschlagenen Anfragen",
+      "info": "„Erneut versuchen“ erzeugt eine neue Anfrage. Die alte bleibt als fehlgeschlagen gespeichert.",
+      "empty": "Keine fehlgeschlagenen Anfragen.",
+      "loadFailed": "Liste konnte nicht geladen werden",
+      "retry": "Erneut versuchen",
+      "failedAt": "Fehlgeschlagen am {{date}}",
+      "kind": {
+        "WORKSHOP_ESTIMATE": "Kostenvoranschlag",
+        "CUSTOMER_PRIVACY_DECLARATION": "Datenschutzerklärung"
+      },
+      "channel": {
+        "TABLET": "Tablet",
+        "LINK_EMAIL": "Link per E-Mail",
+        "LINK_HANDOUT": "Link zum Weitergeben"
+      },
+      "reason": {
+        "PROVIDER_REJECTED": "autosign hat abgelehnt.",
+        "CLIENT_UNKNOWN": "Tablet nicht mehr registriert.",
+        "DOCUMENT_TOO_LARGE": "Dokument zu groß.",
+        "EXTERNAL_LINKS_DISABLED": "Links in autosign ausgeschaltet.",
+        "PROVIDER_EMAIL_FAILED": "E-Mail über autosign fehlgeschlagen.",
+        "PROVIDER_UNAVAILABLE": "autosign nicht erreichbar.",
+        "CONNECTION_UNAVAILABLE": "Verbindung nicht verfügbar.",
+        "OTHER": "Senden fehlgeschlagen."
+      }
+    },
+    "privacy": {
+      "heading": "Datenschutzerklärung",
+      "infoLabel": "Hinweise zur Datenschutzerklärung",
+      "infoImmutable": "Eine veröffentlichte Version ist unveränderlich. Änderungen brauchen eine neue Version; die bisherige wird ausgemustert.",
+      "infoConsent": "Einwilligungen dürfen im PDF nicht vorab angekreuzt sein. Der Text neben jedem Feld wird als Nachweis gespeichert.",
+      "infoControl": "Das PDF braucht die versteckten Felder ACP~RequestId, ACP~TemplateVersionId und ACP~ControllerLegalEntityId.",
+      "loadFailed": "Datenschutzerklärungen konnten nicht geladen werden.",
+      "emptyState": "Legen Sie zuerst eine autosign-Verbindung an.",
+      "emptyType": "Noch keine Version.",
+      "version": "Version {{number}}",
+      "yes": "Ja",
+      "no": "Nein",
+      "consentCount": "Einwilligungsfelder: {{count}}",
+      "publishedAt": "Veröffentlicht: {{date}}",
+      "retiredAt": "Ausgemustert: {{date}}",
+      "status": {
+        "DRAFT": "Entwurf",
+        "PUBLISHED": "Veröffentlicht",
+        "RETIRED": "Ausgemustert"
+      },
+      "customerTypes": {
+        "PRIVATE": "Privatkunden",
+        "COMPANY": "Firmenkunden"
+      },
+      "kinds": {
+        "NONE": "Nicht verwendet",
+        "NOTICE": "Hinweis",
+        "CONSENT": "Einwilligung",
+        "CONTROL": "Steuerfeld",
+        "PREFILL": "Vorbefüllt"
+      },
+      "pdfTypes": {
+        "CHECKBOX": "Checkbox",
+        "RADIO": "Auswahl",
+        "BUTTON": "Schaltfläche",
+        "TEXT": "Text",
+        "CHOICE": "Liste",
+        "SIGNATURE": "Signatur",
+        "OTHER": "Sonstiges",
+        "MISSING": "Fehlt im PDF"
+      },
+      "purposes": {
+        "ORDER_COMMUNICATION": "Auftragskommunikation",
+        "INVOICE_DELIVERY": "Rechnungsversand",
+        "PICKERL_REMINDER": "Pickerl-Erinnerung",
+        "SERVICE_REMINDER": "Service-Erinnerung",
+        "REVIEW_REQUEST": "Bewertungsanfrage",
+        "SEASONAL_OFFERS": "Saisonangebote",
+        "NEWSLETTER": "Newsletter"
+      },
+      "channels": {
+        "EMAIL": "E-Mail",
+        "SMS": "SMS",
+        "PHONE": "Telefon",
+        "POST": "Post"
+      },
+      "fields": {
+        "customerType": "Kundenart",
+        "file": "PDF-Datei",
+        "noticeVersion": "Version Hinweistext",
+        "consentVersion": "Version Einwilligungstext",
+        "requiresResign": "Neu unterschreiben erforderlich",
+        "sha": "SHA-256",
+        "kind": "Verwendung",
+        "purpose": "Zweck",
+        "channel": "Kanal",
+        "textSnapshot": "Text im PDF",
+        "required": "Pflichtfeld",
+        "choose": "Wählen"
+      },
+      "check": {
+        "none": "Noch nicht geprüft.",
+        "ok": "Prüfung bestanden.",
+        "failed_one": "Prüfung fehlgeschlagen: {{count}} Fehler",
+        "failed_other": "Prüfung fehlgeschlagen: {{count}} Fehler"
+      },
+      "rules": {
+        "PDF_FIELD_MISSING": "Feld fehlt im PDF.",
+        "PDF_FIELD_WRONG_TYPE": "Falscher Feldtyp im PDF.",
+        "CHECKBOX_PRESELECTED": "Checkbox ist vorab angekreuzt.",
+        "CONTROL_FIELD_MISSING": "Steuerfeld fehlt im PDF.",
+        "CONTROL_FIELD_NOT_HIDDEN": "Steuerfeld muss versteckt sein.",
+        "CONSENT_TEXT_EMPTY": "Text der Einwilligung fehlt."
+      },
+      "actions": {
+        "upload": "+ Datenschutzerklärung",
+        "uploadPalette": "Datenschutzerklärung hochladen",
+        "validate": "Prüfen",
+        "editManifest": "Manifest bearbeiten",
+        "publish": "Veröffentlichen",
+        "retire": "Ausmustern"
+      },
+      "disabled": {
+        "notChecked": "Zuerst prüfen",
+        "checkFailed": "Prüfung zuerst bestehen",
+        "upload": {
+          "entity": "Firma wählen",
+          "file": "PDF-Datei wählen",
+          "noticeVersion": "Version Hinweistext eingeben",
+          "consentVersion": "Version Einwilligungstext eingeben",
+          "tooLarge": "PDF ist größer als 2 MB"
+        },
+        "manifest": {
+          "purpose": "Zweck der Einwilligung wählen",
+          "channel": "Kanal der Einwilligung wählen",
+          "pair": "Zweck und Kanal nur einmal verwenden",
+          "version": "Beide Textversionen eingeben"
+        }
+      },
+      "uploadDialog": {
+        "title": "Datenschutzerklärung hochladen",
+        "submit": "Hochladen",
+        "uploading": "Wird hochgeladen …"
+      },
+      "manifestDialog": {
+        "title": "Feld-Manifest",
+        "save": "Speichern",
+        "saving": "Wird gespeichert …",
+        "noFields": "Das PDF hat keine Formularfelder."
+      },
+      "publishDialog": {
+        "title": "Version veröffentlichen?",
+        "description": "Die Version ist danach unveränderlich. Eine bisher veröffentlichte Version wird ausgemustert.",
+        "confirm": "Veröffentlichen"
+      },
+      "retireDialog": {
+        "title": "Version ausmustern?",
+        "description": "Die Version kann danach nicht mehr verwendet werden.",
+        "confirm": "Ausmustern"
+      },
+      "toast": {
+        "uploaded": "Entwurf angelegt",
+        "saved": "Manifest gespeichert",
+        "checked": "Prüfung abgeschlossen",
+        "published": "Version veröffentlicht",
+        "retired": "Version ausgemustert",
+        "failed": "Aktion fehlgeschlagen"
+      }
+    }
+  },
   "auditLogs": {
     "filters": {
       "action": "Aktion",
@@ -813,6 +1111,8 @@
     },
     "searchPlaceholder": "Name, Nr., Akteur, Request-ID",
     "entityDeleted": "gelöscht",
+    "changedFieldsMore": "+{{count}} weitere",
+    "entityUnknown": "unbekannt",
     "columns": {
       "timestamp": "Zeitstempel",
       "action": "Aktion",
@@ -875,10 +1175,14 @@
       "FollowUpEntry": "Wiedervorlage",
       "INVENTORY_COUNT": "Inventur",
       "ImportJob": "Datenimport",
+      "InventoryCount": "Inventur",
       "Invoice": "Rechnung",
       "InvoiceItem": "Rechnungsposition",
       "LaborCategory": "Arbeitskategorie",
       "LaborEntry": "Arbeitszeit",
+      "LaborOperation": "Arbeitsposition",
+      "LaborPackageItem": "Arbeitspaketposition",
+      "LaborPackageVersion": "Arbeitspaket",
       "LaborPriceGroup": "Arbeitspreisgruppe",
       "LaborRate": "Stundensatz",
       "LeaveRequest": "Urlaubsantrag",
@@ -911,6 +1215,7 @@
       "Tenant": "Mandant",
       "TenantApiKey": "API-Schlüssel",
       "TenantMember": "Benutzer",
+      "TyreSet": "Reifensatz",
       "VEHICLE": "Fahrzeug",
       "Vehicle": "Fahrzeug",
       "VehicleInspectionRecord": "Fahrzeugprüfung",
@@ -918,6 +1223,7 @@
       "VehicleMakeAlias": "Marken-Alias",
       "VehicleMedia": "Fahrzeugmedien",
       "VehicleNotice": "Fahrzeughinweis",
+      "VehicleParty": "Fahrzeugbeteiligter",
       "VehiclePurchase": "Fahrzeugeinkauf",
       "VehicleReservation": "Fahrzeugreservierung",
       "VehicleSale": "Fahrzeugverkauf",
@@ -938,11 +1244,9 @@
     },
     "integrity": {
       "title": "Integrität des Protokolls",
-      "checking": "Integrität wird geprüft …",
       "unavailable": "Integritätsprüfung nicht verfügbar",
-      "ok": "Integrität geprüft: OK, {{count}} Einträge",
       "broken": "Integrität verletzt ab Eintrag {{index}}",
-      "checkedAt": "Geprüft: {{time}}",
+      "anchorMismatch": "Abweichung vom externen Anker",
       "retention": "Aufbewahrung: mind. {{years}} Jahre",
       "hintLabel": "Hinweis zu Aufbewahrung und Integrität",
       "info": "Jeder Eintrag ist per Prüfsumme mit dem vorherigen verkettet. Nachträgliche Änderungen oder Löschungen werden bei der Prüfung erkannt. Einträge werden nicht automatisch gelöscht."
@@ -974,7 +1278,6 @@
         "sandbox-aftermarket-parts": "Demo-Teilekatalog (Testdaten)",
         "sandbox-aftermarket-labor": "Demo-Arbeitskatalog (Testdaten)"
       },
-      "purpose": "Gilt für Katalog-Positionen im Auftrag: Adapter, Kategorie und Arbeitswert-Minuten.",
       "defaultLaborCategoryHint": "Kategorie und Stundensatz für Arbeitspositionen aus dem Katalog. Ohne Auswahl kann keine Katalog-Arbeitsposition hinzugefügt werden.",
       "defaultLaborCategoryInfoAria": "Info zur Standard-Arbeitskategorie",
       "identityAdapterHint": "Dienst, der Fahrzeuge anhand von Kennzeichen oder FIN erkennt. Ohne ihn ist im Auftrag keine Katalogsuche möglich.",
@@ -989,7 +1292,6 @@
       "memberMakesAria": "Zugehörige Marken von {{concern}}",
       "awMinutes": "AW-Minuten",
       "awMinutesPlaceholder": "Standard ({{minutes}})",
-      "purpose": "Marken eines Konzerns teilen sich eigene AW-Minuten. Leer lassen übernimmt den Standardwert.",
       "hintText": "Marken eines Konzerns erhalten eigene AW-Minuten. Die Zugangsdaten für OEM-Teile und -Arbeitswerte hinterlegt der Support.",
       "infoAria": "Info zu OEM-Konzernen"
     },
@@ -1006,6 +1308,14 @@
     "loadFailed": "Werkstattzeiten konnten nicht geladen werden.",
     "title": "Werkstattzeiten",
     "timezone": "Zeitzone",
+    "timezoneOptions": {
+      "vienna": "Wien (MEZ/MESZ)",
+      "berlin": "Berlin (MEZ/MESZ)",
+      "zurich": "Zürich (MEZ/MESZ)",
+      "other": "Andere…"
+    },
+    "timezoneOtherLabel": "Andere Zeitzone",
+    "timezoneOtherPlaceholder": "z. B. Europe/London",
     "slotMinutes": "Slot-Größe (Minuten)",
     "slotMinutesOption": "{{minutes}} Minuten",
     "holidayCountry": "Feiertagsland",
@@ -1023,12 +1333,14 @@
       "7": "Sonntag"
     },
     "closed": "Geschlossen",
+    "closedAria": "{{day}} geschlossen",
     "saveHours": "Zeiten speichern",
     "holidays": {
       "title": "Feiertage",
       "import": "Gesetzliche Feiertage importieren",
       "importing": "Import läuft…",
       "createButton": "+ Feiertag",
+      "edit": "Bearbeiten",
       "noUpcoming": "Keine kommenden Feiertage.",
       "showPast": "Vergangene anzeigen",
       "searchPlaceholder": "Feiertage suchen…",
@@ -1065,7 +1377,6 @@
     "holidayDialog": {
       "editTitle": "Feiertag bearbeiten",
       "createTitle": "Feiertag anlegen",
-      "description": "Überschreiben Sie die Wochentagszeiten für ein bestimmtes Datum. Geschlossene Tage sperren das Raster, verkürzte Tage verwenden eigene Zeiten.",
       "name": "Name",
       "namePlaceholder": "Nationalfeiertag",
       "date": "Datum",
@@ -1429,7 +1740,6 @@
       "saveFailed": "Einstellungen zur Sprachübersetzung konnten nicht gespeichert werden"
     },
     "dependentFeatures": "Ohne Google-Zugang sind keine Sprachnotizen der Mechaniker möglich.",
-    "purpose": "Sprachnotizen der Mechaniker werden in die Zielsprache übersetzt.",
     "targetLanguageHint": "Sprache, in die Sprachnotizen übersetzt werden, z. B. für das Büro.",
     "targetLanguageInfoAria": "Info zur Zielsprache",
     "projectIdHint": "Kennung Ihres Google-Cloud-Projekts, über das die Übersetzung läuft und abgerechnet wird.",
@@ -1458,7 +1768,8 @@
         "tenantRole": "Mandantenrolle",
         "actions": "Aktionen"
       },
-      "remove": "Entfernen"
+      "remove": "Entfernen",
+      "removeAria": "Entfernen: {{name}}"
     },
     "toast": {
       "added": "Standortzuordnung hinzugefügt",
@@ -1497,8 +1808,7 @@
       "countryDe": "Deutschland",
       "cancel": "Abbrechen",
       "create": "Anlegen",
-      "save": "Speichern",
-      "srSummary": "Danach Mitglieder zuordnen."
+      "save": "Speichern"
     },
     "deactivateDialog": {
       "title": "{{name}} deaktivieren?",
@@ -1508,6 +1818,7 @@
     "removeDialog": {
       "title": "{{name}} entfernen?",
       "body": "Verliert den Zugriff auf {{site}}.",
+      "role": "Rolle: {{role}}",
       "confirm": "Entfernen"
     }
   },
@@ -1525,7 +1836,6 @@
     "delete": "Löschen",
     "dialog": {
       "title": "Arbeitsplatz anlegen",
-      "description": "Einen physischen Werkstatt-Arbeitsplatz hinzufügen.",
       "name": "Name",
       "namePlaceholder": "Name des Arbeitsplatzes",
       "saving": "Wird gespeichert…",
@@ -1588,6 +1898,7 @@
       "inactive": "inaktiv"
     },
     "inviteDialog": {
+      "resend": "Erneut senden",
       "title": "Mitglied einladen",
       "description": "Die Person erhält eine E-Mail, um ihr Passwort festzulegen.",
       "email": "E-Mail",
@@ -1638,7 +1949,17 @@
       "sitesFailed": "Standorte konnten nicht aktualisiert werden"
     },
     "status": {
+      "active": "Aktiv",
       "invited": "Eingeladen"
+    },
+    "roleHints": {
+      "title": "Was darf die Rolle?",
+      "OWNER": "Voller Zugriff inkl. Abrechnung und Inhaberrechte.",
+      "ADMIN": "Verwaltet Team, Einstellungen und alle Werkstattdaten.",
+      "TECH": "Arbeitet Aufträge ab und bucht Zeiten.",
+      "SALES": "Betreut Kunden, Fahrzeuge und Angebote.",
+      "ACCOUNTING": "Bearbeitet Rechnungen, Zahlungen und Buchhaltung.",
+      "DEMO": "Sieht Beispieldaten ohne Änderungsrechte."
     },
     "inviteSuccess": {
       "sent": "Einladung an {{email}} gesendet.",
@@ -1692,7 +2013,6 @@
       "countryInfo": "Das Land kann nach dem Anlegen nicht mehr geändert werden.",
       "countryInfoAria": "Hinweis zum Land anzeigen",
       "ready": "Bereit für die Rechnungsausstellung",
-      "incomplete": "Verkäuferidentität unvollständig",
       "missing": {
         "taxNumberOrVatId": "Steuernummer oder UID",
         "vatIdAt": "UID",
@@ -1713,9 +2033,9 @@
         "taxNumberDe": "Steuernummer",
         "vatIdAt": "UID",
         "vatIdDe": "USt-IdNr.",
-        "iban": "IBAN (optional)",
-        "bic": "BIC (optional)",
-        "bankName": "Bankname (optional)",
+        "iban": "IBAN",
+        "bic": "BIC",
+        "bankName": "Bankname",
         "email": "E-Mail",
         "phone": "Telefon",
         "registrationNumber": "Firmenbuchnummer",
@@ -1740,7 +2060,6 @@
     "profile": {
       "title": "Buchhaltungsprofil",
       "ready": "Zuordnungskonfiguration vollständig",
-      "incomplete": "Buchhaltungszuordnungen unvollständig",
       "missing": {
         "advisorNumber": "Beraternummer",
         "clientNumber": "Mandantennummer",
@@ -1766,9 +2085,14 @@
         "defaultDebtorAccount": "Standard-Debitorenkonto",
         "fiscalYearStartMonth": "Beginn des Geschäftsjahres (Monat)",
         "chart": "Kontenplan",
-        "profileCode": "Profilcode",
-        "formatVersion": "Formatversion",
         "system": "Buchhaltungssystem"
+      },
+      "stockAccounts": {
+        "title": "Konten Bestandsbuchungen",
+        "infoAria": "Hinweis zu den Konten für Bestandsbuchungen",
+        "info": "Nur Ziffern (1–9). Beide Konten werden gebraucht: Bestandsbuchungen im Zeitraum sind sonst im Export blockiert.",
+        "stockLabel": "Bestandskonto",
+        "counterLabel": "Gegenkonto Bestandsveränderung"
       },
       "purchaseExpenseAccount": {
         "infoAria": "Hinweis zum Aufwandskonto",
@@ -1776,20 +2100,37 @@
         "info": "Nur Ziffern (1–9). Ohne dieses Konto werden Eingangsrechnungen im Export als blockiert angezeigt."
       },
       "datev": {
-        "title": "DATEV-Export aktiviert",
-        "description": "Steuert nur den CSV-Export. Blockiert die Rechnungsausstellung nicht."
+        "title": "DATEV-Export aktiviert"
       },
       "rzl": {
         "title": "RZL-Exportkonfiguration",
-        "description": "Wird nur vom RZL-CSV-Export verwendet. Erlöskonten stammen aus den Zuordnungsregeln unten; Buchungen verwenden das Standard-Debitorenkonto.",
         "useSuggested": "Vorgeschlagene Codes 20 / 13 / 10 verwenden",
         "firmNumber": "Firmennummer",
         "steuercode20": "Steuercode 20 %",
         "steuercode13": "Steuercode 13 %",
         "steuercode10": "Steuercode 10 %",
         "enabledTitle": "RZL-Export aktiviert",
-        "released": "In dieser Umgebung freigegeben. Steuert nur den CSV-Export; blockiert die Rechnungsausstellung nicht.",
-        "notReleased": "In dieser Umgebung nicht freigegeben. Der CSV-Export bleibt deaktiviert, bis der RZL-Import geprüft ist."
+        "notReleased": "In dieser Umgebung nicht freigegeben.",
+        "draft": {
+          "text": "Vorläufiges Format. Bitte vor dem ersten Import mit dem Steuerberater abstimmen.",
+          "columnsAria": "Spalten der Datei",
+          "columnsTitle": "Spalten der Datei (ACP-Entwurf, kein offizielles RZL-Format)",
+          "columns": {
+            "recordType": "SATZART: immer „B“ (Buchung)",
+            "bookingType": "BUCHUNGSART: AR Rechnung, AG Gutschrift",
+            "documentDate": "BELEGDATUM: TT.MM.JJJJ",
+            "documentNumber": "BELEGNUMMER: Nummer des Belegs",
+            "debitCredit": "SOLL_HABEN: S Rechnung, H Gutschrift",
+            "amount": "BETRAG: Brutto, Dezimalkomma, ohne Vorzeichen",
+            "account": "KONTO: Sammel-Debitorenkonto",
+            "counterAccount": "GEGENKONTO: Erlöskonto der Zeile",
+            "taxCode": "STEUERCODE: aus dem Profil (20 / 13 / 10 %)",
+            "bookingText": "BUCHUNGSTEXT: höchstens 60 Zeichen",
+            "openItemNumber": "OP_BELEGNUMMER: Rechnung, bei Gutschrift das Original",
+            "openItemMode": "OP_MODUS: E offen, M vermindert",
+            "costCenter": "KOSTENSTELLE: immer leer"
+          }
+        }
       },
       "mappings": {
         "title": "Zuordnungen der Quellkategorien",
@@ -1806,12 +2147,14 @@
         "applySuggested": "Vorgeschlagene Konten übernehmen",
         "suggestion": "Vorschlag: {{account}}",
         "rowMissing": "Fehlt",
-        "missingNamed": "Ohne Erlöskonto ({{count}}): {{names}}",
         "fixedCategories": {
           "labor": "Arbeitswerte / Werkstattleistungen",
           "manual_line": "Freie Rechnungspositionen",
           "vehicle_margin": "Differenzbesteuerung Fahrzeuge"
-        }
+        },
+        "missingNamed_one": "Erlöskonto bei {{count}} Gruppe",
+        "missingNamed_other": "Erlöskonten bei {{count}} Gruppen",
+        "open": "Zuordnung öffnen"
       },
       "version": "Profilversion: {{version}}",
       "system": {
@@ -1822,9 +2165,6 @@
           "bmd": "BMD (Österreich)"
         },
         "other": "Anderes Profil (nicht unterstützt)"
-      },
-      "technical": {
-        "title": "Technische Details"
       },
       "unsupported": {
         "lead": "Dieses Profil kann noch nicht exportieren, weil {{reason}}.",
@@ -1888,6 +2228,23 @@
       "confirmText": "Der Rechtsträger wird inaktiv. Reaktivieren ist jederzeit möglich.",
       "openSites": "Zu den Standorten",
       "close": "Schließen"
+    },
+    "bankAccounts": {
+      "title": "Weitere Empfangskonten",
+      "hintLabel": "Hinweis zu weiteren Konten anzeigen",
+      "empty": "Keine weiteren Konten.",
+      "label": "Bezeichnung",
+      "add": "Konto hinzufügen",
+      "reasonIban": "Bitte eine IBAN eingeben.",
+      "added": "Konto hinzugefügt.",
+      "addFailed": "Konto konnte nicht hinzugefügt werden.",
+      "removed": "Konto entfernt.",
+      "removeFailed": "Konto konnte nicht entfernt werden.",
+      "loadFailed": "Konten konnten nicht geladen werden.",
+      "removeAria": "Konto {{iban}} entfernen",
+      "accountsInfo": "Auszüge dieser Konten lassen sich im Bankabgleich importieren. Auf Rechnungen steht weiterhin die IBAN oben. Eine IBAN gehört zu genau einem Rechtsträger.",
+      "ibanLabel": "Neues Konto",
+      "ibanPlaceholder": "AT00 0000 0000 0000 0000"
     }
   },
   "accountingExport": {
@@ -1917,8 +2274,8 @@
     "filters": {
       "legalEntity": "Rechtsträger",
       "selectEntity": "Rechtsträger auswählen",
-      "dateFrom": "Datum von",
-      "dateTo": "Datum bis"
+      "dateFrom": "Von",
+      "dateTo": "Bis"
     },
     "settingsLinks": {
       "finance": "Finanzeinstellungen öffnen",
@@ -1931,7 +2288,7 @@
       "title": "Vorschauergebnisse",
       "summary": "Profil v{{version}} · {{documents}} Belege · {{rows}} Buchungszeilen",
       "blockers": "Blockierende Probleme",
-      "blockersNote": "Exporte lassen blockierte Belege nie aus.",
+      "blockersNote": "Behebbare Probleme sperren den Export. Belege, die das Profil nicht buchen kann, fehlen in der Datei und stehen im Block „Belege fehlen in der Datei“.",
       "blockersInfoAria": "Hinweis zu blockierenden Belegen anzeigen",
       "emptyPeriod": "Keine exportierbaren Belege im Zeitraum.",
       "columns": {
@@ -1952,9 +2309,10 @@
         "bmd": "BMD",
         "unknown": "RZL, DATEV oder BMD"
       },
-      "acknowledge": "Ich verstehe das Risiko doppelter Importe und möchte trotzdem einen neuen Lauf erstellen.",
+      "acknowledge": "Neuen Lauf trotz Überlappung erstellen",
       "dialogTitle": "Überlappenden Export bestätigen",
-      "dialogDescription": "Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in {{system}} doppelt anlegen. Importstatus unbekannt."
+      "dialogDescription": "Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in {{system}} doppelt anlegen. Importstatus unbekannt.",
+      "infoAria": "Hinweis zu überlappenden Exporten anzeigen"
     },
     "history": {
       "title": "Exportlauf-Verlauf",
@@ -1968,7 +2326,8 @@
         "documents": "Belege",
         "created": "Erstellt",
         "generatedBy": "Erstellt von",
-        "checksum": "Prüfsumme"
+        "checksum": "Prüfsumme",
+        "leftOut": "Ausgelassen"
       }
     },
     "detail": {
@@ -1979,26 +2338,57 @@
       "generatedBy": "Erstellt von:",
       "sha256": "SHA-256:",
       "created": "Erstellt:",
-      "downloadNote": "Download-Ereignisse erfassen, wer diese Bytes abgerufen hat, sowie die Prüfsumme. Sie weisen keinen erfolgreichen DATEV-Import nach.",
       "selectRun": "Wählen Sie einen Lauf in der Verlaufstabelle aus."
     },
     "toast": {
       "downloaded": "Export heruntergeladen",
-      "downloadedDescription": "Der Download wird für das Audit protokolliert. Auto Core Platform verfolgt den DATEV-Importstatus nicht.",
+      "downloadedDescription": "Der Download wird für das Audit protokolliert.",
       "checksumMismatch": "Prüfsumme des Downloads stimmt nicht überein",
       "checksumMismatchDescription": "Die Dateibytes stimmen nicht mit dem erfassten SHA-256 überein. Importieren Sie diese Datei nicht.",
       "downloadFailed": "Download fehlgeschlagen",
       "selectPeriod": "Wählen Sie zuerst einen Rechtsträger und die Datumsangaben eines abgeschlossenen Zeitraums.",
       "overlapDetected": "Überlappende Exportläufe erkannt",
-      "overlapDetectedDescription": "Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in {{system}} doppelt anlegen.",
       "previewForbidden": "Sie haben keinen Zugriff auf den Export dieses Rechtsträgers für den ausgewählten Zeitraum.",
       "previewFailed": "Vorschau fehlgeschlagen",
       "previewFirst": "Führen Sie die Vorschau aus, bevor Sie einen Export erstellen.",
       "profileSaving": "Warten Sie, bis die Änderungen am Buchhaltungsprofil gespeichert sind.",
       "blocked": "Der Export ist blockiert. Beheben Sie alle Blocker oder aktivieren Sie das DATEV-Profil, bevor Sie ihn erstellen.",
-      "generated": "DATEV-Export erstellt",
+      "generated": "Export erstellt",
       "generatedDescription": "{{documents}} Belege · SHA-256 {{hash}}",
-      "generateFailed": "Erstellung fehlgeschlagen"
+      "generateFailed": "Erstellung fehlgeschlagen",
+      "generatedLeftOutDescription": "{{documents}} Belege · {{leftOut}} nicht in der Datei · SHA-256 {{hash}}"
+    },
+    "period": {
+      "reversed": "Bis liegt vor Von.",
+      "notClosed": "Zeitraum nicht abgeschlossen."
+    },
+    "generateReason": {
+      "period": "Zeitraum korrigieren.",
+      "previewFirst": "Zuerst die Vorschau erstellen.",
+      "profileSaving": "Profil wird noch gespeichert.",
+      "blocked": "Vorschau enthält Blocker."
+    },
+    "leftOut": {
+      "summary_one": "{{count}} Beleg fehlt in der Datei ({{amount}}), bitte manuell buchen.",
+      "summary_other": "{{count}} Belege fehlen in der Datei ({{amount}}), bitte manuell buchen.",
+      "showInReadiness": "In der Bereitschaft anzeigen",
+      "download": "Liste herunterladen",
+      "noNumber": "Ohne Nummer",
+      "historySummary_one": "{{count}} Beleg nicht in der Datei ({{amount}})",
+      "historySummary_other": "{{count}} Belege nicht in der Datei ({{amount}})",
+      "csv": {
+        "number": "Belegnummer",
+        "date": "Datum",
+        "kind": "Belegart",
+        "reason": "Grund",
+        "gross": "Brutto (EUR)"
+      },
+      "kind": {
+        "INVOICE": "Rechnung",
+        "CREDIT_NOTE": "Gutschrift",
+        "STOCK_ADJUSTMENT": "Lagerkorrektur",
+        "PURCHASE_INVOICE": "Eingangsrechnung"
+      }
     }
   },
   "dataImport": {
@@ -2007,7 +2397,7 @@
       "source": "Quelle",
       "upload": "Upload",
       "mapping": "Zuordnung",
-      "dryRun": "Probelauf",
+      "dryRun": "Testlauf",
       "apply": "Import"
     },
     "consent": {
@@ -2016,9 +2406,9 @@
       "infoAria": "Hinweis zur Marketing-Einwilligung anzeigen"
     },
     "source": {
-      "title": "1. Entität & Quelle",
-      "entityLabel": "Entität",
-      "entityTypesLoadFailed": "Die Entitäten konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+      "title": "1. Datenart & Quelle",
+      "entityLabel": "Datenart",
+      "entityTypesLoadFailed": "Die Datenarten konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
       "entityCustomer": "Kunden",
       "entityVehicle": "Fahrzeuge",
       "entitySupplierPriceList": "Lieferanten-Preisliste",
@@ -2068,7 +2458,7 @@
       "title": "2. CSV hochladen",
       "fileLabel": "CSV-Datei",
       "fileSummary": "{{name}} ({{columns}} Spalten)",
-      "directUploadHint": "Dateien über 30 MiB werden beim Probelauf direkt in den Speicher übertragen; der Fortschritt wird dort angezeigt.",
+      "directUploadHint": "Dateien über 30 MiB werden beim Testlauf direkt in den Speicher übertragen; der Fortschritt wird dort angezeigt.",
       "encodingConverted": "Datei war Windows-1252, Umlaute wurden umgewandelt.",
       "tooLarge": "Die Datei ist zu groß. Maximal {{max}} MiB sind möglich.",
       "back": "Zurück",
@@ -2096,7 +2486,7 @@
       "previewTitle": "Vorschau (erste 20 Zeilen)",
       "uploadProgress": "CSV wird hochgeladen… {{percent}} %",
       "back": "Zurück",
-      "runDryRun": "Probelauf starten",
+      "runDryRun": "Testlauf starten",
       "customFields": {
         "title": "Nicht zugeordnete Spalten → Eigenes Feld",
         "columnHeader": "CSV-Spalte",
@@ -2122,10 +2512,10 @@
       "resume": "Fortsetzen"
     },
     "dryRun": {
-      "title": "4. Probelauf-Bericht",
+      "title": "4. Testlauf-Bericht",
       "stale": {
-        "title": "Veralteter Probelauf",
-        "description": "Datei, Zuordnung oder Optionen wurden nach dem letzten Probelauf geändert. Starten Sie den Probelauf erneut, bevor Sie den Import anwenden."
+        "title": "Veralteter Testlauf",
+        "description": "Datei, Zuordnung oder Optionen wurden nach dem letzten Testlauf geändert. Starten Sie den Testlauf erneut, bevor Sie den Import anwenden."
       },
       "totals": {
         "rows": "Zeilen: {{value}}",
@@ -2138,7 +2528,7 @@
         "title": "Zugeordnete eigene Felder",
         "entry": "{{field}}: {{count}}"
       },
-      "rerunRequired": "(Probelauf erneut starten erforderlich)",
+      "rerunRequired": "(Testlauf erneut starten erforderlich)",
       "priceJumps": {
         "accept": "Preissprünge akzeptieren",
         "acceptedAll": "(Alle Preissprünge akzeptiert)",
@@ -2146,6 +2536,12 @@
         "clearSelection": "Auswahl aufheben",
         "badge": "Preissprung > {{percent}} %",
         "acceptRow": "Preissprung akzeptieren"
+      },
+      "snapshotBlocked": {
+        "title_one": "{{count}} Zeile fehlerhaft",
+        "title_other": "{{count}} Zeilen fehlerhaft",
+        "nextStep": "Der neue Stand wird erst übernommen, wenn alle Zeilen stimmen. Fehlerliste laden, Datei korrigieren und ganz neu einspielen.",
+        "reason": "Fehlerzeilen: Datei korrigieren und neu einspielen"
       },
       "maxErrors": "Max. Fehler für Import",
       "rowFilter": "Zeilenfilter",
@@ -2173,8 +2569,8 @@
       "applyImport": "Import anwenden",
       "uploadAgain": "Erneut hochladen",
       "expired": {
-        "title": "Probelauf abgelaufen",
-        "description": "Probelauf abgelaufen, bitte erneut hochladen"
+        "title": "Testlauf abgelaufen",
+        "description": "Testlauf abgelaufen, bitte erneut hochladen"
       },
       "purged": {
         "title": "Importdaten bereinigt",
@@ -2195,7 +2591,7 @@
     },
     "confirm": {
       "title": "Import anwenden?",
-      "description": "Schreibt Daten in Ihren Mandanten. Zahlen aus dem letzten Probelauf:",
+      "description": "Schreibt Daten in Ihren Mandanten. Zahlen aus dem letzten Testlauf:",
       "create": "Neu: {{value}}",
       "update": "Aktualisiert: {{value}}",
       "skip": "Übersprungen: {{value}}",
@@ -2203,6 +2599,9 @@
       "priceJumps": "Preissprünge akzeptiert: {{value}}",
       "priceJumpsAll": "Alle",
       "priceJumpsRows": "{{rows}} Zeilen",
+      "olderSnapshotHint": "Die Datei ist älter als der aktuelle Stand. Das Anwenden ersetzt ihn.",
+      "olderSnapshotAccept": "Ich bestätige das Ersetzen des neueren Stands",
+      "olderSnapshotReason": "Bitte das Ersetzen bestätigen",
       "confirm": "Bestätigen"
     },
     "toast": {
@@ -2212,8 +2611,8 @@
       "profileSaved": "Zuordnung gespeichert",
       "profileSaveFailed": "Profil konnte nicht gespeichert werden",
       "selectCsv": "Zuerst eine CSV-Datei auswählen",
-      "mapRequired": "Pflichtfelder zuordnen, bevor der Probelauf startet",
-      "dryRunFailed": "Probelauf fehlgeschlagen",
+      "mapRequired": "Pflichtfelder zuordnen, bevor der Testlauf startet",
+      "dryRunFailed": "Testlauf fehlgeschlagen",
       "applied": "Import erfolgreich angewendet",
       "applyFailed": "Import fehlgeschlagen",
       "pollFailed": "Importstatus konnte nicht geladen werden",
@@ -2231,12 +2630,14 @@
       "description": "Alle Importe dieses Mandanten, neueste zuerst.",
       "empty": "Noch keine Importe vorhanden.",
       "loadFailed": "Importverlauf konnte nicht geladen werden.",
+      "notApplied": "Nicht übernommen",
+      "currentSnapshot": "Aktueller Stand",
       "anonymousUser": "Unbekannt",
       "rowAria": "Import {{file}}",
       "totals": "Neu {{create}} · Aktualisiert {{update}} · Übersprungen {{skip}} · Fehler {{error}}",
       "columns": {
         "status": "Status",
-        "entityType": "Entität",
+        "entityType": "Datenart",
         "source": "Quelle",
         "fileName": "Datei",
         "totals": "Ergebnis",
@@ -2668,7 +3069,8 @@
       "open": "Buchungsseite öffnen",
       "slug": "Kennung",
       "save": "Speichern",
-      "saved": "Link gespeichert",
+      "saved": "Link gespeichert: {{slug}}",
+      "slugTooShort": "Mindestens 3 Zeichen",
       "slugHelp": "Erlaubt: a–z, 0–9, Bindestrich (3–48 Zeichen).",
       "preview": "Neuer Link:",
       "changeTitle": "Kennung ändern?",
@@ -2713,6 +3115,11 @@
       "onlineSharePercent": "Kapazitätsanteil (%)",
       "holdTtlHours": "Reservierung (Std.)",
       "range": "{{min}}–{{max}}",
+      "windowEmpty": "Vorlauf liegt jenseits des Horizonts",
+      "window": "Buchbar ab {{from}} bis {{to}}",
+      "reasonInvalid": "Werte im roten Feld prüfen",
+      "reasonWindow": "Vorlauf größer als Horizont",
+      "reasonUnchanged": "Noch nichts geändert",
       "save": "Regeln speichern",
       "saved": "Regeln gespeichert"
     },
@@ -2848,6 +3255,10 @@
       "workshop_order_cancelled_v1": {
         "name": "Auftrag storniert",
         "description": "Ein Werkstattauftrag wurde vor Arbeitsbeginn storniert."
+      },
+      "signature_request_status_changed_v1": {
+        "name": "Signaturanfrage geändert",
+        "description": "Der Status einer Signaturanfrage hat sich geändert (nur IDs, keine Personendaten)."
       }
     },
     "deliveries": {
@@ -2987,5 +3398,12 @@
     "body": "Die Eingaben sind nicht gespeichert oder wurden abgelehnt und gehen verloren.",
     "stay": "Hier bleiben",
     "discard": "Verlassen"
+  },
+  "formErrors": {
+    "required": "Pflichtfeld: bitte ausfüllen.",
+    "nameRequired": "Name eingeben.",
+    "emailRequired": "E-Mail eingeben.",
+    "emailInvalid": "Gültige E-Mail eingeben.",
+    "missing": "Fehlt: {{fields}}"
   }
 }

@@ -1,15 +1,17 @@
 import {
+  UseGuards,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import {
@@ -55,9 +57,11 @@ import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrAttendanceShiftService } from './hr-attendance-shift.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
 import { HrWorkScheduleService } from './hr-work-schedule.service.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @ApiTags('HR')
 @Controller('hr')
+@UseGuards(PermissionGuard)
 export class HrController {
   constructor(
     private readonly attendance: HrAttendanceService,
@@ -127,7 +131,7 @@ export class HrController {
   })
   @ApiResponse({ status: 200, type: ClockResponseDto })
   async employeeClock(
-    @Param('employeeId') employeeId: string,
+    @Param('employeeId', ResourceIdPipe) employeeId: string,
   ): Promise<ClockResponseDto> {
     return this.attendance.getEmployeeClock(employeeId);
   }
@@ -164,7 +168,7 @@ export class HrController {
   })
   @ApiResponse({ status: 200, type: PunchResponseDto })
   async cancelAttendance(
-    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('eventId', ResourceIdPipe) eventId: string,
     @Body() dto: CancelHrAttendanceDto,
   ): Promise<PunchResponseDto> {
     return this.attendanceCorrection.cancel(eventId, dto);
@@ -178,7 +182,7 @@ export class HrController {
   })
   @ApiResponse({ status: 200, type: PunchResponseDto })
   async correctAttendance(
-    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('eventId', ResourceIdPipe) eventId: string,
     @Body() dto: CorrectHrAttendanceDto,
   ): Promise<PunchResponseDto> {
     return this.attendanceCorrection.correct(eventId, dto);
@@ -249,7 +253,7 @@ export class HrController {
   @ApiOperation({ summary: 'Approve an open leave request (OWNER/ADMIN only)' })
   @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
   async approveLeave(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
   ): Promise<LeaveRequestResponseDto> {
     return this.leave.approveLeave(id);
   }
@@ -261,7 +265,7 @@ export class HrController {
   })
   @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
   async rejectLeave(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: RejectLeaveDto,
   ): Promise<LeaveRequestResponseDto> {
     return this.leave.rejectLeave(id, dto);
@@ -276,7 +280,7 @@ export class HrController {
   @ApiBody({ type: CancelLeaveDto, required: false })
   @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
   async cancelLeave(
-    @Param('id') id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: CancelLeaveDto,
   ): Promise<LeaveRequestResponseDto> {
     return this.leave.cancelLeave(id, dto);
@@ -312,7 +316,7 @@ export class HrController {
   })
   @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
   async updateLeave(
-    @Param('id') id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateLeaveRequestDto,
   ): Promise<LeaveRequestResponseDto> {
     return this.leave.updateLeave(id, dto);
@@ -359,7 +363,8 @@ export class HrController {
 
   @Patch('employees/:id/work-schedule/:scheduleId')
   @ApiOperation({
-    summary: 'Correct times on an existing employee work schedule version',
+    summary:
+      'Correct times, site or (before it starts) date of a work schedule version',
   })
   @ApiResponse({
     status: 200,
@@ -371,5 +376,18 @@ export class HrController {
     @Body() dto: UpdateEmployeeWorkScheduleDto,
   ): Promise<EmployeeWorkScheduleVersionResponseDto> {
     return this.workSchedule.updateForEmployee(employeeId, scheduleId, dto);
+  }
+
+  @Delete('employees/:id/work-schedule/:scheduleId')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Delete a work schedule version that has not started yet',
+  })
+  @ApiResponse({ status: 204 })
+  async deleteWorkSchedule(
+    @Param('id') employeeId: string,
+    @Param('scheduleId') scheduleId: string,
+  ): Promise<void> {
+    await this.workSchedule.deleteForEmployee(employeeId, scheduleId);
   }
 }

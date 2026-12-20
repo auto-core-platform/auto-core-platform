@@ -1,14 +1,23 @@
 import type { Prisma } from '@prisma/client';
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import type { EstimateVersionFixture } from './workshop-estimate-version-site-list.read.fixtures.spec.support.js';
-import { unsupportedEstimateVersionWhereClause } from './workshop-estimate-version-site-list.read.matcher-errors.spec.support.js';
+import {
+  filterMatcherDateBoundary,
+  unsupportedEstimateVersionWhereClause,
+} from './workshop-estimate-version-site-list.read.matcher-errors.spec.support.js';
 import { matchEstimateVersionEstimateScope } from './workshop-estimate-version-site-list.read.matcher-estimate.spec.support.js';
 import { matchEstimateVersionIdFilter } from './workshop-estimate-version-site-list.read.matcher-id.spec.support.js';
 import { matchEstimateVersionSentAt } from './workshop-estimate-version-site-list.read.matcher-sent-at.spec.support.js';
 import { matchEstimateVersionValidUntil } from './workshop-estimate-version-site-list.read.matcher-valid-until.spec.support.js';
 
 type ClauseFieldKey =
-  'tenant_id' | 'estimate' | 'sent_at' | 'valid_until' | 'status' | 'id';
+  | 'tenant_id'
+  | 'estimate'
+  | 'createdAt'
+  | 'sent_at'
+  | 'valid_until'
+  | 'status'
+  | 'id';
 
 type ClauseFieldMatcher = (
   row: EstimateVersionFixture,
@@ -19,6 +28,19 @@ const CLAUSE_FIELD_MATCHERS: Record<ClauseFieldKey, ClauseFieldMatcher> = {
   tenant_id: () => true,
   estimate: (row, clause) =>
     matchEstimateVersionEstimateScope(row, clause.estimate!),
+  createdAt: (row, clause) => {
+    const createdAt = clause.createdAt;
+    if (createdAt instanceof Date) {
+      return row.createdAt.getTime() === createdAt.getTime();
+    }
+    if (createdAt && typeof createdAt === 'object' && 'lt' in createdAt) {
+      return (
+        row.createdAt.getTime() <
+        filterMatcherDateBoundary(createdAt.lt!).getTime()
+      );
+    }
+    return unsupportedEstimateVersionWhereClause({ createdAt });
+  },
   sent_at: (row, clause) => {
     const sentAt = clause.sent_at;
     if (
@@ -61,9 +83,7 @@ export function matchEstimateVersionWhereClause(
 
   const { OR: orBranches, ...scalarParts } = clause;
   const keys = Object.keys(scalarParts).filter(
-    (key) =>
-      scalarParts[key as keyof typeof scalarParts] !==
-      undefined,
+    (key) => scalarParts[key as keyof typeof scalarParts] !== undefined,
   );
   if (keys.length === 0 && !orBranches) {
     unsupportedEstimateVersionWhereClause(clause);

@@ -1,3 +1,5 @@
+import { CircleCheck } from 'lucide-react'
+
 import { StatusBadge } from '@/components/status/StatusBadge'
 
 interface ReadinessBadgeProps {
@@ -20,4 +22,9 @@ export function ReadinessBadge({
       <StatusBadge status="READINESS_INCOMPLETE" label={incompleteLabel} />
     </span>
   )
+}
+
+/** OK state of a readiness check: a check mark only, the text is for assistive technology (AUT-2617). */
+export function ReadyMark({ label }: { label: string }) {
+  return <CircleCheck role="img" aria-label={label} className="h-5 w-5 shrink-0 text-success" />
 }

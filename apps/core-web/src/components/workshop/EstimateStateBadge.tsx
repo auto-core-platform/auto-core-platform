@@ -37,7 +37,7 @@ export function useEstimateStateText() {
   }, [t])
 }
 
-/** KVA-Stand of the newest estimate version (AUT-1927); nothing for an order without an estimate. */
+/** Estimate status of the newest estimate version (AUT-1927); nothing for an order without an estimate. */
 /** `short` drops the "KVA" prefix where the column header already says it. */
 export function EstimateStateBadge({ state, orderId, short = false }: { state?: EstimateState | null; orderId: string; short?: boolean }) {
   const { labels, shortLabels } = useEstimateStateText()

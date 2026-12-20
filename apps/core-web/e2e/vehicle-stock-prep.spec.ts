@@ -121,8 +121,10 @@ for (const width of [1280, 375]) {
 
       await dialog.getByRole('button', { name: PREP.submit }).click();
       await expect(page).toHaveURL(/\/workshop\/orders\/wo-1$/);
-      const duePattern = new RegExp(`Zugesagter Termin: .*${due.getDate()}`);
-      await expect(page.getByText(duePattern).first()).toBeVisible();
+      // The promised end now lives in the Auftragsinfo card of the context column (no header meta line any more).
+      const aside = page.getByTestId('document-aside');
+      await expect(aside.getByText('Zugesagter Termin', { exact: true })).toBeVisible();
+      await expect(aside).toContainText(new RegExp(`\\b${due.getDate()}\\.`));
       await expect(page.getByText('Fiat').first()).toBeVisible();
       const prepTask = page.getByText(PREP.scopes.prep, { exact: true });
       const pickerlTask = page.getByText(PREP.scopes.pickerl, { exact: true });

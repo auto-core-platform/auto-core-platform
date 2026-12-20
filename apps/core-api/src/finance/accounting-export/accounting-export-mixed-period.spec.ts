@@ -185,12 +185,12 @@ function blockerCodes(candidate: AccountingExportCandidate): string[] {
 }
 
 const DATEV_MARGIN_ENABLED = allocationRulesForProfile(DATEV_CODE, {
-  marginScheme: { enabled: true, vatAccount: '1776' },
+  marginScheme: { enabled: true, switchable: true, vatAccount: '1776' },
 });
 const RZL_PROFILE = allocationRulesForProfile(RZL_CODE, RZL_STEUERCODES);
 const RZL_MARGIN_ENABLED = allocationRulesForProfile(RZL_CODE, {
   ...RZL_STEUERCODES,
-  marginScheme: { enabled: true, vatAccount: '1776' },
+  marginScheme: { enabled: true, switchable: true, vatAccount: '1776' },
 });
 
 describe('accounting-export mixed period (v1 + v2 + AT + DE, AUT-369)', () => {
@@ -205,11 +205,11 @@ describe('accounting-export mixed period (v1 + v2 + AT + DE, AUT-369)', () => {
       'UNSUPPORTED_EXPORT_COUNTRY',
     ]);
     expect(blockerCodes(byId['inv-v2-de-margin'])).toEqual([
-      'UNSUPPORTED_EXPORT_TAX_MODE',
+      'ACCOUNTING_MAPPING_INCOMPLETE',
     ]);
     expect(blockerCodes(byId['inv-v2-at-margin'])).toEqual([
+      'ACCOUNTING_MAPPING_INCOMPLETE',
       'UNSUPPORTED_EXPORT_COUNTRY',
-      'UNSUPPORTED_EXPORT_TAX_MODE',
     ]);
     expect(blockerCodes(byId['cn-v2-de'])).toEqual([]);
   });

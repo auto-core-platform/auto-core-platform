@@ -21,7 +21,7 @@ describe('agentProposal.batchApprove registry action', () => {
   it.each([
     ['OWNER', true],
     ['ADMIN', true],
-    ['SALES', false],
+    ['SALES', true],
     ['TECH', false],
     ['ACCOUNTING', false],
     ['DEMO', false],

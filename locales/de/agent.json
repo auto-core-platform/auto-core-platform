@@ -4,13 +4,12 @@
     "infoAria": "Hinweis zum Überwachungsmodus anzeigen"
   },
   "header": {
-    "title": "Agentenüberwachung",
-    "subtitle": "Genehmigungswarteschlange für vorgeschlagene Agenten-Aktionen und Aktivitätenprotokoll."
+    "title": "Agentenüberwachung"
   },
   "tabs": {
     "approvals": "Genehmigungen",
     "activity": "Aktivitäten",
-    "decisionShadow": "Entscheidungs-Schatten"
+    "decisionShadow": "Simulierte Läufe"
   },
   "approvals": {
     "pendingOnly": "Nur ausstehend",
@@ -31,6 +30,7 @@
     "otherSiteHint": "Nur in „{{site}}“ genehmigbar – Standort wechseln",
     "switchSite": "Zu „{{site}}“ wechseln",
     "lockedHint": "Auftrag nicht mehr änderbar – nur ablehnen",
+    "roleBlockedHint": "Mit Ihrer Rolle nicht freigebbar – nur ablehnen",
     "reasons": {
       "AGENT_PROPOSAL_ORDER_INVOICED": "Auftrag schon abgerechnet – Position per Nachtrag erfassen",
       "AGENT_PROPOSAL_ORDER_CANCELLED": "Auftrag ist storniert – Vorschlag ablehnen",
@@ -94,9 +94,19 @@
       "AGENT_PROPOSAL_PENDING": "Agenten-Vorschlag wartet auf Freigabe"
     },
     "approveSuccess": "Vorschlag genehmigt",
+    "approveSuccessNamed": "Genehmigt: {{title}}",
     "rejectSuccess": "Vorschlag abgelehnt",
     "approveError": "Fehler beim Genehmigen des Vorschlags",
     "rejectError": "Fehler beim Ablehnen des Vorschlags",
+    "settled": {
+      "rejected": "Bereits abgelehnt",
+      "rejectedBy": "Bereits abgelehnt von {{name}}",
+      "approved": "Bereits genehmigt",
+      "approvedBy": "Bereits genehmigt von {{name}}",
+      "reasonSuffix": " – Grund: {{reason}}",
+      "expired": "Abgelaufen am {{date}}",
+      "failed": "Ausführung fehlgeschlagen"
+    },
     "targetUnknown": "Datensatz",
     "actionType": "Aktionstyp",
     "copyId": "Kopieren",
@@ -150,6 +160,22 @@
       "photosLoading": "Fotos werden geladen …",
       "photosUnavailable_one": "{{count}} Foto nicht abrufbar",
       "photosUnavailable_other": "{{count}} Fotos nicht abrufbar"
+    },
+    "approveProposalAction": "Vorschlag freigeben",
+    "rejectProposalAction": "Vorschlag ablehnen",
+    "subject": {
+      "holder": "Halter",
+      "invoice": "Rechnung",
+      "when": "Termin",
+      "bay": "Bühne",
+      "issue": "Anliegen",
+      "recipient": "Empfänger",
+      "sumGross": "Summe brutto",
+      "noticeTitle": "Titel",
+      "noticeText": "Text",
+      "percent": "Rabatt",
+      "reason": "Grund",
+      "becomes": "wird zu"
     }
   },
   "rejectDialog": {

@@ -10,7 +10,6 @@ import {
   PostPurchaseInvoiceDto,
 } from './dto/create-purchase-invoice.dto.js';
 import { PurchaseInvoiceStatus, PurchaseTaxCode, Prisma } from '@prisma/client';
-import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
@@ -23,6 +22,7 @@ import {
   PURCHASE_INVOICE_CANCEL_ERROR_CODES,
   PurchaseInvoiceLifecycleService,
 } from './purchase-invoice-lifecycle.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import {
@@ -34,6 +34,7 @@ import {
   aggregatePoItemTotals,
   assertPurchaseInvoiceInput,
   calculateLineAmounts,
+  resolvePurchaseTaxPolicy,
   validatePoItemsAvailability,
   normalizeVendorInvoiceNumber,
   PoItemWithOrderVendor,
@@ -43,6 +44,8 @@ import {
   omitDocumentStorage,
   toDetailWithDocument,
 } from './purchase-invoice-document.helpers.js';
+
+import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -64,15 +67,28 @@ function skontoSnapshot(data: {
 export class PurchaseInvoiceService {
   constructor(
     private prisma: PrismaService,
-    private readonly realtimeService: DashboardRealtimeService,
     private readonly tenantContext: TenantContextService,
     private readonly lifecycleService: PurchaseInvoiceLifecycleService = new PurchaseInvoiceLifecycleService(
       prisma,
     ),
-    private readonly paymentService: PurchaseInvoicePaymentService = new PurchaseInvoicePaymentService(
-      prisma,
-    ),
+    private readonly paymentService: PurchaseInvoicePaymentService,
+    private readonly siteContext: SiteContextService,
   ) {}
+
+  /** VAT rates of the legal entity country behind the caller's active site. */
+  private async resolveTaxPolicy(tenantId: string) {
+    return resolvePurchaseTaxPolicy(
+      this.prisma,
+      tenantId,
+      await this.siteContext.getSiteId(),
+    );
+  }
+
+  /** Allowed VAT rates and the preselected standard rate for the bill form. */
+  async getTaxPolicy() {
+    const tenantId = await this.tenantContext.getTenantId();
+    return this.resolveTaxPolicy(tenantId);
+  }
 
   async getUnbilledReceipts(vendorId: string, invoiceId?: string) {
     const tenantId = await this.tenantContext.getTenantId();
@@ -146,6 +162,7 @@ export class PurchaseInvoiceService {
     const poItems = await tx.purchaseOrderItem.findMany({
       where: { tenant_id: tenantId, id: { in: poItemIds } },
       include: {
+        catalog_item: { select: { sku: true } },
         purchase_order: {
           select: {
             vendor_id: true,
@@ -258,6 +275,7 @@ export class PurchaseInvoiceService {
     assertPurchaseInvoiceInput(createDto);
 
     await this.assertVendorExists(tenantId, data.vendorId);
+    const taxPolicy = await this.resolveTaxPolicy(tenantId);
     const poItemTotals = aggregatePoItemTotals(items);
 
     const invoice = await this.prisma.$transaction(async (tx) => {
@@ -274,7 +292,11 @@ export class PurchaseInvoiceService {
         poItemTotals,
       );
 
-      const { linesData, totalAmount } = calculateLineAmounts(items, tenantId);
+      const { linesData, totalAmount } = calculateLineAmounts(
+        items,
+        tenantId,
+        taxPolicy,
+      );
 
       const created = await tx.purchaseInvoice.create({
         data: {
@@ -310,12 +332,6 @@ export class PurchaseInvoiceService {
       return created;
     });
 
-    this.realtimeService.emitEntityUpdated(tenantId, {
-      type: 'PURCHASE_INVOICE',
-      action: 'CREATED',
-      entityId: invoice.id,
-    });
-
     return omitDocumentStorage(invoice);
   }
 
@@ -325,6 +341,7 @@ export class PurchaseInvoiceService {
     assertPurchaseInvoiceInput(updateDto);
 
     await this.assertVendorExists(tenantId, data.vendorId);
+    const taxPolicy = await this.resolveTaxPolicy(tenantId);
     const poItemTotals = aggregatePoItemTotals(items);
 
     const updatedInvoice = await this.prisma.$transaction(async (tx) => {
@@ -380,7 +397,11 @@ export class PurchaseInvoiceService {
       });
 
       // 4. Update invoice header and create new lines
-      const { linesData, totalAmount } = calculateLineAmounts(items, tenantId);
+      const { linesData, totalAmount } = calculateLineAmounts(
+        items,
+        tenantId,
+        taxPolicy,
+      );
 
       await tx.purchaseInvoice.updateMany({
         where: { id, tenant_id: tenantId },
@@ -440,12 +461,6 @@ export class PurchaseInvoiceService {
       return updated;
     });
 
-    this.realtimeService.emitEntityUpdated(tenantId, {
-      type: 'PURCHASE_INVOICE',
-      action: 'UPDATED',
-      entityId: id,
-    });
-
     return omitDocumentStorage(updatedInvoice);
   }
 
@@ -456,12 +471,6 @@ export class PurchaseInvoiceService {
       id,
       dto.acknowledgeTotalDifference === true,
     );
-
-    this.realtimeService.emitEntityUpdated(tenantId, {
-      type: 'PURCHASE_INVOICE',
-      action: 'UPDATED',
-      entityId: id,
-    });
 
     return this.findOne(id);
   }
@@ -519,7 +528,17 @@ export class PurchaseInvoiceService {
     const userId = (
       await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
     )?.id;
-    await this.paymentService.record(tenantId, userId, id, dto);
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    const canOverrideSkonto = legacyAccessOfRole(role).permissions.has(
+      'purchase.invoice.skonto_override',
+    );
+    await this.paymentService.record(
+      tenantId,
+      userId,
+      id,
+      dto,
+      canOverrideSkonto,
+    );
     return this.afterPaymentChange(tenantId, id);
   }
 
@@ -537,23 +556,12 @@ export class PurchaseInvoiceService {
   }
 
   private async afterPaymentChange(tenantId: string, id: string) {
-    this.realtimeService.emitEntityUpdated(tenantId, {
-      type: 'PURCHASE_INVOICE',
-      action: 'UPDATED',
-      entityId: id,
-    });
     return this.findOne(id);
   }
 
   async remove(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
     const result = await this.lifecycleService.remove(tenantId, id);
-
-    this.realtimeService.emitEntityUpdated(tenantId, {
-      type: 'PURCHASE_INVOICE',
-      action: 'DELETED',
-      entityId: id,
-    });
 
     return result;
   }
@@ -565,12 +573,6 @@ export class PurchaseInvoiceService {
       invoiceId,
       lineId,
     );
-
-    this.realtimeService.emitEntityUpdated(tenantId, {
-      type: 'PURCHASE_INVOICE',
-      action: 'UPDATED',
-      entityId: invoiceId,
-    });
 
     return result;
   }
@@ -599,7 +601,7 @@ export class PurchaseInvoiceService {
     vendorId?: string,
     status?: PurchaseInvoiceStatus,
     page: number = 1,
-    pageSize: number = 25,
+    pageSize: number = 50,
     sortBy: string = 'due_date',
     order: 'asc' | 'desc' = 'asc',
     search?: string,

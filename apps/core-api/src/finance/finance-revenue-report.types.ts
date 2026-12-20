@@ -19,7 +19,10 @@ export type RevenueReportCore = {
   site_id: string | null;
   totals: RevenueReportAmounts;
   by_source: Array<RevenueReportAmounts & { source: RevenueReportSource }>;
-  by_revenue_group: Array<RevenueReportAmounts & { name: string }>;
+  /** Grouped by revenue group id (AUT-2595); `name` is the current group name, `revenue_group_id` null = no group. */
+  by_revenue_group: Array<
+    RevenueReportAmounts & { revenue_group_id: number | null; name: string }
+  >;
   /** AUT-640: net/VAT/gross per cost bearer (customer, warranty, goodwill); only bearers with documents. */
   by_cost_bearer: Array<RevenueReportAmounts & { cost_bearer: CostBearer }>;
   invoice_count: number;

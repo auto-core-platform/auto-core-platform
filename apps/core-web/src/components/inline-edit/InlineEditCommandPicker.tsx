@@ -198,14 +198,18 @@ const BadgePickerTrigger = React.forwardRef<HTMLButtonElement, BadgePickerTrigge
         testId={testId}
         onClick={onClick}
         className={cn(
-          'inline-flex items-start rounded-md border-0 bg-transparent p-0',
+          'inline-flex items-center gap-1 rounded-md border-0 bg-transparent p-0',
           'min-h-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           'disabled:cursor-not-allowed disabled:opacity-50 max-md:min-h-11 pointer-coarse:min-h-11',
           className,
         )}
       >
         <StatusBadge status={badgeStatus} label={label} />
-        {busy ? <Loader2 className="ml-1 h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" /> : null}
+        {busy ? (
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />
+        ) : (
+          <ChevronDown data-testid="picker-chevron" aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        )}
       </PickerTriggerButton>
     )
   },

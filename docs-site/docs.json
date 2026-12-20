@@ -267,7 +267,8 @@
                   "settings/custom-fields",
                   "settings/api-keys",
                   "settings/webhooks",
-                  "integrations/autoscan"
+                  "integrations/autoscan",
+                  "integrations/autosign"
                 ]
               },
               {
@@ -508,7 +509,8 @@
                   "en/settings/custom-fields",
                   "en/settings/api-keys",
                   "en/settings/webhooks",
-                  "en/integrations/autoscan"
+                  "en/integrations/autoscan",
+                  "en/integrations/autosign"
                 ]
               },
               {

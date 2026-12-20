@@ -3,6 +3,7 @@ import {
   ConflictException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { ZodError } from 'zod';
 import { AgentPolicyTier, AgentProposalStatus, Prisma } from '@prisma/client';
 import { AgentProposalService } from './agent-proposal.service.js';
 import {
@@ -19,10 +20,16 @@ describe('AgentProposalService approve execution', () => {
   let mockPrisma: any;
   let mockAgentPolicyService: any;
   let mockAgentActionLog: any;
+  let mockPendingActionExecutors: any;
 
   beforeEach(() => {
-    ({ service, mockPrisma, mockAgentPolicyService, mockAgentActionLog } =
-      createAgentProposalSpecHarness());
+    ({
+      service,
+      mockPrisma,
+      mockAgentPolicyService,
+      mockAgentActionLog,
+      mockPendingActionExecutors,
+    } = createAgentProposalSpecHarness());
   });
 
   describe('approveProposal: state guards, failures and dispatch', () => {
@@ -303,6 +310,45 @@ describe('AgentProposalService approve execution', () => {
       });
 
       expect(result.status).toBe(AgentProposalStatus.EXECUTED);
+    });
+
+    it('turns a raw validator failure into AGENT_PROPOSAL_PAYLOAD_INVALID, never the Zod text', async () => {
+      const proposal = createMockProposal({
+        action_type: 'customer.update',
+        payload_json: {},
+      });
+      mockPrisma.agentProposal.findFirst.mockResolvedValue(proposal);
+      mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 1 });
+      const execute = jest
+        .fn()
+        .mockRejectedValue(
+          new ZodError([
+            { code: 'custom', path: ['plate'], message: 'raw zod' },
+          ]),
+        );
+      jest.spyOn(mockPendingActionExecutors, 'resolve').mockReturnValue({
+        actionType: 'customer.update',
+        buildPolicyContext: () => Promise.resolve({}),
+        execute,
+        buildResultSummary: () => ({}),
+      });
+
+      const failure = await service
+        .approveProposal(proposalId)
+        .catch((error: unknown) => error);
+
+      expect(failure).toMatchObject({
+        response: { code: 'AGENT_PROPOSAL_PAYLOAD_INVALID' },
+      });
+      expect((failure as Error).message).not.toContain('raw zod');
+      expect(mockPrisma.agentProposal.updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: AgentProposalStatus.FAILED,
+            reason: 'The action payload is invalid',
+          }),
+        }),
+      );
     });
 
     it('fails closed with BadRequestException for unsupported action types, marks proposal FAILED and logs failure', async () => {

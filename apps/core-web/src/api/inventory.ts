@@ -27,9 +27,11 @@ type InventoryApiResponse = {
 
 export type InventoryItemDetail = InventoryItem & {
     cost_price: number
+    /** True once stock, reservations, open orders or movements exist (AUT-2554). */
+    unit_locked?: boolean
 }
 
-type InventoryCursorFilters = { search?: string; location?: string }
+type InventoryCursorFilters = { search?: string; location?: string; brand?: string }
 type InventoryCursorParams = InventoryCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc' }
 
 /** Sorts the API whitelists for cursor paging (ADR-0035); any other sort stays on offset paging. */
@@ -123,13 +125,14 @@ function inventoryCursorEpisodeKey(params: InventoryCursorParams) {
     return JSON.stringify({
         search: params.search ?? '',
         location: params.location ?? '',
+        brand: params.brand ?? '',
         sortField: params.sortField ?? '',
         sortDirection: params.sortDirection ?? '',
     })
 }
 
 export function useInventoryCursorList(params: InventoryCursorParams, enabled: boolean) {
-    const filters = { search: params.search, location: params.location }
+    const filters = { search: params.search, location: params.location, brand: params.brand }
     return useCursorList<InventoryItem>({
         enabled,
         path: '/api/inventory',

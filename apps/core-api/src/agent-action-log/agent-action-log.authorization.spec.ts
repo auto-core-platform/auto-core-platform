@@ -13,8 +13,8 @@ describe('AgentActionLogAuthorization', () => {
       getAuthenticatedUser: jest.fn().mockReturnValue(user),
     }) as unknown as TenantContextService;
 
-  it('allows OWNER, ADMIN, and ADVISOR roles', () => {
-    for (const role of ['OWNER', 'ADMIN', 'ADVISOR']) {
+  it('allows OWNER and ADMIN roles', () => {
+    for (const role of ['OWNER', 'ADMIN']) {
       const tenantContext = createMockTenantContext({
         userId: 'u-1',
         email: 'user@example.com',

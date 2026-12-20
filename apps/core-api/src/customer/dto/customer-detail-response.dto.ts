@@ -129,6 +129,22 @@ export class CustomerDetailResponseDto {
   })
   invoices?: InvoiceSummaryDto[];
 
+  @ApiProperty({
+    required: false,
+    type: () => [SalesOrderSummaryDto],
+    maxItems: 100,
+    description: 'All open sales orders, independent of the history page.',
+  })
+  open_sales_orders?: SalesOrderSummaryDto[];
+
+  @ApiProperty({
+    required: false,
+    type: () => [WorkshopOrderSummaryDto],
+    maxItems: 100,
+    description: 'All open workshop orders, independent of the history page.',
+  })
+  open_workshop_orders?: WorkshopOrderSummaryDto[];
+
   @ApiProperty({ type: CustomerHistoryMetaDto })
   workshop_orders_meta!: CustomerHistoryMetaDto;
 

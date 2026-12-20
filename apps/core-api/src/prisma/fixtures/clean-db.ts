@@ -427,6 +427,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'legal_entity_accounting_profiles',
     clean: (p) => p.legalEntityAccountingProfile.deleteMany(),
   },
+  {
+    table: 'legal_entity_bank_accounts',
+    clean: (p) => p.legalEntityBankAccount.deleteMany(),
+  },
   { table: 'margin_rules', clean: (p) => p.marginRule.deleteMany() },
   { table: 'revenue_groups', clean: (p) => p.revenueGroup.deleteMany() },
   { table: 'finance_settings', clean: (p) => p.financeSettings.deleteMany() },
@@ -607,6 +611,30 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.workshopEstimateApproval.deleteMany(),
   },
   {
+    table: 'customer_privacy_notice_receipts',
+    clean: (p) => p.customerPrivacyNoticeReceipt.deleteMany(),
+  },
+  {
+    table: 'signature_request_events',
+    clean: (p) => p.signatureRequestEvent.deleteMany(),
+  },
+  {
+    table: 'signature_requests',
+    clean: (p) => p.signatureRequest.deleteMany(),
+  },
+  {
+    table: 'privacy_declaration_template_versions',
+    clean: (p) => p.privacyDeclarationTemplateVersion.deleteMany(),
+  },
+  {
+    table: 'privacy_declaration_templates',
+    clean: (p) => p.privacyDeclarationTemplate.deleteMany(),
+  },
+  {
+    table: 'autosign_connections',
+    clean: (p) => p.autosignConnection.deleteMany(),
+  },
+  {
     table: 'workshop_estimate_approval_tokens',
     clean: (p) => p.workshopEstimateApprovalToken.deleteMany(),
   },
@@ -690,6 +718,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'vendors', clean: (p) => p.vendor.deleteMany() },
   { table: 'brands', clean: (p) => p.brand.deleteMany() },
+  {
+    table: 'http_idempotency_keys',
+    clean: (p) => p.httpIdempotencyKey.deleteMany(),
+  },
   {
     table: 'workshop_booking_request_idempotency',
     clean: (p) => p.workshopBookingRequestIdempotency.deleteMany(),

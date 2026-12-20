@@ -1,6 +1,7 @@
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   ConflictException,
+  HttpException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -17,8 +18,6 @@ import {
 import type { AtpService } from '../inventory/atp.service.js';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
-import type { WorkshopOrderReadyEmailService } from '../workshop/workshop-order-ready-email.service.js';
-import type { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import type { PushNotifierService } from '../push/push-notifier.service.js';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 import { MechanicExecutionService } from './mechanic-execution.service.js';
@@ -34,6 +33,22 @@ import {
   mockVehicleLedger,
   mockSiteAccess,
 } from './mechanic.spec.support.js';
+
+/** The error body a client would see: code plus text, which must never carry ids or a generic HTTP_* code. */
+async function conflictBody(
+  run: Promise<unknown>,
+): Promise<{ code: string; message: string }> {
+  const error = await run.catch((e: unknown) => e);
+  const body = (error as HttpException).getResponse() as {
+    code: string;
+    message: string;
+  };
+  expect(body.code).not.toMatch(/^HTTP_/);
+  expect(body.message).not.toMatch(
+    /[0-9a-f]{8}-[0-9a-f]{4}|mechanic-1|task-1/i,
+  );
+  return body;
+}
 
 describe('MechanicExecutionService', () => {
   const mockAtp = { reserveOnHand: jest.fn() };
@@ -54,6 +69,7 @@ describe('MechanicExecutionService', () => {
     });
     (mockPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([]);
     (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.agentProposal.findMany as jest.Mock).mockResolvedValue([]);
     process.env.WORKSHOP_MEDIA_BUCKET = 'workshop-media-bucket';
     pushNotifier = {
       enqueueInTx: jest.fn().mockResolvedValue(['push-row-1']),
@@ -68,12 +84,6 @@ describe('MechanicExecutionService', () => {
       {
         getSiteId: jest.fn().mockResolvedValue('site-1'),
       } as unknown as SiteContextService,
-      asFake<WorkshopOrderReadyEmailService>({
-        onOrderCompletedInTx: jest.fn().mockResolvedValue(null),
-      }),
-      asFake<NotificationCloudTasksService>({
-        enqueueWakeUp: jest.fn().mockResolvedValue(undefined),
-      }),
       asFake<PushNotifierService>(pushNotifier),
       asFake<AtpService>(mockAtp),
       asFake<DomainEventStoreService>({
@@ -338,6 +348,30 @@ describe('MechanicExecutionService', () => {
             workshop_task_id: TASK_ID,
             uploaded_by_employee_id: MECHANIC_ID,
           }),
+        }),
+      );
+    });
+
+    it('keeps media already carried by a finding out of mediaIds (tenant-scoped)', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeFullTask({ workshop_order_id: ORDER_ID }),
+      );
+      (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue(null);
+      (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([
+        { id: 'media-1' },
+        { id: 'media-2' },
+      ]);
+      (mockPrisma.agentProposal.findMany as jest.Mock).mockResolvedValue([
+        { payload_json: { finding: { media: [{ id: 'media-1' }] } } },
+      ]);
+
+      const detail = await service.getMechanicTaskDetail(MECHANIC_ID, TASK_ID);
+
+      expect(detail.mediaIds).toEqual(['media-2']);
+      expect(detail.sentMediaIds).toEqual(['media-1']);
+      expect(mockPrisma.agentProposal.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: TENANT_ID }),
         }),
       );
     });
@@ -649,9 +683,9 @@ describe('MechanicExecutionService', () => {
 
     it('throws UnprocessableEntityException when task already has an active labor entry', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
-        makeStartableTask(),
+        makeStartableTask({ status: WorkshopTaskStatus.IN_PROGRESS }),
       );
-      // First findFirst (task-scoped) returns an active entry → 422
+      // First findFirst (task-scoped) returns an active entry on a running task → 422
       (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValueOnce({
         id: 'open-entry',
       });
@@ -668,11 +702,124 @@ describe('MechanicExecutionService', () => {
       // First findFirst (task-scoped) returns null, second (mechanic-scoped) returns entry → 409
       (mockPrisma.laborEntry.findFirst as jest.Mock)
         .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ id: 'existing-entry' });
+        .mockResolvedValueOnce({
+          id: 'existing-entry',
+          workshop_task: { status: WorkshopTaskStatus.IN_PROGRESS },
+        });
 
-      await expect(service.startTask(MECHANIC_ID, TASK_ID)).rejects.toThrow(
-        ConflictException,
+      const body = await conflictBody(service.startTask(MECHANIC_ID, TASK_ID));
+      expect(body).toMatchObject({ code: 'LABOR_ENTRY_ALREADY_OPEN' });
+    });
+
+    it('names the running task in runningTaskId, not in the text', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeStartableTask(),
       );
+      (mockPrisma.laborEntry.findFirst as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'existing-entry',
+          workshop_task_id: 'other-task',
+          workshop_task: { status: WorkshopTaskStatus.IN_PROGRESS },
+        });
+
+      const error = await service
+        .startTask(MECHANIC_ID, TASK_ID)
+        .catch((e: unknown) => e);
+      expect((error as HttpException).getResponse()).toMatchObject({
+        code: 'LABOR_ENTRY_ALREADY_OPEN',
+        runningTaskId: 'other-task',
+      });
+    });
+
+    it('closes a stuck time on a task the office moved off IN_PROGRESS and starts (AUT-3185)', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock)
+        .mockResolvedValueOnce(makeStartableTask())
+        .mockResolvedValueOnce(
+          makeStartableTask({ status: WorkshopTaskStatus.IN_PROGRESS }),
+        );
+      (mockPrisma.laborEntry.findFirst as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'stuck-entry',
+          workshop_task_id: 'done-task',
+          workshop_task: { status: WorkshopTaskStatus.DONE },
+        })
+        .mockResolvedValue(null);
+      (mockPrisma.laborEntry.updateMany as jest.Mock).mockResolvedValue({
+        count: 1,
+      });
+      (mockPrisma.laborEntry.create as jest.Mock).mockResolvedValue({
+        id: 'new-entry',
+      });
+      (mockPrisma.workshopTask.updateMany as jest.Mock).mockResolvedValue({
+        count: 1,
+      });
+      (mockPrisma.workshopOrder.updateMany as jest.Mock).mockResolvedValue({
+        count: 0,
+      });
+      (mockPrisma.workshopOrder.findFirst as jest.Mock).mockResolvedValue(null);
+
+      await service.startTask(MECHANIC_ID, TASK_ID);
+
+      expect(mockPrisma.laborEntry.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'stuck-entry',
+            tenant_id: TENANT_ID,
+            ended_at: null,
+          }),
+        }),
+      );
+      expect(mockPrisma.laborEntry.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes a stuck time on the task being started when the office set it off IN_PROGRESS (AUT-3185)', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock)
+        .mockResolvedValueOnce(
+          makeStartableTask({ status: WorkshopTaskStatus.PAUSED }),
+        )
+        .mockResolvedValueOnce(
+          makeStartableTask({ status: WorkshopTaskStatus.IN_PROGRESS }),
+        );
+      (mockPrisma.laborEntry.findFirst as jest.Mock)
+        .mockResolvedValueOnce({ id: 'stuck-target' })
+        .mockResolvedValue(null);
+      (mockPrisma.laborEntry.updateMany as jest.Mock).mockResolvedValue({
+        count: 1,
+      });
+      (mockPrisma.laborEntry.create as jest.Mock).mockResolvedValue({
+        id: 'new-entry',
+      });
+      (mockPrisma.workshopTask.updateMany as jest.Mock).mockResolvedValue({
+        count: 1,
+      });
+      (mockPrisma.workshopOrder.updateMany as jest.Mock).mockResolvedValue({
+        count: 0,
+      });
+      (mockPrisma.workshopOrder.findFirst as jest.Mock).mockResolvedValue(null);
+
+      await service.startTask(MECHANIC_ID, TASK_ID);
+
+      expect(mockPrisma.laborEntry.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'stuck-target',
+            tenant_id: TENANT_ID,
+            ended_at: null,
+          }),
+        }),
+      );
+      expect(mockPrisma.laborEntry.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses to start a completed task with TASK_ALREADY_COMPLETED', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeStartableTask({ status: WorkshopTaskStatus.DONE }),
+      );
+
+      const body = await conflictBody(service.startTask(MECHANIC_ID, TASK_ID));
+      expect(body.code).toBe('TASK_ALREADY_COMPLETED');
     });
 
     it('creates labor entry and transitions task when no open entry exists', async () => {
@@ -897,9 +1044,9 @@ describe('MechanicExecutionService', () => {
 
     it('throws UnprocessableEntityException when target task already has an active labor entry', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
-        makeTargetTask(),
+        makeTargetTask({ status: WorkshopTaskStatus.IN_PROGRESS }),
       );
-      // First findFirst (target-scoped) returns an active entry → 422
+      // First findFirst (target-scoped) returns an active entry on a running task → 422
       (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValueOnce({
         id: 'target-entry',
       });
@@ -918,11 +1065,12 @@ describe('MechanicExecutionService', () => {
       // First findFirst (target-scoped): null; second (mechanic-scoped): null → 409
       (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue(null);
 
-      await expect(
+      const body = await conflictBody(
         service.switchTask(MECHANIC_ID, TASK_ID, {
           previousPauseReason: LaborPauseReason.SWITCHED_TO_HIGHER_PRIORITY,
         }),
-      ).rejects.toThrow(ConflictException);
+      );
+      expect(body.code).toBe('LABOR_ENTRY_NOT_FOUND');
     });
 
     it('executes the full atomic transaction on valid switch', async () => {
@@ -1169,6 +1317,89 @@ describe('MechanicExecutionService', () => {
       ]);
     });
 
+    it('queues no advisor notice when the office already moved the previous task off IN_PROGRESS (AUT-3185)', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock)
+        .mockResolvedValueOnce(makeTargetTask())
+        .mockResolvedValueOnce(
+          makeTargetTask({ status: WorkshopTaskStatus.IN_PROGRESS }),
+        );
+      (mockPrisma.laborEntry.findFirst as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(openEntryMock);
+      (mockPrisma.laborEntry.updateMany as jest.Mock).mockResolvedValue({
+        count: 1,
+      });
+      (mockPrisma.laborEntry.create as jest.Mock).mockResolvedValue({
+        id: 'new-entry',
+      });
+      (
+        mockPrisma.workshopTask as unknown as { updateMany: jest.Mock }
+      ).updateMany = jest
+        .fn()
+        .mockResolvedValueOnce({ count: 0 })
+        .mockResolvedValue({ count: 1 });
+      (
+        mockPrisma.workshopOrder as unknown as { updateMany: jest.Mock }
+      ).updateMany = jest.fn().mockResolvedValue({ count: 1 });
+
+      // A distinct transaction client, so the spec proves the write goes through `tx`, not `this.prisma`.
+      const txClient = Object.create(mockPrisma) as typeof mockPrisma;
+      (mockPrisma.$transaction as jest.Mock).mockImplementationOnce(
+        (fn: (tx: typeof mockPrisma) => Promise<unknown>) => fn(txClient),
+      );
+
+      await service.switchTask(MECHANIC_ID, TASK_ID, {
+        previousPauseReason: LaborPauseReason.WAITING_CUSTOMER,
+      });
+
+      expect(mockNotificationOutbox.enqueueInTx).not.toHaveBeenCalled();
+      expect(pushNotifier.enqueueInTx).not.toHaveBeenCalled();
+    });
+
+    it('closes a stuck time on the target task and switches (AUT-3185)', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock)
+        .mockResolvedValueOnce(makeTargetTask())
+        .mockResolvedValueOnce(
+          makeTargetTask({ status: WorkshopTaskStatus.IN_PROGRESS }),
+        );
+      (mockPrisma.laborEntry.findFirst as jest.Mock)
+        .mockResolvedValueOnce({ id: 'stuck-target' })
+        .mockResolvedValueOnce(openEntryMock);
+      (mockPrisma.laborEntry.updateMany as jest.Mock).mockResolvedValue({
+        count: 1,
+      });
+      (mockPrisma.laborEntry.create as jest.Mock).mockResolvedValue({
+        id: 'new-entry',
+      });
+      (
+        mockPrisma.workshopTask as unknown as { updateMany: jest.Mock }
+      ).updateMany = jest.fn().mockResolvedValue({ count: 1 });
+      (
+        mockPrisma.workshopOrder as unknown as { updateMany: jest.Mock }
+      ).updateMany = jest.fn().mockResolvedValue({ count: 1 });
+
+      // A distinct transaction client, so the spec proves the write goes through `tx`, not `this.prisma`.
+      const txClient = Object.create(mockPrisma) as typeof mockPrisma;
+      (mockPrisma.$transaction as jest.Mock).mockImplementationOnce(
+        (fn: (tx: typeof mockPrisma) => Promise<unknown>) => fn(txClient),
+      );
+
+      await service.switchTask(MECHANIC_ID, TASK_ID, {
+        previousPauseReason: LaborPauseReason.WAITING_CUSTOMER,
+      });
+
+      expect(mockPrisma.laborEntry.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'stuck-target',
+            tenant_id: TENANT_ID,
+            ended_at: null,
+          }),
+        }),
+      );
+      expect(txClient.laborEntry.create).toHaveBeenCalledTimes(1);
+    });
+
     it('writes no outbox row on switch when the previous pause reason is not WAITING_CUSTOMER', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock)
         .mockResolvedValueOnce(makeTargetTask())
@@ -1253,11 +1484,12 @@ describe('MechanicExecutionService', () => {
       );
       (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue(null);
 
-      await expect(
+      const body = await conflictBody(
         service.pauseTask(MECHANIC_ID, TASK_ID, {
           pauseReason: LaborPauseReason.OTHER,
         }),
-      ).rejects.toThrow(ConflictException);
+      );
+      expect(body.code).toBe('LABOR_ENTRY_NOT_FOUND');
     });
 
     it('closes labor entry and transitions task status on valid pause', async () => {
@@ -1336,6 +1568,36 @@ describe('MechanicExecutionService', () => {
       expect(pushNotifier.wakeUp).toHaveBeenCalledWith(TENANT_ID, [
         'push-row-1',
       ]);
+    });
+
+    it('queues no advisor notice when the office already set the task to DONE (AUT-3185)', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock)
+        .mockResolvedValueOnce(makePausableTask())
+        .mockResolvedValueOnce(
+          makePausableTask({ status: WorkshopTaskStatus.DONE }),
+        );
+      (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue({
+        id: 'open-entry-1',
+      });
+      (mockPrisma.laborEntry.updateMany as jest.Mock).mockResolvedValue({
+        count: 1,
+      });
+      (
+        mockPrisma.workshopTask as unknown as { updateMany: jest.Mock }
+      ).updateMany = jest.fn().mockResolvedValue({ count: 0 });
+
+      // A distinct transaction client, so the spec proves the write goes through `tx`, not `this.prisma`.
+      const txClient = Object.create(mockPrisma) as typeof mockPrisma;
+      (mockPrisma.$transaction as jest.Mock).mockImplementationOnce(
+        (fn: (tx: typeof mockPrisma) => Promise<unknown>) => fn(txClient),
+      );
+
+      await service.pauseTask(MECHANIC_ID, TASK_ID, {
+        pauseReason: LaborPauseReason.WAITING_CUSTOMER,
+      });
+
+      expect(mockNotificationOutbox.enqueueInTx).not.toHaveBeenCalled();
+      expect(pushNotifier.enqueueInTx).not.toHaveBeenCalled();
     });
 
     it('answers 404 and writes nothing when the order has no site (AUT-2705)', async () => {

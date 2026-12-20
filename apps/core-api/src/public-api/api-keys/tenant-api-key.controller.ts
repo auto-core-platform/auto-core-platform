@@ -1,12 +1,5 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   CreateTenantApiKeyDto,
@@ -45,7 +38,7 @@ export class TenantApiKeyController {
   @Post(':id/renew')
   @ApiCreatedResponse({ type: TenantApiKeyCreatedResponseDto })
   renew(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: RenewTenantApiKeyDto,
   ): Promise<TenantApiKeyCreatedResponseDto> {
     return this.tenantApiKeys.renew(id, dto);
@@ -54,7 +47,7 @@ export class TenantApiKeyController {
   @Get(':id/requests')
   @ApiOkResponse({ type: TenantApiKeyRequestPageResponseDto })
   listRequests(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Query() query: ListTenantApiKeyRequestsQueryDto,
   ): Promise<TenantApiKeyRequestPageResponseDto> {
     return this.tenantApiKeys.listRequests(id, query);
@@ -63,7 +56,7 @@ export class TenantApiKeyController {
   @Post(':id/revoke')
   @ApiOkResponse({ type: TenantApiKeyResponseDto })
   revoke(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
   ): Promise<TenantApiKeyResponseDto> {
     return this.tenantApiKeys.revoke(id);
   }

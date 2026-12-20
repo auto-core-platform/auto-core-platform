@@ -10,7 +10,7 @@ import { trackErrors } from './utils/track-errors';
 
 const move = DE_INVENTORY.moveStock;
 const DE_ENUMS = { TRANSFER_IN: 'Umlagerung (Eingang)' };
-const ITEM_ID = 'item-0001';
+const ITEM_ID = 'be126c50-52d6-5dc7-b865-133ef00be69d';
 const item = createMockInventoryItem({ id: ITEM_ID, sku: 'OF-1007-MAH', name: 'Ölfilter' });
 
 

@@ -14,7 +14,7 @@ import {
   findOemConcernForMakeBrandId,
   formatIdentityKeys,
   getOemConcernLabel,
-  isVehicleIdentityStale,
+  getVehicleIdentityDisplayState,
 } from '@/features/workshop/catalog-source-copy'
 import { formatDateTime } from '@/lib/format'
 
@@ -31,6 +31,32 @@ function usePermittedIdentityData(vehicleId: string) {
   return { vehicle, isVehicleLoading, catalogSettings }
 }
 
+/** Only the stale state is a hint; a current resolution shows no text (AUT-2627). */
+function IdentityStateBadge({ stale }: { stale: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (!stale) return null
+  return <Badge variant='destructive'>{t('vehicleIdentity.staleBadge')}</Badge>
+}
+
+function IdentityDetailLine({ vehicle, hasVin }: { vehicle: Vehicle; hasVin: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (!hasVin) {
+    return (
+      <p className='text-xs text-warning' data-testid='vehicle-identity-vin-missing'>
+        {t('vehicleIdentity.vinRequired')}
+      </p>
+    )
+  }
+  return (
+    <p className='flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground break-words'>
+      <span>{t('vehicleIdentity.keys', { keys: formatIdentityKeys(vehicle.identity_keys) })}</span>
+      {vehicle.identity_resolved_at && (
+        <span>· {t('vehicleIdentity.resolvedAt', { date: formatDateTime(vehicle.identity_resolved_at) })}</span>
+      )}
+    </p>
+  )
+}
+
 export function VehicleIdentityBanner({
   vehicleId,
   onIdentityResolved,
@@ -43,7 +69,6 @@ export function VehicleIdentityBanner({
     vehicle?.make_brand_id,
     catalogSettings?.oemConcerns,
   )
-  const identityStale = isVehicleIdentityStale(vehicle)
   const isResolving = resolveIdentity.isPending
 
   async function handleResolveIdentity() {
@@ -71,6 +96,10 @@ export function VehicleIdentityBanner({
     return null
   }
 
+  const identityState = getVehicleIdentityDisplayState(vehicle)
+  const identityStale = identityState === 'stale'
+  const hasVin = identityState !== 'no-vin'
+
   return (
     <div
       className='rounded-lg border bg-muted/30 px-3 py-2.5'
@@ -80,11 +109,7 @@ export function VehicleIdentityBanner({
         <div className='space-y-2 min-w-0'>
           <div className='flex flex-wrap items-center gap-2'>
             <span className='text-sm font-medium'>{t('vehicleIdentity.title')}</span>
-            {identityStale ? (
-              <Badge variant='destructive'>{t('vehicleIdentity.staleBadge')}</Badge>
-            ) : (
-              <Badge variant='secondary'>{t('vehicleIdentity.resolvedBadge')}</Badge>
-            )}
+            <IdentityStateBadge stale={identityStale} />
             {oemConcern && (
               <Badge variant='outline'>
                 {t('vehicleIdentity.oemBadge', { label: getOemConcernLabel(oemConcern.code) })}
@@ -94,38 +119,27 @@ export function VehicleIdentityBanner({
               <Badge variant='outline'>{vehicle.make}</Badge>
             )}
           </div>
-          <p className='flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground break-words'>
-            <span>{t('vehicleIdentity.keys', { keys: formatIdentityKeys(vehicle.identity_keys) })}</span>
-            {vehicle.identity_resolved_at && (
-              <span>
-                ·{' '}
-                {t('vehicleIdentity.resolvedAt', {
-                  date: formatDateTime(vehicle.identity_resolved_at),
-                })}
-              </span>
-            )}
-            {!vehicle.vin && (
-              <span className='text-warning'>· {t('vehicleIdentity.vinRequired')}</span>
-            )}
-          </p>
+          <IdentityDetailLine vehicle={vehicle} hasVin={hasVin} />
         </div>
 
-        <Button
-          type='button'
-          variant={identityStale ? 'default' : 'outline'}
-          size='sm'
-          className='shrink-0'
-          onClick={() => void handleResolveIdentity()}
-          disabled={!vehicle.vin || isResolving}
-          data-testid='resolve-vehicle-identity-button'
-        >
-          {isResolving ? (
-            <Loader2 className='mr-2 h-4 w-4 animate-spin' />
-          ) : (
-            <RefreshCw className='mr-2 h-4 w-4' />
-          )}
-          {identityStale ? t('vehicleIdentity.reResolve') : t('vehicleIdentity.reResolveShort')}
-        </Button>
+        {hasVin && (
+          <Button
+            type='button'
+            variant={identityStale ? 'default' : 'outline'}
+            size='sm'
+            className='shrink-0'
+            onClick={() => void handleResolveIdentity()}
+            disabled={isResolving}
+            data-testid='resolve-vehicle-identity-button'
+          >
+            {isResolving ? (
+              <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+            ) : (
+              <RefreshCw className='mr-2 h-4 w-4' />
+            )}
+            {identityStale ? t('vehicleIdentity.reResolve') : t('vehicleIdentity.reResolveShort')}
+          </Button>
+        )}
       </div>
     </div>
   )

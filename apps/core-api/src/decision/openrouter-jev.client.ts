@@ -19,7 +19,7 @@ export const OPENROUTER_DECISIONS_URL =
  * - model: string (required) — e.g. typesafe/jev-1.13
  * - questions: Record<string, { type: 'choice'|'noul'|'score'; instructions: string; criteria: object|array }>
  * - state: string | object | array (required) — context evaluated by the model
- * - provider?: { allow_fallbacks?: boolean }
+ * - provider?: { allow_fallbacks?: boolean; data_collection?: 'allow'|'deny' } (always 'deny' here)
  * - session_id?: string (max 256)
  * - trace?: { trace_id?: string; trace_name?: string; ... }
  * - user?: string
@@ -104,6 +104,7 @@ export class OpenRouterJevClient {
     const criteria = buildChoiceCriteria(input.choices);
     const body = {
       model: this.modelId,
+      provider: { data_collection: 'deny' },
       questions: {
         [DECISION_QUESTION_KEY]: {
           type: 'choice',

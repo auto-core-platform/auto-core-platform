@@ -158,13 +158,13 @@ export async function seedUiAuditAgent(
   });
   await seedTenantWideProposals(ctx, master, proposals);
   ctx.log(
-    'agent: 12 proposals (7 open without HUMAN_ONLY, 2 HUMAN_ONLY open, approved, rejected, expired)',
+    'agent: 12 proposals (5 open without HUMAN_ONLY, 4 HUMAN_ONLY open, approved, rejected, expired)',
   );
 }
 
 /**
- * AUT-2224: tenant-wide proposals without a site. They have no PROPOSE-tier submit path with an
- * executor here, so the supervisor create path records them (like `invoice.finalize` above).
+ * AUT-2224: tenant-wide proposals without a site. They have no executor in the pending-action registry (the `vehicle.create` type is declared but not registered), so they are recorded as
+ * manual-only (HUMAN_ONLY, AUT-2789) through the supervisor create path (like `invoice.finalize` above).
  */
 async function seedTenantWideProposals(
   ctx: UiAuditSeedContext,
@@ -180,6 +180,7 @@ async function seedTenantWideProposals(
     throw new Error('agent: no sales order for a discount proposal');
   await proposals.createProposal({
     action_type: 'vehicle.create',
+    tier: AgentPolicyTier.HUMAN_ONLY,
     payload_json: {
       customer_id: master.customers.pichler,
       make: 'Skoda',
@@ -191,6 +192,7 @@ async function seedTenantWideProposals(
   });
   await proposals.createProposal({
     action_type: 'sales_order.apply_discount',
+    tier: AgentPolicyTier.HUMAN_ONLY,
     payload_json: {
       sales_order_id: salesOrder.id,
       discount_percent: 5,

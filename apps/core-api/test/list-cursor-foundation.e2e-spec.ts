@@ -638,9 +638,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(res.body.meta.limit).toBe(50);
     });
 
-    it('WHEN vehicle cursor omits limit THEN meta.limit defaults to 25', async () => {
+    it('WHEN vehicle cursor omits limit THEN meta.limit defaults to 50', async () => {
       const res = await listCursor({}).expect(200);
-      expect(res.body.meta.limit).toBe(25);
+      expect(res.body.meta.limit).toBe(50);
     });
 
     it('WHEN filters match no rows THEN cursor list returns an empty page', async () => {
@@ -1265,9 +1265,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(res.body.meta.limit).toBe(100);
     });
 
-    it('WHEN inventory cursor omits limit THEN meta.limit defaults to 10', async () => {
+    it('WHEN inventory cursor omits limit THEN meta.limit defaults to 50', async () => {
       const res = await listInventoryCursor({}).expect(200);
-      expect(res.body.meta.limit).toBe(10);
+      expect(res.body.meta.limit).toBe(50);
     });
 
     it('WHEN inventory filters match no rows THEN cursor list returns an empty page', async () => {
@@ -1397,10 +1397,17 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
     let authToken: string;
     let listContext: Awaited<ReturnType<typeof mintListScopeContext>>;
     let customerId: string;
+    let siteId: string;
 
     beforeEach(async () => {
       ({ app, prisma, tenantId, authToken, otherTenantId } =
         await startTenantPair('list-cursor-inv-doc'));
+      // Invoices are listed per authorized site (AUT-2547): seed them on the caller's MAIN site.
+      siteId = (
+        await prisma.site.findFirstOrThrow({
+          where: { tenant_id: tenantId, code: 'MAIN' },
+        })
+      ).id;
       customerId = (
         await prisma.customer.create({
           data: { tenant_id: tenantId, first_name: 'Erika', last_name: 'Musterfrau' },
@@ -1423,10 +1430,12 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         due_date: Date;
         customer_id: string;
         tenant_id: string;
+        site_id: string | null;
       }> = {},
     ) {
       return {
         tenant_id: tenantId,
+        site_id: siteId,
         customer_id: customerId,
         status: InvoiceStatus.FINALIZED,
         date: new Date('2026-01-01T10:00:00.000Z'),
@@ -1713,7 +1722,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(new Set(desc.map((row) => row.id)).size).toBe(5);
     });
 
-    it('WHEN no sort is requested THEN the newest invoice comes first and meta.limit defaults to 25', async () => {
+    it('WHEN no sort is requested THEN the newest invoice comes first and meta.limit defaults to 50', async () => {
       await prisma.invoice.createMany({
         data: [
           invoiceRow({ date: new Date('2026-01-01T00:00:00.000Z'), invoice_number: 'OLD' }),
@@ -1727,13 +1736,74 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(res.body.meta).toEqual({
         nextCursor: null,
         hasNextPage: false,
-        limit: 25,
+        limit: 50,
         scopeContextDigest: listContext.scopeContextDigest,
       });
     });
 
-    it('WHEN the requested limit exceeds the ceiling THEN meta.limit is clamped to 100', async () => {
+    it('WHEN the requested limit exceeds the ceiling THEN it is capped at 100 (AUT-2619)', async () => {
       const res = await listInvoiceCursor({ limit: '500' }).expect(200);
+
+      expect(res.body.meta.limit).toBe(100);
+    });
+
+    function listInvoicesOffset(query: Record<string, string> = {}) {
+      return request(app.getHttpServer())
+        .get('/api/sales/invoices')
+        .query(query)
+        .set('Authorization', `Bearer ${authToken}`);
+    }
+
+    // AUT-2538 (R7): the list without pagination=cursor is bounded, never the whole tenant.
+    it('WHEN limit=2 without pagination=cursor THEN the list has 2 entries', async () => {
+      await prisma.invoice.createMany({
+        data: Array.from({ length: 5 }, () => invoiceRow()),
+      });
+
+      const res = await listInvoicesOffset({ limit: '2' }).expect(200);
+
+      expect(res.body).toHaveLength(2);
+    });
+
+    it('WHEN 200 invoices exist and no limit is sent THEN at most 50 come back, and page 2 continues', async () => {
+      await prisma.invoice.createMany({
+        data: Array.from({ length: 200 }, () => invoiceRow()),
+      });
+
+      const first = await listInvoicesOffset().expect(200);
+      const second = await listInvoicesOffset({ page: '2' }).expect(200);
+
+      expect(first.body).toHaveLength(50);
+      expect(second.body).toHaveLength(50);
+      const ids = [...first.body, ...second.body].map(
+        (row: { id: string }) => row.id,
+      );
+      expect(new Set(ids).size).toBe(100);
+    });
+
+    it('WHEN the list is read THEN entries carry no line items and 50 entries stay under 100 KB', async () => {
+      await prisma.invoice.createMany({
+        data: Array.from({ length: 30 }, () => invoiceRow()),
+      });
+
+      const res = await listInvoicesOffset().expect(200);
+
+      expect(res.body).toHaveLength(30);
+      expect(res.body[0]).not.toHaveProperty('items');
+      expect(JSON.stringify(res.body).length).toBeLessThan(100_000);
+    });
+
+    it.each(['0', '-1', 'abc', '999999999999'])(
+      'WHEN page=%s THEN 400 INVALID_PAGINATION',
+      async (page) => {
+        const res = await listInvoicesOffset({ page }).expect(400);
+
+        expect(res.body.code).toBe('INVALID_PAGINATION');
+      },
+    );
+
+    it('WHEN the requested limit is exactly the ceiling THEN meta.limit is 100', async () => {
+      const res = await listInvoiceCursor({ limit: '100' }).expect(200);
 
       expect(res.body.meta.limit).toBe(100);
     });
@@ -1799,6 +1869,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       await otherPrisma.invoice.create({
         data: invoiceRow({
           tenant_id: otherTenantId,
+          site_id: null,
           customer_id: other.id,
           invoice_number: 'RE-2026-0001',
         }),
@@ -1923,6 +1994,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         await otherPrisma.invoice.create({
           data: invoiceRow({
             tenant_id: otherTenantId,
+            site_id: null,
             customer_id: other.id,
             invoice_number: 'ST-OTHER-DRAFT',
             status: InvoiceStatus.DRAFT,

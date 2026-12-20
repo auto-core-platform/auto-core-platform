@@ -1,5 +1,5 @@
 import {
-  GLOBAL_LIST_LIMIT_MAX,
+  resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   listCursorParamForbiddenException,
   listCursorSortUnsupportedException,
@@ -7,8 +7,6 @@ import {
 } from '../common/list-cursor/index.js';
 
 export const CUSTOMER_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.customers;
-
-const CUSTOMER_CURSOR_DEFAULT_LIMIT = 50;
 
 /**
  * Cursor-capable customer sorts (ADR-0035 §3). Only `createdAt` is shipped: `company_name`, `email`,
@@ -35,6 +33,7 @@ export type CustomerCursorQuery = {
   search?: string;
   type?: 'PRIVATE' | 'COMPANY';
   restricted?: CustomerRestrictedFilter;
+  privacy_stale?: 'true';
   sortField?: string;
   sortDirection?: KeysetSortDirection;
   limit?: string;
@@ -69,11 +68,7 @@ export function resolveCustomerCursorSort(
 }
 
 export function resolveCustomerCursorLimit(limit?: string): number {
-  const parsed = Number.parseInt(limit ?? '', 10);
-  const requested = Number.isFinite(parsed)
-    ? parsed
-    : CUSTOMER_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return resolveListLimit(limit);
 }
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */
@@ -82,5 +77,6 @@ export function customerListFilterContext(query: CustomerCursorQuery) {
     search: query.search ?? '',
     type: query.type ?? '',
     restricted: query.restricted ?? '',
+    privacy_stale: query.privacy_stale ?? '',
   };
 }

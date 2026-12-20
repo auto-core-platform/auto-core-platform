@@ -8,7 +8,11 @@ const vendors = [
   { id: 'v-former', name: 'Ehemals Parts', is_active: false },
 ]
 
-vi.mock('@/api/vendors', () => ({ useVendors: vi.fn(() => ({ data: { data: vendors } })) }))
+const farVendor = { id: 'v-far', name: 'Zeta Teile', is_active: true }
+vi.mock('@/api/vendors', () => ({
+  useVendors: vi.fn(() => ({ data: { data: vendors } })),
+  useVendor: vi.fn((id: string) => ({ data: id === 'v-far' ? farVendor : undefined })),
+}))
 vi.mock('@/lib/i18n', () => ({ ensureNamespaceLoaded: vi.fn() }))
 
 afterEach(cleanup)
@@ -30,5 +34,10 @@ describe('VendorCombobox (AUT-1835)', () => {
     render(<VendorCombobox onChange={vi.fn()} clearLabel="Alle" onClear={vi.fn()} />)
     fireEvent.click(screen.getByRole('combobox'))
     expect(screen.getByText('Ehemals Parts')).toBeInTheDocument()
+  })
+
+  it('WHEN the selected vendor is not in the first list page THEN it is shown by id (AUT-2585)', () => {
+    render(<VendorCombobox value="v-far" onChange={vi.fn()} />)
+    expect(screen.getByRole('combobox')).toHaveTextContent('Zeta Teile')
   })
 })

@@ -16,18 +16,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatCurrency } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { PurchaseOrderLineCards } from "./PurchaseOrderLineCards";
 import {
   DeleteItemButton,
   ItemNameCell,
+  LineSku,
   QuantityCell,
   useLineLabels,
   type LineViewProps,
 } from "./PurchaseOrderLineParts";
 import { OverDeliveryNote } from "./ReceiveOverDelivery";
-import { purchaseOrderLineTotal } from "./purchase-order-total";
+import { formatLineTotal, purchaseOrderLineTotal } from "./purchase-order-total";
 import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
@@ -40,7 +40,9 @@ function LineItemRow({ orderId, item, highlighted, popped, editing, editable, on
         highlighted ? "bg-info/10" : ""
       }`}
     >
-      <TableCell>{sku}</TableCell>
+      <TableCell>
+        <LineSku item={item} sku={sku} />
+      </TableCell>
       <TableCell>
         <ItemNameCell item={item} name={name} />
         <OverDeliveryNote item={item} />
@@ -63,7 +65,7 @@ function LineItemRow({ orderId, item, highlighted, popped, editing, editable, on
         <UnitCostCell orderId={orderId} item={item} editable={editable} />
       </TableCell>
       <TableCell className="text-right font-medium" data-testid="po-line-total">
-        {formatCurrency(purchaseOrderLineTotal(item))}
+        {formatLineTotal(purchaseOrderLineTotal(item))}
       </TableCell>
       <TableCell className="text-right">
         <DeleteItemButton

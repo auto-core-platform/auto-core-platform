@@ -14,7 +14,11 @@ const scope = { tenantId: 'tenant-1', siteId: 'site-wien' };
 
 type Row = Record<string, unknown>;
 
-function buildPrisma(rows: Row[]) {
+function buildPrisma(
+  rows: Row[],
+  stockCounts: Record<string, number> = {},
+  withCreate = false,
+) {
   const matches = (row: Row, where: Row) =>
     Object.entries(where).every(([key, value]) => {
       if (value && typeof value === 'object' && 'in' in value) {
@@ -41,7 +45,22 @@ function buildPrisma(rows: Row[]) {
       },
     ),
   };
-  return { storageLocation } as never;
+  const creatable = withCreate
+    ? {
+        create: jest.fn(({ data }: { data: Row }) =>
+          Promise.resolve({ id: 'new', ...data }),
+        ),
+      }
+    : {};
+  const inventoryStock = {
+    count: jest.fn(({ where }: { where: { location_id: string } }) =>
+      Promise.resolve(stockCounts[where.location_id] ?? 0),
+    ),
+  };
+  return {
+    storageLocation: { ...storageLocation, ...creatable },
+    inventoryStock,
+  } as never;
 }
 
 const base = { tenant_id: 'tenant-1', site_id: 'site-wien', deletedAt: null };
@@ -234,7 +253,12 @@ describe('location code normalisation (AUT-2152)', () => {
       type: LocationType.warehouse,
     });
     expect(prisma.storageLocation.findFirst).toHaveBeenCalledWith({
-      where: { tenant_id: 'tenant-1', site_id: 'site-wien', code: 'ZZACC-L' },
+      where: {
+        tenant_id: 'tenant-1',
+        site_id: 'site-wien',
+        code: 'ZZACC-L',
+        deletedAt: null,
+      },
     });
     expect(create).toHaveBeenCalledWith({
       data: expect.objectContaining({ code: 'ZZACC-L' }),
@@ -258,5 +282,149 @@ describe('location code normalisation (AUT-2152)', () => {
       response: { code: 'LOCATION_CODE_EXISTS', field: 'code' },
     });
     expect(prisma.storageLocation.create).not.toHaveBeenCalled();
+  });
+
+  it.each(['ä!', 'A B', 'qa24 r8 fach 3 ä!'])(
+    'rejects code %j on create with a field error and stores nothing (AUT-2565)',
+    async (code) => {
+      const prisma = {
+        storageLocation: { findFirst: jest.fn(), create: jest.fn() },
+      };
+      await expect(
+        createStorageLocation(prisma as never, scope, {
+          name: 'X',
+          code,
+          type: LocationType.warehouse,
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'LOCATION_CODE_INVALID_CHARS',
+          field_issues: [
+            { field: 'code', code: 'LOCATION_CODE_INVALID_CHARS' },
+          ],
+        },
+      });
+      expect(prisma.storageLocation.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects a changed code with invalid characters on update', async () => {
+    await expect(
+      updateStorageLocation(buildPrisma(fixture()), scope, 'shelf-1', {
+        code: 'a b!',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'LOCATION_CODE_INVALID_CHARS' },
+    });
+  });
+
+  it('keeps a legacy code with invalid characters editable when it is unchanged', async () => {
+    const rows = fixture();
+    rows.find((r) => r.id === 'shelf-1')!.code = 'ALT CODE Ä';
+    const updated = await updateStorageLocation(
+      buildPrisma(rows),
+      scope,
+      'shelf-1',
+      { name: 'Neu', code: 'ALT CODE Ä' },
+    );
+    expect(updated.name).toBe('Neu');
+  });
+
+  it('keeps a legacy lower-case code with invalid characters editable', async () => {
+    const rows = fixture();
+    rows.find((r) => r.id === 'shelf-1')!.code = 'alt ä';
+    const updated = await updateStorageLocation(
+      buildPrisma(rows),
+      scope,
+      'shelf-1',
+      { name: 'Neu', code: 'ALT Ä' },
+    );
+    expect(updated.name).toBe('Neu');
+  });
+});
+
+describe('type change invariants (AUT-2555)', () => {
+  it('rejects a shelf that becomes a bin while it still has a sub-location', async () => {
+    const rows = fixture();
+    await expect(
+      updateStorageLocation(buildPrisma(rows), scope, 'shelf-1', {
+        type: LocationType.bin,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'LOCATION_PARENT_TYPE_INVALID' },
+    });
+    expect(rows.find((r) => r.id === 'shelf-1')?.type).toBe(LocationType.shelf);
+  });
+
+  it('rejects a bin with stock that changes to a type that cannot hold stock', async () => {
+    const rows = fixture();
+    await expect(
+      updateStorageLocation(buildPrisma(rows, { 'bin-1': 3 }), scope, 'bin-1', {
+        type: LocationType.aisle,
+        parentId: 'wh-1',
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'LOCATION_HAS_STOCK', stockCount: '3' },
+    });
+    expect(rows.find((r) => r.id === 'bin-1')?.type).toBe(LocationType.bin);
+  });
+
+  it('lets an empty bin change to a type that cannot hold stock', async () => {
+    const updated = await updateStorageLocation(
+      buildPrisma(fixture()),
+      scope,
+      'bin-1',
+      { type: LocationType.aisle, parentId: 'wh-1' },
+    );
+    expect(updated.type).toBe(LocationType.aisle);
+  });
+
+  it('rejects a warehouse under a parent', async () => {
+    await expect(
+      updateStorageLocation(buildPrisma(fixture()), scope, 'shelf-1', {
+        type: LocationType.warehouse,
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('location codes of deleted locations (AUT-2555)', () => {
+  const withDeleted = (): Row[] => [
+    ...fixture(),
+    {
+      ...base,
+      id: 'bin-old',
+      code: 'F-OLD',
+      name: 'Altes Fach',
+      type: LocationType.bin,
+      parent_id: 'shelf-1',
+      is_system: false,
+      is_active: true,
+      deletedAt: new Date('2026-01-01T00:00:00Z'),
+    },
+  ];
+
+  it('creates a location with the code of a deleted one', async () => {
+    const prisma = buildPrisma(withDeleted(), {}, true);
+    await expect(
+      createStorageLocation(prisma, scope, {
+        name: 'Neu',
+        code: 'f-old',
+        type: LocationType.bin,
+        parentId: 'shelf-1',
+      }),
+    ).resolves.toMatchObject({ code: 'F-OLD' });
+  });
+
+  it('still rejects the code of an active location', async () => {
+    await expect(
+      createStorageLocation(buildPrisma(withDeleted()), scope, {
+        name: 'Neu',
+        code: 'f-1',
+        type: LocationType.bin,
+        parentId: 'shelf-1',
+      }),
+    ).rejects.toMatchObject({ response: { code: 'LOCATION_CODE_EXISTS' } });
   });
 });

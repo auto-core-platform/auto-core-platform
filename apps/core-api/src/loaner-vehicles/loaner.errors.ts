@@ -20,6 +20,7 @@ import {
   LOANER_ORDER_CUSTOMER_MISMATCH,
   LOANER_ORDER_NOT_OPEN,
   LOANER_RETURN_BEFORE_HANDOVER,
+  LOANER_VEHICLE_ALREADY_IN_FLEET,
   LOANER_VEHICLE_CUSTOMER_OWNED,
   LOANER_VEHICLE_ON_LOAN,
   LOANER_VEHICLE_OVERDUE,
@@ -212,6 +213,17 @@ export function loanerVehicleCustomerOwnedException(
     message:
       'A vehicle owned by a customer cannot be added to the loaner fleet.',
     ownerName,
+  });
+}
+
+/** The vehicle is already a fleet row; `displayName` names that row for the client copy. */
+export function loanerVehicleAlreadyInFleetException(
+  displayName: string,
+): ConflictException {
+  return new ConflictException({
+    code: LOANER_VEHICLE_ALREADY_IN_FLEET,
+    message: 'This vehicle is already in the loaner fleet.',
+    displayName,
   });
 }
 

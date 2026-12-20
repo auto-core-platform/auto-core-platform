@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
-import { useCursorList, type CursorListQueryParams } from './cursor-list'
+import { useCursorList, type CappedListCount, type CursorListQueryParams } from './cursor-list'
+import { fetchCursorListCount } from './cursor-list-fetch'
 import { resolveCustomFieldCursorQuery } from './data-table-query'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { customerKeys, useCustomers } from './customers'
@@ -19,12 +21,13 @@ function isCustomerCursorSort(sortField?: string): boolean {
   return sortField === undefined || Object.hasOwn(CURSOR_SORT_FIELDS, sortField)
 }
 
-function customerListFilters(queryParams: DataTableQueryParams, customFilters: CursorListQueryParams) {
+export function customerListFilters(queryParams: DataTableQueryParams, customFilters: CursorListQueryParams) {
   return {
     ...customFilters,
     search: queryParams.search || undefined,
     type: queryParams.filters.find((filter) => filter.field === 'type')?.value,
     restricted: queryParams.filters.find((filter) => filter.field === 'restricted')?.value,
+    privacy_stale: queryParams.filters.find((filter) => filter.field === 'privacy_stale')?.value,
   }
 }
 
@@ -35,6 +38,7 @@ function customerEpisodeKey(queryParams: DataTableQueryParams, customFilters: Cu
     search: filters.search ?? '',
     type: filters.type ?? '',
     restricted: filters.restricted ?? '',
+    privacy_stale: filters.privacy_stale ?? '',
     sortField: queryParams.sortField ?? '',
     sortDirection: queryParams.sortDirection ?? '',
   })
@@ -108,4 +112,16 @@ export function useCustomerListState(queryParams: DataTableQueryParams, customFi
       hasUsableData: responseData !== undefined,
     },
   }
+}
+
+/** Own key suffix: the filtered list's count (same URL) uses scope-echo handling this plain read does not. */
+const RESTRICTED_HINT_KEY: CursorListQueryParams = { restricted: 'true', purpose: 'restricted-hint' }
+
+/** Count of legacy-restricted (GDPR_INACTIVE_3Y import) customers; the list hides them by default (AUT-2474). */
+export function useRestrictedCustomerCount(): CappedListCount | undefined {
+  const { data } = useQuery({
+    queryKey: customerKeys.cappedCount(RESTRICTED_HINT_KEY),
+    queryFn: ({ signal }) => fetchCursorListCount<CappedListCount>('/api/customers/capped-count?restricted=true', signal),
+  })
+  return data
 }

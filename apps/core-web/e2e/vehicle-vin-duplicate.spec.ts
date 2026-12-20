@@ -4,7 +4,6 @@ import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { createMockCustomer, createMockListResponse, createMockVehicleListItem } from './utils/mock-factories'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
-import { expectNoPageScroll } from './utils/phone-layout'
 
 /**
  * AUT-1747: a VIN that already exists names the vehicle and links it, on create and on the inline edit.
@@ -99,12 +98,12 @@ async function attachFieldState(page: Page, testInfo: TestInfo, name: string, al
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
-async function submitGolf(page: Page, counter: { n: number }) {
+async function submitGolf(page: Page, counter: { n: number }, response: { status: number; body: unknown } = VIN_TAKEN) {
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', [])
   await mockJson(page, '/api/vehicles/capped-count', { count: 0, isCapped: false })
   await mockJson(page, '/api/vehicles', createMockListResponse([]))
-  await mockWrite(page, '/api/vehicles', 'POST', counter)
+  await mockWrite(page, '/api/vehicles', 'POST', counter, response)
   const corePage = new AutoCorePage(page, deVehicles.list.addVehicle)
   await corePage.navigate('/vehicles')
   await corePage.createButton.first().click()
@@ -119,42 +118,74 @@ for (const viewport of [
   { width: 1280, height: 800 },
   { width: 375, height: 812 },
 ]) {
-  test.describe(`Vehicle VIN taken at ${viewport.width}px (AUT-1747)`, () => {
+  test.describe(`Vehicle VIN taken at ${viewport.width}px (AUT-1747, AUT-2485)`, () => {
     test.use({ viewport })
 
-    if (viewport.width !== 1280) {
-      test('WHEN Edit is chosen THEN the dialog reopens with every entry and the text at the VIN field', async ({ page }, testInfo) => {
-        const problems = watchForErrors(page)
-        await submitGolf(page, { n: 0 })
+    test('WHEN the VIN is taken on create THEN the dialog stays open with every entry and names the vehicle at the VIN field', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const posts = { n: 0 }
+      await submitGolf(page, posts)
 
-        await test.step('VIN taken on create: the row names the vehicle and links it', async () => {
-          const alert = page.getByRole('alert')
-          await expect(alert).toContainText(TAKEN_TEXT)
-          const link = alert.getByRole('link', { name: deVehicles.dialog.openExisting })
-          await expect(link).toHaveAttribute('href', '/vehicles/veh-existing')
-          if (viewport.width < 640) expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-          await expectNoPageScroll(page)
-          expect(problems).toEqual([])
-          await testInfo.attach(`vehicle-vin-taken-row-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
-        })
+      const dialog = page.getByRole('dialog')
+      const notice = dialog.getByRole('alert').filter({ hasText: TAKEN_TEXT })
+      await expect(notice).toBeVisible()
+      const link = notice.getByRole('link', { name: deVehicles.dialog.openExisting })
+      await expect(link).toHaveAttribute('href', '/vehicles/veh-existing')
+      if (viewport.width < 640) expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect(dialog.getByRole('textbox', { name: deVehicles.dialog.make, exact: true })).toHaveValue('VW')
+      await expect(dialog.getByRole('textbox', { name: deVehicles.dialog.model, exact: true })).toHaveValue('Golf VII')
+      await expect(dialog.getByRole('textbox', { name: deVehicles.dialog.vin, exact: true })).toHaveValue('wvw zzz 1kz 8w 123456')
+      // No list row, no placeholder and no toast: the refusal is named once, at the field.
+      await expect(page.getByText(TAKEN_TEXT)).toHaveCount(1)
+      await expect(page.locator('[data-table-row="true"]')).toHaveCount(0)
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+      expect(posts.n).toBe(1)
+      expect(problems).toEqual([])
+      await attachFieldState(page, testInfo, `vehicle-vin-taken-create-de-${viewport.width}`, TAKEN_TEXT)
+    })
 
-        await test.step('Edit reopens the dialog with every entry and the text at the VIN field', async () => {
-          await page.getByRole('alert').getByRole('button', { name: deVehicles.dialog.editEntries }).click()
+    test('WHEN the VIN is corrected after the refusal THEN the vehicle is created and the dialog closes', async ({ page }, testInfo) => {
+      const posts = { n: 0 }
+      await submitGolf(page, posts)
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByRole('alert').filter({ hasText: TAKEN_TEXT })).toBeVisible()
 
-          await expect(page.getByRole('textbox', { name: deVehicles.dialog.make, exact: true })).toHaveValue('VW')
-          await expect(page.getByRole('textbox', { name: deVehicles.dialog.model, exact: true })).toHaveValue('Golf VII')
-          const vin = page.getByRole('textbox', { name: deVehicles.dialog.vin, exact: true })
-          await expect(vin).toHaveValue('WVWZZZ1KZ8W123456')
-          const notice = page.getByRole('dialog').getByRole('alert')
-          await expect(notice).toContainText(TAKEN_TEXT)
-          await expect(notice.getByRole('link', { name: deVehicles.dialog.openExisting })).toHaveAttribute('href', '/vehicles/veh-existing')
-          await notice.scrollIntoViewIfNeeded()
-          await expect(notice).toBeInViewport()
-          expect(problems).toEqual([])
-          await testInfo.attach(`vehicle-vin-taken-edit-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
-        })
+      await page.unroute(AutoCorePage.apiRouteMatcher('/api/vehicles'))
+      await mockJson(page, '/api/vehicles', createMockListResponse([]))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        posts.n += 1
+        const created = createMockVehicleListItem({ id: 'veh-new', make: 'VW', model: 'Golf VII' })
+        return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
       })
-    }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-new'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockVehicleListItem({ id: 'veh-new', make: 'VW', model: 'Golf VII' })) }),
+      )
+      await dialog.getByRole('textbox', { name: deVehicles.dialog.vin, exact: true }).fill('WVWZZZ1KZ8W123457')
+      await expect(dialog.getByRole('alert').filter({ hasText: TAKEN_TEXT })).toHaveCount(0)
+      await dialog.getByRole('button', { name: deVehicles.dialog.create }).click()
+
+      await expect(dialog).toBeHidden()
+      await expect(page.locator('[data-table-row="true"]', { hasText: 'VW Golf VII' })).toBeVisible()
+      expect(posts.n).toBe(2)
+      await testInfo.attach(`vehicle-vin-corrected-created-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN the server answers 5xx on create THEN the dialog keeps its entries and no list row appears', async ({ page }, testInfo) => {
+      const posts = { n: 0 }
+      await submitGolf(page, posts, { status: 500, body: { statusCode: 500, message: 'boom' } })
+
+      const dialog = page.getByRole('dialog')
+      // AUT-2701: the refused create keeps the dialog open with its entries.
+      await expect(dialog).toBeVisible()
+      await expect(page.locator('[data-sonner-toast]', { hasText: deVehicles.dialog.saveFailed })).toBeVisible()
+      await expect(dialog.getByRole('textbox', { name: deVehicles.dialog.make, exact: true })).toHaveValue('VW')
+      await expect(dialog.getByRole('textbox', { name: deVehicles.dialog.vin, exact: true })).toHaveValue('wvw zzz 1kz 8w 123456')
+      await expect(dialog.getByRole('button', { name: deVehicles.dialog.create })).toBeEnabled()
+      await expect(page.locator('[data-table-row="true"]')).toHaveCount(0)
+      expect(posts.n).toBe(1)
+      await testInfo.attach(`vehicle-create-5xx-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
 
     test('WHEN the VIN is changed inline to a taken one THEN one PATCH is sent and the field names the vehicle', async ({ page }, testInfo) => {
       const problems = watchForErrors(page)

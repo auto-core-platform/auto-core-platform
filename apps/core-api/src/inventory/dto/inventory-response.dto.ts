@@ -143,6 +143,13 @@ export class InventoryItemResponseDto {
   @ApiProperty()
   quantity_available!: number;
 
+  @ApiProperty({
+    required: false,
+    description:
+      'Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)',
+  })
+  availability_clamped?: boolean;
+
   @ApiProperty({ description: 'Unit of measure (pcs, l, m, kg, set)' })
   unit!: string;
 
@@ -201,6 +208,12 @@ export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {
     description: 'End of the supersession chain with its available quantity',
   })
   available_successor?: InventoryAvailableSuccessorDto | null;
+
+  @ApiProperty({
+    description:
+      'True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554).',
+  })
+  unit_locked!: boolean;
 }
 
 export class InventoryTransactionItemDto {

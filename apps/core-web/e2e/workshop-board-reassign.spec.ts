@@ -34,8 +34,8 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
     bays: [createMockBay({ id: BAY_ID, name: 'Bay 01', isActive: true, sortOrder: 1 }), createMockBay({ id: BAY_2_ID, name: 'Bay 02', isActive: true, sortOrder: 2 })],
   }
 
-  async function setup(page: Page, opts: { resourcesStatus?: number; viewMode?: 'mechanic' | 'bay' } = {}) {
-    const board = structuredClone(orders)
+  async function setup(page: Page, opts: { resourcesStatus?: number; viewMode?: 'mechanic' | 'bay'; extraOrders?: Record<string, unknown>[] } = {}) {
+    const board = structuredClone([...orders, ...(opts.extraOrders ?? [])])
     await page.addInitScript((mode) => {
       window.localStorage.setItem('workshop-board-view-mode', mode)
     }, opts.viewMode ?? 'mechanic')
@@ -236,4 +236,43 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
     expect(errors).toEqual([])
     await testInfo.attach('aut-1874-toast-bay-unassigned-de', { body: await unassignedToast.screenshot(), contentType: 'image/png' })
   })
+
+  const scheduledOrder = {
+    ...baseOrder,
+    id: 'o6',
+    orderNumber: 'WO-6',
+    status: 'SCHEDULED',
+    mechanicId: null,
+    bayId: BAY_ID,
+    scheduledStartAt: '2026-12-16T09:00:00.000Z',
+    scheduledEndAt: '2026-12-16T11:00:00.000Z',
+  }
+
+  for (const viewport of [{ name: 'desktop', width: 1280, height: 800 }, { name: '375', width: 375, height: 800 }]) {
+    test(`AUT-2512: WHEN the bay of a scheduled order is removed THEN a dialog asks first and the order lands in Nicht zugewiesen (${viewport.name})`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await setup(page, { viewMode: 'bay', extraOrders: [scheduledOrder] })
+      await page.getByTestId('workshop-order-card-o6').getByRole('button', { name: workshopOrderAssignAria('WO-6') }).click()
+      await page.getByTestId('unassign-bay').click()
+
+      const dialog = page.getByTestId('board-bay-removal-dialog')
+      await expect(dialog).toContainText('Arbeitsplatz entfernen?')
+      await expect(dialog).toContainText('WO-6 bleibt terminiert, aber ohne Arbeitsplatz.')
+      await testInfo.attach(`aut-2512-bay-removal-dialog-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByTestId('board-bay-removal-cancel').click()
+      await expect(dialog).toBeHidden()
+      await expect(page.getByTestId(`board-column-${BAY_ID}`)).toContainText('WO-6')
+
+      await page.getByTestId('workshop-order-card-o6').getByRole('button', { name: workshopOrderAssignAria('WO-6') }).click()
+      await page.getByTestId('unassign-bay').click()
+      const request = page.waitForRequest((r) => r.url().includes('/api/workshop/board/assign') && r.method() === 'PATCH')
+      await page.getByTestId('board-bay-removal-confirm').click()
+      expect(JSON.parse((await request).postData() ?? '{}')).toEqual({ orderId: 'o6', bayId: null })
+      await expect(page.getByTestId('board-column-unassigned')).toContainText('WO-6')
+      expect(errors).toEqual([])
+      await testInfo.attach(`aut-2512-bay-removal-done-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
 })

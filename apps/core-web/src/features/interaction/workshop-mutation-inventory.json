@@ -60,6 +60,12 @@
       "serverConfirmedReason": "Parts pick writes stock reservations and inventory transfers; client cannot safely predict availability."
     },
     {
+      "operationId": "workshop.pick-line.release-ordered",
+      "owningHook": "useReleaseOrderedPickLine",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Releasing an ordered part detaches purchase-order reservations; the server decides what is still unreceived."
+    },
+    {
       "operationId": "workshop.part-request.assign",
       "owningHook": "useAssignWorkshopPartRequest",
       "classification": "server-confirmed",
@@ -76,6 +82,12 @@
       "owningHook": "useIssueWorkshopPartLine",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Issuing a staged part consumes reservations and books stock out on the ledger; the server decides what was staged."
+    },
+    {
+      "operationId": "workshop.order.line.undo-issue-part",
+      "owningHook": "useUndoIssueWorkshopPartLine",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Undoing an issue posts a counter-booking on the ledger once; the server refuses a second undo."
     },
     {
       "operationId": "workshop.order.create-invoice",
@@ -287,6 +299,12 @@
       "owningHook": "useUploadVoiceNote",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Voice-note upload and transcription is an external side effect."
+    },
+    {
+      "operationId": "workshop.order.cancel",
+      "owningHook": "useCancelWorkshopOrder",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling releases part reservations and checks that no work, invoice or loaner started; the server decides."
     },
     {
       "operationId": "workshop.order.notes.undo",

@@ -68,7 +68,7 @@ Each provider runs three parallel queries against the trigram indexes from AUT-6
 
 `%`, `_` and `\` typed by the user are escaped, so they are literal characters. The best tier wins per entity; there is no `count()` anywhere.
 
-Two fields are narrower than the tiers: an email is looked up exact and as prefix only (no contains), and a plate is matched on `vehicles.plate_normalized` exact and prefix only (no contains), so the btree index `(tenant_id, plate_normalized)` serves it. A VIN fragment uses the same three tiers, with the contains tier being a suffix match (`endsWith`).
+Two fields are narrower than the tiers: an email is looked up exact and as prefix only (no contains), and a plate is matched exact and prefix only (no contains), on `vehicles.plate_normalized` and on `vehicles.plate_after_district` (AUT-2491: the plate without district code and separators, generated column, `W-QA24B` → `QA24B`), so `QA24` and `QA24B` find `W-QA24B` directly. Both are served by btree indexes `(tenant_id, plate_normalized)` and `(tenant_id, plate_after_district text_pattern_ops)`; there is no trigram index for plates. A VIN fragment uses the same three tiers, with the contains tier being a suffix match (`endsWith`).
 
 | Type | Matches |
 |---|---|

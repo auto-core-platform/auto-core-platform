@@ -24,6 +24,35 @@ export type ReadyEmailNoticeCode = (typeof READY_EMAIL_NOTICE_CODES)[number];
 export interface WorkshopReadyEmailNotice {
   code: ReadyEmailNoticeCode;
   message: string;
+  /** AUT-2509: set when an advisor told the customer by phone; the blocked hint then ends. */
+  phone_informed_at?: string | null;
+}
+
+const PHONE_REPLACEABLE_CODES: ReadonlySet<ReadyEmailNoticeCode> = new Set([
+  'BLOCKED_NO_CUSTOMER',
+  'BLOCKED_EMAIL_NOT_CONFIRMED',
+  'BLOCKED_EMAIL_MISSING',
+  'BLOCKED_EMAIL_INVALID',
+  'BLOCKED_VEHICLE_INCOMPLETE',
+  'BLOCKED_SELLER_INCOMPLETE',
+  'NOT_QUEUED',
+  'FAILED',
+  'SUPPRESSED',
+]);
+
+/** AUT-2509: a recorded phone call replaces a blocked or failed email hint (channel PHONE, with its time). */
+export function withPhoneInformed(
+  notice: WorkshopReadyEmailNotice | null,
+  phoneInformedAt: Date | null,
+): WorkshopReadyEmailNotice | null {
+  if (
+    !notice ||
+    !phoneInformedAt ||
+    !PHONE_REPLACEABLE_CODES.has(notice.code)
+  ) {
+    return notice;
+  }
+  return { ...notice, phone_informed_at: phoneInformedAt.toISOString() };
 }
 
 const REFUSAL_TO_NOTICE: Record<

@@ -4,6 +4,7 @@ import {
   addMonthsInputValue,
   daysUntilExpiry,
   expiryWarning,
+  maxExpiryInputValue,
   resolveExpiresAt,
 } from './api-key-expiry'
 
@@ -20,10 +21,13 @@ describe('api-key-expiry', () => {
     expect(addMonthsInputValue(6, NOW)).toBe('2026-07-31')
   })
 
-  it('resolves the preset, custom and unlimited choices', () => {
-    expect(resolveExpiresAt('never', '2027-01-01', NOW)).toBeUndefined()
+  it('resolves the preset and custom choices and caps them at one year', () => {
+    expect(resolveExpiresAt('custom', '2030-01-01', NOW)).toBe(new Date(`${maxExpiryInputValue(NOW)}T23:59:59`).toISOString())
+    expect(maxExpiryInputValue(new Date(2027, 0, 31))).toBe('2028-01-31')
+    // 12 months across a 29 February are 366 days: capped, so the API accepts it.
+    expect(resolveExpiresAt('12', '', new Date(2027, 2, 1, 10))).toBe(new Date('2028-02-29T23:59:59').toISOString())
     expect(resolveExpiresAt('custom', '', NOW)).toBeUndefined()
-    expect(resolveExpiresAt('custom', '2027-05-04', NOW)).toBe(new Date('2027-05-04T23:59:59').toISOString())
+    expect(resolveExpiresAt('custom', '2026-05-04', NOW)).toBe(new Date('2026-05-04T23:59:59').toISOString())
     expect(resolveExpiresAt('12', '', NOW)).toBe(new Date('2027-01-31T23:59:59').toISOString())
   })
 

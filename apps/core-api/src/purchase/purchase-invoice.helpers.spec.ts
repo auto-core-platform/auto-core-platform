@@ -1,13 +1,138 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import {
+  NotFoundException,
+  BadRequestException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { LegalEntityCountry, Prisma } from '@prisma/client';
+import { readFileSync } from 'node:fs';
 import {
   aggregatePoItemTotals,
-  calculateLineAmounts,
+  assertPurchaseInvoiceInput,
+  calculateLineAmounts as calculateLineAmountsWithPolicy,
+  purchaseTaxPolicyForCountry,
+  resolvePurchaseTaxPolicy,
+  sumLineTotals,
   validatePoItemsAvailability,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
 
+const AT_POLICY = purchaseTaxPolicyForCountry(LegalEntityCountry.AT);
+const DE_POLICY = purchaseTaxPolicyForCountry(LegalEntityCountry.DE);
+const calculateLineAmounts = (
+  items: Parameters<typeof calculateLineAmountsWithPolicy>[0],
+  tenantId: string,
+) => calculateLineAmountsWithPolicy(items, tenantId, AT_POLICY);
+
 describe('purchase-invoice.helpers', () => {
+  describe('purchase tax policy per country (AUT-2883)', () => {
+    it('AT: 20, 13, 10, 0 with 20 as standard rate', () => {
+      expect(AT_POLICY).toEqual({
+        country: 'AT',
+        allowedRates: [20, 13, 10, 0],
+        defaultRate: 20,
+      });
+    });
+
+    it('DE: 19, 7, 0 with 19 as standard rate', () => {
+      expect(DE_POLICY).toEqual({
+        country: 'DE',
+        allowedRates: [19, 7, 0],
+        defaultRate: 19,
+      });
+    });
+
+    it.each([19, 7, 0])('DE accepts rate %s', (taxRate) => {
+      const { linesData } = calculateLineAmountsWithPolicy(
+        [{ description: 'A', quantity: 1, unitPrice: 100, taxRate }],
+        'tenant-1',
+        DE_POLICY,
+      );
+      expect(linesData[0].tax_rate).toBe(taxRate);
+    });
+
+    it('DE books 19 % on 100 as 119.00', () => {
+      const { totalAmount } = calculateLineAmountsWithPolicy(
+        [{ description: 'A', quantity: 1, unitPrice: 100, taxRate: 19 }],
+        'tenant-1',
+        DE_POLICY,
+      );
+      expect(totalAmount.toFixed(2)).toBe('119.00');
+    });
+
+    it('DE uses 19 for a domestic line without a rate', () => {
+      const { linesData } = calculateLineAmountsWithPolicy(
+        [{ description: 'A', quantity: 1, unitPrice: 100 }],
+        'tenant-1',
+        DE_POLICY,
+      );
+      expect(linesData[0].tax_rate).toBe(19);
+    });
+
+    it.each([20, 13, 10])(
+      'DE rejects Austrian rate %s and names 19, 7, 0',
+      (taxRate) => {
+        try {
+          calculateLineAmountsWithPolicy(
+            [{ description: 'A', quantity: 1, unitPrice: 100, taxRate }],
+            'tenant-1',
+            DE_POLICY,
+          );
+          throw new Error('expected rejection');
+        } catch (error) {
+          expect((error as BadRequestException).getResponse()).toMatchObject({
+            code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',
+            rates: '19, 7, 0',
+          });
+        }
+      },
+    );
+
+    it.each([19, 7])(
+      'AT rejects German rate %s and names 20, 13, 10, 0',
+      (taxRate) => {
+        try {
+          calculateLineAmounts(
+            [{ description: 'A', quantity: 1, unitPrice: 100, taxRate }],
+            'tenant-1',
+          );
+          throw new Error('expected rejection');
+        } catch (error) {
+          expect((error as BadRequestException).getResponse()).toMatchObject({
+            code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',
+            rates: '20, 13, 10, 0',
+          });
+        }
+      },
+    );
+
+    it('resolves the country from the site of the given tenant only', async () => {
+      const findFirst = jest
+        .fn()
+        .mockResolvedValue({ legal_entity: { country_iso: 'DE' } });
+      const policy = await resolvePurchaseTaxPolicy(
+        { site: { findFirst } } as never,
+        'tenant-1',
+        'site-1',
+      );
+      expect(policy.country).toBe('DE');
+      expect(findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'site-1', tenant_id: 'tenant-1' },
+        }),
+      );
+    });
+
+    it('404 when the site is not in the tenant', async () => {
+      await expect(
+        resolvePurchaseTaxPolicy(
+          { site: { findFirst: jest.fn().mockResolvedValue(null) } } as never,
+          'tenant-1',
+          'site-x',
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
   describe('aggregatePoItemTotals', () => {
     it('should correctly aggregate quantities for lines with purchaseOrderItemId', () => {
       const lines = [
@@ -122,7 +247,7 @@ describe('purchase-invoice.helpers', () => {
 
       const result = calculateLineAmounts(lines, 'tenant-1');
 
-      expect(result.totalAmount).toBe(120); // 100 net + 20 tax
+      expect(result.totalAmount.toNumber()).toBe(120); // 100 net + 20 tax
       expect(result.linesData).toEqual([
         {
           tenant_id: 'tenant-1',
@@ -132,9 +257,10 @@ describe('purchase-invoice.helpers', () => {
           unit_price: 50,
           tax_rate: 20,
           tax_code: 'DOMESTIC',
-          line_total: 120,
+          line_total: expect.anything(),
         },
       ]);
+      expect(result.linesData[0].line_total.toNumber()).toBe(120);
     });
 
     it('should compute net, tax, and line total with custom tax rate', () => {
@@ -149,9 +275,9 @@ describe('purchase-invoice.helpers', () => {
 
       const result = calculateLineAmounts(lines, 'tenant-1');
 
-      expect(result.totalAmount).toBe(110); // 100 net + 10 tax
+      expect(result.totalAmount.toNumber()).toBe(110); // 100 net + 10 tax
       expect(result.linesData[0].tax_rate).toBe(10);
-      expect(result.linesData[0].line_total).toBe(110);
+      expect(result.linesData[0].line_total.toNumber()).toBe(110);
     });
 
     it('should handle multiple lines and sum totalAmount', () => {
@@ -164,7 +290,7 @@ describe('purchase-invoice.helpers', () => {
 
       // Line A: 100 net, 0 tax = 100
       // Line B: 400 net, 80 tax = 480
-      expect(result.totalAmount).toBe(580);
+      expect(result.totalAmount.toNumber()).toBe(580);
       expect(result.linesData).toHaveLength(2);
     });
   });
@@ -257,7 +383,7 @@ describe('purchase-invoice.helpers', () => {
         line(taxCode, rate),
         't',
       );
-      expect(cents(totalAmount)).toBe(cents(100 + rate));
+      expect(cents(totalAmount.toNumber())).toBe(cents(100 + rate));
       expect(linesData[0].tax_code).toBe(taxCode);
     });
 
@@ -268,7 +394,7 @@ describe('purchase-invoice.helpers', () => {
       );
       const expected = taxCode === 'DOMESTIC' ? 20 : 0;
       expect(linesData[0].tax_rate).toBe(expected);
-      expect(cents(totalAmount)).toBe(cents(100 + expected));
+      expect(cents(totalAmount.toNumber())).toBe(cents(100 + expected));
     });
 
     it('defaults to DOMESTIC with 20 % without code and rate', () => {
@@ -277,7 +403,7 @@ describe('purchase-invoice.helpers', () => {
         't',
       );
       expect(linesData[0].tax_code).toBe('DOMESTIC');
-      expect(cents(totalAmount)).toBe(12000);
+      expect(cents(totalAmount.toNumber())).toBe(12000);
     });
   });
 
@@ -319,20 +445,43 @@ describe('purchase-invoice.helpers', () => {
       }).toThrow(NotFoundException);
     });
 
-    it('should throw BadRequestException if PO item vendor does not match invoice vendor', () => {
+    it('should throw 404 without the IDs if PO item vendor does not match invoice vendor', () => {
+      expect.assertions(2);
       const requested = new Map<string, number>([['poi-2', 1]]);
 
       expect(() => {
         validatePoItemsAvailability(mockPoItemsById, requested, 'vendor-1'); // belongs to vendor-2
-      }).toThrow(BadRequestException);
+      }).toThrow(NotFoundException);
+      try {
+        validatePoItemsAvailability(mockPoItemsById, requested, 'vendor-1');
+      } catch (e) {
+        expect(
+          JSON.stringify((e as NotFoundException).getResponse()),
+        ).not.toMatch(/poi-2|vendor-1|vendor-2/);
+      }
     });
 
-    it('should throw BadRequestException if requested quantity exceeds pending quantity', () => {
+    it('should throw 422 PURCHASE_INVOICE_QTY_EXCEEDS_PENDING with params if requested quantity exceeds pending quantity', () => {
+      expect.assertions(3);
       const requested = new Map<string, number>([['poi-1', 7]]); // only 6 pending
 
       expect(() => {
         validatePoItemsAvailability(mockPoItemsById, requested, 'vendor-1');
-      }).toThrow(BadRequestException);
+      }).toThrow(UnprocessableEntityException);
+      try {
+        validatePoItemsAvailability(mockPoItemsById, requested, 'vendor-1');
+      } catch (e) {
+        expect((e as UnprocessableEntityException).getResponse()).toMatchObject(
+          {
+            code: 'PURCHASE_INVOICE_QTY_EXCEEDS_PENDING',
+            requested: '7',
+            pending: '6',
+          },
+        );
+        expect(
+          JSON.stringify((e as UnprocessableEntityException).getResponse()),
+        ).not.toContain('poi-1');
+      }
     });
 
     it('should compare decimal pending quantities without Number() precision loss', () => {
@@ -356,7 +505,130 @@ describe('purchase-invoice.helpers', () => {
 
       expect(() => {
         validatePoItemsAvailability(decimalPoItems, exceedsPending, 'vendor-1');
-      }).toThrow(BadRequestException);
+      }).toThrow(UnprocessableEntityException);
+    });
+  });
+
+  describe('one calculation: lines rounded, total = sum of lines (AUT-2571)', () => {
+    const codeOf = (fn: () => unknown) => {
+      try {
+        fn();
+      } catch (e) {
+        return (e as { getResponse: () => { code: string } }).getResponse()
+          .code;
+      }
+      return null;
+    };
+    const item = (quantity: number, unitPrice: number, taxRate = 20) => ({
+      description: 'x',
+      quantity,
+      unitPrice,
+      taxRate,
+    });
+
+    it('3 x 0.29 at 20 % gives lines 0.35 and total 1.05', () => {
+      const { linesData, totalAmount } = calculateLineAmounts(
+        [item(1, 0.29), item(1, 0.29), item(1, 0.29)],
+        't',
+      );
+      expect(linesData.map((l) => l.line_total.toFixed(2))).toEqual([
+        '0.35',
+        '0.35',
+        '0.35',
+      ]);
+      expect(totalAmount.toFixed(2)).toBe('1.05');
+    });
+
+    it('33.33 at 10 %, 13 %, 0 % gives total 107.65', () => {
+      const { totalAmount } = calculateLineAmounts(
+        [item(1, 33.33, 10), item(1, 33.33, 13), item(1, 33.33, 0)],
+        't',
+      );
+      expect(totalAmount.toFixed(2)).toBe('107.65');
+    });
+
+    it.each([
+      [
+        'unit price 1.005',
+        item(3, 1.005),
+        'PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS',
+      ],
+      [
+        'quantity 1.0005',
+        item(1.0005, 10),
+        'PURCHASE_INVOICE_QUANTITY_TOO_MANY_DECIMALS',
+      ],
+    ])('rejects %s instead of rounding silently', (_n, line, code) => {
+      expect(codeOf(() => calculateLineAmounts([line], 't'))).toBe(code);
+    });
+
+    it('accepts 3 decimals of quantity and 2 of price', () => {
+      const { totalAmount } = calculateLineAmounts([item(1.005, 10, 0)], 't');
+      expect(totalAmount.toFixed(2)).toBe('10.05');
+    });
+
+    it.each([
+      ['sum -36', [item(2, 10, 0), item(-5, 10, 0)].concat([item(-3, 2, 0)])],
+      ['sum 0', [item(1, 10, 0), item(-1, 10, 0)]],
+    ])('rejects %s with PURCHASE_INVOICE_TOTAL_NOT_POSITIVE', (_n, items) => {
+      expect(codeOf(() => calculateLineAmounts(items, 't'))).toBe(
+        'PURCHASE_INVOICE_TOTAL_NOT_POSITIVE',
+      );
+    });
+
+    it('accepts the smallest positive sum 0.01 and a negative line with a positive sum', () => {
+      expect(
+        calculateLineAmounts([item(1, 0.01, 0)], 't').totalAmount.toFixed(2),
+      ).toBe('0.01');
+      expect(
+        calculateLineAmounts(
+          [item(2, 10, 0), item(-5, 1, 0)],
+          't',
+        ).totalAmount.toFixed(2),
+      ).toBe('15.00');
+    });
+
+    it('rejects a line with quantity 0', () => {
+      expect(
+        codeOf(() =>
+          assertPurchaseInvoiceInput({
+            vendorInvoiceNumber: 'A',
+            invoiceDate: '2026-01-01',
+            dueDate: '2026-01-02',
+            items: [{ description: 'x', quantity: 0, unitPrice: 10 }],
+          }),
+        ),
+      ).toBe('PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE');
+    });
+
+    it('property: total equals the sum of line totals for random lines', () => {
+      let seed = 42;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
+      const rates = [0, 10, 13, 20];
+      for (let run = 0; run < 300; run++) {
+        const items = Array.from({ length: 1 + Math.floor(rand() * 6) }, () =>
+          item(
+            Math.round((0.001 + rand() * 50) * 1000) / 1000,
+            Math.round((0.01 + rand() * 500) * 100) / 100,
+            rates[Math.floor(rand() * rates.length)],
+          ),
+        );
+        const { linesData, totalAmount } = calculateLineAmounts(items, 't');
+        expect(totalAmount.equals(sumLineTotals(linesData))).toBe(true);
+        expect(totalAmount.decimalPlaces()).toBeLessThanOrEqual(2);
+      }
+    });
+
+    it('does no float money sums in the helper (static check)', () => {
+      const source = readFileSync(
+        new URL('./purchase-invoice.helpers.ts', import.meta.url),
+        'utf8',
+      );
+      expect(source).not.toMatch(/totalAmount\s*\+=/);
+      expect(source).not.toMatch(/lineNet\s*\*\s*\(/);
     });
   });
 });

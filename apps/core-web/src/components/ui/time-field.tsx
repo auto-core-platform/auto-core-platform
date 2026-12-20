@@ -31,6 +31,8 @@ interface TimeFieldProps {
   invalid?: boolean
   'aria-describedby'?: string
   'aria-label'?: string
+  /** Called when the text turns invalid or valid again, for a parent that has no form to guard the submit. */
+  onInvalidChange?: (invalid: boolean) => void
 }
 
 /** 24-hour time input that always shows `HH:mm`, whatever the browser locale (native `type="time"` follows it, e.g. "07:30 AM"). */
@@ -44,6 +46,7 @@ export function TimeField({
   invalid,
   'aria-describedby': describedBy,
   'aria-label': ariaLabel,
+  onInvalidChange,
 }: TimeFieldProps) {
   const { t } = useTranslation('common')
   const [draft, setDraft] = React.useState(value)
@@ -51,6 +54,11 @@ export function TimeField({
   React.useEffect(() => {
     setDraft(value)
   }, [value])
+
+  const draftInvalid = draft !== '' && !isValidTime(draft)
+  React.useEffect(() => {
+    onInvalidChange?.(draftInvalid)
+  }, [draftInvalid, onInvalidChange])
 
   const handleChange = (rawText: string) => {
     const text = autoColonTime(rawText)
@@ -73,12 +81,12 @@ export function TimeField({
       required={required}
       aria-label={ariaLabel}
       aria-describedby={describedBy}
-      aria-invalid={invalid || (draft !== '' && !isValidTime(draft)) ? true : undefined}
+      aria-invalid={invalid || draftInvalid ? true : undefined}
       className={cn('max-sm:min-h-11 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive', className)}
       onChange={(event) => handleChange(event.target.value)}
-      // Inside a form an invalid text stays (red, and the browser blocks the submit); reverting it here would let a click on Submit save the old time unnoticed.
+      // Inside a form, or with a parent that guards the text itself, an invalid text stays (red, and the submit is blocked); reverting it here would let a click on Submit save the old time unnoticed.
       onBlur={(event) => {
-        if (!event.currentTarget.form) setDraft(value)
+        if (!event.currentTarget.form && !onInvalidChange) setDraft(value)
       }}
     />
   )

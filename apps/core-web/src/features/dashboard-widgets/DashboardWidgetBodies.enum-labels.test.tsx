@@ -61,7 +61,7 @@ describe('dashboard widget enum labels (AUT-1254)', () => {
     const source = dashboardWidgetSourcesByKey[sourceKey]
     render(
       <MemoryRouter>
-        <WidgetBody widget={widgetFor(sourceKey)} source={source} data={{ rows: [rowWithValue(field, raw)], total: 1, fetchedCount: 1, hasClientFilters: false }} />
+        <WidgetBody widget={widgetFor(sourceKey)} source={source} data={{ rows: [rowWithValue(field, raw)], total: 1, fetchedCount: 1, hasClientFilters: false, unsupportedFilters: [] }} />
       </MemoryRouter>,
     )
     const text = screen.getByRole('listitem').textContent ?? ''
@@ -90,11 +90,68 @@ describe('dashboard metric widget label (AUT-1782)', () => {
         <WidgetBody
           widget={{ ...widgetFor('gewaehrleistung-due'), displayType: 'metric', metricCalculation: 'count' }}
           source={source}
-          data={{ rows: [], total: 3, fetchedCount: 0, hasClientFilters: false }}
+          data={{ rows: [], total: 3, fetchedCount: 0, hasClientFilters: false, unsupportedFilters: [] }}
         />
       </MemoryRouter>,
     )
     expect(screen.getByText('Gewährleistung endet')).toBeInTheDocument()
     expect(screen.queryByText('gewaehrleistung-due')).not.toBeInTheDocument()
+  })
+})
+
+describe('dashboard widget repeated texts (AUT-2691)', () => {
+  const bills = dashboardWidgetSourcesByKey['purchase-bills']
+  const bill = (number: string, status: string) => ({ vendor_invoice_number: number, vendor: { name: 'Lieferant' }, status })
+  const renderRows = (rows: unknown[]) =>
+    render(
+      <MemoryRouter>
+        <WidgetBody widget={widgetFor('purchase-bills')} source={bills} data={{ rows, total: rows.length, fetchedCount: rows.length, hasClientFilters: false, unsupportedFilters: [] }} />
+      </MemoryRouter>,
+    )
+
+  it('WHEN all rows share one status THEN no row shows it', () => {
+    renderRows([bill('ER-1', 'POSTED'), bill('ER-2', 'POSTED')])
+    const items = screen.getAllByRole('listitem').map((item) => item.textContent)
+    expect(items).toEqual(['ER-1 · Lieferant', 'ER-2 · Lieferant'])
+  })
+
+  it('WHEN the statuses differ THEN every row shows its status (never hidden)', () => {
+    renderRows([bill('ER-1', 'POSTED'), bill('ER-2', 'DRAFT')])
+    const items = screen.getAllByRole('listitem').map((item) => item.textContent)
+    expect(items).toEqual(['ER-1 · Lieferant · Gebucht', 'ER-2 · Lieferant · Entwurf'])
+  })
+
+  it('WHEN a single row is shown THEN its status stays', () => {
+    renderRows([bill('ER-1', 'POSTED')])
+    expect(screen.getByRole('listitem').textContent).toBe('ER-1 · Lieferant · Gebucht')
+  })
+
+  it('WHEN the card title already names the source THEN the count has no caption; a custom title keeps it', () => {
+    const metric = (name: string): DashboardWidget => ({ ...widgetFor('purchase-bills'), name, displayType: 'metric', metricCalculation: 'count' })
+    const data = { rows: [], total: 3, fetchedCount: 0, hasClientFilters: false, unsupportedFilters: [] }
+    const { rerender } = render(
+      <MemoryRouter>
+        <WidgetBody widget={metric('Eingangsrechnungen gesamt')} source={bills} data={data} />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByText('Eingangsrechnungen')).not.toBeInTheDocument()
+    rerender(
+      <MemoryRouter>
+        <WidgetBody widget={metric('Offen')} source={bills} data={data} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Eingangsrechnungen')).toBeInTheDocument()
+  })
+
+  it('WHEN Pickerl rows share status and due month THEN the status is left out but the month stays in every row', () => {
+    const pickerl = dashboardWidgetSourcesByKey['pickerl-due']
+    const row = (plate: string) => ({ plate, vehicle: 'VW Golf', customer: 'Demo Kunde', status: 'DUE_SOON', pickerl_due: { due_month: '2026-08' } })
+    render(
+      <MemoryRouter>
+        <WidgetBody widget={widgetFor('pickerl-due')} source={pickerl} data={{ rows: [row('W-PK05'), row('W-PK06')], total: 2, fetchedCount: 2, hasClientFilters: false, unsupportedFilters: [] }} />
+      </MemoryRouter>,
+    )
+    const items = screen.getAllByRole('listitem').map((item) => item.textContent)
+    expect(items).toEqual(['W-PK05 · VW Golf · Demo Kunde · 08/2026', 'W-PK06 · VW Golf · Demo Kunde · 08/2026'])
   })
 })

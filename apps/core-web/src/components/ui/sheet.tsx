@@ -6,8 +6,13 @@ import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
 import { motionDurationClass } from "@/lib/motion-tokens"
+import { FocusReturnRoot, useFocusReturnHandler } from "@/components/ui/focus-return"
+import { findDialogFocusTarget, focusDialogTarget } from "@/components/ui/dialog-focus"
 
-const Sheet = SheetPrimitive.Root
+const Sheet = (props: React.ComponentPropsWithoutRef<typeof SheetPrimitive.Root>) => (
+  <FocusReturnRoot props={props} render={(rootProps) => <SheetPrimitive.Root {...rootProps} />} />
+)
+Sheet.displayName = "Sheet"
 
 const SheetTrigger = SheetPrimitive.Trigger
 
@@ -56,21 +61,41 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, overlayClassName, ...props }, ref) => {
+>(({ side = "right", className, children, overlayClassName, onCloseAutoFocus, onOpenAutoFocus, ...props }, ref) => {
+  const handleCloseAutoFocus = useFocusReturnHandler(onCloseAutoFocus)
   const { t } = useTranslation('common')
+  const contentRef = React.useRef<React.ElementRef<typeof SheetPrimitive.Content> | null>(null)
+  const setContentRef = React.useCallback(
+    (node: React.ElementRef<typeof SheetPrimitive.Content> | null) => {
+      contentRef.current = node
+      if (typeof ref === 'function') ref(node)
+      else if (ref) ref.current = node
+    },
+    [ref],
+  )
+
+  function handleOpenAutoFocus(event: Event) {
+    onOpenAutoFocus?.(event)
+    if (event.defaultPrevented || !contentRef.current) return
+    const target = findDialogFocusTarget(contentRef.current, { includeSelectTriggers: true })
+    if (target && focusDialogTarget(target)) event.preventDefault()
+  }
+
   return (
   <SheetPortal>
     <SheetOverlay className={overlayClassName} />
     <SheetPrimitive.Content
-      ref={ref}
+      ref={setContentRef}
       className={cn(sheetVariants({ side }), className)}
+      onOpenAutoFocus={handleOpenAutoFocus}
+      onCloseAutoFocus={handleCloseAutoFocus}
       {...props}
     >
-      <SheetPrimitive.Close className="absolute right-4 top-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
+      {children}
+      <SheetPrimitive.Close className="sheet-close absolute z-10 right-4 top-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
         <X className="h-4 w-4" />
         <span className="sr-only">{t('actions.close')}</span>
       </SheetPrimitive.Close>
-      {children}
     </SheetPrimitive.Content>
   </SheetPortal>
   )

@@ -3,13 +3,13 @@ import {
   Controller,
   Get,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
@@ -52,14 +52,14 @@ export class PlatformAdminController {
 
   @Get(':id/members')
   @ApiOkResponse({ type: [PlatformTenantMemberResponseDto] })
-  listMembers(@Param('id', ParseUUIDPipe) id: string) {
+  listMembers(@Param('id', ResourceIdPipe) id: string) {
     return this.platformAdminService.listMembers(id);
   }
 
   @Post(':id/members/invite')
   @ApiCreatedResponse({ type: TenantMemberInviteResponseDto })
   inviteAdmin(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: InvitePlatformTenantAdminDto,
     @Req() request: Request & { user: AuthenticatedUser },
   ) {
@@ -69,7 +69,7 @@ export class PlatformAdminController {
   @Patch(':id')
   @ApiOkResponse({ type: PlatformTenantResponseDto })
   update(
-    @Param('id') id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdatePlatformTenantDto,
     @Req() request: Request & { user: AuthenticatedUser },
   ) {
@@ -78,7 +78,7 @@ export class PlatformAdminController {
 
   @Get(':id/history')
   @ApiOkResponse({ type: PlatformTenantHistoryResponseDto })
-  findHistory(@Param('id', ParseUUIDPipe) id: string) {
+  findHistory(@Param('id', ResourceIdPipe) id: string) {
     return this.platformAdminService.findHistory(id);
   }
 }

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
 
 /**
  * AUT-2026: checking off the last open task finishes the order, so a dialog announces that before anything is sent.
@@ -29,17 +30,27 @@ interface E2eTask {
   status: 'DONE' | 'IN_PROGRESS'
   lineItems: E2eLine[]
   mechanicNotes: string
+  trackedHours?: number
 }
 
-function buildOrder(options: { withOpenPart?: boolean; lastTaskDone?: boolean } = {}) {
+type CustomerKind = 'confirmed' | 'unconfirmed' | 'none'
+
+const CUSTOMERS = {
+  confirmed: { email: 'kunde@example.test', contact_email_ok: true },
+  unconfirmed: { email: 'kunde@example.test', contact_email_ok: false },
+  none: { email: null, contact_email_ok: false },
+} as const
+
+function buildOrder(options: { clocked?: boolean; withOpenPart?: boolean; lastTaskDone?: boolean; noBillable?: boolean; customer?: CustomerKind } = {}) {
   const tasks: E2eTask[] = [
     {
       id: 'TASK-0',
       title: 'Bremsen prüfen',
       done: true,
       status: 'DONE',
-      lineItems: [{ id: 'l-0', type: 'LABOR', itemNo: 'AW-1', description: 'Bremsen prüfen', qty: 1, unitPrice: 90, actualHours: 1.5 }],
+      lineItems: [{ id: 'l-0', type: 'LABOR', itemNo: 'AW-1', description: 'Bremsen prüfen', qty: 1, unitPrice: options.noBillable ? 0 : 90, ...(options.clocked ? {} : { actualHours: 1.5 }) }],
       mechanicNotes: '',
+      ...(options.clocked ? { trackedHours: 0.5 } : {}),
     },
     {
       id: 'TASK-1',
@@ -52,7 +63,8 @@ function buildOrder(options: { withOpenPart?: boolean; lastTaskDone?: boolean } 
       mechanicNotes: '',
     },
   ]
-  return { ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0009', status: options.lastTaskDone ? 'COMPLETED' : 'IN_PROGRESS' }), tasks }
+  const customer = createMockCustomer(CUSTOMERS[options.customer ?? 'confirmed'])
+  return { ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0009', status: options.lastTaskDone ? 'COMPLETED' : 'IN_PROGRESS', customer }), tasks }
 }
 
 function draftEstimate() {
@@ -75,7 +87,7 @@ function draftEstimate() {
   }
 }
 
-async function mockOrder(page: Page, options: { withOpenPart?: boolean; estimate?: boolean } = {}) {
+async function mockOrder(page: Page, options: { clocked?: boolean; withOpenPart?: boolean; estimate?: boolean; noBillable?: boolean; customer?: CustomerKind } = {}) {
   // The order reads as finished once the update went out, so a refetch keeps the end state.
   let finished = false
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
@@ -134,11 +146,23 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
     await expect(dialog.getByText('Ist-Zeit', { exact: true })).toBeVisible()
     await expect(dialog.getByText('Bremsen prüfen')).toBeVisible()
     await expect(dialog.getByText('1,50 h').first()).toBeVisible()
-    await expect(dialog.getByRole('checkbox', { name: 'Kunde benachrichtigen' })).toBeChecked()
+    await expect(dialog.getByRole('checkbox', { name: /Kunde benachrichtigen/ })).not.toBeChecked()
     await expect(dialog.getByTestId('finish-order-open-items')).toHaveCount(0)
     expect(patches).toHaveLength(0)
     expect(problems).toEqual([])
     await testInfo.attach('aut-2026-finish-dialog-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN a mechanic clocked 30 minutes and no hours were entered THEN the dialog shows Ist 0,50 h (AUT-2468)', async ({ page }, testInfo) => {
+    await mockOrder(page, { clocked: true })
+    await openOrder(page)
+    await page.getByRole('checkbox', { name: checkboxName }).click()
+
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByText('Bremsen prüfen')).toBeVisible()
+    await expect(dialog.getByText('0,50 h').first()).toBeVisible()
+    await expect(dialog.getByText(/Keine Arbeitszeit gestempelt/)).toHaveCount(0)
+    await testInfo.attach('aut-2468-ist-from-clocked-time-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the estimate is not approved and a part is open THEN both are listed as open items', async ({ page }, testInfo) => {
@@ -166,22 +190,174 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
     await testInfo.attach('aut-2026-finish-cancelled-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN "Kunde benachrichtigen" is switched off and "Fertigmelden" chosen THEN DONE is sent without the notification', async ({ page }, testInfo) => {
+  for (const viewport of [{ name: '1280', width: 1280, height: 900 }, { name: '375', width: 375, height: 800 }]) {
+    test(`AUT-2654: WHEN the last task is set to Erledigt via the status button THEN it keeps its status until "Fertigmelden" is confirmed (${viewport.name})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const patches = await mockOrder(page)
+      await openOrder(page)
+      const picker = page.getByTestId('task-status-picker-TASK-1')
+      await expect(picker).toContainText('In Bearbeitung')
+      if (viewport.width === 375) expect((await picker.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect(picker.getByTestId('picker-chevron')).toBeVisible()
+
+      await picker.click()
+      await page.getByRole('option', { name: 'Erledigt' }).click()
+
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog.getByRole('heading', { name: 'Auftrag WO-2026-0009 fertigmelden?' })).toBeVisible()
+      await expect(picker).toContainText('In Bearbeitung')
+      await expect(picker).not.toContainText('Erledigt')
+      expect(patches).toHaveLength(0)
+      await testInfo.attach(`aut-2654-task-status-before-confirm-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+      // The modal covers the task row: capture it with dialog and overlay hidden for the shot only (state is unchanged).
+      await testInfo.attach(`aut-2654-task-status-while-dialog-open-de-${viewport.name}`, {
+        body: await page.screenshot({ style: '[role="alertdialog"], [data-radix-portal] > div.fixed.inset-0, div.fixed.inset-0[data-state="open"] { display: none !important }' }),
+        contentType: 'image/png',
+      })
+      await expect(dialog).toBeVisible()
+
+      await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+      await expect(dialog).toHaveCount(0)
+      await expect(picker).toContainText('In Bearbeitung')
+      await expect(picker).not.toContainText('Erledigt')
+      expect(patches).toHaveLength(0)
+      await testInfo.attach(`aut-2654-task-status-cancelled-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.reload()
+      await expect(picker).toContainText('In Bearbeitung')
+    })
+  }
+
+  test('WHEN the dialog opens THEN "Kunde benachrichtigen" is not ticked and the confirmed address is visible next to it (AUT-2624)', async ({ page }, testInfo) => {
+    await mockOrder(page, { customer: 'confirmed' })
+    await openOrder(page)
+    await page.getByRole('checkbox', { name: checkboxName }).click()
+
+    const dialog = page.getByRole('alertdialog')
+    const box = dialog.getByRole('checkbox', { name: /Kunde benachrichtigen/ })
+    await expect(box).toBeEnabled()
+    await expect(box).not.toBeChecked()
+    await expect(dialog.getByTestId('finish-order-notify-address')).toHaveText('An kunde@example.test')
+    await testInfo.attach('aut-2624-notify-unticked-confirmed-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the customer has no confirmed address THEN "Kunde benachrichtigen" is not ticked and cannot be selected (AUT-2624)', async ({ page }, testInfo) => {
+    const patches = await mockOrder(page, { customer: 'unconfirmed' })
+    await openOrder(page)
+    await page.getByRole('checkbox', { name: checkboxName }).click()
+
+    const dialog = page.getByRole('alertdialog')
+    const box = dialog.getByRole('checkbox', { name: /Kunde benachrichtigen/ })
+    await expect(box).toBeDisabled()
+    await expect(box).not.toBeChecked()
+    await expect(dialog.getByTestId('finish-order-notify-address')).toHaveText('kunde@example.test (nicht bestätigt)')
+    await testInfo.attach('aut-2624-notify-disabled-unconfirmed-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: 'Fertigmelden' }).click()
+    await expect.poll(() => patches.length).toBe(1)
+    expect(patches[0]).not.toHaveProperty('notifyCustomer')
+  })
+
+  test('WHEN "Fertigmelden" is chosen without the box THEN DONE is sent without a notification flag (AUT-2624)', async ({ page }, testInfo) => {
     const patches = await mockOrder(page)
     const problems = watchFlowErrors(page)
     await openOrder(page)
     await page.getByRole('checkbox', { name: checkboxName }).click()
 
-    const dialog = page.getByRole('alertdialog')
-    await dialog.getByRole('checkbox', { name: 'Kunde benachrichtigen' }).click()
-    await dialog.getByRole('button', { name: 'Fertigmelden' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Fertigmelden' }).click()
 
     await expect.poll(() => patches.length).toBe(1)
-    expect(patches[0]).toMatchObject({ status: 'DONE', notifyCustomer: false })
+    expect(patches[0]).toMatchObject({ status: 'DONE' })
+    expect(patches[0]).not.toHaveProperty('notifyCustomer')
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
     await expect(page.getByRole('checkbox', { name: 'Aufgabe „Batterie testen und erneuern“ als offen markieren' })).toBeChecked()
     expect(problems).toEqual([])
-    await testInfo.attach('aut-2026-finish-confirmed-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach('aut-2624-finish-without-notify-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN "Kunde benachrichtigen" is ticked and "Fertigmelden" chosen THEN DONE is sent with the explicit choice (AUT-2624)', async ({ page }, testInfo) => {
+    const patches = await mockOrder(page)
+    await openOrder(page)
+    await page.getByRole('checkbox', { name: checkboxName }).click()
+
+    const dialog = page.getByRole('alertdialog')
+    await dialog.getByRole('checkbox', { name: /Kunde benachrichtigen/ }).click()
+    await expect(dialog.getByRole('checkbox', { name: /Kunde benachrichtigen/ })).toBeChecked()
+    await testInfo.attach('aut-2624-notify-ticked-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: 'Fertigmelden' }).click()
+
+    await expect.poll(() => patches.length).toBe(1)
+    expect(patches[0]).toMatchObject({ status: 'DONE', notifyCustomer: true })
+  })
+
+  test('WHEN the order has no billable item THEN the dialog names it and still lets the advisor finish (AUT-2624)', async ({ page }, testInfo) => {
+    const patches = await mockOrder(page, { noBillable: true })
+    await openOrder(page)
+    await page.getByRole('checkbox', { name: checkboxName }).click()
+
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByTestId('finish-order-open-items')).toContainText('Keine abrechenbaren Positionen (€ 0,00).')
+    const confirm = dialog.getByRole('button', { name: 'Fertigmelden' })
+    await expect(confirm).toBeEnabled()
+    await testInfo.attach('aut-2624-no-billable-hint-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+    await confirm.click()
+    await expect.poll(() => patches.length).toBe(1)
+  })
+
+  test('WHEN the estimate is not approved THEN one dialog asks the reason inline with focus, and "Grund erforderlich" sits under the locked button (AUT-2624)', async ({ page }, testInfo) => {
+    const patches = await mockOrder(page, { estimate: true })
+    await openOrder(page)
+    await page.getByRole('checkbox', { name: checkboxName }).click()
+
+    const dialog = page.getByRole('alertdialog')
+    const reason = dialog.getByRole('textbox', { name: /Grund/ })
+    await expect(reason).toBeFocused()
+    await expect(dialog.getByTestId('finish-order-open-items')).toContainText('KVA KV-2026-0004 nicht freigegeben.')
+    const confirm = dialog.getByRole('button', { name: 'Fertigmelden' })
+    await expect(confirm).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Grund erforderlich')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await testInfo.attach('aut-2624-reason-inline-focused-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.keyboard.type('Kunde telefonisch einverstanden')
+    await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+    await confirm.click()
+
+    await expect.poll(() => patches.length).toBe(1)
+    expect(patches[0]).toMatchObject({ status: 'DONE', estimateOverrideReason: 'Kunde telefonisch einverstanden' })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  })
+
+  test('WHEN the reason is empty or blank THEN "Fertigmelden" stays locked and nothing is sent (AUT-2624)', async ({ page }, testInfo) => {
+    const patches = await mockOrder(page, { estimate: true })
+    await openOrder(page)
+    await page.getByRole('checkbox', { name: checkboxName }).click()
+
+    const dialog = page.getByRole('alertdialog')
+    await dialog.getByRole('textbox', { name: /Grund/ }).fill('   ')
+    await expect(dialog.getByRole('button', { name: 'Fertigmelden' })).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Grund erforderlich')
+    expect(patches).toHaveLength(0)
+    await testInfo.attach('aut-2624-reason-blank-locked-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test.describe('phone 375x800', () => {
+    test.use({ viewport: { width: 375, height: 800 } })
+
+    test('WHEN the finish dialog with the inline reason is open THEN it fits, targets are 44 px and the reason has focus (AUT-2624)', async ({ page }, testInfo) => {
+      await mockOrder(page, { estimate: true, noBillable: true })
+      await openOrder(page)
+      await page.getByRole('checkbox', { name: checkboxName }).click()
+
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog.getByRole('textbox', { name: /Grund/ })).toBeFocused()
+      await expectNoPageScroll(page)
+      expect(await controlsShorterThan44(dialog)).toEqual([])
+      // The checkbox itself is small; its label is the 44 px target.
+      const label = dialog.locator('label').filter({ hasText: 'Kunde benachrichtigen' })
+      expect((await label.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await testInfo.attach('aut-2624-finish-dialog-reason-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
   })
 
   test.describe('touch tablet 768x1024', () => {

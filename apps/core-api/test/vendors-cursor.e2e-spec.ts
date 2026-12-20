@@ -245,9 +245,9 @@ describe('Suppliers cursor list (AUT-961 e2e)', () => {
       .expect(403);
   });
 
-  // AUT-1838: unknown or foreign-tenant id answered 200 with an empty body; invalid id reached the query.
+  // AUT-1838: unknown or foreign-tenant id answered 200 with an empty body; invalid id reached the query; AUT-2621: a malformed id answers 404 like an unknown one.
   it.each([
-    ['an invalid id', 'not-a-uuid', 400],
+    ['an invalid id', 'not-a-uuid', 404],
     ['an unknown id', '00000000-0000-0000-0000-000000000000', 404],
   ])('GET /vendors/:id with %s answers %i', async (_label, id, status) => {
     await request(app.getHttpServer())

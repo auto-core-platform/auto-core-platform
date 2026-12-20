@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
@@ -19,11 +20,12 @@ import { DateField } from '@/components/ui/date-field'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { isAfterDateInput, latestNotFutureDateInput } from '@/lib/date-utils'
 import { readCreditAmountNet } from '@/lib/credit-note-net-amount'
-import { formatDateShort, formatPercent, formatQuantity, formatQuantityInput } from '@/lib/format'
+import { formatDateShort, formatIsoDateOnlyLocalized, formatPercent, formatQuantity, formatQuantityInput } from '@/lib/format'
 import { readCreditLineAmounts } from '@/lib/credit-note-amounts'
 import { formatInvoiceCustomerName } from '@/api/invoice-list'
 import { formatCurrency } from '@/lib/utils'
@@ -102,6 +104,58 @@ function CreditNoteReasonField({
   )
 }
 
+function CreditNoteDateField({
+  creditNote,
+  draft,
+  invoiceDate,
+  canEditDraft,
+}: {
+  creditNote: CreditNoteResponseDto
+  draft: CreditNoteDraft
+  invoiceDate: string | undefined
+  canEditDraft: boolean
+}) {
+  const { t, i18n } = useTranslation('finance')
+  // The invoice date was set in the site time zone and is never in the future for the API.
+  const latestDate = latestNotFutureDateInput(invoiceDate)
+  const dateInFuture = isAfterDateInput(draft.date, latestDate)
+  const dateBeforeInvoice = draft.dateBeforeInvoice
+  const lockedDay = draft.dateLockedDay
+  const hint = lockedDay
+    ? t('creditNotes.createDialog.lockedDateHint', { date: formatIsoDateOnlyLocalized(lockedDay, i18n.language) })
+    : dateBeforeInvoice
+      ? t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })
+      : dateInFuture
+        ? t('creditNotes.createDialog.futureDateHint')
+        : null
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="credit-note-date">{t('columns.date')}</Label>
+      {canEditDraft ? (
+        <DateField
+          id="credit-note-date"
+          minDate={invoiceDate}
+          maxDate={latestDate}
+          value={draft.date}
+          aria-invalid={hint !== null}
+          aria-describedby={hint ? 'credit-note-date-hint' : undefined}
+          onChange={(date) => {
+            draft.setDate(date)
+            draft.queueAutoSave({ date })
+          }}
+        />
+      ) : (
+        <div className="font-medium">{formatDateShort(creditNote.date)}</div>
+      )}
+      {canEditDraft && hint ? (
+        <p id="credit-note-date-hint" role="alert" className="text-xs text-destructive">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 export function CreditNoteInfoCard({
   creditNote,
   originalInvoice,
@@ -116,11 +170,6 @@ export function CreditNoteInfoCard({
   const { t } = useTranslation('finance')
   const originalInvoiceLabel = originalInvoice?.invoice_number ?? creditNote.originalInvoiceId.slice(0, 8)
   const invoiceDate = originalInvoice?.date?.slice(0, 10)
-  // The invoice date was set in the site time zone and is never in the future for the API.
-  const latestDate = latestNotFutureDateInput(invoiceDate)
-  const dateInFuture = isAfterDateInput(draft.date, latestDate)
-  const dateBeforeInvoice = draft.dateBeforeInvoice
-  const dateHintId = dateInFuture || dateBeforeInvoice ? 'credit-note-date-hint' : undefined
 
   return (
     <Card>
@@ -148,34 +197,7 @@ export function CreditNoteInfoCard({
             </Link>
           </div>
         ) : null}
-        <div className="space-y-2">
-          <Label htmlFor="credit-note-date">{t('columns.date')}</Label>
-          {canEditDraft ? (
-            <DateField
-              id="credit-note-date"
-              minDate={invoiceDate}
-              maxDate={latestDate}
-              value={draft.date}
-              aria-invalid={dateInFuture || dateBeforeInvoice}
-              aria-describedby={dateHintId}
-              onChange={(date) => {
-                draft.setDate(date)
-                draft.queueAutoSave({ date })
-              }}
-            />
-          ) : (
-            <div className="font-medium">{formatDateShort(creditNote.date)}</div>
-          )}
-          {canEditDraft && dateBeforeInvoice ? (
-            <p id="credit-note-date-hint" role="alert" className="text-xs text-destructive">
-              {t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })}
-            </p>
-          ) : canEditDraft && dateInFuture ? (
-            <p id="credit-note-date-hint" role="alert" className="text-xs text-destructive">
-              {t('creditNotes.createDialog.futureDateHint')}
-            </p>
-          ) : null}
-        </div>
+        <CreditNoteDateField creditNote={creditNote} draft={draft} invoiceDate={invoiceDate} canEditDraft={canEditDraft} />
         <CreditNoteReasonField creditNote={creditNote} draft={draft} canEditDraft={canEditDraft} />
       </CardContent>
     </Card>
@@ -251,6 +273,95 @@ function CreditedQuantityInput({
   )
 }
 
+/** Below Tailwind `sm` the credited lines render as a list instead of the six-column table. */
+const PHONE_LINES_BREAKPOINT = 640
+
+type CreditedLinesProps = {
+  creditNote: CreditNoteResponseDto
+  describeLine: (originalItemId: string) => string
+  draft: CreditNoteDraft
+  canEditDraft: boolean
+}
+
+function useCreditedLineView(item: CreditedItem, describeLine: (id: string) => string, draft: CreditNoteDraft) {
+  const { t } = useTranslation('finance')
+  const description = describeLine(item.originalInvoiceItemId)
+  const remaining = draft.remainingByItemId.get(item.originalInvoiceItemId)
+  const missing = t('placeholders.missing', { ns: 'common' })
+  const isAmountCredit = readCreditAmountNet(item.snapshot) !== undefined
+  return {
+    description,
+    title: isAmountCredit ? t('creditNotes.detail.priceReduction', { description }) : description,
+    isAmountCredit,
+    remaining: remaining && !isAmountCredit ? formatQuantity(remaining.remainingQuantity) : missing,
+    amounts: readCreditLineAmounts(item.snapshot),
+    missing,
+  }
+}
+
+function CreditedQuantity({ item, view, draft, canEditDraft }: { item: CreditedItem; view: ReturnType<typeof useCreditedLineView>; draft: CreditNoteDraft; canEditDraft: boolean }) {
+  if (view.isAmountCredit) return <>{view.missing}</>
+  if (canEditDraft) return <CreditedQuantityInput item={item} description={view.description} draft={draft} />
+  return <>{formatQuantity(item.quantity)}</>
+}
+
+function CreditedLineRow({ item, describeLine, draft, canEditDraft }: { item: CreditedItem } & Omit<CreditedLinesProps, 'creditNote'>) {
+  const view = useCreditedLineView(item, describeLine, draft)
+  const { amounts, missing } = view
+  return (
+    <TableRow>
+      <TableCell>{view.title}</TableCell>
+      <TableCell className="text-right">
+        <CreditedQuantity item={item} view={view} draft={draft} canEditDraft={canEditDraft} />
+      </TableCell>
+      <TableCell className="text-right text-muted-foreground">{view.remaining}</TableCell>
+      <TableCell className="text-right">{amounts ? formatCurrency(amounts.unitPrice) : missing}</TableCell>
+      <TableCell className="text-right">{amounts ? formatPercent(amounts.taxRate) : missing}</TableCell>
+      <TableCell className="text-right font-medium">{amounts ? formatCurrency(amounts.net) : missing}</TableCell>
+    </TableRow>
+  )
+}
+
+/** One credited line on a phone: description, then label/value pairs, the net amount last. */
+function CreditedLinePhone({ item, describeLine, draft, canEditDraft, showRestHint }: { item: CreditedItem; showRestHint: boolean } & Omit<CreditedLinesProps, 'creditNote'>) {
+  const { t } = useTranslation('finance')
+  const view = useCreditedLineView(item, describeLine, draft)
+  const { amounts, missing } = view
+  const pairs: [ReactNode, ReactNode][] = [
+    [t('columns.qty'), <CreditedQuantity key="qty" item={item} view={view} draft={draft} canEditDraft={canEditDraft} />],
+    [
+      <span key="rest" className="inline-flex items-center gap-1">
+        {t('columns.remaining')}
+        {showRestHint ? (
+          <InfoHint label={t('creditNotes.detail.remainingHintLabel')} data-testid="credit-note-remaining-hint">
+            {t('creditNotes.detail.remainingHint')}
+          </InfoHint>
+        ) : null}
+      </span>,
+      view.remaining,
+    ],
+    [t('columns.unitPrice'), amounts ? formatCurrency(amounts.unitPrice) : missing],
+    [t('columns.taxPercent'), amounts ? formatPercent(amounts.taxRate) : missing],
+  ]
+  return (
+    <li className="space-y-2 py-3" data-testid="credit-note-phone-line">
+      <div className="break-words font-medium">{view.title}</div>
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+        {pairs.map(([label, value], index) => (
+          <div key={index} className="flex items-center justify-between gap-2">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="text-right tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex justify-between gap-3 font-medium">
+        <span>{t('creditNotes.detail.lineNet')}</span>
+        <span className="whitespace-nowrap tabular-nums">{amounts ? formatCurrency(amounts.net) : missing}</span>
+      </div>
+    </li>
+  )
+}
+
 export function CreditedLinesCard({
   creditNote,
   originalInvoice,
@@ -263,6 +374,7 @@ export function CreditedLinesCard({
   canEditDraft: boolean
 }) {
   const { t } = useTranslation('finance')
+  const isPhone = useIsBelowWidth(PHONE_LINES_BREAKPOINT)
   const describeLine = (originalItemId: string) =>
     originalInvoice?.items.find((item) => item.id === originalItemId)?.description ?? originalItemId.slice(0, 8)
 
@@ -272,56 +384,39 @@ export function CreditedLinesCard({
         <CardTitle className="text-base font-semibold">{t('creditNotes.detail.creditedLines')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('columns.description')}</TableHead>
-              <TableHead className="text-right">{t('columns.qty')}</TableHead>
-              <TableHead className="text-right">
-                <span className="inline-flex items-center justify-end gap-1">
-                  {t('columns.remaining')}
-                  <InfoHint label={t('creditNotes.detail.remainingHintLabel')} data-testid="credit-note-remaining-hint">
-                    {t('creditNotes.detail.remainingHint')}
-                  </InfoHint>
-                </span>
-              </TableHead>
-              <TableHead className="text-right">{t('columns.unitPrice')}</TableHead>
-              <TableHead className="text-right">{t('columns.taxPercent')}</TableHead>
-              <TableHead className="text-right">{t('creditNotes.detail.lineNet')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {creditNote.items.map((item) => {
-              const description = describeLine(item.originalInvoiceItemId)
-              const remaining = draft.remainingByItemId.get(item.originalInvoiceItemId)
-              const amounts = readCreditLineAmounts(item.snapshot)
-              const missing = t('placeholders.missing', { ns: 'common' })
-              const isAmountCredit = readCreditAmountNet(item.snapshot) !== undefined
-              return (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    {isAmountCredit ? t('creditNotes.detail.priceReduction', { description }) : description}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {isAmountCredit ? (
-                      missing
-                    ) : canEditDraft ? (
-                      <CreditedQuantityInput item={item} description={description} draft={draft} />
-                    ) : (
-                      formatQuantity(item.quantity)
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right text-muted-foreground">
-                    {remaining ? formatQuantity(remaining.remainingQuantity) : missing}
-                  </TableCell>
-                  <TableCell className="text-right">{amounts ? formatCurrency(amounts.unitPrice) : missing}</TableCell>
-                  <TableCell className="text-right">{amounts ? formatPercent(amounts.taxRate) : missing}</TableCell>
-                  <TableCell className="text-right font-medium">{amounts ? formatCurrency(amounts.net) : missing}</TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
+        {isPhone ? (
+          <ul className="divide-y">
+            {creditNote.items.map((item, index) => (
+              // "Rest" is explained once, on the first line (the table explains it once in its header).
+              <CreditedLinePhone key={item.id} item={item} showRestHint={index === 0} describeLine={describeLine} draft={draft} canEditDraft={canEditDraft} />
+            ))}
+          </ul>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('columns.description')}</TableHead>
+                <TableHead className="text-right">{t('columns.qty')}</TableHead>
+                <TableHead className="text-right">
+                  <span className="inline-flex items-center justify-end gap-1">
+                    {t('columns.remaining')}
+                    <InfoHint label={t('creditNotes.detail.remainingHintLabel')} data-testid="credit-note-remaining-hint">
+                      {t('creditNotes.detail.remainingHint')}
+                    </InfoHint>
+                  </span>
+                </TableHead>
+                <TableHead className="text-right">{t('columns.unitPrice')}</TableHead>
+                <TableHead className="text-right">{t('columns.taxPercent')}</TableHead>
+                <TableHead className="text-right">{t('creditNotes.detail.lineNet')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {creditNote.items.map((item) => (
+                <CreditedLineRow key={item.id} item={item} describeLine={describeLine} draft={draft} canEditDraft={canEditDraft} />
+              ))}
+            </TableBody>
+          </Table>
+        )}
       </CardContent>
     </Card>
   )

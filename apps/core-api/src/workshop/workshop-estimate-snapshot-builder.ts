@@ -13,6 +13,7 @@ import {
   loadTenantDefaultLocale,
   resolveCustomerDocumentLanguage,
 } from '../common/i18n/customer-document-language.js';
+import { assertDocumentTotalsWithinCap } from './workshop-document-total-cap.js';
 import {
   buildWorkshopEstimateLines,
   buildWorkshopEstimateTotals,
@@ -46,7 +47,8 @@ export type BuiltEstimateSnapshot = {
 
 /**
  * Builds the customer-facing snapshot of a draft version. Send freezes it, and the draft preview renders it
- * without storing anything, so both show exactly the same document. `mode: 'send'` locks the order rows and
+ * without storing anything, so both show the same document, except that the preview marks incomplete customer data with placeholders
+ * while send refuses it. `mode: 'send'` locks the order rows and
  * the logo; `mode: 'preview'` only reads.
  */
 export async function buildEstimateSnapshotInTx(
@@ -92,6 +94,8 @@ export async function buildEstimateSnapshotInTx(
       message: 'The estimate needs at least one labor or parts line.',
     });
   }
+  // Preview and send stop here, before a total can overflow the Decimal(10,2) columns (AUT-2495).
+  assertDocumentTotalsWithinCap(buildWorkshopEstimateTotals(lines));
   if (!order.customer) {
     throw new UnprocessableEntityException({
       code: 'ESTIMATE_CUSTOMER_REQUIRED',
@@ -99,10 +103,11 @@ export async function buildEstimateSnapshotInTx(
     });
   }
   const missingCustomer = collectCustomerMissingFields(order.customer);
-  if (missingCustomer.length > 0) {
+  if (missingCustomer.length > 0 && mode === 'send') {
     throw new UnprocessableEntityException({
       code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
       message: 'Customer details are incomplete for the estimate.',
+      customerId: order.customer.id,
       missingFields: missingCustomer,
     });
   }
@@ -152,6 +157,16 @@ export async function buildEstimateSnapshotInTx(
     scope,
     order.id,
   );
+  // The internal draft preview never blocks on customer data: gaps show as placeholders next to the watermark.
+  // Send and the customer PDF keep the 422 above, so a document with placeholders can never reach the customer.
+  const snapshotCustomer =
+    missingCustomer.length > 0
+      ? withCustomerPlaceholders(
+          order.customer,
+          missingCustomer,
+          documentLocale,
+        )
+      : order.customer;
   const snapshot = buildWorkshopEstimateSnapshot({
     estimateNumber: version.estimate.estimate_number,
     version: version.version,
@@ -160,7 +175,7 @@ export async function buildEstimateSnapshotInTx(
     validUntil,
     freeOfCharge: true,
     seller: legalEntity,
-    customer: order.customer,
+    customer: snapshotCustomer,
     vehicle: {
       make: order.vehicle.make,
       model: order.vehicle.model,
@@ -190,4 +205,27 @@ export async function buildEstimateSnapshotInTx(
     validFrom,
     validUntil,
   };
+}
+
+const PLACEHOLDER_FIELDS = [
+  'company_name',
+  'first_name',
+  'last_name',
+  'address_street',
+  'address_zip',
+  'address_city',
+  'address_country',
+] as const;
+
+function withCustomerPlaceholders<T extends Record<string, unknown>>(
+  customer: T,
+  missingFields: string[],
+  documentLocale: string,
+): T {
+  const placeholder = documentLocale === 'en' ? '[missing]' : '[fehlt]';
+  const filled: Record<string, unknown> = { ...customer };
+  for (const field of PLACEHOLDER_FIELDS) {
+    if (missingFields.includes(field)) filled[field] = placeholder;
+  }
+  return filled as T;
 }

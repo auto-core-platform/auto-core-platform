@@ -13,21 +13,22 @@ import {
 import {
     Form,
     FormControl,
-    FormDescription,
     FormField,
     FormItem,
     FormLabel,
     FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { ChevronDown } from 'lucide-react'
 import { findCo2Errors, hasVehicleExtraDetails, type Co2Errors } from './vehicle-extra-details'
 import type { components } from '@/api/generated/openapi'
 import type { Customer, Vehicle } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
-import { VIN_LENGTH, normalizeVin, validateVin } from './vehicle-vin'
-import { useVehicleDialogSubmit } from './use-vehicle-dialog-submit'
+import { normalizeVin, validateVin } from './vehicle-vin'
+import { VehicleVinCount } from './VehicleVinCount'
+import { useVehicleDialogSubmit, type VinRefusal } from './use-vehicle-dialog-submit'
 import {
   VehicleRegulatorySection,
   type VehicleNovaClass,
@@ -37,13 +38,10 @@ import { useTranslation } from 'react-i18next'
 import {
     DEFAULT_VEHICLE,
     EMPTY_REGULATORY,
-    createFormValues,
-    regulatoryFromPayload,
-    type VehicleCreateDraft,
     type VehicleFormValues,
 } from './vehicle-dialog-values'
 import { maxVehicleYear, vehicleYearMessage, VEHICLE_YEAR_MIN, yearFromFirstRegistration } from './vehicle-year'
-import { VinDuplicateNotice, parseVinDuplicate } from './vehicle-vin-duplicate'
+import { describeVinSaveError } from './vehicle-vin-duplicate'
 import { useVehiclePlateGuard } from './use-vehicle-plate-guard'
 import { CreateCustomFieldsSection } from '@/components/custom-fields/CreateCustomFieldsSection'
 import { VehiclePlateField } from './VehiclePlateField'
@@ -54,17 +52,12 @@ interface VehicleDialogProps {
     trigger?: ReactNode
     open?: boolean
     onOpenChange?: (open: boolean) => void
-    /**
-     * List create: the caller sends the create behind a pending row. The dialog closes at once and
-     * submits only once per opening, so a double click cannot create the vehicle twice.
-     */
-    onCreate?: (payload: components['schemas']['CreateVehicleDto'], customer: Customer | null) => void
-    /** Create mode: the entries of a refused create the form starts with, and the refusal shown at its field. */
-    draft?: VehicleCreateDraft
     /** Create from a customer page: the owner is fixed and shown as text instead of the search. */
     defaultCustomer?: Customer
     /** Called with the saved vehicle once the server confirmed the create. */
     onSaved?: (vehicle: Vehicle) => void
+    /** The caller shows its own created toast, so the dialog shows none. */
+    ownCreatedToast?: boolean
 }
 
 function regulatoryFromVehicle(
@@ -89,6 +82,8 @@ function regulatoryFromVehicle(
 
 /** Visual required marker via CSS `::after`; the empty alt text after `/` keeps it out of the accessible name. */
 const REQUIRED_LABEL_CLASS = "after:ml-1 after:text-destructive after:content-['*'_/_'']"
+
+const SAVE_REASON_ID = 'vehicle-dialog-save-reason'
 
 function VehicleMoreDetails({ defaultOpen, forceOpen, children }: { defaultOpen: boolean; forceOpen: Co2Errors; children: ReactNode }) {
     const { t } = useTranslation('vehicles')
@@ -128,12 +123,12 @@ function formValuesFromVehicle(vehicle: Vehicle): VehicleFormValues {
     }
 }
 
-/** Text under the VIN field while it still holds the VIN a refused create named as taken. */
-function VinConflict({ draft, currentVin }: { draft?: VehicleCreateDraft; currentVin: string | null | undefined }) {
-    if (!draft || !parseVinDuplicate(draft.error) || normalizeVin(currentVin) !== normalizeVin(draft.payload.vin)) return null
+/** Text under the VIN field while it still holds the VIN a refused save named as taken or invalid. */
+function VinConflict({ refusal, currentVin }: { refusal: VinRefusal | null; currentVin: string | null | undefined }) {
+    if (!refusal || normalizeVin(currentVin) !== refusal.vin) return null
     return (
-        <p className="text-sm font-medium text-destructive" role="alert">
-            <VinDuplicateNotice error={draft.error} />
+        <p className="text-sm font-medium text-destructive" role="alert" data-testid="vehicle-vin-refusal">
+            {describeVinSaveError(refusal.error)}
         </p>
     )
 }
@@ -162,7 +157,7 @@ function VehicleCustomerField({ fixedCustomer, value, onChange }: {
     )
 }
 
-export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenChange, onCreate, defaultCustomer, onSaved, draft }: VehicleDialogProps) {
+export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenChange, defaultCustomer, onSaved, ownCreatedToast }: VehicleDialogProps) {
     const { t } = useTranslation(['vehicles', 'common'])
     const resetCustomer = customerOrNone(defaultCustomer)
     const [open, setOpen] = useState(false)
@@ -189,35 +184,36 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     }
 
     const isOpen = controlledOpen ?? open
-    const { submit, isPending } = useVehicleDialogSubmit({
+    const { submit, vinRefusal, isPending } = useVehicleDialogSubmit({
         vehicleId: vehicle?.id,
         isOpen,
-        onCreate,
         onSaved,
+        ownCreatedToast,
         finish: () => {
             handleOpenChange(false)
             form.reset()
             setSelectedCustomer(resetCustomer)
         },
     })
+    const savingReason = isPending ? t('common:documentSave.saving') : null
     const onSubmit = (data: VehicleFormValues) => {
         const errors = findCo2Errors(regulatoryValues)
         setCo2Errors(errors)
         if (Object.keys(errors).length > 0) return
-        return submit(buildVehiclePayload(data, regulatoryValues, selectedCustomer), selectedCustomer)
+        return submit(buildVehiclePayload(data, regulatoryValues, selectedCustomer))
     }
     const onInvalid = () => setCo2Errors(findCo2Errors(regulatoryValues))
 
-    /** Puts form, owner and extra values back to the stored vehicle, or to an empty (or draft) create. */
-    const applyInitial = useCallback((initialDraft?: VehicleCreateDraft) => {
-        form.reset(vehicle ? formValuesFromVehicle(vehicle) : createFormValues(initialDraft?.payload))
-        setSelectedCustomer(vehicle?.customer || initialDraft?.customer || (vehicle ? null : resetCustomer))
-        setRegulatoryValues(vehicle ? regulatoryFromVehicle(vehicle) : regulatoryFromPayload(initialDraft?.payload))
+    /** Puts form, owner and extra values back to the stored vehicle, or to an empty create. */
+    const applyInitial = useCallback(() => {
+        form.reset(vehicle ? formValuesFromVehicle(vehicle) : DEFAULT_VEHICLE)
+        setSelectedCustomer(vehicle?.customer || (vehicle ? null : resetCustomer))
+        setRegulatoryValues(regulatoryFromVehicle(vehicle))
     }, [vehicle, resetCustomer, form])
 
     useEffect(() => {
-        applyInitial(draft)
-    }, [applyInitial, draft])
+        applyInitial()
+    }, [applyInitial])
 
     const handleOpenChange = (newOpen: boolean) => {
         setOpen(newOpen)
@@ -268,11 +264,9 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                         <FormControl>
                                             <Input {...field} value={field.value ?? ''} autoCapitalize="characters" autoComplete="off" />
                                         </FormControl>
-                                        <p className="text-xs text-muted-foreground" data-testid="vehicle-dialog-vin-count">
-                                            {t('vehicles:dialog.vinCount', { count: normalizeVin(field.value).length, max: VIN_LENGTH })}
-                                        </p>
+                                        <VehicleVinCount value={field.value} />
                                         <FormMessage />
-                                        <VinConflict draft={draft} currentVin={field.value} />
+                                        <VinConflict refusal={vinRefusal} currentVin={field.value} />
                                     </FormItem>
                                 )}
                             />
@@ -294,7 +288,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     <FormItem>
                                         <FormLabel className={REQUIRED_LABEL_CLASS}>{t('vehicles:dialog.make')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} placeholder={t('vehicles:dialog.makePlaceholder')} aria-required />
+                                            <Input {...field} aria-required />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -308,7 +302,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     <FormItem>
                                         <FormLabel className={REQUIRED_LABEL_CLASS}>{t('vehicles:dialog.model')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} placeholder={t('vehicles:dialog.modelPlaceholder')} aria-required />
+                                            <Input {...field} aria-required />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -324,16 +318,13 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                         <FormControl>
                                             <Input type="number" inputMode="numeric" {...field} aria-required />
                                         </FormControl>
-                                        {String(field.value).trim() === '' && !form.formState.errors.year && (
-                                            <FormDescription>{t('vehicles:dialog.yearHint')}</FormDescription>
-                                        )}
                                         <FormMessage />
                                     </FormItem>
                                 )}
                             />
                         </div>
 
-                        <VehicleMoreDetails defaultOpen={hasVehicleExtraDetails(vehicle ?? draft?.payload)} forceOpen={co2Errors}>
+                        <VehicleMoreDetails defaultOpen={hasVehicleExtraDetails(vehicle)} forceOpen={co2Errors}>
                                 <FormField
                                 control={form.control}
                                 name="engine_code"
@@ -370,17 +361,21 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                         <p className="text-xs text-muted-foreground">{t('vehicles:dialog.requiredNote')}</p>
                     </form>
                 </Form>
-                <DialogFooter className="max-sm:gap-2">
-                    <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
-                        {t('common:actions.cancel')}
-                    </Button>
-                    <Button
-                        type="submit"
-                        form="vehicle-dialog-form"
-                        disabled={isPending}
-                    >
-                        {isEdit ? t('vehicles:dialog.saveChanges') : t('vehicles:dialog.create')}
-                    </Button>
+                <DialogFooter className="flex-col max-sm:gap-2 sm:flex-col sm:space-x-0">
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                        <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+                            {t('common:actions.cancel')}
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="vehicle-dialog-form"
+                            disabled={isPending}
+                            aria-describedby={disabledReasonDescribedBy(SAVE_REASON_ID, savingReason)}
+                        >
+                            {isEdit ? t('vehicles:dialog.saveChanges') : t('vehicles:dialog.create')}
+                        </Button>
+                    </div>
+                    <DisabledReason id={SAVE_REASON_ID} reason={savingReason} className="sm:text-right" />
                 </DialogFooter>
             </DialogContent>
         </Dialog>

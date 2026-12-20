@@ -71,7 +71,7 @@ describe('serializeStockTransfer part labels (AUT-1679)', () => {
 
   it('loads the labels with the transfer query (one join, no per-line reads)', () => {
     expect(TRANSFER_INCLUDE.lines.include).toEqual({
-      catalog_item: { select: { sku: true, name: true } },
+      catalog_item: { select: { sku: true, name: true, unit: true } },
     });
   });
 });

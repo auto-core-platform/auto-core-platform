@@ -1,4 +1,8 @@
 import { createHash } from 'node:crypto';
+import {
+  buildReadableExportFilename,
+  hasReadableFilenameInput,
+} from './accounting-export-filename.js';
 import iconv from 'iconv-lite';
 import { DEFAULT_BMD_FORMAT_VERSION } from '../accounting-profile/bmd-profile.codes.js';
 import {
@@ -210,5 +214,8 @@ export function serializeBmdNtcsImport(
 export function buildBmdAccountingExportFilename(
   input: AccountingExportFilenameInput,
 ): string {
+  if (hasReadableFilenameInput(input)) {
+    return buildReadableExportFilename('BMD', input);
+  }
   return `BMD_${input.legalEntityId}_${input.dateFrom}_${input.dateTo}_${input.runId}.csv`;
 }

@@ -192,3 +192,24 @@ describe('transformInventoryListItem primary bin (AUT-2292)', () => {
     expect(out.warehouse_location).toBe('C-a — Standardplatz');
   });
 });
+
+describe('transformInventoryListItem availability_clamped (AUT-3123)', () => {
+  const clampedAtp = {
+    sumAtp: () => ({
+      quantityAvailable: new Prisma.Decimal(0),
+      availabilityClamped: true,
+    }),
+  } as unknown as AtpService;
+
+  it('flags an item whose bin was reserved above on-hand and shows available 0', () => {
+    const out = transformInventoryListItem(row(), clampedAtp, 's1');
+    expect(out.quantity_available).toBe(0);
+    expect(out.status).toBe('OUT_OF_STOCK');
+    expect(out).toMatchObject({ availability_clamped: true });
+  });
+
+  it('leaves the flag out for a healthy item', () => {
+    const out = transformInventoryListItem(row(), atp, 's1');
+    expect(out).not.toHaveProperty('availability_clamped');
+  });
+});

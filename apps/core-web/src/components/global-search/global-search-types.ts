@@ -101,11 +101,51 @@ export function isSearchableQuery(q: string): boolean {
   return /^(\d+|.{2,})$/s.test(q)
 }
 
-/** One entry per distinct prefix, labelled by the first type that uses it. */
-export function getSearchPrefixes(): { prefix: string; type: SearchResultType }[] {
-  return SEARCH_TYPES.filter(
+type SearchRole = 'OWNER' | 'ADMIN' | 'SALES' | 'DEMO' | 'ACCOUNTING' | 'TECH'
+
+/** Mirrors `allowedRoles` of the API search providers (core-api/src/search); a core-api spec compares both. */
+const SEARCH_TYPE_ROLES: Record<SearchResultType, readonly SearchRole[]> = {
+  customer: ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'],
+  vehicle: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  stock_vehicle: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  tyre_set: ['OWNER', 'ADMIN', 'SALES'],
+  workshop_order: ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'],
+  mechanic_task: ['TECH'],
+  appointment: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  booking_request: ['OWNER', 'ADMIN', 'SALES'],
+  estimate: ['OWNER', 'ADMIN', 'SALES'],
+  sales_order: ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'],
+  vehicle_sale: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  invoice: ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'],
+  credit_note: ['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'],
+  legacy_open_item: ['OWNER', 'ADMIN', 'ACCOUNTING'],
+  part: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  labor_operation: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  vendor: ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'],
+  purchase_order: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  purchase_invoice: ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'],
+  stock_transfer: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  inventory_count: ['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'],
+  vehicle_notice: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
+  employee: ['OWNER', 'ADMIN'],
+  user: ['OWNER', 'ADMIN'],
+  legal_entity: ['OWNER', 'ADMIN'],
+  site: ['OWNER', 'ADMIN'],
+}
+
+/** Search types the server returns for a role; nothing for an unknown role. */
+export function searchTypesForRole(role: string | null | undefined): SearchResultType[] {
+  return SEARCH_TYPES.filter((type) => (SEARCH_TYPE_ROLES[type] as readonly string[]).includes(role ?? ''))
+}
+
+/** One entry per distinct prefix, labelled by the first type that uses it; `allowed` limits it to those types. */
+export function getSearchPrefixes(
+  allowed: readonly SearchResultType[] = SEARCH_TYPES,
+): { prefix: string; type: SearchResultType }[] {
+  const types = SEARCH_TYPES.filter((type) => allowed.includes(type))
+  return types.filter(
     (type, index) =>
-      SEARCH_TYPES.findIndex((other) => SEARCH_TYPE_REGISTRY[other].prefix === SEARCH_TYPE_REGISTRY[type].prefix) ===
+      types.findIndex((other) => SEARCH_TYPE_REGISTRY[other].prefix === SEARCH_TYPE_REGISTRY[type].prefix) ===
       index,
   ).map((type) => ({ prefix: SEARCH_TYPE_REGISTRY[type].prefix, type }))
 }

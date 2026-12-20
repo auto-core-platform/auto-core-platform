@@ -11,6 +11,7 @@ const line = (id: string, itemNo: string, openQuantity: number): WorkshopPickDra
   requiredQuantity: openQuantity,
   pickedQuantity: 0,
   openQuantity,
+  displayOpenQuantity: openQuantity,
 })
 
 const lines = [line('a', 'BP-1014-ZF', 2), line('b', 'OIL 5W30', 0)]

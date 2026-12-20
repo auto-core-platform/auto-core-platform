@@ -39,7 +39,20 @@ function LoanerHandOverDialogContent({
   const earlyHandover = useLoanerEarlyHandover(booking)
   const [earlyError, setEarlyError] = useState(false)
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
+  const clearError = (field: keyof LoanerProtocolErrors) => setErrors((prev) => ({ ...prev, [field]: undefined }))
   const damage = useLoanerHandoverDamage(booking.loanerVehicleId)
+
+  const odometerField = {
+    ...odometer,
+    setValue: (next: string) => {
+      clearError('odometer')
+      odometer.setValue(next)
+    },
+    setJumpConfirmed: (confirmed: boolean) => {
+      clearError('odometer')
+      odometer.setJumpConfirmed(confirmed)
+    },
+  }
 
   async function save() {
     const next = validateLoanerProtocol({
@@ -82,13 +95,24 @@ function LoanerHandOverDialogContent({
         </DialogHeader>
         <div className='space-y-4'>
           <LoanerEarlyHandoverConfirm earlyHandover={earlyHandover} error={earlyError && !earlyHandover.confirmed} />
-          <LoanerHandOverOdometerField odometer={odometer} error={errors.odometer} />
-          <LoanerFuelField id='handover-fuel' value={fuel} error={errors.fuel} onChange={setFuel} />
+          <LoanerHandOverOdometerField odometer={odometerField} error={errors.odometer} />
+          <LoanerFuelField
+            id='handover-fuel'
+            value={fuel}
+            error={errors.fuel}
+            onChange={(next) => {
+              clearError('fuel')
+              setFuel(next)
+            }}
+          />
           <LoanerLicenceField
             checked={licenceChecked}
             label={t('loaner.licenceChecked')}
             error={errors.licence}
-            onChange={setLicenceChecked}
+            onChange={(next) => {
+              clearError('licence')
+              setLicenceChecked(next)
+            }}
           />
           <LoanerDamageSection
             vehicleId={booking.loanerVehicleId}

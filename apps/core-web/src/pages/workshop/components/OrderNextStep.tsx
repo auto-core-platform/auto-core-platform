@@ -1,0 +1,140 @@
+import type { ReactNode } from 'react'
+import { Link, type To } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import { useAccess } from '@/access/use-access'
+import { useWorkshopCheckIn } from '@/api/workshop-check-in'
+import { useWorkshopOrderEstimate } from '@/api/workshop-estimates'
+import type { WorkshopEstimate } from '@/api/workshop-estimates'
+import type { WorkshopOrder } from '@/api/types'
+import { DocumentNextStep } from '@/components/document/DocumentNextStep'
+import { CHECKOUT_FOOTER_ID, focusCheckout } from '@/components/workshop/EstimateNextSteps'
+import { Button } from '@/components/ui/button'
+import { deriveNextStep, type NextStep } from '@/features/workshop/next-step'
+import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
+import { formatCurrency } from '@/lib/format'
+
+/** A second click on a hash link whose hash is already set does not navigate; scroll to the target again instead. */
+function scrollIfSameHash(to: To) {
+  if (typeof to === 'string' || !to.hash || to.hash !== window.location.hash) return
+  document.getElementById(to.hash.slice(1))?.scrollIntoView({ block: 'start' })
+}
+
+function SecondaryLink({ to, children, testId }: { to: To; children: ReactNode; testId: string }) {
+  return (
+    <Button asChild variant="link" size="sm" className="h-auto px-0">
+      <Link to={to} data-testid={testId} onClick={() => scrollIfSameHash(to)}>
+        {children}
+      </Link>
+    </Button>
+  )
+}
+
+function estimateAction(t: TFunction<'workshop'>, version: number | null): ReactNode {
+  if (version === null) return null
+  return (
+    <SecondaryLink to={{ hash: `#estimate-version-${version}` }} testId="next-step-action">
+      {t('nextStep.estimateAction')}
+    </SecondaryLink>
+  )
+}
+
+type Line = { text: string; since?: Date | null; action?: ReactNode }
+type Translate = TFunction<'workshop'>
+type StepOf<K extends NextStep['kind']> = Extract<NextStep, { kind: K }>
+
+function checkInAction(t: Translate, checkInHref: string | null): ReactNode {
+  if (!checkInHref) return null
+  return (
+    <SecondaryLink to={checkInHref} testId="next-step-action">
+      {t('nextStep.checkInOpenAction')}
+    </SecondaryLink>
+  )
+}
+
+/** An in-page jump, not an action: a link to the footer that also focuses its primary button. */
+function billingAction(t: Translate): ReactNode {
+  return (
+    <Button asChild variant="link" size="sm" className="h-auto px-0">
+      <a
+        href={`#${CHECKOUT_FOOTER_ID}`}
+        data-testid="next-step-action"
+        onClick={(event) => {
+          event.preventDefault()
+          focusCheckout()
+        }}
+      >
+        {t('nextStep.readyForBillingAction')}
+      </a>
+    </Button>
+  )
+}
+
+/** Sentence and (secondary) action per step kind. The page footer keeps the primary action. */
+/** What the line may link to for this member: the check-in path, and whether the footer offers checkout at all. */
+type LineContext = { checkInHref: string | null; canCheckout: boolean }
+
+const LINES: { [K in NextStep['kind']]: (t: Translate, step: StepOf<K>, context: LineContext) => Line } = {
+  CHECK_IN_OPEN: (t, _step, { checkInHref }) => ({ text: t('nextStep.checkInOpen'), action: checkInAction(t, checkInHref) }),
+  AWAITING_APPROVAL: (t, step) => ({ text: t('nextStep.awaitingApproval'), since: step.since, action: estimateAction(t, step.estimateVersion) }),
+  // Links the latest version: that is where a supplement for the extra costs is prepared and sent.
+  OVER_APPROVAL: (t, step) => ({
+    text: t('nextStep.overApproval', { amount: formatCurrency(step.amount) }),
+    action: estimateAction(t, step.estimateVersion),
+  }),
+  PARTS_MISSING: (t, step) => ({ text: t('nextStep.partsMissing', { count: step.count }) }),
+  // Without checkout in the footer (e.g. mechanics) the line has no jump, there is nothing to land on.
+  READY_FOR_BILLING: (t, _step, { canCheckout }) => ({ text: t('nextStep.readyForBilling'), action: canCheckout ? billingAction(t) : null }),
+  WORK_RUNNING: (t, step) => ({ text: t('nextStep.workRunning', { done: step.done, total: step.total }) }),
+  NO_TASKS: (t) => ({ text: t('nextStep.noTasks') }),
+  WAITING_FOR_ARRIVAL: (t) => ({ text: t('nextStep.waitingForArrival') }),
+  WAITING_TO_START: (t) => ({ text: t('nextStep.waitingToStart') }),
+}
+
+function lineOf(t: Translate, step: NextStep, context: LineContext): Line {
+  return (LINES[step.kind] as (t: Translate, step: NextStep, context: LineContext) => Line)(t, step, context)
+}
+
+function NextStepLine({
+  order,
+  estimate,
+  checkInOpen,
+  checkInHref,
+}: {
+  order: WorkshopOrder
+  estimate: WorkshopEstimate | null | undefined
+  checkInOpen: boolean
+  checkInHref: string | null
+}) {
+  const { t } = useTranslation('workshop')
+  const access = useAccess()
+  const step = deriveNextStep({ order, estimate, checkInOpen })
+  if (!step) return null
+  const line = lineOf(t, step, { checkInHref, canCheckout: canOpenBackOfficeDetail(access) })
+  return <DocumentNextStep label={t('nextStep.label')} data-testid="order-next-step" {...line} />
+}
+
+/** Reads the check-in once the order is in Annahme or In Arbeit; waits for it so the line does not flicker. */
+function WithCheckIn({ order, estimate, checkInHref }: { order: WorkshopOrder; estimate: WorkshopEstimate | null | undefined; checkInHref: string | null }) {
+  const { data, isSuccess, isError } = useWorkshopCheckIn(order.id, Boolean(checkInHref))
+  if (checkInHref && !isSuccess && !isError) return null
+  const checkInOpen = Boolean(checkInHref) && isSuccess && data?.status !== 'COMPLETED'
+  return <NextStepLine order={order} estimate={estimate} checkInOpen={checkInOpen} checkInHref={checkInHref} />
+}
+
+function WithEstimate({ order, checkInHref }: { order: WorkshopOrder; checkInHref: string | null }) {
+  const { data: estimate, isLoading } = useWorkshopOrderEstimate(order.id)
+  if (isLoading) return null
+  return <WithCheckIn order={order} estimate={estimate} checkInHref={checkInHref} />
+}
+
+/**
+ * The "Nächster Schritt" line of the work order header (AUT-2720): what happens next and the matching secondary action.
+ * Estimate data is read only for members who manage estimates, like the footer's over-approval hint.
+ */
+export function OrderNextStep({ order, checkInHref }: { order: WorkshopOrder; checkInHref: string | null }) {
+  const access = useAccess()
+  if (!canManageWorkshopEstimates(access)) return <WithCheckIn order={order} estimate={null} checkInHref={checkInHref} />
+  return <WithEstimate order={order} checkInHref={checkInHref} />
+}

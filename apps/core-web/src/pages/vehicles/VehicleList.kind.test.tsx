@@ -91,14 +91,15 @@ describe('VehicleList kind filter (AUT-1758)', () => {
     expect(within(row).queryByRole('link', { name: /Bestandsfahrzeug/ })).not.toBeInTheDocument()
   })
 
-  it('WHEN VIN, plate and customer are empty THEN each shows one muted dash and no "k. A." (AUT-1763)', async () => {
+  it('WHEN VIN, plate and customer are empty THEN VIN and holder show one muted dash, the plate "ohne Kennzeichen" and no "k. A." (AUT-1763, AUT-2486)', async () => {
     listRows = [{ ...stockVehicle, id: 'veh-e1', make: 'Fiat', model: 'Panda', inventory_role: 'CUSTOMER' }]
     renderList('/vehicles?kind=customer')
 
     const row = (await screen.findByText('Fiat Panda')).closest('tr')!
     const dashes = within(row).getAllByText('—')
-    expect(dashes).toHaveLength(3)
+    expect(dashes).toHaveLength(2)
     dashes.forEach((dash) => expect(dash).toHaveClass('text-muted-foreground'))
+    expect(within(row).getByText('ohne Kennzeichen')).toBeInTheDocument()
     expect(within(row).queryByText('k. A.')).not.toBeInTheDocument()
   })
 

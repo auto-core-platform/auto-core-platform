@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -21,6 +21,7 @@ import {
   useUpdateLeave,
   useUpdateWorkSchedule,
 } from './hr'
+import { accessForRole } from '@/access/test-access'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { employeeKeys } from './employees'
 import { workshopKeys } from './workshop'
@@ -31,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
 }))
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('OWNER') }))
 vi.mock('./client', () => ({
   fetchWithAuth: mocks.fetchWithAuth,
 }))
@@ -156,6 +158,41 @@ describe('HR clock hooks', () => {
     await result.current.mutateAsync({ type: 'CLOCK_OUT' })
 
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['mechanic'] })
+  })
+})
+
+describe('HR punch without network (AUT-2999)', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true)
+    vi.clearAllMocks()
+  })
+
+  it('fails at once while offline instead of pausing and booking with the reconnect time', async () => {
+    onlineManager.setOnline(false)
+    mocks.fetchWithAuth.mockRejectedValue(new TypeError('Failed to fetch'))
+    const { result } = renderHook(() => usePunchClock(), { wrapper: createWrapper(createQueryClient()) })
+
+    result.current.mutate({ type: 'PAUSE' })
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(result.current.failureReason).toBeInstanceOf(TypeError)
+    expect(mocks.fetchWithAuth).toHaveBeenCalledTimes(1)
+
+    onlineManager.setOnline(true)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(mocks.fetchWithAuth).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not reload the clock after an offline failure, so the punch bar stays', async () => {
+    mocks.fetchWithAuth.mockRejectedValue(new TypeError('Failed to fetch'))
+    const queryClient = createQueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result } = renderHook(() => usePunchClock(), { wrapper: createWrapper(queryClient) })
+
+    result.current.mutate({ type: 'PAUSE' })
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(invalidate).not.toHaveBeenCalled()
   })
 })
 

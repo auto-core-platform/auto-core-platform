@@ -56,7 +56,9 @@ describe('VehicleSaleService', () => {
       upsert: jest.Mock;
       update: jest.Mock;
       updateMany: jest.Mock;
+      findFirst: jest.Mock;
     };
+    revenueGroup: { findMany: jest.Mock };
     legalEntity: { findFirst: jest.Mock };
     legalEntityFinanceSettings: { findFirst: jest.Mock; update: jest.Mock };
     vehiclePurchase: { findFirst: jest.Mock };
@@ -121,7 +123,10 @@ describe('VehicleSaleService', () => {
         upsert: jest.fn(),
         update: jest.fn().mockResolvedValue({ next_vehicle_sale_number: 2 }),
         updateMany: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(null),
       },
+      revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+
       $queryRaw: jest
         .fn()
         .mockResolvedValue([{ id: 'site-1', is_active: true }]),

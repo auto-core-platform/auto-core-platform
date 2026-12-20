@@ -453,3 +453,95 @@ steps:
   assert.equal(res.ok, true);
 });
 
+
+// AUT-2749: runtime hardening of the deployed containers.
+const repoRoot = path.join(import.meta.dirname, '..');
+
+async function readRepoFile(relativePath) {
+  const { readFile } = await import('node:fs/promises');
+  return readFile(path.join(repoRoot, relativePath), 'utf8');
+}
+
+test('AUT-2749: every Cloud Run deploy step passes its runtime account substitution', async () => {
+  const expected = {
+    'cloudbuild.yaml': ['_CORE_API_RUNTIME_SA', '_PDF_WORKER_RUNTIME_SA'],
+    'cloudbuild.staging.yaml': ['_CORE_API_RUNTIME_SA'],
+  };
+  for (const [file, substitutions] of Object.entries(expected)) {
+    const content = await readRepoFile(file);
+    const deploys = content.match(/gcloud run deploy /g) ?? [];
+    const flags = content.match(/^\s+\$\$SA_FLAG \\$/gm) ?? [];
+    assert.equal(deploys.length, substitutions.length, `${file}: deploy steps`);
+    assert.equal(flags.length, deploys.length, `${file}: one $$SA_FLAG per deploy`);
+    for (const name of substitutions) {
+      assert.match(content, new RegExp(`^  ${name}: ""$`, 'm'), `${file} declares ${name}`);
+      assert.ok(
+        content.includes(`SA_FLAG="--service-account=\${${name}}"`),
+        `${file}: ${name} feeds --service-account`,
+      );
+    }
+    assert.doesNotMatch(content, /compute@developer\.gserviceaccount\.com/);
+  }
+});
+
+function mountedSecretNames(cloudBuildSource, stepId) {
+  const start = cloudBuildSource.indexOf(`- id: ${stepId}`);
+  assert.ok(start >= 0, `step ${stepId} exists`);
+  const rest = cloudBuildSource.slice(start + 1);
+  const next = rest.search(/^ {2}- id: /m);
+  const body = next >= 0 ? rest.slice(0, next) : rest;
+  const mounted = body.match(/--set-secrets "([^"]+)"/);
+  assert.ok(mounted, `step ${stepId} mounts secrets`);
+  return mounted[1]
+    .split(',')
+    .map((entry) => entry.split('=')[1].replace(/:latest$/, ''))
+    .filter((name) => !name.includes('${'));
+}
+
+function terraformListDefault(variablesSource, variableName) {
+  const block = variablesSource.match(
+    new RegExp(`variable "${variableName}" \\{[\\s\\S]*?default = \\[([\\s\\S]*?)\\]`),
+  );
+  assert.ok(block, `variable ${variableName} has a list default`);
+  return [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+}
+
+test('AUT-2749: every secret mounted on a Cloud Run service has an accessor grant', async () => {
+  const variables = await readRepoFile('infra/runtime-accounts/variables.tf');
+  const apiGranted = terraformListDefault(variables, 'core_api_secret_names');
+  const workerGranted = terraformListDefault(variables, 'pdf_worker_secret_names');
+  const prod = await readRepoFile('cloudbuild.yaml');
+  const staging = await readRepoFile('cloudbuild.staging.yaml');
+  const cases = [
+    [mountedSecretNames(prod, 'deploy-cloud-run'), apiGranted, 'core-api (live)'],
+    [mountedSecretNames(staging, 'deploy-staging-cloud-run'), apiGranted, 'core-api (staging)'],
+    [mountedSecretNames(prod, 'deploy-pdf-worker'), workerGranted, 'pdf-worker'],
+  ];
+  for (const [mounted, granted, label] of cases) {
+    assert.ok(mounted.length > 0, `${label} mounts literal secrets`);
+    const missing = mounted.filter((name) => !granted.includes(name));
+    assert.deepEqual(missing, [], `${label}: mounted secrets without Terraform grant`);
+  }
+});
+
+test('AUT-2749: runtime stages of the Dockerfile drop root', async () => {
+  const dockerfile = await readRepoFile('apps/core-api/Dockerfile');
+  const stages = dockerfile.split(/^FROM /m).slice(1);
+  for (const stage of stages.filter((s) => /\sAS (worker|api)\b/.test(s.split('\n')[0]))) {
+    const users = stage.match(/^USER (\S+)/gm) ?? [];
+    assert.ok(users.length > 0, `stage "${stage.split('\n')[0]}" sets USER`);
+    assert.notEqual(users.at(-1), 'USER root');
+    assert.notEqual(users.at(-1), 'USER 0');
+  }
+});
+
+test('AUT-2749: runtime accounts get signing, Firebase and storage grants without broad roles', async () => {
+  const accounts = await readRepoFile('infra/runtime-accounts/main.tf');
+  assert.match(accounts, /roles\/iam\.serviceAccountTokenCreator/);
+  assert.match(accounts, /roles\/firebaseauth\.admin/);
+  assert.match(accounts, /roles\/firebasecloudmessaging\.admin/);
+  assert.match(accounts, /roles\/storage\.objectAdmin/);
+  assert.doesNotMatch(accounts, /roles\/(editor|owner)\b/);
+  const variables = await readRepoFile('infra/runtime-accounts/variables.tf');
+  assert.match(variables, /variable "core_api_storage_bucket_names" \{[^}]*\n {2}type {8}= list\(string\)\n\n {2}validation/);
+});

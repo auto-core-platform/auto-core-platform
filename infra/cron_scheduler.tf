@@ -10,18 +10,21 @@ locals {
 
   cron_jobs = {
     "autoscout24-dms-deactivation-retry"      = { schedule = var.cron_recovery_schedule }
+    "autosign-evidence-purge"                 = { schedule = "41 3 * * *" }
+    "autosign-signature-reconcile"            = { schedule = "7 * * * *", time_zone = "Europe/Vienna" }
+    "autosign-signature-sync"                 = { schedule = "*/2 * * * *", time_zone = "Europe/Vienna" }
     "customer-consent-proof-purge"            = { schedule = "23 3 * * *" }
     "customer-note-retention-purge"           = { schedule = "29 3 * * *" }
     "document-branding-extraction-recovery"   = { schedule = var.cron_recovery_schedule }
     "document-branding-upload-recovery"       = { schedule = var.cron_recovery_schedule }
     "domain-event-consumer-recovery"          = { schedule = var.cron_recovery_schedule }
-    "hr-shift-close"                          = { schedule = "59 23 * * *", time_zone = "Europe/Vienna" }
+    "hr-shift-close"                          = { schedule = "0 * * * *", time_zone = "Europe/Vienna" }
     "import-job-row-purge"                    = { schedule = "31 3 * * *" }
     "import-job-upload-purge"                 = { schedule = "47 3 * * *" }
     "import-job-worker-recovery"              = { schedule = var.cron_recovery_schedule }
     "inventory-price-ops-job"                 = { schedule = "0 * * * *" }
     "landing-demo-access-cleanup"             = { schedule = "0 3 * * *" }
-    "mechanic-shift-close"                    = { schedule = "59 23 * * *", time_zone = "Europe/Vienna" }
+    "mechanic-shift-close"                    = { schedule = "0 * * * *", time_zone = "Europe/Vienna" }
     "notification-outbox-body-purge"          = { schedule = "17 3 * * *" }
     "notification-outbox-recovery"            = { schedule = var.cron_recovery_schedule }
     "online-booking-request-expiry"           = { schedule = "*/5 * * * *" }

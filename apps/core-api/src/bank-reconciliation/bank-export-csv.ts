@@ -1,3 +1,8 @@
+import { sanitizeCompanyForFilename } from '../finance/accounting-export/accounting-export-filename.js';
+import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
+
+const EXPORT_TIME_ZONE = 'Europe/Vienna';
+
 /** ADR-0040 incremental reconciliation CSV: one line per new allocation or reversal. */
 export type BankExportLine = {
   entryType: 'ALLOCATION' | 'REVERSAL';
@@ -7,26 +12,63 @@ export type BankExportLine = {
   reversesBatchId: string | null;
   bankReference: string;
   invoiceNumber: string;
+  customerName: string;
+  /** Payment reference of the bank transaction (Verwendungszweck). */
+  referenceText: string;
   amount: string;
   currency: string;
   /** Unallocated remainder of the related transfer when the batch was created. */
   transferRemainder: string;
   entryAt: Date;
+  /** Booking day of the bank transaction, `YYYY-MM-DD`. */
+  bookingDate: string | null;
 };
 
+/** German, readable columns first; technical IDs last (needed to link a reversal to its allocation). */
 export const BANK_EXPORT_COLUMNS = [
-  'BatchId',
-  'EntryType',
-  'AllocationId',
-  'ReversesAllocationId',
-  'ReversesBatchId',
-  'BankReference',
-  'InvoiceNumber',
-  'Amount',
-  'Currency',
-  'TransferRemainder',
-  'EntryAt',
+  'Art',
+  'Rechnung',
+  'Kunde',
+  'Betrag',
+  'Währung',
+  'Verwendungszweck',
+  'Bankreferenz',
+  'Rest der Überweisung',
+  'Zeitpunkt',
+  'Buchungsdatum',
+  'Batch-ID',
+  'Zuordnungs-ID',
+  'Storno zu Zuordnungs-ID',
+  'Storno zu Batch-ID',
 ] as const;
+
+const ENTRY_TYPE_LABEL = {
+  ALLOCATION: 'Zuordnung',
+  REVERSAL: 'Storno',
+} as const;
+
+/** `2026-12-14` to `14.12.2026`. */
+function formatDay(day: string | null): string {
+  if (!day) return '';
+  const [year, month, date] = day.split('-');
+  return `${date}.${month}.${year}`;
+}
+
+/** `14.12.2026 11:50` in Vienna time. */
+function formatViennaTime(at: Date): string {
+  const time = new Intl.DateTimeFormat('de-AT', {
+    timeZone: EXPORT_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(at);
+  return `${formatDay(calendarDateInTimeZone(at, EXPORT_TIME_ZONE))} ${time}`;
+}
+
+/** Decimal comma, no thousands separator. */
+function formatAmount(amount: string): string {
+  return amount.replace('.', ',');
+}
 
 const BOM = String.fromCharCode(0xfeff);
 const FORMULA_START = /^[=+\-@\t\r]/;
@@ -43,17 +85,20 @@ export function buildBankExportCsv(
 ): string {
   const rows = lines.map((line) =>
     [
+      ENTRY_TYPE_LABEL[line.entryType],
+      line.invoiceNumber,
+      line.customerName,
+      formatAmount(line.amount),
+      line.currency,
+      line.referenceText,
+      line.bankReference,
+      formatAmount(line.transferRemainder),
+      formatViennaTime(line.entryAt),
+      formatDay(line.bookingDate),
       batchId,
-      line.entryType,
       line.allocationId,
       line.reversesAllocationId ?? '',
       line.reversesBatchId ?? '',
-      line.bankReference,
-      line.invoiceNumber,
-      line.amount,
-      line.currency,
-      line.transferRemainder,
-      line.entryAt.toISOString(),
     ]
       .map(cell)
       .join(';'),
@@ -61,9 +106,12 @@ export function buildBankExportCsv(
   return `${BOM}${[BANK_EXPORT_COLUMNS.join(';'), ...rows].join('\r\n')}\r\n`;
 }
 
+/** `Bankabgleich_<Firma>_<JJJJ-MM>_<laufende Nr>.csv`, month in Vienna time (same schema as the accounting export). */
 export function bankExportFileName(
-  legalEntityId: string,
+  legalEntityName: string,
+  createdAt: Date,
   sequence: number,
 ): string {
-  return `bankabgleich_${legalEntityId.slice(0, 8)}_${String(sequence).padStart(4, '0')}.csv`;
+  const month = calendarDateInTimeZone(createdAt, EXPORT_TIME_ZONE).slice(0, 7);
+  return `Bankabgleich_${sanitizeCompanyForFilename(legalEntityName)}_${month}_${String(sequence).padStart(4, '0')}.csv`;
 }

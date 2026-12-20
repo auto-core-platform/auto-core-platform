@@ -257,7 +257,6 @@ export default function WorkshopKpiReportsPage() {
       <PageHeader
         className="mb-0"
         title={t('workshopKpi.pageTitle')}
-        description={t('workshopKpi.pageDescription')}
         actions={
           <KpiExportMenu disabled={!report.data} onExportWork={exportWork} onExportStock={exportStock} />
         }

@@ -111,6 +111,16 @@ describe('HrAttendanceShiftService (AUT-2399)', () => {
     );
   });
 
+  it('AUT-2590: adds a shift for an inactive employee (employee lookup has no is_active filter)', async () => {
+    await service.createShift(dto);
+
+    expect(prisma.employee.findFirst).toHaveBeenCalledWith({
+      where: { id: dto.employeeId, tenant_id: 'tenant-1' },
+      select: { id: true },
+    });
+    expect(prisma.attendanceEvent.create).toHaveBeenCalledTimes(2);
+  });
+
   it('writes breaks as Pause plus Kommen pairs', async () => {
     await service.createShift({
       ...dto,

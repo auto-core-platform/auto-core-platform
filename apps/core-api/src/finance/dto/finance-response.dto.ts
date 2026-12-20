@@ -74,6 +74,18 @@ export class FinanceSettingsResponseDto {
 
   @ApiProperty()
   inventory_count_four_eyes!: boolean;
+
+  @ApiProperty({ type: Number, nullable: true })
+  default_revenue_group_labor_id!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  default_revenue_group_fee_id!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  default_revenue_group_vehicle_margin_id!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  default_revenue_group_manual_id!: number | null;
 }
 
 export class RevenueGroupResponseDto {
@@ -128,26 +140,4 @@ export class RevenueGroupWarningDto {
 export class RevenueGroupCreatedResponseDto extends RevenueGroupResponseDto {
   @ApiProperty({ type: [RevenueGroupWarningDto] })
   warnings!: RevenueGroupWarningDto[];
-}
-
-export class RevenueAnalyticsSliceDto {
-  @ApiProperty()
-  name!: string;
-
-  @ApiProperty()
-  value!: number;
-
-  @ApiProperty()
-  color!: string;
-}
-
-export class RevenueAnalyticsResponseDto {
-  @ApiProperty({ type: [RevenueAnalyticsSliceDto] })
-  data!: RevenueAnalyticsSliceDto[];
-
-  @ApiProperty()
-  total!: number;
-
-  @ApiProperty()
-  period!: string;
 }

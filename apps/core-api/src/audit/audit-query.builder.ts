@@ -54,6 +54,7 @@ export const redactAuditResponseValue = (
 export function mapAuditLogRecordToDto(
   record: AuditLog,
   actorName: string | null = null,
+  resolvedLabel: string | null = null,
 ): AuditLogResponseDto {
   const redactedBefore = redactAuditResponseValue(record.before, 'before');
   const redactedAfter = redactAuditResponseValue(record.after, 'after');
@@ -67,7 +68,8 @@ export function mapAuditLogRecordToDto(
     tenantId: record.tenant_id,
     entityType: record.entity_type,
     entityId: record.entity_id,
-    entityLabel: record.entity_label,
+    // A stored label (older rows) wins; otherwise the label read from the live record. Never written back.
+    entityLabel: record.entity_label ?? resolvedLabel,
     action: record.action,
     actorUserId: record.actor_user_id,
     actorName,
@@ -120,6 +122,7 @@ export class AuditQueryBuilder {
     query: QueryAuditLogsDto,
     matchedEntityIds: readonly string[] = [],
     matchedActorUserIds: readonly string[] = [],
+    erasedCustomerIds: readonly string[] = [],
   ): Prisma.AuditLogWhereInput {
     const where: Prisma.AuditLogWhereInput = {
       tenant_id: tenantId,
@@ -159,6 +162,14 @@ export class AuditQueryBuilder {
           ? [{ actor_user_id: { in: [...matchedActorUserIds] } }]
           : []),
       ];
+    }
+
+    // AUT-2665: an erased customer cannot be found by search, whatever old rows still carry.
+    if (searchFilter && erasedCustomerIds.length > 0) {
+      where.NOT = {
+        entity_type: { in: auditEntityTypeSpellings('Customer') },
+        entity_id: { in: [...erasedCustomerIds] },
+      };
     }
 
     return where;
@@ -217,8 +228,9 @@ export class AuditQueryBuilder {
   static mapRecordToDto(
     record: AuditLog,
     actorName: string | null = null,
+    resolvedLabel: string | null = null,
   ): AuditLogResponseDto {
-    return mapAuditLogRecordToDto(record, actorName);
+    return mapAuditLogRecordToDto(record, actorName, resolvedLabel);
   }
 
   static entityKey(entityType: string, entityId: string): string {
@@ -231,6 +243,7 @@ export class AuditQueryBuilder {
     pagination: AuditPaginationParams,
     deletedEntityKeys: ReadonlySet<string> = new Set(),
     actorNames: ReadonlyMap<string, string> = new Map(),
+    entityLabels: ReadonlyMap<string, string> = new Map(),
   ): AuditLogListResponseDto {
     const totalPages = Math.ceil(total / pagination.limit) || 1;
 
@@ -240,6 +253,9 @@ export class AuditQueryBuilder {
           record,
           (record.actor_user_id && actorNames.get(record.actor_user_id)) ||
             null,
+          entityLabels.get(
+            AuditQueryBuilder.entityKey(record.entity_type, record.entity_id),
+          ) ?? null,
         ),
         entityDeleted: deletedEntityKeys.has(
           AuditQueryBuilder.entityKey(record.entity_type, record.entity_id),

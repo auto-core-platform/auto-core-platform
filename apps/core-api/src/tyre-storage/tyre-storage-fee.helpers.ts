@@ -79,14 +79,10 @@ export function planStorageFee(params: {
 }): StorageFeePlan {
   const { settings, orderId, billedPeriod, asOf } = params;
   if (!orderId) {
-    throw new UnprocessableEntityException(
-      'A workshop order is required to bill the storage fee.',
-    );
+    throw new UnprocessableEntityException({ code: 'TYRE_FEE_ORDER_REQUIRED' });
   }
   if (settings.storage_fee_cents === null) {
-    throw new UnprocessableEntityException(
-      'No storage fee is configured for this tenant.',
-    );
+    throw new UnprocessableEntityException({ code: 'TYRE_FEE_NOT_CONFIGURED' });
   }
   const period = storageFeePeriod(settings, asOf);
   if (billedPeriod === period) {
@@ -122,9 +118,7 @@ export async function applyStorageFee(
       order.status,
     )
   ) {
-    throw new UnprocessableEntityException(
-      'The storage fee can only be added to an open workshop order.',
-    );
+    throw new UnprocessableEntityException({ code: 'TYRE_FEE_ORDER_NOT_OPEN' });
   }
   const task =
     (await tx.workshopTask.findFirst({

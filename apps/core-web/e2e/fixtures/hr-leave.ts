@@ -71,6 +71,7 @@ export function leaveBooking(kind: HrLeaveMockKind, startOn: string, status = 'B
     endOn: edited?.endOn ?? (own ? addIsoDays(startOn, 2) : `${startOn.slice(0, 8)}02`),
     status,
     leaveType,
+    dayPart: 'FULL',
     minutesCharged: 1030,
     note: edited?.note ?? 'Reise',
     ...(cancelReason ? { cancelReason } : {}),

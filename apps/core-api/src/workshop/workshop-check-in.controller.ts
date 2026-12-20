@@ -1,4 +1,5 @@
 import {
+  UseGuards,
   Body,
   Controller,
   Get,
@@ -7,13 +8,13 @@ import {
   HttpStatus,
   Param,
   ParseIntPipe,
-  ParseUUIDPipe,
   Patch,
   Post,
   Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBody,
@@ -40,9 +41,11 @@ import {
   WorkshopCheckInMediaListDto,
 } from './dto/workshop-check-in-media.dto.js';
 import { WorkshopInspectionService } from './workshop-inspection.service.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @ApiTags('Workshop')
 @Controller('workshop/orders/:orderId/check-in')
+@UseGuards(PermissionGuard)
 export class WorkshopCheckInController {
   constructor(
     private readonly checkIns: WorkshopCheckInService,
@@ -57,7 +60,7 @@ export class WorkshopCheckInController {
     description: 'Idempotent retry when the same check-in id already exists.',
   })
   async create(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
     @Body() dto: CreateWorkshopCheckInDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<WorkshopCheckInResponseDto> {
@@ -69,7 +72,7 @@ export class WorkshopCheckInController {
   @Get()
   @ApiOkResponse({ type: WorkshopCheckInResponseDto, nullable: true })
   async get(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<WorkshopCheckInResponseDto | null> {
     const checkIn = await this.checkIns.get(orderId);
@@ -84,7 +87,7 @@ export class WorkshopCheckInController {
   @Patch()
   @ApiOkResponse({ type: WorkshopCheckInResponseDto })
   updateDraft(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
     @Body() dto: UpdateWorkshopCheckInDto,
   ): Promise<WorkshopCheckInResponseDto> {
     return this.checkIns.updateDraft(orderId, dto);
@@ -93,7 +96,7 @@ export class WorkshopCheckInController {
   @Get('inspection')
   @ApiOkResponse({ type: WorkshopInspectionResponseDto })
   getInspection(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
   ): Promise<WorkshopInspectionResponseDto> {
     return this.inspections.getOrderCheckInChecklist(orderId);
   }
@@ -101,7 +104,7 @@ export class WorkshopCheckInController {
   @Patch('inspection')
   @ApiOkResponse({ type: WorkshopInspectionResponseDto })
   updateInspection(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
     @Body() dto: UpdateWorkshopCheckInInspectionDto,
   ): Promise<WorkshopInspectionResponseDto> {
     const { expected_revision, items } = dto;
@@ -117,7 +120,7 @@ export class WorkshopCheckInController {
   @Get('media')
   @ApiOkResponse({ type: WorkshopCheckInMediaListDto })
   listMedia(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
   ): Promise<WorkshopCheckInMediaListDto> {
     return this.checkInMedia.list(orderId);
   }
@@ -131,7 +134,7 @@ export class WorkshopCheckInController {
   @ApiCreatedResponse({ type: WorkshopCheckInMediaItemDto })
   @ApiOkResponse({ type: WorkshopCheckInMediaItemDto })
   async uploadMedia(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body('client_upload_id') clientUploadId: string,
     @Body('purpose') purpose: string,
@@ -152,7 +155,7 @@ export class WorkshopCheckInController {
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: WorkshopCheckInResponseDto })
   complete(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('orderId', ResourceIdPipe) orderId: string,
     @Body() dto: CompleteWorkshopCheckInDto,
     @Req() req: Request,
   ): Promise<WorkshopCheckInResponseDto> {

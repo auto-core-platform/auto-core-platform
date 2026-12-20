@@ -21,6 +21,8 @@ import { matchesEmployeeSearch } from '@/components/hr/employee-search'
 import { EmployeeListFilters } from '@/components/hr/EmployeeListFilters'
 import { matchesStatusFilter, readEmployeeFilters, withEmployeeFilter } from '@/components/hr/employee-list-filters'
 import { useEmployeeDetailParam } from '@/components/hr/use-employee-detail-param'
+import { NegativeLeaveDialog } from '@/components/hr/NegativeLeaveDialog'
+import { useNegativeLeaveConfirm } from '@/components/hr/useNegativeLeaveConfirm'
 import { EmployeeDetailSheet } from '@/components/hr/EmployeeDetailSheet'
 import { EMPLOYEE_ROLE_OPTIONS, formatRoleLabel, getLanguageLabel } from '@/components/hr/EmployeeMasterDataSection'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -38,7 +40,6 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -219,6 +220,11 @@ function EmployeeNameCell({
   )
 }
 
+/** Only a deviation is marked: active rows stay empty (AUT-2593). */
+function InactiveBadge({ isActive }: { isActive: boolean }) {
+  return isActive ? null : <StatusBadge status='INACTIVE' />
+}
+
 export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: EmployeeTableProps) {
   const { t } = useTranslation(['hr', 'common'])
   React.useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
@@ -299,7 +305,6 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const pageStart = (currentPage - 1) * pageSize
   const pagedEmployees = sortedEmployees.slice(pageStart, pageStart + pageSize)
 
-  const [setupEmployeeId, setSetupEmployeeId] = React.useState<string | null>(null)
   const showDetails = React.useCallback(
     (employee: Employee) => {
       setSelectedEmployee(employee)
@@ -311,19 +316,12 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const openDetails = React.useCallback(
     (employee: Employee) => {
       showDetails(employee)
-      setSetupEmployeeId(null)
       openEmployee(employee.id)
     },
     [openEmployee, showDetails],
   )
 
-  const handleCreated = React.useCallback(
-    (employee: Employee) => {
-      openDetails(employee)
-      setSetupEmployeeId(employee.id)
-    },
-    [openDetails],
-  )
+  const handleCreated = openDetails
 
   const {
     runUpdate,
@@ -384,6 +382,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     setSheetAllowanceDays('')
     await handleSaveCarryover()
   }, [handleSaveAllowanceDays, handleSaveCarryover])
+  const negativeLeave = useNegativeLeaveConfirm(selectedEmployee ?? null, sheetAllowanceDays, carryoverDays, sheetAvgMinutes, handleSaveLeave)
 
   // A link, reload or Back/Forward changes the URL: load that employee once the list is there.
   const listLoaded = responseData !== undefined
@@ -445,7 +444,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       {
         accessorKey: 'isActive',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.active')} compact />,
-        cell: ({ row }) => <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />,
+        cell: ({ row }) => <InactiveBadge isActive={row.original.isActive} />,
         meta: { mobile: 'status' },
       },
       {
@@ -584,10 +583,9 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       </AlertDialog>
 
       <Dialog open={createOpen} onOpenChange={onCreateOpenChange}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{t('employees.createDialog.title')}</DialogTitle>
-            <DialogDescription>{t('employees.createDialog.description')}</DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCreate} noValidate className='space-y-4'>
@@ -734,7 +732,6 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         open={detailId !== null && selectedEmployee?.id === detailId}
         onOpenChange={(open) => { if (!open) closeEmployee() }}
         employee={selectedEmployee}
-        showSetup={selectedEmployee?.id === setupEmployeeId}
         canEdit={hasHrEditAccess}
         canEditMaster={canUpdateEmployee}
         accounts={accounts}
@@ -747,7 +744,13 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         carryoverDays={carryoverDays}
         onCarryoverChange={setCarryoverDays}
         onSaveMaster={(draft) => handleSaveMaster(draft, setDeactivateTarget)}
-        onSaveLeave={() => void handleSaveLeave()}
+        onSaveLeave={() => void negativeLeave.requestSave()}
+      />
+      <NegativeLeaveDialog
+        remainingMinutes={negativeLeave.pendingRemaining}
+        avgMinutes={sheetAvgMinutes}
+        onConfirm={() => void negativeLeave.confirm()}
+        onCancel={negativeLeave.cancel}
       />
     </div>
   )

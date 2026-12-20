@@ -90,6 +90,7 @@ describe('WorkshopBoard search and filters', () => {
     renderBoard('/workshop/board?q=pichler&view=bay')
     expect(searchBox()).toHaveValue('pichler')
     expect(card('o4')).toHaveAttribute('data-search-match', 'true')
+    for (const id of ['o1', 'o7']) expect(screen.queryByTestId(`board-card-match-${id}`)).toBeNull()
     expect(screen.getByTestId('board-column-bay-1')).toBeInTheDocument()
     expect(screen.queryByTestId('board-column-mech-1')).toBeNull()
   })

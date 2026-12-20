@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  NotFoundException,
   Optional,
 } from '@nestjs/common';
 import {
@@ -20,7 +19,12 @@ import {
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { resolveHistoryPagination } from '../common/utils/history-pagination.util.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { buildCustomerDetailInclude } from './customer-detail.query.js';
+import { CUSTOMER_CREATE_IDEMPOTENCY_SCOPE } from './customer-create-idempotency.service.js';
+import {
+  buildCustomerDetailInclude,
+  buildOpenSalesOrdersArgs,
+  buildOpenWorkshopOrdersArgs,
+} from './customer-detail.query.js';
 import { projectCustomerDetail } from './customer-detail.projection.js';
 import { CreateCustomerDto } from './dto/create-customer.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
@@ -37,6 +41,11 @@ import { assertDefaultBillToWrite } from './customer-bill-to.helpers.js';
 import { assertCustomerPriceGroupWrite } from './customer-price-group.helpers.js';
 import { withPhoneDigits } from './customer-phone.util.js';
 import { mapEmailTaken } from './customer-email-taken.js';
+import { customerNotFound } from './customer-not-found.js';
+import {
+  assertCustomerAddressOnUpdate,
+  assertCustomerZipForCountry,
+} from './customer-address.validation.js';
 import { buildCustomerUpdateData } from './customer-update-data.js';
 import {
   assertCanEditCustomerBlock,
@@ -49,6 +58,7 @@ import {
   type CustomerRestrictedFilter,
 } from './customer-legacy-restriction.js';
 import { buildCustomerSearchWhere } from './customer-search-where.js';
+import { buildPrivacyStaleWhere } from './customer-privacy-stale-filter.js';
 
 const CUSTOMER_HAS_ACTIVE_REFERENCES_CODE = 'CUSTOMER_HAS_ACTIVE_REFERENCES';
 const CUSTOMER_HAS_VEHICLES_CODE = 'CUSTOMER_HAS_VEHICLES';
@@ -56,6 +66,8 @@ const CUSTOMER_HAS_VEHICLE_PARTIES_CODE = 'CUSTOMER_HAS_VEHICLE_PARTIES';
 const CUSTOMER_IS_BILL_TO_CODE = 'CUSTOMER_IS_BILL_TO';
 const CUSTOMER_RETENTION_BLOCKS_DELETE_CODE =
   'CUSTOMER_RETENTION_BLOCKS_DELETE';
+const CUSTOMER_IS_COST_BEARER_PAYER_CODE = 'CUSTOMER_IS_COST_BEARER_PAYER';
+const CUSTOMER_HAS_SIGNATURE_PROOF_CODE = 'CUSTOMER_HAS_SIGNATURE_PROOF';
 
 function isPrismaCustomerQuery(
   params: unknown,
@@ -107,6 +119,72 @@ async function queryTenantCustomers(
   };
 }
 
+/**
+ * Every model with a required foreign key on `customers` and how `remove` deals with it. The schema guard spec
+ * fails when a new table joins this list without being handled (AUT-2817).
+ */
+export const CUSTOMER_DELETE_REFERENCE_MODELS = [
+  'CostBearerPayer',
+  'CustomerCommunicationState',
+  'CustomerConsent',
+  'CustomerConsentUnsubscribeToken',
+  'CustomerContactPoint',
+  'CustomerDunningBlock',
+  'CustomerNote',
+  'CustomerPrivacyNoticeReceipt',
+  'Invoice',
+  'LegacyDocument',
+  'LoanerBooking',
+  'SalesOrder',
+  'SignatureRequest',
+  'TyreSet',
+  'VehicleParty',
+  'VehicleSale',
+  'WorkshopOrder',
+] as const;
+
+/**
+ * A signature request that carries no proof: a privacy declaration that was never signed and holds no evidence or
+ * legal hold. Deleting the customer ends these (AUT-2817); everything else blocks the delete.
+ */
+const signatureRequestDeletableWhere: Prisma.SignatureRequestWhereInput = {
+  kind: 'CUSTOMER_PRIVACY_DECLARATION',
+  status: { not: 'SIGNED' },
+  signed_at: null,
+  late_signature_at: null,
+  signed_pdf_key: null,
+  evidence_key: null,
+  legal_hold: false,
+};
+
+async function deleteUnsignedSignatureRequests(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+) {
+  const where: Prisma.SignatureRequestWhereInput = {
+    tenant_id: tenantId,
+    customer_id: customerId,
+    ...signatureRequestDeletableWhere,
+  };
+  const requests = await tx.signatureRequest.findMany({
+    where,
+    select: { id: true },
+  });
+  if (requests.length === 0) return;
+  const ids = requests.map((request) => request.id);
+  await tx.signatureRequest.updateMany({
+    where: { tenant_id: tenantId, id: { in: ids } },
+    data: { replaces_request_id: null },
+  });
+  await tx.signatureRequestEvent.deleteMany({
+    where: { tenant_id: tenantId, signature_request_id: { in: ids } },
+  });
+  await tx.signatureRequest.deleteMany({
+    where: { tenant_id: tenantId, id: { in: ids } },
+  });
+}
+
 async function getCustomerReferenceCounts(
   prisma: PrismaService,
   tenantId: string,
@@ -130,6 +208,9 @@ async function getCustomerReferenceCounts(
     loanerBookings,
     tyreSets,
     legacyDocuments,
+    costBearerPayers,
+    signatureProofs,
+    privacyReceipts,
   ] = await Promise.all([
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.salesOrder.count({ where: tenantScoped }),
@@ -166,6 +247,17 @@ async function getCustomerReferenceCounts(
         OR: [{ customer_id: customerId }, { bill_to_customer_id: customerId }],
       },
     }),
+    prisma.costBearerPayer.count({
+      where: { tenant_id: tenantId, payer_customer_id: customerId },
+    }),
+    prisma.signatureRequest.count({
+      where: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        NOT: signatureRequestDeletableWhere,
+      },
+    }),
+    prisma.customerPrivacyNoticeReceipt.count({ where: tenantScoped }),
   ]);
   return {
     salesOrders,
@@ -182,6 +274,9 @@ async function getCustomerReferenceCounts(
     loanerBookings,
     tyreSets,
     legacyDocuments,
+    costBearerPayers,
+    signatureProofs,
+    privacyReceipts,
   };
 }
 
@@ -238,6 +333,10 @@ export class CustomerService {
       );
     }
     assertCustomerFullNamePresent(createCustomerDto);
+    assertCustomerZipForCountry(
+      createCustomerDto.address_country,
+      createCustomerDto.address_zip,
+    );
     assertCustomerVatIdFormat(
       createCustomerDto.address_country,
       createCustomerDto.vat_id,
@@ -269,6 +368,9 @@ export class CustomerService {
         this.prisma.customer.create({
           data: withPhoneDigits({
             ...restCreateDto,
+            // Both names are optional in the DTO; a company customer may have none, the column is NOT NULL.
+            first_name: createCustomerDto.first_name ?? '',
+            last_name: createCustomerDto.last_name ?? '',
             ...(createCustomerDto.vat_id !== undefined
               ? { vat_id: normalizedVatId }
               : {}),
@@ -288,10 +390,23 @@ export class CustomerService {
     return this.maskCustomerCustomFields(created);
   }
 
+  /** The create response for an `Idempotency-Key` replay; a deleted customer answers 404. */
+  async findCreated(id: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const customer = await this.prisma.customer.findFirst({
+      where: { id, tenant_id: tenantId },
+    });
+    if (!customer) {
+      throw customerNotFound();
+    }
+    return this.maskCustomerCustomFields(customer);
+  }
+
   async findAll(
     params?: string | Prisma.CustomerFindManyArgs,
     search?: string,
     restricted?: CustomerRestrictedFilter,
+    privacyStale = false,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const searchText = typeof params === 'string' ? params : search;
@@ -308,17 +423,22 @@ export class CustomerService {
       legacyEntityIds,
       restricted,
     );
+    const staleFilters = privacyStale
+      ? [await buildPrivacyStaleWhere(this.prisma, tenantId)]
+      : [];
     const query: Prisma.CustomerFindManyArgs = isPrismaCustomerQuery(params)
       ? {
           ...params,
-          where: { AND: [params.where ?? {}, searchWhere] },
+          where: { AND: [params.where ?? {}, searchWhere, ...staleFilters] },
           take: Math.min(
             params.take ?? CUSTOMER_FIND_ALL_MAX_TAKE,
             CUSTOMER_FIND_ALL_MAX_TAKE,
           ),
         }
       : {
-          where: searchWhere,
+          where: privacyStale
+            ? { AND: [searchWhere, ...staleFilters] }
+            : searchWhere,
           orderBy: [{ company_name: 'asc' }, { last_name: 'asc' }],
           take: CUSTOMER_FIND_ALL_MAX_TAKE,
         };
@@ -343,7 +463,13 @@ export class CustomerService {
       limit: options?.historyLimit,
     });
 
-    const [customer, workshopOrdersTotal, invoicesTotal] = await Promise.all([
+    const [
+      customer,
+      workshopOrdersTotal,
+      invoicesTotal,
+      openSalesOrders,
+      openWorkshopOrders,
+    ] = await Promise.all([
       this.prisma.customer.findFirst({
         where: { id, tenant_id: tenantId },
         include: buildCustomerDetailInclude(
@@ -362,10 +488,16 @@ export class CustomerService {
       this.prisma.invoice.count({
         where: { tenant_id: tenantId, customer_id: id },
       }),
+      this.prisma.salesOrder.findMany(
+        buildOpenSalesOrdersArgs(tenantId, id, authorizedSiteIds),
+      ),
+      this.prisma.workshopOrder.findMany(
+        buildOpenWorkshopOrdersArgs(tenantId, id, authorizedSiteIds),
+      ),
     ]);
 
     if (!customer) {
-      throw new NotFoundException(`Customer with ID ${id} not found`);
+      throw customerNotFound();
     }
 
     const [detail] = await attachLegacyIds(
@@ -377,6 +509,7 @@ export class CustomerService {
           pagination,
           { workshopOrders: workshopOrdersTotal, invoices: invoicesTotal },
           authorizedSiteIds,
+          { salesOrders: openSalesOrders, workshopOrders: openWorkshopOrders },
         ),
       ],
     );
@@ -389,23 +522,12 @@ export class CustomerService {
       where: { id, tenant_id: tenantId },
     });
     if (!existing) {
-      throw new NotFoundException(`Customer with ID ${id} not found`);
+      throw customerNotFound();
     }
 
     assertCustomerFullNameOnUpdate(existing, updateCustomerDto);
 
-    const mergedCountry =
-      updateCustomerDto.address_country ?? existing.address_country;
-    const mergedVatId =
-      updateCustomerDto.vat_id !== undefined
-        ? updateCustomerDto.vat_id
-        : existing.vat_id;
-    if (
-      updateCustomerDto.vat_id !== undefined ||
-      updateCustomerDto.address_country !== undefined
-    ) {
-      assertCustomerVatIdFormat(mergedCountry, mergedVatId);
-    }
+    assertCustomerAddressOnUpdate(existing, updateCustomerDto);
 
     await assertDefaultBillToWrite(
       this.prisma,
@@ -433,7 +555,7 @@ export class CustomerService {
     const buildData = (validatedCustomFields?: Prisma.InputJsonValue) =>
       withPhoneDigits(
         buildCustomerUpdateData(
-          existing.email,
+          existing,
           updateCustomerDto,
           blockUpdate,
           validatedCustomFields,
@@ -490,7 +612,7 @@ export class CustomerService {
         select: { id: true },
       });
       if (!existing) {
-        throw new NotFoundException(`Customer with ID ${id} not found`);
+        throw customerNotFound();
       }
       await liftCustomerLegacyRestrictionIfPresent(tx, {
         tenantId,
@@ -504,7 +626,7 @@ export class CustomerService {
       });
     });
     if (!updated) {
-      throw new NotFoundException(`Customer with ID ${id} not found`);
+      throw customerNotFound();
     }
     return this.maskCustomerCustomFields(updated);
   }
@@ -536,7 +658,7 @@ export class CustomerService {
       throw new BadRequestException({
         code: CUSTOMER_HAS_ACTIVE_REFERENCES_CODE,
         message:
-          'Customer cannot be deleted because it has linked orders or invoices. Use archive/deactivate instead.',
+          'Customer cannot be deleted because it has linked orders or invoices. Block the customer (block level ALL) or use GDPR erasure instead.',
       });
     }
 
@@ -545,6 +667,22 @@ export class CustomerService {
         code: CUSTOMER_IS_BILL_TO_CODE,
         message:
           'Customer cannot be deleted while workshop orders name it as bill-to customer.',
+      });
+    }
+
+    if (counts.costBearerPayers > 0) {
+      throw new ConflictException({
+        code: CUSTOMER_IS_COST_BEARER_PAYER_CODE,
+        message:
+          'Customer cannot be deleted while it is a cost bearer payer. Remove the payer assignment first.',
+      });
+    }
+
+    if (counts.signatureProofs > 0 || counts.privacyReceipts > 0) {
+      throw new ConflictException({
+        code: CUSTOMER_HAS_SIGNATURE_PROOF_CODE,
+        message:
+          'Customer cannot be deleted while signature proof exists. Use erasure processing or wait for retention expiry.',
       });
     }
 
@@ -583,6 +721,7 @@ export class CustomerService {
       await tx.customerConsentUnsubscribeToken.deleteMany({
         where: { tenant_id: tenantId, customer_id: id },
       });
+      await deleteUnsignedSignatureRequests(tx, tenantId, id);
       await tx.customerCommunicationState.deleteMany({
         where: { tenant_id: tenantId, customer_id: id },
       });
@@ -599,13 +738,20 @@ export class CustomerService {
           OR: [{ retain_until: { lt: now } }, { deleted_at: { not: null } }],
         },
       });
+      await tx.httpIdempotencyKey.deleteMany({
+        where: {
+          tenant_id: tenantId,
+          scope: CUSTOMER_CREATE_IDEMPOTENCY_SCOPE,
+          resource_id: id,
+        },
+      });
       return tx.customer.deleteMany({
         where: { id, tenant_id: tenantId },
       });
     });
 
     if (deleteResult.count === 0) {
-      throw new NotFoundException(`Customer with ID ${id} not found`);
+      throw customerNotFound();
     }
 
     return { id };
@@ -618,7 +764,7 @@ export class CustomerService {
       select: { id: true },
     });
     if (!customer) {
-      throw new NotFoundException(`Customer with ID ${id} not found`);
+      throw customerNotFound();
     }
   }
 }

@@ -67,7 +67,7 @@ async function mockInventoryPage(page: Page, suggestion: Suggestion) {
   await page.route(/\/api\/margin-rules\/retail-suggestion/, (route) => route.fulfill({ json: suggestion }))
 }
 
-const ITEM_ID = 'catalog-demo-1'
+const ITEM_ID = 'ca741728-ea90-55d8-a2e3-91ee29520c58'
 
 /** Ledger page of one item (cost 6, retail 10) with the suggestion endpoint answering the given rule price. */
 async function openItemLedger(page: Page, suggestion: Suggestion, threshold = 20) {
@@ -207,6 +207,10 @@ for (const { width, height } of [
           json: createMockInventoryItem({ id: 'new-1', sku: 'UIA-1465', name: 'Testteil' }),
         })
       })
+      // The app reads the created item back; an unmocked read answers 502 in this harness.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/new-1'), (route) =>
+        route.fulfill({ status: 200, json: createMockInventoryItem({ id: 'new-1', sku: 'UIA-1465', name: 'Testteil' }) }),
+      )
       await page.goto('/inventory')
       await page.locator('[data-table-row="true"]').first().waitFor()
       await page.getByRole('button', { name: copy.trigger }).click()

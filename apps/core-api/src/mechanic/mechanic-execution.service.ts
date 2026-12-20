@@ -1,5 +1,8 @@
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
-import { findLatestMechanicFinding } from './mechanic-latest-finding.js';
+import {
+  findLatestMechanicFinding,
+  findSentMechanicFindingMediaIds,
+} from './mechanic-latest-finding.js';
 import { assertPartRequestQtyWithinLimit } from './part-request-quantity.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { lockReservationRows } from '../workshop/workshop-task.helpers.js';
@@ -25,9 +28,6 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { PushNotifierService } from '../push/push-notifier.service.js';
 import { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
-import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
-import { wakeUpAfterCommit } from '../workshop/workshop-estimate-email-queue.js';
-import { WorkshopOrderReadyEmailService } from '../workshop/workshop-order-ready-email.service.js';
 import type { MechanicQueueItemDto } from './dto/mechanic-queue-item.dto.js';
 import type { MechanicTaskDetailDto } from './dto/mechanic-task-detail.dto.js';
 import type { PauseTaskDto, SwitchTaskDto } from './dto/task-execution.dto.js';
@@ -61,7 +61,12 @@ import {
 } from './mechanic-queue.mapper.js';
 import { ensureMechanicClockedIn } from './mechanic-attendance.js';
 import {
+  LABOR_ENTRY_ALREADY_OPEN,
+  LABOR_ENTRY_NOT_FOUND,
+} from './mechanic-error-codes.js';
+import {
   closeLaborEntryAndTransitionTask,
+  closeStuckLaborEntry,
   completeLaborAndTask,
   ensureOrderInProgress,
   pauseReasonToTaskStatus,
@@ -82,8 +87,6 @@ export class MechanicExecutionService {
     private readonly notificationOutbox: NotificationOutboxService,
     private readonly vehicleLedger: VehicleLedgerService,
     private readonly siteContext: SiteContextService,
-    private readonly readyEmail: WorkshopOrderReadyEmailService,
-    private readonly wakeUps: NotificationCloudTasksService,
     private readonly pushNotifier: PushNotifierService,
     private readonly atp: AtpService,
     private readonly domainEventStore: DomainEventStoreService,
@@ -277,6 +280,12 @@ export class MechanicExecutionService {
       },
       select: { id: true },
     });
+    const sentMediaIds = await findSentMechanicFindingMediaIds(
+      this.prisma,
+      tenantId,
+      taskId,
+    );
+    const sentSet = new Set(sentMediaIds);
 
     return {
       ...mapToMechanicTaskDetail(
@@ -290,7 +299,8 @@ export class MechanicExecutionService {
         runningElsewhere,
         latestFinding,
       ),
-      mediaIds: media.map((row) => row.id),
+      mediaIds: media.map((row) => row.id).filter((id) => !sentSet.has(id)),
+      sentMediaIds: media.map((row) => row.id).filter((id) => sentSet.has(id)),
     };
   }
 
@@ -369,23 +379,44 @@ export class MechanicExecutionService {
       select: { id: true },
     });
 
-    if (openEntryForTask) {
-      throw new UnprocessableEntityException(
-        `Task ${taskId} already has an active labor entry.`,
-      );
+    // AUT-3185: a time on this task while it is not IN_PROGRESS is stuck (the office moved the task); it never blocks.
+    const stuckOnTarget =
+      openEntryForTask && task.status !== WorkshopTaskStatus.IN_PROGRESS;
+    if (openEntryForTask && !stuckOnTarget) {
+      throw new UnprocessableEntityException({
+        code: LABOR_ENTRY_ALREADY_OPEN,
+        message: 'This task already has an active labor entry.',
+        runningTaskId: taskId,
+      });
     }
 
     // Reject if the mechanic has an open entry on a *different* task; they must switch.
     const openEntryElsewhere = await this.prisma.laborEntry.findFirst({
       where: { tenant_id: tenantId, employee_id: mechanicId, ended_at: null },
-      select: { id: true },
+      select: {
+        id: true,
+        workshop_task_id: true,
+        workshop_task: { select: { status: true } },
+      },
     });
 
-    if (openEntryElsewhere) {
-      throw new ConflictException(
-        `Mechanic ${mechanicId} already has an open labor entry. Use the switch endpoint to change tasks.`,
-      );
+    // The same applies to the mechanic's own time on another task.
+    const stuckElsewhere =
+      openEntryElsewhere &&
+      openEntryElsewhere.workshop_task.status !==
+        WorkshopTaskStatus.IN_PROGRESS;
+    if (openEntryElsewhere && !stuckElsewhere) {
+      throw new ConflictException({
+        code: LABOR_ENTRY_ALREADY_OPEN,
+        message:
+          'The mechanic already has an open labor entry. Use the switch endpoint to change tasks.',
+        runningTaskId: openEntryElsewhere.workshop_task_id,
+      });
     }
+    const stuckEntryIds = [
+      ...(stuckOnTarget ? [openEntryForTask.id] : []),
+      ...(stuckElsewhere ? [openEntryElsewhere.id] : []),
+    ];
 
     const taskWasAlreadyInProgress =
       task.status === WorkshopTaskStatus.IN_PROGRESS;
@@ -396,6 +427,9 @@ export class MechanicExecutionService {
         employeeId: mechanicId,
         clockIn,
       });
+      for (const openEntryId of stuckEntryIds) {
+        await closeStuckLaborEntry(tx, { tenantId, openEntryId });
+      }
       await startLaborAndTransitionTask(tx, {
         tenantId,
         taskId,
@@ -474,7 +508,6 @@ export class MechanicExecutionService {
       taskId,
       mechanicId,
       await this.siteAccess.memberSiteIds(),
-      `Target task ${taskId} is already completed.`,
     );
 
     // Reject if the target task already has an active labor entry
@@ -488,10 +521,16 @@ export class MechanicExecutionService {
       select: { id: true },
     });
 
-    if (openEntryForTarget) {
-      throw new UnprocessableEntityException(
-        `Target task ${taskId} already has an active labor entry.`,
-      );
+    // AUT-3185: a time on the target while it is not IN_PROGRESS is stuck (the office moved the task); it never blocks.
+    const stuckOnTarget =
+      openEntryForTarget &&
+      targetTask.status !== WorkshopTaskStatus.IN_PROGRESS;
+    if (openEntryForTarget && !stuckOnTarget) {
+      throw new UnprocessableEntityException({
+        code: LABOR_ENTRY_ALREADY_OPEN,
+        message: 'The target task already has an active labor entry.',
+        runningTaskId: taskId,
+      });
     }
 
     const openEntry = await this.prisma.laborEntry.findFirst({
@@ -509,9 +548,11 @@ export class MechanicExecutionService {
     });
 
     if (!openEntry) {
-      throw new ConflictException(
-        `Mechanic ${mechanicId} has no open labor entry to switch from. Use the start endpoint instead.`,
-      );
+      throw new ConflictException({
+        code: LABOR_ENTRY_NOT_FOUND,
+        message:
+          'No open labor entry to switch from. Use the start endpoint instead.',
+      });
     }
 
     const previousTaskId = openEntry.workshop_task_id;
@@ -530,17 +571,23 @@ export class MechanicExecutionService {
         clockIn: dto.clockIn === true,
       });
       // Close previous labor entry and transition previous task.
-      await closeLaborEntryAndTransitionTask(tx, {
+      const previousMoved = await closeLaborEntryAndTransitionTask(tx, {
         tenantId,
         openEntryId: openEntry.id,
         taskId: previousTaskId,
         pauseReason: dto.previousPauseReason,
         nextTaskStatus: previousTaskNextStatus,
-        taskLabel: `Previous task ${previousTaskId}`,
       });
+      if (stuckOnTarget) {
+        await closeStuckLaborEntry(tx, {
+          tenantId,
+          openEntryId: openEntryForTarget.id,
+        });
+      }
 
-      // Advisor notice for the shelved task, in the same transaction as its transition.
+      // Advisor notice for the shelved task, in the same transaction as its transition (only if it really moved).
       const waitingRows =
+        previousMoved &&
         dto.previousPauseReason === LaborPauseReason.WAITING_CUSTOMER
           ? await this.writeWaitingCustomerNotices(tx, {
               tenantId,
@@ -626,15 +673,16 @@ export class MechanicExecutionService {
     });
 
     if (!openEntry) {
-      throw new ConflictException(
-        `No open labor entry found for mechanic ${mechanicId} on task ${taskId}.`,
-      );
+      throw new ConflictException({
+        code: LABOR_ENTRY_NOT_FOUND,
+        message: 'No open labor entry found for this task.',
+      });
     }
 
     const nextTaskStatus = pauseReasonToTaskStatus(dto.pauseReason);
 
     const pushRowIds = await this.prisma.$transaction(async (tx) => {
-      await closeLaborEntryAndTransitionTask(tx, {
+      const moved = await closeLaborEntryAndTransitionTask(tx, {
         tenantId,
         openEntryId: openEntry.id,
         taskId,
@@ -646,7 +694,7 @@ export class MechanicExecutionService {
         nextTaskStatus,
       });
 
-      return dto.pauseReason === LaborPauseReason.WAITING_CUSTOMER
+      return moved && dto.pauseReason === LaborPauseReason.WAITING_CUSTOMER
         ? this.writeWaitingCustomerNotices(tx, {
             tenantId,
             taskId,
@@ -713,8 +761,8 @@ export class MechanicExecutionService {
       .map((t) => t.id);
     const allOtherTasksDone = remainingTaskIds.length === 0;
 
-    const queuedOutboxId = await this.prisma.$transaction(async (tx) => {
-      let outboxId: string | null = null;
+    // AUT-2624: completing the last task never mails the customer; the advisor chooses that explicitly.
+    await this.prisma.$transaction(async (tx) => {
       await completeLaborAndTask(
         tx,
         this.vehicleLedger,
@@ -726,21 +774,9 @@ export class MechanicExecutionService {
           orderId,
           openEntryId: openEntry?.id ?? null,
           allOtherTasksDone,
-          onOrderCompleted: async (t, ten, siteId, oid) => {
-            outboxId = await this.readyEmail.onOrderCompletedInTx(t, {
-              tenantId: ten,
-              siteId,
-              orderId: oid,
-              occurredAt: new Date(),
-            });
-          },
         },
       );
-      return outboxId;
     });
-    if (queuedOutboxId) {
-      await wakeUpAfterCommit(this.wakeUps, queuedOutboxId, tenantId);
-    }
 
     this.emitTaskUpdated(tenantId, taskId, task.workshop_order.site_id);
 
@@ -936,7 +972,6 @@ export class MechanicExecutionService {
       taskId,
       mechanicId,
       await this.siteAccess.memberSiteIds(),
-      `Cannot add parts to completed task ${taskId}.`,
     );
 
     const itemNo = (dto.itemNo ?? '').trim();

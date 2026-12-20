@@ -36,6 +36,10 @@ export function projectCustomerDetail(
   pagination: HistoryPagination,
   counts: CustomerDetailCounts,
   authorizedSiteIds: readonly string[],
+  openOrders: {
+    salesOrders: unknown[];
+    workshopOrders: Array<Record<string, unknown>>;
+  } = { salesOrders: [], workshopOrders: [] },
 ) {
   const { communication_states, ...customerRest } = customer;
 
@@ -62,6 +66,11 @@ export function projectCustomerDetail(
     ),
     workshop_orders: stripWorkshopOrdersVehicleIdentity(
       customer.workshop_orders,
+      authorizedSiteIds,
+    ),
+    open_sales_orders: openOrders.salesOrders,
+    open_workshop_orders: stripWorkshopOrdersVehicleIdentity(
+      openOrders.workshopOrders,
       authorizedSiteIds,
     ),
     vehicle_parties: customer.vehicle_parties?.map((party) =>

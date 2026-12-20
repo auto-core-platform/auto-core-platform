@@ -7,12 +7,12 @@ import { Textarea } from '@/components/ui/textarea'
 
 type ErrorKey = NonNullable<LoanerProtocolErrors[keyof LoanerProtocolErrors]>
 
-function FieldError({ id, error }: { id: string; error?: ErrorKey }) {
+function FieldError({ id, error, text }: { id: string; error?: ErrorKey; text?: string }) {
   const { t } = useTranslation('workshop')
-  if (!error) return null
+  if (!error && !text) return null
   return (
     <p id={id} role='alert' className='text-sm text-destructive'>
-      {t(`loaner.fieldError.${error}`)}
+      {text ?? (error ? t(`loaner.fieldError.${error}`) : '')}
     </p>
   )
 }
@@ -22,10 +22,13 @@ export function LoanerNumberField(props: {
   label: string
   value: string
   error?: ErrorKey
+  /** Ready-made message (e.g. a server rejection) shown instead of `error`. */
+  errorText?: string
   min?: number
   onChange: (value: string) => void
 }) {
   const errorId = `${props.id}-error`
+  const hasError = Boolean(props.error || props.errorText)
   return (
     <div className='space-y-2'>
       <Label htmlFor={props.id}>{props.label}</Label>
@@ -36,11 +39,11 @@ export function LoanerNumberField(props: {
         className='h-12 text-lg'
         value={props.value}
         min={props.min}
-        aria-invalid={Boolean(props.error)}
-        aria-describedby={props.error ? errorId : undefined}
+        aria-invalid={hasError}
+        aria-describedby={hasError ? errorId : undefined}
         onChange={(event) => props.onChange(event.target.value)}
       />
-      <FieldError id={errorId} error={props.error} />
+      <FieldError id={errorId} error={props.error} text={props.errorText} />
     </div>
   )
 }

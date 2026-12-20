@@ -11,6 +11,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../site/site-context.service.js';
 import { resolveOemConcernForBrand } from '../prisma/seed-vehicle-catalog-providers.js';
 import { createIdentityInputFingerprint } from '../vehicle/vehicle-identity.util.js';
+import { knownCatalogAdapterIdOrNull } from './catalog-adapter-ids.js';
 import { signCatalogHitPayload } from './catalog-hit-payload.js';
 import { CatalogRouterService } from './catalog-router.service.js';
 import type {
@@ -201,10 +202,12 @@ export class CatalogExternalService {
       : null;
 
     const settings = {
-      defaultPartsAftermarketAdapterId:
-        settingsRow?.default_parts_aftermarket_adapter_id ?? null,
-      defaultLaborAftermarketAdapterId:
-        settingsRow?.default_labor_aftermarket_adapter_id ?? null,
+      defaultPartsAftermarketAdapterId: knownCatalogAdapterIdOrNull(
+        settingsRow?.default_parts_aftermarket_adapter_id,
+      ),
+      defaultLaborAftermarketAdapterId: knownCatalogAdapterIdOrNull(
+        settingsRow?.default_labor_aftermarket_adapter_id,
+      ),
     };
 
     const oemConcern = oemConcernRow

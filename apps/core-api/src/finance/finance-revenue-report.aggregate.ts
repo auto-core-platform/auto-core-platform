@@ -27,7 +27,7 @@ export type RevenueInvoiceRow = {
   total_gross: Prisma.Decimal;
   items: Array<{
     id: string;
-    revenue_group_name: string | null;
+    revenue_group_id: number | null;
     quantity: Prisma.Decimal;
     unit_price: Prisma.Decimal;
     line_total: Prisma.Decimal | null;
@@ -53,7 +53,7 @@ export type RevenueCreditNoteRow = {
   items: Array<{
     snapshot: unknown;
     original_invoice_item: {
-      revenue_group_name: string | null;
+      revenue_group_id: number | null;
     };
   }>;
 };
@@ -92,9 +92,11 @@ function emptyAmounts(): RevenueReportAmounts {
   return { net: ZERO, vat: ZERO, gross: ZERO };
 }
 
-function revenueGroupLabel(name: string | null | undefined): string {
-  return name?.trim() ? name : 'Other';
-}
+/** Report label for lines without a revenue group (AUT-2595). */
+export const UNGROUPED_REVENUE_GROUP_NAME = 'Ohne Erlösgruppe';
+
+/** Map key of a line's revenue group; lines without one share the `null` bucket. */
+type GroupKey = number | null;
 
 export function classifyRevenueSource(input: {
   workshop_order_id: string | null;
@@ -109,44 +111,10 @@ export function classifyRevenueSource(input: {
   return 'other';
 }
 
-function hasGlobalDiscount(invoice: RevenueInvoiceRow): boolean {
-  return (
-    invoice.global_discount_type !== null &&
-    invoice.global_discount_value !== null
-  );
-}
-
-function hasLineDiscount(item: RevenueInvoiceRow['items'][number]): boolean {
-  return item.line_discount_type !== null && item.line_discount_value !== null;
-}
-
-function legacyUndiscountedLineAmounts(
-  item: RevenueInvoiceRow['items'][number],
-): RevenueReportAmounts {
-  const net =
-    item.line_total !== null
-      ? item.line_total
-      : item.quantity.mul(item.unit_price);
-  const vat = net
-    .mul(item.tax_rate)
-    .div(100)
-    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
-  return amountsFromParts(net, vat, net.add(vat));
-}
-
 function standardInvoiceLineAmounts(
-  invoice: RevenueInvoiceRow,
   billedByLineId: Map<string, RevenueReportAmounts>,
   item: RevenueInvoiceRow['items'][number],
-  options?: { legacyUndiscountedNet?: boolean },
 ): RevenueReportAmounts {
-  if (
-    options?.legacyUndiscountedNet &&
-    !hasGlobalDiscount(invoice) &&
-    !hasLineDiscount(item)
-  ) {
-    return legacyUndiscountedLineAmounts(item);
-  }
   return (
     billedByLineId.get(item.id) ?? {
       net: ZERO,
@@ -205,18 +173,18 @@ function sortedItems<T extends { id: string }>(items: readonly T[]): T[] {
   return [...items].sort((left, right) => left.id.localeCompare(right.id));
 }
 
-function addToMap(
-  map: Map<string, RevenueReportAmounts>,
-  key: string,
+function addToMap<K>(
+  map: Map<K, RevenueReportAmounts>,
+  key: K,
   delta: RevenueReportAmounts,
 ): void {
   const current = map.get(key) ?? emptyAmounts();
   map.set(key, addAmounts(current, delta));
 }
 
-function subtractFromMap(
-  map: Map<string, RevenueReportAmounts>,
-  key: string,
+function subtractFromMap<K>(
+  map: Map<K, RevenueReportAmounts>,
+  key: K,
   delta: RevenueReportAmounts,
 ): void {
   const current = map.get(key) ?? emptyAmounts();
@@ -274,9 +242,8 @@ function marginCreditNoteDocumentAmounts(
 function applyInvoice(
   invoice: RevenueInvoiceRow,
   bySource: Map<RevenueReportSource, RevenueReportAmounts>,
-  byGroup: Map<string, RevenueReportAmounts>,
+  byGroup: Map<GroupKey, RevenueReportAmounts>,
   byBearer: Map<CostBearer, RevenueReportAmounts>,
-  options?: { legacyUndiscountedNet?: boolean },
 ): void {
   const source = classifyRevenueSource(invoice);
   const bearer = invoice.cost_bearer ?? CostBearer.CUSTOMER;
@@ -284,9 +251,8 @@ function applyInvoice(
     const document = marginDocumentAmounts(invoice);
     addToMap(bySource, source, document);
     addToMap(byBearer, bearer, document);
-    const primaryGroup = revenueGroupLabel(
-      sortedItems(invoice.items)[0]?.revenue_group_name,
-    );
+    const primaryGroup =
+      sortedItems(invoice.items)[0]?.revenue_group_id ?? null;
     addToMap(byGroup, primaryGroup, document);
     return;
   }
@@ -294,14 +260,9 @@ function applyInvoice(
   const billedByLineId = standardInvoiceBilledLines(invoice);
   let document = emptyAmounts();
   for (const item of sortedItems(invoice.items)) {
-    const line = standardInvoiceLineAmounts(
-      invoice,
-      billedByLineId,
-      item,
-      options,
-    );
+    const line = standardInvoiceLineAmounts(billedByLineId, item);
     document = addAmounts(document, line);
-    addToMap(byGroup, revenueGroupLabel(item.revenue_group_name), line);
+    addToMap(byGroup, item.revenue_group_id, line);
   }
   addToMap(bySource, source, document);
   addToMap(byBearer, bearer, document);
@@ -310,7 +271,7 @@ function applyInvoice(
 function applyCreditNote(
   creditNote: RevenueCreditNoteRow,
   bySource: Map<RevenueReportSource, RevenueReportAmounts>,
-  byGroup: Map<string, RevenueReportAmounts>,
+  byGroup: Map<GroupKey, RevenueReportAmounts>,
   byBearer: Map<CostBearer, RevenueReportAmounts>,
 ): void {
   const source = classifyRevenueSource(creditNote.original_invoice);
@@ -320,9 +281,8 @@ function applyCreditNote(
     const document = marginCreditNoteDocumentAmounts(creditNote);
     subtractFromMap(bySource, source, document);
     subtractFromMap(byBearer, bearer, document);
-    const primaryGroup = revenueGroupLabel(
-      creditNote.items[0]?.original_invoice_item.revenue_group_name,
-    );
+    const primaryGroup =
+      creditNote.items[0]?.original_invoice_item.revenue_group_id ?? null;
     subtractFromMap(byGroup, primaryGroup, document);
     return;
   }
@@ -331,11 +291,7 @@ function applyCreditNote(
   for (const item of creditNote.items) {
     const line = readCreditLineAmounts(item.snapshot) ?? emptyAmounts();
     document = addAmounts(document, line);
-    subtractFromMap(
-      byGroup,
-      revenueGroupLabel(item.original_invoice_item.revenue_group_name),
-      line,
-    );
+    subtractFromMap(byGroup, item.original_invoice_item.revenue_group_id, line);
   }
   subtractFromMap(bySource, source, document);
   subtractFromMap(byBearer, bearer, document);
@@ -361,11 +317,19 @@ function mapToSourceRows(
 }
 
 function mapToGroupRows(
-  byGroup: Map<string, RevenueReportAmounts>,
+  byGroup: Map<GroupKey, RevenueReportAmounts>,
+  groupNames: ReadonlyMap<number, string>,
 ): RevenueReportCore['by_revenue_group'] {
   return [...byGroup.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([name, amounts]) => ({ name, ...amounts }));
+    .map(([revenue_group_id, amounts]) => ({
+      revenue_group_id,
+      name:
+        revenue_group_id === null
+          ? UNGROUPED_REVENUE_GROUP_NAME
+          : (groupNames.get(revenue_group_id) ?? UNGROUPED_REVENUE_GROUP_NAME),
+      ...amounts,
+    }))
+    .sort((left, right) => left.name.localeCompare(right.name));
 }
 
 function sumTotals(bySource: Map<RevenueReportSource, RevenueReportAmounts>) {
@@ -381,14 +345,15 @@ export function aggregateRevenueReport(input: {
   site_id: string | null;
   invoices: readonly RevenueInvoiceRow[];
   creditNotes: readonly RevenueCreditNoteRow[];
-  options?: { legacyUndiscountedNet?: boolean };
+  /** Current group names (id to name): report rows show these, never the line snapshots. */
+  groupNames?: ReadonlyMap<number, string>;
 }): RevenueReportCore {
   const bySource = new Map<RevenueReportSource, RevenueReportAmounts>();
-  const byGroup = new Map<string, RevenueReportAmounts>();
+  const byGroup = new Map<GroupKey, RevenueReportAmounts>();
   const byBearer = new Map<CostBearer, RevenueReportAmounts>();
 
   for (const invoice of input.invoices) {
-    applyInvoice(invoice, bySource, byGroup, byBearer, input.options);
+    applyInvoice(invoice, bySource, byGroup, byBearer);
   }
   for (const creditNote of input.creditNotes) {
     applyCreditNote(creditNote, bySource, byGroup, byBearer);
@@ -399,25 +364,8 @@ export function aggregateRevenueReport(input: {
     site_id: input.site_id,
     totals: sumTotals(bySource),
     by_source: mapToSourceRows(bySource),
-    by_revenue_group: mapToGroupRows(byGroup),
+    by_revenue_group: mapToGroupRows(byGroup, input.groupNames ?? new Map()),
     by_cost_bearer: mapToBearerRows(byBearer),
     invoice_count: input.invoices.length,
   };
-}
-
-/** Legacy chart slices: net per revenue group using the same margin rules as the report. */
-export function legacyAnalyticsByGroup(
-  invoices: readonly RevenueInvoiceRow[],
-): Map<string, Prisma.Decimal> {
-  const byGroup = new Map<string, RevenueReportAmounts>();
-  const bySource = new Map<RevenueReportSource, RevenueReportAmounts>();
-  const byBearer = new Map<CostBearer, RevenueReportAmounts>();
-  for (const invoice of invoices) {
-    applyInvoice(invoice, bySource, byGroup, byBearer, {
-      legacyUndiscountedNet: true,
-    });
-  }
-  return new Map(
-    [...byGroup.entries()].map(([name, amounts]) => [name, amounts.net]),
-  );
 }

@@ -80,7 +80,7 @@ export function usePlannerSheetLabels(
   if (!scheduledOrderId) {
     return {
       title: t('planner.createSheet.title'),
-      description: t('planner.createSheet.description'),
+      description: '',
       submit: t('planner.createSheet.createButton'),
     }
   }

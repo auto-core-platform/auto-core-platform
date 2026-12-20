@@ -235,8 +235,8 @@ describe('AuditLogsTab', () => {
           {
             ...mockAuditLogs[0]!,
             entityType: 'VehicleSale',
-            diff: { phone: { before: '1', after: '2' }, phone_digits: { before: '1', after: '2' }, updatedAt: { before: 'a', after: 'b' } },
-            changedFields: ['phone', 'phone_digits', 'updatedAt'],
+            diff: { phone: { before: '1', after: '2' }, cost_basis_snapshot: { before: '1', after: '2' }, updatedAt: { before: 'a', after: 'b' } },
+            changedFields: ['phone', 'cost_basis_snapshot', 'updatedAt'],
           },
         ],
         meta: { total: 1, page: 1, limit: 20, totalPages: 1 },

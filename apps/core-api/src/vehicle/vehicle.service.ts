@@ -1,3 +1,4 @@
+import { withRegistrationWarnings } from './vehicle-regulatory.validation.js';
 import { toOpenPickerlOrder } from './pickerl/open-pickerl-order.js';
 import {
   Inject,
@@ -230,8 +231,10 @@ export class VehicleService {
     try {
       const createdVehicle = await this.persistence.createVehicle(data);
 
-      return this.maskVehicleCustomFields(
-        stripVehicleIdentityResolutionState(createdVehicle),
+      return withRegistrationWarnings(
+        await this.maskVehicleCustomFields(
+          stripVehicleIdentityResolutionState(createdVehicle),
+        ),
       );
     } catch (error: unknown) {
       await throwIfVinDuplicate(
@@ -353,8 +356,10 @@ export class VehicleService {
         updateVehicleDto.owner_valid_from,
       );
 
-      return this.maskVehicleCustomFields(
-        stripVehicleIdentityResolutionState(updatedVehicle),
+      return withRegistrationWarnings(
+        await this.maskVehicleCustomFields(
+          stripVehicleIdentityResolutionState(updatedVehicle),
+        ),
       );
     } catch (error: unknown) {
       await throwIfVinDuplicate(

@@ -252,6 +252,131 @@ describe('Accounting mapping tax-rate normalization (e2e)', () => {
     }
   });
 
+  describe('AUT-2886: free lines at a rate other than the normal rate', () => {
+    const profilePath = () =>
+      `/api/legal-entities/${deEntityId}/accounting-profile`;
+
+    // A free line (no catalog item) at the DE reduced rate 7 %, as a draft invoice dated today.
+    async function createFreeLineDraft(taxRate: number): Promise<string> {
+      const orderRes = await request(app.getHttpServer())
+        .post('/api/sales-orders')
+        .set('Authorization', `Bearer ${authTokenA}`)
+        .send({
+          customer_id: customerId,
+          items: [
+            { description: 'Betriebsanleitung', quantity: 1, unit_price: 50 },
+          ],
+        })
+        .expect(201);
+      await tenantPrisma.salesOrderItem.updateMany({
+        where: { sales_order_id: orderRes.body.id },
+        data: { tax_rate: taxRate },
+      });
+      await tenantPrisma.salesOrder.updateMany({
+        where: { id: orderRes.body.id },
+        data: { status: 'CONFIRMED' },
+      });
+      const invoiceRes = await request(app.getHttpServer())
+        .post(`/api/sales-orders/${orderRes.body.id}/create-invoice`)
+        .set('Authorization', `Bearer ${authTokenA}`)
+        .expect(201);
+      await tenantPrisma.invoice.updateMany({
+        where: { id: invoiceRes.body.id },
+        data: {
+          date: new Date(`${new Date().toISOString().slice(0, 10)}T12:00:00.000Z`),
+          site_id: deSiteId,
+          legal_entity_id: deEntityId,
+        },
+      });
+      return invoiceRes.body.id as string;
+    }
+
+    const finalize = (invoiceId: string) =>
+      request(app.getHttpServer())
+        .put(`/api/sales/invoices/${invoiceId}/finalize`)
+        .set('Authorization', `Bearer ${authTokenA}`);
+
+    async function saveRule(sourceCategoryKey: string, revenueAccount: string) {
+      const loaded = await request(app.getHttpServer())
+        .get(profilePath())
+        .set('Authorization', `Bearer ${authTokenA}`)
+        .expect(200);
+      const offered = (
+        loaded.body.optional_source_categories as {
+          key: string;
+          label: string;
+          taxMode: string;
+          taxRate: string;
+        }[]
+      ).find(
+        (category) =>
+          category.key === sourceCategoryKey && category.taxRate === '7.00',
+      );
+      // The settings UI offers a row for the 7 % rate; saving it is what the user does.
+      expect(offered).toBeDefined();
+      await request(app.getHttpServer())
+        .patch(profilePath())
+        .set('Authorization', `Bearer ${authTokenA}`)
+        .send({
+          expectedVersion: loaded.body.version,
+          mappingRules: [
+            ...loaded.body.mapping_rules,
+            {
+              sourceCategoryKey: offered!.key,
+              sourceCategoryLabel: offered!.label,
+              taxMode: offered!.taxMode,
+              taxRate: offered!.taxRate,
+              revenueAccount,
+              taxTreatment: 'automatic',
+            },
+          ],
+        })
+        .expect(200);
+    }
+
+    async function snapshotOf(invoiceId: string) {
+      const items = await tenantPrisma.invoiceItem.findMany({
+        where: { invoice_id: invoiceId, tenant_id: tenantA.tenantId },
+      });
+      return items.map((item) => item.accounting_snapshot);
+    }
+
+    it('rejects a 7 % free line without mapping, then issues it after the 7 % manual-line row was saved', async () => {
+      const invoiceId = await createFreeLineDraft(7);
+
+      const rejected = await finalize(invoiceId);
+      expect(rejected.status).toBe(422);
+      expect(rejected.body.code).toBe('ACCOUNTING_MAPPING_INCOMPLETE');
+
+      await saveRule('manual_line', '8444');
+      await finalize(invoiceId).expect(200);
+
+      expect(await snapshotOf(invoiceId)).toEqual([
+        expect.objectContaining({ revenueAccount: '8444', taxRate: '7.00' }),
+      ]);
+    });
+
+    it('issues a 7 % free line of the default manual revenue group after its 7 % row was saved', async () => {
+      const group = await tenantPrisma.revenueGroup.findFirstOrThrow({
+        where: { tenant_id: tenantA.tenantId, name: 'de-standard' },
+      });
+      await tenantPrisma.financeSettings.updateMany({
+        where: { tenant_id: tenantA.tenantId },
+        data: { default_revenue_group_manual_id: group.id },
+      });
+      const invoiceId = await createFreeLineDraft(7);
+
+      await finalize(invoiceId).expect(422);
+
+      await saveRule(`revenue_group:${group.id}`, '8555');
+      await finalize(invoiceId).expect(200);
+
+      expect(await snapshotOf(invoiceId)).toEqual([
+        expect.objectContaining({ revenueAccount: '8555', taxRate: '7.00' }),
+      ]);
+    });
+  });
+
   it('does not expose the profile to another tenant', async () => {
     await request(app.getHttpServer())
       .get(`/api/legal-entities/${deEntityId}/accounting-profile`)

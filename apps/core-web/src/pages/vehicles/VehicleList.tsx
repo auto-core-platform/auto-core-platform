@@ -15,10 +15,6 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { CarFront } from 'lucide-react'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import {
-  DataTablePendingIcon,
-  isDataTablePendingRow,
-} from '@/components/data-table/data-table-states'
 import { useVehicleListState } from '@/api/vehicle-list'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DASHBOARD_WIDGET_SOURCE_VEHICLES } from '@/features/dashboard-widgets/sources'
@@ -30,9 +26,9 @@ import { MAX_VEHICLE_LIST_PAGE_SIZE, VEHICLE_LIST_PAGE_SIZE_OPTIONS } from '@/li
 import type { VehicleListRow } from '@/features/actions/vehicle-row-actions'
 import { VehiclePeekSheet } from '@/features/peek/VehiclePeekSheet'
 import { usePeekSearchParam } from '@/features/peek/use-peek-search-param'
-import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
-import { useVehiclePendingCreate } from './useVehiclePendingCreate'
-import { VehicleNameCell } from './vehicle-list-cells'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { vehiclePlateLabel } from './vehicle-plate-label'
+import { useVehicleCreated } from './useVehicleCreated'
 import { useVehicleListRowBehaviour } from './useVehicleListRowBehaviour'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { Badge } from '@/components/ui/badge'
@@ -40,6 +36,8 @@ import { canOpenVehicleStock } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
 import { VehicleKindFilter } from './VehicleKindFilter'
 import { useVehicleKind } from './useVehicleKind'
+import { DEFAULT_VEHICLE_KIND } from '@/lib/vehicle-kind'
+import type { VehicleKind } from '@/api/vehicles'
 
 type VehicleRow = VehicleListRow & {
   year: number
@@ -83,6 +81,20 @@ function toVehicleRow(vehicle: VehicleListApiRow): VehicleRow {
   }
 }
 
+const VIN_CARD_TAIL = 6
+
+/** Phone card line under the customer: Baujahr and the last 6 FIN characters. Inside the subtitle so a tap on it opens the row. */
+function VehicleCardMeta({ year, vin, t }: { year: number; vin: string; t: TFunction<'vehicles'> }) {
+  if (year <= 0 && !vin) return null
+  return (
+    <div className="mt-0.5 text-xs md:hidden" data-csv-skip>
+      {year > 0 ? <span>{t('list.columns.year')} {year}</span> : null}
+      {year > 0 && vin ? ' · ' : null}
+      {vin ? <span>{t('list.columns.vin')} <span data-testid="vehicle-card-vin-tail">…{vin.slice(-VIN_CARD_TAIL)}</span></span> : null}
+    </div>
+  )
+}
+
 function StockBadge({ id, vehicle, linked, t }: { id: string; vehicle: string; linked: boolean; t: TFunction<'vehicles'> }) {
   const badge = <Badge variant="secondary">{t('list.stockBadge')}</Badge>
   if (!linked) return badge
@@ -97,14 +109,18 @@ function StockBadge({ id, vehicle, linked, t }: { id: string; vehicle: string; l
   )
 }
 
+/** The holder; an empty one is a dash in the table and left out on phone cards. */
+function CustomerCell({ value }: { value: string }) {
+  const isMobile = useIsMobile()
+  if (!value && isMobile) return null
+  return <ValueOrDash value={value} />
+}
+
 function useVehicleListColumns(
   t: TFunction<'vehicles'>,
-  tCommon: TFunction<'common'>,
   canSortCustomer: boolean,
   canOpenStock: boolean,
   customColumns: ColumnDef<VehicleRow>[],
-  dismissPending: (id: string) => void,
-  editPending: (id: string) => void,
 ) {
   return useMemo<ColumnDef<VehicleRow>[]>(
     () => [
@@ -113,13 +129,9 @@ function useVehicleListColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title="" className="w-[50px]" />
         ),
-        cell: ({ row }) => (
+        cell: () => (
           <div className="w-[50px]">
-            {isDataTablePendingRow(row.original) ? (
-              <DataTablePendingIcon label={tCommon('dataTable.loading.pendingRow')} />
-            ) : (
-              <CarFront className="h-4 w-4 text-muted-foreground" />
-            )}
+            <CarFront className="h-4 w-4 text-muted-foreground" />
           </div>
         ),
         enableSorting: false,
@@ -132,7 +144,7 @@ function useVehicleListColumns(
           <DataTableColumnHeader column={column} title={t('list.columns.makeModel')} />
         ),
         cell: ({ row }) => (
-          <VehicleNameCell row={row.original as PendingCreateRow<VehicleRow>} onDismiss={dismissPending} onEdit={editPending} />
+          row.original.vehicle
         ),
       },
       {
@@ -155,7 +167,9 @@ function useVehicleListColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.plate')} />
         ),
-        cell: ({ row }) => <ValueOrDash value={row.original.plate} />,
+        cell: ({ row }) => (
+          <span className="md:whitespace-nowrap">{vehiclePlateLabel(row.original.plate, row.original.vin, t('list.noPlate'))}</span>
+        ),
       },
       {
         accessorKey: 'customer',
@@ -164,20 +178,24 @@ function useVehicleListColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.customer')} />
         ),
-        cell: ({ row }) =>
-          row.original.isStock ? (
-            <StockBadge id={row.original.id} vehicle={row.original.vehicle} linked={canOpenStock} t={t} />
-          ) : (
-            <ValueOrDash value={row.original.customer} />
-          ),
+        cell: ({ row }) => (
+          <>
+            {row.original.isStock ? (
+              <StockBadge id={row.original.id} vehicle={row.original.vehicle} linked={canOpenStock} t={t} />
+            ) : (
+              <CustomerCell value={row.original.customer} />
+            )}
+            <VehicleCardMeta year={row.original.year} vin={row.original.vin} t={t} />
+          </>
+        ),
       },
       ...customColumns,
     ],
-    [canSortCustomer, canOpenStock, customColumns, dismissPending, editPending, t, tCommon],
+    [canSortCustomer, canOpenStock, customColumns, t],
   )
 }
 
-function VehicleListCreate({ onCreate }: Pick<ComponentProps<typeof VehicleDialog>, 'onCreate'>) {
+function VehicleListCreate({ onSaved }: Pick<ComponentProps<typeof VehicleDialog>, 'onSaved'>) {
   const { t } = useTranslation('vehicles')
   const actions = createVehiclePageActions(t)
   const actionNavigation = useRecordActionNavigation()
@@ -193,14 +211,37 @@ function VehicleListCreate({ onCreate }: Pick<ComponentProps<typeof VehicleDialo
         <RegistryActionButton variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} access={access} />
       </div>
 
-      <VehicleDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} onCreate={onCreate} />
+      <VehicleDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} onSaved={onSaved} ownCreatedToast />
     </>
   )
 }
 
+function VehicleListEmptyAction() {
+  const { t } = useTranslation('vehicles')
+  const actions = createVehiclePageActions(t)
+  const actionNavigation = useRecordActionNavigation()
+  const access = useActionAccess()
+  return (
+    <RegistryActionButton
+      variant="default"
+      className="min-h-11"
+      action={actions.create}
+      record={{ id: '' }}
+      runContext={actionNavigation}
+      access={access}
+      label={t('list.emptyAction')}
+    />
+  )
+}
+
+/** "No vehicles yet" + create only for the default kind; another kind (stock, all) is a filter, so it keeps the generic no-results text. */
+function vehicleEmptyState(isError: boolean, kind: VehicleKind, message: string) {
+  if (isError || kind !== DEFAULT_VEHICLE_KIND) return undefined
+  return { message, action: <VehicleListEmptyAction /> }
+}
+
 export default function VehicleList() {
   const { t } = useTranslation('vehicles')
-  const { t: tCommon } = useTranslation('common')
   useEffect(() => {
     void ensureNamespaceLoaded('vehicles')
   }, [])
@@ -214,27 +255,20 @@ export default function VehicleList() {
 
   const rows = useMemo<VehicleRow[]>(() => list.vehicles.map(toVehicleRow), [list.vehicles])
 
-  const pending = useVehiclePendingCreate(list, rows, toVehicleRow)
+  const created = useVehicleCreated(list, rows, toVehicleRow)
 
-  const dismissPending = pending.dismiss
   const peek = usePeekSearchParam()
   const rowBehaviour = useVehicleListRowBehaviour(t, navigate, peek.openPeek, rows)
 
-  const columns = useVehicleListColumns(t, tCommon, canSortCustomer, canOpenStock, customFields.columns, dismissPending, pending.edit)
+  const columns = useVehicleListColumns(t, canSortCustomer, canOpenStock, customFields.columns)
 
   return (
     <>
-      <VehicleListCreate onCreate={pending.submit} />
-      <VehicleDialog
-        open={pending.draft !== null}
-        onOpenChange={(next) => !next && pending.clearDraft()}
-        draft={pending.draft ?? undefined}
-        onCreate={pending.submit}
-      />
+      <VehicleListCreate onSaved={created.onSaved} />
 
       <DataTable
         columns={columns}
-        data={pending.rows}
+        data={created.rows}
         saveViewTitle={t('list.saveViewTitle')}
         dashboardSource={DASHBOARD_WIDGET_SOURCE_VEHICLES}
         enableMobileCsvExport={customFields.definitions.length > 0}
@@ -248,6 +282,7 @@ export default function VehicleList() {
         pageSizeOptions={VEHICLE_LIST_PAGE_SIZE_OPTIONS}
         searchPlaceholder={t('list.searchPlaceholder')}
         suggestionType="vehicle"
+        emptyState={vehicleEmptyState(list.isError, kind, t('list.empty'))}
         rowBehaviour={rowBehaviour}
         {...tableState}
       />

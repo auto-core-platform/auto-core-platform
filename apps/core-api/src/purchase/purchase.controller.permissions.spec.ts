@@ -13,6 +13,7 @@ const HANDLERS = {
   receiveItems: { method: 'POST', path: '/api/purchase-orders/p1/receive' },
   listReceipts: { method: 'GET', path: '/api/purchase-orders/p1/receipts' },
   markAsSent: { method: 'POST', path: '/api/purchase-orders/p1/mark-as-sent' },
+  cancel: { method: 'POST', path: '/api/purchase-orders/p1/cancel' },
   send: { method: 'POST', path: '/api/purchase-orders/p1/send' },
   getPdf: { method: 'GET', path: '/api/purchase-orders/p1/pdf' },
   cappedCount: { method: 'GET', path: '/api/purchase-orders/capped-count' },

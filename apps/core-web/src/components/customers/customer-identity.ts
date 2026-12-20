@@ -16,16 +16,25 @@ type IdentityValues = Pick<
 
 const blank = (value: string | null | undefined) => (value ?? '').trim().length === 0
 
-/** Company: Firmenname; private: Vorname and Nachname; everyone: Straße, PLZ, Ort (Land defaults to AT). */
-export function missingCustomerIdentity(values: IdentityValues): CustomerIdentityField[] {
-  const missing: CustomerIdentityField[] =
-    values.type === 'COMPANY'
-      ? blank(values.company_name) ? ['company_name'] : []
-      : [...(blank(values.first_name) ? (['first_name'] as const) : []), ...(blank(values.last_name) ? (['last_name'] as const) : [])]
+/** Company: Firmenname; private: Vorname and Nachname. The only identity a customer needs to be created (AUT-2711). */
+export function missingCustomerName(values: IdentityValues): CustomerIdentityField[] {
+  return values.type === 'COMPANY'
+    ? blank(values.company_name) ? ['company_name'] : []
+    : [...(blank(values.first_name) ? (['first_name'] as const) : []), ...(blank(values.last_name) ? (['last_name'] as const) : [])]
+}
+
+/** Straße, PLZ, Ort (Land defaults to AT): needed for an order, never for creating or changing the customer (AUT-2711). */
+export function missingCustomerAddress(values: IdentityValues): CustomerIdentityField[] {
+  const missing: CustomerIdentityField[] = []
   if (blank(values.address_street)) missing.push('address_street')
   if (blank(values.address_zip)) missing.push('address_zip')
   if (blank(values.address_city)) missing.push('address_city')
   return missing
+}
+
+/** Everything an order needs from the customer: the name plus the address. */
+export function missingCustomerIdentity(values: IdentityValues): CustomerIdentityField[] {
+  return [...missingCustomerName(values), ...missingCustomerAddress(values)]
 }
 
 export const CUSTOMER_IDENTITY_LABEL_KEY = {

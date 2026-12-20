@@ -86,7 +86,6 @@ export function useWorkshopCheckout({
     isLocked,
     isCreateDraftPending: createDraftInvoice.isPending,
     isIssuePending: issueInvoice.isPending,
-    isUpdateDiscountPending: updateInvoiceDiscount.isPending,
   })
 
   const draftBlockReason = getDraftBlockReason({ orderStatus: order?.status, activeInvoiceId, tasks })
@@ -98,6 +97,7 @@ export function useWorkshopCheckout({
     setIsCheckoutOpen,
     setIsIssueConfirmOpen: issueConfirm.setIsOpen,
     setIsIssueConfirming: issueConfirm.setIsConfirming,
+    setIssueMissingFields: issueConfirm.setMissingFields,
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,
     orderId: order?.id,
@@ -110,6 +110,8 @@ export function useWorkshopCheckout({
     checkoutLineRows,
     discountSeedFromInvoice,
     updateInvoiceDiscount,
+    beginIssueRequest: issueConfirm.beginRequest,
+    endIssueRequest: issueConfirm.endRequest,
     issueInvoice,
     issueOverride: issueBlock.override,
     clearIssueOverride: issueBlock.clearOverride,
@@ -120,12 +122,11 @@ export function useWorkshopCheckout({
   })
 
   const customerBlock = customerBlockOf(order?.customer)
-  const { checkoutFooterTotal, footerProps } = buildWorkshopCheckoutChrome({
+  const { footerProps } = buildWorkshopCheckoutChrome({
     isCheckoutOpen,
     activeInvoiceId,
     fetchedInvoice,
     checkoutGrossTotal,
-    orderGrandTotal,
     primaryCheckoutActionLabel,
     handlers,
     isInvoiceLoading,
@@ -165,7 +166,6 @@ export function useWorkshopCheckout({
     expandedTaskGroups: discounts.expandedTaskGroups,
     taskDiscountOverrides: discounts.taskDiscountOverrides,
     lineDiscountOverrides: discounts.lineDiscountOverrides,
-    checkoutFooterTotal,
     primaryCheckoutActionLabel,
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,
@@ -186,6 +186,7 @@ export function useWorkshopCheckout({
       isOpen: issueConfirm.isOpen,
       isConfirming: issueConfirm.isConfirming,
       issuePending: issueInvoice.isPending,
+      missingFields: issueConfirm.missingFields,
       invoice: fetchedInvoice,
       totals: resolveIssueDialogTotals(fetchedInvoice, {
         discount: checkoutDiscountTotal,

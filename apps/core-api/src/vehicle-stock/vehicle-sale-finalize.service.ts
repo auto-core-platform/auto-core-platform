@@ -1,3 +1,4 @@
+import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { ConflictException, Injectable } from '@nestjs/common';
 import {
   AuditLogAction,
@@ -249,6 +250,8 @@ export class VehicleSaleFinalizeService {
         salePrice: sale.sale_price,
         amountDue,
         tradeIn,
+        revenueGroup:
+          (await loadDefaultRevenueGroups(tx, tenantId)).vehicle_margin ?? null,
       }),
       include: { items: true, customer: true, vehicle: true },
     });

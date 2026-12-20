@@ -1,4 +1,5 @@
 import type { WorkshopOrder } from '@/api/types'
+import { lineGrossAmount, roundMoney } from '@/lib/money'
 
 const OPEN_STATUSES: ReadonlySet<WorkshopOrder['status']> = new Set(['SCHEDULED', 'INTAKE', 'IN_PROGRESS'])
 
@@ -6,7 +7,13 @@ const OPEN_STATUSES: ReadonlySet<WorkshopOrder['status']> = new Set(['SCHEDULED'
 export function workshopOrderNetTotal(order: Pick<WorkshopOrder, 'tasks'>): number | null {
   const items = (order.tasks ?? []).flatMap((task) => task.lineItems ?? [])
   if (items.length === 0) return null
-  return items.reduce((sum, item) => sum + Number(item.qty) * Number(item.unitPrice), 0)
+  return roundMoney(
+    items.reduce(
+      (sum, item) =>
+        sum + roundMoney(lineGrossAmount({ quantity: Number(item.qty), unitPrice: Number(item.unitPrice) })),
+      0,
+    ),
+  )
 }
 
 /** Committed appointment: the scheduled start of the order. */

@@ -156,6 +156,21 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'LegalEntityController.listBankAccounts': op(
+    'legal_entity.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegalEntityController.addBankAccount': op(
+    'legal_entity.update',
+    ADMINS,
+    'tenant',
+  ),
+  'LegalEntityController.removeBankAccount': op(
+    'legal_entity.update',
+    ADMINS,
+    'tenant',
+  ),
   'LegalEntityController.createLegalEntity': op(
     'legal_entity.create',
     ADMINS,
@@ -400,6 +415,146 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'AutosignConnectionController.list': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'AutosignConnectionController.create': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'AutosignConnectionController.update': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'AutosignConnectionController.test': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  // The kind of the request decides which permission applies; both go to the same roles (ADR-0049 §8.1).
+  'SignatureRequestController.refresh': {
+    ...op(
+      [
+        'workshop.estimate.signature.request',
+        'customer.privacy.signature.request',
+      ],
+      BACK_OFFICE,
+      'tenant',
+    ),
+    selectedByInput: true,
+  },
+  'SignatureRequestController.remind': {
+    ...op(
+      [
+        'workshop.estimate.signature.request',
+        'customer.privacy.signature.request',
+      ],
+      BACK_OFFICE,
+      'tenant',
+    ),
+    selectedByInput: true,
+  },
+  'SignatureRequestController.replace': {
+    ...op(
+      [
+        'workshop.estimate.signature.request',
+        'customer.privacy.signature.request',
+      ],
+      BACK_OFFICE,
+      'tenant',
+    ),
+    selectedByInput: true,
+  },
+  'SignatureRequestController.signingLink': {
+    ...op(
+      [
+        'workshop.estimate.signature.request',
+        'customer.privacy.signature.request',
+      ],
+      BACK_OFFICE,
+      'tenant',
+    ),
+    selectedByInput: true,
+  },
+  // Evidence metadata needs the read permission of the request's subject, like the signed PDF.
+  'SignatureRequestController.detail': {
+    ...op(
+      ['workshop.estimate.read', 'customer.consent.read'],
+      BACK_OFFICE,
+      'tenant',
+    ),
+    selectedByInput: true,
+  },
+  'SignatureRequestController.withdraw': {
+    ...op(
+      [
+        'workshop.estimate.signature.request',
+        'customer.privacy.signature.request',
+      ],
+      BACK_OFFICE,
+      'tenant',
+    ),
+    selectedByInput: true,
+  },
+  // Reading the stored signed PDF needs the read permission of the request's subject.
+  'SignatureRequestController.signedDocument': {
+    ...op(
+      ['workshop.estimate.read', 'customer.consent.read'],
+      BACK_OFFICE,
+      'tenant',
+    ),
+    selectedByInput: true,
+  },
+  'AutosignConnectionController.clients': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'AutosignConnectionController.failedRequests': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  // Also needs customer.consent.record: the service checks it (the model keeps one legacy role set per permission).
+  'PrivacyDeclarationTemplateController.list': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'AutosignConnectionController.retryFailedRequest': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'PrivacyDeclarationTemplateController.upload': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'PrivacyDeclarationTemplateController.update': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'PrivacyDeclarationTemplateController.validate': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'PrivacyDeclarationTemplateController.publish': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'PrivacyDeclarationTemplateController.retire': op(
+    'settings.integrations.autosign.manage',
+    ADMINS,
+    'tenant',
+  ),
   'AgentPolicyController.listRules': op('agent.policy.read', ADMINS, 'tenant'),
   'AgentPolicyController.upsertRule': op(
     'agent.policy.update',
@@ -413,30 +568,30 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'AgentProposalController.listProposals': op(
     'agent.proposal.read',
-    ADMINS,
+    BACK_OFFICE,
     'tenant',
   ),
   'AgentProposalController.approveProposal': op(
     'agent.proposal.approve',
-    ADMINS,
+    BACK_OFFICE,
     'tenant',
     ['agent_policy'],
   ),
   'AgentProposalController.applyProposal': op(
     'agent.proposal.apply',
-    ADMINS,
+    BACK_OFFICE,
     'tenant',
     ['agent_policy'],
   ),
   'AgentProposalController.batchApplyProposals': op(
     'agent.proposal.apply',
-    ADMINS,
+    BACK_OFFICE,
     'tenant',
     ['agent_policy'],
   ),
   'AgentProposalController.rejectProposal': op(
     'agent.proposal.reject',
-    ADMINS,
+    BACK_OFFICE,
     'tenant',
   ),
   'AgentProposalController.createProposal': op(
@@ -459,7 +614,7 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'AgentSupervisionController.listTriage': op(
     'agent.supervision.read',
-    ADMINS,
+    BACK_OFFICE,
     'tenant',
   ),
   'DomainEventFeedController.list': op(

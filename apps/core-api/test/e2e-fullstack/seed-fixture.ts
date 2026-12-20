@@ -53,6 +53,7 @@ import {
   E2E_FULLSTACK_WORKSHOP_ORDER_NUMBER,
   E2E_FULLSTACK_WORKSHOP_TASK_TITLE,
 } from './constants.js';
+import { seedCustomerDeleteFixtures } from './customer-delete-seed.js';
 import { teardownTestApp } from '../test-lifecycle.js';
 
 export type E2eFullstackFixture = {
@@ -69,6 +70,7 @@ export type E2eFullstackFixture = {
   vehicleBuyerId: string;
   vehicleBuyerLabel: string;
   mechanicAuthToken: string;
+  accountingAuthToken: string;
   mechanicEmployeeId: string;
   mechanicEmployeeName: string;
   workshopOrderId: string;
@@ -93,6 +95,8 @@ export type E2eFullstackFixture = {
   otherTenantId: string;
   otherTenantCustomerId: string;
   otherTenantAuthToken: string;
+  deleteOpenCustomerId: string;
+  deleteProofCustomerId: string;
 };
 
 const repoRoot = resolve(
@@ -133,6 +137,7 @@ async function seedBaseTenantData(
   vehicleBuyerId: string;
   vehicleBuyerLabel: string;
   mechanicAuthToken: string;
+  accountingAuthToken: string;
   mechanicEmployeeId: string;
   mechanicEmployeeName: string;
   workshopOrderId: string;
@@ -147,6 +152,8 @@ async function seedBaseTenantData(
   otherTenantId: string;
   otherTenantCustomerId: string;
   otherTenantAuthToken: string;
+  deleteOpenCustomerId: string;
+  deleteProofCustomerId: string;
 }> {
   await truncateTransactionalTables(prisma);
 
@@ -178,7 +185,10 @@ async function seedBaseTenantData(
   await seedReadySellerAndAccountingProfile(tenantPrisma, tenant.tenantId, {
     includeVehicleMargin: true,
   });
-  const customer = await seedInvoiceReadyCustomer(tenantPrisma, tenant.tenantId);
+  const customer = await seedInvoiceReadyCustomer(
+    tenantPrisma,
+    tenant.tenantId,
+  );
 
   const siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
 
@@ -202,6 +212,33 @@ async function seedBaseTenantData(
       address_zip: '1020',
       address_city: 'Wien',
       address_country: 'AT',
+    },
+  });
+
+  // AUT-2718: check-in uploads are attributed to the employee linked to the signed-in user.
+  const ownerUser = await prisma.user.findUniqueOrThrow({
+    where: { firebaseUid: `e2e-owner-${tenant.tenantId}` },
+    select: { id: true },
+  });
+  await tenantPrisma.siteMembership.create({
+    data: {
+      tenant_id: tenant.tenantId,
+      user_id: ownerUser.id,
+      site_id: siteId,
+      is_active: true,
+    },
+  });
+  await prisma.user.update({
+    where: { id: ownerUser.id },
+    data: { active_site_id: siteId },
+  });
+  await tenantPrisma.employee.create({
+    data: {
+      tenant_id: tenant.tenantId,
+      name: 'E2E Service Advisor',
+      role: 'SERVICE_ADVISOR',
+      is_active: true,
+      user_id: ownerUser.id,
     },
   });
 
@@ -246,6 +283,40 @@ async function seedBaseTenantData(
     email: mechanicUser.email,
     tenantId: tenant.tenantId,
     role: 'TECH',
+  });
+
+  const accountingFirebaseUid = `e2e-fullstack-accounting-${tenant.tenantId}`;
+  const accountingUser = await prisma.user.create({
+    data: {
+      firebaseUid: accountingFirebaseUid,
+      email: `e2e-fullstack-accounting-${tenant.tenantId}@auto.core.test`,
+    },
+  });
+  await seedTestTenantMember(prisma, {
+    tenantId: tenant.tenantId,
+    userId: accountingUser.id,
+    role: 'ACCOUNTING',
+  });
+  await tenantPrisma.siteMembership.create({
+    data: {
+      tenant_id: tenant.tenantId,
+      user_id: accountingUser.id,
+      site_id: siteId,
+      is_active: true,
+    },
+  });
+  await prisma.user.update({
+    where: { id: accountingUser.id },
+    data: {
+      active_tenant_id: tenant.tenantId,
+      active_site_id: siteId,
+    },
+  });
+  const accountingAuthToken = authService.createTestToken({
+    sub: accountingFirebaseUid,
+    email: accountingUser.email,
+    tenantId: tenant.tenantId,
+    role: 'ACCOUNTING',
   });
 
   const workshopCustomer = await tenantPrisma.customer.create({
@@ -541,6 +612,11 @@ async function seedBaseTenantData(
     legalEntityId,
     'e2e-fullstack',
   );
+  const deleteCustomers = await seedCustomerDeleteFixtures(tenantPrisma, {
+    tenantId: tenant.tenantId,
+    siteId,
+    legalEntityId,
+  });
   await confirmDocumentBrandTheme({
     app,
     authToken,
@@ -566,6 +642,7 @@ async function seedBaseTenantData(
     vehicleBuyerId: vehicleBuyer.id,
     vehicleBuyerLabel: `${E2E_FULLSTACK_VEHICLE_BUYER_FIRST} ${E2E_FULLSTACK_VEHICLE_BUYER_LAST}`,
     mechanicAuthToken,
+    accountingAuthToken,
     mechanicEmployeeId: mechanicEmployee.id,
     mechanicEmployeeName: E2E_FULLSTACK_MECHANIC_NAME,
     workshopOrderId: workshopOrder.id,
@@ -580,6 +657,8 @@ async function seedBaseTenantData(
     otherTenantId: otherTenant.tenantId,
     otherTenantCustomerId: otherTenantCustomer.id,
     otherTenantAuthToken,
+    deleteOpenCustomerId: deleteCustomers.openCustomerId,
+    deleteProofCustomerId: deleteCustomers.proofCustomerId,
   };
 }
 
@@ -629,6 +708,7 @@ export async function seedE2eFullstackFixture(
       vehicleBuyerId: seeded.vehicleBuyerId,
       vehicleBuyerLabel: seeded.vehicleBuyerLabel,
       mechanicAuthToken: seeded.mechanicAuthToken,
+      accountingAuthToken: seeded.accountingAuthToken,
       mechanicEmployeeId: seeded.mechanicEmployeeId,
       mechanicEmployeeName: seeded.mechanicEmployeeName,
       workshopOrderId: seeded.workshopOrderId,
@@ -653,10 +733,16 @@ export async function seedE2eFullstackFixture(
       otherTenantId: seeded.otherTenantId,
       otherTenantCustomerId: seeded.otherTenantCustomerId,
       otherTenantAuthToken: seeded.otherTenantAuthToken,
+      deleteOpenCustomerId: seeded.deleteOpenCustomerId,
+      deleteProofCustomerId: seeded.deleteProofCustomerId,
     };
 
     await mkdir(dirname(fixturePath), { recursive: true });
-    await writeFile(fixturePath, `${JSON.stringify(fixture, null, 2)}\n`, 'utf8');
+    await writeFile(
+      fixturePath,
+      `${JSON.stringify(fixture, null, 2)}\n`,
+      'utf8',
+    );
     return fixture;
   } finally {
     await teardownTestApp(app, prisma);

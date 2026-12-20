@@ -171,8 +171,12 @@ async function seedPurchaseBills(ctx: UiAuditSeedContext) {
             },
           ],
     });
-    if (spec.outcome !== 'DRAFT') await bills.post(bill.id);
-    if (spec.outcome === 'PAID') await bills.pay(bill.id);
+    if (spec.outcome !== 'DRAFT') {
+      const posted = await bills.post(bill.id);
+      if (spec.outcome === 'PAID') {
+        await bills.pay(bill.id, { amount: Number(posted.total_amount) });
+      }
+    }
     created += 1;
   }
   ctx.log(`purchasing: ${created} vendor bills created`);

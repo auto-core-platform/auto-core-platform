@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { forbiddenPermission } from '../permissions/forbidden-permission.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 
 export function assertBackOfficeAccess(
@@ -6,8 +6,6 @@ export function assertBackOfficeAccess(
 ): void {
   const user = tenantContext.getAuthenticatedUser();
   if (user?.role === 'TECH') {
-    throw new ForbiddenException(
-      'Mechanic-mode sessions may not access parts reservation endpoints.',
-    );
+    throw forbiddenPermission();
   }
 }

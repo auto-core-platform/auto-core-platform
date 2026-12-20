@@ -21,6 +21,8 @@ export type WorkshopPdfCopy = {
   lineItemNoHeader: string;
   lineItemDescriptionHeader: string;
   lineItemQtyHeader: string;
+  /** Display names of the line item types (`LABOR`, `PART`, `FEE`); unknown types are shown as stored. */
+  lineItemTypeLabels: Record<string, string>;
   mechanicNotesLabel: string;
   internalNotesTitle: string;
   footerSignatureLine: string;
@@ -48,6 +50,7 @@ const WORKSHOP_PDF_COPY: Record<DisplayLanguage, WorkshopPdfCopy> = {
     lineItemNoHeader: 'Art.-Nr.',
     lineItemDescriptionHeader: 'Beschreibung',
     lineItemQtyHeader: 'Menge',
+    lineItemTypeLabels: { LABOR: 'Arbeit', PART: 'Teil', FEE: 'Gebühr' },
     mechanicNotesLabel: 'Mechanikernotizen',
     internalNotesTitle: 'Interne Notizen',
     footerSignatureLine:
@@ -74,6 +77,7 @@ const WORKSHOP_PDF_COPY: Record<DisplayLanguage, WorkshopPdfCopy> = {
     lineItemNoHeader: 'Item No',
     lineItemDescriptionHeader: 'Description',
     lineItemQtyHeader: 'Qty',
+    lineItemTypeLabels: { LABOR: 'Labor', PART: 'Part', FEE: 'Fee' },
     mechanicNotesLabel: 'Mechanic Notes',
     internalNotesTitle: 'Internal Notes',
     footerSignatureLine:

@@ -6,6 +6,11 @@ import ts from 'typescript';
 import { MAX_CUSTOM_FIELDS_PER_ENTITY } from '../custom-fields/custom-fields.constants.js';
 import { OPERATION_TABLE } from '../permissions/operation-table.js';
 import { FUZZY_CANDIDATE_LIMIT } from './fuzzy-match.js';
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+  SEARCH_ROLE_EXEMPTIONS,
+} from './provider-read-roles.js';
 import { createSearchProviders } from './search-providers.js';
 import { parseSearchQuery } from './search-query.parser.js';
 import {
@@ -59,6 +64,7 @@ function ctx(
     authUser: { userId: 'uid-1', email: 'mech@example.test' },
     query: parseSearchQuery(q),
     limit: 5,
+    lang: 'de',
     getSiteScope: () => Promise.resolve(scope),
     ...rest,
   };
@@ -81,6 +87,15 @@ type ProviderFixture = {
   model: string;
   q: string;
   row: Record<string, unknown>;
+};
+
+const APPOINTMENT_ROW = {
+  id: 'app1',
+  order_number: 'WO-2026-1',
+  site_id: 'site-a',
+  scheduled_start_at: new Date('2026-10-24T09:00:00.000Z'),
+  customer: null,
+  vehicle: { make: 'VW', model: 'Golf', plate: 'W 12345 A' },
 };
 
 const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
@@ -164,14 +179,7 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
   appointment: {
     model: 'workshopOrder',
     q: 'WO-2026-1',
-    row: {
-      id: 'app1',
-      order_number: 'WO-2026-1',
-      site_id: 'site-a',
-      scheduled_start_at: new Date('2026-10-24T09:00:00.000Z'),
-      customer: null,
-      vehicle: { make: 'VW', model: 'Golf', plate: 'W 12345 A' },
-    },
+    row: APPOINTMENT_ROW,
   },
   booking_request: {
     model: 'workshopBookingRequest',
@@ -192,6 +200,7 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       estimate_number: 'KV-2026-1',
       site_id: 'site-a',
       workshop_order_id: 'wo1',
+      versions: [{ version: 3 }],
       workshop_order: {
         order_number: 'WO-2026-1',
         customer: null,
@@ -832,6 +841,43 @@ describe('createSearchProviders (registry guards)', () => {
   });
 });
 
+describe('estimate provider (AUT-2451)', () => {
+  const { row } = PROVIDER_FIXTURES.estimate;
+  async function run(versions: { version: number }[]) {
+    const findMany = jest.fn().mockResolvedValue([{ ...row, versions }]);
+    const providers = createSearchProviders({
+      workshopEstimate: { findMany },
+    } as never);
+    const hits = await provider(providers, 'estimate').search(ctx('KV-2026-1'));
+    return { hits, findMany };
+  }
+
+  it.each([
+    [[{ version: 3 }], '/workshop/orders/wo1#estimate-version-3'],
+    [[], '/workshop/orders/wo1'],
+  ])(
+    'deep-links to the latest estimate version card of the work order (versions %j)',
+    async (versions, href) => {
+      const { hits, findMany } = await run(versions);
+      expect(hits[0]).toMatchObject({ type: 'estimate', id: 'est1', href });
+      const { select } = findMany.mock.calls[0][0];
+      expect(select.versions.where).toEqual({ is_latest: true });
+    },
+  );
+
+  it('keeps role and site filtering: no TECH, only authorized sites, tenant scoped', async () => {
+    const providers = createSearchProviders({} as never);
+    expect(provider(providers, 'estimate').allowedRoles).toEqual([
+      'OWNER',
+      'ADMIN',
+      'SALES',
+    ]);
+    const { findMany } = await run([{ version: 1 }]);
+    const { where } = findMany.mock.calls[0][0];
+    expect(where.tenant_id).toBe('tenant-a');
+  });
+});
+
 describe('result mapping and ranking', () => {
   it('scores exact above prefix above contains and de-duplicates', async () => {
     const row = {
@@ -1232,15 +1278,46 @@ describe('vehicle providers and the shared plate normaliser', () => {
     ).search(ctx('w-12345.a'));
     const plateFilters = findMany.mock.calls
       .slice(0, 3)
-      .map(([{ where }]) => where.OR.find((c: any) => c.plate_normalized));
+      .map(([{ where }]) =>
+        where.OR.filter(
+          (c: any) => c.plate_normalized || c.plate_after_district,
+        ),
+      );
     expect(plateFilters).toEqual([
-      { plate_normalized: { equals: 'W12345A' } },
-      { plate_normalized: { startsWith: 'W12345A' } },
-      undefined, // contains tier has no plate predicate
+      [
+        { plate_normalized: { equals: 'W12345A' } },
+        { plate_after_district: { equals: 'W12345A' } },
+      ],
+      [
+        { plate_normalized: { startsWith: 'W12345A' } },
+        { plate_after_district: { startsWith: 'W12345A' } },
+      ],
+      [], // contains tier has no plate predicate
     ]);
     for (const [{ where }] of findMany.mock.calls.slice(0, 3)) {
       expect(JSON.stringify(where)).not.toContain('"plate":');
     }
+  });
+
+  it('AUT-2491: matches the part after the district code as exact and prefix, never contains', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
+      'vehicle',
+    ).search(ctx('qa24'));
+    const afterDistrict = findMany.mock.calls
+      .slice(0, 3)
+      .map(([{ where }]) =>
+        where.OR.filter((c: any) => c.plate_after_district),
+      );
+    expect(afterDistrict).toEqual([
+      [{ plate_after_district: { equals: 'QA24' } }],
+      [{ plate_after_district: { startsWith: 'QA24' } }],
+      [],
+    ]);
   });
 
   it('matches a VIN fragment of 6+ characters as prefix and suffix', async () => {
@@ -1346,6 +1423,7 @@ describe('site-aware providers', () => {
   it.each([
     ['workshop_order', 'workshopOrder', 'WO-2026-1'],
     ['invoice', 'invoice', 'RE-2026-1'],
+    ['estimate', 'workshopEstimate', 'KV-2026-1'],
   ] as const)(
     '%s queries the active site and the other authorized sites separately, never an unlisted site',
     async (type, model, q) => {
@@ -1430,13 +1508,42 @@ describe('workshop order provider and the TECH restriction', () => {
     ).search(ctx('Max'));
     const { where } = findMany.mock.calls[0][0];
     for (const clause of where.OR) {
+      if (clause.order_number) continue;
       const nested = clause.customer ?? clause.vehicle;
       expect(nested.tenant_id).toBe('tenant-a');
     }
   });
+
+  it('WHEN office types "WO" THEN orders starting with WO- match (AUT-2610)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ workshopOrder: { findMany } } as never),
+      'workshop_order',
+    ).search(ctx('WO'));
+    expect(findMany.mock.calls[0][0].where.OR).toContainEqual({
+      order_number: { startsWith: 'WO-', mode: 'insensitive' },
+    });
+  });
 });
 
 describe('invoice and part providers', () => {
+  it('WHEN office types "RE" THEN invoice and draft numbers starting with RE- match (AUT-2610)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ invoice: { findMany } } as never),
+      'invoice',
+    ).search(
+      ctx('RE', { siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] } }),
+    );
+    const or = findMany.mock.calls[0][0].where.AND[0].OR;
+    expect(or).toContainEqual({
+      invoice_number: { startsWith: 'RE-', mode: 'insensitive' },
+    });
+    expect(or).toContainEqual({
+      draft_number: { startsWith: 'RE-', mode: 'insensitive' },
+    });
+  });
+
   it('matches partial invoice numbers and draft numbers without excluding drafts', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
@@ -1473,6 +1580,7 @@ describe('invoice and part providers', () => {
       findMany.mock.calls as [{ where: { AND: [{ OR: unknown[] }] } }][]
     ).flatMap(([args]) => args.where.AND[0].OR);
     const plate = { plate_normalized: { equals: 'W90UA' } };
+    // plate_after_district sits next to it as a separate OR clause (AUT-2491)
     expect(clauses).toContainEqual({
       vehicle: expect.objectContaining({
         tenant_id: 'tenant-a',
@@ -1623,9 +1731,28 @@ describe('invoice and part providers', () => {
     });
 
     it.each([
-      ['two bins', [['b', 10, 0], ['a', 4, 0]]],
-      ['tie on available stock', [['b', 5, 0], ['a', 5, 0], ['c', 5, 0]]],
-      ['no bin has available stock', [['b', 2, 2], ['a', 0, 0]]],
+      [
+        'two bins',
+        [
+          ['b', 10, 0],
+          ['a', 4, 0],
+        ],
+      ],
+      [
+        'tie on available stock',
+        [
+          ['b', 5, 0],
+          ['a', 5, 0],
+          ['c', 5, 0],
+        ],
+      ],
+      [
+        'no bin has available stock',
+        [
+          ['b', 2, 2],
+          ['a', 0, 0],
+        ],
+      ],
       ['single bin', [['a', 3, 1]]],
     ] as const)(
       'AUT-2292: list and Ctrl+K show the same Lagerort and +N (%s)',
@@ -1773,6 +1900,27 @@ describe('external id (incadea) matching and new providers', () => {
     ).search(ctx('FZ-99'));
 
     expect(vehHits.map((h) => [h.id, h.score])).toEqual([['v1', 0.8]]);
+  });
+
+  it('shows the appointment start as TT.MM.JJJJ, HH:mm and never with a two-digit year', async () => {
+    const findMany = jest.fn().mockResolvedValue([APPOINTMENT_ROW]);
+    const providers = createSearchProviders({
+      workshopOrder: { findMany },
+    } as never);
+    const [de] = await provider(providers, 'appointment').search(
+      ctx('WO-2026-1', {
+        siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
+      }),
+    );
+    expect(de.subtitle).toContain('24.10.2026, 11:00');
+    expect(de.subtitle).not.toMatch(/\b\d{2}\.\d{2}\.\d{2},/);
+    const [en] = await provider(providers, 'appointment').search(
+      ctx('WO-2026-1', {
+        lang: 'en',
+        siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
+      }),
+    );
+    expect(en.subtitle).toContain('24/10/2026, 11:00');
   });
 
   it('filters appointments to scheduled orders and redacts TECH customer contact', async () => {
@@ -2522,6 +2670,18 @@ describe('mechanic task provider and the TECH dead ends (AUT-1495)', () => {
     });
   });
 
+  it('WHEN a mechanic types "WO" THEN tasks of orders starting with WO- match (AUT-2610)', async () => {
+    const findMany = jest.fn().mockResolvedValue([taskRow]);
+    const hits = await build(findMany).search(techCtx('WO'));
+
+    expect(hits).toHaveLength(1);
+    expect(findMany.mock.calls[0][0].where.AND[0].OR).toContainEqual({
+      workshop_order: {
+        order_number: { startsWith: 'WO-', mode: 'insensitive' },
+      },
+    });
+  });
+
   it('returns nothing without a signed-in user and never queries tasks', async () => {
     const findMany = jest.fn().mockResolvedValue([taskRow]);
     const noUser = { ...techCtx('W-90UA'), authUser: null };
@@ -2609,5 +2769,202 @@ describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
       throw new Error('expected a protected operation');
     expect(operation.permissions).toEqual(['vehicle.notice.plan']);
     expect([...p.allowedRoles].sort()).toEqual([...operation.legacy].sort());
+  });
+});
+
+describe('document numbers without prefix (AUT-2679)', () => {
+  // [type, number column, own prefix]
+  const NUMBER_TYPES: ReadonlyArray<[SearchResultType, string, string]> = [
+    ['workshop_order', 'order_number', 'WO'],
+    ['invoice', 'invoice_number', 'RE'],
+    ['estimate', 'estimate_number', 'KV'],
+    ['credit_note', 'credit_number', 'GS'],
+    ['sales_order', 'order_number', 'SO'],
+    ['purchase_order', 'order_number', 'PO'],
+    ['purchase_invoice', 'invoice_number', 'ER'],
+    ['vehicle_sale', 'sale_number', 'VS'],
+    ['stock_transfer', 'transfer_number', 'TR'],
+    ['inventory_count', 'count_number', 'IV'],
+    ['tyre_set', 'number', 'TS'],
+    ['appointment', 'order_number', 'WO'],
+    ['mechanic_task', 'order_number', 'WO'],
+  ];
+
+  async function whereJson(type: SearchResultType, q: string) {
+    const { prisma, calls } = createPrismaMock();
+    await provider(createSearchProviders(prisma), type).search(ctx(q));
+    return calls
+      .filter((c) => c.model === PROVIDER_FIXTURES[type].model)
+      .map((c) => JSON.stringify(c.args.where));
+  }
+
+  it.each(NUMBER_TYPES)(
+    '%s: "2026-0106" and "26-0106" search the number column %s',
+    async (type, column) => {
+      for (const q of ['2026-0106', '26-0106']) {
+        const wheres = await whereJson(type, q);
+        expect(
+          wheres.some((w) => w.includes(`"${column}":{"contains":"${q}"`)),
+        ).toBe(true);
+      }
+    },
+  );
+
+  it.each(NUMBER_TYPES)(
+    '%s: the short form "%s 106" checks the number start and end',
+    async (type, column, prefix) => {
+      const wheres = await whereJson(type, `${prefix} 106`);
+      expect(
+        wheres.some((w) =>
+          w.includes(`"${column}":{"startsWith":"${prefix}-","endsWith":"106"`),
+        ),
+      ).toBe(true);
+      if (type !== 'purchase_invoice') {
+        expect(
+          wheres.some((w) =>
+            w.includes(`"${column}":{"equals":"${prefix}-106"`),
+          ),
+        ).toBe(true);
+      }
+    },
+  );
+
+  it('does not treat phone numbers or plain names as document numbers', async () => {
+    for (const q of ['+43 664 1234567', 'Meier']) {
+      const wheres = await whereJson('credit_note', q);
+      expect(
+        wheres.some((w) =>
+          /"credit_number":\{"(equals|startsWith|contains|endsWith)"/.test(w),
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it('never lets number hits displace a plate hit ("GR 12" is plate- and number-shaped)', async () => {
+    const plateHit = {
+      id: 'o-plate',
+      order_number: 'WO-2026-0001',
+      site_id: 'site-a',
+      customer: null,
+      vehicle: { make: 'VW', model: 'Golf', plate: 'GR 12' },
+    };
+    const numberHits = Array.from({ length: 8 }, (_, i) => ({
+      ...plateHit,
+      id: `o-num-${i}`,
+      order_number: `GR-2026-00${i}12`,
+    }));
+    const findMany = jest.fn((args: { where: unknown }) => {
+      const where = JSON.stringify(args.where);
+      if (where.includes('"contains"')) return Promise.resolve(numberHits);
+      if (where.includes('"equals"')) return Promise.resolve([plateHit]);
+      return Promise.resolve([]);
+    });
+    const results = await provider(
+      createSearchProviders({ workshopOrder: { findMany } } as never),
+      'workshop_order',
+    ).search(ctx('GR 12', { limit: 3 }));
+    expect(results.map((r) => r.id)).toContain('o-plate');
+    expect(results[0].id).toBe('o-plate');
+  });
+});
+
+function readFrontendSearchRoles(): Record<string, string[]> {
+  const filePath = path.join(
+    REPO_ROOT,
+    'apps/core-web/src/components/global-search/global-search-types.ts',
+  );
+  const sf = ts.createSourceFile(
+    filePath,
+    fs.readFileSync(filePath, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const roles: Record<string, string[]> = {};
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.name.getText(sf) === 'SEARCH_TYPE_ROLES' &&
+      node.initializer &&
+      ts.isObjectLiteralExpression(node.initializer)
+    ) {
+      for (const prop of node.initializer.properties) {
+        if (
+          ts.isPropertyAssignment(prop) &&
+          ts.isArrayLiteralExpression(prop.initializer)
+        ) {
+          roles[prop.name.getText(sf).replace(/['"]/g, '')] =
+            prop.initializer.elements.map((e) =>
+              e.getText(sf).replace(/['"]/g, ''),
+            );
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return roles;
+}
+
+describe('search roles follow list read access (AUT-2941)', () => {
+  const providers = createSearchProviders({} as never);
+
+  it('maps every provider type to a list operation or an exemption with a reason, never both', () => {
+    const mapped = Object.keys(SEARCH_READ_OPERATIONS);
+    const exempt = Object.keys(SEARCH_ROLE_EXEMPTIONS);
+    expect(mapped.filter((type) => exempt.includes(type))).toEqual([]);
+    expect([...mapped, ...exempt].sort()).toEqual(
+      providers.map((p) => p.type).sort(),
+    );
+    for (const reason of Object.values(SEARCH_ROLE_EXEMPTIONS)) {
+      expect(reason.length).toBeGreaterThan(10);
+    }
+  });
+
+  it.each(Object.entries(SEARCH_READ_OPERATIONS))(
+    '%s provider has exactly the roles of %s',
+    (type, operationKey) => {
+      expect(OPERATION_TABLE[operationKey].kind).toBe('protected');
+      expect([
+        ...provider(providers, type as SearchResultType).allowedRoles,
+      ]).toEqual([...listReadRoles(operationKey)]);
+    },
+  );
+
+  it('lets ACCOUNTING search invoices, credit notes, customers, purchase invoices and vendors', () => {
+    for (const type of [
+      'invoice',
+      'credit_note',
+      'customer',
+      'purchase_invoice',
+      'vendor',
+    ] as const) {
+      expect(provider(providers, type).allowedRoles).toContain('ACCOUNTING');
+    }
+  });
+
+  it('keeps record types without a list read right hidden from ACCOUNTING and DEMO where the list denies them', () => {
+    for (const type of [
+      'vehicle',
+      'part',
+      'estimate',
+      'appointment',
+    ] as const) {
+      expect(provider(providers, type).allowedRoles).not.toContain(
+        'ACCOUNTING',
+      );
+    }
+    expect(provider(providers, 'estimate').allowedRoles).not.toContain('DEMO');
+    expect(provider(providers, 'credit_note').allowedRoles).not.toContain(
+      'DEMO',
+    );
+  });
+
+  it('mirrors every provider allowedRoles in the frontend SEARCH_TYPE_ROLES', () => {
+    const frontend = readFrontendSearchRoles();
+    for (const p of providers) {
+      expect([...(frontend[p.type] ?? [])].sort()).toEqual(
+        [...p.allowedRoles].sort(),
+      );
+    }
   });
 });

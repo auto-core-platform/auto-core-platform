@@ -11,6 +11,7 @@ import {
   Delete,
   UseGuards,
 } from '@nestjs/common';
+import { parsePageModeParams } from '../../common/list-cursor/index.js';
 import {
   ApiCreatedResponse,
   ApiExtraModels,
@@ -21,6 +22,10 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
+import {
+  CustomerCreateIdempotencyService,
+  IDEMPOTENCY_KEY_HEADER,
+} from '../../customer/customer-create-idempotency.service.js';
 import { SalesOrderService } from './sales-order.service.js';
 import { salesOrderBarcode } from './sales-order-barcode.js';
 import { SalesOrderListService } from './sales-order-list.service.js';
@@ -46,18 +51,37 @@ import {
 import { CappedListCountResponseDto } from '../../common/dto/list-cursor-response.dto.js';
 import { SCOPE_CONTEXT_HEADER } from '../../auth/scope-context/scope-context.constants.js';
 
+export const SALES_ORDER_CREATE_IDEMPOTENCY_SCOPE = 'sales-orders.create';
+
 @Controller('sales-orders')
 @UseGuards(PermissionGuard)
 export class SalesOrderController {
   constructor(
     private readonly salesOrderService: SalesOrderService,
     private readonly salesOrderList: SalesOrderListService,
+    private readonly createIdempotency: CustomerCreateIdempotencyService,
   ) {}
 
   @Post()
   @ApiCreatedResponse({ type: SalesOrderResponseDto })
-  create(@Body() createDto: CreateSalesOrderDto) {
-    return this.salesOrderService.create(createDto);
+  @ApiHeader({
+    name: IDEMPOTENCY_KEY_HEADER,
+    required: false,
+    description:
+      'Optional. The same key (per tenant) with the same body returns the first order and creates no second one.',
+  })
+  create(
+    @Body() createDto: CreateSalesOrderDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.createIdempotency.run(
+      idempotencyKey,
+      createDto,
+      () => this.salesOrderService.create(createDto),
+      (order) => order.id,
+      (id) => this.salesOrderService.findOne(id),
+      SALES_ORDER_CREATE_IDEMPOTENCY_SCOPE,
+    );
   }
 
   @Get('capped-count')
@@ -179,14 +203,10 @@ export class SalesOrderController {
     sortDirection?: 'asc' | 'desc';
   }) {
     const queryParams = this.parseQueryParams(query.rawParams);
-    const parsedPage = query.page ? parseInt(query.page, 10) : NaN;
-    const parsedPageSize = query.pageSize ? parseInt(query.pageSize, 10) : NaN;
-
-    if (Number.isFinite(parsedPage) && parsedPage > 0) {
-      queryParams.page = parsedPage;
-    }
-    if (Number.isFinite(parsedPageSize) && parsedPageSize > 0) {
-      queryParams.pageSize = parsedPageSize;
+    const pageParams = parsePageModeParams(query.page, query.pageSize);
+    if (pageParams.page !== undefined) queryParams.page = pageParams.page;
+    if (pageParams.pageSize !== undefined) {
+      queryParams.pageSize = pageParams.pageSize;
     }
     if (query.search) queryParams.search = query.search;
     if (query.sortField) {
@@ -227,8 +247,8 @@ export class SalesOrderController {
       meta: {
         total: result.total,
         page: queryParams.page ?? 1,
-        pageSize: queryParams.pageSize ?? 25,
-        pageCount: Math.ceil(result.total / (queryParams.pageSize ?? 25)),
+        pageSize: prismaQuery.take,
+        pageCount: Math.ceil(result.total / prismaQuery.take),
       },
     };
   }

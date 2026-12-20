@@ -60,6 +60,8 @@ export function BrandField({
     })
   }
 
+  if (!editable && !item.brand) return null
+
   return (
     <div className="space-y-1">
       <FieldLabel>{t('itemInfoCard.brand')}</FieldLabel>
@@ -142,6 +144,7 @@ export function AvailabilityField({ item, editable }: Pick<ItemFieldProps, 'item
       </div>
       <SupersededByLink item={item} />
       <AvailableSuccessorLink item={item} />
+      <Hint show={item.availability_clamped === true}>{t('itemInfoCard.availabilityClamped')}</Hint>
       <Hint show={editable}>{t('itemInfoCard.availabilityReadOnlyHint')}</Hint>
     </div>
   )

@@ -10,8 +10,8 @@ import { mechanicTaskDetailQueryOptions, useMechanicQueue } from '@/api/mechanic
 import { useHrMeClock, usePunchClock } from '@/api/hr'
 import type { PunchClockPayload } from '@/api/hr'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
+import { getPunchErrorMessage } from '@/components/hr/punch-error'
 import { MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { getErrorMessage } from '@/lib/error-utils'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { MechanicNotificationsSheet } from './MechanicNotificationsSheet'
 import { filterMechanicQueue, getMechanicQueueView } from './mechanic-queue-view'
@@ -41,7 +41,7 @@ export default function MechanicQueuePage() {
       {
         onSuccess: (response) => confirmPunch(response),
         onError: (error) => {
-          toast.error(getErrorMessage(error, t('mechanic.queue.punchError')))
+          toast.error(getPunchErrorMessage(error, t('mechanic.queue.punchError')))
         },
       },
     )
@@ -69,12 +69,11 @@ export default function MechanicQueuePage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-2 p-3 sm:space-y-6 sm:p-6">
-      <div className="flex items-center justify-between gap-2 sm:gap-3">
-        <div className="min-w-0">
-          <h1 className="truncate whitespace-nowrap text-base font-semibold tracking-tight sm:text-2xl">{t('mechanic.queue.title')}</h1>
-          <p className="text-muted-foreground max-sm:hidden">{t('mechanic.queue.description')}</p>
+      <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:gap-x-3 sm:gap-y-2">
+        <div className="min-w-0 flex-1 sm:basis-56">
+          <h1 className="break-words text-base font-semibold tracking-tight sm:text-2xl">{t('mechanic.queue.title')}</h1>
         </div>
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:shrink sm:flex-wrap sm:justify-end sm:gap-2">
           <MechanicQueuePunch
             clockResponse={clockResponse}
             clockError={clockError}

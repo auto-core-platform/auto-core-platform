@@ -54,14 +54,15 @@ function useBookingProfile(slug: string, enabled: boolean, attempt: number): Pag
 function BookingHeader({ profile }: { profile: PublicBookingProfile }) {
   const { t } = useTranslation('workshop')
   const address = formatBookingAddress(profile)
+  const initial = profile.workshopName.trim().charAt(0).toUpperCase() || '?'
   return (
-    <header className='space-y-4'>
+    <header className='space-y-4 border-b border-border/60 pb-5'>
       <div className='flex items-center gap-3'>
         <span
           aria-hidden='true'
           className='flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-lg font-semibold text-primary-foreground'
         >
-          {profile.workshopName.trim().charAt(0).toUpperCase()}
+          {initial}
         </span>
         <div className='min-w-0'>
           <p className='break-words font-semibold leading-tight text-foreground'>{profile.workshopName}</p>
@@ -98,8 +99,8 @@ export function PublicBookingPage({ slug }: { slug: string }) {
   if (!localeReady) return <PageLoader />
 
   return (
-    <main className='min-h-dvh bg-background px-4 pt-4 sm:bg-muted/40 sm:py-10'>
-      <div className='mx-auto w-full max-w-xl min-w-0 pb-6 sm:rounded-2xl sm:border sm:bg-card sm:px-8 sm:py-8 sm:shadow-sm'>
+    <main className='min-h-dvh bg-background px-4 pt-4 text-foreground sm:bg-muted/40 sm:py-10'>
+      <div className='mx-auto w-full max-w-xl min-w-0 pb-6 sm:rounded-2xl sm:border sm:border-border/80 sm:bg-card sm:px-8 sm:py-8 sm:shadow-sm'>
         {state.kind === 'loading' && (
           <p className='flex items-center gap-2 text-sm text-muted-foreground' role='status'>
             <Loader2 className='h-4 w-4 animate-spin' />

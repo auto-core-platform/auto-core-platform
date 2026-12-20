@@ -9,6 +9,8 @@ export type ConsentPreferenceRow = {
   effective_status: string | null
   allowed: boolean
   reason?: string
+  source?: string | null
+  signature_request_id?: string | null
 }
 
 const KNOWN_REASONS = [

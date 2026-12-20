@@ -1,3 +1,4 @@
+import { lineGrossAmount, roundMoney } from '@/lib/money';
 import type { WorkshopLineItemType } from "@/api/types";
 
 interface EditableLineItem {
@@ -6,6 +7,7 @@ interface EditableLineItem {
   itemNo: string;
   qty: number;
   unitPrice: number;
+  partExecutionStatus?: string | null;
 }
 
 /** Adds a line, or adds its quantity to the line with the same type and item number. */
@@ -15,6 +17,7 @@ export function mergeLineItem<T extends EditableLineItem>(
 ): { items: T[]; mergedId: string | null } {
   const existing = lineItems.find(
     (item) =>
+      item.partExecutionStatus !== 'CANCELLED' &&
       item.type === next.type &&
       item.itemNo.toLowerCase() === next.itemNo.toLowerCase(),
   );
@@ -41,14 +44,15 @@ export function sumLineItems(
   lineItems: EditableLineItem[],
   type: WorkshopLineItemType,
 ): number {
-  return lineItems
-    .filter((item) => item.type === type)
-    .reduce((acc, item) => acc + item.qty * item.unitPrice, 0);
-}
-
-export function toSafeQuantity(value: string): number {
-  const qty = Number(value);
-  return Number.isFinite(qty) && qty > 0 ? qty : 1;
+  return roundMoney(
+    lineItems
+      .filter((item) => item.type === type)
+      .reduce(
+        (acc, item) =>
+          acc + roundMoney(lineGrossAmount({ quantity: item.qty, unitPrice: item.unitPrice })),
+        0,
+      ),
+  );
 }
 
 /** Labor lines keep the operation, the time and the cost rate they were added with. */

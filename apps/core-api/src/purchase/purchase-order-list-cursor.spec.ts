@@ -53,9 +53,9 @@ describe('purchase order list cursor helpers', () => {
     expect(() => assertNoPurchaseOrderOffsetParams({})).not.toThrow();
   });
 
-  it('WHEN the limit is missing or out of range THEN it defaults to 50 and clamps to 1..100', () => {
+  it('WHEN the limit is missing or out of range THEN it defaults to 50 and rejects invalid values and caps at 100', () => {
     expect(resolvePurchaseOrderCursorLimit()).toBe(50);
-    expect(resolvePurchaseOrderCursorLimit('0')).toBe(1);
+    expect(() => resolvePurchaseOrderCursorLimit('0')).toThrow();
     expect(resolvePurchaseOrderCursorLimit('500')).toBe(100);
   });
 
@@ -104,6 +104,34 @@ describe('purchase order list cursor helpers', () => {
       site_id: 's',
       status: { in: [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL] },
       expected_delivery_date: { lt: expect.any(Date) },
+    });
+  });
+});
+
+describe('buildPurchaseOrderCursorWhere (AUT-2575)', () => {
+  it('WHEN searching THEN the part number of a line matches too', () => {
+    const where = buildPurchaseOrderCursorWhere('t', 's', { search: 'OF-1' });
+    expect(where.OR).toContainEqual({
+      items: {
+        some: {
+          catalog_item: { sku: { contains: 'OF-1', mode: 'insensitive' } },
+        },
+      },
+    });
+  });
+
+  it('WHEN the status filter is CANCELLED THEN only cancelled orders match, open excludes them', () => {
+    expect(
+      buildPurchaseOrderCursorWhere('t', 's', { status: 'CANCELLED' }).status,
+    ).toBe(PurchaseOrderStatus.CANCELLED);
+    expect(
+      buildPurchaseOrderCursorWhere('t', 's', { status: 'open' }).status,
+    ).toEqual({
+      in: [
+        PurchaseOrderStatus.DRAFT,
+        PurchaseOrderStatus.SENT,
+        PurchaseOrderStatus.PARTIAL,
+      ],
     });
   });
 });

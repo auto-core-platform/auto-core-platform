@@ -35,7 +35,7 @@ test.describe('AUT-1984: attendance in workshop KPIs', () => {
     await expect(card.getByText('120,00 h')).toBeVisible()
     await expect(card.getByText('25,00 %')).toBeVisible()
     const note = page.getByTestId('kpi-missing-attendance')
-    await expect(note).toHaveText('3 Tage ohne Stempelung, kein Urlaub gebucht')
+    await expect(note).toHaveText('3 Tage ohne Stempelung')
     await note.scrollIntoViewIfNeeded()
     await page.waitForLoadState('networkidle')
     expect(errors, 'no console, page or API errors').toEqual([])

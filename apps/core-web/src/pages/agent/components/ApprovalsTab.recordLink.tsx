@@ -7,6 +7,7 @@ const TARGET_ROUTES: Record<string, string> = {
   workshoporder: APP_ROUTE_PATHS.workshopOrderDetail,
   customer: APP_ROUTE_PATHS.customerDetail,
   vehicle: APP_ROUTE_PATHS.vehicleDetail,
+  invoice: APP_ROUTE_PATHS.salesInvoiceDetail,
 }
 
 /** Detail route of a record, or null when the type is unknown or the id is missing. */

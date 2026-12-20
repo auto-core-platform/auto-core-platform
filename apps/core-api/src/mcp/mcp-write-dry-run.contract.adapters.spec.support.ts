@@ -94,6 +94,9 @@ export function buildRealAdapterServices(): RealAdapterServices {
     employee: {
       findFirst: jest.fn().mockResolvedValue({ id: 'employee-1' }),
     },
+    laborEntry: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     workshopTask: {
       findFirst: jest.fn().mockResolvedValue({
         id: TASK_ID,
@@ -233,6 +236,7 @@ export function buildRealAdapterServices(): RealAdapterServices {
     { enqueueInTx: outboxEnqueueInTx } as never,
     new NotificationCloudTasksService(),
     { observe: jest.fn().mockResolvedValue(null) } as never,
+    { emitVersion: jest.fn().mockResolvedValue(undefined) } as never,
   );
   const estimateSendVersion = jest.spyOn(workshopEstimates, 'sendVersion');
   const estimateCreateForOrder = jest.spyOn(

@@ -1,8 +1,18 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { bookingRequestKeys } from "@/api/online-booking";
+import { consentKeys } from "@/api/customer-consent";
 import { customerKeys } from "@/api/customers";
 import { hrKeys } from "@/api/hr";
+import { employeeKeys } from "@/api/employees";
+import { loanerKeys } from "@/api/loaner-vehicles";
+import { bayKeys } from "@/api/bays";
+import { siteKeys } from "@/api/sites";
+import { bankReconciliationKeys } from "@/api/useBankReconciliation";
+import { receivablesKeys } from "@/api/receivables";
+import { financeKeys } from "@/api/useFinance";
+import { locationKeys } from "@/api/locations";
+import { inventoryCountKeys } from "@/api/inventory-counts";
 import { inventoryKeys } from "@/api/inventory";
 import { mechanicQueueKeys } from "@/api/mechanic";
 import { purchaseInvoiceKeys } from "@/api/usePurchaseInvoices";
@@ -10,12 +20,21 @@ import { purchaseOrderKeys } from "@/api/purchase-orders";
 import { salesOrderKeys } from "@/api/sales-orders";
 import { stockTransferKeys } from "@/api/stock-transfers";
 import { vehicleKeys } from "@/api/vehicles";
-import { vehicleGewaehrleistungKeys, vehicleStockKeys } from "@/api/vehicle-stock";
+import {
+  vehicleGewaehrleistungKeys,
+  vehicleStockKeys,
+} from "@/api/vehicle-stock";
 import { vendorKeys } from "@/api/vendor-keys";
 import { workshopKeys } from "@/api/workshop";
+import { workshopEstimateKeys } from "@/api/workshop-estimates";
+import { workshopCommunicationKeys } from "@/api/workshop-communications";
+import { followUpKeys } from "@/api/follow-up";
+import { invoiceKeys } from "@/api/sales";
 import {
   getDashboardSourceKeysForEntityType,
   getDomainQueryKeysForEntityType,
+  getQueryKeysToInvalidateForEntity,
+  getQueryKeysToInvalidateForEntityType,
   isEntityUpdatedPayload,
 } from "@/features/realtime/dashboard-entity-map";
 
@@ -96,10 +115,26 @@ describe("dashboard realtime entity mapping", () => {
       customerKeys.all,
     ]);
     expect(getDomainQueryKeysForEntityType("VENDOR")).toEqual([vendorKeys.all]);
-    expect(getDomainQueryKeysForEntityType("WORKSHOP_BOOKING_REQUEST")).toEqual([
-      bookingRequestKeys.all,
-      workshopKeys.all,
+    expect(getDomainQueryKeysForEntityType("WORKSHOP_BOOKING_REQUEST")).toEqual(
+      [bookingRequestKeys.all, workshopKeys.all],
+    );
+  });
+
+  it("maps ESTIMATE events to the estimate, communication and follow-up queries only (AUT-2530)", () => {
+    expect(getDashboardSourceKeysForEntityType("ESTIMATE")).toEqual([]);
+    expect(getDomainQueryKeysForEntityType("ESTIMATE")).toEqual([
+      workshopEstimateKeys.all,
+      workshopCommunicationKeys.all,
+      followUpKeys.all,
     ]);
+    expect(
+      isEntityUpdatedPayload({
+        type: "ESTIMATE",
+        action: "UPDATED",
+        entityId: "version-1",
+        timestamp: "2026-12-15T10:00:00.000Z",
+      }),
+    ).toBe(true);
   });
 
   it("maps stock transfer events to transfer and inventory query keys", () => {
@@ -184,4 +219,78 @@ describe("dashboard realtime entity mapping", () => {
     expect(isEntityUpdatedPayload(null)).toBe(false);
     expect(isEntityUpdatedPayload(undefined)).toBe(false);
   });
+});
+
+describe("targeted invalidation of one invoice (AUT-2508)", () => {
+  it("reloads exactly the invoice of an INVOICE event plus the lists, not every invoice detail", () => {
+    const keys = getQueryKeysToInvalidateForEntity({
+      type: "INVOICE",
+      entityId: "inv-1",
+    });
+
+    expect(keys).toContainEqual(invoiceKeys.detail("inv-1"));
+    expect(keys).toContainEqual([...invoiceKeys.all, "cursor-list"]);
+    expect(keys).toContainEqual([...invoiceKeys.all, "capped-count"]);
+    expect(keys).not.toContainEqual(invoiceKeys.all);
+    expect(keys).not.toContainEqual(invoiceKeys.detail("inv-2"));
+  });
+
+  it("stays type-wide for a bulk summary without an id and for other entity types", () => {
+    expect(
+      getQueryKeysToInvalidateForEntity({ type: "INVOICE" }),
+    ).toContainEqual(invoiceKeys.all);
+    expect(
+      getQueryKeysToInvalidateForEntity({ type: "VENDOR", entityId: "v-1" }),
+    ).toEqual(getQueryKeysToInvalidateForEntityType("VENDOR"));
+  });
+});
+
+describe("targeted invalidation of one customer's notes (AUT-2675)", () => {
+  it("reloads the detail family (notes and Verlauf timeline) of the customer an event names, type-wide without an id", () => {
+    expect(
+      getQueryKeysToInvalidateForEntity({
+        type: "CUSTOMER_NOTE",
+        entityId: "cust-1",
+      }),
+    ).toEqual([customerKeys.detail("cust-1")]);
+    expect(customerKeys.notes("cust-1").slice(0, 3)).toEqual(
+      customerKeys.detail("cust-1"),
+    );
+    expect(customerKeys.activity("cust-1", ["NOTE"]).slice(0, 3)).toEqual(
+      customerKeys.detail("cust-1"),
+    );
+    expect(
+      getQueryKeysToInvalidateForEntity({ type: "CUSTOMER_NOTE" }),
+    ).toEqual([customerKeys.all]);
+  });
+});
+
+describe("entity types added by AUT-2508", () => {
+  it.each([
+    ["LOANER_VEHICLE", [loanerKeys.all, workshopKeys.all]],
+    ["LOANER_BOOKING", [loanerKeys.all, workshopKeys.all]],
+    ["EMPLOYEE", [employeeKeys.all, hrKeys.all]],
+    ["BANK_TRANSACTION", [bankReconciliationKeys.all]],
+    ["REVENUE_GROUP", [financeKeys.revenueGroups()]],
+    ["INVENTORY_STOCK", [inventoryKeys.all]],
+    ["STORAGE_LOCATION", [locationKeys.all, inventoryKeys.all]],
+    ["INVENTORY_COUNT", [inventoryCountKeys.all]],
+    ["BAY", [bayKeys.all, workshopKeys.all]],
+    ["SITE", [siteKeys.all, workshopKeys.all]],
+    ["CUSTOMER_NOTE", [customerKeys.all]],
+    ["SIGNATURE_REQUEST", [workshopKeys.all, consentKeys.all]],
+  ] as const)("maps %s to its list query keys", (type, keys) => {
+    expect(getDomainQueryKeysForEntityType(type)).toEqual(keys);
+  });
+});
+
+describe("open items and bank reconciliation follow finance events (AUT-2663)", () => {
+  it.each(["INVOICE", "CREDIT_NOTE", "PAYMENT"] as const)(
+    "%s reloads receivables and bank reconciliation",
+    (type) => {
+      const keys = getDomainQueryKeysForEntityType(type);
+      expect(keys).toContainEqual(receivablesKeys.all);
+      expect(keys).toContainEqual(bankReconciliationKeys.all);
+    },
+  );
 });

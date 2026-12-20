@@ -37,6 +37,8 @@ type MockCustomer = {
   address_zip: string | null;
   address_city: string | null;
   address_country: string | null;
+  /** AUT-2624: the email address is confirmed for order communication. */
+  contact_email_ok?: boolean;
 };
 
 /** Minimal brand shape used inside vendor/test payloads. */
@@ -304,7 +306,7 @@ type MockInventoryItem = {
 export const createMockInventoryItem = (
   overrides: Partial<MockInventoryItem> = {},
 ): MockInventoryItem => ({
-  id: 'item-1',
+  id: '00000000-0000-4000-8000-000000000001',
   sku: 'TEST-SKU-1',
   name: 'Test Item Name',
   brand: 'Bosch',
@@ -374,13 +376,18 @@ export const createMockPurchaseBill = (
 ): MockPurchaseBill => {
   const vendor = overrides.vendor ?? createMockVendor();
   const now = new Date().toISOString();
+  // Like the server (AUT-2571): the stored total is the sum of the stored line totals unless a spec sets it.
+  const lineSum = (overrides.lines ?? []).reduce<number>(
+    (sum, line) => sum + Math.round(Number((line as { line_total?: string }).line_total ?? 0) * 100),
+    0,
+  );
   return {
     id: 'bill-123',
     vendor_invoice_number: 'B-2026-001',
     status: 'DRAFT',
     invoice_date: now.slice(0, 10),
     due_date: now.slice(0, 10),
-    total_amount: '0.00',
+    total_amount: (lineSum / 100).toFixed(2),
     lines: [],
     vendor_id: vendor.id,
     vendor,
@@ -833,6 +840,7 @@ type MockAccountingProfile = {
     taxRate: string;
     suggestedRevenueAccount: string | null;
   }>;
+  optional_source_categories: MockAccountingProfile['required_source_categories'];
   mapping_readiness: {
     is_ready: boolean;
     missing_fields: string[];
@@ -883,6 +891,7 @@ export const createMockAccountingProfile = (
       suggestedRevenueAccount: null,
     },
   ],
+  optional_source_categories: [],
   mapping_readiness: {
     is_ready: false,
     missing_fields: [
@@ -1040,6 +1049,7 @@ type MockAccountingExportPreview = {
   dateFrom: string;
   dateTo: string;
   profileVersion: number;
+  profileCode: string;
   previewHash: string;
   documentCount: number;
   rowCount: number;
@@ -1051,6 +1061,19 @@ type MockAccountingExportPreview = {
     gross: string;
   }>;
   blockers: Array<{ code: string; message: string }>;
+  leftOut: {
+    documentCount: number;
+    grossTotal: string;
+    documents: Array<{
+      id: string;
+      kind: string;
+      number: string | null;
+      date: string;
+      grossTotal: string | null;
+      code: string;
+      message: string;
+    }>;
+  };
   overlaps: Array<{
     id: string;
     dateFrom: string;
@@ -1069,6 +1092,7 @@ export const createMockAccountingExportPreview = (
   dateFrom: '2026-01-01',
   dateTo: '2026-01-31',
   profileVersion: 2,
+  profileCode: 'ACP-DATEV-DE-EUR-1',
   previewHash: 'preview-hash-abc',
   documentCount: 2,
   rowCount: 3,
@@ -1082,6 +1106,7 @@ export const createMockAccountingExportPreview = (
     },
   ],
   blockers: [],
+  leftOut: { documentCount: 0, grossTotal: '0.00', documents: [] },
   overlaps: [],
   canGenerate: true,
   ...overrides,
@@ -1098,6 +1123,8 @@ export const createMockAccountingExportRun = (
     documentCount: number;
     rowCount: number;
     byteLength: number;
+    leftOutCount: number;
+    leftOutGross: string;
     createdAt: string;
     createdByUserId: string | null;
   }> = {},
@@ -1111,6 +1138,8 @@ export const createMockAccountingExportRun = (
   documentCount: 2,
   rowCount: 3,
   byteLength: 128,
+  leftOutCount: 0,
+  leftOutGross: '0.00',
   createdAt: '2026-09-21T12:00:00.000Z',
   createdByUserId: 'user-admin-1',
   ...overrides,
@@ -1156,7 +1185,7 @@ export const createMockInventoryCountLine = (
   overrides: Partial<InventoryCountLine> = {},
 ): InventoryCountLine => ({
   id: 'count-line-1',
-  catalogItemId: 'catalog-1',
+  catalogItemId: 'e42e7a83-92a2-5de2-b885-8761da9bb952',
   sku: 'FILTER-01',
   itemName: 'Oil Filter',
   locationId: 'bin-1',

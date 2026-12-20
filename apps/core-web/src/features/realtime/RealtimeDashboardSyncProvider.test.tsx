@@ -10,10 +10,14 @@ import { inventoryKeys } from "@/api/inventory";
 import { hrKeys } from "@/api/hr";
 import { mechanicQueueKeys } from "@/api/mechanic";
 import { purchaseInvoiceKeys } from "@/api/usePurchaseInvoices";
+import { invoiceKeys } from "@/api/sales";
 import { siteKeys } from "@/api/sites";
+import { receivablesKeys } from "@/api/receivables";
+import { bankReconciliationKeys } from "@/api/useBankReconciliation";
 import { stockTransferKeys } from "@/api/stock-transfers";
 import { vehicleStockKeys } from "@/api/vehicle-stock";
 import { workshopKeys } from "@/api/workshop";
+import { workshopEstimateKeys } from "@/api/workshop-estimates";
 import {
   RealtimeDashboardSyncProvider,
   resolveRealtimeConnection,
@@ -729,6 +733,46 @@ describe("RealtimeDashboardSyncProvider", () => {
     });
   });
 
+  it("reloads exactly the invoice of an INVOICE event and leaves other open invoice details alone (AUT-2508)", async () => {
+    const queryClient = createQueryClient();
+    const invalidateQueries = vi
+      .spyOn(queryClient, "invalidateQueries")
+      .mockResolvedValue(undefined);
+
+    render(<div />, { wrapper: createWrapper(queryClient) });
+
+    await waitFor(() => {
+      expect(mocks.socket.on).toHaveBeenCalledWith(
+        ENTITY_UPDATED_EVENT,
+        expect.any(Function),
+      );
+    });
+    const entityUpdatedHandler = mocks.socket.on.mock.calls.find(
+      ([eventName]) => eventName === ENTITY_UPDATED_EVENT,
+    )?.[1] as ((payload: unknown) => void) | undefined;
+
+    await act(async () => {
+      entityUpdatedHandler?.({
+        type: "INVOICE",
+        action: "UPDATED",
+        entityId: "inv-1",
+        timestamp: "2026-05-01T10:00:00.000Z",
+      });
+    });
+
+    await waitFor(() => {
+      expect(invalidateQueries).toHaveBeenCalledWith({
+        queryKey: invoiceKeys.detail("inv-1"),
+        refetchType: "active",
+      });
+    });
+    const invalidated = invalidateQueries.mock.calls.map(
+      ([filters]) => filters?.queryKey,
+    );
+    expect(invalidated).not.toContainEqual(invoiceKeys.all);
+    expect(invalidated).not.toContainEqual(invoiceKeys.detail("inv-2"));
+  });
+
   it("refetches the open booking-request list and the counter summary when a WORKSHOP_BOOKING_REQUEST event arrives", async () => {
     const queryClient = createQueryClient();
     const listFn = vi.fn(async () => ({ items: [] }));
@@ -767,6 +811,99 @@ describe("RealtimeDashboardSyncProvider", () => {
     });
     unsubscribe.forEach((stop) => stop());
   });
+
+  it("refetches the open estimate version and the estimate list when an ESTIMATE event of another user arrives, and leaves other views alone (AUT-2530)", async () => {
+    const queryClient = createQueryClient();
+    const versionFn = vi.fn(async () => ({ status: "SENT" }));
+    const listFn = vi.fn(async () => ({ data: [] }));
+    const otherFn = vi.fn(async () => ({ items: [] }));
+    const unsubscribe = [
+      new QueryObserver(queryClient, { queryKey: workshopEstimateKeys.version("version-1"), queryFn: versionFn }),
+      new QueryObserver(queryClient, { queryKey: workshopEstimateKeys.lists(), queryFn: listFn }),
+      new QueryObserver(queryClient, { queryKey: bookingRequestKeys.all, queryFn: otherFn }),
+    ].map((observer) => observer.subscribe(() => undefined));
+
+    render(<div />, { wrapper: createWrapper(queryClient) });
+    await waitFor(() => {
+      expect(mocks.socket.on).toHaveBeenCalledWith(ENTITY_UPDATED_EVENT, expect.any(Function));
+    });
+    await waitFor(() => {
+      expect(versionFn).toHaveBeenCalledTimes(1);
+      expect(listFn).toHaveBeenCalledTimes(1);
+    });
+    const entityUpdatedHandler = mocks.socket.on.mock.calls.find(
+      ([eventName]) => eventName === ENTITY_UPDATED_EVENT,
+    )?.[1] as ((payload: unknown) => void) | undefined;
+
+    await act(async () => {
+      entityUpdatedHandler?.({
+        type: "ESTIMATE",
+        action: "UPDATED",
+        entityId: "version-1",
+        siteId: "site-1",
+        status: "APPROVED",
+        timestamp: "2026-12-16T10:00:00.000Z",
+      });
+    });
+
+    await waitFor(() => {
+      expect(versionFn).toHaveBeenCalledTimes(2);
+      expect(listFn).toHaveBeenCalledTimes(2);
+    });
+    expect(otherFn).toHaveBeenCalledTimes(1);
+    unsubscribe.forEach((stop) => stop());
+  });
+
+  it.each([
+    ["CREDIT_NOTE", "cn-1"],
+    ["PAYMENT", "pay-1"],
+    ["INVOICE", "inv-1"],
+  ] as const)(
+    "refetches the open receivables list and the bank reconciliation view when a %s event arrives (AUT-2663)",
+    async (type, entityId) => {
+      const queryClient = createQueryClient();
+      const receivablesFn = vi.fn(async () => ({ pages: [] }));
+      const bankFn = vi.fn(async () => ({ items: [] }));
+      const unsubscribe = [
+        new QueryObserver(queryClient, {
+          queryKey: receivablesKeys.all,
+          queryFn: receivablesFn,
+        }),
+        new QueryObserver(queryClient, {
+          queryKey: bankReconciliationKeys.transactionsPrefix(undefined),
+          queryFn: bankFn,
+        }),
+      ].map((observer) => observer.subscribe(() => undefined));
+
+      render(<div />, { wrapper: createWrapper(queryClient) });
+      await waitFor(() => {
+        expect(mocks.socket.on).toHaveBeenCalledWith(ENTITY_UPDATED_EVENT, expect.any(Function));
+      });
+      await waitFor(() => {
+        expect(receivablesFn).toHaveBeenCalledTimes(1);
+        expect(bankFn).toHaveBeenCalledTimes(1);
+      });
+      const entityUpdatedHandler = mocks.socket.on.mock.calls.find(
+        ([eventName]) => eventName === ENTITY_UPDATED_EVENT,
+      )?.[1] as ((payload: unknown) => void) | undefined;
+
+      await act(async () => {
+        entityUpdatedHandler?.({
+          type,
+          action: "UPDATED",
+          entityId,
+          siteId: "site-1",
+          timestamp: "2026-12-14T20:10:00.000Z",
+        });
+      });
+
+      await waitFor(() => {
+        expect(receivablesFn).toHaveBeenCalledTimes(2);
+        expect(bankFn).toHaveBeenCalledTimes(2);
+      });
+      unsubscribe.forEach((stop) => stop());
+    },
+  );
 
   it("preserves vehicle-stock domain invalidation for vehicle stock events", async () => {
     const queryClient = createQueryClient();

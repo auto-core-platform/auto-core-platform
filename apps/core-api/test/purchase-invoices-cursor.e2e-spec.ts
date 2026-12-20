@@ -377,7 +377,7 @@ describe('Purchase invoices cursor list (AUT-960 e2e)', () => {
     expect(offset.body.meta).toMatchObject({
       total: 1,
       page: 1,
-      pageSize: 25,
+      pageSize: 50,
       pageCount: 1,
     });
     expect(offset.body.meta.scopeContextDigest).toBeUndefined();

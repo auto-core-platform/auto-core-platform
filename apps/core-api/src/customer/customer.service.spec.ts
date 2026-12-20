@@ -4,6 +4,8 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -37,11 +39,23 @@ describe('CustomerService', () => {
   const customerDunningBlock = {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
+  const httpIdempotencyKey = {
+    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+  };
   const pickerlContactLog = {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
   const customerNote = {
     count: jest.fn(),
+    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+  };
+  const signatureRequest = {
+    findMany: jest.fn().mockResolvedValue([]),
+    updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    count: jest.fn().mockResolvedValue(0),
+  };
+  const signatureRequestEvent = {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
   const auditLog = {
@@ -63,8 +77,11 @@ describe('CustomerService', () => {
     customerConsentUnsubscribeToken,
     customerCommunicationState,
     customerDunningBlock,
+    httpIdempotencyKey,
     pickerlContactLog,
     customerNote,
+    signatureRequest,
+    signatureRequestEvent,
     $transaction: jest.fn(
       async (
         fn: (tx: {
@@ -74,8 +91,11 @@ describe('CustomerService', () => {
           customerConsentUnsubscribeToken: typeof customerConsentUnsubscribeToken;
           customerCommunicationState: typeof customerCommunicationState;
           customerDunningBlock: typeof customerDunningBlock;
+          httpIdempotencyKey: typeof httpIdempotencyKey;
           pickerlContactLog: typeof pickerlContactLog;
           customerNote: typeof customerNote;
+          signatureRequest: typeof signatureRequest;
+          signatureRequestEvent: typeof signatureRequestEvent;
         }) => Promise<unknown>,
       ) =>
         fn({
@@ -85,13 +105,19 @@ describe('CustomerService', () => {
           customerConsentUnsubscribeToken,
           customerCommunicationState,
           customerDunningBlock,
+          httpIdempotencyKey,
           pickerlContactLog,
           customerNote,
+          signatureRequest,
+          signatureRequestEvent,
         }),
     ),
-    salesOrder: { count: jest.fn() },
+    salesOrder: { count: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     invoice: { count: jest.fn() },
-    workshopOrder: { count: jest.fn() },
+    workshopOrder: {
+      count: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     vehicle: { count: jest.fn() },
     vehiclePurchase: { count: jest.fn() },
     vehicleSale: { count: jest.fn() },
@@ -101,6 +127,8 @@ describe('CustomerService', () => {
     loanerBooking: { count: jest.fn() },
     tyreSet: { count: jest.fn() },
     legacyDocument: { count: jest.fn() },
+    costBearerPayer: { count: jest.fn().mockResolvedValue(0) },
+    customerPrivacyNoticeReceipt: { count: jest.fn().mockResolvedValue(0) },
   };
 
   beforeEach(async () => {
@@ -130,6 +158,10 @@ describe('CustomerService', () => {
     });
     mockPrisma.customerContactPoint.count.mockResolvedValue(0);
     mockPrisma.vehicleParty.count.mockResolvedValue(0);
+    mockPrisma.costBearerPayer.count.mockResolvedValue(0);
+    mockPrisma.customerPrivacyNoticeReceipt.count.mockResolvedValue(0);
+    signatureRequest.count.mockResolvedValue(0);
+    signatureRequest.findMany.mockResolvedValue([]);
     mockPrisma.customerConsent.count.mockResolvedValue(0);
     mockPrisma.customerNote.count.mockResolvedValue(0);
     customer.findMany.mockResolvedValue([]);
@@ -380,6 +412,50 @@ describe('CustomerService', () => {
     });
   });
 
+  it('loads open orders with a server-side status filter, independent of the history page', async () => {
+    const openWorkshop = { id: 'wo-7', status: 'INTAKE', vehicle: null };
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'customer-1',
+      vehicles: [],
+      sales_orders: [],
+      workshop_orders: [],
+      invoices: [],
+    });
+    mockPrisma.workshopOrder.count.mockResolvedValue(45);
+    mockPrisma.invoice.count.mockResolvedValue(0);
+    mockPrisma.workshopOrder.findMany.mockResolvedValue([openWorkshop]);
+    mockPrisma.salesOrder.findMany.mockResolvedValue([
+      { id: 'so-1', status: 'CONFIRMED' },
+    ]);
+
+    const result = await service.findOne('customer-1');
+
+    expect(mockPrisma.workshopOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          customer_id: 'customer-1',
+          site_id: { in: ['site-1'] },
+          status: { notIn: ['INVOICED', 'CANCELLED'] },
+        },
+      }),
+    );
+    expect(mockPrisma.salesOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          customer_id: 'customer-1',
+          site_id: { in: ['site-1'] },
+          status: { not: 'INVOICED' },
+        },
+      }),
+    );
+    expect(result.open_workshop_orders).toEqual([openWorkshop]);
+    expect(result.open_sales_orders).toEqual([
+      { id: 'so-1', status: 'CONFIRMED' },
+    ]);
+  });
+
   it('throws not found when customer detail lookup misses', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue(null);
     mockPrisma.workshopOrder.count.mockResolvedValue(0);
@@ -412,6 +488,14 @@ describe('CustomerService', () => {
     expect(
       customerDunningBlock.deleteMany.mock.invocationCallOrder[0],
     ).toBeLessThan(customer.deleteMany.mock.invocationCallOrder[0]);
+    // The Idempotency-Key replay record goes with the customer (AUT-2621).
+    expect(httpIdempotencyKey.deleteMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 'tenant-1',
+        scope: 'customers.create',
+        resource_id: 'c-1',
+      },
+    });
   });
 
   it('deletes customer when no linked business records exist', async () => {
@@ -486,6 +570,90 @@ describe('CustomerService', () => {
     });
     expect(mockPrisma.vehicleParty.count).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', customer_id: 'c-1' },
+    });
+  });
+
+  describe('remove with signature and payer references (AUT-2817)', () => {
+    beforeEach(() => {
+      mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+      for (const model of [
+        mockPrisma.salesOrder,
+        mockPrisma.invoice,
+        mockPrisma.workshopOrder,
+        mockPrisma.vehicle,
+        mockPrisma.vehiclePurchase,
+        mockPrisma.vehicleSale,
+        mockPrisma.customerConsent,
+        mockPrisma.loanerBooking,
+        mockPrisma.tyreSet,
+        mockPrisma.legacyDocument,
+        mockPrisma.customerNote,
+      ]) {
+        model.count.mockResolvedValue(0);
+      }
+      mockPrisma.customer.deleteMany.mockResolvedValue({ count: 1 });
+    });
+
+    it('blocks delete with CUSTOMER_IS_COST_BEARER_PAYER, scoped to the tenant', async () => {
+      mockPrisma.costBearerPayer.count.mockResolvedValue(1);
+      await expect(service.remove('c-1')).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_IS_COST_BEARER_PAYER' },
+      });
+      expect(mockPrisma.costBearerPayer.count).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', payer_customer_id: 'c-1' },
+      });
+      expect(customer.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('blocks delete with CUSTOMER_HAS_SIGNATURE_PROOF for a signed request', async () => {
+      signatureRequest.count.mockResolvedValue(1);
+      await expect(service.remove('c-1')).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_HAS_SIGNATURE_PROOF' },
+      });
+      expect(signatureRequest.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          customer_id: 'c-1',
+        }),
+      });
+      expect(signatureRequest.deleteMany).not.toHaveBeenCalled();
+      expect(customer.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('blocks delete with CUSTOMER_HAS_SIGNATURE_PROOF for a privacy receipt', async () => {
+      mockPrisma.customerPrivacyNoticeReceipt.count.mockResolvedValue(1);
+      await expect(service.remove('c-1')).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_HAS_SIGNATURE_PROOF' },
+      });
+      expect(
+        mockPrisma.customerPrivacyNoticeReceipt.count,
+      ).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', customer_id: 'c-1' },
+      });
+    });
+
+    it('ends open unsigned requests with the delete', async () => {
+      signatureRequest.findMany.mockResolvedValue([{ id: 'sr-1' }]);
+      await expect(service.remove('c-1')).resolves.toEqual({ id: 'c-1' });
+      expect(signatureRequest.findMany).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          customer_id: 'c-1',
+          status: { not: 'SIGNED' },
+          legal_hold: false,
+        }),
+        select: { id: true },
+      });
+      expect(signatureRequestEvent.deleteMany).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-1',
+          signature_request_id: { in: ['sr-1'] },
+        },
+      });
+      expect(signatureRequest.deleteMany).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', id: { in: ['sr-1'] } },
+      });
+      expect(customer.deleteMany).toHaveBeenCalled();
     });
   });
 
@@ -709,6 +877,73 @@ describe('CustomerService', () => {
     });
   });
 
+  it('clears company_name and vat_id when a company turns private (AUT-2672)', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      type: 'COMPANY',
+      company_name: 'Pilot GmbH',
+      first_name: 'Max',
+      last_name: 'Muster',
+      address_country: 'AT',
+      vat_id: 'ATU12345678',
+    });
+    mockPrisma.customer.update.mockResolvedValue({ id: 'c-1' });
+
+    await service.update('c-1', { type: 'PRIVATE' });
+
+    expect(mockPrisma.customer.update).toHaveBeenCalledWith({
+      where: { id: 'c-1' },
+      data: expect.objectContaining({
+        type: 'PRIVATE',
+        company_name: null,
+        vat_id: null,
+      }),
+    });
+  });
+
+  it('refuses an AT zip of letters on update and changes nothing (AUT-2672)', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      type: 'PRIVATE',
+      first_name: 'Max',
+      last_name: 'Muster',
+      address_country: 'AT',
+      address_zip: '1010',
+    });
+
+    await expect(
+      service.update('c-1', { address_zip: 'ABCD' }),
+    ).rejects.toMatchObject({
+      response: {
+        field_issues: [{ field: 'address_zip', code: 'invalid_zip' }],
+      },
+    });
+    expect(mockPrisma.customer.update).not.toHaveBeenCalled();
+  });
+
+  it('names the country when its change breaks the stored zip (AUT-2672)', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      type: 'PRIVATE',
+      first_name: 'Max',
+      last_name: 'Muster',
+      address_country: 'AT',
+      address_zip: '1010',
+    });
+
+    await expect(
+      service.update('c-1', { address_country: 'DE' }),
+    ).rejects.toMatchObject({
+      response: {
+        field_issues: [
+          { field: 'address_zip', code: 'invalid_zip' },
+          { field: 'address_country', code: 'invalid_zip_for_country' },
+        ],
+      },
+    });
+    expect(mockPrisma.customer.update).not.toHaveBeenCalled();
+  });
+
   it('rejects invalid customer vat_id on create with stable code', async () => {
     await expect(
       service.create({
@@ -724,6 +959,48 @@ describe('CustomerService', () => {
       },
     });
     expect(mockPrisma.customer.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid vat_id on create without a country like AT', async () => {
+    await expect(
+      service.create({
+        type: 'COMPANY',
+        company_name: 'Pilot customer GmbH',
+        vat_id: 'invalid',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_VAT_ID_INVALID', field: 'vat_id' },
+    });
+    expect(mockPrisma.customer.create).not.toHaveBeenCalled();
+  });
+
+  it('accepts a valid AT vat_id on create without a country', async () => {
+    mockPrisma.customer.create.mockResolvedValue({ id: 'c-1' });
+
+    await service.create({
+      type: 'COMPANY',
+      company_name: 'Pilot customer GmbH',
+      vat_id: 'ATU12345675',
+    });
+
+    expect(mockPrisma.customer.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ vat_id: 'ATU12345675' }),
+    });
+  });
+
+  it('rejects invalid vat_id on update for a customer without a country', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      address_country: null,
+      vat_id: null,
+    });
+
+    await expect(
+      service.update('c-1', { vat_id: 'invalid' }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_VAT_ID_INVALID', field: 'vat_id' },
+    });
+    expect(mockPrisma.customer.update).not.toHaveBeenCalled();
   });
 
   it('normalizes valid AT vat_id on create', async () => {
@@ -1363,8 +1640,34 @@ describe('CustomerService', () => {
         expect(error).toMatchObject({
           response: { code: 'CUSTOMER_HAS_ACTIVE_REFERENCES' },
         });
+        const message = (error as BadRequestException).message;
+        expect(message).toMatch(/Block the customer .*or use GDPR erasure/);
+        expect(message).not.toMatch(/archive|deactivate/i);
         expect(mockPrisma.customer.deleteMany).not.toHaveBeenCalled();
       },
     );
   });
+
+  it.each([
+    ['de', /Sperren Sie ihn \(Vollsperre\) oder nutzen Sie die DSGVO-Löschung/],
+    ['en', /Block it \(All blocked\) or use GDPR erasure/],
+  ] as const)(
+    'names block or GDPR erasure, not archive, for CUSTOMER_HAS_ACTIVE_REFERENCES in %s',
+    (language, expected) => {
+      const catalogue = JSON.parse(
+        readFileSync(
+          fileURLToPath(
+            new URL(
+              `../../../../locales/${language}/errors.json`,
+              import.meta.url,
+            ),
+          ),
+          'utf8',
+        ),
+      ) as { codes: Record<string, string> };
+      const text = catalogue.codes.CUSTOMER_HAS_ACTIVE_REFERENCES;
+      expect(text).toMatch(expected);
+      expect(text).not.toMatch(/archiv|deaktiv|deactivate/i);
+    },
+  );
 });

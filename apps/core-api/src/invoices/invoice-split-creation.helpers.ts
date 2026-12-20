@@ -2,7 +2,7 @@ import {
   assertEstimateApprovedOrAcknowledged,
   type EstimateGateActor,
 } from '../workshop/workshop-estimate-approval-gate.js';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
@@ -29,10 +29,15 @@ import {
   type InternalSettlementSummary,
 } from './invoice-split.helpers.js';
 import {
+  loadDefaultRevenueGroups,
+  type DefaultRevenueGroups,
+} from '../finance/default-revenue-groups.helpers.js';
+import {
   loadShopSuppliesSettings,
   withShopSupplies,
   type ShopSuppliesSettings,
 } from './shop-supplies.helpers.js';
+import { workshopOrderAlreadyInvoiced } from '../common/errors/invoice-state-errors.js';
 
 type DraftInvoice = Awaited<ReturnType<typeof persistDraftInvoice>>;
 
@@ -46,6 +51,8 @@ type SplitParams = {
   tenantId: string;
   orderSiteId: string;
   shopSupplies: ShopSuppliesSettings | null;
+  /** AUT-2595: default revenue groups per fixed source, loaded once per draft creation. */
+  defaults?: DefaultRevenueGroups;
 };
 
 /** The billable lines of the order, each tagged with its effective cost bearer and warranty claim. */
@@ -134,7 +141,7 @@ async function createDraftForGroup(
   return persistDraftInvoice(tx, {
     order,
     itemsData: lines.map((line, index) =>
-      buildDraftInvoiceLineItem(line, index, tenantId),
+      buildDraftInvoiceLineItem(line, index, tenantId, params.defaults),
     ),
     totals: calculateInvoiceTotals(lines),
     tenantId,
@@ -201,7 +208,7 @@ export async function createSplitDraftInvoices(
     if (invoice) created.push(invoice);
   }
   if (created.length === 0) {
-    throw new ConflictException('Workshop order is already invoiced');
+    throw workshopOrderAlreadyInvoiced();
   }
   return {
     ...created[0],
@@ -249,18 +256,21 @@ export async function executeCreateDraftInvoice(
       tenantId,
       orderSiteId,
     );
+    const defaults = await loadDefaultRevenueGroups(tx, tenantId);
     if (splitInvoicing) {
       return createSplitDraftInvoices(tx, {
         order,
         tenantId,
         orderSiteId,
         shopSupplies,
+        defaults,
       });
     }
     const { itemsData, totals } = buildDraftInvoiceLinesFromOrder(
       order,
       tenantId,
       shopSupplies,
+      defaults,
     );
     return persistDraftInvoice(tx, {
       order,

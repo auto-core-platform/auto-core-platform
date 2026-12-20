@@ -18,9 +18,12 @@ import {
 import { BatchSelectionBar } from './ApprovalsTab.groups'
 import { ApprovalsRows } from './ApprovalsTab.rows'
 import { useApproveProposal } from './use-approve-proposal'
+import { useProposalDecisionPalette } from '../use-proposal-decision-actions'
 import { useApprovalRows } from './use-batch-approval'
 import { ApprovalsEmptyState, ApprovalsHistoryFilters } from './ApprovalsTab.historyFilters'
 import { useApprovalHistoryFilters } from './use-approval-history-filters'
+import { loadSettledProposalMessage } from '../settled-proposal'
+import { useReasonLocalizer } from '../proposal-reason'
 import { RejectProposalDialog } from './RejectProposalDialog'
 import { AgentLoadingState } from '@/components/agent/agent-tab-parts'
 
@@ -84,11 +87,13 @@ export function ApprovalsTab({
 
   const { approveMutation, handleApprove } = useApproveProposal()
   const rejectMutation = useRejectAgentProposal()
+  const localize = useReasonLocalizer()
 
   const proposals = useMemo(
     () => proposalsData?.data ?? [],
     [proposalsData?.data],
   )
+  useProposalDecisionPalette(proposals, handleApprove, setRejectingProposal)
   const proposalById = useMemo(
     () => new Map(proposals.map((proposal) => [proposal.id, proposal])),
     [proposals],
@@ -141,8 +146,10 @@ export function ApprovalsTab({
       toast.success(t('approvals.rejectSuccess'))
       return true
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, t('approvals.rejectError')))
-      return false
+      const settled = await loadSettledProposalMessage(rejectingProposal.id, t, localize)
+      toast.error(settled ?? getErrorMessage(err, t('approvals.rejectError')))
+      // An already decided proposal cannot be rejected: close the dialog.
+      return settled !== null
     }
   }
 
@@ -152,6 +159,7 @@ export function ApprovalsTab({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <Button
+            data-action-exempt="ui-state"
             type="button"
             variant={pendingOnly ? 'default' : 'outline'}
             size="sm"
@@ -161,6 +169,7 @@ export function ApprovalsTab({
             {t('approvals.pendingOnly')}
           </Button>
           <Button
+            data-action-exempt="ui-state"
             type="button"
             variant={!pendingOnly ? 'default' : 'outline'}
             size="sm"
@@ -172,6 +181,7 @@ export function ApprovalsTab({
         </div>
 
         <Button
+          data-action-exempt="ui-state"
           type="button"
           variant="ghost"
           size="sm"
@@ -201,6 +211,7 @@ export function ApprovalsTab({
               : t('common.error')}
           </p>
           <Button
+            data-action-exempt="ui-state"
             type="button"
             variant="outline"
             size="sm"
@@ -221,6 +232,7 @@ export function ApprovalsTab({
             {t('approvals.triagePageLoadError')}
           </p>
           <Button
+            data-action-exempt="ui-state"
             type="button"
             variant="outline"
             size="sm"
@@ -241,6 +253,7 @@ export function ApprovalsTab({
             {t('approvals.proposalsLoadError')}
           </p>
           <Button
+            data-action-exempt="ui-state"
             type="button"
             variant="outline"
             size="sm"

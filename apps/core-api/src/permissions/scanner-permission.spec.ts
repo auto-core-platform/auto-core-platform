@@ -19,7 +19,12 @@ const ROLES: readonly LegacyRole[] = [
 ];
 const NEW_PERMISSIONS = ['stock.move', 'stock.count'];
 // Added by the resolver itself, not by an operation table.
-const ALLOWED_ADDITIONS = [...NEW_PERMISSIONS, 'views.shared.manage'];
+const ALLOWED_ADDITIONS = [
+  ...NEW_PERMISSIONS,
+  'views.shared.manage',
+  'purchase.invoice.skonto_override',
+  'invoice.read.all_sites',
+];
 
 describe('scanner operation permissions (ADR-0044 section 2)', () => {
   it('names only catalogued permissions and known modules', () => {

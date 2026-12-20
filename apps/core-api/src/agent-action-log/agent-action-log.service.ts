@@ -1,3 +1,4 @@
+import { withoutErasedCustomerData } from '../audit/audit-erased-customers.js';
 import {
   BadRequestException,
   Injectable,
@@ -198,9 +199,10 @@ export class AgentActionLogService {
     });
 
     const logs = fetchedLogs.slice(0, AGENT_TRACE_DETAIL_MAX_LOGS);
-    const auditRecords = fetchedAuditRecords.slice(
-      0,
-      AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES,
+    const auditRecords = await withoutErasedCustomerData(
+      this.prisma,
+      tenantId,
+      fetchedAuditRecords.slice(0, AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES),
     );
 
     return {

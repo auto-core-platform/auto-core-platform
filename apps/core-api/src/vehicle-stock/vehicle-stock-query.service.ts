@@ -27,7 +27,10 @@ import { QueryBuilder } from '../common/utils/query-builder.js';
 import {
   cappedVehicleListCount,
   fetchKeysetListPage,
+  GLOBAL_LIST_LIMIT_MAX,
   listCursorStockFilterRequiredException,
+  LIST_DEFAULT_LIMIT,
+  resolveListLimit,
   VEHICLE_STOCK_LIST_LIMIT_MAX,
 } from '../common/list-cursor/index.js';
 import {
@@ -45,7 +48,7 @@ import {
   assertVehicleRegulatoryFields,
   normalizeVehicleRegulatoryFields,
 } from '../vehicle/vehicle-regulatory.validation.js';
-import { costBasis } from './vehicle-cost.js';
+import { costBasisOfCurrentCycle } from './vehicle-cost.js';
 import { assertTenantCustomerExists } from './vehicle-stock-ref.validator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
@@ -231,15 +234,18 @@ function concatPageWindow(
 function parsePagination(params: { page?: number; limit?: number }) {
   const page = params.page && params.page > 0 ? params.page : 1;
   const limit = Math.min(
-    params.limit && params.limit > 0 ? params.limit : 25,
-    100,
+    params.limit && params.limit > 0 ? params.limit : LIST_DEFAULT_LIMIT,
+    GLOBAL_LIST_LIMIT_MAX,
   );
   return { page, limit };
 }
 
 function parseVehicleStockCursorLimit(limit?: number): number {
-  const raw = limit && limit > 0 ? limit : 25;
-  return Math.min(Math.max(1, raw), VEHICLE_STOCK_LIST_LIMIT_MAX);
+  return resolveListLimit(
+    limit,
+    LIST_DEFAULT_LIMIT,
+    VEHICLE_STOCK_LIST_LIMIT_MAX,
+  );
 }
 
 function vehicleStockListFilterContext(params: {
@@ -732,7 +738,11 @@ export class VehicleStockQueryService {
         ...omitKaufvertragArchiveInternals(sale),
         ...toGewaehrleistungReadFields(sale, viennaIsoDay(new Date())),
       })),
-      cost_basis: costBasis(vehicle.ledger_entries),
+      // Only the current stock cycle counts, as at sale finalize (AUT-2946).
+      cost_basis: costBasisOfCurrentCycle(
+        vehicle.ledger_entries,
+        vehicle.stock_received_at,
+      ),
     };
   }
 

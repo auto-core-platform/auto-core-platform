@@ -38,6 +38,7 @@ import {
   parseActivityTypesParam,
   toggleActivityChip,
 } from './customer-activity-model'
+import { AUDIT_FIELD_LABEL_KEYS, auditChangedFieldNames, hasVisibleChange } from './customer-activity-fields'
 
 const ACTIVITY_TYPE_KEYS = {
   workshop_order: 'activity.types.workshop_order',
@@ -88,12 +89,16 @@ function ActivityStatusBadge({ status }: { status: unknown }) {
 }
 
 function ActivitySummaryText({ item }: { item: CustomerActivityItem }) {
+  const { t } = useTranslation('customers')
   useTranslation('enums')
-  const parts = buildActivitySummaryParts(
-    item.summary,
-    formatCurrency,
-    (templateId) => translateEnumWithGenericFallback('emailTemplate', templateId),
-  )
+  const parts =
+    item.type === 'audit'
+      ? auditChangedFieldNames(item.summary).map((field) => t(AUDIT_FIELD_LABEL_KEYS[field]))
+      : buildActivitySummaryParts(
+          item.summary,
+          formatCurrency,
+          (templateId) => translateEnumWithGenericFallback('emailTemplate', templateId),
+        )
   if (parts.length === 0) {
     return null
   }
@@ -324,7 +329,7 @@ export function CustomerActivityTimeline({ customerId }: { customerId: string })
     setSearchParams(next, { replace: true })
   }
 
-  const items = data?.pages.flatMap((page) => (Array.isArray(page?.data) ? page.data : [])) ?? []
+  const items = (data?.pages.flatMap((page) => (Array.isArray(page?.data) ? page.data : [])) ?? []).filter(hasVisibleChange)
 
   return (
     <div className='space-y-4'>
@@ -352,7 +357,7 @@ export function CustomerActivityTimeline({ customerId }: { customerId: string })
         })}
       </div>
 
-      <InfiniteListRefreshNotice queryKey={queryKey} />
+      {items.length > 0 && <InfiniteListRefreshNotice queryKey={queryKey} />}
 
       <ActivityTimelineBody
         items={items}

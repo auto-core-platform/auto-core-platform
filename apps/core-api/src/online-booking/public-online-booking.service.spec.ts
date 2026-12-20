@@ -12,12 +12,20 @@ const QUERY = {
   to: '2026-12-15T00:00:00.000Z',
 };
 
+const site = (limits = { minLeadHours: 24, maxDaysAhead: 42 }) => ({
+  tenantId: TENANT_ID,
+  siteId: SITE_ID,
+  onlineBookingEnabled: true,
+  limits,
+});
+
 describe('PublicOnlineBookingService', () => {
   const lookup = { findBySlug: jest.fn() };
   const tenantContext = { setPublicOnlineBookingTenant: jest.fn() };
   const prisma = {
     workshopAppointmentType: { findFirst: jest.fn(), findMany: jest.fn() },
     site: { findFirst: jest.fn() },
+    bay: { findMany: jest.fn() },
   };
   const settings = { getSettingsForSite: jest.fn() };
   const planner = { listAvailableSlots: jest.fn() };
@@ -25,11 +33,8 @@ describe('PublicOnlineBookingService', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    lookup.findBySlug.mockResolvedValue({
-      tenantId: TENANT_ID,
-      siteId: SITE_ID,
-      onlineBookingEnabled: true,
-    });
+    jest.useFakeTimers({ now: new Date('2026-12-13T00:00:00.000Z') });
+    lookup.findBySlug.mockResolvedValue(site());
     prisma.workshopAppointmentType.findFirst.mockResolvedValue({
       id: TYPE_ID,
       name: 'Inspection',
@@ -64,6 +69,51 @@ describe('PublicOnlineBookingService', () => {
       settings as never,
       planner as never,
     );
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  describe('booking window (AUT-2516)', () => {
+    const NOW = Date.parse('2026-12-13T00:00:00.000Z');
+    const H = 3_600_000;
+    const slotAt = (ms: number) => ({
+      bayId: 'bay-1',
+      startAt: new Date(ms),
+      endAt: new Date(ms + H),
+    });
+    const starts = async () =>
+      (await service.listSlots('my-shop', QUERY)).slots.map((s) => s.startAt);
+
+    it('drops past slots, slots inside minLeadHours and slots beyond maxDaysAhead; keeps the exact boundaries', async () => {
+      planner.listAvailableSlots.mockResolvedValue({
+        timezone: 'Europe/Vienna',
+        slots: [
+          slotAt(NOW - 7 * 24 * H),
+          slotAt(NOW - H),
+          slotAt(NOW + 24 * H - 1),
+          slotAt(NOW + 24 * H),
+          slotAt(NOW + 42 * 24 * H),
+          slotAt(NOW + 42 * 24 * H + 1),
+        ],
+      });
+      expect(await starts()).toEqual([
+        new Date(NOW + 24 * H).toISOString(),
+        new Date(NOW + 42 * 24 * H).toISOString(),
+      ]);
+    });
+
+    it('returns no slots when lead time exceeds the horizon', async () => {
+      lookup.findBySlug.mockResolvedValue(
+        site({ minLeadHours: 720, maxDaysAhead: 7 }),
+      );
+      planner.listAvailableSlots.mockResolvedValue({
+        timezone: 'Europe/Vienna',
+        slots: [slotAt(NOW + 48 * H), slotAt(NOW + 800 * H)],
+      });
+      expect(await starts()).toEqual([]);
+    });
   });
 
   it('limits slots to the bay kind the appointment type requires', async () => {
@@ -182,6 +232,37 @@ describe('PublicOnlineBookingService', () => {
         slot_minutes: 30,
         timezone: 'Europe/Vienna',
       });
+      prisma.bay.findMany.mockResolvedValue([{ kind: 'OTHER' }]);
+    });
+
+    it('hides types whose required bay kind has no active bay at the site (Scenario 2)', async () => {
+      prisma.workshopAppointmentType.findMany.mockResolvedValue([
+        {
+          id: 'a',
+          name: 'Achse',
+          default_duration_minutes: 60,
+          required_bay_kind: 'ALIGNMENT',
+        },
+        {
+          id: 'b',
+          name: 'Lift',
+          default_duration_minutes: 60,
+          required_bay_kind: 'OTHER',
+        },
+        {
+          id: 'c',
+          name: 'Egal',
+          default_duration_minutes: 60,
+          required_bay_kind: null,
+        },
+      ]);
+      const result = await service.getProfile('my-shop');
+      expect(result.appointmentTypes.map((t) => t.id)).toEqual(['b', 'c']);
+      expect(prisma.bay.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: TENANT_ID, site_id: SITE_ID, is_active: true },
+        }),
+      );
     });
 
     it('answers phone null when the legal entity has none', async () => {

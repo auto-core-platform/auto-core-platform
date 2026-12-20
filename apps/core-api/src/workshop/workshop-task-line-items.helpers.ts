@@ -224,6 +224,43 @@ function buildConsumedQuantitiesMap(
   return consumedQuantities;
 }
 
+/** Drops submitted and stored cancelled lines so a replace leaves them untouched. */
+export function withoutCancelledLineItems<
+  E extends {
+    id: string;
+    part_execution_status: WorkshopPartLineExecutionStatus | null;
+  },
+>(existingItems: E[], dto: ReplaceWorkshopTaskLineItemsDto) {
+  const cancelledIds = new Set(
+    existingItems
+      .filter(
+        (item) =>
+          item.part_execution_status ===
+          WorkshopPartLineExecutionStatus.CANCELLED,
+      )
+      .map((item) => item.id),
+  );
+  const items = dto.items.filter(
+    (item) => !item.id || !cancelledIds.has(item.id),
+  );
+  return {
+    existingItems: existingItems.filter((item) => !cancelledIds.has(item.id)),
+    submittedIds: items
+      .map((item) => item.id)
+      .filter((id): id is string => id !== undefined),
+    dto: { ...dto, items },
+  };
+}
+
+/** The DTO allows 0 so a cancelled line can pass; every other line needs a real quantity. */
+export function assertSubmittedQuantitiesPositive(
+  dto: ReplaceWorkshopTaskLineItemsDto,
+): void {
+  if (dto.items.some((item) => item.qty < 0.001)) {
+    throw new BadRequestException('qty must not be less than 0.001');
+  }
+}
+
 export function classifyDeletedLineItems(
   existingItems: Array<{
     id: string;

@@ -53,9 +53,17 @@ export class UpdateWorkshopTaskDto {
 
   @ApiPropertyOptional({
     description:
-      'AUT-2026: false skips the automatic ready email when this update completes the order. Default true.',
+      'AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice.',
   })
   @IsBoolean()
   @IsOptional()
   notifyCustomer?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING.',
+  })
+  @IsBoolean()
+  @IsOptional()
+  endOpenLabor?: boolean;
 }

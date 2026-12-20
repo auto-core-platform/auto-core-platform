@@ -5,7 +5,7 @@ import { formatLocalDateInZone, zonedWallClockToUtc } from '../src/lib/format/ti
 
 /**
  * AUT-1377: the workshop manager adds a forgotten clock-out with time and note, cancels a wrong entry with a reason
- * (the original stays visible), and checks and corrects shifts the 23:59 job closed. Invalid sequences show a
+ * (the original stays visible), and checks and corrects shifts the auto-close job closed. Invalid sequences show a
  * German error. Dates come from the real clock in the tenant time zone, never from literals.
  */
 const ZONE = 'Europe/Vienna'
@@ -128,6 +128,7 @@ for (const viewport of [
       const dialog = page.getByTestId('attendance-entry-dialog')
       await expect(dialog.getByRole('button', { name: 'Nachtragen' })).toBeDisabled()
       if (w === 375) await expectNoPageScroll(page)
+      await dialog.getByLabel('Art').selectOption('CLOCK_OUT')
       await dialog.getByLabel('Datum').fill(yesterday)
       await dialog.getByLabel('Uhrzeit').fill('16:30')
       await dialog.getByLabel('Notiz').fill('Freitag vergessen auszustempeln')
@@ -141,6 +142,33 @@ for (const viewport of [
       await expect(page.getByText('Freitag vergessen auszustempeln')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Korrigieren' }).first()).toBeVisible()
       await attach(page, testInfo, `attendance-backdated-clock-out-de-${w}`)
+      expect(problems).toEqual([])
+    })
+
+    test('AUT-2593 WHEN the employee is clocked out and "Nachtragen" opens without a note THEN Art is "Kommen", the button is disabled and "Notiz fehlt" stands under it', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await mockHr(page, [])
+      await openClock(page)
+
+      await page.getByTestId('attendance-add-entry').click()
+      const dialog = page.getByTestId('attendance-entry-dialog')
+      await expect(dialog.getByLabel('Art')).toHaveValue('CLOCK_IN')
+      const submit = dialog.getByRole('button', { name: 'Nachtragen' })
+      await expect(submit).toBeDisabled()
+      // 00:00 today is never in the future; 08:00 was, between 22:00 and 06:00 UTC (CI run after Vienna midnight).
+      await dialog.getByLabel('Uhrzeit').fill('00:00')
+      const reason = dialog.getByTestId('disabled-reason')
+      await expect(reason).toHaveText('Notiz fehlt')
+      await expect(submit).toHaveAttribute('aria-describedby', (await reason.getAttribute('id'))!)
+      await expect(dialog.getByLabel('Notiz')).toHaveAttribute('aria-required', 'true')
+      await expect(dialog.locator('label[for="entry-reason"]')).toHaveClass(/after:content-/)
+      const box = (await submit.boundingBox())!
+      expect((await reason.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height - 1)
+      if (w === 375) await expectNoPageScroll(page)
+      await attach(page, testInfo, `attendance-add-note-missing-de-${w}`)
+      await dialog.getByLabel('Notiz').fill('Vergessen')
+      await expect(submit).toBeEnabled()
+      await expect(reason).toHaveCount(0)
       expect(problems).toEqual([])
     })
 
@@ -241,6 +269,27 @@ for (const viewport of [
         expect(problems).toEqual([])
       })
     }
+
+    test('AUT-3000 WHEN the manager cancels Kommen while an order task runs THEN the toast names the paused task', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const today = isoOffset(0)
+      const events: Row[] = [row({ id: 'wrong', type: 'CLOCK_IN', occurredAt: atVienna(today, '05:00'), source: 'MANAGER', note: 'Irrtum' })]
+      await mockHr(page, events)
+      await page.route(/\/api\/hr\/attendance\/wrong\/cancel$/, async (route) => {
+        events[0] = { ...events[0], voided: true, voidReason: 'Falsche Person gestempelt', voidedAt: new Date().toISOString() }
+        await route.fulfill(json({ state: 'CLOCKED_OUT', event: events[0], pausedTasks: [{ id: 'task-1', title: 'Bremsen' }] }))
+      })
+      await openClock(page)
+
+      await page.getByRole('button', { name: 'Stornieren' }).click()
+      const dialog = page.getByTestId('attendance-entry-dialog')
+      await dialog.getByLabel('Grund').fill('Falsche Person gestempelt')
+      await dialog.getByRole('button', { name: 'Stornieren' }).click()
+
+      await expect(page.getByText(/Kommen 05:00 am \d\d\.\d\d\. storniert · Aufgabe Bremsen pausiert/)).toBeVisible()
+      await attach(page, testInfo, `attendance-cancel-toast-names-paused-task-de-${w}`)
+      expect(problems).toEqual([])
+    })
 
     test('AUT-2399 WHEN the manager cancels a wrong Pause that is followed by Kommen THEN one step cancels both with one reason', async ({ page }, testInfo) => {
       const problems = watchForErrors(page)

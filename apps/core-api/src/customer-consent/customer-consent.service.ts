@@ -37,6 +37,7 @@ import {
 import {
   assertCustomerInTenant,
   resolveConsentActorMemberId,
+  resolveConsentScope,
   resolveControllerLegalEntityId,
 } from './customer-consent.controller-context.js';
 import { readMarketingContactFlags } from '../customer/customer-marketing-flags.js';
@@ -49,6 +50,7 @@ import {
   ALL_CONSENT_PURPOSES,
   MARKETING_CONSENT_PURPOSES,
 } from './customer-consent.purposes.js';
+import type { PhoneContactState } from './phone-call-permission.js';
 import { consentProofRetainUntil } from './customer-consent-retention.helpers.js';
 import { stampProofChainRetainUntil } from './customer-consent-retention.helpers.js';
 import {
@@ -72,18 +74,11 @@ export class CustomerConsentService {
     customerId: string,
     controllerLegalEntityId?: string,
   ) {
-    const tenantId = await this.tenantContext.getTenantId();
-    await assertCustomerInTenant(this.prisma, tenantId, customerId);
-    const controllerId = await resolveControllerLegalEntityId(
-      this.prisma,
-      tenantId,
-      controllerLegalEntityId,
-    );
-    await resolveConsentActorMemberId(
+    const { tenantId, controllerId } = await resolveConsentScope(
       this.prisma,
       this.tenantContext,
-      tenantId,
-      controllerId,
+      customerId,
+      controllerLegalEntityId,
     );
 
     const controller = await this.prisma.legalEntity.findFirst({
@@ -134,6 +129,8 @@ export class CustomerConsentService {
           effective_status: latest?.status ?? null,
           allowed: decision.allowed,
           reason: decision.reason,
+          source: latest?.source ?? null,
+          signature_request_id: latest?.signature_request_id ?? null,
         };
       }),
     );
@@ -154,18 +151,11 @@ export class CustomerConsentService {
     page = 1,
     pageSize = 25,
   ) {
-    const tenantId = await this.tenantContext.getTenantId();
-    await assertCustomerInTenant(this.prisma, tenantId, customerId);
-    const controllerId = await resolveControllerLegalEntityId(
-      this.prisma,
-      tenantId,
-      controllerLegalEntityId,
-    );
-    await resolveConsentActorMemberId(
+    const { tenantId, controllerId } = await resolveConsentScope(
       this.prisma,
       this.tenantContext,
-      tenantId,
-      controllerId,
+      customerId,
+      controllerLegalEntityId,
     );
 
     const where: Prisma.CustomerConsentWhereInput = {
@@ -185,7 +175,13 @@ export class CustomerConsentService {
     ]);
 
     return {
-      data: rows.map((row) => this.toEventSummary(row)),
+      data: rows.map((row) => ({
+        ...this.toEventSummary(row),
+        text_version: row.text_version,
+        text_snapshot: row.text_snapshot,
+        signature_request_id: row.signature_request_id,
+        has_contact_point: row.contact_point_id !== null,
+      })),
       meta: {
         total,
         page,
@@ -265,6 +261,7 @@ export class CustomerConsentService {
           dto.channel,
           dto.contact_address,
         );
+        assertContactPointForGrant(dto, contactPoint);
 
         const lastSequence = await tx.customerConsent.findFirst({
           where: {
@@ -415,8 +412,10 @@ export class CustomerConsentService {
     const tokenRow =
       await this.systemPrisma.customerConsentUnsubscribeToken.findFirst({
         where: { token_sha256: tokenHash },
+        include: { tenant: { select: { is_active: true } } },
       });
-    if (!tokenRow) {
+    // Unknown token or inactive tenant: same neutral outcome, nothing changes.
+    if (!tokenRow || !tokenRow.tenant.is_active) {
       return;
     }
 
@@ -459,6 +458,7 @@ export class CustomerConsentService {
               channel: true,
               status: true,
               sequence: true,
+              recorded_at: true,
               basis: true,
               text_version: true,
               text_snapshot: true,
@@ -470,6 +470,7 @@ export class CustomerConsentService {
             channel: row.channel,
             status: row.status,
             sequence: row.sequence,
+            recorded_at: row.recorded_at,
             basis: row.basis,
             text_version: row.text_version,
             text_snapshot: row.text_snapshot,
@@ -477,7 +478,11 @@ export class CustomerConsentService {
           }));
 
           if (
-            !anyMarketingPurposeNeedsUnsubscribe(eventSlices, tokenRow.channel)
+            !anyMarketingPurposeNeedsUnsubscribe(
+              eventSlices,
+              tokenRow.channel,
+              tokenRow.created_at,
+            )
           ) {
             return;
           }
@@ -496,6 +501,7 @@ export class CustomerConsentService {
                 eventSlices,
                 purpose,
                 tokenRow.channel,
+                tokenRow.created_at,
               );
             if (!needed) {
               continue;
@@ -666,6 +672,8 @@ export class CustomerConsentService {
         text_version: true,
         text_snapshot: true,
         evidence: true,
+        source: true,
+        signature_request_id: true,
       },
     });
     return rows.map((row) => ({
@@ -677,6 +685,8 @@ export class CustomerConsentService {
       text_version: row.text_version,
       text_snapshot: row.text_snapshot,
       evidence: row.evidence as LedgerEventSlice['evidence'],
+      source: row.source,
+      signature_request_id: row.signature_request_id,
     }));
   }
 
@@ -725,7 +735,7 @@ export class CustomerConsentService {
     });
   }
 
-  private async lockCommunicationState(
+  async lockCommunicationState(
     tx: Prisma.TransactionClient,
     tenantId: string,
     controllerId: string,
@@ -755,7 +765,7 @@ export class CustomerConsentService {
     return row;
   }
 
-  private async resolveContactPoint(
+  async resolveContactPoint(
     tx: Prisma.TransactionClient,
     tenantId: string,
     customer: Customer,
@@ -868,8 +878,29 @@ export class CustomerConsentService {
     tenantId: string,
     customerIds: string[],
   ): Promise<Map<string, boolean>> {
+    const states = await this.loadPhoneContactStateByCustomerIds(
+      tenantId,
+      customerIds,
+    );
+    return new Map(
+      [...states].map(([customerId, state]) => [
+        customerId,
+        state === 'GRANTED',
+      ]),
+    );
+  }
+
+  /**
+   * Three-valued variant of {@link loadPhonePickerlConsentByCustomerIds} (AUT-2539): GRANTED with an active grant,
+   * BLOCKED for a restricted/objecting customer or a revoked phone ledger, UNKNOWN without any phone entry.
+   * Whether UNKNOWN may be called is decided per purpose by `isPhoneCallAllowed`.
+   */
+  async loadPhoneContactStateByCustomerIds(
+    tenantId: string,
+    customerIds: string[],
+  ): Promise<Map<string, PhoneContactState>> {
     const uniqueIds = [...new Set(customerIds)];
-    const result = new Map<string, boolean>();
+    const result = new Map<string, PhoneContactState>();
     if (uniqueIds.length === 0) {
       return result;
     }
@@ -881,7 +912,7 @@ export class CustomerConsentService {
     const controllerIds = activeControllers.map((c) => c.id);
     if (controllerIds.length === 0) {
       for (const customerId of uniqueIds) {
-        result.set(customerId, false);
+        result.set(customerId, 'UNKNOWN');
       }
       return result;
     }
@@ -941,19 +972,14 @@ export class CustomerConsentService {
     for (const customerId of uniqueIds) {
       const customer = customerById.get(customerId);
       if (!customer || isMarketingContactBlocked(customer)) {
-        result.set(customerId, false);
-        continue;
-      }
-      const byController = eventsByCustomerController.get(customerId);
-      if (!byController) {
-        result.set(customerId, false);
+        result.set(customerId, 'BLOCKED');
         continue;
       }
       result.set(
         customerId,
-        hasActivePhoneConsentOnAnyController(
+        phoneContactStateOnControllers(
           customerId,
-          byController,
+          eventsByCustomerController.get(customerId),
           restrictedByCustomerController,
         ),
       );
@@ -995,6 +1021,32 @@ export class CustomerConsentService {
         ...params,
         controllerId,
         purposes,
+      });
+    }
+  }
+
+  /**
+   * "Kunde will keine Anrufe" (AUT-2539): writes a REVOKED PHONE event per reminder purpose on every active controller,
+   * also when the customer had no entry before, so the state is BLOCKED at once. Each event carries the time and
+   * the acting member and is audited.
+   */
+  async blockPhoneContact(params: {
+    tenantId: string;
+    customerId: string;
+    actorMemberId: string | null;
+    actorUserId?: string | null;
+    tx: Prisma.TransactionClient;
+  }): Promise<void> {
+    const controllers = await params.tx.legalEntity.findMany({
+      where: { tenant_id: params.tenantId, is_active: true },
+      select: { id: true },
+    });
+    for (const { id: controllerId } of controllers) {
+      await this.revokePhonePickerlConsentsForController({
+        ...params,
+        controllerId,
+        purposes: ['PICKERL_REMINDER', 'SERVICE_REMINDER'],
+        auditSource: 'estimate-follow-up.no-calls',
       });
     }
   }
@@ -1158,6 +1210,7 @@ export class CustomerConsentService {
     purposes: CustomerConsentPurpose[];
     actorMemberId: string | null;
     actorUserId?: string | null;
+    auditSource?: string;
     tx: Prisma.TransactionClient;
   }): Promise<void> {
     const { tenantId, customerId, controllerId, purposes } = params;
@@ -1220,7 +1273,7 @@ export class CustomerConsentService {
           action: AuditLogAction.CREATE,
           actorUserId: params.actorUserId ?? null,
           after: this.toEventSummary(created),
-          source: 'pickerl-contact-dialog.revoke',
+          source: params.auditSource ?? 'pickerl-contact-dialog.revoke',
         },
         params.tx,
       );
@@ -1246,7 +1299,7 @@ export class CustomerConsentService {
     });
   }
 
-  private async ensureCommunicationStateRowInTx(
+  async ensureCommunicationStateRowInTx(
     tx: Prisma.TransactionClient,
     tenantId: string,
     controllerLegalEntityId: string,
@@ -1308,6 +1361,46 @@ function indexEventsByCustomerAndController(
     byController.set(row.controller_legal_entity_id, list);
   }
   return byCustomer;
+}
+
+const PHONE_REMINDER_PURPOSES = [
+  'PICKERL_REMINDER',
+  'SERVICE_REMINDER',
+] as const;
+
+/** A grant on any unrestricted controller wins; otherwise a revoked ledger or a restriction blocks; no entry is unknown. */
+function phoneContactStateOnControllers(
+  customerId: string,
+  byController: Map<string, LedgerEventSlice[]> | undefined,
+  restrictedByCustomerController: Set<string>,
+): PhoneContactState {
+  if (!byController) {
+    return restrictedByCustomerController.size > 0 &&
+      [...restrictedByCustomerController].some((key) =>
+        key.startsWith(`${customerId}:`),
+      )
+      ? 'BLOCKED'
+      : 'UNKNOWN';
+  }
+  if (
+    hasActivePhoneConsentOnAnyController(
+      customerId,
+      byController,
+      restrictedByCustomerController,
+    )
+  ) {
+    return 'GRANTED';
+  }
+  const restricted = [...restrictedByCustomerController].some((key) =>
+    key.startsWith(`${customerId}:`),
+  );
+  const revoked = [...byController.values()].some((events) =>
+    PHONE_REMINDER_PURPOSES.some(
+      (purpose) =>
+        pickLatestLedgerEvent(events, purpose, 'PHONE')?.status === 'REVOKED',
+    ),
+  );
+  return restricted || revoked ? 'BLOCKED' : 'UNKNOWN';
 }
 
 function hasActivePhoneConsentOnAnyController(
@@ -1434,6 +1527,20 @@ function readGrantWording(params: {
     textSnapshot,
     textLanguage: params.textLanguage ?? null,
   };
+}
+
+/** A grant without a contact point never takes effect; reject it instead of storing a dead entry (AUT-2816). */
+function assertContactPointForGrant(
+  dto: Pick<RecordCommunicationEventDto, 'status' | 'channel'>,
+  contactPoint: unknown,
+): void {
+  if (dto.status !== 'GRANTED' || dto.channel === 'POST' || contactPoint) {
+    return;
+  }
+  throw new BadRequestException({
+    code: 'CONSENT_CONTACT_POINT_REQUIRED',
+    message: 'Consent needs a contact address for this channel.',
+  });
 }
 
 function throwPhoneConsentBlocked(): never {

@@ -2,11 +2,14 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
 
+import { LIST_STATUS_INVALID_CONTEXT } from '../../common/validation/list-status-invalid.js';
+
 const PURCHASE_ORDER_STATUSES = [
   'DRAFT',
   'SENT',
   'PARTIAL',
   'COMPLETED',
+  'CANCELLED',
   'open',
   'in_transit',
   'all',
@@ -19,7 +22,7 @@ export class FindPurchaseOrdersQueryDto {
   })
   @IsOptional()
   @IsString()
-  @IsIn(PURCHASE_ORDER_STATUSES)
+  @IsIn(PURCHASE_ORDER_STATUSES, LIST_STATUS_INVALID_CONTEXT)
   status?: string;
 
   @ApiPropertyOptional()

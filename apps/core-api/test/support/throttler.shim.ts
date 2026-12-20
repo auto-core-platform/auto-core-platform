@@ -132,6 +132,14 @@ export class ThrottlerGuard implements CanActivate {
     return Promise.resolve(ip || forwarded || '127.0.0.1');
   }
 
+  /** Same hook as the real guard: subclasses shape the 429 answer. */
+  protected throwThrottlingException(
+    _context: ExecutionContext,
+    _detail: { timeToExpire: number; timeToBlockExpire: number },
+  ): Promise<void> {
+    throw new ThrottlerException();
+  }
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const handler = context.getHandler();
     const classRef = context.getClass();
@@ -164,13 +172,13 @@ export class ThrottlerGuard implements CanActivate {
       const tracker = await this.getTracker(req);
       const key = `${throttler.name}:${tracker}:${req?.route?.path || req?.originalUrl || req?.url || ''}`;
 
-      const { isBlocked } = await this.storageService.increment(
-        key,
-        ttl,
-        limit,
-      );
+      const { isBlocked, timeToExpire, timeToBlockExpire } =
+        await this.storageService.increment(key, ttl, limit);
       if (isBlocked) {
-        throw new ThrottlerException();
+        await this.throwThrottlingException(context, {
+          timeToExpire,
+          timeToBlockExpire,
+        });
       }
     }
     return true;

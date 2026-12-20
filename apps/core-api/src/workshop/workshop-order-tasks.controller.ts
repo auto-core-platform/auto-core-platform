@@ -1,4 +1,5 @@
 import {
+  UseGuards,
   Body,
   Controller,
   Delete,
@@ -33,6 +34,7 @@ import {
   WorkshopInspectionResponseDto,
   WorkshopPartRequestListDto,
   WorkshopPartRequestListQueryDto,
+  ReleaseOrderedPickLineResponseDto,
   WorkshopPickAvailabilityResponseDto,
   WorkshopPickShortagesQueryDto,
   WorkshopPickShortagesResponseDto,
@@ -50,9 +52,11 @@ import {
   ApiWorkshopDeleteTaskResponses,
   ApiWorkshopOrderOkResponse,
 } from './workshop-orders.openapi-decorators.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @ApiTags('Workshop')
 @Controller('workshop')
+@UseGuards(PermissionGuard)
 export class WorkshopOrderTasksController {
   private readonly logger = new Logger(WorkshopOrderTasksController.name);
 
@@ -167,6 +171,23 @@ export class WorkshopOrderTasksController {
     return { id: lineId };
   }
 
+  @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/undo-issue')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_undoIssuePartLine',
+    summary: 'Undo the latest issue of a part line (counter-booking)',
+  })
+  @ApiOkResponse({ description: 'The issued quantity is staged again.' })
+  async undoIssuePartLine(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+  ) {
+    this.logAction('undoIssuePartLine');
+    await this.partLineActions.undoIssue(orderId, taskId, lineId);
+    return { id: lineId };
+  }
+
   @Get('pick-shortages')
   @ApiOperation({ operationId: 'WorkshopController_getPickShortages' })
   @ApiOkResponse({
@@ -189,6 +210,21 @@ export class WorkshopOrderTasksController {
   getPickAvailability(@Param('id') orderId: string) {
     this.logAction('getPickAvailability');
     return this.pickPartsService.getPickAvailability(orderId);
+  }
+
+  @Post('orders/:id/pick-lines/:lineId/release-ordered')
+  @ApiOperation({ operationId: 'WorkshopController_releaseOrderedPickLine' })
+  @ApiCreatedResponse({
+    description:
+      'Releases the ordered quantity of a part line from its requisition or purchase order so free stock can be picked.',
+    type: ReleaseOrderedPickLineResponseDto,
+  })
+  releaseOrderedPickLine(
+    @Param('id') orderId: string,
+    @Param('lineId') lineId: string,
+  ) {
+    this.logAction('releaseOrderedPickLine');
+    return this.pickPartsService.releaseOrderedLine(orderId, lineId);
   }
 
   @Get('orders/:id/staging-totes')

@@ -4,6 +4,8 @@ import { SiteModule } from '../site/site.module.js';
 import { CommonModule } from '../common/index.js';
 import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtime.module.js';
 import { SettlementService } from './settlement.service.js';
+import { CustomerCreditMovementService } from './customer-credit-movement.service.js';
+import { TransferPaymentService } from './transfer-payment.service.js';
 import {
   SettlementController,
   FiscalReceiptsController,
@@ -29,6 +31,8 @@ export function selectFiskalySignAtProvider(
   controllers: [SettlementController, FiscalReceiptsController],
   providers: [
     SettlementService,
+    TransferPaymentService,
+    CustomerCreditMovementService,
     FiskalySignAtFixtureProvider,
     {
       provide: FiskalySignAtHttpAdapter,

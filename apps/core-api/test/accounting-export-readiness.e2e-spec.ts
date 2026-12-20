@@ -22,6 +22,10 @@ import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
 } from './invoice-snapshot-v2-test-utils.js';
+import {
+  ensureLegalEntityFinanceSettings,
+  primaryLegalEntityId,
+} from '../src/finance/legal-entity-finance-settings.helpers.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 const READINESS_PATH = '/api/finance/accounting-export-readiness';
@@ -392,8 +396,14 @@ describe('Accounting export readiness (e2e)', () => {
     ];
   }
 
-  function previewCodes(body: { blockers: { code: string }[] }) {
-    return body.blockers.map((blocker) => blocker.code);
+  // Left-out documents (AUT-2876) are not blockers, but readiness still lists their reasons.
+  function previewCodes(body: {
+    blockers: { code: string }[];
+    leftOut: { documents: { code: string }[] };
+  }) {
+    return [...body.blockers, ...body.leftOut.documents].map(
+      (entry) => entry.code,
+    );
   }
 
   it('RD-01: reports exportable and blocked documents, reasons, and tenant-wide blockers for a mixed period', async () => {
@@ -577,6 +587,51 @@ describe('Accounting export readiness (e2e)', () => {
       [...new Set(previewCodes(preview.body))].sort(),
     );
     expect(preview.body.canGenerate).toBe(false);
+  });
+
+  it('RD-06 (AUT-2881): readiness and preview follow the lock date of the chosen legal entity, in both directions', async () => {
+    const otherEntityId = await primaryLegalEntityId(
+      tenantPrisma,
+      tenantA.tenantId,
+    );
+    expect(otherEntityId).not.toBe(deEntityId);
+    await ensureLegalEntityFinanceSettings(
+      tenantPrisma,
+      tenantA.tenantId,
+      otherEntityId as string,
+    );
+    await ensureLegalEntityFinanceSettings(
+      tenantPrisma,
+      tenantA.tenantId,
+      deEntityId,
+    );
+    // Last instant of the March period the requests cover.
+    const periodEndLock = new Date(Date.UTC(2026, 2, 31, 23, 59, 59, 999));
+    const setLock = (legalEntityId: string, lockDate: Date | null) =>
+      tenantPrisma.legalEntityFinanceSettings.updateMany({
+        where: { tenant_id: tenantA.tenantId, legal_entity_id: legalEntityId },
+        data: { lock_date: lockDate },
+      });
+
+    // Only the other entity is locked: the chosen entity stays open.
+    await setLock(otherEntityId as string, periodEndLock);
+    await setLock(deEntityId, null);
+    const onlyOtherLocked = await readinessRequest().expect(200);
+    expect(onlyOtherLocked.body.periodClosed).toBe(false);
+    expect(onlyOtherLocked.body.lockDate).toBeNull();
+    const refused = await previewRequest().expect(422);
+    expect(refused.body.code).toBe('EXPORT_PERIOD_NOT_CLOSED');
+
+    // Only the chosen entity is locked: it reports its own date and previews.
+    await setLock(otherEntityId as string, null);
+    await setLock(deEntityId, periodEndLock);
+    const onlyChosenLocked = await readinessRequest().expect(200);
+    expect(onlyChosenLocked.body.periodClosed).toBe(true);
+    expect(onlyChosenLocked.body.lockDate).toBe(periodEndLock.toISOString());
+    await previewRequest().expect(200);
+
+    // Restore the closed March period (RD-04) that the later preview tests rely on.
+    await setLock(otherEntityId as string, periodEndLock);
   });
 
   it('RD-05: refuses callers without accounting_export permission, and members without active site access', async () => {
@@ -844,6 +899,24 @@ describe('Accounting export readiness (e2e)', () => {
     }).expect(422);
     expect(reversed.body.code).toBe('EXPORT_RANGE_REVERSED');
 
+    const isoDay = (y: number, m: number, d: number) =>
+      [y, String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-');
+    for (const impossible of [
+      isoDay(2026, 2, 30),
+      isoDay(2026, 4, 31),
+      isoDay(2027, 2, 29),
+    ]) {
+      const rolled = await readinessRequest({
+        dateFrom: impossible,
+        dateTo: isoDay(2027, 12, 31),
+      }).expect(400);
+      expect(rolled.body.code).toBe('EXPORT_INVALID_RANGE');
+    }
+    await readinessRequest({
+      dateFrom: isoDay(2028, 2, 29),
+      dateTo: isoDay(2028, 3, 1),
+    }).expect(200);
+
     await readinessRequest({ reason: 'NOT_A_REASON' }).expect(400);
     await readinessRequest({ limit: 500 }).expect(400);
     await readinessRequest({ sortField: 'reasons' }).expect(400);
@@ -904,11 +977,17 @@ describe('Accounting export readiness (e2e)', () => {
     ]);
 
     const preview = await previewRequest().expect(200);
-    expect(previewCodes(preview.body)).toEqual(
-      expect.arrayContaining([
-        'CANCELLED_DOCUMENT',
-        'MISSING_OWNERSHIP_EVIDENCE',
-      ]),
+    // AUT-2876: the cancelled invoice is left out and reported, the ownership notice still blocks.
+    expect(previewCodes(preview.body)).toContain('MISSING_OWNERSHIP_EVIDENCE');
+    expect(
+      preview.body.leftOut.documents.map(
+        (document: { id: string; code: string }) => [
+          document.id,
+          document.code,
+        ],
+      ),
+    ).toEqual(
+      expect.arrayContaining([[ids.entityNoSite, 'CANCELLED_DOCUMENT']]),
     );
   });
 });

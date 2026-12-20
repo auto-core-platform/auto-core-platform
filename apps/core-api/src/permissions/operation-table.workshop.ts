@@ -204,6 +204,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrderTasksController.releaseOrderedPickLine': op(
+    'workshop.parts.pick',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrderTasksController.listPartRequests': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,
@@ -223,6 +229,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site', 'business_state'],
   ),
   'WorkshopOrderTasksController.issuePartLine': op(
+    'workshop.task.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrderTasksController.undoIssuePartLine': op(
     'workshop.task.update',
     BACK_OFFICE,
     'site',
@@ -353,11 +365,34 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'WorkshopEstimateController.blockCalls': op(
+    'workshop.estimate.send',
+    BACK_OFFICE,
+    'site',
+  ),
   'WorkshopEstimateController.send': op(
     'workshop.estimate.send',
     BACK_OFFICE,
     'site',
     ['document_site', 'business_state'],
+  ),
+  'WorkshopEstimateController.createSignatureRequest': op(
+    'workshop.estimate.signature.request',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopEstimateController.getSignatureOptions': op(
+    'workshop.estimate.signature.request',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopEstimateController.listSignatureRequests': op(
+    'workshop.estimate.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
   ),
   'WorkshopEstimateController.recordAdvisorDecision': op(
     'workshop.estimate.decide',
@@ -402,6 +437,13 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopOrderReadyEmailController.recordPhoneInformed': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  // AUT-2650: same roles as the pickup notification (back office); TECH is refused.
+  'WorkshopOrderHandoverController.handOver': op(
     'workshop.ready_email.resend',
     BACK_OFFICE,
     'site',

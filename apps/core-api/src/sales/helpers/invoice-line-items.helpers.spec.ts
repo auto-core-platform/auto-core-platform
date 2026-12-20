@@ -77,6 +77,42 @@ describe('invoice-line-items.helpers', () => {
     ]);
   });
 
+  it('AUT-2595: stores the revenue group id; manual lines take the default group', async () => {
+    prisma.catalogItem.findMany.mockResolvedValue([
+      {
+        id: 'catalog-1',
+        revenue_group: { id: 7, name: 'Teile 20%', tax_rate: 20 },
+      },
+    ]);
+
+    const result = await buildFormattedInvoiceItems(
+      scoped,
+      'tenant-1',
+      [
+        {
+          catalogItemId: 'catalog-1',
+          description: 'Oil filter',
+          quantity: 1,
+          unitPrice: 10,
+          taxRate: 20,
+        },
+        { description: 'Pfand', quantity: 1, unitPrice: 5, taxRate: 20 },
+      ],
+      { defaultRevenueGroup: { id: 9, name: 'Sonstiges 20%' } },
+    );
+
+    expect(result.formattedItems).toEqual([
+      expect.objectContaining({
+        revenue_group_id: 7,
+        revenue_group_name: 'Teile 20%',
+      }),
+      expect.objectContaining({
+        revenue_group_id: 9,
+        revenue_group_name: 'Sonstiges 20%',
+      }),
+    ]);
+  });
+
   it('AUT-2376: keeps an explicit 0 % rate on a catalog item whose revenue group is 20 %', async () => {
     prisma.catalogItem.findMany.mockResolvedValue([
       {
@@ -122,6 +158,36 @@ describe('invoice-line-items.helpers', () => {
       ['C', 2],
       ['B', 3],
       ['A', 4],
+    ]);
+  });
+
+  it('AUT-2540 scenario 4: removing and adding lines keeps positions gap-free in payload order', async () => {
+    prisma.catalogItem.findMany.mockResolvedValue([]);
+    const line = (description: string) => ({
+      description,
+      quantity: 1,
+      unitPrice: 1,
+      taxRate: 20,
+    });
+    const positions = async (names: string[]) =>
+      (
+        await buildFormattedInvoiceItems(scoped, 'tenant-1', names.map(line))
+      ).formattedItems.map((item) => [item.description, item.position]);
+
+    expect(await positions(['A', 'B', 'C'])).toEqual([
+      ['A', 0],
+      ['B', 1],
+      ['C', 2],
+    ]);
+    expect(await positions(['A', 'C'])).toEqual([
+      ['A', 0],
+      ['C', 1],
+    ]);
+    expect(await positions(['A', 'X', 'C', 'D'])).toEqual([
+      ['A', 0],
+      ['X', 1],
+      ['C', 2],
+      ['D', 3],
     ]);
   });
 

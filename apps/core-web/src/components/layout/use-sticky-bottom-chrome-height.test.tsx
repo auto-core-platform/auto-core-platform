@@ -27,12 +27,13 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 
+vi.mock('@/pages/workshop/components/CheckoutOverrunHint', () => ({ CheckoutOverrunHint: () => null }))
+
 vi.mock('@/pages/workshop/components/CheckoutSummary', () => ({
   CheckoutSummary: () => <div data-testid="tall-checkout-summary" style={{ height: 480 }} />,
 }))
 
 const checkoutFooterProps = {
-  checkoutFooterTotal: 100,
   isCheckoutOpen: false,
   primaryActionLabel: 'Checkout',
   onPrimaryAction: vi.fn(),
@@ -187,7 +188,7 @@ describe('useStickyBottomChromeHeight (AUT-919)', () => {
 
     const { container } = render(
       <MemoryRouter>
-        <CheckoutFooter {...checkoutFooterProps} isCheckoutOpen checkoutFooterTotal={250} />
+        <CheckoutFooter {...checkoutFooterProps} isCheckoutOpen />
       </MemoryRouter>,
     )
 

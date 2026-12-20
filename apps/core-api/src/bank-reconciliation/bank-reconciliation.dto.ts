@@ -8,13 +8,30 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  Matches,
   MaxLength,
   IsUUID,
   Max,
   Min,
 } from 'class-validator';
 import { ListCursorPageMetaDto } from '../common/dto/list-cursor-response.dto.js';
+import {
+  IsCalendarDate,
+  IsNotBeforeDate,
+} from '../common/validation/calendar-date.js';
+
+export class BankImportWarningDto {
+  @ApiProperty({ enum: ['future_date'] })
+  code!: 'future_date';
+
+  @ApiProperty({ description: '1-based position of the entry in the file.' })
+  entry!: number;
+
+  @ApiProperty()
+  bankRef!: string;
+
+  @ApiProperty({ example: '2027-01-15' })
+  bookingDate!: string;
+}
 
 export class BankStatementImportResponseDto {
   @ApiProperty({ format: 'uuid' })
@@ -50,8 +67,22 @@ export class BankStatementImportResponseDto {
   @ApiProperty()
   importedDebitCount!: number;
 
+  @ApiProperty({ description: 'Returned direct debits (AUT-2912), open work.' })
+  importedReturnDebitCount!: number;
+
   @ApiProperty()
   duplicateCount!: number;
+
+  @ApiProperty({ description: 'Entries of 0.00 EUR, skipped on import.' })
+  skippedZeroCount!: number;
+
+  @ApiProperty({
+    description: 'Entries booked later than today + 1 day, skipped on import.',
+  })
+  rejectedFutureCount!: number;
+
+  @ApiProperty({ type: () => [BankImportWarningDto] })
+  warnings!: BankImportWarningDto[];
 
   @ApiProperty()
   deduplicated!: boolean;
@@ -81,6 +112,12 @@ export class BankTransactionAllocationDto {
 
   @ApiProperty()
   confirmed_at!: string;
+
+  @ApiProperty({
+    description:
+      'AUT-2913: a transfer recorded by hand and linked to this line; undo only removes the link.',
+  })
+  recorded_transfer!: boolean;
 }
 
 export class BankTransactionItemDto {
@@ -123,6 +160,14 @@ export class BankTransactionItemDto {
   @ApiProperty({ type: String, nullable: true })
   reference_text!: string | null;
 
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Payments of a collective booking kept as one row (AUT-2911); null otherwise.',
+  })
+  collective_count!: number | null;
+
   @ApiProperty()
   bank_ref!: string;
 
@@ -151,6 +196,17 @@ export class BankTransactionItemDto {
   @ApiProperty({ type: String, nullable: true })
   latest_allocation_invoice_number!: string | null;
 
+  @ApiProperty({ description: 'Returned direct debit (RvslInd), AUT-2912.' })
+  is_return_debit!: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The credit this return debit was confirmed against.',
+  })
+  returns_transaction_id!: string | null;
+
   @ApiProperty({ type: [BankTransactionAllocationDto] })
   allocations!: BankTransactionAllocationDto[];
 
@@ -177,9 +233,16 @@ export class BankTransactionItemDto {
     description: 'When the credit was ignored (ISO timestamp).',
   })
   ignored_at!: string | null;
-}
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The return debit that took this payment back (AUT-2912); then the credit is settled, not restorable.',
+  })
+  ignored_return_debit_id!: string | null;
+}
 
 /** Filters shared by the transaction list and its summary. */
 export class BankTransactionFilterQueryDto {
@@ -195,18 +258,31 @@ export class BankTransactionFilterQueryDto {
 
   @ApiPropertyOptional({ example: '2026-11-01' })
   @IsOptional()
-  @Matches(ISO_DATE)
+  @IsCalendarDate('DATE_INVALID')
   dateFrom?: string;
 
   @ApiPropertyOptional({ example: '2026-11-30' })
   @IsOptional()
-  @Matches(ISO_DATE)
+  @IsCalendarDate('DATE_INVALID')
+  @IsNotBeforeDate('dateFrom')
   dateTo?: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID()
   legal_entity_id?: string;
+
+  @ApiPropertyOptional({
+    description: 'AUT-2922: only transactions of this receiving account.',
+    maxLength: 42,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(42)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.replace(/\s+/g, '').toUpperCase() : value,
+  )
+  receiving_iban?: string;
 }
 
 export class BankTransactionSummaryDto {
@@ -329,6 +405,15 @@ export class BankStatementImportItemDto {
 
   @ApiProperty()
   duplicate_count!: number;
+
+  @ApiProperty()
+  skipped_zero_count!: number;
+
+  @ApiProperty()
+  rejected_future_count!: number;
+
+  @ApiProperty({ type: () => [BankImportWarningDto] })
+  warnings!: BankImportWarningDto[];
 
   @ApiProperty()
   total_entries!: number;

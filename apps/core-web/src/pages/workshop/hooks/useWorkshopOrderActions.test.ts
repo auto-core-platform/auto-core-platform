@@ -17,7 +17,7 @@ vi.mock('@/lib/toast-actions', () => ({
 }))
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
 }))
 
 vi.mock('@/api/workshop', () => ({

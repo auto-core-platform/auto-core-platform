@@ -20,6 +20,16 @@ const render = (ui: ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>
 afterEach(cleanup)
 
 describe('VehicleGewaehrleistungSection', () => {
+  it('AUT-2946: WHEN the only sale was reversed THEN no running warranty is shown', () => {
+    const { container } = render(<VehicleGewaehrleistungSection sales={[sale({
+      status: 'REVERSED',
+      buyer_is_consumer: true,
+      gewaehrleistung_ends_on: '2028-10-08',
+      presumption_ends_on: '2027-10-08',
+    })]} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
   it('renders the B2B contract label in German without consumer deadlines', () => {
     render(<VehicleGewaehrleistungSection sales={[sale({ buyer_is_consumer: false })]} />)
     expect(screen.getByText('B2B – Gewährleistung laut Vertrag')).toBeInTheDocument()
@@ -119,11 +129,19 @@ describe('VehicleGewaehrleistungSection', () => {
   })
 
   // Regression guard (AUT-1112): empty Gewährleistung section has no sentence.
-  it('leaves the section silently empty without a completed sale sentence when sales is empty', () => {
-    render(<VehicleGewaehrleistungSection sales={[]} />)
+  // Regression guard (AUT-2488): no card with only a title and info icon.
+  it('renders no card at all when there is no completed sale', () => {
+    const { container } = render(<VehicleGewaehrleistungSection sales={[]} />)
 
-    expect(screen.getByRole('heading', { name: 'Gewährleistung' })).toBeInTheDocument()
-    expect(screen.queryByText('Keine abgeschlossene Fahrzeugverkaufs-Gewährleistung vorhanden.')).not.toBeInTheDocument()
+    expect(container).toBeEmptyDOMElement()
+    expect(screen.queryByRole('heading', { name: 'Gewährleistung' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hinweis zu Verlängerungen anzeigen' })).not.toBeInTheDocument()
+  })
+
+  it('renders no card when the only sale is still a draft', () => {
+    const { container } = render(<VehicleGewaehrleistungSection sales={[sale({ status: 'DRAFT' })]} />)
+
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('links to the sale and invoice and shows an agreed shortening', () => {

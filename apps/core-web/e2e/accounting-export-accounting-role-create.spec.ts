@@ -20,6 +20,7 @@ const PREVIEW = {
   rowCount: 4,
   totals: [],
   blockers: [],
+  leftOut: { documentCount: 0, grossTotal: '0.00', documents: [] },
   overlaps: [],
   canGenerate: true,
 };
@@ -34,6 +35,8 @@ const CREATED = {
   documentCount: 2,
   rowCount: 4,
   byteLength: CSV.length,
+  leftOutCount: 0,
+  leftOutGross: '0.00',
   createdAt: '2026-12-09T10:00:00.000Z',
   createdByUserId: 'user-acct',
 };
@@ -69,7 +72,7 @@ test.describe('Accounting export in the UI as ACCOUNTING (AUT-2297)', () => {
     );
 
     await page.goto('/finance/accounting-export-readiness?legalEntityId=le-1&dateFrom=2026-11-01&dateTo=2026-11-30');
-    await page.getByRole('link', { name: deFinance.actions.createExport }).click();
+    await page.getByRole('link', { name: deFinance.actions.openExportSettings }).click();
 
     await expect(page.getByRole('tab', { name: deSettings.finance.subTabs.accountingExport })).toBeVisible();
     await expect(page.locator('#export-date-from')).toBeVisible();
@@ -98,6 +101,49 @@ test.describe('Accounting export in the UI as ACCOUNTING (AUT-2297)', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Buchhaltungsexport-Bereitschaft' })).toBeVisible();
     await expect(page.getByText('RE-2026-0001')).toBeVisible();
     await testInfo.attach('aut-2297-back-to-readiness-de', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+
+    expect(failedResponses, 'failed API responses').toEqual([]);
+    expect(consoleErrors, 'console errors').toEqual([]);
+  });
+
+  test('AUT-2879: WHEN a bill with a return line is in the period THEN Erstellen succeeds without error toast, console error or 5xx', async ({ page }, testInfo) => {
+    const returnBill = {
+      id: 'pi-return',
+      number: 'ER-2879-RET',
+      kind: 'PURCHASE_INVOICE',
+      date: '2026-11-10',
+      partyName: 'Teile GmbH',
+      grossTotal: '-205.90',
+      href: '/purchase-bills/pi-return',
+    };
+    const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page, [returnBill]);
+    let created = false;
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) =>
+      route.fulfill(json(createMockFinanceSettings({ lock_date: null }))),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/accounting-exports'), (route) => {
+      if (route.request().method() === 'POST') {
+        created = true;
+        return route.fulfill(json(CREATED, 201));
+      }
+      return route.fulfill(json(createMockListResponse(created ? [CREATED] : [])));
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/accounting-exports/preview'), (route) =>
+      route.fulfill(json({ ...PREVIEW, documentCount: 1, rowCount: 2 })),
+    );
+
+    await page.goto('/finance/accounting-export-readiness?legalEntityId=le-1&dateFrom=2026-11-01&dateTo=2026-11-30');
+    await page.getByRole('link', { name: deFinance.actions.openExportSettings }).click();
+    await expect(page.getByRole('button', { name: deSettings.accountingExport.actions.generate })).toBeEnabled();
+    await page.getByRole('button', { name: deSettings.accountingExport.actions.generate }).click();
+
+    await expect(page.getByText(deSettings.accountingExport.toast.generated)).toBeVisible();
+    await expect(page.getByText('Ein unerwarteter Fehler ist aufgetreten')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: deSettings.accountingExport.actions.download, exact: true })).toBeVisible();
+    await testInfo.attach('aut-2879-return-bill-export-created-de', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     });

@@ -62,6 +62,7 @@ describe('MechanicPartHandoverService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     tx.workshopTask.findFirst.mockResolvedValue(assignedTask());
+    tx.workshopTaskLineItem.findFirst.mockResolvedValue({ id: LINE_ID });
   });
 
   it('consumes the full staged quantity of the line (tenant-scoped)', async () => {
@@ -125,12 +126,39 @@ describe('MechanicPartHandoverService', () => {
     expect(executeConsumeReservation).not.toHaveBeenCalled();
   });
 
-  it('rejects with 422 when nothing is staged for the line', async () => {
+  it('rejects a known line with nothing staged as 422 PART_NOT_STAGED', async () => {
     tx.partsReservation.findMany.mockResolvedValue([]);
 
-    await expect(
-      service.receiveStagedPart(MECHANIC_ID, TASK_ID, LINE_ID),
-    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    const error = await service
+      .receiveStagedPart(MECHANIC_ID, TASK_ID, LINE_ID)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(UnprocessableEntityException);
+    expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
+      { code: 'PART_NOT_STAGED' },
+    );
+    expect(executeConsumeReservation).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unknown or foreign line as 404 TASK_LINE_NOT_FOUND', async () => {
+    tx.workshopTaskLineItem.findFirst.mockResolvedValue(null);
+
+    const error = await service
+      .receiveStagedPart(MECHANIC_ID, TASK_ID, LINE_ID)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NotFoundException);
+    expect((error as NotFoundException).getResponse()).toMatchObject({
+      code: 'TASK_LINE_NOT_FOUND',
+    });
+    expect(tx.workshopTaskLineItem.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: LINE_ID,
+          workshop_task_id: TASK_ID,
+          tenant_id: TENANT_ID,
+        }),
+      }),
+    );
+    expect(tx.partsReservation.findMany).not.toHaveBeenCalled();
     expect(executeConsumeReservation).not.toHaveBeenCalled();
   });
 

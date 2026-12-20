@@ -412,6 +412,18 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'VehicleSaleController.getReversalStatus': op(
+    'vehicle_sale.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleSaleController.reverse': op(
+    'vehicle_sale.reverse',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'VehicleSaleController.upsertTradeIn': op(
     'vehicle_sale.trade_in.update',
     BACK_OFFICE,

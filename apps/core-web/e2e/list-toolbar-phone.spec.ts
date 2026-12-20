@@ -60,10 +60,10 @@ for (const width of [375, 390]) {
     test.use({ viewport: { width, height: 844 } })
 
     for (const [name, path, api, row] of LISTS) {
-      test(`${name}: search on its own row, secondary actions in one row`, async ({ page }) => {
+      test(`${name}: search on its own row, labelled actions below`, async ({ page }) => {
         await mockList(page, api, row())
         await new AutoCorePage(page, '').navigate(path)
-        await test.step('toolbar layout: search on its own row, actions in one row', async () => {
+        await test.step('toolbar layout: search on its own row, labelled actions below', async () => {
           await expect(page.locator('[data-table-row="true"]').first()).toBeVisible()
 
           const toolbar = page.locator('[data-testid="data-table-toolbar"]')
@@ -74,23 +74,17 @@ for (const width of [375, 390]) {
           const actions = toolbar.locator('[data-testid="data-table-toolbar-actions"] button:visible')
           const actionBoxes = await boxes(actions)
           expect(actionBoxes.length, 'secondary actions').toBeGreaterThanOrEqual(1)
-          // One row, below the search, nothing sharing the search's row.
-          const tops = actionBoxes.map((box) => Math.round(box.y))
-          expect(new Set(tops).size, 'all actions on one row').toBe(1)
+          // Below the search, left-aligned; labelled buttons may wrap onto a second row (AUT-2492).
           expect(actionBoxes[0].y, 'actions below the search').toBeGreaterThan(searchBox.y + searchBox.height - 1)
-          // Icon buttons of one size (44px touch targets), inside the screen, starting at the left edge like the search.
           for (const box of actionBoxes) {
             expect(box.height, 'touch target height').toBeGreaterThanOrEqual(44)
             expect(box.width, 'touch target width').toBeGreaterThanOrEqual(44)
-            expect(box.width, 'icon only, no text beside the icon').toBeLessThanOrEqual(48)
             expect(box.x + box.width, 'inside the screen').toBeLessThanOrEqual(width)
           }
-          expect(new Set(actionBoxes.map((box) => Math.round(box.height))).size, 'same height').toBe(1)
-          expect(new Set(actionBoxes.map((box) => Math.round(box.width))).size, 'same width').toBe(1)
-          expect(Math.abs(actionBoxes[0].x - searchBox.x), 'aligned with the search').toBeLessThanOrEqual(2)
-          // Every icon button keeps a name for screen readers; the columns menu also shows it as a tooltip.
-          await expect(toolbar.getByRole('button', { name: 'Spalten' })).toHaveAttribute('title', /Spalten/)
-          await expect(toolbar.getByRole('button', { name: 'Zum Dashboard hinzufügen' }).or(toolbar.getByRole('button', { name: 'Spalten' }))).not.toHaveCount(0)
+          expect(Math.abs(Math.min(...actionBoxes.map((box) => box.x)) - searchBox.x), 'aligned with the search').toBeLessThanOrEqual(2)
+          // Every toolbar button shows a visible label (AUT-2492).
+          for (const button of await actions.all()) expect((await button.innerText()).trim().length, 'visible label').toBeGreaterThan(0)
+          await expect(toolbar.getByRole('button', { name: 'Spalten' })).toBeVisible()
           await expectNoPageScroll(page)
         })
 

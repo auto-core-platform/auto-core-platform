@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AccountingProfileRecord, LegalEntityRecord } from '@/api/site-admin'
@@ -61,6 +61,7 @@ function buildProfile(overrides: Partial<AccountingProfileRecord> = {}): Account
       category('revenue_group:2', 'Reifen', '4099'),
       category('labor', 'Arbeit', null),
     ],
+    optional_source_categories: [],
     mapping_readiness: {
       is_ready: false,
       missing_fields: ['mapping_rules'],
@@ -82,9 +83,12 @@ describe('LegalEntityAccountingProfileForm revenue account suggestions', () => {
 
     expect(
       screen.getByText(
-        `Fehlend: ${mappings.missingNamed.replace('{{count}}', '3').replace('{{names}}', 'Teile, Reifen, Arbeitswerte / Werkstattleistungen')}`,
+        `Fehlend: ${mappings.missingNamed_other.replace('{{count}}', '3')}`,
+        { exact: false },
       ),
     ).toBeInTheDocument()
+    expect(screen.queryByText(/Teile, Reifen/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: mappings.open })).toHaveAttribute('href', '#profile-mappings')
     expect(screen.getAllByText(new RegExp(`^${mappings.rowMissing}`))).toHaveLength(3)
     expect(screen.getByText(/Vorschlag: 4000/)).toBeInTheDocument()
   })
@@ -110,9 +114,7 @@ describe('LegalEntityAccountingProfileForm revenue account suggestions', () => {
 
     const inputs = screen.getAllByLabelText(mappings.revenueAccount)
     expect(inputs.map((input) => (input as HTMLInputElement).value)).toEqual(['4000', '4711', ''])
-    expect(
-      within(screen.getByText(/Ohne Erlöskonto|Fehlend/).parentElement as HTMLElement).getByText(/Arbeitswerte/),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/Fehlend: Erlöskonto bei 1 Gruppe/)).toBeInTheDocument()
 
     await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled(), { timeout: 3000 })
     const saved = updateMutateAsync.mock.calls[0][0].mappingRules as Array<{
@@ -132,5 +134,39 @@ describe('LegalEntityAccountingProfileForm revenue account suggestions', () => {
     render(<LegalEntityAccountingProfileForm entity={entity} />)
 
     expect(screen.getByRole('button', { name: mappings.applySuggested })).toBeDisabled()
+  })
+
+  it('lists the other country rates for labor as optional rows that save without being required', async () => {
+    profileFixture = buildProfile({
+      required_source_categories: [category('labor', 'Arbeit', null)],
+      optional_source_categories: [
+        { ...category('labor', 'Arbeit', null), taxRate: '10.00' },
+        { ...category('labor', 'Arbeit', null), taxRate: '0.00' },
+      ],
+    })
+    updateMutateAsync.mockResolvedValue({ ...profileFixture, version: 2 })
+    render(<LegalEntityAccountingProfileForm entity={entity} />)
+
+    expect(screen.getAllByLabelText(mappings.revenueAccount)).toHaveLength(3)
+    expect(screen.getAllByText(/^Fehlend: /)).toHaveLength(1)
+    // Only the required 20 % row is marked as missing; the optional rates are not.
+    expect(screen.getAllByText(new RegExp(`^${mappings.rowMissing}`))).toHaveLength(1)
+    const [required, optional] = screen.getAllByLabelText(mappings.revenueAccount)
+    expect(required).toHaveAttribute('aria-invalid', 'true')
+    expect(optional).toHaveAttribute('aria-invalid', 'false')
+
+    fireEvent.change(screen.getAllByLabelText(mappings.revenueAccount)[1], {
+      target: { value: '4100' },
+    })
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled(), { timeout: 3000 })
+    const saved = updateMutateAsync.mock.calls[0][0].mappingRules as Array<{
+      sourceCategoryKey: string
+      taxRate: string
+      revenueAccount: string
+    }>
+    expect(saved.map((rule) => [rule.sourceCategoryKey, rule.taxRate, rule.revenueAccount])).toEqual([
+      ['labor', '10.00', '4100'],
+    ])
   })
 })

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -8,12 +8,16 @@ import { buildActionDialogHref } from '@/features/actions/use-action-dialog-para
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { useCreatePO } from '@/api/purchase-orders'
 import type { PurchaseOrder } from '@/api/types'
+import { getApiErrorBody, getErrorMessage } from '@/api/api-error'
 import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
 
 export type PurchaseOrderCreateRequest = {
   vendorId: string
   vendorName: string
 }
+
+/** Router state of the vendor step opened by "Bearbeiten": the refusal of the failed create. */
+export type PurchaseOrderCreateErrorState = { createError: string }
 
 let queuedCreate: PurchaseOrderCreateRequest | null = null
 
@@ -55,16 +59,18 @@ export function usePurchaseOrderPendingCreate(serverRows: PurchaseOrder[], dataU
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const createOrder = useCreatePO()
+  // The server answered: its reason (coded, DE/EN) is shown, the generic text only when it sent none.
+  const describeError = (error: unknown) => {
+    const failed = t('purchaseOrders.create.createFailed')
+    if (typeof getApiErrorBody(error)?.code === 'string') return getErrorMessage(error, failed)
+    return describePendingCreateError(error, { unconfirmed: t('purchaseOrders.create.createUnconfirmed'), failed })
+  }
   const pending = useListPendingCreate<PurchaseOrderCreateRequest, PurchaseOrder>({
     create: (payload) => createOrder.mutateAsync({ vendorId: payload.vendorId, items: [] }),
     buildRow: buildPendingOrder,
     serverRows,
     dataUpdatedAt,
-    describeError: (error) =>
-      describePendingCreateError(error, {
-        unconfirmed: t('purchaseOrders.create.createUnconfirmed'),
-        failed: t('purchaseOrders.create.createFailed'),
-      }),
+    describeError,
     onCreated: (created) => {
       toast.success(t('purchaseOrders.create.created'))
       // Lands on the detail with focus in the quick-add part search.
@@ -83,5 +89,17 @@ export function usePurchaseOrderPendingCreate(serverRows: PurchaseOrder[], dataU
     if (request) submit(request)
   }, [submit])
 
-  return pending
+  /** "Bearbeiten": back to the vendor step with the refused vendor picked and the refusal shown there. */
+  const { reopen } = pending
+  const edit = useCallback(
+    (localId: string) => {
+      const reopened = reopen(localId)
+      if (!reopened) return
+      const state: PurchaseOrderCreateErrorState = { createError: reopened.message }
+      navigate(`${APP_ROUTE_PATHS.purchaseOrderNew}?vendorId=${encodeURIComponent(reopened.payload.vendorId)}`, { state })
+    },
+    [navigate, reopen],
+  )
+
+  return { ...pending, edit }
 }

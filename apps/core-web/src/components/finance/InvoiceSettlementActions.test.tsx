@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { todayInputValue } from '@/lib/date-utils'
 import { MemoryRouter } from 'react-router-dom'
 import { accessForRole } from '@/access/test-access'
 import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
@@ -8,12 +9,14 @@ import { InvoiceSettlementPanel } from './InvoiceSettlementPanel'
 import type { SettlementPaymentSummary } from '@/api/useInvoiceSettlement'
 import deFinance from '../../../../../locales/de/finance.json'
 
+const recordMutate = vi.hoisted(() => vi.fn())
+
 vi.mock('@/api/useInvoiceSettlement', () => ({
   SettlementMutationError: class extends Error {},
   settlementSuccessToastMessageKey: () => undefined,
   useCancelFiscalReceipt: () => ({ mutate: vi.fn(), isPending: false }),
   useInvoiceSettlement: vi.fn(),
-  useRecordSettlement: () => ({ mutate: vi.fn(), isPending: false }),
+  useRecordSettlement: () => ({ mutate: recordMutate, isPending: false }),
   useReconcileSettlement: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 
@@ -37,11 +40,11 @@ describe('fiscal settlement disabled (AUT-844)', () => {
 
     render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} /></MemoryRouter>)
 
-    expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
-    expect(screen.getByText(deFinance.settlement.fiscalOffNext)).toBeInTheDocument()
+    expect(screen.getByText('Zahlung über Bankabgleich')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/fiskalisier/i)
   })
 
-  it('AUT-1601: links ADMIN to the legal entity setting', () => {
+  it('AUT-2548: shows no settings link to ADMIN, only the one bank line', () => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({
       data: { rksvMode: 'OFF', payment: null },
       isLoading: false,
@@ -49,11 +52,11 @@ describe('fiscal settlement disabled (AUT-844)', () => {
 
     render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('ADMIN')} /></MemoryRouter>)
 
-    const link = screen.getByRole('link', { name: deFinance.settlement.fiscalOffSettings })
-    expect(link.getAttribute('href')).toContain('legal-entities')
+    expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /fiskalisier/i })).not.toBeInTheDocument()
   })
 
-  it('AUT-1601: shows no settings link without member.update', () => {
+  it('AUT-2548: shows the single line without member.update', () => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({
       data: { rksvMode: 'OFF', payment: null },
       isLoading: false,
@@ -65,7 +68,7 @@ describe('fiscal settlement disabled (AUT-844)', () => {
     render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={{ ...base, permissions }} /></MemoryRouter>)
 
     expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: deFinance.settlement.fiscalOffSettings })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /fiskalisier/i })).not.toBeInTheDocument()
   })
 
   it('renders nothing for roles that cannot issue invoices while fiscal settlement is off', () => {
@@ -151,7 +154,7 @@ describe('fiscal-off notice follows invoice state and role (AUT-2633)', () => {
   it('turns the bank line into a link on an open invoice', () => {
     mockOff('80.00')
     renderAdmin('ISSUED')
-    expect(screen.getByRole('link', { name: deFinance.settlement.fiscalOffNext }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: deFinance.settlement.fiscalOff }).getAttribute('href')).toBe(
       '/finance/bank-reconciliation',
     )
   })
@@ -348,5 +351,42 @@ describe('settlement payment details (AUT-2381)', () => {
     )
 
     expect(screen.getByTestId('settlement-payment-details')).toHaveTextContent(/^Bar$/)
+  })
+})
+
+describe('AUT-2382: external Kasse receipt date defaults to today', () => {
+  const renderOpenInvoice = () => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: { rksvMode: 'REQUIRED_EXTERNAL_KASSE', payment: null, outstanding: '80.00' },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+    render(
+      <MemoryRouter>
+        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('ADMIN')} />
+      </MemoryRouter>,
+    )
+  }
+
+  it('WHEN the cash form opens THEN the receipt date is today, not empty', () => {
+    renderOpenInvoice()
+    const [d, m, y] = (screen.getByLabelText(deFinance.settlement.receiptDate) as HTMLInputElement).value.split('.')
+    expect(`${y}-${m}-${d}`).toBe(todayInputValue())
+  })
+
+  it('WHEN only the receipt number is typed and Enter pressed THEN cash is recorded with today as date', () => {
+    renderOpenInvoice()
+    const number = screen.getByLabelText(deFinance.settlement.externalReceiptNo)
+    fireEvent.change(number, { target: { value: 'K-1' } })
+    fireEvent.keyDown(number, { key: 'Enter' })
+    expect(recordMutate).toHaveBeenCalledWith(
+      { method: 'CASH', externalReceiptNumber: 'K-1', externalReceiptDate: todayInputValue() },
+      expect.anything(),
+    )
+  })
+
+  it('WHEN Enter is pressed without a receipt number THEN nothing is recorded', () => {
+    renderOpenInvoice()
+    fireEvent.keyDown(screen.getByLabelText(deFinance.settlement.externalReceiptNo), { key: 'Enter' })
+    expect(recordMutate).not.toHaveBeenCalled()
   })
 })

@@ -27,6 +27,7 @@ import {
 import {
   exportRunFilename,
   readExportSiteIds,
+  readLeftOut,
   serializeCreatedExport,
   serializeExportSummary,
 } from './accounting-export-summary.mapper.js';
@@ -82,8 +83,10 @@ export class AccountingExportService {
       dateFrom: dto.dateFrom,
       dateTo: dto.dateTo,
       profileVersion: context.profile.version,
+      profileCode: context.profile.profile_code,
       previewHash,
       documentCount: context.candidates.length,
+      leftOut: context.leftOut,
       rowCount: bookingRows.length,
       totals: computeSignedTotals(bookingRows),
       blockers,
@@ -127,13 +130,6 @@ export class AccountingExportService {
 
     const exportId = randomUUID();
 
-    const filename = serializer.buildFilename({
-      legalEntityId: dto.legalEntityId,
-      dateFrom: dto.dateFrom,
-      dateTo: dto.dateTo,
-      runId: exportId,
-    });
-
     try {
       const created = await persistAccountingExport(
         this.prisma,
@@ -145,14 +141,22 @@ export class AccountingExportService {
           exportId,
           createdAt,
           requestHash,
-          filename,
+          buildFilename: ({ legalEntityName, sequence }) =>
+            serializer.buildFilename({
+              legalEntityId: dto.legalEntityId,
+              dateFrom: dto.dateFrom,
+              dateTo: dto.dateTo,
+              runId: exportId,
+              legalEntityName,
+              sequence,
+            }),
           context,
           profileSnapshot,
           manifest: plan.manifest,
           serialized,
         },
       );
-      return serializeCreatedExport(created, filename);
+      return serializeCreatedExport(created);
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -160,7 +164,7 @@ export class AccountingExportService {
       ) {
         const raced = await this.findByIdempotencyKey(tenantId, dto);
         if (raced) {
-          return this.replayIdempotent(raced, requestHash, filename);
+          return this.replayIdempotent(raced, requestHash);
         }
       }
       throw error;
@@ -186,6 +190,7 @@ export class AccountingExportService {
       ...serializeExportSummary(exportRun),
       profileSnapshot: exportRun.profile_snapshot as Record<string, unknown>,
       documentManifest: exportRun.document_manifest as Record<string, unknown>,
+      leftOutDocuments: readLeftOut(exportRun.left_out).documents,
       siteIds,
     };
   }
@@ -247,7 +252,6 @@ export class AccountingExportService {
       Awaited<ReturnType<AccountingExportService['findByIdempotencyKey']>>
     >,
     requestHash: string,
-    filename?: string,
   ) {
     if (existing.request_hash !== requestHash) {
       throw new ConflictException({
@@ -256,7 +260,7 @@ export class AccountingExportService {
           'This idempotency key was already used with a different request body.',
       });
     }
-    return serializeCreatedExport(existing, filename);
+    return serializeCreatedExport(existing);
   }
 
   private async loadAuthorizedExport(id: string) {

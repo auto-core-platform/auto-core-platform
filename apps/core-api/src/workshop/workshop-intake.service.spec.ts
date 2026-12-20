@@ -87,12 +87,27 @@ describe('WorkshopIntakeService', () => {
     rescheduleOrder.mockReset();
   });
   it('creates workshop order with generated order number', async () => {
+    jest.useFakeTimers({
+      now: new Date('2026-06-15T10:00:00Z'),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'setTimeout',
+        'setInterval',
+        'queueMicrotask',
+      ],
+    });
     mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'v-1' });
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.financeSettings.upsert.mockResolvedValue({ id: 1 });
+    mockPrisma.financeSettings.findFirst.mockResolvedValue({
+      workshop_order_prefix: 'WO-{YYYY}-',
+    });
+    mockPrisma.financeSettings.updateMany.mockResolvedValue({ count: 0 });
     mockPrisma.financeSettings.update.mockResolvedValue({
       next_workshop_order_number: 2,
+      workshop_order_prefix: 'WO-{YYYY}-',
     });
     mockPrisma.workshopOrder.create.mockResolvedValue({
       id: 'wo-1',
@@ -427,8 +442,13 @@ describe('WorkshopIntakeService', () => {
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.workshopOrder.findFirst.mockResolvedValue(null);
     mockPrisma.financeSettings.upsert.mockResolvedValue({ id: 1 });
+    mockPrisma.financeSettings.findFirst.mockResolvedValue({
+      workshop_order_prefix: 'WO-{YYYY}-',
+    });
+    mockPrisma.financeSettings.updateMany.mockResolvedValue({ count: 0 });
     mockPrisma.financeSettings.update.mockResolvedValue({
       next_workshop_order_number: 2,
+      workshop_order_prefix: 'WO-{YYYY}-',
     });
     mockPrisma.workshopOrder.create.mockResolvedValue({
       id: 'wo-1',
@@ -783,6 +803,7 @@ describe('WorkshopIntakeService', () => {
       },
       data: {
         status: WorkshopOrderStatus.INTAKE,
+        reschedule_notice_from_start_at: null,
         odometer: 12000,
         fuel_level: 60,
         reported_issue: 'Brake noise',
@@ -990,6 +1011,96 @@ describe('WorkshopIntakeService', () => {
       efficiency: 0,
     });
     expect(result.labor_summary.has_cost_data).toBe(true);
+  });
+
+  it('shows clocked time as Ist unless actual hours were entered by hand (AUT-2468)', async () => {
+    const laborLine = (id: string, actual: number | null) => ({
+      id,
+      type: WorkshopLineItemType.LABOR,
+      item_no: 'LAB-001',
+      description: 'Labor',
+      quantity: new Prisma.Decimal(1),
+      unit_price: new Prisma.Decimal(100),
+      part_execution_status: null,
+      labor_operation_id: null,
+      standard_aw: null,
+      actual_hours: actual === null ? null : new Prisma.Decimal(actual),
+      internal_cost_rate: null,
+    });
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      customer: { id: 'c-1' },
+      vehicle: { id: 'v-1' },
+      invoice: null,
+      tasks: [
+        {
+          id: 't-clocked',
+          status: WorkshopTaskStatus.DONE,
+          line_items: [laborLine('li-1', null)],
+        },
+        {
+          id: 't-manual',
+          status: WorkshopTaskStatus.DONE,
+          line_items: [laborLine('li-2', 2)],
+        },
+        {
+          id: 't-none',
+          status: WorkshopTaskStatus.NOT_STARTED,
+          line_items: [laborLine('li-3', null)],
+        },
+      ],
+    });
+    const at = (minutes: number) => new Date(Date.UTC(2026, 0, 5, 8, minutes));
+    mockPrisma.laborEntry.findMany.mockResolvedValue([
+      { workshop_task_id: 't-clocked', started_at: at(0), ended_at: at(30) },
+      { workshop_task_id: 't-manual', started_at: at(0), ended_at: at(45) },
+    ]);
+
+    const result = await service.findOne('wo-1');
+
+    expect(result.tasks.map((task) => task.trackedHours)).toEqual([
+      0.5, 0.75, 0,
+    ]);
+    // 0.5 clocked + 2 manual (manual wins over the 0.75 clocked) + 0 untouched.
+    expect(result.labor_summary.totals.actual_hours).toBe(2.5);
+    // Billing is untouched: revenue still comes from qty x unit price.
+    expect(result.labor_summary.totals.revenue).toBe(300);
+  });
+
+  it('keeps trackedHours on the order returned by an order edit (AUT-2468)', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      status: WorkshopOrderStatus.SCHEDULED,
+      customer: { id: 'c-1' },
+      vehicle: { id: 'v-1' },
+      site_id: 'site-1',
+      vehicle_id: 'v-1',
+      bay_id: 'bay-1',
+      mechanic_id: null,
+      tasks: [],
+    });
+    mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.workshopOrder.findFirstOrThrow.mockResolvedValue({
+      id: 'wo-1',
+      status: WorkshopOrderStatus.SCHEDULED,
+      customer: { id: 'c-1' },
+      vehicle: { id: 'v-1' },
+      invoice: null,
+      tasks: [{ id: 't-1', status: WorkshopTaskStatus.DONE, line_items: [] }],
+    });
+    const start = new Date(Date.UTC(2026, 0, 5, 8, 0));
+    mockPrisma.laborEntry.findMany.mockResolvedValue([
+      {
+        workshop_task_id: 't-1',
+        started_at: start,
+        ended_at: new Date(start.getTime() + 30 * 60_000),
+      },
+    ]);
+
+    const result = await service.updateOrder('wo-1', { notes: 'Rückruf' });
+
+    expect(result.tasks[0].trackedHours).toBe(0.5);
   });
 
   it('scopes workshop order lists to the active site', async () => {

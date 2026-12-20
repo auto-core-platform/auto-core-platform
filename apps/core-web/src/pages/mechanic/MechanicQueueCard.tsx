@@ -2,7 +2,7 @@ import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomp
 import { useEffect } from 'react'
 import { formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
-import { formatQueueReadyBy, formatQueueSchedule } from './mechanic-queue-schedule'
+import { formatQueueReadyBy, formatQueueSchedule, isQueueReadyByOverdueToday } from './mechanic-queue-schedule'
 import {
   cancelIntentPrefetch,
   scheduleIntentPrefetch,
@@ -140,13 +140,15 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
       >
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 items-baseline gap-2" data-testid="mechanic-queue-card-title-row">
               {item.sequence > 0 ? (
-                <span className="font-mono text-sm font-semibold text-muted-foreground">
+                <span className="shrink-0 font-mono text-sm font-semibold text-muted-foreground">
                   {t('mechanic.queue.taskSequence', { sequence: item.sequence })}
                 </span>
               ) : null}
-              <h2 className="truncate font-semibold text-foreground">{item.taskTitle}</h2>
+              <h2 className="min-w-0 truncate font-semibold text-foreground">{item.taskTitle}</h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={item.taskStatus} />
               <MechanicQueueRunBadge item={item} timeZone={timeZone} />
             </div>
@@ -161,7 +163,9 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground md:shrink-0 md:justify-end">
             {item.bay ? <span>{t('mechanic.queue.bay', { name: item.bay.name })}</span> : null}
             {scheduleLabel ? <span className="font-medium text-foreground">{scheduleLabel}</span> : null}
-            {readyByLabel ? <span>{readyByLabel}</span> : null}
+            {readyByLabel ? (
+              <span className={isQueueReadyByOverdueToday(item) ? 'font-medium text-destructive' : undefined}>{readyByLabel}</span>
+            ) : null}
           </div>
         </div>
       </Card>

@@ -29,6 +29,8 @@ export type AccountingExportRuleIssue = {
  */
 export type AccountingExportMarginSchemeRules = {
   enabled: boolean;
+  /** True when the entity can switch the scheme on (DATEV); RZL and BMD never book it. */
+  switchable: boolean;
   vatAccount: string | null;
 };
 
@@ -44,6 +46,10 @@ export type AccountingExportAllocationRules = {
   roundingAccount?: string;
   roundingSteuercode?: string;
   stockAdjustmentAccount?: string;
+  /** BMD has no approved booking of a negative line on the opposite side (AUT-2942). */
+  blocksReversedLines?: boolean;
+  /** Second account of a stock adjustment: the inventory account (AUT-2596). */
+  stockAdjustmentStockAccount?: string;
   /** DATEV and RZL with an expense account (AUT-1541, AUT-2430); BMD has no incoming-bill layout. Other profiles show their bills as blocked. */
   supportsPurchaseInvoices?: boolean;
   /** P&L account that receives the net of incoming bills (AUT-1541). */
@@ -73,6 +79,7 @@ export function buildDatevAllocationRules(
     allowManualBu: true,
     marginScheme: {
       enabled: marginScheme?.enabled === true,
+      switchable: true,
       vatAccount: marginScheme?.vatAccount ?? null,
     },
     taxRateIssue: () => null,
@@ -125,9 +132,10 @@ function buildAtStandardVatRules(
     countryIso: 'AT',
     unsupportedCountryMessage: `Only AT STANDARD VAT allocations can be exported with the ${name} profile.`,
     allowManualBu: profile.manualBuPerAllocation,
+    blocksReversedLines: name === 'BMD',
     textRule: profile.textRule,
     // No approved RZL or BMD posting for margin-scheme documents: the switch never lifts them.
-    marginScheme: { enabled: false, vatAccount: null },
+    marginScheme: { enabled: false, switchable: false, vatAccount: null },
     allocationIssue(allocation) {
       if (
         profile.manualBuPerAllocation &&
@@ -215,15 +223,25 @@ function withAccountParams(
   rules: AccountingExportAllocationRules,
   params: ReturnType<typeof parseRoundingSerializerParams>,
 ): AccountingExportAllocationRules {
-  const { roundingAccount, stockAdjustmentAccount, purchaseExpenseAccount } =
-    params;
-  if (!roundingAccount && !stockAdjustmentAccount && !purchaseExpenseAccount) {
+  const {
+    roundingAccount,
+    stockAdjustmentAccount,
+    stockAdjustmentStockAccount,
+    purchaseExpenseAccount,
+  } = params;
+  if (
+    !roundingAccount &&
+    !stockAdjustmentAccount &&
+    !stockAdjustmentStockAccount &&
+    !purchaseExpenseAccount
+  ) {
     return rules;
   }
   return withPurchaseSupport({
     ...rules,
     ...(roundingAccount ? { roundingAccount } : {}),
     ...(stockAdjustmentAccount ? { stockAdjustmentAccount } : {}),
+    ...(stockAdjustmentStockAccount ? { stockAdjustmentStockAccount } : {}),
     ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
   });
 }

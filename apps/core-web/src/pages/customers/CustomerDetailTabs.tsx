@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -16,12 +17,17 @@ import {
 import { formatDate, formatIsoDateOnly } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { LegacyHistoryTabContent } from '@/features/legacy-history/LegacyHistoryTab'
+import { useLegacyDocuments } from '@/api/legacy-documents'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { useAccess } from '@/access/use-access'
 import { can } from '@/access/access'
+import { useLegacyOpenItemCustomerSummary } from '@/api/useLegacyOpenItems'
+import { canReadLegacyOpenItems } from '@/lib/legacy-open-items-access'
 import { EmptyValue, ValueOrDash } from '@/components/ui/empty-value'
+import { MobileOrderCard } from '@/pages/vehicles/VehicleOrderTabs'
+import { useCustomerInvoiceHistory } from './useCustomerInvoiceHistory'
 import { CustomerActivityTimeline } from './CustomerActivityTimeline'
 import { CustomerConsentPanel } from './CustomerConsentPanel'
 import { formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
@@ -31,7 +37,6 @@ import {
   toNumber,
   type CustomerDetailResponse,
   type CustomerVehicleRow,
-  type InvoiceSummary,
 } from './customer-detail-model'
 
 function ClickableRow({ to, ariaLabel, children }: { to: string; ariaLabel: string; children: ReactNode }) {
@@ -64,6 +69,40 @@ function VehicleRow({ to, ariaLabel, children }: { to: string | null; ariaLabel:
 function ActiveOrdersTable({ customer }: { customer: CustomerDetailResponse }) {
   const { t } = useTranslation('customers')
   const activeOrders = getActiveOrders(customer)
+  const isMobile = useIsMobile()
+
+  if (isMobile) {
+    return (
+      <Card>
+        <CardContent className='p-0'>
+          {activeOrders.length === 0 ? (
+            <p className='py-4 text-center text-sm text-muted-foreground'>{t('detail.tables.noActiveOrders')}</p>
+          ) : (
+            <ul data-testid='customer-orders-mobile-list' className='divide-y divide-border'>
+              {activeOrders.map((order) => {
+                const isService = order.type === 'Service'
+                return (
+                  <MobileOrderCard
+                    key={`${order.type}-${order.id}`}
+                    to={isService ? `/workshop/orders/${order.id}` : `/sales-orders/${order.id}`}
+                    ariaLabel={
+                      isService
+                        ? t('detail.aria.openServiceOrder', { number: order.number })
+                        : t('detail.aria.openSalesOrder', { number: order.number })
+                    }
+                    title={order.number}
+                    subtitle={`${t(isService ? 'detail.orderTypes.service' : 'detail.orderTypes.sales')} · ${formatDate(order.date)}`}
+                    status={order.status}
+                    total={formatCurrency(order.total)}
+                  />
+                )
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <Card>
@@ -108,12 +147,18 @@ function ActiveOrdersTable({ customer }: { customer: CustomerDetailResponse }) {
   )
 }
 
-function InvoicesTable({ invoices }: { invoices: InvoiceSummary[] }) {
+function InvoicesTable({ customer }: { customer: CustomerDetailResponse }) {
   const { t } = useTranslation('customers')
+  const { invoices, totalCount, hasMore, isLoadingMore, loadFailed, loadMore } = useCustomerInvoiceHistory(customer)
 
   return (
     <Card>
       <CardContent className='p-0'>
+        {totalCount > 0 && (
+          <p data-testid='customer-invoices-count' className='px-4 py-2 text-sm text-muted-foreground'>
+            {t('detail.tables.invoicesCount', { shown: invoices.length, total: totalCount })}
+          </p>
+        )}
         <Table>
           <TableHeader>
             <TableRow>
@@ -145,6 +190,25 @@ function InvoicesTable({ invoices }: { invoices: InvoiceSummary[] }) {
             )}
           </TableBody>
         </Table>
+        {(hasMore || loadFailed) && (
+          <div className='flex flex-col items-center gap-2 p-3'>
+            {hasMore && (
+              <Button
+                type='button'
+                variant='outline'
+                className='max-sm:min-h-11'
+                data-action-exempt='ui-state'
+                disabled={isLoadingMore}
+                onClick={loadMore}
+              >
+                {t('detail.tables.invoicesLoadMore')}
+              </Button>
+            )}
+            {loadFailed && (
+              <p role='alert' className='text-sm text-destructive'>{t('detail.tables.invoicesLoadFailed')}</p>
+            )}
+          </div>
+        )}
       </CardContent>
     </Card>
   )
@@ -322,7 +386,14 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
   const { t } = useTranslation('customers')
   const [searchParams, setSearchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
-  const activeTab = rawTab && VALID_TABS.has(rawTab) ? rawTab : 'activity'
+  const access = useAccess()
+  const openItems = useLegacyOpenItemCustomerSummary(customer.id, canReadLegacyOpenItems(access))
+  const hasLegacyOpenItems = (openItems.data?.count ?? 0) > 0
+  const legacyDocs = useLegacyDocuments({ customerId: customer.id })
+  // An empty prior-system history is no tab; while loading or failed it stays, so it never flickers away.
+  const showHistory =
+    hasLegacyOpenItems || !legacyDocs.isSuccess || legacyDocs.data?.pages.some((page) => (page.data?.length ?? 0) > 0)
+  const activeTab = rawTab && VALID_TABS.has(rawTab) && (showHistory || rawTab !== 'history') ? rawTab : 'activity'
 
   const handleTabChange = (nextTab: string) => {
     const next = new URLSearchParams(searchParams)
@@ -342,7 +413,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
         <TabsTrigger value='invoices'>{t('detail.tabs.invoices')}</TabsTrigger>
         <TabsTrigger value='vehicles'>{t('detail.tabs.vehicles')}</TabsTrigger>
         <TabsTrigger value='consent'>{t('consent.tab')}</TabsTrigger>
-        <TabsTrigger value='history'>{t('legacyHistory.tab', { ns: 'common' })}</TabsTrigger>
+        {showHistory && <TabsTrigger value='history'>{t('legacyHistory.tab', { ns: 'common' })}</TabsTrigger>}
       </TabsList>
 
       <TabsContent value='activity' className='mt-4'>
@@ -354,7 +425,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
       </TabsContent>
 
       <TabsContent value='invoices' className='mt-4'>
-        <InvoicesTable invoices={customer.invoices ?? []} />
+        <InvoicesTable customer={customer} />
       </TabsContent>
 
       <TabsContent value='vehicles' className='mt-4'>
@@ -369,7 +440,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
         />
       </TabsContent>
 
-      <LegacyHistoryTabContent customerId={customer.id} />
+      {showHistory && <LegacyHistoryTabContent customerId={customer.id} openItemsHint={hasLegacyOpenItems} />}
     </Tabs>
   )
 }

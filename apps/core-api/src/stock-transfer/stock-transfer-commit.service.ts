@@ -48,7 +48,7 @@ export class StockTransferCommitService {
         next_sales_order_number: 1001,
         sales_order_prefix: 'SO-{YYYY}-',
         next_workshop_order_number: 1,
-        workshop_order_prefix: `WO-${currentYear}-`,
+        workshop_order_prefix: 'WO-{YYYY}-',
         stock_transfer_prefix: prefix,
       },
     });
@@ -80,12 +80,15 @@ export class StockTransferCommitService {
         site: { is_active: true },
         tenantMember: { is_active: true },
       },
-      select: { site_id: true, user: { select: { firebaseUid: true } } },
+      select: {
+        site_id: true,
+        user: { select: { id: true, firebaseUid: true } },
+      },
     });
 
     const byFirebaseUid = new Map<
       string,
-      { firebaseUid: string; includeSourceBin: boolean }
+      { firebaseUid: string; userId: string; includeSourceBin: boolean }
     >();
     for (const membership of memberships) {
       const siteId = membership.site_id;
@@ -102,7 +105,11 @@ export class StockTransferCommitService {
         existing.includeSourceBin =
           existing.includeSourceBin || includeSourceBin;
       } else {
-        byFirebaseUid.set(firebaseUid, { firebaseUid, includeSourceBin });
+        byFirebaseUid.set(firebaseUid, {
+          firebaseUid,
+          userId: membership.user.id,
+          includeSourceBin,
+        });
       }
     }
     return [...byFirebaseUid.values()];

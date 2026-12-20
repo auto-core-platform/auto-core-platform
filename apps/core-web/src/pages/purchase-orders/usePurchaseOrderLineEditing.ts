@@ -33,7 +33,7 @@ export function usePurchaseOrderLineEditing(
   }, [editingItemId]);
 
   // Lines of SENT/PARTIAL orders are only editable after the unlock, so saving is allowed there too.
-  const canSaveLines = po !== undefined && po.status !== "COMPLETED";
+  const canSaveLines = po !== undefined && po.status !== "COMPLETED" && po.status !== "CANCELLED";
   // Drafts show the save indicator; for a sent order the vendor already has it, so confirm explicitly.
   const confirmSave = po !== undefined && po.status !== "DRAFT";
 
@@ -57,6 +57,11 @@ export function usePurchaseOrderLineEditing(
     save: saveLineQuantity,
     shouldSave: (snapshot) => Number.isFinite(snapshot.quantity) && snapshot.quantity > 0,
   })
+
+  const editingQtyInvalid =
+    editingItemId !== null &&
+    editingQty.trim() !== "" &&
+    !(Number.isFinite(Number(editingQty)) && Number(editingQty) > 0);
 
   const startEditing = (item: PurchaseOrderItem) => {
     setEditingItemId(item.id);
@@ -122,6 +127,7 @@ export function usePurchaseOrderLineEditing(
   return {
     editingItemId,
     editingQty,
+    editingQtyInvalid,
     editingQtyInputRef,
     saveStatus,
     startEditing,

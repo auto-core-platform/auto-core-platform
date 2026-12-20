@@ -22,12 +22,14 @@ const apiMocks = vi.hoisted(() => ({
   useEmployeeWorkSchedule: vi.fn(),
   useCreateWorkSchedule: vi.fn(),
   useUpdateWorkSchedule: vi.fn(),
+  useDeleteWorkSchedule: vi.fn(),
 }))
 
 vi.mock('@/api/hr', () => ({
   useEmployeeWorkSchedule: apiMocks.useEmployeeWorkSchedule,
   useCreateWorkSchedule: apiMocks.useCreateWorkSchedule,
   useUpdateWorkSchedule: apiMocks.useUpdateWorkSchedule,
+  useDeleteWorkSchedule: apiMocks.useDeleteWorkSchedule,
 }))
 
 vi.mock('sonner', () => ({
@@ -79,7 +81,22 @@ function setupEditor(_canEdit = true) {
     isPending: false,
   })
 
-  return { updateSchedule, createSchedule }
+  const deleteSchedule = vi.fn().mockResolvedValue(undefined)
+  apiMocks.useDeleteWorkSchedule.mockReturnValue({ mutateAsync: deleteSchedule, isPending: false })
+
+  return { updateSchedule, createSchedule, deleteSchedule }
+}
+
+const upcomingVersion = { ...currentVersion, id: 'schedule-future', effectiveFrom: '2062-01-01' }
+
+function setupWithUpcoming() {
+  const mocks = setupEditor(true)
+  apiMocks.useEmployeeWorkSchedule.mockReturnValue({
+    data: { current: currentVersion, history: [currentVersion, upcomingVersion] },
+    isLoading: false,
+    error: null,
+  })
+  return mocks
 }
 
 afterEach(() => {
@@ -399,5 +416,112 @@ describe('WorkScheduleEditor', () => {
     fireEvent.change(screen.getByLabelText(mondayBreakAria), { target: { value: '45' } })
 
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true))
+  })
+
+  it('AUT-2593: WHEN Monday ends before it starts THEN the end field is marked invalid with a text at the field', () => {
+    setupEditor(true)
+    render(<WorkScheduleEditor employeeId='employee-1' canEdit />)
+
+    const end = screen.getByLabelText(deHr.workSchedule.endAria.replace('{{day}}', monday))
+    expect(end).not.toHaveAttribute('aria-invalid')
+    fireEvent.change(screen.getByLabelText(deHr.workSchedule.startAria.replace('{{day}}', monday)), { target: { value: '18:00' } })
+    fireEvent.change(end, { target: { value: '08:00' } })
+
+    expect(end).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent(deHr.workSchedule.validation.endAfterStartField)
+    expect(end).toHaveAttribute('aria-describedby', screen.getByRole('alert').id)
+  })
+
+  describe('AUT-3042 planned versions', () => {
+    it('WHEN a version has not started THEN it offers edit and delete, and viewers get neither', () => {
+      setupWithUpcoming()
+
+      const { unmount } = render(<WorkScheduleEditor employeeId='employee-1' canEdit />)
+      const list = screen.getByTestId('schedule-upcoming-versions')
+      expect(within(list).getByRole('button', { name: /Version ab 01\.01\.2062 bearbeiten/ })).toBeInTheDocument()
+      expect(within(list).getByRole('button', { name: /Version ab 01\.01\.2062 löschen/ })).toBeInTheDocument()
+      expect(screen.queryByText(deHr.workSchedule.previousVersions)).not.toBeInTheDocument()
+      unmount()
+
+      render(<WorkScheduleEditor employeeId='employee-1' canEdit={false} />)
+      const readOnly = screen.getByTestId('schedule-upcoming-versions')
+      expect(within(readOnly).queryByRole('button')).not.toBeInTheDocument()
+    })
+
+    it('WHEN the typo version is deleted after confirming THEN the delete call names that version', async () => {
+      const { deleteSchedule } = setupWithUpcoming()
+      render(<WorkScheduleEditor employeeId='employee-1' canEdit />)
+
+      fireEvent.click(screen.getByRole('button', { name: /Version ab 01\.01\.2062 löschen/ }))
+      const dialog = await screen.findByTestId('schedule-delete-dialog')
+      expect(deleteSchedule).not.toHaveBeenCalled()
+      fireEvent.click(within(dialog).getByRole('button', { name: deHr.workSchedule.deleteVersion }))
+
+      await waitFor(() => expect(deleteSchedule).toHaveBeenCalledWith('schedule-future'))
+      expect(toast.success).toHaveBeenCalledWith(deHr.workSchedule.toast.deleted)
+    })
+
+    it('WHEN delete fails THEN the failure toast is shown', async () => {
+      const { deleteSchedule } = setupWithUpcoming()
+      deleteSchedule.mockRejectedValue(new Error('boom'))
+      render(<WorkScheduleEditor employeeId='employee-1' canEdit />)
+
+      fireEvent.click(screen.getByRole('button', { name: /Version ab 01\.01\.2062 löschen/ }))
+      const dialog = await screen.findByTestId('schedule-delete-dialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: deHr.workSchedule.deleteVersion }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deHr.workSchedule.toast.deleteFailed))
+    })
+
+    it('WHEN a planned version is edited THEN its date is corrected through the update call', async () => {
+      const { updateSchedule, createSchedule } = setupWithUpcoming()
+      render(<WorkScheduleEditor employeeId='employee-1' canEdit />)
+
+      fireEvent.click(screen.getByRole('button', { name: /Version ab 01\.01\.2062 bearbeiten/ }))
+      fireEvent.change(screen.getByLabelText(deHr.workSchedule.effectiveFrom), { target: { value: '2027-02-01' } })
+      fireEvent.click(screen.getByRole('button', { name: deHr.workSchedule.saveVersion }))
+
+      await waitFor(() => {
+        expect(updateSchedule).toHaveBeenCalledWith({
+          scheduleId: 'schedule-future',
+          data: { effectiveFrom: '2027-02-01', siteId: 'site-1', days: expectedDaysPayload },
+        })
+      })
+      expect(createSchedule).not.toHaveBeenCalled()
+    })
+
+    it('WHEN a new version starts over 12 months ahead THEN the dialog asks and saving waits for the answer', async () => {
+      const { createSchedule } = setupEditor(true)
+      const farDate = `${new Date().getFullYear() + 3}-01-01`
+      render(<WorkScheduleEditor employeeId='employee-1' canEdit />)
+
+      fireEvent.click(screen.getByRole('button', { name: deHr.workSchedule.newVersion }))
+      fireEvent.change(screen.getByLabelText(deHr.workSchedule.effectiveFrom), { target: { value: farDate } })
+      fireEvent.click(screen.getByRole('button', { name: deHr.workSchedule.createVersion }))
+
+      const dialog = await screen.findByTestId('schedule-far-future-dialog')
+      expect(createSchedule).not.toHaveBeenCalled()
+      fireEvent.click(within(dialog).getByRole('button', { name: deHr.workSchedule.farFutureBack }))
+      await waitFor(() => expect(screen.queryByTestId('schedule-far-future-dialog')).not.toBeInTheDocument())
+      expect(createSchedule).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('button', { name: deHr.workSchedule.createVersion }))
+      const again = await screen.findByTestId('schedule-far-future-dialog')
+      fireEvent.click(within(again).getByRole('button', { name: deHr.workSchedule.farFutureConfirm }))
+
+      await waitFor(() => expect(createSchedule).toHaveBeenCalledWith(expect.objectContaining({ effectiveFrom: farDate })))
+    })
+
+    it('WHEN a new version starts within 12 months THEN no question is asked', async () => {
+      const { createSchedule } = setupEditor(true)
+      render(<WorkScheduleEditor employeeId='employee-1' canEdit />)
+
+      fireEvent.click(screen.getByRole('button', { name: deHr.workSchedule.newVersion }))
+      fireEvent.change(screen.getByLabelText(deHr.workSchedule.effectiveFrom), { target: { value: '2026-09-01' } })
+      fireEvent.click(screen.getByRole('button', { name: deHr.workSchedule.createVersion }))
+
+      await waitFor(() => expect(createSchedule).toHaveBeenCalledWith(expect.objectContaining({ effectiveFrom: '2026-09-01' })))
+      expect(screen.queryByTestId('schedule-far-future-dialog')).not.toBeInTheDocument()
+    })
   })
 })

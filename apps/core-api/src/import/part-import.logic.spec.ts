@@ -428,4 +428,37 @@ describe('part-import.logic', () => {
       ]);
     },
   );
+  it.each([
+    ['retail_price', '12.345', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],
+    ['cost_price', '12.345', IMPORT_ERROR_CODES.INVALID_COST_PRICE],
+    ['retail_price', '10000000', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],
+    ['cost_price', '10000000.00', IMPORT_ERROR_CODES.INVALID_COST_PRICE],
+    ['retail_price', '1000000000000000', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],
+  ] as const)(
+    'AUT-2495: %s %s is rejected in the row issues, never rounded',
+    (field, value, code) => {
+      const result = normalizePartRow(
+        makePartRecord({ ean: '4006381333931', [field]: value }),
+        IDENTITY_MAPPING,
+        'incadea:pilot',
+        emptyPartContext(),
+      );
+      expect(result.row).toBeNull();
+      expect(result.issues).toEqual([expect.objectContaining({ code, field })]);
+    },
+  );
+
+  it.each(['12.50', '9999999.99'])(
+    'AUT-2495: retail_price %s is accepted',
+    (value) => {
+      const result = normalizePartRow(
+        makePartRecord({ ean: '4006381333931', retail_price: value }),
+        IDENTITY_MAPPING,
+        'incadea:pilot',
+        emptyPartContext(),
+      );
+      expect(result.issues).toEqual([]);
+      expect(result.row?.retail_price).toBe(Number(value));
+    },
+  );
 });

@@ -10,6 +10,7 @@ import {
   WorkshopVoiceNoteDraftStatus,
 } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { AgentProposalService } from '../agent-proposal/agent-proposal.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
@@ -172,6 +173,7 @@ export class MechanicFindingService {
     private readonly tenantContext: TenantContextService,
     private readonly siteAccess: MechanicSiteAccessService,
     private readonly agentProposals: AgentProposalService,
+    private readonly realtime: DashboardRealtimeService,
   ) {}
 
   async submitFinding(
@@ -238,6 +240,7 @@ export class MechanicFindingService {
       argsFingerprint,
     });
 
+    let response: SubmitMechanicFindingResponseDto;
     try {
       const created = await this.agentProposals.persistPendingAction({
         action_type: MECHANIC_FINDING_ACTION_TYPE,
@@ -248,7 +251,7 @@ export class MechanicFindingService {
         created_by_agent: 'mechanic_tablet',
       });
 
-      return toResponse({
+      response = toResponse({
         id: created.id,
         trace_id: created.trace_id,
         action_type: MECHANIC_FINDING_ACTION_TYPE,
@@ -268,6 +271,16 @@ export class MechanicFindingService {
       }
       throw error;
     }
+
+    // Outside the try so an emit error is never mistaken for a persist/unique-constraint error.
+    // Payload is type/action/entityId/siteId only: no finding text, no proposal id, no TECH recipients (AUT-2645).
+    this.realtime.emitEntityUpdated(tenantId, {
+      type: 'WORKSHOP_TASK',
+      action: 'UPDATED',
+      entityId: taskId,
+      siteId,
+    });
+    return response;
   }
 
   private async findIdempotentProposal(
@@ -323,7 +336,6 @@ export class MechanicFindingService {
       taskId,
       mechanicId,
       await this.siteAccess.memberSiteIds(),
-      `Cannot submit findings for completed task ${taskId}.`,
     );
 
     assertOrderEditable(task.workshop_order);

@@ -3,7 +3,6 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as Sentry from '@sentry/node';
 import { PlaywrightBrowserService } from '../common/index.js';
-import { installPdfRendererRequestGuard } from '../common/pdf/pdf-page-request-guard.js';
 import { escapeHtml } from '../common/pdf/pdf-layout.js';
 import { loadBundledBrandFontCss } from '../document-branding/bundled-brand-font-css.js';
 import { brandRenderInputUnavailable } from '../invoices/invoice-pdf-branding.helpers.js';
@@ -13,6 +12,7 @@ import {
   buildWorkshopEstimateHtmlDocument,
 } from './workshop-estimate-pdf.layout.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
+import { openGuardedPdfPage } from '../common/pdf/pdf-page-factory.js';
 
 export type WorkshopEstimateRenderInput = {
   snapshot: WorkshopEstimateSnapshot;
@@ -41,11 +41,9 @@ export class WorkshopEstimatePdfRenderer {
       { name: 'Render Workshop Estimate PDF', op: 'pdf.render' },
       async () => {
         const browser = await this.browserService.getBrowser();
-        const page = await browser.newPage();
+        const page = await openGuardedPdfPage(browser);
 
         try {
-          await installPdfRendererRequestGuard(page);
-
           const html = buildWorkshopEstimateHtmlDocument(
             snapshot,
             fontFaceCss,

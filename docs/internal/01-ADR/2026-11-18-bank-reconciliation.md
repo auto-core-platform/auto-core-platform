@@ -65,6 +65,7 @@ He then added switch access for accountants with tenant-wide reconciliation acce
 ### Accounting handoff and retention
 
 - Provide a separate incremental reconciliation CSV and immutable export history per legal entity. Each newly generated batch contains allocations and reversals since the previous batch for that entity. Record batch membership and mark entries exported atomically so retries and concurrent exports cannot omit or duplicate entries. Include stable batch and allocation identifiers, the bank transaction reference, invoice number, amount and currency, and the related transfer's remaining unallocated amount. Reversals identify the originally exported allocation and carry the amount reversed. An allocation undone before its first export is omitted with its reversal. Re-download returns the exact previous batch with its original identifier and bytes. Record the actor and export time.
+- **CSV format (AUT-2597).** One UTF-8 file with BOM, `;`, CRLF, decimal comma, dates `TT.MM.JJJJ`, times in Vienna time (`TT.MM.JJJJ HH:MM`). Readable German columns first (Art `Zuordnung`/`Storno`, Rechnung, Kunde, Betrag, Währung, Verwendungszweck, Bankreferenz, Rest der Überweisung, Zeitpunkt, Buchungsdatum), then the technical IDs (Batch-ID, Zuordnungs-ID, Storno zu Zuordnungs-ID, Storno zu Batch-ID) for linking a reversal to its allocation. File name `Bankabgleich_<Firma>_<JJJJ-MM>_<laufende Nr>.csv`. Formula protection of cells is unchanged. Amounts and row order are unchanged.
 - Keep the existing invoice and credit-note export defined by [ADR-0023](2026-09-20-legal-invoicing-and-accounting-export.md) unchanged. The reconciliation CSV communicates what staff confirmed and reversed. Accounting handles posting, refunds, balances outside the eligible ACP invoice set, and the legacy open items owned under ADR-0031.
 - Retain confirmed allocations, reversals, and exported batches under the approved accounting retention policy. Use shorter retention for remitter fingerprints and names used for matching. Limit the confirmation audit to the confirmed allocation and verified evidence. Agree the exact periods with accounting and privacy reviewers before launch.
 
@@ -95,3 +96,21 @@ Decision recorded in [AUT-1328](https://linear.app/auto-core-platform/issue/AUT-
 - **Scope.** The role `ACCOUNTING` has tenant-wide operating scope, like admins, including import for every receiving account. This replaces the grant and legal-entity model above until custom roles (ADR-0034) exist. Every query stays bound to `tenant_id`; the site checks in `loadBankAccess` apply to suggestions, candidates, confirm and undo.
 - **Settings switch.** Who may switch the reconciliation on in the finance settings is unchanged.
 - **No access.** With the flag on and without `bank_reconciliation.read`, the route shows the no-access state instead of "page not found". With the flag off it stays "page not found".
+
+## Amendment (2026-12-20) — Debits settle incoming bills
+
+[AUT-2914](https://linear.app/auto-core-platform/issue/AUT-2914): the V1 rule "debit entries do not become allocatable transfers" is lifted for payments to suppliers. Credits and their rules above are unchanged.
+
+- **Which debits.** EUR debits with a positive amount. On import a debit joins the open list (`UNMATCHED`) only when at least one open incoming bill is a suggestion for it. Every other debit (fees, rent) stays `IGNORED` as before and does not disturb the open list.
+- **Candidates.** Incoming bills (`PurchaseInvoice`) of the same tenant in status `POSTED` with an open amount, plus `PAID` bills that hold a payment recorded by hand which no debit has claimed. Bills carry no legal entity or site: the debit is bound to its legal entity and the user's reconciliation access, every query is bound to `tenant_id`.
+- **Evidence.** The bill number or the supplier's own invoice number in the reference is the strongest evidence. The supplier IBAN (keyed fingerprint, same secret and tenant binding as for credits) and the supplier name support it. Amount alone never suggests a bill: a name together with the open amount, the IBAN, or a reference is required.
+- **Amount and Skonto.** One debit settles exactly one bill with the debited amount, never more than the open amount. When the debit equals the open amount less the Skonto of the bill (rate and last day as saved on the bill, booking day counts, no earlier payment) the Skonto is booked as the discount of the same payment. Otherwise a part payment is booked without Skonto.
+- **Confirm.** A human confirms every debit, with the bank's version check like credits. Confirming books a payment on the bill with the booking day of the bank as payment date, links it to the debit and moves the bill to `PAID` when nothing is open. The debit becomes `MATCHED`.
+- **Link instead of double booking.** When the bill already holds an active payment of exactly the debited amount that no debit has claimed, confirming links that payment and books nothing.
+- **Undo.** A payment booked by the confirmation is cancelled (history kept) and a `PAID` bill returns to `POSTED`; a linked payment is only unlinked and stays as recorded. The debit returns to `UNMATCHED`. Same version check, period lock and audit entry as for credits.
+- **Not part of it.** No export rows for debits (the reconciliation CSV stays credit based), no split of one debit over several bills.
+
+
+### Amendment 2026-12-20 (review): ignoring and restoring debits
+
+An open debit can leave Offen without booking a bill payment: `ignore` accepts an `UNMATCHED` debit that has no active bill payment, with a reason like a credit. `undo` on an `IGNORED` debit (no allocation id) restores it to `UNMATCHED`. The Ignoriert tab shows reason, user and time for debits ignored by a person; debits skipped on import carry no ignore event and keep the note without undo.

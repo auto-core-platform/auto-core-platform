@@ -26,12 +26,14 @@ import type {
   WebhookTestPingResponseDto,
 } from './dto/webhook-endpoint.dto.js';
 import {
-  decryptWebhookSecret,
-  encryptWebhookSecret,
+  decryptSecretEnvelope,
+  encryptSecretEnvelope,
+  resolveSecretKek,
+} from '../../common/crypto/secret-envelope.js';
+import {
   generateWebhookSecret,
-  resolveWebhookKek,
   webhookEnvelopeContext,
-} from './webhook-secret-envelope.js';
+} from './webhook-secret.js';
 import {
   WEBHOOK_DISABLED_REASONS,
   webhookEventTypeMatches,
@@ -42,7 +44,7 @@ import {
   unknownWebhookEventTypes,
 } from './webhook-event-catalog.js';
 import { WebhookSenderService } from './webhook-sender.service.js';
-import { checkWebhookUrl } from './webhook-target-policy.js';
+import { checkOutboundUrl } from '../../common/net/outbound-target-policy.js';
 
 export const WEBHOOK_ENDPOINT_AUDIT_ENTITY_TYPE = 'WebhookEndpoint';
 export const WEBHOOK_ENDPOINT_AUDIT_SOURCE = 'webhook-endpoints';
@@ -120,7 +122,7 @@ export class WebhookEndpointService {
       await this.assertManager('api_key.create');
     await this.assertWriteEnabled(tenantId);
     const kek = requireKek();
-    const target = checkWebhookUrl(dto.url);
+    const target = checkOutboundUrl(dto.url);
     if (!target.ok) {
       throw new BadRequestException({
         code: 'WEBHOOK_URL_NOT_ALLOWED',
@@ -151,7 +153,7 @@ export class WebhookEndpointService {
           name: dto.name.trim(),
           url: target.url.toString(),
           event_types: dto.eventTypes ?? [],
-          secret_current_envelope: encryptWebhookSecret(
+          secret_current_envelope: encryptSecretEnvelope(
             secret,
             webhookEnvelopeContext(tenantId, id),
             kek,
@@ -185,7 +187,7 @@ export class WebhookEndpointService {
       const updated = await tx.webhookEndpoint.update({
         where: { tenant_id_id: { tenant_id: tenantId, id } },
         data: {
-          secret_current_envelope: encryptWebhookSecret(
+          secret_current_envelope: encryptSecretEnvelope(
             secret,
             webhookEnvelopeContext(tenantId, id),
             kek,
@@ -226,7 +228,7 @@ export class WebhookEndpointService {
       envelopes.push(endpoint.secret_previous_envelope);
     }
     const secrets = envelopes.map((envelope) =>
-      decryptWebhookSecret(envelope, context, kek),
+      decryptSecretEnvelope(envelope, context, kek),
     );
     const body = JSON.stringify({
       type: 'webhook.test',
@@ -517,7 +519,7 @@ export class WebhookEndpointService {
 }
 
 function requireKek(): Buffer {
-  const kek = resolveWebhookKek();
+  const kek = resolveSecretKek();
   if (!kek) {
     throw new ServiceUnavailableException({
       code: 'WEBHOOKS_NOT_CONFIGURED',

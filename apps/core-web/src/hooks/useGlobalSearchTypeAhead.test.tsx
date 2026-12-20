@@ -45,13 +45,26 @@ describe('useGlobalSearchTypeAhead', () => {
     expect(press('z').defaultPrevented).toBe(false)
   })
 
-  it('leaves keys typed into a real input alone', () => {
+  it('buffers keys typed while a page input still has focus', () => {
     const input = document.createElement('input')
     document.body.append(input)
     const { result } = renderHook(() => useGlobalSearchTypeAhead(true))
+    expect(press('q', {}, input).defaultPrevented).toBe(true)
+    press('a', {}, input)
+    expect(result.current[0]).toBe('qa')
+    input.remove()
+  })
+
+  it('leaves keys typed into an input inside the palette alone', () => {
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    const input = document.createElement('input')
+    dialog.append(input)
+    document.body.append(dialog)
+    const { result } = renderHook(() => useGlobalSearchTypeAhead(true))
     expect(press('q', {}, input).defaultPrevented).toBe(false)
     expect(result.current[0]).toBe('')
-    input.remove()
+    dialog.remove()
   })
 
   it('stops touching keys once the palette has consumed the buffer', () => {

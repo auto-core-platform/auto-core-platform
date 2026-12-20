@@ -155,6 +155,12 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'PartsRequisitionController.orderShortages': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'PartsRequisitionController.createPurchaseOrder': op(
     'parts.requisition.purchase',
     BACK_OFFICE,

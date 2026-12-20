@@ -8,7 +8,7 @@ import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 /** AUT-1952: the intake leads into the vehicle check-in; km/fuel are entered once. */
 const ORDER_ID = 'order-aut1952'
 const E2E_SITE_ID = 'e2e-site-1'
-const PERMISSIONS = ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create']
+const PERMISSIONS = ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create', 'workshop.check_in.read', 'invoice.read']
 const SEARCH_RESULT = {
   data: {
     vehicles: [
@@ -37,7 +37,7 @@ function checkInRecord(status: 'DRAFT' | 'COMPLETED') {
 
 async function mockWorkshop(page: Page, checkInStatus: 'DRAFT' | 'COMPLETED' = 'DRAFT') {
   const order = {
-    ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-1952', status: 'INTAKE' }),
+    ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-1952', status: checkInStatus === 'COMPLETED' ? 'IN_PROGRESS' : 'INTAKE' }),
     odometer: 88000, fuel_level: 60,
   }
   await page.addInitScript(([p, site]) => {
@@ -79,8 +79,8 @@ async function startService(page: Page, buttonName: string) {
   await page.goto('/workshop/intake')
   await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('Golf')
   await page.getByRole('button', { name: 'Annehmen', exact: true }).first().click()
-  await page.getByPlaceholder(DE_WORKSHOP.orderIntake.odometerPlaceholder).fill('88000')
-  await page.getByPlaceholder(DE_WORKSHOP.orderIntake.fuelPlaceholder).fill('60')
+  await page.getByLabel(DE_WORKSHOP.orderIntake.odometerPlaceholder, { exact: true }).fill('88000')
+  await page.getByLabel(DE_WORKSHOP.orderIntake.fuelPlaceholder, { exact: true }).fill('60')
   await page.getByRole('dialog').getByRole('button', { name: buttonName, exact: true }).click()
 }
 
@@ -117,7 +117,7 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
   test('WHEN the check-in is completed THEN the order shows no open marker', async ({ page }, testInfo) => {
     await mockWorkshop(page, 'COMPLETED')
     await page.goto(`/workshop/orders/${ORDER_ID}`)
-    await expect(page.getByTestId('workshop-order-next-step')).toBeVisible()
+    await expect(page.locator('#order-checkout').getByRole('button', { name: DE_WORKSHOP.checkout.primaryAction })).toBeVisible()
     await expect(page.getByTestId('workshop-order-check-in-link')).toHaveCount(0)
     await expect(page.getByTestId('order-check-in-open')).toHaveCount(0)
     await testInfo.attach('aut-1952-order-check-in-done-de-1280', { body: await page.screenshot(), contentType: 'image/png' })

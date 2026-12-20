@@ -11,6 +11,7 @@ import { getFirebaseAdminAuth } from './firebase-admin.js';
 import { getFirebaseErrorCode } from '../tenant-member/tenant-member.firebase.js';
 import { throwMappedFirebaseVerifyError } from './scope-context/scope-context-idp-firebase-errors.js';
 import { extractBearerTokenFromHeader } from './bearer-authorization.js';
+import { SessionLineageGate } from './scope-context/session-lineage-gate.service.js';
 import { AuthSessionService } from './auth-session.service.js';
 import type {
   AuthenticatedUser,
@@ -30,6 +31,8 @@ type AuthClaims = {
 
 type AuthenticateBearerTokenOptions = {
   allowPlatformAdmin?: boolean;
+  /** AUT-3220: set for writes, so a locked active tenant fails the request instead of switching tenant. */
+  pinActiveTenant?: boolean;
 };
 
 @Injectable()
@@ -43,6 +46,7 @@ export class AuthService {
   constructor(
     private readonly authSessionService: AuthSessionService,
     private readonly jwtService: JwtService,
+    private readonly lineageGate: SessionLineageGate,
   ) {}
 
   async authenticateBearerToken(
@@ -50,17 +54,30 @@ export class AuthService {
   ): Promise<TenantAuthenticatedUser>;
   async authenticateBearerToken(
     authorizationHeader: string | undefined,
-    options: { allowPlatformAdmin: true },
+    options: { allowPlatformAdmin: true; pinActiveTenant?: boolean },
   ): Promise<AuthenticatedUser>;
+  async authenticateBearerToken(
+    authorizationHeader: string | undefined,
+    options: { pinActiveTenant?: boolean },
+  ): Promise<TenantAuthenticatedUser>;
   async authenticateBearerToken(
     authorizationHeader?: string,
     options: AuthenticateBearerTokenOptions = {},
   ): Promise<AuthenticatedUser> {
     const token = extractBearerTokenFromHeader(authorizationHeader);
     const claims = await this.verifyToken(token);
-    const tenantUser = await this.authSessionService.resolveTenantUser(claims);
+    const tenantUser = await this.authSessionService.resolveTenantUser(
+      claims,
+      ...(options.pinActiveTenant ? [{ pinActiveTenant: true }] : []),
+    );
 
     if (tenantUser) {
+      // AUT-2746: a logout ends the token's sign-in lineage; REST, MCP and socket handshakes all pass here.
+      await this.lineageGate.assertNotEnded(
+        tenantUser.tenantId,
+        claims.sub,
+        claims.auth_time,
+      );
       return tenantUser;
     }
 
