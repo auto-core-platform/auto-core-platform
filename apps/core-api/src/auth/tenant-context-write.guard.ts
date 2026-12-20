@@ -15,9 +15,22 @@ import {
 export const TENANT_CONTEXT_HEADER = 'x-acp-tenant-id';
 
 /** Session routes (tenant switch, scope handshake, logout) are how a stale page recovers, so they are never checked. */
-const SESSION_PATH_PREFIX = '/api/auth/';
+export const SESSION_PATH_PREFIX = '/api/auth/';
 
-const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+export const READ_METHODS: ReadonlySet<string> = new Set([
+  'GET',
+  'HEAD',
+  'OPTIONS',
+]);
+
+export function isSessionRoute(request: {
+  originalUrl?: string;
+  url?: string;
+}): boolean {
+  return (request.originalUrl ?? request.url ?? '').startsWith(
+    SESSION_PATH_PREFIX,
+  );
+}
 
 /**
  * AUT-3220: the active tenant lives on the user record, so it is shared by every tab and device. A write that
@@ -38,7 +51,7 @@ export class TenantContextWriteGuard implements CanActivate {
       !user?.tenantId ||
       isApiKeyPrincipal(user) ||
       READ_METHODS.has(request.method.toUpperCase()) ||
-      (request.originalUrl ?? request.url ?? '').startsWith(SESSION_PATH_PREFIX)
+      isSessionRoute(request)
     ) {
       return true;
     }
@@ -53,8 +66,7 @@ export class TenantContextWriteGuard implements CanActivate {
       {
         statusCode: HttpStatus.PRECONDITION_FAILED,
         code: 'TENANT_CONTEXT_MISMATCH',
-        message:
-          'The active tenant changed. Nothing was saved. Check the active tenant and try again.',
+        message: 'You now work in another dealership. Nothing was saved.',
         activeTenantId: user.tenantId,
       },
       HttpStatus.PRECONDITION_FAILED,

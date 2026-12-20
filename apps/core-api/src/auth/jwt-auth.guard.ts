@@ -13,13 +13,12 @@ import { IS_PUBLIC_KEY } from '../common/decorators/public.decorator.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertLegacySessionAccess } from '../permissions/legacy-session-access.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
+import { isSessionRoute, READ_METHODS } from './tenant-context-write.guard.js';
 import { AuthService } from './auth.service.js';
 import {
   isApiKeyPrincipal,
   type AuthenticatedUser,
 } from './types/authenticated-user.js';
-
-const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -55,7 +54,10 @@ export class JwtAuthGuard implements CanActivate {
       return true;
     }
 
-    const pinActiveTenant = !READ_METHODS.has(request.method.toUpperCase());
+    // Session routes (tenant switch, handshake, logout) are how a user recovers from a locked tenant: never pinned.
+    const pinActiveTenant =
+      !READ_METHODS.has(request.method.toUpperCase()) &&
+      !isSessionRoute(request);
     request.user = allowPlatformAdmin
       ? await this.authService.authenticateBearerToken(
           request.headers.authorization,

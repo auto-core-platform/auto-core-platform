@@ -29,6 +29,26 @@ function createLandingDemoGrantMock(): LandingDemoSignInGrantService {
 const ACTIVE_TENANT_ID = 'tenant-1';
 const ACTIVE_SITE_ID = 'site-1';
 
+function membership(
+  tenantId: string,
+  role: string,
+  overrides: { is_active?: boolean; tenantActive?: boolean } = {},
+) {
+  return {
+    tenant_id: tenantId,
+    role,
+    is_active: overrides.is_active ?? true,
+    tenant: {
+      id: tenantId,
+      name: `Name ${tenantId}`,
+      slug: tenantId,
+      is_active: overrides.tenantActive ?? true,
+      default_locale: 'de',
+      format_locale: 'de-AT',
+    },
+  };
+}
+
 describe('AuthSessionService effective capabilities', () => {
   function createSessionService(
     countryIso: string | null,
@@ -413,21 +433,6 @@ describe('AuthSessionService identity resolution and email verification', () => 
 });
 
 describe('AuthSessionService tenant pinning for writes (AUT-3220)', () => {
-  function membership(tenantId: string) {
-    return {
-      tenant_id: tenantId,
-      role: 'ADMIN',
-      is_active: true,
-      demo_access_expires_at: null,
-      tenant: {
-        id: tenantId,
-        name: tenantId,
-        slug: tenantId,
-        is_active: true,
-      },
-    };
-  }
-
   /** The user chose tenant-b, which is locked now: only tenant-a is left among the usable memberships. */
   function createLockedActiveTenantService(activeTenantId: string | null) {
     const findFirst = asyncMock().mockResolvedValue({
@@ -437,7 +442,7 @@ describe('AuthSessionService tenant pinning for writes (AUT-3220)', () => {
       active_tenant_id: activeTenantId,
       active_site_id: null,
       platformAdmin: null,
-      memberships: [membership('tenant-a')],
+      memberships: [membership('tenant-a', 'ADMIN')],
     });
     const update = asyncMock().mockResolvedValue({});
     const systemPrisma = {
@@ -491,26 +496,6 @@ describe('AuthSessionService.switchTenant', () => {
     userId: 'firebase-user-1',
     email: 'user@example.com',
   } as Parameters<AuthSessionServiceType['switchTenant']>[0];
-
-  function membership(
-    tenantId: string,
-    role: string,
-    overrides: { is_active?: boolean; tenantActive?: boolean } = {},
-  ) {
-    return {
-      tenant_id: tenantId,
-      role,
-      is_active: overrides.is_active ?? true,
-      tenant: {
-        id: tenantId,
-        name: `Name ${tenantId}`,
-        slug: tenantId,
-        is_active: overrides.tenantActive ?? true,
-        default_locale: 'de',
-        format_locale: 'de-AT',
-      },
-    };
-  }
 
   function setup(
     options: {
