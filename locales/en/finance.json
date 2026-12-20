@@ -1331,7 +1331,7 @@
     "uploadFormatHintLabel": "File format info",
     "recorded": {
       "heading": "Transfer already recorded",
-      "hint": "Linking books nothing twice. The invoice and its open items stay the same.",
+      "noDoubleBooking": "Linking books nothing twice. The invoice and its open items stay the same.",
       "line": "Already recorded on {{date}}: {{number}}, {{amount}}",
       "link": "Link recorded transfer",
       "linking": "Linking …",

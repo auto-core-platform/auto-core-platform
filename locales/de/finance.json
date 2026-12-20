@@ -1331,7 +1331,7 @@
     "uploadFormatHintLabel": "Hinweis zum Dateiformat",
     "recorded": {
       "heading": "Bereits erfasste Überweisung",
-      "hint": "Verbinden bucht nichts doppelt. Rechnung und offene Posten bleiben gleich.",
+      "noDoubleBooking": "Verbinden bucht nichts doppelt. Rechnung und offene Posten bleiben gleich.",
       "line": "Bereits erfasst am {{date}}: {{number}}, {{amount}}",
       "link": "Mit erfasster Überweisung verbinden",
       "linking": "Verbinde …",

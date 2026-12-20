@@ -79,7 +79,7 @@ export function RecordedTransfersSuggestion({
       <div className="flex items-center gap-1">
         <h2 className="font-semibold">{t('bankReconciliation.recorded.heading')}</h2>
         <InfoHint label={t('bankReconciliation.recorded.heading')}>
-          <p>{t('bankReconciliation.recorded.hint')}</p>
+          <p>{t('bankReconciliation.recorded.noDoubleBooking')}</p>
         </InfoHint>
       </div>
       <ul className="space-y-2">
