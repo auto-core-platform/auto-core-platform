@@ -20,7 +20,10 @@ describe('Vehicle sale reversal after a full credit note (e2e)', () => {
   const http = () => suite.app.getHttpServer();
   const auth = () => `Bearer ${suite.authToken}`;
 
-  async function sellAndFinalize(vehicleId: string) {
+  async function sellAndFinalize(
+    vehicleId: string,
+    beforeFinalize?: (saleId: string) => Promise<void>,
+  ) {
     const created = await request(http())
       .post('/api/vehicle-sales')
       .set('Authorization', auth())
@@ -30,6 +33,7 @@ describe('Vehicle sale reversal after a full credit note (e2e)', () => {
         sale_price: 12000,
       })
       .expect(201);
+    await beforeFinalize?.(created.body.id as string);
     const finalized = await request(http())
       .post(`/api/vehicle-sales/${created.body.id}/finalize`)
       .set('Authorization', auth())
@@ -109,6 +113,14 @@ describe('Vehicle sale reversal after a full credit note (e2e)', () => {
     expect(vehicle.stock_cost_basis?.toFixed(2)).toBe(
       sale.cost_basis_snapshot?.toFixed(2),
     );
+    // The vehicle page counts the cost basis once, not purchase plus carry-back.
+    const detail = await request(http())
+      .get(`/api/vehicle-stock/${vehicleId}`)
+      .set('Authorization', auth())
+      .expect(200);
+    expect(Number(detail.body.cost_basis).toFixed(2)).toBe(
+      sale.cost_basis_snapshot?.toFixed(2),
+    );
     const reversing = await suite.prisma.vehicleLedgerEntry.findMany({
       where: { vehicle_sale_id: first.saleId, entry_type: 'SALE' },
     });
@@ -119,7 +131,15 @@ describe('Vehicle sale reversal after a full credit note (e2e)', () => {
       .post(`/api/vehicle-sales/${first.saleId}/reverse`)
       .set('Authorization', auth())
       .expect(409);
-    const second = await sellAndFinalize(vehicleId);
+    const second = await sellAndFinalize(vehicleId, async (saleId) => {
+      const draft = await request(http())
+        .get(`/api/vehicle-sales/${saleId}`)
+        .set('Authorization', auth())
+        .expect(200);
+      expect(Number(draft.body.cost_basis_preview).toFixed(2)).toBe(
+        sale.cost_basis_snapshot?.toFixed(2),
+      );
+    });
     const resold = await suite.prisma.vehicleSale.findFirstOrThrow({
       where: { id: second.saleId },
     });

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -91,6 +91,15 @@ async function open(page: Page, lang: 'de' | 'en', width: number, state: { curre
   await page.goto(`/finance/credit-notes/${NOTE_ID}`)
 }
 
+/** Centers the box in the viewport (with room below it) so the fixed phone nav does not cover its text. */
+async function showMidScreen(page: Page, box: Locator) {
+  await page.evaluate(() => {
+    document.body.style.paddingBottom = '600px'
+  })
+  await box.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await expect(box).toBeInViewport({ ratio: 1 })
+}
+
 for (const width of [1280, 375]) {
   test(`WHEN a vehicle sale is fully credited (${width}px) THEN one click and a confirmation take the vehicle back and the page says so`, async ({ page }, testInfo) => {
     const state = { current: reversalStatus() }
@@ -129,8 +138,8 @@ test('WHEN the sale had a trade-in THEN the page explains why no automatic retur
   await expect(page.getByTestId('credit-note-vehicle-return-blocked')).toHaveText(deFinance.creditNotes.detail.vehicleReturn.blocked.VEHICLE_SALE_REVERSAL_TRADE_IN)
   await expect(page.getByRole('button', { name: deFinance.creditNotes.detail.vehicleReturn.action })).toHaveCount(0)
   const box = page.getByTestId('credit-note-vehicle-return-hint')
-  await box.scrollIntoViewIfNeeded()
-  await testInfo.attach('vehicle-return-blocked-trade-in-de-375', { body: await box.screenshot(), contentType: 'image/png' })
+  await showMidScreen(page, box)
+  await testInfo.attach('vehicle-return-blocked-trade-in-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN the vehicle was sold again THEN the action is blocked (EN)', async ({ page }, testInfo) => {
@@ -138,8 +147,8 @@ test('WHEN the vehicle was sold again THEN the action is blocked (EN)', async ({
   await expect(page.getByTestId('credit-note-vehicle-return-blocked')).toHaveText(enFinance.creditNotes.detail.vehicleReturn.blocked.VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD)
   await expect(page.getByRole('button', { name: enFinance.creditNotes.detail.vehicleReturn.action })).toHaveCount(0)
   const box = page.getByTestId('credit-note-vehicle-return-hint')
-  await box.scrollIntoViewIfNeeded()
-  await testInfo.attach('vehicle-return-blocked-resold-en-375', { body: await box.screenshot(), contentType: 'image/png' })
+  await showMidScreen(page, box)
+  await testInfo.attach('vehicle-return-blocked-resold-en-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN ACCOUNTING opens a fully credited sale THEN the hint names sales and no button shows', async ({ page }, testInfo) => {
@@ -148,8 +157,8 @@ test('WHEN ACCOUNTING opens a fully credited sale THEN the hint names sales and 
   await expect(page.getByTestId('credit-note-vehicle-return-readonly')).toHaveText(h.readOnly)
   await expect(page.getByRole('button', { name: h.action })).toHaveCount(0)
   const box = page.getByTestId('credit-note-vehicle-return-hint')
-  await box.scrollIntoViewIfNeeded()
-  await testInfo.attach('vehicle-return-readonly-de-375', { body: await box.screenshot(), contentType: 'image/png' })
+  await showMidScreen(page, box)
+  await testInfo.attach('vehicle-return-readonly-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN the reversal request fails THEN a translated error toast shows and the offer stays', async ({ page }, testInfo) => {

@@ -171,7 +171,13 @@ export class VehicleSaleService {
       authorizedSiteIds,
     );
     const entries = await this.ledger.listForVehicle(sale.vehicle_id);
-    const basis = costBasis(entries);
+    const stockSince = sale.vehicle.stock_received_at;
+    // Same window as the sale finalize: only rows since the vehicle (re-)entered stock count (AUT-2946).
+    const basis = costBasis(
+      stockSince
+        ? entries.filter((entry) => entry.posting_date >= stockSince)
+        : entries,
+    );
     const vat = marginVatGross(sale.sale_price, basis, DEFAULT_VAT_RATE);
     return {
       ...omitKaufvertragArchiveInternals(sale),

@@ -738,7 +738,14 @@ export class VehicleStockQueryService {
         ...omitKaufvertragArchiveInternals(sale),
         ...toGewaehrleistungReadFields(sale, viennaIsoDay(new Date())),
       })),
-      cost_basis: costBasis(vehicle.ledger_entries),
+      // Same window as the sale finalize: only rows since the vehicle (re-)entered stock count (AUT-2946).
+      cost_basis: costBasis(
+        vehicle.stock_received_at
+          ? vehicle.ledger_entries.filter(
+              (entry) => entry.posting_date >= vehicle.stock_received_at!,
+            )
+          : vehicle.ledger_entries,
+      ),
     };
   }
 
