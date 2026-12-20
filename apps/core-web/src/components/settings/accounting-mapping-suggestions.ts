@@ -55,3 +55,25 @@ export function applySuggestedRevenueAccounts(
   }
   return next
 }
+
+/** Required rows with their optional extra-rate rows placed right after the category they belong to. */
+export function mergeOptionalCategories(
+  required: SourceCategoryDefinition[],
+  optional: SourceCategoryDefinition[],
+): SourceCategoryDefinition[] {
+  const extrasFor = (key: string) => optional.filter((category) => category.key === key)
+  const seen = new Set<string>()
+  const merged: SourceCategoryDefinition[] = []
+  for (const category of required) {
+    merged.push(category)
+    if (!seen.has(category.key)) {
+      seen.add(category.key)
+      merged.push(...extrasFor(category.key))
+    }
+  }
+  return merged
+}
+
+export function isSameCategory(a: SourceCategoryDefinition, b: SourceCategoryDefinition): boolean {
+  return a.key === b.key && a.taxMode === b.taxMode && a.taxRate === b.taxRate
+}

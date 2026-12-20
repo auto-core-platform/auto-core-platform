@@ -2334,6 +2334,7 @@
     "leftOut": {
       "summary_one": "{{count}} document is missing from the file ({{amount}}), please book it manually.",
       "summary_other": "{{count}} documents are missing from the file ({{amount}}), please book them manually.",
+      "showInReadiness": "Show in readiness",
       "download": "Download list",
       "noNumber": "No number",
       "historySummary_one": "{{count}} document not in the file ({{amount}})",

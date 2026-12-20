@@ -46,7 +46,8 @@ async function openConsent(page: Page, viewport: (typeof VIEWPORTS)[number], ema
         controller_legal_entity_name: 'Demo GmbH',
         revision: 2,
         processing_status: 'ACTIVE',
-        preferences: [{ channel: 'EMAIL', purpose: 'NEWSLETTER', effective_status: null, allowed: false, reason: 'MARKETING_PERMISSION_MISSING' }],
+        // one granted SMS consent keeps "Marketing widerrufen" enabled (AUT-2815: revoke is blocked without a granted consent)
+        preferences: [{ channel: 'SMS', purpose: 'NEWSLETTER', effective_status: 'GRANTED', allowed: true, reason: 'ALLOWED' }],
       }),
     ),
   )

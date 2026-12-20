@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RequestTimeoutError } from '@/api/request-timeout'
 import { WORKSHOP_ORDER_EXACT_FILTER_MAP } from '@/api/workshop-order-filters'
-import { fetchWidgetRows, resolveWidgetRequest, widgetHrefForList } from './data-source-registry'
+import { fetchWidgetRows, filterWidgetRows, resolveWidgetRequest, widgetHrefForList } from './data-source-registry'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 
@@ -95,6 +95,33 @@ describe('gewaehrleistung-due widget source (AUT-1782)', () => {
     expect(url.pathname).toBe('/api/vehicle-stock/gewaehrleistung-due')
     expect(url.searchParams.get('endsWithinDays')).toBe(days)
     expect(url.searchParams.get('followUpStand')).toBe('ACTIVE')
+  })
+})
+
+describe('resolveWidgetRequest search (AUT-2845)', () => {
+  it.each([
+    ['customers, two words', '/customers?search=Huber%20Anna', 'Huber Anna'],
+    ['vehicles, a synonym', '/vehicles?search=VW%20Golf', 'VW Golf'],
+    ['workshop orders', '/workshop/orders?search=VW%20Golf&filter_status=all', 'VW Golf'],
+    ['purchase bills', '/purchase-bills?search=Huber%20Anna', 'Huber Anna'],
+    ['invoices (capped count)', '/sales/invoices?search=Huber%20Anna', 'Huber Anna'],
+    ['purchase orders', '/purchase-orders?search=VW%20Golf', 'VW Golf'],
+    ['sales orders', '/sales-orders?search=Huber%20Anna', 'Huber Anna'],
+    ['inventory', '/inventory?search=Brems%20Scheibe', 'Brems Scheibe'],
+    ['vendors', '/vendors?search=Huber%20Anna', 'Huber Anna'],
+  ])('WHEN the %s href has a multi-word search THEN the API gets the whole search and the client does not filter it again', (_name, href, search) => {
+    const request = resolveWidgetRequest(href)
+    expect(new URL(request?.apiUrl ?? '', 'http://localhost').searchParams.get('search')).toBe(search)
+    expect(request?.queryParams.search).toBeUndefined()
+    expect(request?.hasClientOnlyFilters).toBe(false)
+    const rows = [{ make: 'Volkswagen', model: 'Golf', name: 'Anna Huber' }]
+    expect(filterWidgetRows(rows, request)).toEqual(rows)
+  })
+
+  it('WHEN the source sends no search to the API THEN the client keeps the search', () => {
+    const request = resolveWidgetRequest('/vehicles/pickerl-due?search=golf')
+    expect(request?.queryParams.search).toBe('golf')
+    expect(request?.hasClientOnlyFilters).toBe(true)
   })
 })
 

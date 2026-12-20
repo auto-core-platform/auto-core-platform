@@ -22,7 +22,10 @@ test.describe('Accounting export readiness lock card (AUT-1307)', () => {
       const summary = page.getByRole('region', { name: 'Zusammenfassung Bereitschaft' });
       await expect(summary.getByText('Periodensperre')).toBeVisible();
       await expect(summary.getByText('Gesperrt bis 30. Nov. 2026')).toBeVisible();
-      await expect(summary.getByRole('link', { name: 'Sperrdatum einstellen' })).toBeVisible();
+      const lockLink = summary.getByRole('link', { name: 'Sperrdatum einstellen' });
+      await expect(lockLink).toBeVisible();
+      // AUT-2881: the link opens the lock date of the entity the card shows.
+      await expect(lockLink).toHaveAttribute('href', '/settings/finance?legalEntityId=le-1');
       expect(failedResponses, 'failed API responses').toEqual([]);
       expect(consoleErrors, 'console errors').toEqual([]);
 

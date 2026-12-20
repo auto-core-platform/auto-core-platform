@@ -3568,6 +3568,7 @@
       "SIGNATURE_REMINDER_LIMIT": "Höchstens 3 Erinnerungen.",
       "SIGNATURE_REMINDER_NOT_POSSIBLE": "Erinnerung ist nicht möglich.",
       "SIGNATURE_REQUEST_SIGNED": "Die Anfrage ist schon unterschrieben.",
+      "SIGNATURE_CUSTOMER_ERASED": "Der Kunde ist gelöscht. Keine neue Unterschrift möglich.",
       "SIGNATURE_REQUEST_BUSY": "Die Anfrage wird gerade bearbeitet.",
       "SIGNATURE_LINK_NOT_AVAILABLE": "Der Link ist nicht mehr verfügbar.",
       "SIGNED_DOCUMENT_NOT_AVAILABLE": "Kein unterschriebenes PDF vorhanden.",

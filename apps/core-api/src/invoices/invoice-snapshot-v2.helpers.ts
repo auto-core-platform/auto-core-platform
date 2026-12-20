@@ -92,6 +92,8 @@ export type InvoiceCommitmentContext = {
   sourceIdentity: InvoiceSourceIdentity;
   authorizedSiteIds: string[];
   ownership: ResolvedInvoiceOwnership;
+  /** AUT-3314: set when the draft date lay in a locked period and the issue day replaces it. */
+  issueDate?: Date;
 };
 
 type CustomerRequiredFieldDescriptor = {

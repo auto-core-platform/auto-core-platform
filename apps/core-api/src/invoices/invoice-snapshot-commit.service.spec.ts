@@ -8,6 +8,10 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import { FIXED_SOURCE_CATEGORY_KEYS } from '../finance/accounting-profile/accounting-profile.types.js';
 import type { SiteContextService } from '../site/site-context.service.js';
 import { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';
+import {
+  addCalendarDays,
+  calendarDateInTimeZone,
+} from '../sales/helpers/invoice-number.helpers.js';
 import { customerRow } from './invoice-fixtures.spec.support.js';
 
 describe('InvoiceSnapshotCommitService', () => {
@@ -680,6 +684,64 @@ describe('InvoiceSnapshotCommitService', () => {
     });
   });
 
+  function draftInvoice(
+    overrides: Partial<
+      Parameters<
+        InvoiceSnapshotCommitService['prepareV2Snapshot']
+      >[0]['invoice']
+    > = {},
+  ): Parameters<
+    InvoiceSnapshotCommitService['prepareV2Snapshot']
+  >[0]['invoice'] {
+    return {
+      id: 'inv-1',
+      tenant_id: 'tenant-1',
+      customer_id: customer.id,
+      vehicle_id: null,
+      sales_order_id: null,
+      workshop_order_id: 'wo-1',
+      vehicle_sale_id: null,
+      site_id: 'site-1',
+      legal_entity_id: 'le-1',
+      currency: 'EUR',
+      status: InvoiceStatus.DRAFT,
+      tax_mode: InvoiceTaxMode.STANDARD,
+      cost_bearer: 'CUSTOMER' as const,
+      warranty_claim_id: null,
+      invoice_number: null,
+      draft_number: 'RE-D-1',
+      draft_number_seq: 1,
+      date: new Date('2026-04-01'),
+      date_day: new Date('2026-04-01T00:00:00.000Z'),
+      due_date: new Date('2026-04-15'),
+      due_date_manual: false,
+      supply_date_from: null,
+      supply_date_to: null,
+      total_net: new Prisma.Decimal(100),
+      total_tax: new Prisma.Decimal(20),
+      total_gross: new Prisma.Decimal(120),
+      notes: null,
+      internal_notes: null,
+      snapshot: null,
+      global_discount_type: null,
+      global_discount_value: null,
+      pdf_storage_bucket: null,
+      pdf_storage_key: null,
+      pdf_archive_bucket: null,
+      pdf_archive_key: null,
+      pdf_archive_generation: null,
+      pdf_archive_sha256: null,
+      pdf_generated_at: null,
+      pdf_generation_error: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      customer,
+      vehicle: null,
+      items: [],
+      ...overrides,
+    };
+  }
+
   function companyB2bInput(input: {
     totalGross: string;
     items?: never[];
@@ -688,57 +750,16 @@ describe('InvoiceSnapshotCommitService', () => {
     return {
       tx: tx as never,
       tenantId: 'tenant-1',
-      invoice: {
-        id: 'inv-1',
-        tenant_id: 'tenant-1',
-        customer_id: customer.id,
-        vehicle_id: null,
-        sales_order_id: null,
-        workshop_order_id: 'wo-1',
-        vehicle_sale_id: null,
-        site_id: 'site-1',
-        legal_entity_id: 'le-1',
-        currency: 'EUR',
-        status: InvoiceStatus.DRAFT,
-        tax_mode: InvoiceTaxMode.STANDARD,
-        cost_bearer: 'CUSTOMER' as const,
-        warranty_claim_id: null,
-        invoice_number: null,
-        draft_number: 'RE-D-1',
-        draft_number_seq: 1,
-        date: new Date('2026-04-01'),
-        date_day: new Date('2026-04-01T00:00:00.000Z'),
-        due_date: new Date('2026-04-15'),
-        due_date_manual: false,
-        supply_date_from: null,
-        supply_date_to: null,
-        total_net: new Prisma.Decimal(8333.34),
-        total_tax: new Prisma.Decimal(1666.67),
+      invoice: draftInvoice({
         total_gross: new Prisma.Decimal(input.totalGross),
-        notes: null,
-        internal_notes: null,
-        snapshot: null,
-        global_discount_type: null,
-        global_discount_value: null,
-        pdf_storage_bucket: null,
-        pdf_storage_key: null,
-        pdf_archive_bucket: null,
-        pdf_archive_key: null,
-        pdf_archive_generation: null,
-        pdf_archive_sha256: null,
-        pdf_generated_at: null,
-        pdf_generation_error: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
         customer: {
           ...customer,
           type: CustomerType.COMPANY,
           company_name: 'ACME GmbH',
           vat_id: null,
         },
-        vehicle: null,
         items: input.items ?? [],
-      },
+      }),
       invoiceNumber: '',
       inKindCredit: input.inKindCredit,
     };
@@ -833,6 +854,84 @@ describe('InvoiceSnapshotCommitService', () => {
       response: {
         code: 'FISCAL_PERIOD_LOCKED',
       },
+    });
+  });
+
+  describe('AUT-3314: draft dated inside the fiscal lock', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const lockDay = new Date(Date.now() - 20 * DAY_MS);
+    const lockDate = new Date(
+      `${lockDay.toISOString().slice(0, 10)}T00:00:00.000Z`,
+    );
+    // Shortly before midnight UTC: already the next calendar day in the site time zone (Europe/Vienna).
+    const draftDate = new Date(
+      `${new Date(lockDate.getTime() - 2 * DAY_MS).toISOString().slice(0, 10)}T23:30:00.000Z`,
+    );
+    const draftDay = calendarDateInTimeZone(draftDate);
+
+    const lockedDraft = () =>
+      draftInvoice({
+        date: draftDate,
+        date_day: draftDate,
+        due_date: draftDate,
+        workshop_order_id: 'wo-1',
+      });
+
+    it('issues with today as invoice date and keeps the supply date on the draft day', async () => {
+      tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: lockDate,
+      });
+
+      const prepared = await service.prepareV2Snapshot({
+        tx: tx as never,
+        tenantId: 'tenant-1',
+        invoice: lockedDraft(),
+        invoiceNumber: '',
+        redateIfLocked: true,
+      });
+
+      const today = calendarDateInTimeZone(new Date());
+      expect(prepared.snapshot.date).toBe(today);
+      // Supply date: the draft's calendar day in the site time zone, as noon UTC (not the raw UTC day).
+      expect(prepared.supplyFrom.toISOString()).toBe(
+        `${draftDay}T12:00:00.000Z`,
+      );
+      expect(prepared.supplyTo.toISOString()).toBe(`${draftDay}T12:00:00.000Z`);
+      // Due date follows the issue day (seller terms: 14 days), not the old draft day.
+      expect(prepared.dueDate.toISOString()).toBe(
+        `${addCalendarDays(today, 14)}T12:00:00.000Z`,
+      );
+    });
+
+    it('rejects the locked draft date when no re-dating is requested', async () => {
+      tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: lockDate,
+      });
+
+      await expect(
+        service.prepareV2Snapshot({
+          tx: tx as never,
+          tenantId: 'tenant-1',
+          invoice: lockedDraft(),
+          invoiceNumber: '',
+        }),
+      ).rejects.toMatchObject({ response: { code: 'FISCAL_PERIOD_LOCKED' } });
+    });
+
+    it('still rejects when today is inside the lock too', async () => {
+      tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: new Date(Date.now() + 5 * DAY_MS),
+      });
+
+      await expect(
+        service.prepareV2Snapshot({
+          tx: tx as never,
+          tenantId: 'tenant-1',
+          invoice: lockedDraft(),
+          invoiceNumber: '',
+          redateIfLocked: true,
+        }),
+      ).rejects.toMatchObject({ response: { code: 'FISCAL_PERIOD_LOCKED' } });
     });
   });
 

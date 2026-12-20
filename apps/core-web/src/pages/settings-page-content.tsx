@@ -245,7 +245,9 @@ function FinanceSection({
     canSeeExportProfile: boolean
     openExportProfile: boolean
 }) {
-    const finance = useFinanceSettingsForm()
+    const [searchParams] = useSearchParams()
+    // The accounting export links here with the entity whose lock date it checks (AUT-2881).
+    const finance = useFinanceSettingsForm(searchParams.get('legalEntityId') ?? undefined)
 
     return (
         <>

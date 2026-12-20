@@ -27,6 +27,8 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { canCreateInvoiceCreditNote, invoicePdfConfig } from '@/features/actions/invoice-actions'
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { InvoiceDetailHeader } from './InvoiceDetailHeader'
+import { InvoiceOtherSiteNotice } from './InvoiceOtherSiteNotice'
+import { useInvoiceSite, type InvoiceSiteState } from './use-invoice-site'
 import { InvoiceLineItemsCard } from './InvoiceLineItemsCard'
 import { InvoiceCustomerRow, InvoiceOriginOrderRow, InvoiceVehicleRow } from './invoice-info-links'
 import { InvoiceWorkshopOrderCard } from './InvoiceWorkshopOrderCard'
@@ -156,8 +158,43 @@ function InvoiceInfoCard({ invoice }: { invoice: Invoice }) {
   )
 }
 
+function settlementVisible(invoice: Invoice, isOtherSite: boolean) {
+  return !isOtherSite && (isSettleableStatus(invoice.status) || invoice.status === 'PAID')
+}
+
+function InvoiceSettlementSection({
+  invoice,
+  settlement,
+  site,
+  showSettlement,
+}: {
+  invoice: Invoice
+  settlement?: SettlementResponse
+  site: InvoiceSiteState
+  showSettlement: boolean
+}) {
+  return (
+    <>
+      {site.isOtherSite ? <InvoiceOtherSiteNotice siteName={site.siteName} canSwitch={site.canSwitch} /> : null}
+      {showSettlement ? (
+        <>
+          <InvoiceSettlementPanel
+            outstanding={toNumber(resolveSettlementOutstanding(settlement?.outstanding, invoice))}
+            payment={settlement?.payment}
+            rksvMode={settlement?.rksvMode}
+            siteTimezone={settlement?.siteTimezone}
+          />
+          <InvoicePaymentsCard settlement={settlement} invoiceId={invoice.id} invoiceStatus={invoice.status} />
+        </>
+      ) : null}
+    </>
+  )
+}
+
 function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDetailViewProps) {
-  const showSettlement = isSettleableStatus(invoice.status) || invoice.status === 'PAID'
+  const site = useInvoiceSite(invoice)
+  // At another site the settlement endpoints answer 404 (AUT-2848): no panel, no reads, a way to the right site.
+  const showSettlement = settlementVisible(invoice, site.isOtherSite)
 
   return (
     <div className="space-y-6">
@@ -176,17 +213,7 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
 
       <CustomerCreditNotice amount={invoice.customer_credit_amount} />
 
-      {showSettlement ? (
-        <>
-          <InvoiceSettlementPanel
-            outstanding={toNumber(resolveSettlementOutstanding(settlement?.outstanding, invoice))}
-            payment={settlement?.payment}
-            rksvMode={settlement?.rksvMode}
-            siteTimezone={settlement?.siteTimezone}
-          />
-          <InvoicePaymentsCard settlement={settlement} invoiceId={invoice.id} invoiceStatus={invoice.status} />
-        </>
-      ) : null}
+      <InvoiceSettlementSection invoice={invoice} settlement={settlement} site={site} showSettlement={showSettlement} />
 
       <RelatedCreditNotesCard creditContext={creditNotes.context} />
 
@@ -212,6 +239,12 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
   )
 }
 
+/** The settlement read is site-bound: an invoice of another site (or not yet loaded) is not read, it would 404 (AUT-2848). */
+function useSiteBoundSettlement(invoice: Invoice | undefined) {
+  const site = useInvoiceSite(invoice)
+  return useInvoiceSettlement(invoice && !site.isOtherSite ? invoice.id : undefined).data
+}
+
 export default function InvoiceDetailPage() {
   const { t } = useTranslation('sales')
   useEffect(() => {
@@ -220,7 +253,7 @@ export default function InvoiceDetailPage() {
   const { id = '' } = useParams<{ id: string }>()
   const invoiceQuery = useInvoice(id)
   const invoice = invoiceQuery.data
-  const { data: settlement } = useInvoiceSettlement(id || undefined)
+  const settlement = useSiteBoundSettlement(invoice)
   useInvoicePageTitle(invoice)
   const creditNotes = useInvoiceCreditNotes(id, invoice)
   const pdf = useInvoicePdfDownload(invoice)

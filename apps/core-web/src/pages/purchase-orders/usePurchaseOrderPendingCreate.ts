@@ -8,6 +8,7 @@ import { buildActionDialogHref } from '@/features/actions/use-action-dialog-para
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { useCreatePO } from '@/api/purchase-orders'
 import type { PurchaseOrder } from '@/api/types'
+import { getApiErrorBody, getErrorMessage } from '@/api/api-error'
 import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
 
 export type PurchaseOrderCreateRequest = {
@@ -58,11 +59,12 @@ export function usePurchaseOrderPendingCreate(serverRows: PurchaseOrder[], dataU
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const createOrder = useCreatePO()
-  const describeError = (error: unknown) =>
-    describePendingCreateError(error, {
-      unconfirmed: t('purchaseOrders.create.createUnconfirmed'),
-      failed: t('purchaseOrders.create.createFailed'),
-    })
+  // The server answered: its reason (coded, DE/EN) is shown, the generic text only when it sent none.
+  const describeError = (error: unknown) => {
+    const failed = t('purchaseOrders.create.createFailed')
+    if (typeof getApiErrorBody(error)?.code === 'string') return getErrorMessage(error, failed)
+    return describePendingCreateError(error, { unconfirmed: t('purchaseOrders.create.createUnconfirmed'), failed })
+  }
   const pending = useListPendingCreate<PurchaseOrderCreateRequest, PurchaseOrder>({
     create: (payload) => createOrder.mutateAsync({ vendorId: payload.vendorId, items: [] }),
     buildRow: buildPendingOrder,

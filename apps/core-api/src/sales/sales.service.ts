@@ -192,6 +192,7 @@ export class SalesService {
         credit_notes,
         payments,
         vehicle: true,
+        site: { select: { name: true } },
         sales_order: { select: { order_number: true } },
         workshop_order: { select: { order_number: true } },
       },
@@ -215,6 +216,9 @@ export class SalesService {
           include: { catalog_item: { select: { sku: true } } },
         },
         vehicle: true,
+        site: { select: { name: true } },
+        sales_order: { select: { order_number: true } },
+        workshop_order: { select: { order_number: true } },
         credit_notes,
         payments,
         legal_entity: {

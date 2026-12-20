@@ -431,6 +431,9 @@ export class AccountingProfileResponseDto {
   @ApiProperty({ type: [SourceCategoryDefinitionDto] })
   required_source_categories!: SourceCategoryDefinitionDto[];
 
+  @ApiProperty({ type: [SourceCategoryDefinitionDto] })
+  optional_source_categories!: SourceCategoryDefinitionDto[];
+
   @ApiProperty({ type: AccountingProfileReadinessDto })
   mapping_readiness!: AccountingProfileReadinessDto;
 }

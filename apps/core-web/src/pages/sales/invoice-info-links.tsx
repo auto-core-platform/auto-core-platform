@@ -4,6 +4,7 @@ import { useAccess } from '@/access/use-access'
 import { can } from '@/access/access'
 import { useSalesOrder } from '@/api/sales-orders'
 import { useWorkshopOrder } from '@/api/workshop'
+import { useInvoiceSite } from './use-invoice-site'
 import type { Invoice } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
@@ -48,11 +49,22 @@ export function InvoiceVehicleRow({ invoice }: { invoice: Invoice }) {
   return <RecordRow label={t('invoices.detail.vehicle')} text={label} to={to} />
 }
 
-function WorkshopOriginRow({ orderId, canRead }: { orderId: string; canRead: boolean }) {
+function WorkshopOriginRow({
+  orderId,
+  canRead,
+  isOtherSite,
+  fallbackNumber,
+}: {
+  orderId: string
+  canRead: boolean
+  isOtherSite: boolean
+  fallbackNumber?: string
+}) {
   const { t } = useTranslation('sales')
-  const { data } = useWorkshopOrder(canRead ? orderId : '')
+  // The order lives at the invoice's site: the number comes with the invoice, no 404 read (AUT-2848).
+  const { data } = useWorkshopOrder(canRead && !isOtherSite ? orderId : '')
   if (!canRead) return null
-  const number = data?.order_number
+  const number = data?.order_number ?? fallbackNumber
   return (
     <RecordRow
       label={t('invoices.detail.workshopOrder')}
@@ -62,11 +74,21 @@ function WorkshopOriginRow({ orderId, canRead }: { orderId: string; canRead: boo
   )
 }
 
-function SalesOriginRow({ orderId, canRead }: { orderId: string; canRead: boolean }) {
+function SalesOriginRow({
+  orderId,
+  canRead,
+  isOtherSite,
+  fallbackNumber,
+}: {
+  orderId: string
+  canRead: boolean
+  isOtherSite: boolean
+  fallbackNumber?: string
+}) {
   const { t } = useTranslation('sales')
-  const { data } = useSalesOrder(canRead ? orderId : '')
+  const { data } = useSalesOrder(canRead && !isOtherSite ? orderId : '')
   if (!canRead) return null
-  const number = data?.order_number
+  const number = data?.order_number ?? fallbackNumber
   return (
     <RecordRow
       label={t('invoices.detail.salesOrder')}
@@ -79,11 +101,26 @@ function SalesOriginRow({ orderId, canRead }: { orderId: string; canRead: boolea
 /** The order the invoice was created from (workshop order wins over sales order). */
 export function InvoiceOriginOrderRow({ invoice }: { invoice: Invoice }) {
   const access = useAccess()
+  const { isOtherSite } = useInvoiceSite(invoice)
   if (invoice.workshop_order_id) {
-    return <WorkshopOriginRow orderId={invoice.workshop_order_id} canRead={can(access, 'workshop.order.read')} />
+    return (
+      <WorkshopOriginRow
+        orderId={invoice.workshop_order_id}
+        canRead={can(access, 'workshop.order.read')}
+        isOtherSite={isOtherSite}
+        fallbackNumber={invoice.workshop_order?.order_number}
+      />
+    )
   }
   if (invoice.sales_order_id) {
-    return <SalesOriginRow orderId={invoice.sales_order_id} canRead={can(access, 'sales.order.read')} />
+    return (
+      <SalesOriginRow
+        orderId={invoice.sales_order_id}
+        canRead={can(access, 'sales.order.read')}
+        isOtherSite={isOtherSite}
+        fallbackNumber={invoice.sales_order?.order_number}
+      />
+    )
   }
   return null
 }
