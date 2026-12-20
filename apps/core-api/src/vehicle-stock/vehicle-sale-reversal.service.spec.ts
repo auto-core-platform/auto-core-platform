@@ -127,7 +127,7 @@ describe('VehicleSaleReversalService (AUT-2946)', () => {
       data: {
         inventory_role: VehicleInventoryRole.USED,
         stock_status: VehicleStockStatus.IN_STOCK,
-        stock_cost_basis: dec('15000.00'),
+        stock_cost_basis: dec('0'),
       },
     });
     expect(setOwnerInTx).toHaveBeenCalledWith(
@@ -142,6 +142,13 @@ describe('VehicleSaleReversalService (AUT-2946)', () => {
         entryType: VehicleLedgerEntryType.SALE,
         amount: dec('19900.00'),
         reversalOfId: 'ledger-sale-1',
+      }),
+      tx,
+    );
+    expect(ledger.append).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entryType: VehicleLedgerEntryType.ADJUSTMENT,
+        amount: dec('15000.00'),
       }),
       tx,
     );

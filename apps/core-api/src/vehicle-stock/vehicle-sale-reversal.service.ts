@@ -124,6 +124,7 @@ export class VehicleSaleReversalService {
       extraWhere: { site_id: siteId },
       conflictMessage: SALE_STATE_CHANGED_MESSAGE,
     });
+    const takenBackAt = new Date();
     const restored = await tx.vehicle.updateMany({
       where: {
         id: sale.vehicle_id,
@@ -137,8 +138,9 @@ export class VehicleSaleReversalService {
         stock_status: VehicleStockStatus.IN_STOCK,
         // Deliberate: the take-back is a new stock receipt, so Standzeit restarts and the sale's own
         // ledger rows (posted before this date) stay out of the next sale's cost window.
-        stock_received_at: new Date(),
-        stock_cost_basis: sale.cost_basis_snapshot,
+        stock_received_at: takenBackAt,
+        // The ADJUSTMENT row below brings it up to the original cost basis.
+        stock_cost_basis: new Prisma.Decimal(0),
       },
     });
     if (restored.count === 0) {
@@ -171,7 +173,21 @@ export class VehicleSaleReversalService {
         amount: sale.sale_price,
         vehicleSaleId: sale.id,
         reversalOfId: saleEntry?.id,
+        postingDate: takenBackAt,
         notes: 'Reversed by full credit note (AUT-2946)',
+      },
+      tx,
+    );
+    // The new stock cycle starts at the original cost basis: the next sale reads its basis from the
+    // ledger rows since `stock_received_at`, and the purchase rows lie before it.
+    await this.ledger.append(
+      {
+        vehicleId: sale.vehicle_id,
+        entryType: VehicleLedgerEntryType.ADJUSTMENT,
+        amount: sale.cost_basis_snapshot ?? new Prisma.Decimal(0),
+        vehicleSaleId: sale.id,
+        postingDate: takenBackAt,
+        notes: 'Cost basis carried back into stock (AUT-2946)',
       },
       tx,
     );
