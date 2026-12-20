@@ -605,6 +605,8 @@ describe('Accounting export readiness (e2e)', () => {
       tenantA.tenantId,
       deEntityId,
     );
+    // Last instant of the March period the requests cover.
+    const periodEndLock = new Date(Date.UTC(2026, 2, 31, 23, 59, 59, 999));
     const setLock = (legalEntityId: string, lockDate: Date | null) =>
       tenantPrisma.legalEntityFinanceSettings.updateMany({
         where: { tenant_id: tenantA.tenantId, legal_entity_id: legalEntityId },
@@ -612,10 +614,7 @@ describe('Accounting export readiness (e2e)', () => {
       });
 
     // Only the other entity is locked: the chosen entity stays open.
-    await setLock(
-      otherEntityId as string,
-      new Date('2026-03-31T23:59:59.999Z'),
-    );
+    await setLock(otherEntityId as string, periodEndLock);
     await setLock(deEntityId, null);
     const onlyOtherLocked = await readinessRequest().expect(200);
     expect(onlyOtherLocked.body.periodClosed).toBe(false);
@@ -625,10 +624,10 @@ describe('Accounting export readiness (e2e)', () => {
 
     // Only the chosen entity is locked: it reports its own date and previews.
     await setLock(otherEntityId as string, null);
-    await setLock(deEntityId, new Date('2026-03-31T23:59:59.999Z'));
+    await setLock(deEntityId, periodEndLock);
     const onlyChosenLocked = await readinessRequest().expect(200);
     expect(onlyChosenLocked.body.periodClosed).toBe(true);
-    expect(onlyChosenLocked.body.lockDate).toBe('2026-03-31T23:59:59.999Z');
+    expect(onlyChosenLocked.body.lockDate).toBe(periodEndLock.toISOString());
     await previewRequest().expect(200);
   });
 
