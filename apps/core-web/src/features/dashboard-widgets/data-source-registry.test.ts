@@ -96,3 +96,72 @@ describe('gewaehrleistung-due widget source (AUT-1782)', () => {
     expect(url.searchParams.get('followUpStand')).toBe('ACTIVE')
   })
 })
+
+/** Every `filter_*` field each widget source's list can carry, with where the widget applies it (AUT-2844). */
+const LIST_FILTERS: Array<{ source: string; path: string; field: string; value: string; apiParam?: string; client?: true }> = [
+  { source: 'workshop-orders', path: '/workshop/orders', field: 'status', value: 'INVOICED', apiParam: 'statuses' },
+  { source: 'workshop-orders', path: '/workshop/orders', field: 'order_number', value: 'WO-1', client: true },
+  { source: 'purchase-bills', path: '/purchase-bills', field: 'status', value: 'POSTED', apiParam: 'status' },
+  { source: 'purchase-bills', path: '/purchase-bills', field: 'due', value: 'overdue', apiParam: 'due' },
+  { source: 'purchase-bills', path: '/purchase-bills', field: 'vendorId', value: 'v-1', apiParam: 'vendorId' },
+  { source: 'purchase-bills', path: '/purchase-bills', field: 'vendor_invoice_number', value: 'R-1', client: true },
+  { source: 'invoices', path: '/sales/invoices', field: 'status', value: 'OVERDUE', apiParam: 'status' },
+  { source: 'purchase-orders', path: '/purchase-orders', field: 'status', value: 'DRAFT', apiParam: 'status' },
+  { source: 'sales-orders', path: '/sales-orders', field: 'status', value: 'DRAFT,CONFIRMED', apiParam: 'status' },
+  { source: 'sales-orders', path: '/sales-orders', field: 'order_number', value: 'SO-1', client: true },
+  { source: 'inventory', path: '/inventory', field: 'name', value: 'Filter', apiParam: 'search' },
+  { source: 'inventory', path: '/inventory', field: 'brand', value: 'Bosch', apiParam: 'brand' },
+  { source: 'inventory', path: '/inventory', field: 'location', value: 'A-1', apiParam: 'location' },
+  { source: 'customers', path: '/customers', field: 'type', value: 'COMPANY', apiParam: 'type' },
+  { source: 'customers', path: '/customers', field: 'restricted', value: 'true', apiParam: 'restricted' },
+  { source: 'customers', path: '/customers', field: 'privacy_stale', value: 'true', apiParam: 'privacy_stale' },
+  { source: 'vendors', path: '/vendors', field: 'supportedBrands', value: '1,2', apiParam: 'brandIds' },
+  { source: 'pickerl-due', path: '/vehicles/pickerl-due', field: 'window', value: '90', apiParam: 'window' },
+  { source: 'pickerl-due', path: '/vehicles/pickerl-due', field: 'status', value: 'OVERDUE', apiParam: 'status' },
+]
+
+describe('resolveWidgetRequest list filters (AUT-2844)', () => {
+  it.each(LIST_FILTERS)(
+    'WHEN the $source list is filtered by $field=$value THEN the widget sends it to the API or matches it on the row, never a silent 0',
+    ({ path, field, value, apiParam, client }) => {
+      const request = resolveWidgetRequest(`${path}?filter_${field}=${encodeURIComponent(value)}`)
+      expect(request?.unsupportedFilters).toEqual([])
+      if (apiParam) {
+        const sent = new URL(request?.apiUrl ?? '', 'http://localhost').searchParams.get(apiParam)
+        expect(sent).toContain(value.split(',')[0])
+        // Applied by the API exactly: the client does not match it again on a row.
+        expect(request?.queryParams.filters).toEqual([])
+      }
+      if (client) expect(request?.queryParams.filters).toHaveLength(1)
+    },
+  )
+
+  it.each(['workshop-orders', 'purchase-bills', 'invoices', 'purchase-orders', 'sales-orders', 'inventory', 'customers', 'vendors', 'vehicles', 'pickerl-due', 'gewaehrleistung-due'])(
+    'WHEN the %s widget href has a filter the source does not know THEN it is reported and not matched on rows',
+    (source) => {
+      const path = {
+        'workshop-orders': '/workshop/orders',
+        'purchase-bills': '/purchase-bills',
+        invoices: '/sales/invoices',
+        'purchase-orders': '/purchase-orders',
+        'sales-orders': '/sales-orders',
+        inventory: '/inventory',
+        customers: '/customers',
+        vendors: '/vendors',
+        vehicles: '/vehicles',
+        'pickerl-due': '/vehicles/pickerl-due',
+        'gewaehrleistung-due': '/vehicles/gewaehrleistung-due',
+      }[source]
+      const request = resolveWidgetRequest(`${path}?filter_madeUpFilter=x`)
+      expect(request?.unsupportedFilters).toEqual(['madeUpFilter'])
+      expect(request?.queryParams.filters).toEqual([])
+    },
+  )
+
+  it('WHEN a Kennzahl widget is made from the overdue bills list THEN the API request carries the list filters', () => {
+    const url = new URL(resolveWidgetRequest('/purchase-bills?filter_status=POSTED&filter_due=overdue')?.apiUrl ?? '', 'http://localhost')
+    expect(url.pathname).toBe('/api/purchase-invoices')
+    expect(url.searchParams.get('status')).toBe('POSTED')
+    expect(url.searchParams.get('due')).toBe('overdue')
+  })
+})

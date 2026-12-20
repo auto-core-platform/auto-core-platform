@@ -154,4 +154,26 @@ test.describe('AUT-1254 dashboard widgets show status labels, not codes', () => 
       await testInfo.attach(`dashboard-metric-no-repeated-caption-de-${viewport.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     })
   }
+
+  test('AUT-2844 a count widget from the overdue bills list asks the API with the list filters and shows its count', async ({ page }, testInfo) => {
+    const metric = { id: 'm2', name: 'Überfällige Eingangsrechnungen', sourceKey: 'purchase-bills', sourceLabel: 'Eingangsrechnungen', href: '/purchase-bills?filter_status=POSTED&filter_due=overdue', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-12-05T20:57:26.528Z' }
+    const billUrls: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/api/purchase-invoices')) billUrls.push(request.url())
+    })
+    const errors = await openDashboardWithOrders(page, { widgets: [metric], billRows: [bill('1', 'POSTED')] })
+    await expect(page.getByRole('heading', { name: 'Überfällige Eingangsrechnungen' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '1', exact: true })).toBeVisible()
+    expect(billUrls.some((url) => url.includes('status=POSTED') && url.includes('due=overdue'))).toBe(true)
+    expect(errors).toEqual([])
+    await testInfo.attach('dashboard-bills-overdue-count-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('AUT-2844 a widget with a filter its source does not know says so instead of showing 0', async ({ page }, testInfo) => {
+    const metric = { id: 'm3', name: 'Kunden mit Filter', sourceKey: 'customers', sourceLabel: 'Kunden', href: '/customers?filter_madeUpFilter=x', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-12-05T20:57:26.528Z' }
+    const errors = await openDashboardWithOrders(page, { widgets: [metric] })
+    await expect(page.getByTestId('widget-unsupported-filter')).toHaveText('Filter wird hier nicht unterstützt: madeUpFilter')
+    expect(errors).toEqual([])
+    await testInfo.attach('dashboard-widget-unsupported-filter-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
 })
