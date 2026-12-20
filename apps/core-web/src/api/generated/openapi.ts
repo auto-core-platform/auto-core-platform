@@ -10814,6 +10814,8 @@ export interface components {
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
+            /** @description A bin is reserved above on-hand; availability is shown as 0 (AUT-3123) */
+            availability_clamped: boolean;
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
             warehouse_location: string | null;
@@ -10912,6 +10914,8 @@ export interface components {
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
+            /** @description A bin is reserved above on-hand; availability is shown as 0 (AUT-3123) */
+            availability_clamped: boolean;
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
             warehouse_location: string | null;

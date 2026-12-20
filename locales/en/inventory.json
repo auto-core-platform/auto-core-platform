@@ -108,6 +108,7 @@
     "name": "Name",
     "price": "Price",
     "availability": "Availability",
+    "availabilityClamped": "Reserved above stock. Correct the stock or release the reservation.",
     "availabilityReadOnlyHint": "Availability is ledger-derived and read-only.",
     "category": "Category",
     "location": "Location",

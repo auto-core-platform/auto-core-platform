@@ -42,6 +42,8 @@ export interface AtpTotals {
   quantityOnHand: Prisma.Decimal;
   quantityReserved: Prisma.Decimal;
   quantityAvailable: Prisma.Decimal;
+  /** Set by `sumAtp` when a bin was reserved above on-hand and counted as available 0 (AUT-3123). */
+  availabilityClamped?: boolean;
 }
 
 interface AtpContext {
@@ -362,13 +364,15 @@ export class AtpService {
           quantityAvailable: totals.quantityAvailable.add(
             Prisma.Decimal.max(raw, 0),
           ),
+          availabilityClamped: totals.availabilityClamped || raw.lt(0),
         };
       },
       {
         quantityOnHand: new Prisma.Decimal(0),
         quantityReserved: new Prisma.Decimal(0),
         quantityAvailable: new Prisma.Decimal(0),
-      },
+        availabilityClamped: false,
+      } as AtpTotals,
     );
   }
 
