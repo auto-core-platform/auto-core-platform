@@ -38586,7 +38586,7 @@
           "preferences"
         ]
       },
-      "CommunicationEventSummaryDto": {
+      "CommunicationHistoryEventDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -38671,6 +38671,10 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "has_contact_point": {
+            "type": "boolean",
+            "description": "False when the entry has no contact point (no address on file): it has no effect."
           }
         },
         "required": [
@@ -38681,7 +38685,8 @@
           "sequence",
           "recorded_at",
           "occurred_at",
-          "source"
+          "source",
+          "has_contact_point"
         ]
       },
       "CommunicationHistoryResponseDto": {
@@ -38690,7 +38695,7 @@
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/CommunicationEventSummaryDto"
+              "$ref": "#/components/schemas/CommunicationHistoryEventDto"
             }
           },
           "meta": {

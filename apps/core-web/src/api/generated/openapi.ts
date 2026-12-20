@@ -12005,7 +12005,7 @@ export interface components {
             processing_status: "ACTIVE" | "RESTRICTED" | "ERASURE_PENDING" | "TOMBSTONED";
             preferences: components["schemas"]["ChannelPreferenceDto"][];
         };
-        CommunicationEventSummaryDto: {
+        CommunicationHistoryEventDto: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
@@ -12026,9 +12026,11 @@ export interface components {
             text_snapshot?: string | null;
             /** Format: uuid */
             signature_request_id?: string | null;
+            /** @description False when the entry has no contact point (no address on file): it has no effect. */
+            has_contact_point: boolean;
         };
         CommunicationHistoryResponseDto: {
-            data: components["schemas"]["CommunicationEventSummaryDto"][];
+            data: components["schemas"]["CommunicationHistoryEventDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
         };
         RecordCommunicationEventDto: {

@@ -173,6 +173,7 @@
     "CLAIMED_FITMENT": "Behauptete Passform.",
     "COMMAND_ID_REUSED": "Diese Befehls-ID wurde bereits verwendet. Bitte starten Sie einen neuen Befehl.",
     "COMMUNICATION_CONTROLLER_REQUIRED": "Bitte wählen Sie den verantwortlichen Betrieb aus, da mehrere Betriebe aktiv sind.",
+    "CONSENT_CONTACT_POINT_REQUIRED": "Ohne hinterlegte E-Mail-Adresse oder Telefonnummer kann keine Einwilligung erteilt werden.",
     "CONTEXT_MISMATCH": "Der Gültigkeitskontext passt nicht mehr zu Ihrem Zugriff.",
     "CONTEXT_REQUIRED": "Diese Liste erfordert einen aktuellen Gültigkeitskontext.",
     "CONTRACT_VERSION_UNSUPPORTED": "Diese Version des Befehlsschemas wird nicht unterstützt.",
