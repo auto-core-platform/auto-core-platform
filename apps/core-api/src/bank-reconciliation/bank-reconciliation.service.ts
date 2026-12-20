@@ -161,6 +161,30 @@ function toAllocationDto(payment: BankPaymentRow) {
   };
 }
 
+// A returned debit is open work; other debits are skipped (AUT-2912).
+function importStatus(entry: ParsedCamt053Entry): BankTransactionStatus {
+  return entry.isCredit || entry.isReturnDebit
+    ? BankTransactionStatus.UNMATCHED
+    : BankTransactionStatus.IGNORED;
+}
+
+function importedCounts(entries: ParsedCamt053Entry[]) {
+  const count = (test: (entry: ParsedCamt053Entry) => boolean) =>
+    entries.filter(test).length;
+  return {
+    importedCreditCount: count((e) => e.isCredit),
+    importedDebitCount: count((e) => !e.isCredit && !e.isReturnDebit),
+    importedReturnDebitCount: count((e) => e.isReturnDebit),
+  };
+}
+
+function unallocatedOf(
+  row: { is_return_debit: boolean; amount: Prisma.Decimal },
+  allocated: Prisma.Decimal,
+): string {
+  return row.is_return_debit ? '0.00' : row.amount.minus(allocated).toFixed(2);
+}
+
 function toTransactionDto(row: {
   id: string;
   legal_entity_id: string;
@@ -219,9 +243,7 @@ function toTransactionDto(row: {
     returns_transaction_id: row.returns_transaction_id,
     allocated_amount: allocated.toFixed(2),
     // A return debit is never allocated to invoices: it has no remainder to work off.
-    unallocated_amount: row.is_return_debit
-      ? '0.00'
-      : row.amount.minus(allocated).toFixed(2),
+    unallocated_amount: unallocatedOf(row, allocated),
     latest_allocation_amount: latest?.amount.toFixed(2) ?? null,
     latest_allocation_invoice_number: latest?.invoice.invoice_number ?? null,
     allocations: [...row.payments]
@@ -397,11 +419,7 @@ export class BankReconciliationService {
             reference_text: entry.referenceText,
             bank_ref: entry.bankRef,
             is_return_debit: entry.isReturnDebit,
-            // A returned debit is open work; other debits are skipped (AUT-2912).
-            status:
-              entry.isCredit || entry.isReturnDebit
-                ? BankTransactionStatus.UNMATCHED
-                : BankTransactionStatus.IGNORED,
+            status: importStatus(entry),
           })),
         });
       }
@@ -416,12 +434,7 @@ export class BankReconciliationService {
         creditEntries,
         debitEntries,
         importedCount: newEntries.length,
-        importedCreditCount: newEntries.filter((e) => e.isCredit).length,
-        importedDebitCount: newEntries.filter(
-          (e) => !e.isCredit && !e.isReturnDebit,
-        ).length,
-        importedReturnDebitCount: newEntries.filter((e) => e.isReturnDebit)
-          .length,
+        ...importedCounts(newEntries),
         duplicateCount,
         skippedZeroCount: screened.skippedZeroCount,
         rejectedFutureCount: screened.rejectedFutureCount,

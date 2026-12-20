@@ -932,12 +932,10 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
   )
 
   const returnDebit = useBankReturnDebit(data.selectedTx, canManageReconciliation)
-  const confirmReturn = returnDebit.confirm
-  const onConfirmReturn = useCallback(() => void confirmReturn(), [confirmReturn])
 
   useBankReconciliationPalette({
     canConfirmReturn: returnDebit.canConfirm,
-    onConfirmReturn,
+    onConfirmReturn: returnDebit.confirmSync,
     canManageReconciliation,
     isOpenTx,
     canIgnore,

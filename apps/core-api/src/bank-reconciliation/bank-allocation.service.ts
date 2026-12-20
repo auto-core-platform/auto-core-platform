@@ -297,6 +297,33 @@ function paymentsToReverse(
   return payments.filter((payment) => payment.bank_confirm_version === latest);
 }
 
+type UndoFinish = {
+  status: BankTransactionStatus;
+  after: Prisma.InputJsonObject;
+};
+
+// A plain undo reopens or keeps the transfer; a returned direct debit settles it as given.
+function undoOutcome(
+  selected: Payment[],
+  remaining: number,
+  finish: UndoFinish | undefined,
+): UndoFinish {
+  if (finish) return finish;
+  return {
+    status: remaining
+      ? BankTransactionStatus.MATCHED
+      : BankTransactionStatus.UNMATCHED,
+    after: {
+      event: 'bank_reconciliation.undo',
+      allocations: selected.map((payment) => ({
+        id: payment.id,
+        invoiceId: payment.invoice_id,
+        amount: payment.amount.toFixed(2),
+      })),
+    },
+  };
+}
+
 @Injectable()
 export class BankAllocationService {
   constructor(
@@ -525,10 +552,7 @@ export class BankAllocationService {
   private async reverse(
     context: ActionContext,
     allocationId?: string,
-    options: {
-      all?: boolean;
-      finish?: { status: BankTransactionStatus; after: Prisma.InputJsonObject };
-    } = {},
+    options: { all?: boolean; finish?: UndoFinish } = {},
   ) {
     const { tx, payments, access, transfer } = context;
     if (!payments.length) throw bankMatchConflict();
@@ -597,26 +621,11 @@ export class BankAllocationService {
     if (reversed.count !== selected.length) throw bankMatchConflict();
 
     const remaining = payments.filter((payment) => !ids.includes(payment.id));
-    if (options.finish) {
-      return this.commitAction(
-        { ...context, payments: remaining },
-        options.finish.status,
-        options.finish.after,
-      );
-    }
+    const outcome = undoOutcome(selected, remaining.length, options.finish);
     return this.commitAction(
       { ...context, payments: remaining },
-      remaining.length
-        ? BankTransactionStatus.MATCHED
-        : BankTransactionStatus.UNMATCHED,
-      {
-        event: 'bank_reconciliation.undo',
-        allocations: selected.map((payment) => ({
-          id: payment.id,
-          invoiceId: payment.invoice_id,
-          amount: payment.amount.toFixed(2),
-        })),
-      },
+      outcome.status,
+      outcome.after,
     );
   }
 

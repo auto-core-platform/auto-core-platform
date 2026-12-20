@@ -42,7 +42,10 @@ export function useBankReturnDebit(selectedTx: BankTransactionItem | null, canMa
     }
   }, [canManage, confirmMutation, debit, selected, t])
 
+  const confirmSync = useCallback(() => void confirm(), [confirm])
+
   return {
+    confirmSync,
     isReturnDebit: debit !== null,
     suggestions,
     isLoading: suggestionsQuery.isLoading,

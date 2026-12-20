@@ -371,6 +371,18 @@ function isReversalEntry(entry: XmlNode, txDtls: XmlNode | undefined): boolean {
   );
 }
 
+function entryFlags(
+  entry: XmlNode,
+  txDtls: XmlNode | undefined,
+  isCredit: boolean,
+  currency: string,
+) {
+  return {
+    nonEur: isCredit && currency !== 'EUR',
+    isReturnDebit: !isCredit && isReversalEntry(entry, txDtls),
+  };
+}
+
 function parseEntry(
   entry: XmlNode,
   entryIndex: number,
@@ -434,14 +446,13 @@ function parseEntry(
     isCredit,
     amount,
     currency,
-    nonEur: isCredit && currency !== 'EUR',
+    ...entryFlags(entry, txDtls, isCredit, currency),
     bookingDate,
     valueDate,
     bankRef,
     remitterName: extractRemitterName(txDtls, isCredit),
     remitterIban: extractRemitterIban(txDtls),
     referenceText: extractReferenceText(entry, txDtls),
-    isReturnDebit: !isCredit && isReversalEntry(entry, txDtls),
   };
 }
 
