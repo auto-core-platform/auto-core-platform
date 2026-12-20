@@ -672,6 +672,30 @@ export function useBillPaymentTerms(params: {
   }
 }
 
+type QueuedBillFields = {
+  vendorId?: string
+  vendorInvoiceNumber?: string
+  invoiceDate?: string
+  dueDate?: string
+  documentTotal?: string
+  lines?: BillLine[]
+}
+
+/** Autosave snapshot: the fields a change names win, every other field keeps its current value. */
+function mergeQueuedBillFields(
+  current: Required<QueuedBillFields>,
+  next: QueuedBillFields,
+): Required<QueuedBillFields> {
+  const changed = Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined))
+  return { ...current, ...changed }
+}
+
+/** Site VAT policy and the line defaults it gives for the chosen supplier (AUT-2883). */
+function usePurchaseTaxDefaults(vendor: Parameters<typeof taxDefaultsForVendor>[0]) {
+  const taxPolicy = usePurchaseTaxPolicy()
+  return { taxPolicy, taxDefaults: taxDefaultsForVendor(vendor, taxPolicy) }
+}
+
 export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, onSuccess, onCancel }: PurchaseBillFormProps) {
   const isEdit = Boolean(initialData)
 
@@ -693,13 +717,14 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const [isCreating, setIsCreating] = useState(false)
 
   const quickEntry = usePurchaseBillQuickEntry()
-  const taxPolicy = usePurchaseTaxPolicy()
   const vendorData = usePurchaseBillVendorData(
     vendorId,
     initialData?.id,
     quickEntry.debouncedSearchQuery,
     receiptFilter,
   )
+
+  const { taxPolicy, taxDefaults } = usePurchaseTaxDefaults(vendorData.selectedVendor)
 
   const createMutation = useCreatePurchaseInvoice()
   const updateMutation = useUpdatePurchaseInvoice()
@@ -728,24 +753,12 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
       },
     })
 
-  const queueSave = (
-    next: {
-      vendorId?: string
-      vendorInvoiceNumber?: string
-      invoiceDate?: string
-      dueDate?: string
-      documentTotal?: string
-      lines?: BillLine[]
-    },
-    immediate = false,
-  ) => {
+  const queueSave = (next: QueuedBillFields, immediate = false) => {
     triggerAutoSave({
-      vendorId: next.vendorId ?? vendorId,
-      vendorInvoiceNumber: next.vendorInvoiceNumber ?? vendorInvoiceNumber,
-      invoiceDate: next.invoiceDate ?? invoiceDate,
-      dueDate: next.dueDate ?? dueDate,
-      documentTotal: next.documentTotal ?? documentTotal,
-      lines: next.lines ?? linesManager.lines,
+      ...mergeQueuedBillFields(
+        { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, documentTotal, lines: linesManager.lines },
+        next,
+      ),
       immediate,
     })
   }
@@ -756,7 +769,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     isEdit,
     unbilledItems: vendorData.unbilledItems,
     stagedItem: quickEntry.stagedItem,
-    taxDefaults: taxDefaultsForVendor(vendorData.selectedVendor, taxPolicy),
+    taxDefaults,
     newQty: quickEntry.newQty,
     onClearQuickEntry: quickEntry.clearQuickEntry,
     onQueueSave: queueSave,
