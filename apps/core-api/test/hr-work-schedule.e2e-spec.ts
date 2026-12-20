@@ -43,6 +43,22 @@ describe('HR Work Schedule API (e2e)', () => {
   let realtimeService: DashboardRealtimeService;
   let emitEntityUpdatedSpy: jest.SpyInstance;
 
+  /** Days of the latest stored version: a later-dated version with the same weekly minutes needs no leave conversion. */
+  async function latestStoredDays() {
+    const latest = await prisma.employeeWorkSchedule.findFirstOrThrow({
+      where: { tenant_id: tenantId, employee_id: employeeId },
+      orderBy: { effective_from: 'desc' },
+      include: { days: { orderBy: { weekday: 'asc' } } },
+    });
+    return latest.days.map((day) => ({
+      weekday: day.weekday,
+      isWorking: day.is_working,
+      startTime: day.start_time,
+      endTime: day.end_time,
+      breakMinutes: day.break_minutes,
+    }));
+  }
+
   async function createOwnerVersion(effectiveFrom: string) {
     const response = await request(app.getHttpServer())
       .post(`/api/hr/employees/${employeeId}/work-schedule`)
@@ -359,7 +375,11 @@ describe('HR Work Schedule API (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post(`/api/hr/employees/${employeeId}/work-schedule`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ siteId, effectiveFrom: '2028-01-01', days: scheduleDays })
+      .send({
+        siteId,
+        effectiveFrom: '2028-01-01',
+        days: await latestStoredDays(),
+      })
       .expect(201);
 
     expect(response.body.effectiveFrom).toBe('2028-01-01');
@@ -379,7 +399,7 @@ describe('HR Work Schedule API (e2e)', () => {
   });
 
   it('accepts omitted times on non-working days', async () => {
-    const daysWithOmittedTimes = scheduleDays.map((day) => {
+    const daysWithOmittedTimes = (await latestStoredDays()).map((day) => {
       if (day.isWorking) {
         return day;
       }
@@ -400,7 +420,11 @@ describe('HR Work Schedule API (e2e)', () => {
     const createResponse = await request(app.getHttpServer())
       .post(`/api/hr/employees/${employeeId}/work-schedule`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ siteId, effectiveFrom: '2028-04-01', days: scheduleDays })
+      .send({
+        siteId,
+        effectiveFrom: '2028-04-01',
+        days: await latestStoredDays(),
+      })
       .expect(201);
 
     expect(emitEntityUpdatedSpy).toHaveBeenCalledWith(
