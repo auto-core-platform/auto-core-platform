@@ -3962,7 +3962,7 @@
     },
     "TENANT_CONTEXT_MISMATCH": {
       "public": true,
-      "params": []
+      "params": ["activeTenantId"]
     },
     "TENANT_INACTIVE": {
       "public": true,

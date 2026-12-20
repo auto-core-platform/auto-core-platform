@@ -108,7 +108,7 @@ describe('Tenant context on writes (AUT-3220 e2e)', () => {
       'X-ACP-Tenant-Id': tenantB.tenantId,
     }).expect(412);
     expect(response.body.code).toBe('TENANT_CONTEXT_MISMATCH');
-    expect(response.body.activeTenantId).toBe(tenantA.tenantId);
+    expect(response.body.params.activeTenantId).toBe(tenantA.tenantId);
     expect(await countCustomers(tenantA.tenantId)).toBe(0);
     expect(await countCustomers(tenantB.tenantId)).toBe(0);
   });

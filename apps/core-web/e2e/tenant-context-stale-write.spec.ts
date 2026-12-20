@@ -49,7 +49,7 @@ async function mockCustomers(page: Page, state: { tenantHeaders: Array<string | 
       await route.fulfill({
         status: 412,
         contentType: 'application/json',
-        body: JSON.stringify({ statusCode: 412, code: 'TENANT_CONTEXT_MISMATCH', message: 'x', activeTenantId: 'e2e-tenant-two-id' }),
+        body: JSON.stringify({ statusCode: 412, code: 'TENANT_CONTEXT_MISMATCH', message: 'x', params: { activeTenantId: 'e2e-tenant-two-id' } }),
       });
       return;
     }

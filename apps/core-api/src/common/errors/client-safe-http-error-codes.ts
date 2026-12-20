@@ -1545,6 +1545,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   LEAVE_BEFORE_HIRE_DATE: ['hiredOn'],
   LEAVE_NO_WORK_SCHEDULE: ['date'],
   // Names the booked period (dd.MM.yyyy HH:mm), the follow-up customer's display name only, and the lowest valid return odometer.
+  // AUT-3220: the tenant the user works in now; the web notice names it.
+  TENANT_CONTEXT_MISMATCH: ['activeTenantId'],
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo', 'bookedBy'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],

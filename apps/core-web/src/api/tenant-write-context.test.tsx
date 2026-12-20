@@ -41,7 +41,7 @@ describe('tenant write context (AUT-3220)', () => {
     await reportIfTenantContextMismatch(answer(412, { code: 'CONTEXT_MISMATCH' }), 0)
     await reportIfTenantContextMismatch(answer(409, { code: 'TENANT_CONTEXT_MISMATCH' }), 0)
     expect(listener).not.toHaveBeenCalled()
-    await reportIfTenantContextMismatch(answer(412, { code: 'TENANT_CONTEXT_MISMATCH', activeTenantId: 'tenant-a' }), 0)
+    await reportIfTenantContextMismatch(answer(412, { code: 'TENANT_CONTEXT_MISMATCH', params: { activeTenantId: 'tenant-a' } }), 0)
     expect(listener).toHaveBeenCalledWith({ activeTenantId: 'tenant-a' })
     unsubscribe()
   })
@@ -65,7 +65,7 @@ describe('TenantContextMismatchDialog', () => {
     )
     expect(screen.queryByRole('alertdialog')).toBeNull()
     await reportIfTenantContextMismatch(
-      new Response(JSON.stringify({ code: 'TENANT_CONTEXT_MISMATCH', activeTenantId: 'tenant-a' }), {
+      new Response(JSON.stringify({ code: 'TENANT_CONTEXT_MISMATCH', params: { activeTenantId: 'tenant-a' } }), {
         status: 412,
         headers: { 'Content-Type': 'application/json' },
       }),

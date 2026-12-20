@@ -44,10 +44,10 @@ export function subscribeTenantContextMismatch(listener: Listener): () => void {
 export async function reportIfTenantContextMismatch(response: Response, startedInGeneration: number): Promise<void> {
   if (response.status !== 412) return
   try {
-    const body = (await response.clone().json()) as { code?: unknown; activeTenantId?: unknown }
+    const body = (await response.clone().json()) as { code?: unknown; params?: { activeTenantId?: unknown } }
     if (startedInGeneration !== getClientSessionGeneration()) return
     if (body.code !== TENANT_CONTEXT_MISMATCH_CODE) return
-    const activeTenantId = typeof body.activeTenantId === 'string' ? body.activeTenantId : null
+    const activeTenantId = typeof body.params?.activeTenantId === 'string' ? body.params.activeTenantId : null
     listeners.forEach((listener) => listener({ activeTenantId }))
   } catch {
     // Not JSON: not this error.

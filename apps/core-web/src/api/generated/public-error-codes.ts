@@ -1196,6 +1196,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   STOCK_TRANSFER_SHIP_SOURCE_REQUIRED: ["lineId","sku"],
   STOCK_TRANSFER_SOURCE_BIN_FROZEN: ["lineId","sku"],
   TASK_HAS_OPEN_PART_REQUEST: ["parts"],
+  TENANT_CONTEXT_MISMATCH: ["activeTenantId"],
   TYRE_DOT_FUTURE_DATE: ["position"],
   TYRE_DOT_INVALID_FORMAT: ["position"],
   TYRE_DOT_INVALID_WEEK: ["position"],
