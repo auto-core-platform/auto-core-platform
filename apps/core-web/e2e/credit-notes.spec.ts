@@ -4,6 +4,7 @@ import { mockScopeContextHandshake } from './utils/scope-context-handshake';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockCursorList } from './utils/cursor-list-mock';
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
+import { formatLocalDateInZone } from '../src/lib/format/timezone';
 import enSales from '../../../locales/en/sales.json' with { type: 'json' };
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' };
 import { DE_COMMON } from './helpers/de-common';
@@ -615,6 +616,120 @@ test.describe('Credit notes UI', () => {
     await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
     await expect(page.getByText(deErrorCode('FISCAL_PERIOD_LOCKED'))).toBeVisible();
   });
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2944 WHEN an old invoice gets a credit note and the period is locked THEN the date is today and the field names the lock day (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await mockShellApis(page);
+      const errors = trackErrors(page, { status: 422, urlSuffix: `/api/invoices/${INVOICE_ID}/credit-notes` });
+      const [year, month, day] = formatLocalDateInZone(new Date(), 'Europe/Vienna').split('-');
+      const today = `${day}.${month}.${year}`;
+      const lockDay = `${year}-${month}-${day}`;
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), async (route) => {
+        if (route.request().method() === 'POST') {
+          await route.fulfill({
+            status: 422,
+            json: { code: 'FISCAL_PERIOD_LOCKED', message: 'locked', lockDay },
+          });
+          return;
+        }
+        await route.fulfill({ json: createMockInvoiceCreditContext() });
+      });
+      await page.goto(`/sales/invoices/${INVOICE_ID}`);
+      await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+
+      const dialog = page.getByRole('dialog');
+      const dateInput = dialog.getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate);
+      await expect(dateInput).toHaveValue(today);
+      await testInfo.attach(`aut-2944-credit-date-prefilled-today-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await dialog.getByLabel(DE_FINANCE.columns.reason).fill('Mangel');
+      await dialog.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
+      await expect(dateInput).toHaveAttribute('aria-invalid', 'true');
+      await expect(
+        dialog.getByText(DE_FINANCE.creditNotes.createDialog.lockedDateHint.replace('{{date}}', today)),
+      ).toBeVisible();
+      await testInfo.attach(`aut-2944-credit-date-locked-hint-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('AUT-2944 WHEN the invoice is dated today THEN the credit date stays valid', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await mockShellApis(page);
+    const errors = trackErrors(page);
+    const siteToday = formatLocalDateInZone(new Date(), 'Europe/Vienna');
+    const [year, month, day] = siteToday.split('-');
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: { ...finalizedInvoice, date: `${siteToday}T00:00:00.000Z` } }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.fulfill({ json: createMockInvoiceCreditContext() }),
+    );
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+
+    const dateInput = page.getByRole('dialog').getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate);
+    await expect(dateInput).toHaveValue(`${day}.${month}.${year}`);
+    await expect(dateInput).not.toHaveAttribute('aria-invalid', 'true');
+    await testInfo.attach('aut-2944-credit-date-invoice-today-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(errors).toEqual([]);
+  });
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2944 WHEN a draft date is changed into a locked period THEN the field names the lock day (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await mockShellApis(page);
+      const errors = trackErrors(page, { status: 422, urlSuffix: `/api/credit-notes/${CREDIT_NOTE_ID}` });
+      const draftCredit = createMockCreditNote({
+        id: CREDIT_NOTE_ID,
+        originalInvoiceId: INVOICE_ID,
+        status: 'DRAFT',
+        version: 1,
+      });
+      // The mock draft is dated 22 Sep; the new date lies after the invoice date but before the lock day.
+      const newDate = '2026-09-25';
+      const lockDay = '2026-09-30';
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), async (route) => {
+        if (route.request().method() === 'PATCH') {
+          await route.fulfill({ status: 422, json: { code: 'FISCAL_PERIOD_LOCKED', message: 'locked', lockDay } });
+          return;
+        }
+        await route.fulfill({ json: draftCredit });
+      });
+
+      await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+      const dateInput = page.getByLabel(DE_FINANCE.columns.date);
+      await expect(dateInput).toBeVisible();
+      const [y, m, d] = newDate.split('-');
+      await dateInput.fill(`${d}.${m}.${y}`);
+
+      await expect(dateInput).toHaveAttribute('aria-invalid', 'true');
+      await expect(
+        page.getByText(DE_FINANCE.creditNotes.createDialog.lockedDateHint.replace('{{date}}', '30.09.2026')),
+      ).toBeVisible();
+      await testInfo.attach(`aut-2944-draft-date-locked-hint-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(errors).toEqual([]);
+    });
+  }
 
   test('blocked: over-credit finalize conflict surfaces error', { tag: ['@golden-invoice'] }, async ({ page }) => {
     const staleDraft = createMockCreditNote({

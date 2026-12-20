@@ -107,6 +107,7 @@ describe('parseCamt053', () => {
       remitterName: 'Muster GmbH',
       remitterIban: 'AT483200000012345864',
       referenceText: 'Rechnung RE-2026-0042',
+      isReturnDebit: false,
     });
 
     expect(stmt.entries[1]).toMatchObject({
@@ -350,5 +351,44 @@ describe('parseCamt053', () => {
       );
       expect(refs).toEqual(['SAMMEL-1/A', 'SAMMEL-1/B']);
     });
+  });
+});
+
+describe('parseCamt053 return debits (AUT-2912)', () => {
+  const entry = (indicator: string, extra: string, details = '') => `
+    <Ntry>
+      <Amt Ccy="EUR">2734.08</Amt>
+      <CdtDbtInd>${indicator}</CdtDbtInd>
+      ${extra}
+      <Sts>BOOK</Sts>
+      <BookgDt><Dt>2026-11-11</Dt></BookgDt>
+      <AcctSvcrRef>REF-${indicator}-${extra.length}</AcctSvcrRef>
+      <NtryDtls><TxDtls>${details}</TxDtls></NtryDtls>
+    </Ntry>`;
+  const file = (entries: string) => `<?xml version="1.0"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><Stmt>
+  <Id>S</Id><Acct><Id><IBAN>AT611904300234573201</IBAN></Id></Acct>${entries}
+</Stmt></BkToCstmrStmt></Document>`;
+  const flags = (xml: string) =>
+    parseCamt053(file(xml)).statements[0].entries.map((e) => e.isReturnDebit);
+
+  it('flags a debit with RvslInd true as a return debit', () => {
+    expect(flags(entry('DBIT', '<RvslInd>true</RvslInd>'))).toEqual([true]);
+  });
+
+  it('flags a debit with return info (RtrInf) as a return debit', () => {
+    expect(
+      flags(entry('DBIT', '', '<RtrInf><Rsn><Cd>AM04</Cd></Rsn></RtrInf>')),
+    ).toEqual([true]);
+  });
+
+  it('keeps ordinary debits, RvslInd false and credits unflagged', () => {
+    expect(
+      flags(
+        entry('DBIT', '') +
+          entry('DBIT', '<RvslInd>false</RvslInd>') +
+          entry('CRDT', '<RvslInd>true</RvslInd>'),
+      ),
+    ).toEqual([false, false, false]);
   });
 });

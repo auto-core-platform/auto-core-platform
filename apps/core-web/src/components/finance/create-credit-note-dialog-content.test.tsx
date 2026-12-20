@@ -3,10 +3,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Invoice } from '@/api/types'
 import deFinance from '../../../../../locales/de/finance.json'
+import { defaultCreditNoteDate } from '@/lib/credit-note-date'
+import { addLocalDays } from '@/lib/format/timezone'
 import { CreateCreditNoteDialog } from './create-credit-note-dialog-content'
 
 const mocks = vi.hoisted(() => ({
-  creditContext: undefined as { remainingLines: unknown[] } | undefined,
+  creditContext: undefined as { remainingLines: unknown[]; coverageStatus?: string } | undefined,
   toastError: vi.fn(),
   mutateAsync: vi.fn(),
 }))
@@ -201,5 +203,129 @@ describe('CreateCreditNoteDialog amount credit (AUT-1348)', () => {
     fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modePartial }))
 
     expect(await screen.findByText(deFinance.creditNotes.createDialog.noPartialLines)).toBeVisible()
+  })
+})
+
+describe('CreateCreditNoteDialog invoice with a negative line (AUT-2943)', () => {
+  afterEach(() => {
+    cleanup()
+    mocks.creditContext = undefined
+    vi.clearAllMocks()
+  })
+
+  const negativeInvoice = {
+    ...invoice,
+    items: [
+      { id: 'item-a', description: 'Lichtmaschine AT', unit_price: '300.00', tax_rate: 20 },
+      { id: 'item-d', description: 'Altteilpfand Rückgabe', unit_price: '-50.00', tax_rate: 20 },
+    ],
+  } as unknown as Invoice
+  const context = {
+    remainingLines: [
+      { originalItemId: 'item-a', remainingQuantity: '1.000', remainingNet: '300.00', remainingTax: '60.00', remainingGross: '360.00', originalQuantity: '1.000', originalNet: '300.00', originalTax: '60.00' },
+      { originalItemId: 'item-d', remainingQuantity: '1.000', remainingNet: '-50.00', remainingTax: '-10.00', remainingGross: '-60.00', originalQuantity: '1.000', originalNet: '-50.00', originalTax: '-10.00' },
+    ],
+  }
+
+  async function openPartial() {
+    mocks.creditContext = context
+    renderDialog(negativeInvoice)
+    fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Rückgabe' } })
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modePartial }))
+  }
+
+  it('WHEN the full credit is previewed THEN it shows 300,00 gross including the negative line', () => {
+    mocks.creditContext = context
+    renderDialog(negativeInvoice)
+    expect(screen.getByTestId('credit-note-preview-gross')).toHaveTextContent('300,00')
+  })
+
+  it('WHEN partial credit is chosen THEN the negative line is listed with its note and both lines add up', async () => {
+    await openPartial()
+    expect(await screen.findByTestId('credit-negative-line')).toHaveTextContent(deFinance.creditNotes.createDialog.negativeLine)
+    fireEvent.change(await screen.findByRole('textbox', { name: /Lichtmaschine AT/ }), { target: { value: '1' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /Altteilpfand/ }), { target: { value: '1' } })
+    expect(screen.getByTestId('credit-note-preview-gross')).toHaveTextContent('300,00')
+  })
+
+  it('WHEN only the negative line has a quantity THEN a blocker with the next step shows and nothing is sent', async () => {
+    await openPartial()
+    fireEvent.change(await screen.findByRole('textbox', { name: /Altteilpfand/ }), { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+    expect(await screen.findByText(deFinance.creditNotes.createDialog.toast.negativeOnly)).toHaveAttribute('role', 'alert')
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('WHEN price reduction is chosen THEN the negative line is not offered', async () => {
+    mocks.creditContext = context
+    renderDialog(negativeInvoice)
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modeAmount }))
+    expect(await screen.findByRole('textbox', { name: /Lichtmaschine AT/ })).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: /Altteilpfand/ })).toBeNull()
+  })
+  it('WHEN nothing is left to credit (+50 and -50 remain) THEN Create is disabled with a visible reason', () => {
+    mocks.creditContext = { ...context, coverageStatus: 'FULLY_CREDITED' }
+    renderDialog(negativeInvoice)
+    expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.creditNotes.createDialog.fullyCredited)
+  })
+})
+
+describe('CreateCreditNoteDialog default date and fiscal lock (AUT-2944)', () => {
+  it('WHEN the browser day lags behind the site day THEN the pre-filled site today is valid', () => {
+    // 23:30 UTC on 9 Dec is already 10 Dec in Europe/Vienna; the invoice is from November.
+    const originalTz = process.env.TZ
+    process.env.TZ = 'UTC'
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T23:30:00Z'))
+    try {
+      renderDialog({ ...invoice, date: '2026-11-21T00:00:00.000Z' } as Invoice)
+
+      const dateInput = screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)
+      expect(dateInput).toHaveValue('10.12.2026')
+      expect(dateInput).not.toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeEnabled()
+    } finally {
+      if (originalTz === undefined) delete process.env.TZ
+      else process.env.TZ = originalTz
+    }
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.clearAllMocks()
+  })
+
+  it('WHEN the invoice is from last month THEN the date is pre-filled with today, not the invoice date', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-19T10:00:00Z'))
+    renderDialog({ ...invoice, date: '2026-11-21T00:00:00.000Z' } as Invoice)
+
+    expect(screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)).toHaveValue('19.12.2026')
+  })
+
+  it('WHEN the API answers FISCAL_PERIOD_LOCKED THEN the field names the lock day and a later date clears it', async () => {
+    // Dates derive from today in the site time zone (no fixed date): the lock day is yesterday..
+    const today = defaultCreditNoteDate('2026-11-21', 'Europe/Vienna')
+    const lockDay = addLocalDays(today, -1)
+    mocks.mutateAsync.mockRejectedValueOnce({
+      response: { status: 422, data: { code: 'FISCAL_PERIOD_LOCKED', lockDay } },
+    })
+    renderDialog({ ...invoice, date: '2026-11-21T00:00:00.000Z' } as Invoice)
+    fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Mangel' } })
+    fireEvent.change(screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate), { target: { value: lockDay } })
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+
+    const hint = await screen.findByText(/^Bis \d{2}\.\d{2}\.\d{4} gesperrt\. Bitte ein späteres Datum wählen\.$/)
+    const dateInput = screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)
+    expect(hint).toHaveAttribute('role', 'alert')
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeDisabled()
+
+    fireEvent.change(dateInput, { target: { value: today } })
+    expect(dateInput).not.toHaveAttribute('aria-invalid', 'true')
   })
 })

@@ -4,6 +4,7 @@ export interface BankImportResult {
   importedCount: number
   importedCreditCount: number
   importedDebitCount: number
+  importedReturnDebitCount: number
   duplicateCount: number
   skippedZeroCount: number
   rejectedFutureCount: number
@@ -35,6 +36,9 @@ export function bankImportToast(t: TFunction<'finance'>, result: BankImportResul
   if (result.importedCreditCount > 0) {
     parts.push(t('bankReconciliation.uploadCredits', { count: result.importedCreditCount }))
   }
+  if (result.importedReturnDebitCount > 0) {
+    parts.push(t('bankReconciliation.uploadReturnDebits', { count: result.importedReturnDebitCount }))
+  }
   if (result.importedDebitCount > 0) {
     parts.push(t('bankReconciliation.uploadDebitsSkipped', { count: result.importedDebitCount }))
   }
@@ -42,5 +46,5 @@ export function bankImportToast(t: TFunction<'finance'>, result: BankImportResul
     parts.push(t('bankReconciliation.uploadDuplicatesSkipped', { count: result.duplicateCount }))
   }
   parts.push(...skipped)
-  return { kind: 'success', message: `${parts.join(', ')}.`, showOpen: result.importedCreditCount > 0 }
+  return { kind: 'success', message: `${parts.join(', ')}.`, showOpen: result.importedCreditCount + result.importedReturnDebitCount > 0 }
 }

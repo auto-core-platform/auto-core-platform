@@ -28,6 +28,8 @@ export type ParsedCamt053Entry = {
   remitterName: string | null;
   remitterIban: string | null;
   referenceText: string | null;
+  /** Debit the bank booked as a reversal (`RvslInd` or return info): a returned direct debit (AUT-2912). */
+  isReturnDebit: boolean;
   /**
    * Set on a payment split out of a collective booking (AUT-2911): the
    * reference and total of the original booking, so an earlier import that
@@ -364,6 +366,31 @@ function extractReferenceText(
   );
 }
 
+function isTrueFlag(value: string | null): boolean {
+  return value !== null && ['true', '1'].includes(value.toLowerCase());
+}
+
+/** `RvslInd` on the entry or its details, or a `RtrInf` return block on the transaction. */
+function isReversalEntry(entry: XmlNode, txDtls: XmlNode | undefined): boolean {
+  return (
+    isTrueFlag(textOf(child(entry, 'RvslInd'))) ||
+    isTrueFlag(textOf(child(txDtls, 'RvslInd'))) ||
+    child(txDtls, 'RtrInf') !== undefined
+  );
+}
+
+function entryFlags(
+  entry: XmlNode,
+  txDtls: XmlNode | undefined,
+  isCredit: boolean,
+  currency: string,
+) {
+  return {
+    nonEur: isCredit && currency !== 'EUR',
+    isReturnDebit: !isCredit && isReversalEntry(entry, txDtls),
+  };
+}
+
 function parseEntry(entry: XmlNode, entryIndex: number): ParsedCamt053Entry[] {
   if (!isBookedStatus(entry)) {
     return [];
@@ -425,7 +452,7 @@ function parseEntry(entry: XmlNode, entryIndex: number): ParsedCamt053Entry[] {
     isCredit,
     amount,
     currency,
-    nonEur: isCredit && currency !== 'EUR',
+    ...entryFlags(entry, txDtls, isCredit, currency),
     bookingDate,
     valueDate,
     bankRef,

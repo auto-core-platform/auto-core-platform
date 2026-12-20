@@ -152,6 +152,7 @@
       "CANCELLED_DOCUMENT": "Storniert",
       "INACTIVE_SITE_BLOCKED": "Inaktiver Standort",
       "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto fehlt",
+      "EXPORT_AMOUNT_UNWRITABLE": "Betrag nicht exportierbar",
       "PURCHASE_NUMBER_UNWRITABLE": "Rechnungsnummer nicht exportierbar",
       "PURCHASE_PROFILE_UNSUPPORTED": "Profil ohne Eingangsrechnungen",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Steuersatz ohne Vorsteuerschlüssel"
@@ -176,6 +177,7 @@
       "CANCELLED_DOCUMENT": "Stornierte Rechnung: fehlt in der Datei. Nur bei Bedarf manuell buchen.",
       "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen.",
       "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto beim Lieferanten hinterlegen (nur Ziffern).",
+      "EXPORT_AMOUNT_UNWRITABLE": "Negative Position: in diesem Profil manuell buchen.",
       "PURCHASE_NUMBER_UNWRITABLE": "Gebuchte Rechnung stornieren und mit gültiger Nummer neu erfassen (kein „;“, „\"“ oder führendes „-“, „+“, „=“, „@“).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Im Exportprofil ein Aufwandskonto für Eingangsrechnungen hinterlegen. BMD unterstützt keine Eingangsrechnungen: manuell buchen.",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Im Exportprofil Steuercode für den Satz hinterlegen. Sonst manuell buchen."
@@ -280,6 +282,7 @@
       "infoText": "Kaufmännische Korrektur. Kein Lager-Rücklauf und keine Erstattung.",
       "creditDate": "Gutschriftsdatum",
       "beforeInvoiceDateHint": "Datum liegt vor dem Rechnungsdatum {{date}}",
+      "lockedDateHint": "Bis {{date}} gesperrt. Bitte ein späteres Datum wählen.",
       "futureDateHint": "Datum liegt in der Zukunft",
       "reasonPlaceholder": "Begründen Sie die Korrektur",
       "correctionType": "Korrekturart",
@@ -289,8 +292,11 @@
       "creditedQuantities": "Gutgeschriebene Mengen",
       "loadingRemaining": "Verbleibende Positionen werden geladen…",
       "noPartialLines": "Für eine Teilgutschrift sind keine Rechnungspositionen mehr verfügbar.",
+      "fullyCredited": "Nichts mehr gutzuschreiben. Rechnung ist ausgeglichen.",
+      "negativeLine": "Minusposition: nur zusammen mit einer positiven Position",
       "toast": {
         "reasonRequired": "Bitte geben Sie einen Grund für die Gutschrift ein.",
+        "negativeOnly": "Eine Minusposition lässt sich nur zusammen mit einer positiven Position gutschreiben.",
         "partialRequired": "Geben Sie mindestens eine gutgeschriebene Menge für eine Teilgutschrift ein.",
         "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie den Entwurf anlegen.",
         "created": "Gutschrift-Entwurf angelegt",
@@ -1086,6 +1092,8 @@
     "uploadCredits_other": "{{count}} Zahlungseingänge zum Abgleich",
     "uploadDebitsSkipped_one": "{{count}} Zahlungsausgang übersprungen",
     "uploadDebitsSkipped_other": "{{count}} Zahlungsausgänge übersprungen",
+    "uploadReturnDebits_one": "{{count}} Rücklastschrift zu prüfen",
+    "uploadReturnDebits_other": "{{count}} Rücklastschriften zu prüfen",
     "uploadDuplicatesSkipped_one": "{{count}} Duplikat übersprungen",
     "uploadDuplicatesSkipped_other": "{{count}} Duplikate übersprungen",
     "uploadZeroSkipped_one": "{{count}} 0-€-Buchung übersprungen",
@@ -1194,7 +1202,8 @@
       "confirm": "Rückgängig machen",
       "splitMessage": "Alle Zuordnungen von {{remitter}} (zusammen {{amount}}) zurücknehmen oder eine einzeln wählen.",
       "confirmAll": "Alle rückgängig machen",
-      "allocationUndoLabel": "{{invoiceNumber}} rückgängig machen"
+      "allocationUndoLabel": "{{invoiceNumber}} rückgängig machen",
+      "linkedMessage": "Die Verbindung für {{remitter}} ({{amount}}) wird gelöst. Die erfasste Überweisung und die Rechnung bleiben unverändert."
     },
     "cmdk": {
       "heading": "Bankabgleich"
@@ -1255,7 +1264,9 @@
         "quarter": "Quartal",
         "all": "Alle"
       },
-      "toBeforeFrom": "Bis liegt vor Von."
+      "toBeforeFrom": "Bis liegt vor Von.",
+      "account": "Konto",
+      "allAccounts": "Alle Konten"
     },
     "ignoreDialog": {
       "title": "Grund für Ignorieren",
@@ -1328,7 +1339,42 @@
       "batchReversals_other": "{{count}} Rücknahmen",
       "loadMore": "Mehr laden"
     },
-    "uploadFormatHintLabel": "Hinweis zum Dateiformat"
+    "uploadFormatHintLabel": "Hinweis zum Dateiformat",
+    "recorded": {
+      "heading": "Bereits erfasste Überweisung",
+      "noDoubleBooking": "Verbinden bucht nichts doppelt. Rechnung und offene Posten bleiben gleich.",
+      "line": "Bereits erfasst am {{date}}: {{number}}, {{amount}}",
+      "link": "Mit erfasster Überweisung verbinden",
+      "linking": "Verbinde …",
+      "linked": "Mit erfasster Überweisung zu {{invoiceNumber}} verbunden.",
+      "linkFailed": "Verbinden fehlgeschlagen.",
+      "duplicateTitle": "Überweisung schon erfasst",
+      "duplicateMessage": "Auf dieser Rechnung ist schon eine gleich hohe Überweisung erfasst. Trotzdem ein zweites Mal buchen?",
+      "duplicateCancel": "Abbrechen",
+      "duplicateConfirm": "Trotzdem buchen"
+    },
+    "returnDebit": {
+      "badge": "Rücklastschrift",
+      "heading": "Ursprüngliche Zahlung",
+      "infoText": "Bestätigen nimmt die Zahlung zurück, öffnet die Rechnung wieder und erledigt beide Umsätze.",
+      "noMatch": "Keine passende Zahlung gefunden.",
+      "loadFailed": "Vorschläge konnten nicht geladen werden.",
+      "invoices": "Rechnung: {{numbers}}",
+      "noInvoice": "Ohne Rechnung",
+      "confirm": "Rücklastschrift bestätigen",
+      "confirming": "Wird bestätigt…",
+      "pickPayment": "Zahlung auswählen.",
+      "confirmed": "Rechnung wieder offen, beide Umsätze erledigt.",
+      "confirmFailed": "Rücklastschrift konnte nicht bestätigt werden.",
+      "linked": "Bestätigt: Zahlung zurückgenommen, Rechnung wieder offen.",
+      "reason": {
+        "INVOICE_REFERENCE": "Rechnungsnr. im Text",
+        "SAME_IBAN": "Gleiche IBAN",
+        "SAME_AMOUNT": "Gleicher Betrag"
+      },
+      "takenBack": "Rücklastschrift: Zahlung zurückgenommen",
+      "noPayment": "Keine Zahlung – ignorieren möglich."
+    }
   },
   "legacyOpenItems": {
     "title": "Offene Posten Vorsystem",

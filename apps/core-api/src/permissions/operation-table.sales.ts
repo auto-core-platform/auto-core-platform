@@ -521,7 +521,24 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'BankReconciliationController.listReturnSuggestions': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'BankReconciliationController.confirmReturn': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
   'BankReconciliationController.confirm': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.linkPayment': op(
     'bank_reconciliation.manage',
     ADMINS_ACCOUNTING,
     'tenant',

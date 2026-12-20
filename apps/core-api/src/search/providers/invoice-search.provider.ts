@@ -1,3 +1,7 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -97,7 +101,7 @@ function toResult({ row, score }: ScoredRow<InvoiceRow>): SearchResult {
 /** Issued invoices (by invoice number) and drafts (by draft number such as RE-D-13). */
 export class InvoiceSearchProvider implements SearchProvider {
   readonly type = 'invoice';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
+  readonly allowedRoles = listReadRoles(SEARCH_READ_OPERATIONS.invoice);
 
   constructor(private readonly prisma: PrismaService) {}
 

@@ -38,8 +38,11 @@ function previewAtOriginalPrice(credited: number, remaining: RemainingBalance): 
   const originalQty = Number(originalQuantity)
   if (remainingNet === undefined || remainingTax === undefined || originalNet === undefined) return null
   if (!(originalQty > 0) || originalTax === undefined) return null
-  const net = Math.min(roundCents((Number(originalNet) * credited) / originalQty), Number(remainingNet))
-  const tax = Math.min(roundCents((Number(originalTax) * credited) / originalQty), Number(remainingTax))
+  // Negative lines (deposit return, discount line) keep their sign; the caps compare magnitudes.
+  const sign = Number(originalNet) < 0 ? -1 : 1
+  const cap = (value: number, limit: string) => Math.min(Math.abs(value), Math.abs(Number(limit)))
+  const net = sign * cap(roundCents((Number(originalNet) * credited) / originalQty), remainingNet)
+  const tax = sign * cap(roundCents((Number(originalTax) * credited) / originalQty), remainingTax)
   return roundCents(net + tax)
 }
 

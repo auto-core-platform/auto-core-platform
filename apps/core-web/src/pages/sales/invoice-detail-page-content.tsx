@@ -223,6 +223,7 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
           open={creditNotes.dialogOpen}
           onOpenChange={creditNotes.setDialogOpen}
           onCreated={creditNotes.openCreditNote}
+          siteTimezone={settlement?.siteTimezone}
         />
       ) : null}
 

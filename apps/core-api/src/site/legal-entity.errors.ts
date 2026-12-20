@@ -11,3 +11,22 @@ export function activeSitesConflict(): ConflictException {
     message: 'Cannot deactivate a legal entity that still has an active site.',
   });
 }
+
+export const LEGAL_ENTITY_BANK_ACCOUNT_ERROR_CODES = {
+  IBAN_IN_USE: 'LEGAL_ENTITY_IBAN_IN_USE',
+  IBAN_INVALID: 'LEGAL_ENTITY_BANK_ACCOUNT_IBAN_INVALID',
+} as const;
+
+export function ibanInUseConflict(): ConflictException {
+  return new ConflictException({
+    code: LEGAL_ENTITY_BANK_ACCOUNT_ERROR_CODES.IBAN_IN_USE,
+    field: 'iban',
+    field_issues: [
+      {
+        field: 'iban',
+        code: LEGAL_ENTITY_BANK_ACCOUNT_ERROR_CODES.IBAN_IN_USE,
+      },
+    ],
+    message: 'This IBAN already belongs to a legal entity of this tenant.',
+  });
+}

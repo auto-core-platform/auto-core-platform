@@ -37,6 +37,7 @@ vi.mock('@/api/site-admin', async (importOriginal) => {
 vi.mock('@/components/settings/document-branding/DocumentBrandingSettings', () => ({
   DocumentBrandingSettings: () => null,
 }))
+vi.mock('@/components/settings/legal-entity-bank-accounts', () => ({ LegalEntityBankAccounts: () => null }))
 vi.mock('@/components/settings/ShopSuppliesCard', () => ({ ShopSuppliesCard: () => null }))
 
 registerGermanUiForTests()

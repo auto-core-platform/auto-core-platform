@@ -4,12 +4,14 @@ import { Check, EyeOff, Landmark, Loader2, Undo2 } from 'lucide-react'
 import {
   isOpenBankTransaction,
   isPartiallyAllocated,
+  type BankRecordedTransfer,
   type BankReferencedInvoice,
   type BankSuggestion,
   type BankTransactionAllocation,
   type BankTransactionItem,
   type BankTransactionStatus,
 } from '@/api/useBankReconciliation'
+import { shortIban } from './BankImportStatus'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import {
   AlertDialog,
@@ -29,7 +31,10 @@ import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/
 import { Skeleton } from '@/components/ui/skeleton'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
 import { ReferencedInvoicesNotice } from './bank-referenced-invoices'
+import { RecordedTransfersSuggestion } from './bank-recorded-transfers'
 import type { BankSuggestionChecks } from '@/pages/finance/useBankSuggestionChecks'
+import { BankReturnDebitPanel, ReturnDebitBadge } from './bank-return-debit-panel'
+import type { BankReturnDebitState } from '@/pages/finance/useBankReturnDebit'
 import { BankAllocationList } from './bank-allocation-list'
 import { ManualMatchSection } from './bank-manual-match'
 import { IgnoredDetailInfo, IgnoredRowSummary } from './bank-ignored-info'
@@ -103,10 +108,12 @@ function TransactionRow({
   tx,
   isSelected,
   onSelect,
+  showAccount,
 }: {
   tx: BankTransactionItem
   isSelected: boolean
   onSelect: (id: string) => void
+  showAccount: boolean
 }) {
   const { t } = useTranslation(['finance'])
   return (
@@ -134,6 +141,11 @@ function TransactionRow({
           {formatSignedAmount(tx)}
         </span>
       </div>
+      {tx.is_return_debit ? (
+        <div className="mt-1">
+          <ReturnDebitBadge />
+        </div>
+      ) : null}
       <PartialSummary tx={tx} className="mt-1 text-xs" />
       <IgnoredRowSummary tx={tx} />
       <div className="mt-1 flex items-start justify-between gap-2 text-xs text-muted-foreground">
@@ -141,6 +153,11 @@ function TransactionRow({
           <CollectiveHint count={tx.collective_count} />
           {tx.reference_text ? (
             <span className="max-w-full truncate">{tx.reference_text}</span>
+          ) : null}
+          {showAccount ? (
+            <span className="shrink-0" data-testid="bank-row-account">
+              {shortIban(tx.receiving_iban)}
+            </span>
           ) : null}
         </div>
         <span className="shrink-0">{formatDate(tx.booking_date)}</span>
@@ -211,6 +228,7 @@ function TransactionListRows({
   hasNextPage,
   isFetchingNextPage,
   onLoadMore,
+  showAccount,
 }: {
   transactions: readonly BankTransactionItem[]
   selectedTxId: string | null
@@ -218,6 +236,7 @@ function TransactionListRows({
   hasNextPage: boolean
   isFetchingNextPage: boolean
   onLoadMore: () => void
+  showAccount: boolean
 }) {
   const { t } = useTranslation(['finance'])
   return (
@@ -228,7 +247,13 @@ function TransactionListRows({
         className="space-y-2"
       >
         {transactions.map((tx) => (
-          <TransactionRow key={tx.id} tx={tx} isSelected={tx.id === selectedTxId} onSelect={onSelect} />
+          <TransactionRow
+            key={tx.id}
+            tx={tx}
+            isSelected={tx.id === selectedTxId}
+            onSelect={onSelect}
+            showAccount={showAccount}
+          />
         ))}
       </div>
       {hasNextPage ? (
@@ -268,6 +293,8 @@ export function TransactionListPane({
   isFetchingNextPage: boolean
   onLoadMore: () => void
   onUploadClick: () => void
+  /** More than one receiving account: each row names its account. */
+  showAccount: boolean
 }) {
   useRestoreRowFocus(rows.selectedTxId, rows.transactions)
 
@@ -543,7 +570,9 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
           <PartialSummary tx={transaction} className="text-sm" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {isPartiallyAllocated(transaction) ? (
+          {transaction.is_return_debit ? (
+            <ReturnDebitBadge />
+          ) : isPartiallyAllocated(transaction) ? (
             <Badge variant="secondary">{t('bankReconciliation.partialBadge')}</Badge>
           ) : transaction.status !== 'UNMATCHED' ? (
             <StatusBadge status={transaction.status} />
@@ -760,6 +789,8 @@ export type BankUndoDialogTarget = {
   remitterName: string | null
   amount: string
   invoiceNumber?: string
+  /** Only a recorded transfer that was linked: undo removes the link and keeps the payment (AUT-2913). */
+  linked?: boolean
   /** Allocations of a multi-invoice confirmation, each undoable on its own. */
   allocations?: BankUndoAllocation[]
 }
@@ -823,7 +854,9 @@ function matchedUndoCopy(t: FinanceT, target: BankUndoDialogTarget | null, remit
   const invoiceNumber = target?.invoiceNumber
   return {
     title: t('bankReconciliation.undoDialog.title'),
-    message: invoiceNumber
+    message: target?.linked
+      ? t('bankReconciliation.undoDialog.linkedMessage', { remitter, amount })
+      : invoiceNumber
       ? t('bankReconciliation.undoDialog.allocationMessage', { remitter, amount, invoiceNumber })
       : t('bankReconciliation.undoDialog.message', { remitter, amount }),
     confirmLabel: t('bankReconciliation.undoDialog.confirm'),
@@ -890,6 +923,9 @@ type DetailPaneProps = {
   transaction: BankTransactionItem | null
   suggestions: readonly BankSuggestion[]
   referencedInvoices: readonly BankReferencedInvoice[]
+  recordedTransfers: readonly BankRecordedTransfer[]
+  onLinkRecordedTransfer: (transfer: BankRecordedTransfer) => void
+  isLinking: boolean
   isLoadingSuggestions: boolean
   isSuggestionsError: boolean
   onRetrySuggestions: () => void
@@ -932,6 +968,9 @@ function OpenTransactionPanel({
   DetailPaneProps,
   | 'transaction'
   | 'referencedInvoices'
+  | 'recordedTransfers'
+  | 'onLinkRecordedTransfer'
+  | 'isLinking'
   | 'onRequestUndo'
   | 'onRequestAllocationUndo'
   | 'canUndoTransaction'
@@ -970,9 +1009,15 @@ function OpenTransactionPanel({
 export function TransactionDetailPane({
   transaction,
   referencedInvoices,
+  recordedTransfers,
+  onLinkRecordedTransfer,
+  isLinking,
   onRequestAllocationUndo,
+  returnDebit,
+  canManageReturn,
   ...pane
-}: DetailPaneProps) {
+}: DetailPaneProps & { returnDebit: BankReturnDebitState; canManageReturn: boolean }) {
+  const { t } = useTranslation('finance')
   if (!transaction) return null
   const isOpen = isOpenBankTransaction(transaction)
 
@@ -987,6 +1032,27 @@ export function TransactionDetailPane({
           onRequestUndo={onRequestAllocationUndo}
         />
         <IgnoredDetailInfo tx={transaction} />
+        {transaction.is_return_debit && transaction.status === 'MATCHED' ? (
+          <p className="text-sm text-muted-foreground" data-testid="bank-return-linked">
+            {t('bankReconciliation.returnDebit.linked')}
+          </p>
+        ) : null}
+        {returnDebit.isReturnDebit ? (
+          <BankReturnDebitPanel
+            state={returnDebit}
+            canManage={canManageReturn}
+            isIgnoring={pane.isIgnoring}
+            onIgnore={pane.onIgnore}
+          />
+        ) : null}
+        {isOpen ? (
+          <RecordedTransfersSuggestion
+            transfers={recordedTransfers}
+            isBusy={pane.isConfirming || pane.isIgnoring}
+            isLinking={isLinking}
+            onLink={onLinkRecordedTransfer}
+          />
+        ) : null}
         {isOpen ? <ReferencedInvoicesNotice invoices={referencedInvoices} /> : null}
         {isOpen ? (
           <OpenTransactionPanel

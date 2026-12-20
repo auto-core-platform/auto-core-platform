@@ -27,6 +27,8 @@ export const OPEN_ITEM_ISSUE_CODES = {
   UNKNOWN_LEGAL_ENTITY: 'IMPORT_UNKNOWN_LEGAL_ENTITY',
   SNAPSHOT_DATE_MISMATCH: 'IMPORT_SNAPSHOT_DATE_MISMATCH',
   LEGAL_ENTITY_MISMATCH: 'IMPORT_LEGAL_ENTITY_MISMATCH',
+  SNAPSHOT_DATE_IN_FUTURE: 'IMPORT_SNAPSHOT_DATE_IN_FUTURE',
+  SNAPSHOT_OLDER_THAN_CURRENT: 'IMPORT_SNAPSHOT_OLDER_THAN_CURRENT',
 } as const;
 
 export type OpenItemInstalment = { due_date: string; remaining_amount: string };
@@ -50,6 +52,8 @@ export type NormalizedOpenItemRow = {
   balance_as_of: string;
   instalments: OpenItemInstalment[];
   legal_hold: boolean;
+  /** Set when the legal entity's current snapshot is newer than this file (apply needs confirmation). */
+  current_as_of?: string;
 };
 
 export type OpenItemPlanContext = {
@@ -57,6 +61,10 @@ export type OpenItemPlanContext = {
   /** Legal entities of the tenant, active first. */
   legalEntities: { id: string; name: string }[];
   cutoverDate?: string;
+  /** Today in Europe/Vienna; a later balance_as_of is rejected. */
+  today?: string;
+  /** balance_as_of of the current snapshot per legal entity id. */
+  currentAsOfByLegalEntity?: Map<string, string>;
 };
 
 type Cells = Record<string, string>;
@@ -172,6 +180,13 @@ function checkDays(
   }
   if (docDate && docDate > balanceAsOf) {
     issues.push(invalidIssue('doc_date', 'doc_date is after balance_as_of'));
+  }
+  if (ctx.today && balanceAsOf > ctx.today) {
+    issues.push({
+      code: OPEN_ITEM_ISSUE_CODES.SNAPSHOT_DATE_IN_FUTURE,
+      message: `balance_as_of ${balanceAsOf} is after today (${ctx.today})`,
+      field: 'balance_as_of',
+    });
   }
   if (ctx.cutoverDate && balanceAsOf > ctx.cutoverDate) {
     issues.push(
@@ -350,14 +365,34 @@ export function planOpenItemRows(
     if (!row || issues.length > 0) {
       return errorRow(rowNo, externalId, issues);
     }
+    const current = olderThanCurrent(row, ctx);
     return {
       row_no: rowNo,
       external_id: row.external_id,
       action: ImportRowAction.CREATE,
       entity_id: null,
       errors: [],
-      warnings: [],
-      normalized: row,
+      warnings: current
+        ? [
+            {
+              code: OPEN_ITEM_ISSUE_CODES.SNAPSHOT_OLDER_THAN_CURRENT,
+              message: `Current snapshot is as of ${current}; this file is older`,
+              field: 'balance_as_of',
+            },
+          ]
+        : [],
+      normalized: current ? { ...row, current_as_of: current } : row,
     };
   });
+}
+
+/** The current snapshot's day when it is newer than the row's, else null. */
+function olderThanCurrent(
+  row: NormalizedOpenItemRow,
+  ctx: OpenItemPlanContext,
+): string | null {
+  const current = row.legal_entity_id
+    ? ctx.currentAsOfByLegalEntity?.get(row.legal_entity_id)
+    : undefined;
+  return current && row.balance_as_of < current ? current : null;
 }

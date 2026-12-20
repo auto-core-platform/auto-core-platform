@@ -1,4 +1,5 @@
 import { ImportRowAction } from '@prisma/client';
+import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
   planOpenItemRows,
   type NormalizedOpenItemRow,
@@ -189,5 +190,70 @@ describe('planOpenItemRows', () => {
     expect(rows[0].action).toBe(ImportRowAction.CREATE);
     expect(rows[1].action).toBe(ImportRowAction.ERROR);
     expect(rows[1].errors[0].code).toBe('IMPORT_LEGAL_ENTITY_MISMATCH');
+  });
+});
+
+describe('snapshot day checks', () => {
+  const run = (balance: string, ctx: Partial<OpenItemPlanContext>) =>
+    planOpenItemRows(
+      [
+        {
+          rowNo: 2,
+          record: record({
+            balance_as_of: balance,
+            doc_date: '2026-01-15',
+            due_date: '',
+          }),
+        },
+      ],
+      MAPPING,
+      { ...CONTEXT, cutoverDate: undefined, ...ctx },
+    )[0];
+
+  it('rejects a balance_as_of after today with its own code', () => {
+    const row = run('2027-12-31', { today: '2026-12-20' });
+    expect(row.action).toBe(ImportRowAction.ERROR);
+    expect(row.errors.map((issue) => issue.code)).toContain(
+      'IMPORT_SNAPSHOT_DATE_IN_FUTURE',
+    );
+  });
+
+  it('accepts today itself', () => {
+    expect(run('2026-12-20', { today: '2026-12-20' }).action).toBe(
+      ImportRowAction.CREATE,
+    );
+  });
+
+  it('warns and flags rows older than the current snapshot of the legal entity', () => {
+    const row = run('2026-07-22', {
+      currentAsOfByLegalEntity: new Map([['entity-1', '2026-12-18']]),
+    });
+    expect(row.action).toBe(ImportRowAction.CREATE);
+    expect(row.warnings.map((issue) => issue.code)).toEqual([
+      'IMPORT_SNAPSHOT_OLDER_THAN_CURRENT',
+    ]);
+    expect(row.normalized).toMatchObject({ current_as_of: '2026-12-18' });
+  });
+
+  it.each([
+    ['the same day', '2026-12-18', 'entity-1'],
+    ['a newer file', '2026-12-19', 'entity-1'],
+    ['another legal entity', '2026-07-22', 'entity-2'],
+  ])('does not warn for %s', (_name, balance, currentEntity) => {
+    const row = run(balance, {
+      currentAsOfByLegalEntity: new Map([[currentEntity, '2026-12-18']]),
+    });
+    expect(row.warnings).toEqual([]);
+  });
+});
+
+describe('viennaIsoDay as the open items today', () => {
+  it('uses the Vienna calendar day across the UTC midnight', () => {
+    expect(viennaIsoDay(new Date('2026-12-19T23:30:00.000Z'))).toBe(
+      '2026-12-20',
+    );
+    expect(viennaIsoDay(new Date('2026-12-20T22:59:00.000Z'))).toBe(
+      '2026-12-20',
+    );
   });
 });

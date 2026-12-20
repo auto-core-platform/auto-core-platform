@@ -1200,6 +1200,41 @@ export interface paths {
         patch: operations["LegalEntityController_updateLegalEntity"];
         trace?: never;
     };
+    "/api/legal-entities/{id}/bank-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the additional receiving accounts of a legal entity (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["LegalEntityController_listBankAccounts"];
+        put?: never;
+        /** Add an additional receiving account (OWNER/ADMIN) */
+        post: operations["LegalEntityController_addBankAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal-entities/{id}/bank-accounts/{accountId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an additional receiving account (OWNER/ADMIN) */
+        delete: operations["LegalEntityController_removeBankAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sites": {
         parameters: {
             query?: never;
@@ -2840,6 +2875,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-reconciliation/transactions/{id}/return-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_listReturnSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/confirm-return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_confirmReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions/{id}/candidates": {
         parameters: {
             query?: never;
@@ -2866,6 +2933,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["BankReconciliationController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/link-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_linkPayment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11888,6 +11971,18 @@ export interface components {
             /** @description Gates accounting CSV export only; does not affect invoice issuance readiness */
             isEnabled?: boolean;
         };
+        LegalEntityBankAccountDto: {
+            /** Format: uuid */
+            id: string;
+            iban: string;
+            label: string | null;
+        };
+        CreateLegalEntityBankAccountDto: {
+            /** @description IBAN, spaces allowed */
+            iban: string;
+            /** @description e.g. bank name */
+            label?: string;
+        };
         CreateLegalEntityDto: {
             name: string;
             /** @enum {string} */
@@ -14103,7 +14198,7 @@ export interface components {
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -14132,7 +14227,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
             message: string;
         };
         AccountingExportReadinessDocumentDto: {
@@ -14256,6 +14351,16 @@ export interface components {
             score: number;
             reasons: components["schemas"]["BankMatchReasonDto"][];
         };
+        BankRecordedTransferDto: {
+            /** Format: uuid */
+            paymentId: string;
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            amount: string;
+            /** @example 2026-11-03 */
+            transferDate: string | null;
+        };
         BankReferencedInvoiceDto: {
             /** Format: uuid */
             invoiceId: string;
@@ -14266,7 +14371,53 @@ export interface components {
         };
         BankSuggestionsDto: {
             data: components["schemas"]["BankSuggestionDto"][];
+            /** @description AUT-2913: transfers recorded by hand on a named invoice with the same amount; linking books nothing again. */
+            recordedTransfers: components["schemas"]["BankRecordedTransferDto"][];
             referencedInvoices: components["schemas"]["BankReferencedInvoiceDto"][];
+        };
+        BankReturnSuggestionDto: {
+            /** Format: uuid */
+            transactionId: string;
+            /** @description Booking date of the original payment. */
+            bookingDate: string;
+            amount: string;
+            remitterName: string | null;
+            invoiceNumbers: string[];
+            score: number;
+            reasons: ("INVOICE_REFERENCE" | "SAME_IBAN" | "SAME_AMOUNT")[];
+        };
+        BankReturnSuggestionsDto: {
+            data: components["schemas"]["BankReturnSuggestionDto"][];
+        };
+        ConfirmBankReturnDto: {
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
+            /**
+             * Format: uuid
+             * @description The matched credit the returned direct debit takes back.
+             */
+            originalTransactionId: string;
+        };
+        BankAllocationDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoiceId: string;
+            amount: string;
+        };
+        BankTransactionActionDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "UNMATCHED" | "MATCHED" | "IGNORED";
+            version: number;
+            unallocatedAmount: string;
+            allocations: components["schemas"]["BankAllocationDto"][];
         };
         BankCandidateDto: {
             /** Format: uuid */
@@ -14304,22 +14455,22 @@ export interface components {
              * @enum {string}
              */
             source: "MANUAL" | "RULES";
+            /** @description AUT-2913: set to book the amount although a transfer of the same amount was recorded on the invoice without a statement. */
+            acknowledgeRecordedTransfer?: boolean;
         };
-        BankAllocationDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            invoiceId: string;
-            amount: string;
-        };
-        BankTransactionActionDto: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            status: "UNMATCHED" | "MATCHED" | "IGNORED";
-            version: number;
-            unallocatedAmount: string;
-            allocations: components["schemas"]["BankAllocationDto"][];
+        LinkBankPaymentDto: {
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
+            /**
+             * Format: uuid
+             * @description Manually recorded transfer to connect to this statement line.
+             */
+            paymentId: string;
         };
         UndoBankTransactionDto: {
             /** @description Version of the transaction the client saw. */
@@ -14401,6 +14552,8 @@ export interface components {
             importedCount: number;
             importedCreditCount: number;
             importedDebitCount: number;
+            /** @description Returned direct debits (AUT-2912), open work. */
+            importedReturnDebitCount: number;
             duplicateCount: number;
             /** @description Entries of 0.00 EUR, skipped on import. */
             skippedZeroCount: number;
@@ -14437,6 +14590,8 @@ export interface components {
             amount: string;
             confirmed_by_name: string | null;
             confirmed_at: string;
+            /** @description AUT-2913: a transfer recorded by hand and linked to this line; undo only removes the link. */
+            recorded_transfer: boolean;
         };
         BankTransactionItemDto: {
             /** Format: uuid */
@@ -14471,6 +14626,13 @@ export interface components {
             /** @description Amount of the allocation an undo would reverse. */
             latest_allocation_amount: string | null;
             latest_allocation_invoice_number: string | null;
+            /** @description Returned direct debit (RvslInd), AUT-2912. */
+            is_return_debit: boolean;
+            /**
+             * Format: uuid
+             * @description The credit this return debit was confirmed against.
+             */
+            returns_transaction_id: string | null;
             allocations: components["schemas"]["BankTransactionAllocationDto"][];
             createdAt: string;
             /** @description Reason given when a credit was manually ignored. */
@@ -14479,6 +14641,11 @@ export interface components {
             ignored_by: string | null;
             /** @description When the credit was ignored (ISO timestamp). */
             ignored_at: string | null;
+            /**
+             * Format: uuid
+             * @description The return debit that took this payment back (AUT-2912); then the credit is settled, not restorable.
+             */
+            ignored_return_debit_id: string | null;
         };
         ListBankTransactionsResponseDto: {
             data: components["schemas"]["BankTransactionItemDto"][];
@@ -21990,6 +22157,11 @@ export interface components {
              *     ]
              */
             accepted_row_numbers?: number[];
+            /**
+             * @description Confirm that an open items file older than the current snapshot replaces it
+             * @example true
+             */
+            accept_older_snapshot?: boolean;
         };
         TyreStorageSettingsResponseDto: {
             recommendationOverrides: {
@@ -26598,6 +26770,72 @@ export interface operations {
             };
         };
     };
+    LegalEntityController_listBankAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalEntityBankAccountDto"][];
+                };
+            };
+        };
+    };
+    LegalEntityController_addBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLegalEntityBankAccountDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalEntityBankAccountDto"];
+                };
+            };
+        };
+    };
+    LegalEntityController_removeBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     SiteController_listSites: {
         parameters: {
             query?: {
@@ -29392,7 +29630,7 @@ export interface operations {
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
@@ -29533,6 +29771,52 @@ export interface operations {
             };
         };
     };
+    BankReconciliationController_listReturnSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankReturnSuggestionsDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_confirmReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmBankReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_searchCandidates: {
         parameters: {
             query?: {
@@ -29568,6 +29852,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConfirmBankTransactionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_linkPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkBankPaymentDto"];
             };
         };
         responses: {
@@ -29780,6 +30089,8 @@ export interface operations {
                 legal_entity_id?: string;
                 /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
                 q?: string;
+                /** @description AUT-2922: only transactions of this receiving account. */
+                receiving_iban?: string;
             };
             header?: never;
             path?: never;
@@ -29813,6 +30124,8 @@ export interface operations {
                 limit?: number;
                 /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
                 q?: string;
+                /** @description AUT-2922: only transactions of this receiving account. */
+                receiving_iban?: string;
                 sortDirection?: "asc" | "desc";
                 status?: components["schemas"]["BankTransactionStatus"];
             };
@@ -30119,7 +30432,10 @@ export interface operations {
     SalesOrderController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional. The same key (per tenant) with the same body returns the first order and creates no second one. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };

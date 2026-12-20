@@ -899,11 +899,25 @@
       "serverConfirmedReason": "Confirming a bank transaction checks the optimistic version lock, creates a settlement allocation, updates invoice status, and returns the allocationId and new version needed for undo."
     },
     {
+      "operationId": "bankReconciliation.confirmReturn",
+      "owningHook": "useConfirmBankReturn",
+      "sourceFile": "api/useBankReconciliation.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Confirming a returned direct debit checks the optimistic version lock, reverses the original payment, reopens the invoice and settles both bank transactions on the server."
+    },
+    {
       "operationId": "bankReconciliation.ignore",
       "owningHook": "useIgnoreBankTransaction",
       "sourceFile": "api/useBankReconciliation.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Ignoring a bank transaction checks the optimistic version lock and returns the updated version needed for undo."
+    },
+    {
+      "operationId": "bankReconciliation.linkPayment",
+      "owningHook": "useLinkBankPayment",
+      "sourceFile": "api/useBankReconciliation.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Linking a recorded transfer to a bank transaction changes the payment and transaction under version lock; the server decides whether amount, period and export state allow it."
     },
     {
       "operationId": "bankReconciliation.undo",
@@ -1107,6 +1121,20 @@
       "sourceFile": "api/api-keys.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Renewal issues the new key and shortens the old key's expiry in one server transaction; the one-time token is only known after the server answers."
+    },
+    {
+      "operationId": "settings.legalEntityBankAccount.add",
+      "owningHook": "useAddLegalEntityBankAccount",
+      "sourceFile": "api/legal-entity-bank-accounts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks that the IBAN belongs to no other legal entity of the tenant; the conflict is only known after it answers."
+    },
+    {
+      "operationId": "settings.legalEntityBankAccount.remove",
+      "owningHook": "useRemoveLegalEntityBankAccount",
+      "sourceFile": "api/legal-entity-bank-accounts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Removing a receiving account changes which statements the import accepts; the list is reloaded from the server after it answers."
     },
     {
       "operationId": "settings.brand.merge",

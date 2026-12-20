@@ -32,9 +32,29 @@ const writes: [string, Handler][] = [
   ['createLegalEntity', proto.createLegalEntity],
   ['updateLegalEntity', proto.updateLegalEntity],
   ['updateAccountingProfile', proto.updateAccountingProfile],
+  ['addBankAccount', proto.addBankAccount],
+  ['removeBankAccount', proto.removeBankAccount],
+];
+
+const reads: [string, Handler][] = [
+  ['listBankAccounts', proto.listBankAccounts],
 ];
 
 describe('LegalEntityController role matrix (AUT-1661)', () => {
+  describe.each(reads)('%s (AUT-2922)', (_name, handler) => {
+    it.each(['SALES', 'TECH'])('%s is denied', async (role) => {
+      const { guard, context } = guardFor(role, handler);
+      await expect(guard.canActivate(context)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it.each(['ACCOUNTING', 'ADMIN'])('%s is allowed', async (role) => {
+      const { guard, context } = guardFor(role, handler);
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+    });
+  });
+
   describe.each(writes)('%s', (_name, handler) => {
     it.each(['ACCOUNTING', 'SALES', 'TECH'])('%s is denied', async (role) => {
       const { guard, context } = guardFor(role, handler);
