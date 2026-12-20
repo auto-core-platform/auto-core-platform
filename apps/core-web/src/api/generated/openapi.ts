@@ -22080,6 +22080,8 @@ export interface components {
             applied_at: string | null;
             cancellable: boolean;
             undoable: boolean;
+            /** @description Open-item imports only: the published snapshot is still the current one of its legal entity. */
+            is_current_snapshot: boolean;
             apply_failure_code?: string;
         };
         ImportJobListMetaDto: {
