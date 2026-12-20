@@ -25,7 +25,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { isAfterDateInput, latestNotFutureDateInput } from '@/lib/date-utils'
 import { readCreditAmountNet } from '@/lib/credit-note-net-amount'
-import { formatDateShort, formatPercent, formatQuantity, formatQuantityInput } from '@/lib/format'
+import { formatDateShort, formatIsoDateOnlyLocalized, formatPercent, formatQuantity, formatQuantityInput } from '@/lib/format'
 import { readCreditLineAmounts } from '@/lib/credit-note-amounts'
 import { formatInvoiceCustomerName } from '@/api/invoice-list'
 import { formatCurrency } from '@/lib/utils'
@@ -115,14 +115,15 @@ export function CreditNoteInfoCard({
   draft: CreditNoteDraft
   canEditDraft: boolean
 }) {
-  const { t } = useTranslation('finance')
+  const { t, i18n } = useTranslation('finance')
   const originalInvoiceLabel = originalInvoice?.invoice_number ?? creditNote.originalInvoiceId.slice(0, 8)
   const invoiceDate = originalInvoice?.date?.slice(0, 10)
   // The invoice date was set in the site time zone and is never in the future for the API.
   const latestDate = latestNotFutureDateInput(invoiceDate)
   const dateInFuture = isAfterDateInput(draft.date, latestDate)
   const dateBeforeInvoice = draft.dateBeforeInvoice
-  const dateHintId = dateInFuture || dateBeforeInvoice ? 'credit-note-date-hint' : undefined
+  const lockedDay = draft.dateLockedDay
+  const dateHintId = dateInFuture || dateBeforeInvoice || lockedDay ? 'credit-note-date-hint' : undefined
 
   return (
     <Card>
@@ -158,7 +159,7 @@ export function CreditNoteInfoCard({
               minDate={invoiceDate}
               maxDate={latestDate}
               value={draft.date}
-              aria-invalid={dateInFuture || dateBeforeInvoice}
+              aria-invalid={dateInFuture || dateBeforeInvoice || lockedDay !== null}
               aria-describedby={dateHintId}
               onChange={(date) => {
                 draft.setDate(date)
@@ -168,7 +169,11 @@ export function CreditNoteInfoCard({
           ) : (
             <div className="font-medium">{formatDateShort(creditNote.date)}</div>
           )}
-          {canEditDraft && dateBeforeInvoice ? (
+          {canEditDraft && lockedDay ? (
+            <p id="credit-note-date-hint" role="alert" className="text-xs text-destructive">
+              {t('creditNotes.createDialog.lockedDateHint', { date: formatIsoDateOnlyLocalized(lockedDay, i18n.language) })}
+            </p>
+          ) : canEditDraft && dateBeforeInvoice ? (
             <p id="credit-note-date-hint" role="alert" className="text-xs text-destructive">
               {t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })}
             </p>

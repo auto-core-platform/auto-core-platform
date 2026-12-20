@@ -280,6 +280,7 @@
       "infoText": "Kaufmännische Korrektur. Kein Lager-Rücklauf und keine Erstattung.",
       "creditDate": "Gutschriftsdatum",
       "beforeInvoiceDateHint": "Datum liegt vor dem Rechnungsdatum {{date}}",
+      "lockedDateHint": "Bis {{date}} gesperrt. Bitte ein späteres Datum wählen.",
       "futureDateHint": "Datum liegt in der Zukunft",
       "reasonPlaceholder": "Begründen Sie die Korrektur",
       "correctionType": "Korrekturart",

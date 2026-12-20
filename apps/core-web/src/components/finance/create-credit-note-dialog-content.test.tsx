@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Invoice } from '@/api/types'
 import deFinance from '../../../../../locales/de/finance.json'
+import { defaultCreditNoteDate } from '@/lib/credit-note-date'
+import { addLocalDays } from '@/lib/format/timezone'
 import { CreateCreditNoteDialog } from './create-credit-note-dialog-content'
 
 const mocks = vi.hoisted(() => ({
@@ -201,5 +203,43 @@ describe('CreateCreditNoteDialog amount credit (AUT-1348)', () => {
     fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modePartial }))
 
     expect(await screen.findByText(deFinance.creditNotes.createDialog.noPartialLines)).toBeVisible()
+  })
+})
+
+describe('CreateCreditNoteDialog default date and fiscal lock (AUT-2944)', () => {
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.clearAllMocks()
+  })
+
+  it('WHEN the invoice is from last month THEN the date is pre-filled with today, not the invoice date', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-19T10:00:00Z'))
+    renderDialog({ ...invoice, date: '2026-11-21T00:00:00.000Z' } as Invoice)
+
+    expect(screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)).toHaveValue('19.12.2026')
+  })
+
+  it('WHEN the API answers FISCAL_PERIOD_LOCKED THEN the field names the lock day and a later date clears it', async () => {
+    // Dates derive from today in the site time zone (no fixed date): the lock day is yesterday..
+    const today = defaultCreditNoteDate('2026-11-21', 'Europe/Vienna')
+    const lockDay = addLocalDays(today, -1)
+    mocks.mutateAsync.mockRejectedValueOnce({
+      response: { status: 422, data: { code: 'FISCAL_PERIOD_LOCKED', lockDay } },
+    })
+    renderDialog({ ...invoice, date: '2026-11-21T00:00:00.000Z' } as Invoice)
+    fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Mangel' } })
+    fireEvent.change(screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate), { target: { value: lockDay } })
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+
+    const hint = await screen.findByText(/^Bis \d{2}\.\d{2}\.\d{4} gesperrt\. Bitte ein späteres Datum wählen\.$/)
+    const dateInput = screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)
+    expect(hint).toHaveAttribute('role', 'alert')
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeDisabled()
+
+    fireEvent.change(dateInput, { target: { value: today } })
+    expect(dateInput).not.toHaveAttribute('aria-invalid', 'true')
   })
 })
