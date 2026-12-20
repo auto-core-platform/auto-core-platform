@@ -3144,9 +3144,14 @@
     "loadFailed": "Laden fehlgeschlagen. Bitte später erneut versuchen.",
     "retry": "Erneut versuchen",
     "step": {
-      "type": "1. Terminart",
-      "slot": "2. Termin",
-      "contact": "3. Ihre Daten"
+      "type": "Terminart",
+      "slot": "Termin",
+      "contact": "Kontakt",
+      "confirm": "Bestätigen"
+    },
+    "progress": {
+      "aria": "Fortschritt der Buchung",
+      "done": "erledigt"
     },
     "typeGroup": "Terminart",
     "duration": "{{minutes}} Min.",
@@ -3154,10 +3159,22 @@
     "slotsLoading": "Termine werden geladen …",
     "slotsFailed": "Termine konnten nicht geladen werden.",
     "noSlots": "Keine freien Termine in diesem Zeitraum.",
-    "earlier": "Früher",
-    "later": "Später",
-    "slotsAria": "Freie Zeiten am {{day}}",
+    "morning": "Vormittag",
+    "afternoon": "Nachmittag",
+    "calendar": {
+      "monthSpan": "{{first}} – {{last}}",
+      "legend": "Freie Termine",
+      "dayFree_one": "{{day}}, {{count}} freie Zeit",
+      "dayFree_other": "{{day}}, {{count}} freie Zeiten",
+      "dayClosed": "{{day}}, keine freien Zeiten"
+    },
+    "timesFor": "Freie Zeiten am {{day}}",
     "chosen": "Gewählt: {{slot}}",
+    "summary": {
+      "empty": "Bitte Terminart und Termin wählen.",
+      "type": "{{type}} · {{duration}}",
+      "noSlot": "Noch kein Termin gewählt"
+    },
     "fields": {
       "name": "Name",
       "email": "E-Mail",
@@ -3214,7 +3231,8 @@
       "title": "Termin reserviert",
       "slot": "{{slot}} · {{type}}",
       "pending": "Die Werkstatt bestätigt per E-Mail.",
-      "holdUntil": "Reserviert bis {{date}}."
+      "holdUntil": "Reserviert bis {{date}}.",
+      "thanks": "Danke für Ihre Buchung bei {{name}}."
     }
   },
   "taskPackage": {
