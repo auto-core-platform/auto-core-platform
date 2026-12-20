@@ -19,8 +19,11 @@ async function mockScheduleWrites(page: Page, planned: string[]) {
       return route.fulfill({ status: 204 })
     }
     if (request.method() === 'PATCH') {
-      state.patches.push(request.postDataJSON())
-      return route.fulfill(json(200, scheduleOf(standard).current))
+      const patch = request.postDataJSON() as { effectiveFrom: string }
+      state.patches.push(patch)
+      const index = Number(request.url().split('/').pop()?.replace('sched-planned-', ''))
+      state.planned[index] = patch.effectiveFrom
+      return route.fulfill(json(200, scheduleOf(standard, state.planned).history[index + 1]))
     }
     if (request.method() === 'POST') {
       state.posts.push(request.postDataJSON())
@@ -78,6 +81,9 @@ test.describe('AUT-3042 planned work schedule versions', () => {
       expect(state.patches[0]).toMatchObject({ effectiveFrom: iso })
       expect(state.posts).toEqual([])
       await expect(page.getByTestId('new-schedule-version')).toHaveCount(0)
+      const list = page.getByTestId('schedule-upcoming-versions')
+      await expect(list).toContainText(`${day}.${month}.${year}`)
+      await expect(list).not.toContainText('01.01.2062')
       await testInfo.attach(`hr-work-schedule-edit-planned-saved-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
     })
