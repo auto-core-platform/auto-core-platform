@@ -7396,10 +7396,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a work schedule version that has not started yet */
+        delete: operations["HrController_deleteWorkSchedule"];
         options?: never;
         head?: never;
-        /** Correct times on an existing employee work schedule version */
+        /** Correct times, site or (before it starts) date of a work schedule version */
         patch: operations["HrController_updateWorkSchedule"];
         trace?: never;
     };
@@ -9258,6 +9259,74 @@ export interface paths {
         put?: never;
         /** Reverse a manual transfer with a reason (OWNER/ADMIN/ACCOUNTING) */
         post: operations["SettlementController_reverseTransferPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/credit-payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the payout of customer credit of an invoice (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["SettlementController_recordCreditPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/credit-offset-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open invoices of the same customer that can take the credit (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["SettlementController_creditOffsetCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/credit-offsets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Offset customer credit against an open invoice of the same customer (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["SettlementController_recordCreditOffset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/credit-movements/{paymentId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reverse a credit payout or offset with a reason (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["SettlementController_reverseCreditMovement"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14354,7 +14423,7 @@ export interface components {
         };
         BankMatchReasonDto: {
             /** @enum {string} */
-            code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR";
+            code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR" | "IBAN_MATCHES_VENDOR" | "SKONTO_AMOUNT" | "PAYMENT_ALREADY_RECORDED";
             value: string;
         };
         BankSuggestionDto: {
@@ -20669,7 +20738,7 @@ export interface components {
             siteId?: string;
             /**
              * Format: date
-             * @description Accepted for compatibility but ignored; effectiveFrom is immutable.
+             * @description New start date. Only a version that has not started yet may change it.
              */
             effectiveFrom?: string | null;
         };
@@ -22111,6 +22180,8 @@ export interface components {
             applied_at: string | null;
             cancellable: boolean;
             undoable: boolean;
+            /** @description Open-item imports only: the published snapshot is still the current one of its legal entity. */
+            is_current_snapshot: boolean;
             apply_failure_code?: string;
         };
         ImportJobListMetaDto: {
@@ -22993,6 +23064,8 @@ export interface components {
             siteTimezone?: string;
             /** @description Amount still collectable: gross minus finalized credit notes minus settled payments (never negative). Set on GET only. */
             outstanding?: string;
+            /** @description Customer credit of this invoice (paid beyond gross minus credit notes), the cap for a payout or offset. Set on GET only. */
+            invoiceCredit?: string;
             /** @description The most recent individual payment. Its amount is the value of that payment. */
             payment?: components["schemas"]["SettlementPaymentSummaryDto"] | null;
             /** @description Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total. */
@@ -23026,6 +23099,41 @@ export interface components {
         ReverseTransferPaymentDto: {
             /** @description Trimmed, not empty. */
             reason: string;
+        };
+        RecordCreditPayoutDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /**
+             * Format: date
+             * @example 2026-12-14
+             */
+            bookingDate: string;
+            /**
+             * @description EUR, up to the open amount.
+             * @example 60.00
+             */
+            amount: string;
+            /** @description Short reference. No personal data. */
+            reference: string;
+        };
+        RecordCreditOffsetDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /**
+             * Format: date
+             * @example 2026-12-14
+             */
+            bookingDate: string;
+            /**
+             * Format: uuid
+             * @description Open invoice that receives the credit.
+             */
+            targetInvoiceId: string;
+            /**
+             * @description EUR, up to credit and open amount.
+             * @example 60.00
+             */
+            amount: string;
         };
         ReconcileSettlementDto: {
             /** Format: uuid */
@@ -38639,6 +38747,26 @@ export interface operations {
             };
         };
     };
+    HrController_deleteWorkSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     HrController_updateWorkSchedule: {
         parameters: {
             query?: never;
@@ -42120,6 +42248,101 @@ export interface operations {
         };
     };
     SettlementController_reverseTransferPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseTransferPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    SettlementController_recordCreditPayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCreditPayoutDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    SettlementController_creditOffsetCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SettlementController_recordCreditOffset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCreditOffsetDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    SettlementController_reverseCreditMovement: {
         parameters: {
             query?: never;
             header?: never;

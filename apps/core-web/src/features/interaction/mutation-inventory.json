@@ -1151,6 +1151,13 @@
       "serverConfirmedReason": "Approving or rejecting a leave request is a server-side compare-and-set on the open status; the server enforces OWNER/ADMIN, tenant scope and the required reject reason."
     },
     {
+      "operationId": "hr.work-schedule.delete",
+      "owningHook": "useDeleteWorkSchedule",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only the server knows whether a version has already started; it refuses (409) and enforces OWNER/ADMIN and tenant scope, so the list changes only after it answers."
+    },
+    {
       "operationId": "hr.leave-settings.update",
       "owningHook": "useUpdateLeaveSettings",
       "sourceFile": "api/hr.ts",
@@ -1191,6 +1198,27 @@
       "sourceFile": "api/useTransferPayments.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A reversal reopens the invoice and writes an audit entry. The server checks the reason and the period lock; the card marks it only after the server confirmed it."
+    },
+    {
+      "operationId": "invoice.credit.payout",
+      "owningHook": "usePayoutCredit",
+      "sourceFile": "api/useCreditMovements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A payout lowers the customer credit. The server checks role, amount, date and period lock under a lock; the card shows it only after the server confirmed it."
+    },
+    {
+      "operationId": "invoice.credit.offset",
+      "owningHook": "useOffsetCredit",
+      "sourceFile": "api/useCreditMovements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "An offset moves credit to another open invoice and may close it. The server checks customer, legal entity, amount and period lock; the card shows it only after the server confirmed it."
+    },
+    {
+      "operationId": "invoice.credit.reverse",
+      "owningHook": "useReverseCreditMovement",
+      "sourceFile": "api/useCreditMovements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A reversal restores the credit and may reopen an invoice. The server checks the reason and the period lock; the card marks it only after the server confirmed it."
     },
     {
       "operationId": "workshop.estimate.signature.command",

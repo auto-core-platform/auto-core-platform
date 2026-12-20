@@ -23,7 +23,13 @@ export function bankTransaction(overrides: Record<string, unknown>) {
   }
 }
 
-export function bankSuggestion(invoiceId: string, invoiceNumber: string, amount: string, score = 90) {
+export function bankSuggestion(
+  invoiceId: string,
+  invoiceNumber: string,
+  amount: string,
+  score = 90,
+  reasons: { code: string; value: string }[] = [{ code: 'INVOICE_NO_IN_REFERENCE', value: invoiceNumber }],
+) {
   return {
     invoiceId,
     invoiceNumber,
@@ -32,7 +38,7 @@ export function bankSuggestion(invoiceId: string, invoiceNumber: string, amount:
     remainingInvoiceAmount: '0.00',
     unallocatedTransferAmount: '0.00',
     score,
-    reasons: [{ code: 'INVOICE_NO_IN_REFERENCE', value: invoiceNumber }],
+    reasons,
   }
 }
 
@@ -54,7 +60,7 @@ type MockOptions = {
   /** Status code for the undo call; defaults to 200. */
   undoStatus?: number
   /** Tab counts per request; defaults to one open transaction with the transaction amount. */
-  summaryFor?: () => { unmatchedCount: number; unmatchedOpenAmount: string }
+  summaryFor?: () => { unmatchedCount: number; unmatchedOpenAmount: string; matchedCount?: number }
   /** Called for every suggestions request of the transaction. */
   onSuggestions?: () => void
 }
@@ -81,7 +87,7 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
   })
   if (options.summaryFor) {
     await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/summary'), (route) =>
-      route.fulfill(json({ ...options.summaryFor?.(), matchedCount: 0, ignoredCount: 0 })),
+      route.fulfill(json({ matchedCount: 0, ignoredCount: 0, ...options.summaryFor?.() })),
     )
   } else {
     await mockBankTransactionSummary(page, 1, String(transaction.amount))

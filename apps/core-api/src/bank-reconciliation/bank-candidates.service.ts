@@ -10,9 +10,11 @@ import {
   outstanding,
   type BankInvoice,
 } from './bank-matching.query.js';
+import { BankPayableService } from './bank-payable.service.js';
 import {
   loadAllocatableTransfer,
   loadCustomerNames,
+  loadOpenDebit,
 } from './bank-suggestions.service.js';
 
 const CANDIDATE_LIMIT = 20;
@@ -66,10 +68,13 @@ export class BankCandidatesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    private readonly payables: BankPayableService,
   ) {}
 
   async search(id: string, query: string): Promise<BankCandidatesDto> {
     if (!query.trim()) return { data: [] };
+    const debit = await loadOpenDebit(this.prisma, this.tenantContext, id);
+    if (debit) return this.payables.search(this.prisma, debit, query);
     const allocatable = await loadAllocatableTransfer(
       this.prisma,
       this.tenantContext,

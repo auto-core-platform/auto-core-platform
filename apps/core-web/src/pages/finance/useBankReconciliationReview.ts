@@ -28,6 +28,7 @@ import {
 import { getClientSessionGeneration } from '@/auth/client-session-reset'
 import type { BankUndoAllocation, BankUndoDialogTarget } from '@/components/finance/bank-reconciliation-parts'
 import { assessBankSuggestion, canConfirmWithEnter } from '@/components/finance/bank-suggestion-confidence'
+import { isManuallyIgnored } from '@/components/finance/bank-ignored-info'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import {
@@ -79,7 +80,7 @@ function isBankTransactionUndoEligible(tx: BankTransactionItem | null): boolean 
   // A confirmed return debit and the payment it took back stay settled (AUT-2912); an ignored return debit can be restored.
   if (tx.is_return_debit) return tx.status === 'IGNORED'
   if (tx.ignored_return_debit_id) return false
-  return tx.status === 'MATCHED' || (tx.status === 'IGNORED' && tx.is_credit)
+  return tx.status === 'MATCHED' || isManuallyIgnored(tx)
 }
 
 function toUndoDialogTarget(tx: BankTransactionItem): BankUndoDialogTarget | null {

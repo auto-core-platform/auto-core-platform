@@ -2,6 +2,7 @@ import {
   UseGuards,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -377,7 +378,8 @@ export class HrController {
 
   @Patch('employees/:id/work-schedule/:scheduleId')
   @ApiOperation({
-    summary: 'Correct times on an existing employee work schedule version',
+    summary:
+      'Correct times, site or (before it starts) date of a work schedule version',
   })
   @ApiResponse({
     status: 200,
@@ -389,5 +391,18 @@ export class HrController {
     @Body() dto: UpdateEmployeeWorkScheduleDto,
   ): Promise<EmployeeWorkScheduleVersionResponseDto> {
     return this.workSchedule.updateForEmployee(employeeId, scheduleId, dto);
+  }
+
+  @Delete('employees/:id/work-schedule/:scheduleId')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Delete a work schedule version that has not started yet',
+  })
+  @ApiResponse({ status: 204 })
+  async deleteWorkSchedule(
+    @Param('id') employeeId: string,
+    @Param('scheduleId') scheduleId: string,
+  ): Promise<void> {
+    await this.workSchedule.deleteForEmployee(employeeId, scheduleId);
   }
 }

@@ -418,6 +418,39 @@
         "reference": "Referenz eintragen",
         "reason": "Grund eintragen"
       }
+    },
+    "credit": {
+      "payoutAction": "Auszahlung erfassen",
+      "offsetAction": "Mit Rechnung verrechnen",
+      "payoutTitle": "Auszahlung erfassen",
+      "offsetTitle": "Mit Rechnung verrechnen",
+      "available": "Guthaben: {{amount}}",
+      "date": "Datum",
+      "amount": "Betrag (EUR)",
+      "reference": "Referenz",
+      "referenceHint": "Kurz halten, keine personenbezogenen Daten eintragen (max. 140 Zeichen).",
+      "hintLabel": "Hinweis zur Referenz",
+      "target": "Offene Rechnung",
+      "targetOutstanding": "{{number}} · offen {{amount}}",
+      "noTargets": "Keine offene Rechnung dieses Kunden.",
+      "loadFailed": "Die offenen Rechnungen konnten nicht geladen werden.",
+      "payoutSubmit": "Auszahlen",
+      "offsetSubmit": "Verrechnen",
+      "payoutRecorded": "Auszahlung erfasst.",
+      "offsetRecorded": "Guthaben verrechnet.",
+      "payoutFailed": "Die Auszahlung konnte nicht erfasst werden.",
+      "offsetFailed": "Das Guthaben konnte nicht verrechnet werden.",
+      "reverseTitle": "Guthaben-Buchung stornieren",
+      "reversed": "Buchung storniert.",
+      "reverseFailed": "Die Buchung konnte nicht storniert werden.",
+      "sourcePayout": "Auszahlung Guthaben",
+      "sourceOffset": "Verrechnung Guthaben",
+      "disabled": {
+        "date": "Datum wählen (nicht in der Zukunft)",
+        "amount": "Betrag bis zum Guthaben eingeben",
+        "reference": "Referenz eintragen",
+        "target": "Offene Rechnung wählen"
+      }
     }
   },
   "purchaseOrders": {
@@ -1120,7 +1153,7 @@
       "reason": "Grund",
       "by": "Von",
       "at": "Am",
-      "debitNote": "Zahlungsausgang – wird nicht abgeglichen",
+      "debitNote": "Zahlungsausgang ohne passende Eingangsrechnung",
       "noReason": "Kein Grund erfasst"
     },
     "filters": {
@@ -1183,7 +1216,10 @@
       "AMOUNT_EXACT": "Betrag {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Rechnung {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
-      "NAME_SIMILAR": "Name {{value}}"
+      "NAME_SIMILAR": "Name {{value}}",
+      "IBAN_MATCHES_VENDOR": "IBAN {{value}}",
+      "SKONTO_AMOUNT": "Skonto {{value}}",
+      "PAYMENT_ALREADY_RECORDED": "Erfasst {{value}}"
     },
     "actions": {
       "confirm": "Bestätigen",
@@ -1514,7 +1550,7 @@
   "customerCredit": {
     "label": "Guthaben Kunde",
     "noteLabel": "Hinweis zum Guthaben",
-    "note": "Betrag, der über Rechnung minus Gutschriften hinaus bezahlt wurde. Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
+    "note": "Betrag, der über Rechnung minus Gutschriften hinaus bezahlt wurde. Auszahlung oder Verrechnung bei den Zahlungen der Rechnung erfassen."
   },
   "shortages": {
     "title": "Teilebedarf",

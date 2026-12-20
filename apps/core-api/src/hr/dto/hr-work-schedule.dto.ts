@@ -96,7 +96,7 @@ export class UpdateEmployeeWorkScheduleDto extends EmployeeWorkScheduleDaysDto {
     format: 'date',
     nullable: true,
     description:
-      'Accepted for compatibility but ignored; effectiveFrom is immutable.',
+      'New start date. Only a version that has not started yet may change it.',
   })
   @IsOptional()
   @IsDateString({ strict: true })

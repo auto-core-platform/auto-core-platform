@@ -536,3 +536,19 @@ export function useUpdateWorkSchedule(employeeId: string) {
     onSuccess: () => invalidateWorkScheduleQueries(queryClient, employeeId),
   })
 }
+
+export function useDeleteWorkSchedule(employeeId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, HrApiError, string>({
+    mutationKey: ['hr', 'work-schedule', 'delete'],
+    mutationFn: async (scheduleId) => {
+      const response = await fetchWithAuth(
+        `${HR_API}/employees/${employeeId}/work-schedule/${scheduleId}`,
+        { method: 'DELETE' },
+      )
+      if (!response.ok) await parseHrResponse<unknown>(response)
+    },
+    onSuccess: () => invalidateWorkScheduleQueries(queryClient, employeeId),
+  })
+}

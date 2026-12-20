@@ -5,7 +5,7 @@ import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createE2eApp } from './helpers/e2e-suite.js';
+import { setupAccountingInvoiceSuite } from './helpers/accounting-invoice-suite.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import { createRoleBearer } from './helpers/role-session.js';
 import { createWorkshopInvoiceViaApi } from './helpers/workshop-invoice-factory.js';
@@ -27,7 +27,6 @@ describe('Manual transfer payment (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let tenantPrisma: PrismaService;
-  let authService: AuthService;
   let tenant: TestTenantResult;
   let authToken: string;
   let accountingToken: string;
@@ -36,34 +35,17 @@ describe('Manual transfer payment (e2e)', () => {
   let vehicleId: string;
 
   beforeAll(async () => {
-    app = await createE2eApp(undefined, { productionErrorFilter: true });
-    prisma = app.get<PrismaService>(PrismaService);
-    authService = app.get<AuthService>(AuthService);
-    tenant = await createTestTenant(prisma, 'aut2640');
-    tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
-    authToken = createTestAuthToken(authService, tenant);
-    siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
-    await seedReadySellerAndAccountingProfile(prisma, tenant.tenantId);
-    accountingToken = await createRoleBearer(
+    ({
       app,
       prisma,
       tenant,
+      tenantPrisma,
+      authToken,
+      accountingToken,
       siteId,
-      TenantMemberRole.ACCOUNTING,
-    );
-    const customer = await seedInvoiceReadyCustomer(prisma, tenant.tenantId);
-    customerId = customer.id;
-    const vehicle = await tenantPrisma.vehicle.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        customer_id: customerId,
-        make: 'VW',
-        model: 'Golf',
-        year: 2022,
-        vin: `WVWZZZ1KZ6W${Date.now().toString().slice(-6)}`,
-      },
-    });
-    vehicleId = vehicle.id;
+      customerId,
+      vehicleId,
+    } = await setupAccountingInvoiceSuite('aut2640'));
   });
 
   afterAll(async () => {

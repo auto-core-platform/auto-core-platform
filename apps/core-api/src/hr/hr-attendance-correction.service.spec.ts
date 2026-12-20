@@ -6,6 +6,7 @@ import {
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
@@ -48,7 +49,10 @@ describe('HrAttendanceCorrectionService', () => {
       findFirstOrThrow: jest.Mock;
     };
     site: { findFirst: jest.Mock };
+    laborEntry: { findMany: jest.Mock; updateMany: jest.Mock };
+    workshopTask: { updateMany: jest.Mock };
   };
+  let realtime: { emitEntityUpdated: jest.Mock };
   let audit: { recordTenantMutation: jest.Mock };
 
   beforeEach(async () => {
@@ -69,7 +73,13 @@ describe('HrAttendanceCorrectionService', () => {
       site: {
         findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
+      laborEntry: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      workshopTask: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     };
+    realtime = { emitEntityUpdated: jest.fn() };
     audit = { recordTenantMutation: jest.fn().mockResolvedValue(undefined) };
     identity = { assertOwnerAdmin: jest.fn() };
     const module = await Test.createTestingModule({
@@ -78,6 +88,7 @@ describe('HrAttendanceCorrectionService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: HrIdentityService, useValue: identity },
         { provide: AuditService, useValue: audit },
+        { provide: DashboardRealtimeService, useValue: realtime },
         {
           provide: TenantContextService,
           useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
@@ -679,6 +690,246 @@ describe('HrAttendanceCorrectionService', () => {
             arg.data.corrects_event_id,
         ),
       ).toEqual(['out-08', 'in-08']);
+    });
+  });
+
+  describe('open order time after cancel or correct (AUT-3000)', () => {
+    const inAt = new Date('2026-12-08T05:00:00Z');
+    const inRow = {
+      id: 'in',
+      type: T.CLOCK_IN,
+      occurred_at: inAt,
+      createdAt: inAt,
+    };
+    const openEntry = (startedAt: string) => ({
+      id: 'labor-1',
+      started_at: new Date(startedAt),
+      workshop_task_id: 'task-1',
+      workshop_task: {
+        title: 'Bremsen',
+        workshop_order: { site_id: 'site-1' },
+      },
+    });
+
+    beforeEach(() => {
+      setToday('2026-12-08T09:00:00Z');
+      prisma.attendanceEvent.findMany.mockResolvedValue([inRow]);
+      stubOriginal({
+        id: 'in',
+        type: T.CLOCK_IN,
+        occurred_at: inAt,
+        createdAt: inAt,
+      });
+    });
+
+    it('cancelling the only Kommen ends the running entry at that time and pauses the task', async () => {
+      prisma.laborEntry.findMany.mockResolvedValue([
+        openEntry('2026-12-08T05:10:00Z'),
+      ]);
+
+      const result = await service.cancel('in', { reason: 'Falsch' });
+
+      expect(prisma.laborEntry.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            employee_id: 'emp-1',
+            ended_at: null,
+          }),
+        }),
+      );
+      // started 05:10 after the cancelled 05:00 Kommen: the end is never before the start
+      expect(prisma.laborEntry.updateMany).toHaveBeenCalledWith({
+        where: { id: 'labor-1', tenant_id: 'tenant-1', ended_at: null },
+        data: {
+          ended_at: new Date('2026-12-08T05:10:00Z'),
+          pause_reason: 'ATTENDANCE_PUNCH',
+        },
+      });
+      expect(prisma.workshopTask.updateMany).toHaveBeenCalledWith({
+        where: { id: 'task-1', tenant_id: 'tenant-1', status: 'IN_PROGRESS' },
+        data: { status: 'PAUSED' },
+      });
+      expect(result.pausedTasks).toEqual([{ id: 'task-1', title: 'Bremsen' }]);
+      expect(realtime.emitEntityUpdated).toHaveBeenCalledWith(
+        'tenant-1',
+        expect.objectContaining({ entityId: 'task-1', siteId: 'site-1' }),
+      );
+    });
+
+    describe('correcting a past day', () => {
+      const row = (
+        id: string,
+        type: (typeof T)[keyof typeof T],
+        at: string,
+      ) => ({
+        id,
+        type,
+        occurred_at: new Date(at),
+        createdAt: new Date(at),
+      });
+      const yesterdayIn = row('y-in', T.CLOCK_IN, '2026-12-07T06:00:00Z');
+      const yesterdayOut = row('y-out', T.CLOCK_OUT, '2026-12-07T14:00:00Z');
+      const todayIn = row('t-in', T.CLOCK_IN, '2026-12-08T05:00:00Z');
+
+      it.each([
+        {
+          name: 'clocked in today: running entry stays untouched',
+          rows: [yesterdayIn, yesterdayOut, todayIn],
+          startedAt: '2026-12-08T05:10:00Z',
+          endedAt: null,
+        },
+        {
+          name: 'clocked out: old open entry ends at the corrected Gehen',
+          rows: [yesterdayIn, yesterdayOut],
+          startedAt: '2026-12-07T07:00:00Z',
+          endedAt: '2026-12-07T15:00:00Z',
+        },
+        {
+          name: 'clocked out: entry started after the corrected Gehen ends at its own start',
+          rows: [yesterdayIn, yesterdayOut],
+          startedAt: '2026-12-07T16:00:00Z',
+          endedAt: '2026-12-07T16:00:00Z',
+        },
+      ])('$name', async ({ rows, startedAt, endedAt }) => {
+        prisma.attendanceEvent.findMany.mockResolvedValue(rows);
+        prisma.attendanceEvent.findFirst.mockReset();
+        stubOriginal({
+          id: 'y-out',
+          type: T.CLOCK_OUT,
+          occurred_at: yesterdayOut.occurred_at,
+          createdAt: yesterdayOut.createdAt,
+        });
+        prisma.laborEntry.findMany.mockResolvedValue([openEntry(startedAt)]);
+
+        await service.correct('y-out', {
+          occurredAt: '2026-12-07T15:00:00Z',
+          reason: 'Später gegangen',
+        });
+
+        if (endedAt === null) {
+          expect(prisma.laborEntry.updateMany).not.toHaveBeenCalled();
+          expect(prisma.workshopTask.updateMany).not.toHaveBeenCalled();
+        } else {
+          expect(prisma.laborEntry.updateMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+              data: expect.objectContaining({ ended_at: new Date(endedAt) }),
+            }),
+          );
+        }
+      });
+    });
+
+    describe('second Kommen after a Pause', () => {
+      const row = (
+        id: string,
+        type: (typeof T)[keyof typeof T],
+        at: string,
+      ) => ({
+        id,
+        type,
+        occurred_at: new Date(at),
+        createdAt: new Date(at),
+      });
+      const pause = row('pause', T.PAUSE, '2026-12-08T07:00:00Z');
+      const secondIn = row('in-2', T.CLOCK_IN, '2026-12-08T07:30:00Z');
+
+      beforeEach(() => {
+        prisma.attendanceEvent.findMany.mockResolvedValue([
+          inRow,
+          pause,
+          secondIn,
+        ]);
+        prisma.attendanceEvent.findFirst.mockReset();
+        stubOriginal({
+          id: 'in-2',
+          type: T.CLOCK_IN,
+          occurred_at: secondIn.occurred_at,
+          createdAt: secondIn.createdAt,
+        });
+      });
+
+      it('correcting Kommen to Gehen ends the entry at the corrected time', async () => {
+        prisma.laborEntry.findMany.mockResolvedValue([
+          openEntry('2026-12-08T05:10:00Z'),
+        ]);
+
+        const result = await service.correct('in-2', {
+          type: T.CLOCK_OUT,
+          occurredAt: '2026-12-08T08:00:00Z',
+          reason: 'Falsch gestempelt',
+        });
+
+        expect(prisma.laborEntry.updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              ended_at: new Date('2026-12-08T08:00:00Z'),
+            }),
+          }),
+        );
+        expect(result.pausedTasks).toEqual([
+          { id: 'task-1', title: 'Bremsen' },
+        ]);
+      });
+
+      it('a corrected Gehen before the start closes the entry at its own start', async () => {
+        prisma.laborEntry.findMany.mockResolvedValue([
+          openEntry('2026-12-08T07:45:00Z'),
+        ]);
+
+        await service.correct('in-2', {
+          type: T.CLOCK_OUT,
+          occurredAt: '2026-12-08T07:35:00Z',
+          reason: 'Früher gegangen',
+        });
+
+        expect(prisma.laborEntry.updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              ended_at: new Date('2026-12-08T07:45:00Z'),
+            }),
+          }),
+        );
+      });
+
+      it('cancelling the second Kommen leaves the Pause as state and ends the entry at the Pause', async () => {
+        prisma.laborEntry.findMany.mockResolvedValue([
+          openEntry('2026-12-08T05:10:00Z'),
+        ]);
+
+        await service.cancel('in-2', { reason: 'Falsch' });
+
+        expect(prisma.laborEntry.updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              ended_at: new Date('2026-12-08T07:00:00Z'),
+            }),
+          }),
+        );
+      });
+    });
+
+    it('leaves running order time alone while the employee stays clocked in', async () => {
+      prisma.laborEntry.findMany.mockResolvedValue([
+        openEntry('2026-12-08T05:10:00Z'),
+      ]);
+
+      const result = await service.correct('in', {
+        occurredAt: '2026-12-08T04:45:00Z',
+        reason: 'Früher gekommen',
+      });
+
+      expect(prisma.laborEntry.findMany).not.toHaveBeenCalled();
+      expect(prisma.laborEntry.updateMany).not.toHaveBeenCalled();
+      expect(result.pausedTasks).toBeUndefined();
+    });
+
+    it('reports no paused tasks when nothing was running', async () => {
+      const result = await service.cancel('in', { reason: 'Falsch' });
+
+      expect(prisma.laborEntry.updateMany).not.toHaveBeenCalled();
+      expect(result.pausedTasks).toBeUndefined();
+      expect(realtime.emitEntityUpdated).not.toHaveBeenCalled();
     });
   });
 

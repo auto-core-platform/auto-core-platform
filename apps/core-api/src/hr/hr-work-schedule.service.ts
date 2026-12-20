@@ -61,6 +61,10 @@ export class HrWorkScheduleService {
     return this.writer.updateForEmployee(employeeId, scheduleId, dto);
   }
 
+  deleteForEmployee(employeeId: string, scheduleId: string): Promise<void> {
+    return this.writer.deleteForEmployee(employeeId, scheduleId);
+  }
+
   seedInitialSchedule(
     transaction: Prisma.TransactionClient,
     tenantId: string,

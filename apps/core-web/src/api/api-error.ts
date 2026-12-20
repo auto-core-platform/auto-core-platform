@@ -115,6 +115,10 @@ function formatNumericParams(params: Record<string, string>): Record<string, str
   }
   const lockDay = params.lockDay
   if (lockDay && /^\d{4}-\d{2}-\d{2}$/.test(lockDay)) params.lockDay = formatIsoDateOnlyLocalized(lockDay, i18n.language)
+  const conflictDay = params.conflictingEffectiveFrom
+  if (conflictDay && /^\d{4}-\d{2}-\d{2}$/.test(conflictDay)) {
+    params.conflictingEffectiveFrom = formatIsoDateOnlyLocalized(conflictDay, i18n.language)
+  }
   for (const key of LIMIT_PARAMS) {
     const value = params[key]
     if (value && /^-?\d+\.\d+$/.test(value)) params[key] = formatQuantityLocalized(value, i18n.language)

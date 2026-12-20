@@ -2,7 +2,14 @@
 import { describe, expect, it } from 'vitest'
 
 import deHr from '../../../../../locales/de/hr.json'
-import { buildDefaultDays, isEndNotAfterStart, isScheduleFormDirty, validateDays } from './work-schedule-form'
+import {
+  buildDefaultDays,
+  isEndNotAfterStart,
+  isMoreThanMonthsAhead,
+  isScheduleFormDirty,
+  splitScheduleHistory,
+  validateDays,
+} from './work-schedule-form'
 
 describe('work-schedule-form', () => {
   it('requires exactly seven unique weekdays', () => {
@@ -83,5 +90,27 @@ describe('isEndNotAfterStart (AUT-2593)', () => {
     expect(isEndNotAfterStart({ ...day, startTime: '08:00', endTime: '08:00' })).toBe(true)
     expect(isEndNotAfterStart({ ...day, startTime: '08:00', endTime: '17:00' })).toBe(false)
     expect(isEndNotAfterStart({ ...day, isWorking: false, startTime: '18:00', endTime: '08:00' })).toBe(false)
+  })
+})
+
+describe('AUT-3042 schedule history', () => {
+  const past = { id: 'a', effectiveFrom: '2025-01-01' }
+  const current = { id: 'b', effectiveFrom: '2026-01-01' }
+  const planned = { id: 'c', effectiveFrom: '2062-01-01' }
+
+  it('splits versions around the current one', () => {
+    expect(splitScheduleHistory([past, current, planned], current)).toEqual({ upcoming: [planned], previous: [past] })
+  })
+
+  it('treats every version as planned while none applies yet', () => {
+    expect(splitScheduleHistory([planned], null)).toEqual({ upcoming: [planned], previous: [] })
+  })
+
+  it('asks only for dates more than the given months ahead', () => {
+    const now = new Date(2026, 5, 15)
+    expect(isMoreThanMonthsAhead('2027-06-15', 12, now)).toBe(false)
+    expect(isMoreThanMonthsAhead('2027-06-16', 12, now)).toBe(true)
+    expect(isMoreThanMonthsAhead('2062-01-01', 12, now)).toBe(true)
+    expect(isMoreThanMonthsAhead('2026-09-01', 12, now)).toBe(false)
   })
 })

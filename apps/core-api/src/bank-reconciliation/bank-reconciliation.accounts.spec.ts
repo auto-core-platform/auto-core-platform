@@ -1,3 +1,4 @@
+import { BankPayableService } from './bank-payable.service.js';
 import { BankReconciliationService } from './bank-reconciliation.service.js';
 
 const MAIN_IBAN = 'AT611904300234573201';
@@ -32,6 +33,7 @@ function build(
     prisma as never,
     tenantContext as never,
     {} as never,
+    new BankPayableService(),
   );
   return { service, prisma };
 }

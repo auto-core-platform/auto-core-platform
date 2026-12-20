@@ -152,7 +152,7 @@ describe('Legacy open item import (e2e)', () => {
     return open.applyJob(job.id);
   }
 
-  /** Dry-runs a good row plus a blocked one, checks the block reason, then applies the job. */
+  /** Dry-runs a good row plus a blocked one, checks the block reason, then checks that apply is refused and the job stays unlocked. */
   async function applyWithBlockedSecondRow(
     good: Record<string, string>,
     blocked: Record<string, string>,
@@ -163,7 +163,18 @@ describe('Legacy open item import (e2e)', () => {
     expect((await open.rowsOf(job.id))[1].errors).toEqual([
       expect.objectContaining({ code }),
     ]);
-    await open.applyJob(job.id);
+    const refused = await request(suite.app.getHttpServer())
+      .post(`/api/imports/${job.id}/apply`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(400);
+    expect(refused.body).toMatchObject({
+      code: 'IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS',
+    });
+    const stored = await suite.prisma.importJob.findFirst({
+      where: { id: job.id, tenant_id: suite.tenant.tenantId },
+      select: { status: true, migration_run_id: true },
+    });
+    expect(stored).toEqual({ status: 'DRY_RUN_DONE', migration_run_id: null });
   }
 
   async function countFinancialRows() {
@@ -774,6 +785,74 @@ describe('Legacy open item import (e2e)', () => {
     const replaced = (await get('').expect(200)).body;
     expect(replaced.total).toBe(2);
     expect(replaced.totals.remaining_amount).toBe('20.00');
+  });
+
+  it('refuses a file whose only error row sits after the first apply batch and writes nothing', async () => {
+    const rows = Array.from({ length: 119 }, (_, index) =>
+      item({ external_id: `OIL${index}`, doc_no: `LATE-${index}` }),
+    );
+    rows.push(
+      item({
+        external_id: 'OIL999',
+        customer_external_id: 'C999',
+        doc_no: 'LATE-999',
+      }),
+    );
+    const job = await open.dryRun(csv(rows));
+    expect(job.totals).toMatchObject({ create: 119, error: 1 });
+
+    const refused = await request(suite.app.getHttpServer())
+      .post(`/api/imports/${job.id}/apply`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(400);
+    expect(refused.body).toMatchObject({
+      code: 'IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS',
+    });
+    expect(
+      await suite.prisma.migrationRun.count({
+        where: { tenant_id: suite.tenant.tenantId },
+      }),
+    ).toBe(0);
+    expect(
+      await suite.prisma.legacyDocument.count({
+        where: { tenant_id: suite.tenant.tenantId, doc_type: 'OPEN_ITEM' },
+      }),
+    ).toBe(0);
+  });
+
+  it('marks the published snapshot of each legal entity as current in the import history', async () => {
+    await suite.prisma.legalEntity.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        name: 'Synthetic Seller Two',
+        country_iso: 'AT',
+      },
+    });
+    const firstOfEntityOne = await importSnapshot(SNAPSHOT());
+    const entityTwo = await importSnapshot([
+      item({
+        external_id: 'OI400',
+        doc_no: 'NEW-400',
+        legal_entity_code: 'Synthetic Seller Two',
+      }),
+    ]);
+    const secondOfEntityOne = await importSnapshot([
+      item({ external_id: 'OI500', doc_no: 'NEW-500' }),
+    ]);
+
+    const history = await request(suite.app.getHttpServer())
+      .get('/api/imports?limit=100')
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(200);
+    const current = (
+      history.body.data as { id: string; is_current_snapshot: boolean }[]
+    )
+      .filter((job) => job.is_current_snapshot)
+      .map((job) => job.id)
+      .sort();
+
+    expect(current).toEqual([entityTwo.id, secondOfEntityOne.id].sort());
+    expect(current).not.toContain(firstOfEntityOne.id);
   });
 
   it('stores the control sum of the whole snapshot when it spans several apply batches', async () => {
