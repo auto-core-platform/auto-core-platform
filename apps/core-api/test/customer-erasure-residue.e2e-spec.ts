@@ -273,7 +273,7 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
   it('erases the customer and cleans every personal-data table', async () => {
     await request(app.getHttpServer())
       .post(`/api/customers/${customerId}/erase`)
-      .set('Authorization', `Bearer ${token}`)
+      .set('Authorization', token)
       .expect(201);
 
     for (const [table, check] of Object.entries(PERSONAL_DATA_TABLES)) {
