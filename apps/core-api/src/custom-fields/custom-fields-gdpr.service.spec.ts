@@ -309,7 +309,10 @@ describe('CustomFieldsGdprService', () => {
       'CUSTOMER_ERASED',
       'db-u1',
     );
-    expect(prisma.importJob.findMany).toHaveBeenCalled();
+    expect(prisma.importJob.findMany).toHaveBeenCalledWith({
+      where: { tenant_id: tenantId, entity_type: 'CUSTOMER' },
+      select: { id: true },
+    });
     expect(prisma.customer.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: customerId, tenant_id: tenantId },

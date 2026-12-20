@@ -31,6 +31,7 @@ async function findBookingRequestIds(
       o.online_booking_request_id ? [o.online_booking_request_id] : [],
     ),
   );
+  // Requests from other people who share this address (a household mailbox) are erased too: over-erasing is safe.
   const normalizedEmail = customerEmail?.trim().toLowerCase();
   const matches = await tx.workshopBookingRequest.findMany({
     where: {
