@@ -51,7 +51,9 @@ function collectErrors(page: Page): string[] {
   return errors
 }
 
-async function mockHr(page: Page, { events = EVENTS, totals = TOTALS, fail = false, ranges = [] as string[] } = {}) {
+type MonthData = { events: unknown[]; totals: unknown[] }
+
+async function mockHr(page: Page, { events = EVENTS, totals = TOTALS, fail = false, ranges = [] as string[], byMonth = undefined as Record<string, MonthData> | undefined } = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
@@ -71,6 +73,7 @@ async function mockHr(page: Page, { events = EVENTS, totals = TOTALS, fail = fal
   await page.route(/\/api\/hr\/attendance\/day-totals/, (route) => {
     const from = new URL(route.request().url()).searchParams.get('from') ?? ''
     if (fail) return route.fulfill(json({ statusCode: 500, message: 'Auswertung kaputt' }, 500))
+    if (byMonth) return route.fulfill(json(byMonth[from.slice(0, 7)]?.totals ?? []))
     return route.fulfill(json(from.startsWith(prevMonth) ? totals : []))
   })
   await page.route(/\/api\/hr\/attendance(\?.*)?$/, (route) => {
@@ -78,6 +81,7 @@ async function mockHr(page: Page, { events = EVENTS, totals = TOTALS, fail = fal
     ranges.push(`${url.searchParams.get('from')}..${url.searchParams.get('to')}`)
     const from = url.searchParams.get('from') ?? ''
     if (fail) return route.fulfill(json({ statusCode: 500, message: 'Auswertung kaputt' }, 500))
+    if (byMonth) return route.fulfill(json(byMonth[from.slice(0, 7)]?.events ?? []))
     return route.fulfill(json(from.startsWith(prevMonth) ? events : []))
   })
 }
@@ -162,5 +166,41 @@ test('WHEN a night shift 22:00-06:00 with break is exported THEN month and CSV s
   expect(csv).toContain(`Anna Leiter;${prevMonth}-08;22:00;;2:00;0:00;0:00;`)
   expect(csv).toContain(`Anna Leiter;${prevMonth}-09;02:30;06:00;5:30;0:30;0:00;`)
   expect(csv).toContain('Anna Leiter;Summe;;;7:30;0:30;0:00')
+  expect(errors).toEqual([])
+})
+
+test('WHEN a shift crosses the month change THEN each month shows its own share (AUT-2997)', async ({ page }, testInfo) => {
+  const errors = collectErrors(page)
+  // Shift: last day of the month before last, 22:00 -> first day of last month, 06:00 (Vienna).
+  const first = new Date(Date.UTC(Y, M - 3, 1))
+  const lastDayOfFirst = new Date(Date.UTC(Y, M - 2, 0))
+  const monthKey = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+  const [firstMonth, secondMonth] = [monthKey(first), prevMonth]
+  const lastDay = lastDayOfFirst.getUTCDate()
+  const stamp = (y: number, m: number, d: number, time: string) => {
+    const [hour, minute] = time.split(':').map(Number)
+    return zonedWallClockToUtc(ZONE, y, m, d, hour, minute).toISOString()
+  }
+  const inAt = stamp(first.getUTCFullYear(), first.getUTCMonth() + 1, lastDay, '22:00')
+  const outAt = stamp(prevYear, prevMonthNo, 1, '06:00')
+  const ev = (id: string, type: string, occurredAt: string) => ({ ...event(id, ANNA.id, type, 1, '00:00'), occurredAt, createdAt: occurredAt })
+  const shift = [ev('m1', 'CLOCK_IN', inAt), ev('m2', 'CLOCK_OUT', outAt)]
+  const day = (m: string, d: number, minutes: number) => ({ employeeId: ANNA.id, day: `${m}-${String(d).padStart(2, '0')}`, workMinutes: minutes, pauseMinutes: 0, doctorMinutes: 0, incomplete: false })
+  await mockHr(page, {
+    byMonth: {
+      [firstMonth]: { events: [shift[0]], totals: [day(firstMonth, lastDay, 120)] },
+      [secondMonth]: { events: [shift[1]], totals: [day(secondMonth, 1, 360)] },
+    },
+  })
+  const region = page.getByRole('region', { name: 'Monatsauswertung' })
+  const nav = new AutoCorePage(page, '')
+  await nav.navigate(`/hr/clock?view=month&month=${firstMonth}`)
+  await expect(region.getByText('2:00').first()).toBeVisible()
+  await expect(page.getByTestId('month-incomplete')).toHaveCount(0)
+  await testInfo.attach('hr-clock-month-month-change-first-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  await nav.navigate(`/hr/clock?view=month&month=${secondMonth}`)
+  await expect(region.getByText('6:00').first()).toBeVisible()
+  await expect(page.getByTestId('month-incomplete')).toHaveCount(0)
+  await testInfo.attach('hr-clock-month-month-change-second-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   expect(errors).toEqual([])
 })

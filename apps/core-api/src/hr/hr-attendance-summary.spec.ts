@@ -202,7 +202,7 @@ describe('summarizeAttendanceDays (AUT-2997)', () => {
       },
       {
         day: '2026-12-09',
-        workMinutes: 330 - 0,
+        workMinutes: 330,
         pauseMinutes: 30,
         doctorMinutes: 0,
         incomplete: false,

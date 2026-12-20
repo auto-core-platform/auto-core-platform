@@ -1228,6 +1228,49 @@ describe('HrAttendanceService', () => {
       }
     });
 
+    it('gives each month its share when the carry-in or the next event comes from outside the range (month change)', async () => {
+      // Shift 31.12. 22:00 - 01.01. 06:00 Vienna.
+      const clockIn = row(AttendanceEventType.CLOCK_IN, '2026-12-31T21:00:00Z');
+      const clockOut = row(
+        AttendanceEventType.CLOCK_OUT,
+        '2027-01-01T05:00:00Z',
+      );
+
+      // January: the CLOCK_IN is the carry-in (before query), the CLOCK_OUT lies inside.
+      prisma.attendanceEvent.findMany
+        .mockResolvedValueOnce([clockIn])
+        .mockResolvedValueOnce([clockOut])
+        .mockResolvedValueOnce([]);
+      const january = await service.getAttendanceDayTotals({
+        from: '2027-01-01',
+        to: '2027-01-31',
+      });
+      expect(january).toEqual([
+        expect.objectContaining({
+          day: '2027-01-01',
+          workMinutes: 360,
+          incomplete: false,
+        }),
+      ]);
+
+      // December: the CLOCK_IN lies inside, the CLOCK_OUT is the first event after the range (after query).
+      prisma.attendanceEvent.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([clockIn])
+        .mockResolvedValueOnce([clockOut]);
+      const december = await service.getAttendanceDayTotals({
+        from: '2026-12-01',
+        to: '2026-12-31',
+      });
+      expect(december).toEqual([
+        expect.objectContaining({
+          day: '2026-12-31',
+          workMinutes: 120,
+          incomplete: false,
+        }),
+      ]);
+    });
+
     it('answers an empty range with an empty list', async () => {
       prisma.attendanceEvent.findMany.mockResolvedValue([]);
       await expect(

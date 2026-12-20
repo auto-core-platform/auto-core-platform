@@ -137,7 +137,7 @@ export function TeamAttendanceOverview({
   const { t } = useTranslation('hr')
   const [filter, setFilter] = useState<TeamAttendanceFilter>('all')
   const { data: leave = [] } = useTeamLeave(day, day)
-  const { data: totals = [] } = useHrAttendanceDayTotals(day, day, { live: day === today })
+  const { data: totals = [], isLoading: totalsLoading, error: totalsError } = useHrAttendanceDayTotals(day, day, { live: day === today })
 
   const employees = useMemo(
     () => Array.from(employeeNames, ([id, name]) => ({ id, name })),
@@ -151,11 +151,20 @@ export function TeamAttendanceOverview({
 
   // The alert above explains the failure; rows built from no data would invent "not clocked in".
   if (hasError) return null
+  if (totalsError) {
+    return (
+      <section className='space-y-3' aria-label={t('clock.team.overview')} data-testid='team-attendance-overview'>
+        <Empty className='p-4 md:p-4' role='alert'>
+          <EmptyDescription>{t('clock.attendanceUnavailable')}</EmptyDescription>
+        </Empty>
+      </section>
+    )
+  }
 
   return (
     <section className='space-y-3' aria-label={t('clock.team.overview')} data-testid='team-attendance-overview'>
       <FilterBar value={filter} onChange={setFilter} t={t} />
-      {isLoading ? (
+      {isLoading || totalsLoading ? (
         <Skeleton className='h-24 w-full' />
       ) : visibleRows.length === 0 ? (
         <Empty className='p-4 md:p-4'>
