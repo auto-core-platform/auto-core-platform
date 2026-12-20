@@ -81,7 +81,7 @@ describe('api-error decoder', () => {
   })
 
   it.each([
-    ['FISCAL_PERIOD_LOCKED', 'Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026).'],
+    ['FISCAL_PERIOD_LOCKED', 'Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026). Buchen Sie mit Datum im offenen Monat oder korrigieren Sie per Gegenbuchung im offenen Monat.'],
     ['BANK_PERIOD_LOCKED', 'Buchungstag ist gesperrt (Sperrdatum 30.11.2026). In offener Periode buchen.'],
   ])('AUT-2907: %s names the lock date in German', (code, expected) => {
     const error = { response: { status: 422, data: { code, message: 'ignored', lockDay: '2026-11-30' } } }
@@ -97,7 +97,7 @@ describe('api-error decoder', () => {
   })
 
   it.each([
-    ['FISCAL_PERIOD_LOCKED', 'Fiscal period locked (lock date 30/11/2026).'],
+    ['FISCAL_PERIOD_LOCKED', 'Fiscal period locked (lock date 30/11/2026). Post with a date in the open month, or correct with a counter-entry in the open month.'],
     ['BANK_PERIOD_LOCKED', 'Booking day locked (lock date 30/11/2026). Book in an open period.'],
   ])('AUT-2907: %s names the lock date in English', async (code, expected) => {
     await changeUiLanguage('en')

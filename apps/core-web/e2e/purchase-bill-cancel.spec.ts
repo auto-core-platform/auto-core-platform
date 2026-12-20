@@ -52,7 +52,13 @@ async function mockBill(page: Page, options: Options = {}) {
     const body = JSON.parse(route.request().postData() || '{}')
     requests.cancel.push(body)
     if (options.rejectCancelWith) {
-      await route.fulfill(json({ code: options.rejectCancelWith, message: 'x' }, 400))
+      const locked = options.rejectCancelWith === 'FISCAL_PERIOD_LOCKED'
+      await route.fulfill(
+        json(
+          { code: options.rejectCancelWith, message: 'x', ...(locked ? { lockDay: '2026-11-30' } : {}) },
+          locked ? 422 : 400,
+        ),
+      )
       return
     }
     state.status = 'CANCELLED' as never
@@ -156,6 +162,20 @@ test.describe('AUT-1539: Gebuchte Eingangsrechnung stornieren und als Entwurf ko
 
     await expect(dialog.getByRole('alert')).toContainText('Nur gebuchte, nicht bezahlte Rechnungen lassen sich stornieren.')
     await testInfo.attach('purchase-bill-cancel-server-error-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2878: WHEN der Monat gesperrt ist THEN nennt der Dialog Sperrdatum und Ausweg im offenen Monat', async ({ page }, testInfo) => {
+    await mockBill(page, { rejectCancelWith: 'FISCAL_PERIOD_LOCKED' })
+    await openBill(page)
+
+    await page.getByRole('button', { name: CANCEL.action }).click()
+    const dialog = page.getByRole('dialog', { name: CANCEL.title })
+    await dialog.getByLabel(CANCEL.reason).fill('Zahlendreher')
+    await dialog.getByRole('button', { name: CANCEL.confirm }).click()
+
+    await expect(dialog.getByRole('alert')).toContainText('Sperrdatum 30.11.2026')
+    await expect(dialog.getByRole('alert')).toContainText('im offenen Monat')
+    await testInfo.attach('purchase-bill-cancel-period-locked-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN die Rechnung bezahlt ist THEN gibt es keinen Storno-Button, aber den Hinweis', async ({ page }, testInfo) => {

@@ -5,13 +5,15 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { PurchaseInvoiceStatus } from '@prisma/client';
+import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import {
   assertPurchaseInvoiceTotalPositive,
   sumLineTotals,
 } from './purchase-invoice.helpers.js';
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
+import { lockFinanceSettingsAndAssertOpen } from '../finance/fiscal-lock.helpers.js';
+import { resolveLegalEntityId } from '../finance/legal-entity-finance-settings.helpers.js';
 
 export const PURCHASE_INVOICE_CANCEL_ERROR_CODES = {
   NOT_CANCELLABLE: 'PURCHASE_INVOICE_NOT_CANCELLABLE',
@@ -19,6 +21,23 @@ export const PURCHASE_INVOICE_CANCEL_ERROR_CODES = {
   REASON_REQUIRED: 'PURCHASE_INVOICE_CANCEL_REASON_REQUIRED',
   NOT_COPYABLE: 'PURCHASE_INVOICE_NOT_COPYABLE',
 } as const;
+
+/**
+ * AUT-2878: posting or cancelling a bill changes the books of the bill's period, so the lock date applies.
+ * Bills carry no site or legal entity yet, so the tenant's primary legal entity decides (tenant-scoped).
+ */
+async function assertBillPeriodOpen(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceDate: Date,
+): Promise<void> {
+  await lockFinanceSettingsAndAssertOpen(
+    tx,
+    tenantId,
+    invoiceDate,
+    await resolveLegalEntityId(tx, tenantId),
+  );
+}
 
 function fail(code: string, message: string): never {
   throw new BadRequestException({ code, message });
@@ -55,6 +74,8 @@ export class PurchaseInvoiceLifecycleService {
             'The bill total differs from the total on the document. Confirm to post anyway.',
         });
       }
+
+      await assertBillPeriodOpen(tx, tenantId, invoice.invoice_date);
 
       // 2. Count lines atomically
       const lineCount = await tx.purchaseInvoiceLine.count({
@@ -126,6 +147,14 @@ export class PurchaseInvoiceLifecycleService {
           PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_CANCELLABLE,
           'Only posted, unpaid bills can be cancelled.',
         );
+      }
+
+      const bill = await tx.purchaseInvoice.findFirst({
+        where: { id, tenant_id: tenantId },
+        select: { invoice_date: true },
+      });
+      if (bill) {
+        await assertBillPeriodOpen(tx, tenantId, bill.invoice_date);
       }
 
       const activePayments = await tx.purchaseInvoicePayment.count({
