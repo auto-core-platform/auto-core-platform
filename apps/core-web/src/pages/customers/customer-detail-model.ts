@@ -91,6 +91,10 @@ export type CustomerDetailResponse = Customer & {
   sales_orders?: SalesOrderSummary[]
   workshop_orders?: WorkshopOrderSummary[]
   invoices?: InvoiceSummary[]
+  /** All open orders, loaded independently of the history page. */
+  open_sales_orders?: SalesOrderSummary[]
+  open_workshop_orders?: WorkshopOrderSummary[]
+  invoices_meta?: components['schemas']['CustomerHistoryMetaDto']
   vehicles?: Vehicle[]
   /** Vehicles by party role, including ended parties and previous owners. */
   vehicle_parties?: CustomerVehicleParty[]
@@ -130,7 +134,7 @@ export function getCustomerDisplayName(customer: Pick<Customer, 'type' | 'compan
 
 /** Non-invoiced sales and workshop orders of the customer, newest first. */
 export function getActiveOrders(customer: CustomerDetailResponse): ActiveOrderRow[] {
-  const salesActive: ActiveOrderRow[] = (customer.sales_orders ?? [])
+  const salesActive: ActiveOrderRow[] = (customer.open_sales_orders ?? customer.sales_orders ?? [])
     .filter((order) => order.status !== 'INVOICED')
     .map((order) => ({
       id: order.id,
@@ -142,7 +146,7 @@ export function getActiveOrders(customer: CustomerDetailResponse): ActiveOrderRo
       total: toNumber(order.total_amount),
     }))
 
-  const workshopActive: ActiveOrderRow[] = (customer.workshop_orders ?? [])
+  const workshopActive: ActiveOrderRow[] = (customer.open_workshop_orders ?? customer.workshop_orders ?? [])
     .filter((order) => order.status !== 'INVOICED' && order.status !== 'CANCELLED')
     .map((order) => ({
       id: order.id,

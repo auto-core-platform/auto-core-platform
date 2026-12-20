@@ -20,7 +20,11 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { resolveHistoryPagination } from '../common/utils/history-pagination.util.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CUSTOMER_CREATE_IDEMPOTENCY_SCOPE } from './customer-create-idempotency.service.js';
-import { buildCustomerDetailInclude } from './customer-detail.query.js';
+import {
+  buildCustomerDetailInclude,
+  buildOpenSalesOrdersArgs,
+  buildOpenWorkshopOrdersArgs,
+} from './customer-detail.query.js';
 import { projectCustomerDetail } from './customer-detail.projection.js';
 import { CreateCustomerDto } from './dto/create-customer.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
@@ -374,7 +378,13 @@ export class CustomerService {
       limit: options?.historyLimit,
     });
 
-    const [customer, workshopOrdersTotal, invoicesTotal] = await Promise.all([
+    const [
+      customer,
+      workshopOrdersTotal,
+      invoicesTotal,
+      openSalesOrders,
+      openWorkshopOrders,
+    ] = await Promise.all([
       this.prisma.customer.findFirst({
         where: { id, tenant_id: tenantId },
         include: buildCustomerDetailInclude(
@@ -393,6 +403,12 @@ export class CustomerService {
       this.prisma.invoice.count({
         where: { tenant_id: tenantId, customer_id: id },
       }),
+      this.prisma.salesOrder.findMany(
+        buildOpenSalesOrdersArgs(tenantId, id, authorizedSiteIds),
+      ),
+      this.prisma.workshopOrder.findMany(
+        buildOpenWorkshopOrdersArgs(tenantId, id, authorizedSiteIds),
+      ),
     ]);
 
     if (!customer) {
@@ -408,6 +424,7 @@ export class CustomerService {
           pagination,
           { workshopOrders: workshopOrdersTotal, invoices: invoicesTotal },
           authorizedSiteIds,
+          { salesOrders: openSalesOrders, workshopOrders: openWorkshopOrders },
         ),
       ],
     );

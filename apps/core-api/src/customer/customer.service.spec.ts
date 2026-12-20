@@ -97,9 +97,12 @@ describe('CustomerService', () => {
           customerNote,
         }),
     ),
-    salesOrder: { count: jest.fn() },
+    salesOrder: { count: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     invoice: { count: jest.fn() },
-    workshopOrder: { count: jest.fn() },
+    workshopOrder: {
+      count: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     vehicle: { count: jest.fn() },
     vehiclePurchase: { count: jest.fn() },
     vehicleSale: { count: jest.fn() },
@@ -386,6 +389,50 @@ describe('CustomerService', () => {
         site_id: { in: ['site-1'] },
       },
     });
+  });
+
+  it('loads open orders with a server-side status filter, independent of the history page', async () => {
+    const openWorkshop = { id: 'wo-7', status: 'INTAKE', vehicle: null };
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'customer-1',
+      vehicles: [],
+      sales_orders: [],
+      workshop_orders: [],
+      invoices: [],
+    });
+    mockPrisma.workshopOrder.count.mockResolvedValue(45);
+    mockPrisma.invoice.count.mockResolvedValue(0);
+    mockPrisma.workshopOrder.findMany.mockResolvedValue([openWorkshop]);
+    mockPrisma.salesOrder.findMany.mockResolvedValue([
+      { id: 'so-1', status: 'CONFIRMED' },
+    ]);
+
+    const result = await service.findOne('customer-1');
+
+    expect(mockPrisma.workshopOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          customer_id: 'customer-1',
+          site_id: { in: ['site-1'] },
+          status: { notIn: ['INVOICED', 'CANCELLED'] },
+        },
+      }),
+    );
+    expect(mockPrisma.salesOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          customer_id: 'customer-1',
+          site_id: { in: ['site-1'] },
+          status: { not: 'INVOICED' },
+        },
+      }),
+    );
+    expect(result.open_workshop_orders).toEqual([openWorkshop]);
+    expect(result.open_sales_orders).toEqual([
+      { id: 'so-1', status: 'CONFIRMED' },
+    ]);
   });
 
   it('throws not found when customer detail lookup misses', async () => {

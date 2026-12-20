@@ -42901,6 +42901,22 @@
               "$ref": "#/components/schemas/InvoiceSummaryDto"
             }
           },
+          "open_sales_orders": {
+            "maxItems": 100,
+            "description": "All open sales orders, independent of the history page.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesOrderSummaryDto"
+            }
+          },
+          "open_workshop_orders": {
+            "maxItems": 100,
+            "description": "All open workshop orders, independent of the history page.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOrderSummaryDto"
+            }
+          },
           "workshop_orders_meta": {
             "$ref": "#/components/schemas/CustomerHistoryMetaDto"
           },
