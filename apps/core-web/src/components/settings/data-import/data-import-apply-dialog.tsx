@@ -69,7 +69,7 @@ export function DataImportApplyDialog(props: DataImportApplyDialogProps) {
                 ) : null}
               </ul>
               {needsOlderConfirmation ? (
-                <div className="space-y-2 rounded-md border border-warning/40 bg-warning/10 p-3">
+                <div className="space-y-2 rounded-md border bg-muted/50 p-3">
                   <p>{t('dataImport.confirm.olderSnapshotHint')}</p>
                   <Label className="flex min-h-11 cursor-pointer items-center gap-2 font-normal">
                     <Checkbox

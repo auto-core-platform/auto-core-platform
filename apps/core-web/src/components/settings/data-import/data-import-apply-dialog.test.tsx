@@ -20,7 +20,7 @@ function renderDialog(
       open
       onOpenChange={vi.fn()}
       job={job}
-      entityType="LEGACY_OPEN_ITEM"
+      entityType="CUSTOMER"
       acceptAllPriceJumps={false}
       acceptedRowNumbers={[]}
       isApplying={false}

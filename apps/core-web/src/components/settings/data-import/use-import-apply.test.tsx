@@ -196,7 +196,7 @@ describe('useImportApply older snapshot confirmation', () => {
     const { result } = renderHook(
       () =>
         useImportApply({
-          entityType: 'LEGACY_OPEN_ITEM',
+          entityType: 'CUSTOMER',
           dryRunJob: openItemJob,
           dryRunStale: false,
           errorThreshold: 0,
