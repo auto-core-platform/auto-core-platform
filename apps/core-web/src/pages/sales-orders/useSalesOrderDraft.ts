@@ -67,6 +67,39 @@ async function persistDraft(
   return saved
 }
 
+/** A new order needs a customer and a line; an existing draft keeps saving (e.g. after its last line was removed). */
+function canSave(snapshot: SalesOrderForm, isStored: boolean) {
+  return Boolean(snapshot.customer_id) && (isStored || snapshot.items.length > 0)
+}
+
+/** Entries the server does not have yet: never saved, or changed since the last confirmed save. */
+function hasUnsaved(values: SalesOrderForm, lastSaved: string | null, toPayload: (data: SalesOrderForm) => SalesOrderPayload) {
+  if (lastSaved === null) return values.items.length > 0
+  return JSON.stringify(toPayload(values)) !== lastSaved
+}
+
+/**
+ * One save of the live form: skipped when nothing can be saved or the server already has this content.
+ * Saves run one after the other and are never aborted, so a new order is created exactly once.
+ */
+async function saveLiveDraft(
+  form: UseFormReturn<SalesOrderForm>,
+  toPayload: (data: SalesOrderForm) => SalesOrderPayload,
+  refs: {
+    orderIdRef: { current: string | null }
+    createKeyRef: { current: string }
+    lastSavedRef: { current: string | null }
+  },
+  mutations: Parameters<typeof persistDraft>[2],
+) {
+  const snapshot = saveTarget(form, refs.orderIdRef.current !== null)
+  if (!snapshot) return
+  const payload = toPayload(snapshot)
+  if (JSON.stringify(payload) === refs.lastSavedRef.current) return
+  const saved = await persistDraft(refs.orderIdRef, refs.createKeyRef, mutations, payload)
+  refs.lastSavedRef.current = recordSavedLines(form, payload, saved.items ?? [])
+}
+
 /**
  * Schedules an autosave when the form content changes. `watch` returns new references on every render, so the
  * effect is keyed on the serialized content: otherwise each save (which re-renders) would schedule the next one.
@@ -114,25 +147,18 @@ export function useSalesOrderDraft(
 
   // Saves run one after the other on the live form and are never aborted: leaving the page cannot cancel a
   // request halfway, a new line is not sent twice and a new order is created exactly once, however slow the line.
-  const saveDraftNow = useCallback(async () => {
-    const snapshot = saveTarget(form, orderIdRef.current !== null)
-    if (!snapshot) return
-    const payload = toPayload(snapshot)
-    const serialized = JSON.stringify(payload)
-    if (serialized === lastSavedRef.current) return
-
-    const saved = await persistDraft(orderIdRef, createKeyRef, { create: createMutationRef.current, update: updateMutationRef.current }, payload)
-    lastSavedRef.current = recordSavedLines(form, payload, saved.items ?? [])
-  }, [toPayload, form])
+  const saveDraftNow = useCallback(
+    () =>
+      saveLiveDraft(form, toPayload, { orderIdRef, createKeyRef, lastSavedRef }, { create: createMutationRef.current, update: updateMutationRef.current }),
+    [toPayload, form],
+  )
 
   const saveDraft = useSerializedSave(saveDraftNow)
   useSaveOnLeave(form, existingOrderId, saveDraft)
 
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
-    // A new order is only created once it has a customer and a line; an existing draft keeps
-    // saving (e.g. after its last line was removed).
-    shouldSave: (snapshot) => Boolean(snapshot.customer_id) && (orderIdRef.current !== null || snapshot.items.length > 0),
+    shouldSave: (snapshot) => canSave(snapshot, orderIdRef.current !== null),
   })
 
   useAutoSaveOnChange(form, triggerAutoSave, markInvalid, JSON.stringify({ customerId, vehicleId, notes, items }))
@@ -154,13 +180,7 @@ export function useSalesOrderDraft(
     navigate(orderIdRef.current ? `/sales-orders/${orderIdRef.current}` : '/sales-orders')
   }
 
-  // Entries the server does not have yet: never saved, or changed since the last confirmed save
-  // (pending, in flight or failed saves all leave lastSavedRef behind).
-  const hasUnsavedEntries = () => {
-    const values = form.getValues()
-    if (lastSavedRef.current === null) return values.items.length > 0
-    return JSON.stringify(toPayload(values)) !== lastSavedRef.current
-  }
+  const hasUnsavedEntries = () => hasUnsaved(form.getValues(), lastSavedRef.current, toPayload)
 
   const flush = () => flushDraft(form, { markInvalid, triggerAutoSave, hasUnsavedEntries })
 
