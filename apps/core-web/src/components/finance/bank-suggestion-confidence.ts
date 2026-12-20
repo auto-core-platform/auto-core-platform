@@ -10,6 +10,10 @@ export type BankSuggestionAssessment = {
 
 const DOCUMENT_NUMBER_PATTERN = /([A-Z]{1,5})-\d{4}-\d{3,}/giu
 
+/** Amount evidence: the open amount, the amount less Skonto, or a payment already recorded by hand (debits). */
+const AMOUNT_REASONS = ['AMOUNT_EXACT', 'SKONTO_AMOUNT', 'PAYMENT_ALREADY_RECORDED']
+const SUPPORTING_REASONS = ['NAME_SIMILAR', 'IBAN_SEEN_BEFORE', 'IBAN_MATCHES_VENDOR']
+
 function hasReason(suggestion: BankSuggestion, code: string): boolean {
   return suggestion.reasons.some((reason) => reason.code === code)
 }
@@ -49,8 +53,8 @@ export function assessBankSuggestion(
     ) !== null
   if (hasReferenceConflict) return { confidence: 'WEAK', hasReferenceConflict }
   if (hasReason(suggestion, 'INVOICE_NO_IN_REFERENCE')) return { confidence: 'SURE', hasReferenceConflict }
-  const supported = hasReason(suggestion, 'NAME_SIMILAR') || hasReason(suggestion, 'IBAN_SEEN_BEFORE')
-  if (hasReason(suggestion, 'AMOUNT_EXACT') && supported) return { confidence: 'CHECK', hasReferenceConflict }
+  const supported = SUPPORTING_REASONS.some((code) => hasReason(suggestion, code))
+  if (AMOUNT_REASONS.some((code) => hasReason(suggestion, code)) && supported) return { confidence: 'CHECK', hasReferenceConflict }
   return { confidence: 'WEAK', hasReferenceConflict }
 }
 

@@ -897,24 +897,24 @@ model BankStatementImport {
 }
 
 model BankTransaction {
-  id                        String                @id @default(uuid())
+  id                        String                   @id @default(uuid())
   tenant_id                 String
-  tenant                    Tenant                @relation(fields: [tenant_id], references: [id])
+  tenant                    Tenant                   @relation(fields: [tenant_id], references: [id])
   legal_entity_id           String
-  legal_entity              LegalEntity           @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  legal_entity              LegalEntity              @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
   import_id                 String
-  statement_import          BankStatementImport   @relation(fields: [tenant_id, import_id], references: [tenant_id, id], onDelete: Restrict)
+  statement_import          BankStatementImport      @relation(fields: [tenant_id, import_id], references: [tenant_id, id], onDelete: Restrict)
   receiving_iban            String
-  booking_date              DateTime              @db.Date
-  value_date                DateTime?             @db.Date
-  amount                    Decimal               @db.Decimal(12, 2)
+  booking_date              DateTime                 @db.Date
+  value_date                DateTime?                @db.Date
+  amount                    Decimal                  @db.Decimal(12, 2)
   currency                  String
   is_credit                 Boolean
   /// AUT-2912: a debit the bank booked as a reversal (RvslInd / return info), i.e. a returned direct debit.
-  is_return_debit           Boolean               @default(false)
+  is_return_debit           Boolean                  @default(false)
   /// AUT-2912: the credit this return debit was confirmed against (set on confirm).
   returns_transaction_id    String?
-  non_eur                   Boolean               @default(false)
+  non_eur                   Boolean                  @default(false)
   remitter_name             String?
   remitter_iban_fingerprint String?
   remitter_iban_last4       String?
@@ -923,16 +923,18 @@ model BankTransaction {
   collective_count          Int?
   bank_ref                  String
   payments                  Payment[]
-  status                    BankTransactionStatus @default(UNMATCHED)
+  /// AUT-2914: payments on incoming bills that this debit settled.
+  purchase_payments         PurchaseInvoicePayment[]
+  status                    BankTransactionStatus    @default(UNMATCHED)
   // AUT-1313: MATCHED but not fully allocated; maintained by the allocation service on every confirm and undo.
-  has_open_remainder        Boolean               @default(false)
+  has_open_remainder        Boolean                  @default(false)
   /// AUT-1331: follow-up of a remainder or overpayment was handled in accounting (status only; note is required).
   accounting_handled_at     DateTime?
   accounting_handled_by     String?
   accounting_handled_note   String?
-  version                   Int                   @default(1)
-  createdAt                 DateTime              @default(now())
-  updatedAt                 DateTime              @updatedAt
+  version                   Int                      @default(1)
+  createdAt                 DateTime                 @default(now())
+  updatedAt                 DateTime                 @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id, receiving_iban, bank_ref])
@@ -4835,28 +4837,34 @@ model PurchaseInvoice {
 
 /// AUT-1526 payment on an incoming bill. Cancelled payments stay as history (cancelled_at set) and no longer count.
 model PurchaseInvoicePayment {
-  id                   String          @id @default(uuid())
+  id                   String           @id @default(uuid())
   tenant_id            String
-  tenant               Tenant          @relation(fields: [tenant_id], references: [id])
+  tenant               Tenant           @relation(fields: [tenant_id], references: [id])
   purchase_invoice_id  String
-  purchase_invoice     PurchaseInvoice @relation(fields: [tenant_id, purchase_invoice_id], references: [tenant_id, id], onDelete: Restrict)
-  paid_at              DateTime        @db.Date
-  amount               Decimal         @db.Decimal(10, 2)
+  purchase_invoice     PurchaseInvoice  @relation(fields: [tenant_id, purchase_invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  paid_at              DateTime         @db.Date
+  amount               Decimal          @db.Decimal(10, 2)
   /// Skonto: part of the open amount settled without money.
-  discount_amount      Decimal         @default(0) @db.Decimal(10, 2)
+  discount_amount      Decimal          @default(0) @db.Decimal(10, 2)
   note                 String?
   recorded_by_user_id  String?
-  recorded_by_user     User?           @relation("PurchaseInvoicePaymentRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
+  recorded_by_user     User?            @relation("PurchaseInvoicePaymentRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
   cancelled_at         DateTime?
   cancelled_by_user_id String?
-  cancelled_by_user    User?           @relation("PurchaseInvoicePaymentCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
+  cancelled_by_user    User?            @relation("PurchaseInvoicePaymentCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
   cancel_reason        String?
+  /// AUT-2914: bank debit that paid the bill (confirmed in the bank reconciliation). Null = recorded by hand.
+  bank_transaction_id  String?
+  bank_transaction     BankTransaction? @relation(fields: [tenant_id, bank_transaction_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-2914: the payment existed before the debit was matched; undo only unlinks it instead of cancelling it.
+  bank_linked_existing Boolean          @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([tenant_id])
   @@index([tenant_id, purchase_invoice_id])
+  @@index([tenant_id, bank_transaction_id])
   @@map("purchase_invoice_payments")
 }
 

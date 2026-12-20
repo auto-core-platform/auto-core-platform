@@ -307,7 +307,7 @@ export function TransactionListPane({
 }
 
 function formatReasonValue(code: string, value: string): string {
-  if (code === 'AMOUNT_EXACT') {
+  if (code === 'AMOUNT_EXACT' || code === 'SKONTO_AMOUNT' || code === 'PAYMENT_ALREADY_RECORDED') {
     const numeric = Number(value)
     if (Number.isFinite(numeric)) {
       return formatCurrency(numeric)

@@ -41,8 +41,11 @@ export function IgnoredKindFilter({
   )
 }
 
-function isIgnoredCredit(tx: BankTransactionItem) {
-  return tx.status === 'IGNORED' && (tx.is_credit || tx.is_return_debit)
+/** Ignored by a person (credits and return debits always; debits when an ignore event exists), not skipped on import. */
+export function isManuallyIgnored(
+  tx: Pick<BankTransactionItem, 'status' | 'is_credit' | 'is_return_debit' | 'ignored_at'>,
+) {
+  return tx.status === 'IGNORED' && (tx.is_credit || tx.is_return_debit || tx.ignored_at != null)
 }
 
 /** A payment taken back by a return debit has no typed reason: the label is localized here (AUT-2912). */
@@ -54,7 +57,7 @@ function ignoredReason(t: TFunction<'finance'>, tx: BankTransactionItem): string
 /** One compact line in the list: reason, who and when. */
 export function IgnoredRowSummary({ tx }: { tx: BankTransactionItem }) {
   const { t } = useTranslation('finance')
-  if (!isIgnoredCredit(tx)) return null
+  if (!isManuallyIgnored(tx)) return null
   const meta = [tx.ignored_by, tx.ignored_at ? formatDateTime(tx.ignored_at) : null].filter(Boolean)
   return (
     <div className="mt-1 space-y-0.5 text-xs text-muted-foreground" data-testid="bank-ignored-row">
@@ -70,7 +73,7 @@ export function IgnoredRowSummary({ tx }: { tx: BankTransactionItem }) {
 export function IgnoredDetailInfo({ tx }: { tx: BankTransactionItem }) {
   const { t } = useTranslation('finance')
   if (tx.status !== 'IGNORED') return null
-  if (!isIgnoredCredit(tx)) {
+  if (!isManuallyIgnored(tx)) {
     return (
       <p className="rounded bg-muted/50 px-2.5 py-1.5 text-sm text-foreground" data-testid="bank-debit-note">
         {t('bankReconciliation.ignored.debitNote')}
