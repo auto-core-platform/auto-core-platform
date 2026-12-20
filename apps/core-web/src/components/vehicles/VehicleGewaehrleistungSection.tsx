@@ -21,7 +21,7 @@ type VehicleGewaehrleistungSectionProps = {
 
 export function VehicleGewaehrleistungSection({ sales }: VehicleGewaehrleistungSectionProps) {
   const { t } = useTranslation('vehicles')
-  const sale = sales.find((item) => item.status !== 'DRAFT')
+  const sale = sales.find((item) => item.status !== 'DRAFT' && item.status !== 'REVERSED')
   const hasCompleteConsumerSnapshot = Boolean(
     sale?.buyer_is_consumer === true &&
     sale.gewaehrleistung_ends_on &&

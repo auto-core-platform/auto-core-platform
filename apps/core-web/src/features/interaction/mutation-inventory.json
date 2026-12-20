@@ -469,6 +469,12 @@
       "serverConfirmedReason": "Finalizing a sale is a fiscal posting: document numbers, ledger entries, stock status and lock date are authoritative on the server."
     },
     {
+      "operationId": "vehicle-stock.sale.reverse",
+      "owningHook": "useReverseVehicleSale",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Taking a vehicle back changes sale status, stock status, cost basis and the ledger; authoritative on the server."
+    },
+    {
       "operationId": "vehicle-stock.sale.trade-in.upsert",
       "owningHook": "useUpsertVehicleSaleTradeIn",
       "classification": "server-confirmed",

@@ -241,6 +241,25 @@
         "action": "Book into stock",
         "readOnlyTitle": "Parts team must restock"
       },
+      "vehicleReturn": {
+        "title": "Take the vehicle back into stock? ({{sale}})",
+        "action": "Back into stock",
+        "confirmTitle": "Take the vehicle back into stock?",
+        "confirmDescription": "The sale counts as reversed and the warranty ends. The vehicle returns to stock at its original cost basis.",
+        "confirm": "Take back",
+        "openVehicle": "Open vehicle",
+        "doneTitle": "Sale {{sale}} reversed, vehicle back in stock.",
+        "readOnly": "Sales handles this.",
+        "toast": {
+          "done": "Vehicle is back in stock.",
+          "failed": "Taking the vehicle back failed."
+        },
+        "blocked": {
+          "VEHICLE_SALE_REVERSAL_TRADE_IN": "Not automatic with a trade-in. Settle the trade-in first.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Not margin-scheme stock, or the cost basis is missing.",
+          "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "The vehicle no longer belongs to the buyer."
+        }
+      },
       "pdfNotGeneratedHint": "PDF not available yet – an admin can generate it.",
       "pdfFailedHint": "PDF generation failed – try again.",
       "pdfFailedReadOnlyHint": "PDF generation failed – an admin can regenerate it.",

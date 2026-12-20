@@ -3375,6 +3375,8 @@ enum VehicleSaleStatus {
   DRAFT
   INVOICED
   CANCELLED
+  /// AUT-2946: invoiced sale undone by a full credit note; the vehicle went back into stock.
+  REVERSED
 }
 
 enum VehicleLedgerEntryType {

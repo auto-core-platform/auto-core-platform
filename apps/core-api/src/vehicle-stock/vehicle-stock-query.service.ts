@@ -48,7 +48,7 @@ import {
   assertVehicleRegulatoryFields,
   normalizeVehicleRegulatoryFields,
 } from '../vehicle/vehicle-regulatory.validation.js';
-import { costBasis } from './vehicle-cost.js';
+import { costBasisOfCurrentCycle } from './vehicle-cost.js';
 import { assertTenantCustomerExists } from './vehicle-stock-ref.validator.js';
 import { AuditService } from '../audit/audit.service.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
@@ -738,7 +738,11 @@ export class VehicleStockQueryService {
         ...omitKaufvertragArchiveInternals(sale),
         ...toGewaehrleistungReadFields(sale, viennaIsoDay(new Date())),
       })),
-      cost_basis: costBasis(vehicle.ledger_entries),
+      // Only the current stock cycle counts, as at sale finalize (AUT-2946).
+      cost_basis: costBasisOfCurrentCycle(
+        vehicle.ledger_entries,
+        vehicle.stock_received_at,
+      ),
     };
   }
 

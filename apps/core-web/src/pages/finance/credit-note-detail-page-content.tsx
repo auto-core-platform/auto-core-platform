@@ -36,6 +36,7 @@ import {
 import { useCreditNoteAccess, useCreditNoteActions } from './useCreditNoteActions'
 import { useCreditNoteDraft } from './useCreditNoteDraft'
 import { CreditNoteStockReturnHint } from './CreditNoteStockReturnHint'
+import { CreditNoteVehicleReturnHint } from './CreditNoteVehicleReturnHint'
 import { getStockReturnLines } from '@/lib/credit-note-stock-return'
 import { canManageInventoryItems } from '@/features/inventory/inventory-management-permissions'
 
@@ -263,6 +264,11 @@ export default function CreditNoteDetailPage() {
         </div>
 
         <div className="lg:col-span-2 space-y-6">
+          <CreditNoteVehicleReturnHint
+            creditNote={creditNote}
+            vehicleSaleId={originalInvoice?.vehicle_sale_id}
+            access={access}
+          />
           <CreditNoteStockReturnHint lines={stockReturnLines} canBook={canManageInventoryItems(access)} />
           <CreditedLinesCard
             creditNote={creditNote}

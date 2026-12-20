@@ -4892,6 +4892,26 @@
         "customerName"
       ]
     },
+    "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_REVERSAL_NOT_INVOICED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_REVERSAL_TRADE_IN": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_STALE_PROPOSAL": {
       "public": false,
       "params": []

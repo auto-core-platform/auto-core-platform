@@ -27,3 +27,37 @@ export function marginVatGross(
     .div(taxRatePercent.add(100))
     .toDecimalPlaces(2);
 }
+
+type CycleEntry = {
+  entry_type: string;
+  amount: Prisma.Decimal;
+  posting_date: Date;
+  reversal_of_id: string | null;
+};
+
+/**
+ * Cost basis of the current stock cycle (AUT-2946). A vehicle in stock counts the rows since
+ * `stock_received_at`; a sold vehicle has none, so the cycle starts at its latest take-back
+ * (reversing SALE row), or at the beginning when it was never taken back.
+ */
+export function costBasisOfCurrentCycle(
+  entries: CycleEntry[],
+  stockReceivedAt: Date | null,
+): Prisma.Decimal {
+  let since = stockReceivedAt;
+  if (!since) {
+    for (const entry of entries) {
+      if (
+        entry.entry_type === 'SALE' &&
+        entry.reversal_of_id !== null &&
+        (!since || entry.posting_date > since)
+      ) {
+        since = entry.posting_date;
+      }
+    }
+  }
+  const from = since;
+  return costBasis(
+    from ? entries.filter((entry) => entry.posting_date >= from) : entries,
+  );
+}

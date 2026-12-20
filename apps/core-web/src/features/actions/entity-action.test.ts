@@ -1,3 +1,4 @@
+import { createVehicleSaleReverseAction } from './vehicle-sale-reversal-actions'
 import { createMechanicFindingAdoptAction } from './mechanic-finding-actions'
 import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
 import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } from './invoice-backlog-actions'
@@ -368,6 +369,7 @@ describe('entity action registry helpers', () => {
       createWorkshopPartLineIssueAction({ label: 'Issue', entries: [] }),
       createWorkshopPartLineTakeFromStockAction({ label: 'Take from stock', entries: [] }),
       createPartsShortageReserveAction({ label: 'Reserve', entries: [] }),
+      createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())
