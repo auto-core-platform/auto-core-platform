@@ -32,7 +32,7 @@ const widget = (displayType: DashboardWidget['displayType']): DashboardWidget =>
 function renderBody(displayType: DashboardWidget['displayType'], rows: unknown[]) {
   return render(
     <MemoryRouter>
-      <WidgetBody widget={widget(displayType)} source={dashboardWidgetSourcesByKey['pickerl-due']} data={{ rows, total: rows.length, fetchedCount: rows.length, hasClientFilters: false }} />
+      <WidgetBody widget={widget(displayType)} source={dashboardWidgetSourcesByKey['pickerl-due']} data={{ rows, total: rows.length, fetchedCount: rows.length, hasClientFilters: false, unsupportedFilters: [] }} />
     </MemoryRouter>,
   )
 }

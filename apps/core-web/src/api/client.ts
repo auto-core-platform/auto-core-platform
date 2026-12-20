@@ -2,6 +2,7 @@ import { firebaseAuth } from '@/lib/firebase'
 import { getE2ETestToken, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
 import { getClientSessionGeneration } from '@/auth/client-session-reset'
 import { reportIfActiveSiteRequired } from './active-site-required'
+import { applyTenantContextHeader, reportIfTenantContextMismatch } from './tenant-write-context'
 import { RequestTimeoutError, requestTimeoutMs } from './request-timeout'
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '')
@@ -135,6 +136,7 @@ export async function fetchWithAuth(input: RequestInfo | URL, init?: FetchWithAu
     }
   }
 
+  applyTenantContextHeader(headers, requestInit.method)
   throwIfAborted(requestSignal)
 
   const config: RequestInit = {
@@ -145,5 +147,6 @@ export async function fetchWithAuth(input: RequestInfo | URL, init?: FetchWithAu
 
   const response = await fetch(resolvedInput, config).catch(rethrowTimeout)
   void reportIfActiveSiteRequired(response, startedInGeneration)
+  void reportIfTenantContextMismatch(response, startedInGeneration)
   return response
 }
