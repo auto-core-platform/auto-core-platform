@@ -30,6 +30,9 @@
       "params": []
     },
     "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": {
+      "public": true,
+      "params": []
+    },
     "AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN": {
       "public": true,
       "params": []
