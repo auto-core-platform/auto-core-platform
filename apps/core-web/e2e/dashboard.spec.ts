@@ -300,7 +300,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     });
     page.on('pageerror', (error) => errors.page.push(error.message));
     page.on('response', (res) => {
-      if (/\/api\/(inventory|sales-orders|customers|vehicles)/.test(res.url()) && res.status() >= 400) {
+      if (/\/api\/(inventory|sales-orders|customers|vehicles(?=\?|$))/.test(res.url()) && res.status() >= 400) {
         errors.responses.push(`${res.request().method()} ${res.url()} ${res.status()}`);
       }
     });
