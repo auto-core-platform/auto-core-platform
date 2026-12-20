@@ -13,7 +13,7 @@ describe('generateNextWorkshopOrderNumber', () => {
     return {
       financeSettings: {
         upsert: jest.fn().mockResolvedValue({}),
-        findUniqueOrThrow: jest
+        findFirst: jest
           .fn()
           .mockResolvedValue({ workshop_order_prefix: prefix }),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),

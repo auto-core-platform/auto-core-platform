@@ -101,7 +101,7 @@ describe('WorkshopIntakeService', () => {
     mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'v-1' });
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.financeSettings.upsert.mockResolvedValue({ id: 1 });
-    mockPrisma.financeSettings.findUniqueOrThrow.mockResolvedValue({
+    mockPrisma.financeSettings.findFirst.mockResolvedValue({
       workshop_order_prefix: 'WO-{YYYY}-',
     });
     mockPrisma.financeSettings.updateMany.mockResolvedValue({ count: 0 });
@@ -443,7 +443,7 @@ describe('WorkshopIntakeService', () => {
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.workshopOrder.findFirst.mockResolvedValue(null);
     mockPrisma.financeSettings.upsert.mockResolvedValue({ id: 1 });
-    mockPrisma.financeSettings.findUniqueOrThrow.mockResolvedValue({
+    mockPrisma.financeSettings.findFirst.mockResolvedValue({
       workshop_order_prefix: 'WO-{YYYY}-',
     });
     mockPrisma.financeSettings.updateMany.mockResolvedValue({ count: 0 });

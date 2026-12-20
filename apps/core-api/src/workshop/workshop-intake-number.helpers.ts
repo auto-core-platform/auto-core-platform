@@ -34,12 +34,13 @@ export async function generateNextWorkshopOrderNumber(
     },
   });
 
-  const { workshop_order_prefix: storedPrefix } =
-    await db.financeSettings.findUniqueOrThrow({
-      where: { tenant_id: tenantId },
-      select: { workshop_order_prefix: true },
-    });
-  const sequenceYear = storedPrefix.includes('{YYYY}') ? year : 0;
+  const stored = await db.financeSettings.findFirst({
+    where: { tenant_id: tenantId },
+    select: { workshop_order_prefix: true },
+  });
+  const sequenceYear = stored?.workshop_order_prefix.includes('{YYYY}')
+    ? year
+    : 0;
   await db.financeSettings.updateMany({
     where: {
       tenant_id: tenantId,
