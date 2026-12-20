@@ -132,6 +132,13 @@ describe('Accounting export readiness: purchase invoices with two legal entities
       await seedDeAccountingExportProfile(prisma, tenant.tenantId, entity.id, {
         isEnabled: true,
       });
+      if (entityIds.length === 0) {
+        // Assigning a bill checks the VAT country of the active site.
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { active_site_id: site.id },
+        });
+      }
       entityIds.push(entity.id);
     }
     [entityA, entityB] = entityIds;
