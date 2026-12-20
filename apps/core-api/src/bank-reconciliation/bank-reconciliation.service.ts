@@ -178,6 +178,46 @@ function importedCounts(entries: ParsedCamt053Entry[]) {
   };
 }
 
+function toBankTransactionRow(
+  entry: ParsedCamt053Entry,
+  scope: {
+    tenantId: string;
+    legalEntityId: string;
+    importId: string;
+    receivingIban: string;
+    ibanHmacSecret: string;
+  },
+): Prisma.BankTransactionCreateManyInput {
+  const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+  return {
+    tenant_id: scope.tenantId,
+    legal_entity_id: scope.legalEntityId,
+    import_id: scope.importId,
+    receiving_iban: scope.receivingIban,
+    booking_date: day(entry.bookingDate),
+    value_date: entry.valueDate ? day(entry.valueDate) : null,
+    amount: new Prisma.Decimal(entry.amount),
+    currency: entry.currency,
+    is_credit: entry.isCredit,
+    non_eur: entry.nonEur,
+    remitter_name: entry.remitterName,
+    remitter_iban_fingerprint: entry.remitterIban
+      ? computeIbanFingerprint(
+          scope.tenantId,
+          entry.remitterIban,
+          scope.ibanHmacSecret,
+        )
+      : null,
+    remitter_iban_last4: entry.remitterIban
+      ? entry.remitterIban.slice(-4)
+      : null,
+    reference_text: entry.referenceText,
+    bank_ref: entry.bankRef,
+    is_return_debit: entry.isReturnDebit,
+    status: importStatus(entry),
+  };
+}
+
 function unallocatedOf(
   row: { is_return_debit: boolean; amount: Prisma.Decimal },
   allocated: Prisma.Decimal,
@@ -392,35 +432,15 @@ export class BankReconciliationService {
 
       if (newEntries.length > 0) {
         await tx.bankTransaction.createMany({
-          data: newEntries.map((entry) => ({
-            tenant_id: tenantId,
-            legal_entity_id: legalEntityId,
-            import_id: createdImport.id,
-            receiving_iban: receivingIban,
-            booking_date: new Date(`${entry.bookingDate}T00:00:00.000Z`),
-            value_date: entry.valueDate
-              ? new Date(`${entry.valueDate}T00:00:00.000Z`)
-              : null,
-            amount: new Prisma.Decimal(entry.amount),
-            currency: entry.currency,
-            is_credit: entry.isCredit,
-            non_eur: entry.nonEur,
-            remitter_name: entry.remitterName,
-            remitter_iban_fingerprint: entry.remitterIban
-              ? computeIbanFingerprint(
-                  tenantId,
-                  entry.remitterIban,
-                  ibanHmacSecret,
-                )
-              : null,
-            remitter_iban_last4: entry.remitterIban
-              ? entry.remitterIban.slice(-4)
-              : null,
-            reference_text: entry.referenceText,
-            bank_ref: entry.bankRef,
-            is_return_debit: entry.isReturnDebit,
-            status: importStatus(entry),
-          })),
+          data: newEntries.map((entry) =>
+            toBankTransactionRow(entry, {
+              tenantId,
+              legalEntityId,
+              importId: createdImport.id,
+              receivingIban,
+              ibanHmacSecret,
+            }),
+          ),
         });
       }
 
