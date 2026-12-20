@@ -29,16 +29,19 @@ export function createTaskLaborCorrectButtonAction(
 export function createTaskLaborCorrectAction(
   entries: readonly WorkshopLaborEntry[],
   labels: { action: string; entry: (entry: WorkshopLaborEntry) => string },
+  /** With a task, the palette entry gets its own id, so an order with several tasks lists each one apart. */
+  taskId?: string,
 ): EntityActionDefinition<RecordRef, TaskLaborCorrectRunContext> {
   const closed = entries.filter((entry) => entry.endedAt !== null)
+  const id = taskId ? `${ENTITY_ACTION_IDS.workOrderTaskLaborCorrect}.${sanitizeActionIdSegment(taskId)}` : ENTITY_ACTION_IDS.workOrderTaskLaborCorrect
   return {
-    id: ENTITY_ACTION_IDS.workOrderTaskLaborCorrect,
+    id,
     label: labels.action,
     icon: Clock,
     isAllowed: canCorrectWorkshopLaborEntries,
     isEnabled: () => closed.length > 0,
     children: closed.map((entry) => ({
-      id: `${ENTITY_ACTION_IDS.workOrderTaskLaborCorrect}.${sanitizeActionIdSegment(entry.id)}`,
+      id: `${id}.${sanitizeActionIdSegment(entry.id)}`,
       label: labels.entry(entry),
       icon: Clock,
       run: (_record: RecordRef, context: TaskLaborCorrectRunContext) => context.open(entry),

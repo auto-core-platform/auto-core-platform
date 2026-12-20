@@ -33,4 +33,16 @@ describe('task labor correct actions (AUT-3001)', () => {
     expect(button.isAllowed(accessForRole('SALES'))).toBe(false)
     expect(button.isAllowed(accessForRole('TECH'))).toBe(false)
   })
+
+  it('gives each task its own palette id and task-named label on an order with several tasks', () => {
+    const labels = { action: 'Auftragszeit korrigieren', entry: (e: WorkshopLaborEntry) => e.id }
+    const done = [entry('a', '2026-12-04T15:00:00.000Z')]
+    const first = createTaskLaborCorrectAction(done, { ...labels, action: 'Auftragszeit korrigieren · Bremsen' }, 't1')
+    const second = createTaskLaborCorrectAction(done, { ...labels, action: 'Auftragszeit korrigieren · Reifen' }, 't2')
+    expect(first.id).not.toBe(second.id)
+    expect(first.label).toContain('Bremsen')
+    expect(second.label).toContain('Reifen')
+    const childIds = [first, second].flatMap((a) => (a.children as { id: string }[]).map((c) => c.id))
+    expect(new Set(childIds).size).toBe(2)
+  })
 })

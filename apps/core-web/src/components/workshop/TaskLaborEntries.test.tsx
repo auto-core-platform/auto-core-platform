@@ -44,38 +44,38 @@ describe('TaskLaborEntries (AUT-3001)', () => {
   afterEach(cleanup)
 
   it('marks clocked time outside the attendance as "Prüfen"', () => {
-    render(<TaskLaborEntries orderId='o1' taskId='t1' />)
+    render(<TaskLaborEntries orderId='o1' taskId='t1' taskTitle='Bremsen' />)
     expect(screen.getByText('Max Mechaniker', { exact: false })).toBeInTheDocument()
     expect(screen.getByText('Prüfen')).toBeInTheDocument()
   })
 
   it('shows no mark for time inside the attendance', () => {
     state.entries = [{ ...forgotten, needsReview: false }]
-    render(<TaskLaborEntries orderId='o1' taskId='t1' />)
+    render(<TaskLaborEntries orderId='o1' taskId='t1' taskTitle='Bremsen' />)
     expect(screen.queryByText('Prüfen')).toBeNull()
   })
 
   it('shows the empty state', () => {
     state.entries = []
-    render(<TaskLaborEntries orderId='o1' taskId='t1' />)
+    render(<TaskLaborEntries orderId='o1' taskId='t1' taskTitle='Bremsen' />)
     expect(screen.getByText('Keine Zeit gestempelt.')).toBeInTheDocument()
   })
 
   it('shows the load error', () => {
     state.entries = []
     state.isError = true
-    render(<TaskLaborEntries orderId='o1' taskId='t1' />)
+    render(<TaskLaborEntries orderId='o1' taskId='t1' taskTitle='Bremsen' />)
     expect(screen.getByRole('alert')).toHaveTextContent('Gestempelte Zeit konnte nicht geladen werden')
   })
 
   it.each(['SALES', 'TECH'] as const)('hides the section from role %s', (role) => {
     state.role = role
-    render(<TaskLaborEntries orderId='o1' taskId='t1' />)
+    render(<TaskLaborEntries orderId='o1' taskId='t1' taskTitle='Bremsen' />)
     expect(screen.queryByTestId('task-labor-entries-t1')).toBeNull()
   })
 
   it('blocks saving without a reason and says why, then sends end and reason', () => {
-    render(<TaskLaborEntries orderId='o1' taskId='t1' />)
+    render(<TaskLaborEntries orderId='o1' taskId='t1' taskTitle='Bremsen' />)
     fireEvent.click(screen.getByRole('button', { name: 'Korrigieren' }))
     const save = screen.getByRole('button', { name: 'Speichern' })
     expect(save).toBeDisabled()

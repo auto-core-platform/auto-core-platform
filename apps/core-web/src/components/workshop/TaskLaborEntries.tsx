@@ -132,12 +132,12 @@ function EntryRow({ orderId, entry, timezone, context }: { orderId: string; entr
 }
 
 /** Clocked time of one task for the office: entries outside the attendance are marked, each can be corrected with a reason (AUT-3001). */
-export function TaskLaborEntries({ orderId, taskId }: { orderId: string; taskId: string }) {
+export function TaskLaborEntries({ orderId, taskId, taskTitle }: { orderId: string; taskId: string; taskTitle: string }) {
   const access = useAccess()
-  return canCorrectWorkshopLaborEntries(access) ? <TaskLaborEntriesList orderId={orderId} taskId={taskId} /> : null
+  return canCorrectWorkshopLaborEntries(access) ? <TaskLaborEntriesList orderId={orderId} taskId={taskId} taskTitle={taskTitle} /> : null
 }
 
-function TaskLaborEntriesList({ orderId, taskId }: { orderId: string; taskId: string }) {
+function TaskLaborEntriesList({ orderId, taskId, taskTitle }: { orderId: string; taskId: string; taskTitle: string }) {
   const { t } = useTranslation('workshop')
   const { data: entries = NO_ENTRIES, isError } = useWorkshopTaskLaborEntries(orderId, taskId)
   const { data: settings } = useWorkshopSettings()
@@ -149,11 +149,11 @@ function TaskLaborEntriesList({ orderId, taskId }: { orderId: string; taskId: st
   const definitions = useMemo(
     () => [
       createTaskLaborCorrectAction(entries, {
-        action: t('taskList.labor.dialogTitle'),
+        action: `${t('taskList.labor.dialogTitle')} · ${taskTitle}`,
         entry: (entry) => `${entry.employeeName} · ${formatTimeInZone(entry.startedAt, timezone) ?? '—'} – ${formatTimeInZone(entry.endedAt ?? entry.startedAt, timezone) ?? '—'}`,
-      }),
+      }, taskId),
     ],
-    [entries, t, timezone],
+    [entries, t, taskId, taskTitle, timezone],
   )
   usePublishCurrentRecordActions('workshop_order', record, definitions, context, access, t('taskList.labor.title'))
 

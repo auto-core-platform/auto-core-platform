@@ -278,6 +278,7 @@ describe('Auftragszeit nach korrigiertem automatischem Gehen (AUT-3001, e2e)', (
       .expect(200);
     expect(body).toHaveLength(1);
     expect(body[0]).toMatchObject({ employeeName: 'Labor Mechaniker' });
-    expect(typeof body[0].needsReview).toBe('boolean');
+    // after the corrections the entry (06:00-12:00) lies inside the attendance (06:00-14:00)
+    expect(body[0].needsReview).toBe(false);
   });
 });

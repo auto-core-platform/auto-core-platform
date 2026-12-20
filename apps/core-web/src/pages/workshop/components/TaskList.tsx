@@ -673,7 +673,7 @@ function TaskRowDetails({
       />
       <TaskLineItemsFooter workshopOrderId={workshopOrderId} taskId={task.id} vehicleId={laborContext.vehicleId} locked={isLocked} />
 
-      <TaskLaborEntries orderId={workshopOrderId} taskId={task.id} />
+      <TaskLaborEntries orderId={workshopOrderId} taskId={task.id} taskTitle={task.title} />
 
       <TaskCostBearerControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
 
