@@ -138,16 +138,14 @@ describe('CustomFieldsGdprService', () => {
         ]),
       },
       vehicleParty: {
-        findMany: jest
-          .fn()
-          .mockResolvedValue([
-            {
-              id: 'vp-1',
-              vehicle_id: 'veh-1',
-              role: 'OWNER',
-              source: 'MANUAL',
-            },
-          ]),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'vp-1',
+            vehicle_id: 'veh-1',
+            role: 'OWNER',
+            source: 'MANUAL',
+          },
+        ]),
       },
       auditLog: {
         findMany: jest.fn().mockResolvedValue([
@@ -257,6 +255,7 @@ describe('CustomFieldsGdprService', () => {
 
   it('clears custom_fields, free-text fields, and contact-point addresses during erasure', async () => {
     const prisma = {
+      user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u1' }) },
       customer: {
         findFirst: jest.fn().mockResolvedValue({ id: customerId }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -308,7 +307,7 @@ describe('CustomFieldsGdprService', () => {
       prisma,
       { tenantId, customerId },
       'CUSTOMER_ERASED',
-      'u1',
+      'db-u1',
     );
     expect(prisma.importJob.findMany).toHaveBeenCalled();
     expect(prisma.customer.updateMany).toHaveBeenCalledWith(
@@ -397,6 +396,7 @@ describe('CustomFieldsGdprService', () => {
 
   it('rolls back and writes no second erasure row when a concurrent erase finished first (AUT-2665)', async () => {
     const prisma = {
+      user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u1' }) },
       customer: {
         findFirst: jest.fn().mockResolvedValue({ id: customerId }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),

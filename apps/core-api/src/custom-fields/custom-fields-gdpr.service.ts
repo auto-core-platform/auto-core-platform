@@ -433,6 +433,15 @@ export class CustomFieldsGdprService {
       return { id: customerId, erased: true, already_erased: true };
     }
 
+    // The signature event references users.id; the token carries the Firebase uid.
+    const signatureActor = actorUserId
+      ? await this.prisma.user.findFirst({
+          where: { firebaseUid: actorUserId, active_tenant_id: tenantId },
+          select: { id: true },
+        })
+      : null;
+    const signatureActorId = signatureActor?.id ?? null;
+
     const alreadyErased = await this.prisma
       .$transaction(async (tx) => {
         // Vehicle rows first: a vehicle PATCH locks its row and then the customer row (FK check), so erasing the
@@ -477,7 +486,7 @@ export class CustomFieldsGdprService {
           tx,
           { tenantId, customerId },
           'CUSTOMER_ERASED',
-          actorUserId,
+          signatureActorId,
         );
         await anonymizeBookingRequests(
           tx,
