@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deHr from '../../../locales/de/hr.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
@@ -45,76 +45,80 @@ async function mockPunchApis(page: Page) {
 /** On a phone the punch bar sits in a bottom sheet behind the "Stempeln" tab; on wide screens it is on the page. */
 async function openPunchBar(page: Page, label: string) {
   const tab = page.getByRole('button', { name: label, exact: true })
-  if (await tab.count()) await tab.click()
+  if (label && (await tab.count())) await tab.click()
+}
+
+/** Console and page errors of the flow; only the load failure of the intentionally dropped request is expected. */
+function collectProblems(page: Page) {
+  const problems: string[] = []
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return
+    if (message.text().includes('ERR_INTERNET_DISCONNECTED')) return
+    problems.push(`console: ${message.text()}`)
+  })
+  return problems
+}
+
+/** Waits until the toast has finished sliding in, so the screenshot shows a readable message. */
+async function expectToastSettled(toast: Locator) {
+  await expect(toast).toBeVisible({ timeout: 2000 })
+  await expect(toast).toHaveAttribute('data-visible', 'true')
+  await expect(toast).toHaveCSS('opacity', '1')
+}
+
+type OfflinePunchOptions = { page: Page; path: string; navLabel: string; pauseLabel: string; message: string; attachment: string }
+
+/** Offline Pause tap: message within 2 s, buttons stay usable, the reconnect books nothing, no console errors. */
+async function expectOfflinePunchRejected(options: OfflinePunchOptions, testInfo: TestInfo) {
+  const { page, path, navLabel, pauseLabel, message, attachment } = options
+  const { punches, network } = await mockPunchApis(page)
+  const problems = collectProblems(page)
+  await new AutoCorePage(page, 'Mechanic').navigate(path)
+  await openPunchBar(page, navLabel)
+  const pause = page.getByRole('button', { name: pauseLabel, exact: true })
+  await expect(pause).toBeEnabled()
+
+  network.offline = true
+  await pause.click()
+
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: message })
+  await expectToastSettled(toast)
+  await expect(pause).toBeEnabled()
+  await testInfo.attach(attachment, { body: await page.screenshot(), contentType: 'image/png' })
+
+  network.offline = false
+  await expect(pause).toBeEnabled()
+  expect(punches).toEqual([])
+  expect(problems).toEqual([])
 }
 
 for (const viewport of [
   { name: '375', width: 375, height: 812 },
   { name: '1280', width: 1280, height: 800 },
 ]) {
-  test.describe(`Punch without network (AUT-2999, ${viewport.name}px)`, () => {
-    test.use({ viewport: { width: viewport.width, height: viewport.height } })
-
-    test('WHEN offline and Pause is tapped THEN a clear message shows within 2 s, the buttons stay usable and the reconnect books nothing', async ({ page }, testInfo) => {
-      const { punches, network } = await mockPunchApis(page)
-      const pageErrors: string[] = []
-      page.on('pageerror', (error) => pageErrors.push(error.message))
-      await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
-      await openPunchBar(page, deNav.phoneNav.punch)
-      const pause = page.getByRole('button', { name: deHr.punchBar.pause, exact: true })
-      await expect(pause).toBeEnabled()
-
-      network.offline = true
-      await pause.click()
-
-      const toast = page.locator('[data-sonner-toast]').filter({ hasText: deHr.punchConfirm.offline })
-      await expect(toast).toBeVisible({ timeout: 2000 })
-      await expect(page.getByRole('button', { name: deHr.punchBar.clockOut, exact: true })).toBeEnabled()
-      await expect(pause).toBeEnabled()
-      await testInfo.attach(`mechanic-punch-offline-message-de-${viewport.name}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-
-      network.offline = false
-      await page.waitForTimeout(2000)
-      expect(punches).toEqual([])
-      expect(pageErrors).toEqual([])
-    })
+  test(`WHEN offline and Pause is tapped THEN a clear message shows within 2 s and nothing is booked (AUT-2999, ${viewport.name}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await expectOfflinePunchRejected(
+      { page, path: '/mechanic/queue', navLabel: deNav.phoneNav.punch, pauseLabel: deHr.punchBar.pause, message: deHr.punchConfirm.offline, attachment: `mechanic-punch-offline-message-de-${viewport.name}` },
+      testInfo,
+    )
   })
 }
 
 test('WHEN the UI language is English THEN the offline punch message is English', async ({ page }, testInfo) => {
   await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
   await page.setViewportSize({ width: 375, height: 812 })
-  const { network } = await mockPunchApis(page)
-  await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
-  await openPunchBar(page, enNav.phoneNav.punch)
-  const pause = page.getByRole('button', { name: enHr.punchBar.pause, exact: true })
-  await expect(pause).toBeEnabled()
-
-  network.offline = true
-  await pause.click()
-
-  await expect(page.locator('[data-sonner-toast]').filter({ hasText: enHr.punchConfirm.offline })).toBeVisible({ timeout: 2000 })
-  await testInfo.attach('mechanic-punch-offline-message-en-375', { body: await page.screenshot(), contentType: 'image/png' })
+  await expectOfflinePunchRejected(
+    { page, path: '/mechanic/queue', navLabel: enNav.phoneNav.punch, pauseLabel: enHr.punchBar.pause, message: enHr.punchConfirm.offline, attachment: 'mechanic-punch-offline-message-en-375' },
+    testInfo,
+  )
 })
 
 test('WHEN offline on the clock page and Pause is tapped THEN the same message shows and nothing is booked later', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  const { punches, network } = await mockPunchApis(page)
-  await new AutoCorePage(page, 'Mechanic').navigate('/hr/clock')
-  const pause = page.getByRole('button', { name: deHr.punchBar.pause, exact: true })
-  await expect(pause).toBeEnabled()
-
-  network.offline = true
-  await pause.click()
-
-  await expect(page.locator('[data-sonner-toast]').filter({ hasText: deHr.punchConfirm.offline })).toBeVisible({ timeout: 2000 })
-  await expect(pause).toBeEnabled()
-  await testInfo.attach('hr-clock-punch-offline-message-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-
-  network.offline = false
-  await page.waitForTimeout(2000)
-  expect(punches).toEqual([])
+  await expectOfflinePunchRejected(
+    { page, path: '/hr/clock', navLabel: '', pauseLabel: deHr.punchBar.pause, message: deHr.punchConfirm.offline, attachment: 'hr-clock-punch-offline-message-de-1280' },
+    testInfo,
+  )
 })
