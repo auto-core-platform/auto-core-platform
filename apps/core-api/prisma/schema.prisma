@@ -891,6 +891,10 @@ model BankTransaction {
   amount                    Decimal               @db.Decimal(12, 2)
   currency                  String
   is_credit                 Boolean
+  /// AUT-2912: a debit the bank booked as a reversal (RvslInd / return info), i.e. a returned direct debit.
+  is_return_debit           Boolean               @default(false)
+  /// AUT-2912: the credit this return debit was confirmed against (set on confirm).
+  returns_transaction_id    String?
   non_eur                   Boolean               @default(false)
   remitter_name             String?
   remitter_iban_fingerprint String?

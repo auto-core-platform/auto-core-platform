@@ -176,6 +176,8 @@ function toTransactionDto(row: {
   remitter_iban_last4: string | null;
   reference_text: string | null;
   bank_ref: string;
+  is_return_debit: boolean;
+  returns_transaction_id: string | null;
   status: BankTransactionStatus;
   version: number;
   createdAt: Date;
@@ -213,8 +215,13 @@ function toTransactionDto(row: {
     bank_ref: row.bank_ref,
     status: row.status,
     version: row.version,
+    is_return_debit: row.is_return_debit,
+    returns_transaction_id: row.returns_transaction_id,
     allocated_amount: allocated.toFixed(2),
-    unallocated_amount: row.amount.minus(allocated).toFixed(2),
+    // A return debit is never allocated to invoices: it has no remainder to work off.
+    unallocated_amount: row.is_return_debit
+      ? '0.00'
+      : row.amount.minus(allocated).toFixed(2),
     latest_allocation_amount: latest?.amount.toFixed(2) ?? null,
     latest_allocation_invoice_number: latest?.invoice.invoice_number ?? null,
     allocations: [...row.payments]
@@ -251,6 +258,7 @@ function existingImportResult(
     importedCount: 0,
     importedCreditCount: 0,
     importedDebitCount: 0,
+    importedReturnDebitCount: 0,
     duplicateCount: existing.total_entries,
     skippedZeroCount: existing.skipped_zero_count,
     rejectedFutureCount: existing.rejected_future_count,
@@ -388,9 +396,12 @@ export class BankReconciliationService {
               : null,
             reference_text: entry.referenceText,
             bank_ref: entry.bankRef,
-            status: entry.isCredit
-              ? BankTransactionStatus.UNMATCHED
-              : BankTransactionStatus.IGNORED,
+            is_return_debit: entry.isReturnDebit,
+            // A returned debit is open work; other debits are skipped (AUT-2912).
+            status:
+              entry.isCredit || entry.isReturnDebit
+                ? BankTransactionStatus.UNMATCHED
+                : BankTransactionStatus.IGNORED,
           })),
         });
       }
@@ -406,7 +417,11 @@ export class BankReconciliationService {
         debitEntries,
         importedCount: newEntries.length,
         importedCreditCount: newEntries.filter((e) => e.isCredit).length,
-        importedDebitCount: newEntries.filter((e) => !e.isCredit).length,
+        importedDebitCount: newEntries.filter(
+          (e) => !e.isCredit && !e.isReturnDebit,
+        ).length,
+        importedReturnDebitCount: newEntries.filter((e) => e.isReturnDebit)
+          .length,
         duplicateCount,
         skippedZeroCount: screened.skippedZeroCount,
         rejectedFutureCount: screened.rejectedFutureCount,

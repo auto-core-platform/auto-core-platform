@@ -13,6 +13,7 @@ export type ListBankTransactionsResponse = components['schemas']['ListBankTransa
 export type BankSuggestion = components['schemas']['BankSuggestionDto']
 export type BankReferencedInvoice = components['schemas']['BankReferencedInvoiceDto']
 export type BankSuggestionsResponse = components['schemas']['BankSuggestionsDto']
+export type BankReturnSuggestion = components['schemas']['BankReturnSuggestionsDto']['data'][number]
 export type BankCandidate = components['schemas']['BankCandidatesDto']['data'][number]
 export type BankTransactionActionResult = components['schemas']['BankTransactionActionDto']
 export type BankStatementImportResponse = components['schemas']['BankStatementImportResponseDto']
@@ -48,9 +49,9 @@ export function bankRemainder(tx: BankTransactionItem): number {
   return Number(tx.unallocated_amount)
 }
 
-/** A credit still needs work when nothing or only part of it is allocated. */
+/** A credit still needs work when nothing or only part of it is allocated; a return debit is settled against a payment instead. */
 export function isOpenBankTransaction(tx: BankTransactionItem | null): boolean {
-  if (!tx) return false
+  if (!tx || tx.is_return_debit) return false
   return tx.status === 'UNMATCHED' || (tx.status === 'MATCHED' && bankRemainder(tx) > 0)
 }
 
@@ -85,6 +86,8 @@ export const bankReconciliationKeys = {
     [...bankReconciliationKeys.all, 'import-history', iban ?? 'none', scopeDigest ?? 'default'] as const,
   suggestions: (scopeDigest: string | undefined, transactionId: string | null) =>
     [...bankReconciliationKeys.all, 'suggestions', transactionId ?? 'none', scopeDigest ?? 'default'] as const,
+  returnSuggestions: (scopeDigest: string | undefined, transactionId: string | null) =>
+    [...bankReconciliationKeys.all, 'return-suggestions', transactionId ?? 'none', scopeDigest ?? 'default'] as const,
   candidates: (scopeDigest: string | undefined, transactionId: string | null, query: string) =>
     [...bankReconciliationKeys.all, 'candidates', transactionId ?? 'none', query, scopeDigest ?? 'default'] as const,
 }
@@ -280,6 +283,26 @@ export function useBankTransactionSuggestions(transactionId: string | null) {
   })
 }
 
+/** Payments a returned direct debit may take back (AUT-2912). */
+export function useBankReturnSuggestions(transactionId: string | null) {
+  const scopeDigest = useScopeContextDigest()
+
+  return useQuery({
+    queryKey: bankReconciliationKeys.returnSuggestions(scopeDigest, transactionId),
+    enabled: Boolean(transactionId),
+    queryFn: async ({ signal }) => {
+      const response = await fetchWithAuth(
+        `/api/bank-reconciliation/transactions/${transactionId}/return-suggestions`,
+        { signal },
+      )
+      return parseJsonOrThrow<components['schemas']['BankReturnSuggestionsDto']>(
+        response,
+        i18n.t('finance:bankReconciliation.returnDebit.loadFailed'),
+      )
+    },
+  })
+}
+
 export function useBankTransactionCandidates(transactionId: string | null, query: string) {
   const scopeDigest = useScopeContextDigest()
   const term = query.trim()
@@ -459,6 +482,43 @@ export function useUndoBankTransaction() {
         queryKey: bankReconciliationKeys.suggestions(scopeDigest, variables.transactionId),
         exact: true,
       })
+    },
+  })
+}
+
+/** Confirms a returned direct debit: reopens the invoice and settles the debit and the original credit. */
+export function useConfirmBankReturn() {
+  const queryClient = useQueryClient()
+  const scopeDigest = useScopeContextDigest()
+
+  return useMutation({
+    mutationKey: ['bank-reconciliation', 'confirm-return'],
+    mutationFn: async (input: { transactionId: string; expectedVersion: number; originalTransactionId: string }) => {
+      const response = await fetchWithAuth(
+        `/api/bank-reconciliation/transactions/${input.transactionId}/confirm-return`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            expectedVersion: input.expectedVersion,
+            originalTransactionId: input.originalTransactionId,
+          }),
+        },
+      )
+      if (!response.ok) await throwHttpError(response, i18n.t('finance:bankReconciliation.returnDebit.confirmFailed'))
+      return (await response.json()) as BankTransactionActionResult
+    },
+    onSuccess: async (_data, variables) => {
+      dropTransactionAndSuggestions(queryClient, scopeDigest, variables.transactionId)
+      queryClient.removeQueries({
+        queryKey: bankReconciliationKeys.returnSuggestions(scopeDigest, variables.transactionId),
+        exact: true,
+      })
+      await Promise.all([
+        refreshBankTransactions(queryClient, scopeDigest, 'UNMATCHED'),
+        refreshBankTransactions(queryClient, scopeDigest, 'MATCHED'),
+        refreshBankTransactions(queryClient, scopeDigest, 'IGNORED'),
+      ])
     },
   })
 }

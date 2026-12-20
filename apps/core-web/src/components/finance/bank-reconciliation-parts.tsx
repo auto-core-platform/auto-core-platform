@@ -30,6 +30,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
 import { ReferencedInvoicesNotice } from './bank-referenced-invoices'
 import type { BankSuggestionChecks } from '@/pages/finance/useBankSuggestionChecks'
+import { BankReturnDebitPanel, ReturnDebitBadge } from './bank-return-debit-panel'
+import type { BankReturnDebitState } from '@/pages/finance/useBankReturnDebit'
 import { BankAllocationList } from './bank-allocation-list'
 import { ManualMatchSection } from './bank-manual-match'
 import { IgnoredDetailInfo, IgnoredRowSummary } from './bank-ignored-info'
@@ -134,6 +136,11 @@ function TransactionRow({
           {formatSignedAmount(tx)}
         </span>
       </div>
+      {tx.is_return_debit ? (
+        <div className="mt-1">
+          <ReturnDebitBadge />
+        </div>
+      ) : null}
       <PartialSummary tx={tx} className="mt-1 text-xs" />
       <IgnoredRowSummary tx={tx} />
       <div className="mt-1 flex items-start justify-between gap-2 text-xs text-muted-foreground">
@@ -527,7 +534,9 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
           <PartialSummary tx={transaction} className="text-sm" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {isPartiallyAllocated(transaction) ? (
+          {transaction.is_return_debit ? (
+            <ReturnDebitBadge />
+          ) : isPartiallyAllocated(transaction) ? (
             <Badge variant="secondary">{t('bankReconciliation.partialBadge')}</Badge>
           ) : transaction.status !== 'UNMATCHED' ? (
             <StatusBadge status={transaction.status} />
@@ -955,8 +964,11 @@ export function TransactionDetailPane({
   transaction,
   referencedInvoices,
   onRequestAllocationUndo,
+  returnDebit,
+  canManageReturn,
   ...pane
-}: DetailPaneProps) {
+}: DetailPaneProps & { returnDebit: BankReturnDebitState; canManageReturn: boolean }) {
+  const { t } = useTranslation('finance')
   if (!transaction) return null
   const isOpen = isOpenBankTransaction(transaction)
 
@@ -971,6 +983,14 @@ export function TransactionDetailPane({
           onRequestUndo={onRequestAllocationUndo}
         />
         <IgnoredDetailInfo tx={transaction} />
+        {transaction.is_return_debit && transaction.status === 'MATCHED' ? (
+          <p className="text-sm text-muted-foreground" data-testid="bank-return-linked">
+            {t('bankReconciliation.returnDebit.linked')}
+          </p>
+        ) : null}
+        {returnDebit.isReturnDebit ? (
+          <BankReturnDebitPanel state={returnDebit} canManage={canManageReturn} />
+        ) : null}
         {isOpen ? <ReferencedInvoicesNotice invoices={referencedInvoices} /> : null}
         {isOpen ? (
           <OpenTransactionPanel

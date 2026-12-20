@@ -28,6 +28,8 @@ export type ParsedCamt053Entry = {
   remitterName: string | null;
   remitterIban: string | null;
   referenceText: string | null;
+  /** Debit the bank booked as a reversal (`RvslInd` or return info): a returned direct debit (AUT-2912). */
+  isReturnDebit: boolean;
 };
 
 export type ParsedCamt053Statement = {
@@ -356,6 +358,19 @@ function extractReferenceText(
   );
 }
 
+function isTrueFlag(value: string | null): boolean {
+  return value !== null && ['true', '1'].includes(value.toLowerCase());
+}
+
+/** `RvslInd` on the entry or its details, or a `RtrInf` return block on the transaction. */
+function isReversalEntry(entry: XmlNode, txDtls: XmlNode | undefined): boolean {
+  return (
+    isTrueFlag(textOf(child(entry, 'RvslInd'))) ||
+    isTrueFlag(textOf(child(txDtls, 'RvslInd'))) ||
+    child(txDtls, 'RtrInf') !== undefined
+  );
+}
+
 function parseEntry(
   entry: XmlNode,
   entryIndex: number,
@@ -426,6 +441,7 @@ function parseEntry(
     remitterName: extractRemitterName(txDtls, isCredit),
     remitterIban: extractRemitterIban(txDtls),
     referenceText: extractReferenceText(entry, txDtls),
+    isReturnDebit: !isCredit && isReversalEntry(entry, txDtls),
   };
 }
 

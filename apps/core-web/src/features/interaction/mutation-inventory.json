@@ -899,6 +899,13 @@
       "serverConfirmedReason": "Confirming a bank transaction checks the optimistic version lock, creates a settlement allocation, updates invoice status, and returns the allocationId and new version needed for undo."
     },
     {
+      "operationId": "bankReconciliation.confirmReturn",
+      "owningHook": "useConfirmBankReturn",
+      "sourceFile": "api/useBankReconciliation.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Confirming a returned direct debit checks the optimistic version lock, reverses the original payment, reopens the invoice and settles both bank transactions on the server."
+    },
+    {
       "operationId": "bankReconciliation.ignore",
       "owningHook": "useIgnoreBankTransaction",
       "sourceFile": "api/useBankReconciliation.ts",

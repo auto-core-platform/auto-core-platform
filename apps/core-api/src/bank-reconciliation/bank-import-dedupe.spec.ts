@@ -20,6 +20,7 @@ function entry(
     remitterName: null,
     remitterIban: null,
     referenceText: null,
+    isReturnDebit: false,
     ...overrides,
   };
 }

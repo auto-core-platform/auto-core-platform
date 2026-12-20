@@ -2823,6 +2823,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-reconciliation/transactions/{id}/return-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_listReturnSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/confirm-return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_confirmReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions/{id}/candidates": {
         parameters: {
             query?: never;
@@ -14240,6 +14272,50 @@ export interface components {
             data: components["schemas"]["BankSuggestionDto"][];
             referencedInvoices: components["schemas"]["BankReferencedInvoiceDto"][];
         };
+        BankReturnSuggestionDto: {
+            /** Format: uuid */
+            transactionId: string;
+            /** @description Booking date of the original payment. */
+            bookingDate: string;
+            amount: string;
+            remitterName: string | null;
+            invoiceNumbers: string[];
+            score: number;
+            reasons: ("INVOICE_REFERENCE" | "SAME_IBAN" | "SAME_AMOUNT")[];
+        };
+        BankReturnSuggestionsDto: {
+            data: components["schemas"]["BankReturnSuggestionDto"][];
+        };
+        ConfirmBankReturnDto: {
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
+            /**
+             * Format: uuid
+             * @description The matched credit the returned direct debit takes back.
+             */
+            originalTransactionId: string;
+        };
+        BankAllocationDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoiceId: string;
+            amount: string;
+        };
+        BankTransactionActionDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "UNMATCHED" | "MATCHED" | "IGNORED";
+            version: number;
+            unallocatedAmount: string;
+            allocations: components["schemas"]["BankAllocationDto"][];
+        };
         BankCandidateDto: {
             /** Format: uuid */
             invoiceId: string;
@@ -14276,22 +14352,6 @@ export interface components {
              * @enum {string}
              */
             source: "MANUAL" | "RULES";
-        };
-        BankAllocationDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            invoiceId: string;
-            amount: string;
-        };
-        BankTransactionActionDto: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            status: "UNMATCHED" | "MATCHED" | "IGNORED";
-            version: number;
-            unallocatedAmount: string;
-            allocations: components["schemas"]["BankAllocationDto"][];
         };
         UndoBankTransactionDto: {
             /** @description Version of the transaction the client saw. */
@@ -14373,6 +14433,8 @@ export interface components {
             importedCount: number;
             importedCreditCount: number;
             importedDebitCount: number;
+            /** @description Returned direct debits (AUT-2912), open work. */
+            importedReturnDebitCount: number;
             duplicateCount: number;
             /** @description Entries of 0.00 EUR, skipped on import. */
             skippedZeroCount: number;
@@ -14441,6 +14503,13 @@ export interface components {
             /** @description Amount of the allocation an undo would reverse. */
             latest_allocation_amount: string | null;
             latest_allocation_invoice_number: string | null;
+            /** @description Returned direct debit (RvslInd), AUT-2912. */
+            is_return_debit: boolean;
+            /**
+             * Format: uuid
+             * @description The credit this return debit was confirmed against.
+             */
+            returns_transaction_id: string | null;
             allocations: components["schemas"]["BankTransactionAllocationDto"][];
             createdAt: string;
             /** @description Reason given when a credit was manually ignored. */
@@ -29478,6 +29547,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BankSuggestionsDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_listReturnSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankReturnSuggestionsDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_confirmReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmBankReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
                 };
             };
         };

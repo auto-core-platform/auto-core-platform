@@ -67,6 +67,9 @@ export class BankStatementImportResponseDto {
   @ApiProperty()
   importedDebitCount!: number;
 
+  @ApiProperty({ description: 'Returned direct debits (AUT-2912), open work.' })
+  importedReturnDebitCount!: number;
+
   @ApiProperty()
   duplicateCount!: number;
 
@@ -178,6 +181,17 @@ export class BankTransactionItemDto {
 
   @ApiProperty({ type: String, nullable: true })
   latest_allocation_invoice_number!: string | null;
+
+  @ApiProperty({ description: 'Returned direct debit (RvslInd), AUT-2912.' })
+  is_return_debit!: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The credit this return debit was confirmed against.',
+  })
+  returns_transaction_id!: string | null;
 
   @ApiProperty({ type: [BankTransactionAllocationDto] })
   allocations!: BankTransactionAllocationDto[];
