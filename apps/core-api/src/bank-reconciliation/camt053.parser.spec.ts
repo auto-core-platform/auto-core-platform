@@ -280,4 +280,61 @@ describe('parseCamt053', () => {
       expect(result.statements[0].entries[0].remitterName).toBe('A€\tB');
     });
   });
+
+  describe('AUT-2911 collective booking', () => {
+    const tx = (name: string, amt: string | null, ref: string) => `
+          <TxDtls>
+            ${amt ? `<AmtDtls><TxAmt><Amt Ccy="EUR">${amt}</Amt></TxAmt></AmtDtls>` : ''}
+            <RltdPties><Dbtr><Nm>${name}</Nm></Dbtr></RltdPties>
+            <RmtInf><Ustrd>${ref}</Ustrd></RmtInf>
+          </TxDtls>`;
+    const collective = (
+      a: string | null,
+      b: string | null,
+    ) => `<?xml version="1.0"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><Stmt>
+  <Acct><Id><IBAN>AT611904300234573201</IBAN></Id></Acct>
+  <Ntry><Amt Ccy="EUR">5000.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts>BOOK</Sts>
+    <BookgDt><Dt>2026-11-10</Dt></BookgDt><AcctSvcrRef>SAMMEL-1</AcctSvcrRef>
+    <NtryDtls>${tx('Johanna Huber', a, 'RE-2026-0034')}${tx('Markus Gruber', b, 'RE-2026-0036')}
+    </NtryDtls></Ntry>
+</Stmt></BkToCstmrStmt></Document>`;
+
+    it('splits two payments with amounts into two entries that sum to the booking', () => {
+      const entries = parseCamt053(collective('2780.16', '2219.84'))
+        .statements[0].entries;
+      expect(entries.map((e) => e.amount)).toEqual(['2780.16', '2219.84']);
+      expect(entries.map((e) => e.remitterName)).toEqual([
+        'Johanna Huber',
+        'Markus Gruber',
+      ]);
+      expect(entries.map((e) => e.referenceText)).toEqual([
+        'RE-2026-0034',
+        'RE-2026-0036',
+      ]);
+      expect(new Set(entries.map((e) => e.bankRef)).size).toBe(2);
+      expect(entries[0].collectiveParent).toEqual({
+        bankRef: 'SAMMEL-1',
+        amount: '5000.00',
+      });
+    });
+
+    it('keeps one entry with a hint and all names when an amount is missing', () => {
+      const entries = parseCamt053(collective('2780.16', null)).statements[0]
+        .entries;
+      expect(entries).toHaveLength(1);
+      expect(entries[0].amount).toBe('5000.00');
+      expect(entries[0].remitterName).toBe('Johanna Huber / Markus Gruber');
+      expect(entries[0].referenceText).toBe(
+        'Sammelbuchung, 2 Zahlungen: RE-2026-0034 / RE-2026-0036',
+      );
+    });
+
+    it('keeps one entry with a hint when the amounts do not add up', () => {
+      const entries = parseCamt053(collective('2780.16', '2000.00'))
+        .statements[0].entries;
+      expect(entries).toHaveLength(1);
+      expect(entries[0].referenceText).toContain('Sammelbuchung, 2 Zahlungen');
+    });
+  });
 });

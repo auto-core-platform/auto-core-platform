@@ -28,6 +28,12 @@ export type ParsedCamt053Entry = {
   remitterName: string | null;
   remitterIban: string | null;
   referenceText: string | null;
+  /**
+   * Set on a payment split out of a collective booking (AUT-2911): the
+   * reference and total of the original booking, so an earlier import that
+   * stored the booking as one row is recognised and not doubled.
+   */
+  collectiveParent?: { bankRef: string; amount: string };
 };
 
 export type ParsedCamt053Statement = {
@@ -356,12 +362,9 @@ function extractReferenceText(
   );
 }
 
-function parseEntry(
-  entry: XmlNode,
-  entryIndex: number,
-): ParsedCamt053Entry | null {
+function parseEntry(entry: XmlNode, entryIndex: number): ParsedCamt053Entry[] {
   if (!isBookedStatus(entry)) {
-    return null;
+    return [];
   }
 
   const cdtDbt = textOf(child(entry, 'CdtDbtInd'))?.toUpperCase();
@@ -404,7 +407,8 @@ function parseEntry(
     'ValDt',
   );
 
-  const txDtls = child(child(entry, 'NtryDtls'), 'TxDtls');
+  const txList = children(child(entry, 'NtryDtls'), 'TxDtls');
+  const txDtls = txList[0];
   const bankRef = extractBankRef(
     entry,
     txDtls,
@@ -415,7 +419,7 @@ function parseEntry(
     entryIndex,
   );
 
-  return {
+  const base: ParsedCamt053Entry = {
     isCredit,
     amount,
     currency,
@@ -427,6 +431,68 @@ function parseEntry(
     remitterIban: extractRemitterIban(txDtls),
     referenceText: extractReferenceText(entry, txDtls),
   };
+  if (txList.length < 2) return [base];
+  return expandCollective(entry, txList, base);
+}
+
+function txAmount(txDtls: XmlNode, currency: string): Prisma.Decimal | null {
+  const amt = child(child(child(txDtls, 'AmtDtls'), 'TxAmt'), 'Amt');
+  const raw = textOf(amt);
+  const ccy = amt?.attrs.Ccy?.trim().toUpperCase();
+  if (!raw || ccy !== currency || !/^\d{1,10}(?:\.\d{1,2})?$/.test(raw)) {
+    return null;
+  }
+  return new Prisma.Decimal(raw);
+}
+
+function joinDistinct(values: (string | null)[]): string | null {
+  const parts = [...new Set(values.filter((v): v is string => v !== null))];
+  return parts.length > 0 ? parts.join(' / ') : null;
+}
+
+/**
+ * A booking with several TxDtls (Sammelbuchung) becomes one entry per
+ * payment when every payment states its amount and they add up to the
+ * booking. Otherwise it stays one entry that names every payer and purpose
+ * and says it is a collective booking (AUT-2911).
+ */
+function expandCollective(
+  entry: XmlNode,
+  txList: XmlNode[],
+  base: ParsedCamt053Entry,
+): ParsedCamt053Entry[] {
+  const amounts = txList.map((tx) => txAmount(tx, base.currency));
+  const total = amounts.every((a) => a !== null)
+    ? amounts.reduce((sum, a) => sum.plus(a), new Prisma.Decimal(0))
+    : null;
+  const splittable =
+    total !== null &&
+    total.equals(new Prisma.Decimal(base.amount)) &&
+    amounts.every((a) => a!.gt(0));
+  if (splittable) {
+    return txList.map((tx, i) => ({
+      ...base,
+      amount: amounts[i]!.toFixed(2),
+      bankRef: `${base.bankRef}/${i + 1}`,
+      remitterName: extractRemitterName(tx, base.isCredit),
+      remitterIban: extractRemitterIban(tx),
+      referenceText: extractReferenceText(entry, tx),
+      collectiveParent: { bankRef: base.bankRef, amount: base.amount },
+    }));
+  }
+  const texts = joinDistinct(
+    txList.map((tx) => extractReferenceText(entry, tx)),
+  );
+  const hint = `Sammelbuchung, ${txList.length} Zahlungen`;
+  return [
+    {
+      ...base,
+      remitterName: joinDistinct(
+        txList.map((tx) => extractRemitterName(tx, base.isCredit)),
+      ),
+      referenceText: texts ? `${hint}: ${texts}` : hint,
+    },
+  ];
 }
 
 function isoDatePart(value: string | null): string | null {
@@ -470,9 +536,9 @@ export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
         null,
       );
     }
-    const entries = children(stmt, 'Ntry')
-      .map((entry, entryIdx) => parseEntry(entry, entryIdx))
-      .filter((e): e is ParsedCamt053Entry => e !== null);
+    const entries = children(stmt, 'Ntry').flatMap((entry, entryIdx) =>
+      parseEntry(entry, entryIdx),
+    );
 
     return {
       statementId: textOf(child(stmt, 'Id')),
