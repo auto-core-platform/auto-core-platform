@@ -30,8 +30,12 @@ vi.mock('@/hooks/usePdfDownload', () => ({
     isDownloading: false,
   }),
 }))
+const autoSave = vi.hoisted(() => ({
+  save: undefined as undefined | ((snapshot: unknown, signal: AbortSignal) => Promise<void>),
+}))
+
 vi.mock('@/hooks/useDebouncedAutoSave', () => ({
-  useDebouncedAutoSave: () => ({
+  useDebouncedAutoSave: (options: { save: (snapshot: unknown, signal: AbortSignal) => Promise<void> }) => (autoSave.save = options.save, {
     saveStatus: 'idle',
     triggerAutoSave: vi.fn(),
     clearPendingSave: vi.fn(),
@@ -307,6 +311,34 @@ describe('CreditNoteDetailPage', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('AUT-2944: WHEN the draft save answers FISCAL_PERIOD_LOCKED THEN the date field names the lock day', async () => {
+    renderPage()
+    const saveDraft = vi.fn().mockRejectedValue({
+      response: { status: 422, data: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-11-30' } },
+    })
+    asMock(creditNotesApi.useUpdateCreditNoteDraft).mockReturnValue({ mutateAsync: saveDraft, isPending: false })
+    // A first edit re-renders the page so the draft hook picks up the rejecting mutation.
+    fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Other reason' } })
+    const dateInput = screen.getByLabelText(deFinance.columns.date)
+    fireEvent.change(dateInput, { target: { value: '2026-03-15' } })
+
+    await act(async () => {
+      await autoSave.save?.({
+        date: '2026-03-15',
+        reason: 'Other reason',
+        lines: [{ originalItemId: lineItemId, quantity: '1' }],
+        version: 1,
+      }, new AbortController().signal).catch(() => undefined)
+    })
+
+    const hint = await screen.findByText('Bis 30.11.2026 gesperrt. Bitte ein späteres Datum wählen.')
+    expect(hint).toHaveAttribute('role', 'alert')
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+
+    fireEvent.change(dateInput, { target: { value: '2026-12-01' } })
+    expect(screen.queryByText(/gesperrt/)).toBeNull()
   })
 
   // Regression: the loading state was a bare text block instead of a skeleton.
