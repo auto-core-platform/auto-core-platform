@@ -3,6 +3,10 @@
     "unexpected": "An unexpected error occurred.",
     "requestTimeout": "The server is not responding. Please try again."
   },
+  "lockedOn": {
+    "FISCAL_PERIOD_LOCKED": "Fiscal period locked (lock date {{lockDay}}).",
+    "BANK_PERIOD_LOCKED": "Booking day locked (lock date {{lockDay}}). Book in an open period."
+  },
   "codes": {
     "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Invalid account. Digits only, 1 to 9 characters.",
     "ACCOUNTING_MAPPING_INCOMPLETE": "Accounting mapping is incomplete.",
@@ -11,6 +15,7 @@
     "AGENT_POLICY_LOOSER_THAN_PLATFORM": "Agent policy looser than platform.",
     "AGENT_POLICY_UNKNOWN_ACTION_TYPE": "Agent policy unknown action type.",
     "AGENT_POLICY_VERSION_CONFLICT": "Agent policy version conflict.",
+    "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": "You cannot approve this action with your role.",
     "AGENT_PROPOSAL_ORDER_CANCELLED": "Order is cancelled.",
     "AGENT_PROPOSAL_ORDER_INVOICED": "Order is already invoiced.",
     "AGENT_PROPOSAL_ORDER_LOCKED": "Order can no longer be changed.",
@@ -66,7 +71,7 @@
     "BANK_FOREIGN_CURRENCY": "Foreign-currency bookings cannot be allocated.",
     "BANK_INVOICE_NOT_FOUND": "The invoice was not found.",
     "BANK_INVOICE_NOT_OPEN": "The invoice is not open (status: $t(enums:status.{{invoiceStatus}})).",
-    "BANK_PERIOD_LOCKED": "The invoice is in a locked period. Book the correction in an open one.",
+    "BANK_PERIOD_LOCKED": "The booking day is locked. Book in an open period.",
     "BANK_RECONCILIATION_CONFLICT": "The transfer or invoice changed, or the allocation exceeds the available balance. Refresh and review the amounts.",
     "BANK_SETTLEMENT_PENDING": "A settlement of this invoice is still pending.",
     "BANK_STATEMENT_ACCOUNT_AMBIGUOUS": "The bank statement does not match exactly one account and legal entity. Upload one file per account.",
@@ -168,6 +173,7 @@
     "CLAIMED_FITMENT": "Claimed fitment.",
     "COMMAND_ID_REUSED": "This command ID has already been used. Please start a new command.",
     "COMMUNICATION_CONTROLLER_REQUIRED": "controller_legal_entity_id is required when more than one legal entity is active.",
+    "CONSENT_CONTACT_POINT_REQUIRED": "Consent needs a contact address for this channel.",
     "CONTEXT_MISMATCH": "The scope context no longer matches your access.",
     "CONTEXT_REQUIRED": "This list requires a current scope context.",
     "CONTRACT_VERSION_UNSUPPORTED": "This command schema version is not supported.",

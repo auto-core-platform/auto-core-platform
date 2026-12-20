@@ -10,7 +10,7 @@ const optionalMcpCommandIdSchema = {
     ),
 };
 
-const proposedFindingLineItemSchema = z
+export const proposedFindingLineItemSchema = z
   .object({
     type: z.enum(['PART', 'LABOR']),
     item_no: z.string().min(1),

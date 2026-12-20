@@ -153,6 +153,7 @@
   "COMMAND_ID_REUSED": "Diese Befehls-ID wurde bereits verwendet. Bitte starten Sie einen neuen Befehl.",
   "COMMUNICATION_CONTROLLER_REQUIRED": "Bitte wählen Sie den verantwortlichen Betrieb aus, da mehrere Betriebe aktiv sind.",
   "CONTRACT_VERSION_UNSUPPORTED": "Diese Version des Befehlsschemas wird nicht unterstützt.",
+  "CONSENT_CONTACT_POINT_REQUIRED": "Ohne hinterlegte E-Mail-Adresse oder Telefonnummer kann keine Einwilligung erteilt werden.",
   "CONTEXT_MISMATCH": "Der Gültigkeitskontext passt nicht mehr zu Ihrem Zugriff.",
   "CONTEXT_REQUIRED": "Diese Liste erfordert einen aktuellen Gültigkeitskontext.",
   "CREDIT_DATE_BEFORE_INVOICE": "Das Gutschriftsdatum darf nicht vor dem Rechnungsdatum liegen.",
@@ -1163,7 +1164,7 @@
   "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",
   "BANK_UNDO_NOT_LATEST": "Zuerst die zuletzt zugeordnete Zahlung dieser Rechnung rückgängig machen.",
   "BANK_UNDO_INVOICE_CHANGED": "Rechnung wurde geändert. Rechnung öffnen und dort korrigieren.",
-  "BANK_PERIOD_LOCKED": "Rechnung liegt in gesperrter Periode. Korrektur in offener Periode buchen.",
+  "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt. In offener Periode buchen.",
   "VEHICLE_SALE_PRICE_REQUIRED": "Verkaufspreis fehlt.",
   "VEHICLE_SALE_PRICE_INVALID": "Verkaufspreis muss eine Zahl sein.",
   "TYRE_SET_LOCATION_REQUIRED": "Bitte ein Lagerfach wählen.",
@@ -1231,5 +1232,6 @@
   "LINE_ITEM_HOURS_TOO_LARGE": "Stunden zu hoch (max. 99.999.999,99).",
   "PRICE_TOO_PRECISE": "Preis mit höchstens 2 Nachkommastellen angeben.",
   "PRICE_OUT_OF_RANGE": "Preis zu hoch (max. 9.999.999,99).",
-  "ESTIMATE_TOTAL_TOO_LARGE": "Die Summe der Positionen ist zu hoch (max. 9.999.999,99)."
+  "ESTIMATE_TOTAL_TOO_LARGE": "Die Summe der Positionen ist zu hoch (max. 9.999.999,99).",
+  "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": "Diese Aktion dürfen Sie mit Ihrer Rolle nicht freigeben."
 }

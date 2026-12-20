@@ -14,6 +14,7 @@ import { PurchaseOrderResponseDto } from '../purchase/dto/purchase-order-respons
 import { CreatePartsRequisitionDto } from './dto/create-parts-requisition.dto.js';
 import { CreatePartsReservationDto } from './dto/create-parts-reservation.dto.js';
 import { CreateRequisitionPurchaseOrderDto } from './dto/create-requisition-purchase-order.dto.js';
+import { OrderRequisitionShortagesDto } from './dto/order-requisition-shortages.dto.js';
 import { ConsumePartsReservationDto } from './dto/consume-parts-reservation.dto.js';
 import { ReleasePartsReservationDto } from './dto/release-parts-reservation.dto.js';
 import { PartsRequisitionResponseDto } from './dto/parts-requisition-response.dto.js';
@@ -62,6 +63,12 @@ export class PartsRequisitionController {
   @ApiCreatedResponse({ type: PartsRequisitionResponseDto })
   createRequisitionSheet(@Body() dto: CreatePartsRequisitionDto) {
     return this.service.createRequisitionSheet(dto);
+  }
+
+  @Post('parts-requisitions/order')
+  @ApiCreatedResponse({ type: PurchaseOrderResponseDto })
+  orderShortages(@Body() dto: OrderRequisitionShortagesDto) {
+    return this.service.orderShortages(dto);
   }
 
   @Post('parts-requisitions/:id/create-purchase-order')

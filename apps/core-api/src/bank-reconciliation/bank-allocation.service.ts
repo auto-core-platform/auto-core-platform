@@ -158,45 +158,42 @@ function matchesStoredRevision(
     : legacyInvoiceRevision(invoice, payment) === payment.bank_invoice_revision;
 }
 
+// AUT-2907: payments count on the booking day of the bank transfer, not on the invoice date.
+async function assertBookingDayOpen(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  legalEntityId: string,
+  bookingDate: Date,
+) {
+  await lockFinanceSettingsAndAssertOpen(
+    tx,
+    tenantId,
+    new Date(bookingDate.toISOString().slice(0, 10)),
+    legalEntityId,
+  );
+}
+
 async function assertUndoPeriodOpen(
   tx: Prisma.TransactionClient,
   tenantId: string,
   legalEntityId: string,
-  invoices: readonly BankInvoice[],
+  bookingDate: Date,
 ) {
   try {
-    await assertInvoicePeriodsOpen(tx, tenantId, legalEntityId, invoices);
+    await assertBookingDayOpen(tx, tenantId, legalEntityId, bookingDate);
   } catch (error) {
     if (
       error instanceof UnprocessableEntityException &&
       (error.getResponse() as { code?: string }).code === 'FISCAL_PERIOD_LOCKED'
     ) {
-      throw bankPeriodLocked();
+      throw bankPeriodLocked(
+        (error.getResponse() as { lockDay?: string }).lockDay,
+      );
     }
     throw error;
   }
 }
 
-async function assertInvoicePeriodsOpen(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  legalEntityId: string,
-  invoices: readonly BankInvoice[],
-) {
-  let earliest: Date | undefined;
-  for (const { date } of invoices) {
-    if (!earliest || date < earliest) earliest = date;
-  }
-  // The cutoff is per legal entity and all invoices of a transfer share it, so the earliest covers the split.
-  if (earliest) {
-    await lockFinanceSettingsAndAssertOpen(
-      tx,
-      tenantId,
-      new Date(earliest.toISOString().slice(0, 10)),
-      legalEntityId,
-    );
-  }
-}
 function actionResponse(context: ActionContext): BankTransactionActionDto {
   const { transfer, payments, access } = context;
   return {
@@ -374,11 +371,11 @@ export class BankAllocationService {
       ids: command.allocations.map(({ invoiceId }) => invoiceId),
     });
     const plan = buildAllocationPlan(context, command, invoices);
-    await assertInvoicePeriodsOpen(
+    await assertBookingDayOpen(
       tx,
       access.tenantId,
       transfer.legal_entity_id,
-      invoices,
+      transfer.booking_date,
     );
     const evidence = await invoiceMatchEvidence(
       tx,
@@ -475,7 +472,7 @@ export class BankAllocationService {
       tx,
       access.tenantId,
       transfer.legal_entity_id,
-      invoices,
+      transfer.booking_date,
     );
     const invoicesById = new Map(
       invoices.map((invoice) => [invoice.id, invoice]),

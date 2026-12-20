@@ -36,7 +36,7 @@ export class AgentProposalController {
 
   @Get()
   @ApiOperation({
-    summary: 'List agent proposals (OWNER/ADMIN/ADVISOR)',
+    summary: 'List agent proposals (OWNER/ADMIN; SALES for its own sites)',
     description:
       'Returns agent proposals for the authenticated tenant with lazy expiration handling.',
   })

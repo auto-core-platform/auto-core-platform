@@ -60,6 +60,12 @@
       "serverConfirmedReason": "Parts pick writes stock reservations and inventory transfers; client cannot safely predict availability."
     },
     {
+      "operationId": "workshop.pick-line.release-ordered",
+      "owningHook": "useReleaseOrderedPickLine",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Releasing an ordered part detaches purchase-order reservations; the server decides what is still unreceived."
+    },
+    {
       "operationId": "workshop.part-request.assign",
       "owningHook": "useAssignWorkshopPartRequest",
       "classification": "server-confirmed",

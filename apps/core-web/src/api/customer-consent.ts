@@ -34,6 +34,7 @@ export type CommunicationEventSummary = {
   text_version?: string | null
   text_snapshot?: string | null
   signature_request_id?: string | null
+  has_contact_point?: boolean
 }
 
 export const consentKeys = {

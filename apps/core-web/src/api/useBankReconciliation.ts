@@ -367,10 +367,9 @@ export function useConfirmBankTransaction() {
           }),
         },
       )
-      return parseJsonOrThrow<BankTransactionActionResult>(
-        response,
-        i18n.t('finance:bankReconciliation.toast.confirmFailed'),
-      )
+      // HttpError keeps the code and params, so the toast can name the lock date (AUT-2907).
+      if (!response.ok) await throwHttpError(response, i18n.t('finance:bankReconciliation.toast.confirmFailed'))
+      return (await response.json()) as BankTransactionActionResult
     },
     onSuccess: async (data, variables) => {
       if (Number(data.unallocatedAmount) > 0) {
