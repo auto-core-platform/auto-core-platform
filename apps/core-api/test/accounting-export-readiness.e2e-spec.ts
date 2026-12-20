@@ -22,6 +22,10 @@ import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
 } from './invoice-snapshot-v2-test-utils.js';
+import {
+  ensureLegalEntityFinanceSettings,
+  primaryLegalEntityId,
+} from '../src/finance/legal-entity-finance-settings.helpers.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 const READINESS_PATH = '/api/finance/accounting-export-readiness';
@@ -585,6 +589,51 @@ describe('Accounting export readiness (e2e)', () => {
     expect(preview.body.canGenerate).toBe(false);
   });
 
+  it('RD-06 (AUT-2881): readiness and preview follow the lock date of the chosen legal entity, in both directions', async () => {
+    const otherEntityId = await primaryLegalEntityId(
+      tenantPrisma,
+      tenantA.tenantId,
+    );
+    expect(otherEntityId).not.toBe(deEntityId);
+    await ensureLegalEntityFinanceSettings(
+      tenantPrisma,
+      tenantA.tenantId,
+      otherEntityId as string,
+    );
+    await ensureLegalEntityFinanceSettings(
+      tenantPrisma,
+      tenantA.tenantId,
+      deEntityId,
+    );
+    // Last instant of the March period the requests cover.
+    const periodEndLock = new Date(Date.UTC(2026, 2, 31, 23, 59, 59, 999));
+    const setLock = (legalEntityId: string, lockDate: Date | null) =>
+      tenantPrisma.legalEntityFinanceSettings.updateMany({
+        where: { tenant_id: tenantA.tenantId, legal_entity_id: legalEntityId },
+        data: { lock_date: lockDate },
+      });
+
+    // Only the other entity is locked: the chosen entity stays open.
+    await setLock(otherEntityId as string, periodEndLock);
+    await setLock(deEntityId, null);
+    const onlyOtherLocked = await readinessRequest().expect(200);
+    expect(onlyOtherLocked.body.periodClosed).toBe(false);
+    expect(onlyOtherLocked.body.lockDate).toBeNull();
+    const refused = await previewRequest().expect(422);
+    expect(refused.body.code).toBe('EXPORT_PERIOD_NOT_CLOSED');
+
+    // Only the chosen entity is locked: it reports its own date and previews.
+    await setLock(otherEntityId as string, null);
+    await setLock(deEntityId, periodEndLock);
+    const onlyChosenLocked = await readinessRequest().expect(200);
+    expect(onlyChosenLocked.body.periodClosed).toBe(true);
+    expect(onlyChosenLocked.body.lockDate).toBe(periodEndLock.toISOString());
+    await previewRequest().expect(200);
+
+    // Restore the closed March period (RD-04) that the later preview tests rely on.
+    await setLock(otherEntityId as string, periodEndLock);
+  });
+
   it('RD-05: refuses callers without accounting_export permission, and members without active site access', async () => {
     const technician = await seedMemberWithoutSiteAccess('aut352-tech', 'TECH');
     await readinessRequest(
@@ -932,7 +981,10 @@ describe('Accounting export readiness (e2e)', () => {
     expect(previewCodes(preview.body)).toContain('MISSING_OWNERSHIP_EVIDENCE');
     expect(
       preview.body.leftOut.documents.map(
-        (document: { id: string; code: string }) => [document.id, document.code],
+        (document: { id: string; code: string }) => [
+          document.id,
+          document.code,
+        ],
       ),
     ).toEqual(
       expect.arrayContaining([[ids.entityNoSite, 'CANCELLED_DOCUMENT']]),

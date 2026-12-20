@@ -60,10 +60,10 @@ function useInvoiceServerErrors(fallbackMessage: string) {
 }
 
 // Finance form state lives in the page (not in the tab) so unsaved edits survive a tab switch.
-export function useFinanceSettingsForm() {
+export function useFinanceSettingsForm(initialLegalEntityId?: string) {
     const { t } = useTranslation(['settings', 'common'])
     // Undefined = the legal entity of the active site; a pick switches the whole form to that entity.
-    const [pickedLegalEntityId, setPickedLegalEntityId] = React.useState<string | undefined>(undefined)
+    const [pickedLegalEntityId, setPickedLegalEntityId] = React.useState<string | undefined>(initialLegalEntityId)
     const { data: settings, isLoading } = useFinanceSettings(pickedLegalEntityId)
     const updateMutation = useUpdateFinanceSettings(pickedLegalEntityId)
     const legalEntities = settings?.legal_entities ?? []

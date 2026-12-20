@@ -152,6 +152,8 @@
       "CANCELLED_DOCUMENT": "Cancelled",
       "INACTIVE_SITE_BLOCKED": "Inactive site",
       "MISSING_CREDITOR_ACCOUNT": "Creditor account missing",
+      "EXPORT_AMOUNT_UNWRITABLE": "Amount not exportable",
+      "PURCHASE_NUMBER_UNWRITABLE": "Invoice number not exportable",
       "PURCHASE_PROFILE_UNSUPPORTED": "Profile has no purchase bills",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Tax rate without input tax code"
     },
@@ -175,6 +177,8 @@
       "CANCELLED_DOCUMENT": "Cancelled invoice: missing from the file. Book manually only if needed.",
       "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
       "MISSING_CREDITOR_ACCOUNT": "Enter the creditor account on the vendor (digits only).",
+      "EXPORT_AMOUNT_UNWRITABLE": "Negative line: book manually in this profile.",
+      "PURCHASE_NUMBER_UNWRITABLE": "Cancel the posted bill and enter it again with a valid number (no “;”, quotes or leading “-”, “+”, “=”, “@”).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Set a purchase expense account in the export profile. BMD has no purchase bills: post manually.",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Set the tax code for this rate in the export profile. Otherwise post manually."
     },
@@ -1125,6 +1129,7 @@
     "unknownPayee": "Unknown payee",
     "ibanMask": "IBAN •••• {{last4}}",
     "referenceLabel": "Reference",
+    "collectiveBooking": "Collective booking, {{n}} payments",
     "bankRefLabel": "Bank reference",
     "bookingDateLabel": "Booking date",
     "suggestionsHeading": "Suggestions",
@@ -1193,7 +1198,8 @@
       "confirm": "Undo",
       "splitMessage": "Undo all allocations of {{remitter}} (together {{amount}}) or pick one.",
       "confirmAll": "Undo all",
-      "allocationUndoLabel": "Undo {{invoiceNumber}}"
+      "allocationUndoLabel": "Undo {{invoiceNumber}}",
+      "linkedMessage": "The link for {{remitter}} ({{amount}}) is removed. The recorded transfer and the invoice stay unchanged."
     },
     "cmdk": {
       "heading": "Bank reconciliation"
@@ -1328,6 +1334,19 @@
       "loadMore": "Load more"
     },
     "uploadFormatHintLabel": "File format info",
+    "recorded": {
+      "heading": "Transfer already recorded",
+      "noDoubleBooking": "Linking books nothing twice. The invoice and its open items stay the same.",
+      "line": "Already recorded on {{date}}: {{number}}, {{amount}}",
+      "link": "Link recorded transfer",
+      "linking": "Linking …",
+      "linked": "Linked to the recorded transfer of {{invoiceNumber}}.",
+      "linkFailed": "Linking failed.",
+      "duplicateTitle": "Transfer already recorded",
+      "duplicateMessage": "A transfer of the same amount is already recorded on this invoice. Book it a second time anyway?",
+      "duplicateCancel": "Cancel",
+      "duplicateConfirm": "Book anyway"
+    },
     "returnDebit": {
       "badge": "Direct debit return",
       "heading": "Original payment",

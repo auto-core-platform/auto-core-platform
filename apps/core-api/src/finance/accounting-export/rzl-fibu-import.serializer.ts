@@ -162,7 +162,13 @@ export function buildRzlFibuImportBookingFields(
   const isCredit = row.documentKind === 'CREDIT_NOTE';
   // Credit notes and incoming bills credit their account; sales invoices debit it.
   const expectedPolarity = row.documentKind === 'INVOICE' ? 'S' : 'H';
-  if (row.polarity !== expectedPolarity) {
+  // Incoming bills with a negative sum per VAT rate (returns) are debit rows;
+  // so are negative lines of sales documents (AUT-2942).
+  if (
+    row.documentKind !== 'PURCHASE_INVOICE' &&
+    !row.lineReversed &&
+    row.polarity !== expectedPolarity
+  ) {
     throw new Error(
       `RZL row polarity ${row.polarity} does not match ${row.documentKind}`,
     );

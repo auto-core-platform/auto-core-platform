@@ -50,6 +50,7 @@ import {
   ConfirmBankReturnDto,
   ConfirmBankTransactionDto,
   IgnoreBankTransactionDto,
+  LinkBankPaymentDto,
   UndoBankTransactionDto,
 } from './bank-matching.dto.js';
 import { BankCandidatesService } from './bank-candidates.service.js';
@@ -111,6 +112,13 @@ export class BankReconciliationController {
   @ApiOkResponse({ type: BankTransactionActionDto })
   confirm(@Param('id') id: string, @Body() dto: ConfirmBankTransactionDto) {
     return this.allocations.confirm(id, dto);
+  }
+
+  @Post('transactions/:id/link-payment')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: BankTransactionActionDto })
+  linkPayment(@Param('id') id: string, @Body() dto: LinkBankPaymentDto) {
+    return this.allocations.link(id, dto);
   }
 
   @Post('transactions/:id/undo')

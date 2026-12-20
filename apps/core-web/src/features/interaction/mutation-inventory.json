@@ -913,6 +913,13 @@
       "serverConfirmedReason": "Ignoring a bank transaction checks the optimistic version lock and returns the updated version needed for undo."
     },
     {
+      "operationId": "bankReconciliation.linkPayment",
+      "owningHook": "useLinkBankPayment",
+      "sourceFile": "api/useBankReconciliation.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Linking a recorded transfer to a bank transaction changes the payment and transaction under version lock; the server decides whether amount, period and export state allow it."
+    },
+    {
       "operationId": "bankReconciliation.undo",
       "owningHook": "useUndoBankTransaction",
       "sourceFile": "api/useBankReconciliation.ts",

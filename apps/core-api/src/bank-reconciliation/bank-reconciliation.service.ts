@@ -122,6 +122,7 @@ const BANK_PAYMENT_SELECT = {
   invoice_id: true,
   amount: true,
   bank_confirm_version: true,
+  transfer_date: true,
   createdAt: true,
   recorded_by_user: { select: BANK_USER_NAME_SELECT },
   invoice: {
@@ -158,6 +159,7 @@ function toAllocationDto(payment: BankPaymentRow) {
     amount: payment.amount.toFixed(2),
     confirmed_by_name: userDisplayName(payment.recorded_by_user),
     confirmed_at: payment.createdAt.toISOString(),
+    recorded_transfer: payment.transfer_date !== null,
   };
 }
 
@@ -250,6 +252,7 @@ function toBankTransactionRow(
       ? entry.remitterIban.slice(-4)
       : null,
     reference_text: entry.referenceText,
+    collective_count: entry.collectiveCount ?? null,
     bank_ref: entry.bankRef,
     is_return_debit: entry.isReturnDebit,
     status: importStatus(entry),
@@ -277,6 +280,7 @@ function toTransactionDto(row: {
   remitter_name: string | null;
   remitter_iban_last4: string | null;
   reference_text: string | null;
+  collective_count?: number | null;
   bank_ref: string;
   is_return_debit: boolean;
   returns_transaction_id: string | null;
@@ -314,6 +318,7 @@ function toTransactionDto(row: {
     remitter_name: row.remitter_name,
     remitter_iban_last4: row.remitter_iban_last4,
     reference_text: row.reference_text,
+    collective_count: row.collective_count ?? null,
     bank_ref: row.bank_ref,
     status: row.status,
     version: row.version,

@@ -2110,7 +2110,27 @@
         "steuercode13": "Steuercode 13 %",
         "steuercode10": "Steuercode 10 %",
         "enabledTitle": "RZL-Export aktiviert",
-        "notReleased": "In dieser Umgebung nicht freigegeben."
+        "notReleased": "In dieser Umgebung nicht freigegeben.",
+        "draft": {
+          "text": "Vorläufiges Format. Bitte vor dem ersten Import mit dem Steuerberater abstimmen.",
+          "columnsAria": "Spalten der Datei",
+          "columnsTitle": "Spalten der Datei (ACP-Entwurf, kein offizielles RZL-Format)",
+          "columns": {
+            "recordType": "SATZART: immer „B“ (Buchung)",
+            "bookingType": "BUCHUNGSART: AR Rechnung, AG Gutschrift",
+            "documentDate": "BELEGDATUM: TT.MM.JJJJ",
+            "documentNumber": "BELEGNUMMER: Nummer des Belegs",
+            "debitCredit": "SOLL_HABEN: S Rechnung, H Gutschrift",
+            "amount": "BETRAG: Brutto, Dezimalkomma, ohne Vorzeichen",
+            "account": "KONTO: Sammel-Debitorenkonto",
+            "counterAccount": "GEGENKONTO: Erlöskonto der Zeile",
+            "taxCode": "STEUERCODE: aus dem Profil (20 / 13 / 10 %)",
+            "bookingText": "BUCHUNGSTEXT: höchstens 60 Zeichen",
+            "openItemNumber": "OP_BELEGNUMMER: Rechnung, bei Gutschrift das Original",
+            "openItemMode": "OP_MODUS: E offen, M vermindert",
+            "costCenter": "KOSTENSTELLE: immer leer"
+          }
+        }
       },
       "mappings": {
         "title": "Zuordnungen der Quellkategorien",

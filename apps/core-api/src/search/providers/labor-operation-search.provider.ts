@@ -1,3 +1,7 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -64,7 +68,7 @@ function toResult({ row, score }: ScoredRow<LaborOperationRow>): SearchResult {
 /** Master-data labor operations are tenant-wide (no workshopOrderId required). */
 export class LaborOperationSearchProvider implements SearchProvider {
   readonly type = 'labor_operation';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
+  readonly allowedRoles = listReadRoles(SEARCH_READ_OPERATIONS.labor_operation);
 
   constructor(private readonly prisma: PrismaService) {}
 

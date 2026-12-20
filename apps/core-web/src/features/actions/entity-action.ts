@@ -289,6 +289,7 @@ export const ENTITY_ACTION_IDS = {
   bankAccountingOpen: 'bankAccounting.open',
   bankTransactionConfirm: 'bankTransaction.confirm',
   bankTransactionConfirmReturn: 'bankTransaction.confirmReturn',
+  bankTransactionLink: 'bankTransaction.link',
   bankTransactionIgnore: 'bankTransaction.ignore',
   bankTransactionUndo: 'bankTransaction.undo',
   hrEmployeeCreate: 'hrEmployee.create',

@@ -18,6 +18,7 @@ import {
 import {
   buildDeMappingRules,
   closeFinancePeriod,
+  openAccountingExportFinancePeriod,
 } from './accounting-export-test-utils.js';
 import { seedInvoiceReadyCustomer } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -208,22 +209,7 @@ describe('RZL accounting export (e2e)', () => {
   });
 
   async function openFinancePeriod() {
-    const currentYear = new Date().getFullYear();
-    await tenantPrisma.financeSettings.upsert({
-      where: { tenant_id: tenant.tenantId },
-      update: { lock_date: null },
-      create: {
-        tenant_id: tenant.tenantId,
-        fiscal_year_start_month: 1,
-        lock_date: null,
-        next_invoice_number: 1001,
-        invoice_prefix: `RE-${currentYear}-`,
-        next_sales_order_number: 1001,
-        sales_order_prefix: `SO-${currentYear}-`,
-        next_workshop_order_number: 1,
-        workshop_order_prefix: `WO-${currentYear}-`,
-      },
-    });
+    await openAccountingExportFinancePeriod(tenantPrisma, tenant.tenantId);
   }
 
   async function finalizeAtInvoice(
@@ -569,9 +555,7 @@ describe('RZL accounting export (e2e)', () => {
       data: { status: 'CANCELLED' },
     });
 
-    const preview = await previewRzlExport(august(1), august(31)).expect(
-      200,
-    );
+    const preview = await previewRzlExport(august(1), august(31)).expect(200);
     expect(preview.body.blockers).toEqual([]);
     expect(preview.body.canGenerate).toBe(true);
     expect(preview.body.rowCount).toBe(1);
@@ -610,6 +594,122 @@ describe('RZL accounting export (e2e)', () => {
       data: { is_enabled: false },
     });
   });
+
+  it.each(['ZT;104b', '-105b', 'ZT\u2192106'])(
+    'RZ-03c: blocks a posted vendor bill numbered %s in the preview and refuses generate with 422, never 500 (AUT-2880)',
+    async (vendorInvoiceNumber) => {
+      await openFinancePeriod();
+      await tenantPrisma.legalEntityAccountingProfile.update({
+        where: profileWhere(),
+        data: {
+          is_enabled: true,
+          serializer_params: {
+            purchaseExpenseAccount: '4000',
+            rzl: {
+              firmNumber: 'FN-AT-1',
+              costCenterLength: null,
+              steuercodes: { vat20: '20', vat13: '13', vat10: '10' },
+            },
+          },
+        },
+      });
+      const vendor = await tenantPrisma.vendor.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          name: 'Teile GmbH',
+          email: `vendor-${randomUUID()}@example.com`,
+          account_number: '70001',
+        },
+      });
+      const order = await tenantPrisma.purchaseOrder.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          vendor_id: vendor.id,
+          site_id: atSiteId,
+          order_number: `PO-${randomUUID().slice(0, 8)}`,
+          status: 'COMPLETED',
+          items: {
+            create: {
+              tenant_id: tenant.tenantId,
+              catalog_item_id: catalogItemId,
+              quantity: 1,
+              quantity_received: 1,
+              unit_cost: 100,
+            },
+          },
+        },
+        include: { items: true },
+      });
+      const bill = await tenantPrisma.purchaseInvoice.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          vendor_id: vendor.id,
+          vendor_invoice_number: vendorInvoiceNumber,
+          status: 'POSTED',
+          invoice_date: new Date(`${august(14)}T12:00:00.000Z`),
+          due_date: new Date(`${august(28)}T12:00:00.000Z`),
+          total_amount: 120,
+          lines: {
+            create: {
+              tenant_id: tenant.tenantId,
+              purchase_order_item_id: order.items[0].id,
+              description: 'Brake Pad',
+              quantity: 1,
+              unit_price: 100,
+              tax_rate: 20,
+              line_total: 120,
+            },
+          },
+        },
+      });
+
+      await closeFinancePeriod(prisma, tenant.tenantId, august(31));
+
+      try {
+        const preview = await previewRzlExport(august(1), august(31)).expect(
+          200,
+        );
+        expect(preview.body.canGenerate).toBe(false);
+        expect(preview.body.blockers).toEqual([
+          expect.objectContaining({
+            code: 'PURCHASE_NUMBER_UNWRITABLE',
+            documentId: bill.id,
+            documentKind: 'PURCHASE_INVOICE',
+            documentNumber: vendorInvoiceNumber,
+          }),
+        ]);
+
+        const generated = await generateRzlExport({
+          legalEntityId: atEntityId,
+          dateFrom: august(1),
+          dateTo: august(31),
+          previewHash: preview.body.previewHash,
+          profileVersion: preview.body.profileVersion,
+          idempotencyKey: `rzl-purchase-number-${randomUUID()}`,
+          acknowledgeOverlap: true,
+        }).expect(422);
+        expect(generated.body.code).toBe('EXPORT_BLOCKED');
+      } finally {
+        await tenantPrisma.purchaseInvoiceLine.deleteMany({
+          where: { purchase_invoice_id: bill.id },
+        });
+        await tenantPrisma.purchaseInvoice.deleteMany({
+          where: { id: bill.id },
+        });
+        await tenantPrisma.purchaseOrderItem.deleteMany({
+          where: { purchase_order_id: order.id },
+        });
+        await tenantPrisma.purchaseOrder.deleteMany({
+          where: { id: order.id },
+        });
+        await tenantPrisma.vendor.deleteMany({ where: { id: vendor.id } });
+        await tenantPrisma.legalEntityAccountingProfile.update({
+          where: profileWhere(),
+          data: { is_enabled: false },
+        });
+      }
+    },
+  );
 
   it('RZ-04: refuses to save an enabled RZL profile whose firm number the file cannot carry', async () => {
     process.env[RZL_SERIALIZER_RELEASE_ENV] = 'true';

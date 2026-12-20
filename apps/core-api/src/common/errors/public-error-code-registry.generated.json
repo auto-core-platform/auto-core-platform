@@ -256,6 +256,10 @@
       "public": true,
       "params": []
     },
+    "BANK_DUPLICATE_MANUAL_PAYMENT": {
+      "public": true,
+      "params": []
+    },
     "BANK_EXPORT_NOTHING_NEW": {
       "public": true,
       "params": []
@@ -280,7 +284,9 @@
     },
     "BANK_PERIOD_LOCKED": {
       "public": true,
-      "params": ["lockDay"]
+      "params": [
+        "lockDay"
+      ]
     },
     "BANK_RECONCILIATION_CONFLICT": {
       "public": true,
@@ -322,6 +328,10 @@
       "params": []
     },
     "BANK_UNDO_NOT_LATEST": {
+      "public": true,
+      "params": []
+    },
+    "BANK_UNLINK_EXPORTED": {
       "public": true,
       "params": []
     },
@@ -836,15 +846,15 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_HAS_SIGNATURE_PROOF": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_HAS_VEHICLES": {
       "public": true,
       "params": []
     },
     "CUSTOMER_HAS_VEHICLE_PARTIES": {
-      "public": true,
-      "params": []
-    },
-    "CUSTOMER_HAS_SIGNATURE_PROOF": {
       "public": true,
       "params": []
     },
@@ -1272,6 +1282,10 @@
       "public": false,
       "params": []
     },
+    "EXPORT_AMOUNT_UNWRITABLE": {
+      "public": false,
+      "params": []
+    },
     "EXPORT_BLOCKED": {
       "public": true,
       "params": []
@@ -1368,7 +1382,9 @@
     },
     "FISCAL_PERIOD_LOCKED": {
       "public": true,
-      "params": ["lockDay"]
+      "params": [
+        "lockDay"
+      ]
     },
     "FISCAL_RECEIPT_ENV_MISMATCH": {
       "public": true,
@@ -3353,7 +3369,9 @@
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
       "public": true,
-      "params": []
+      "params": [
+        "rates"
+      ]
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE": {
       "public": true,
@@ -3385,6 +3403,10 @@
     },
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS": {
       "public": true,
+      "params": []
+    },
+    "PURCHASE_NUMBER_UNWRITABLE": {
+      "public": false,
       "params": []
     },
     "PURCHASE_ORDER_CANCELLED_READ_ONLY": {
@@ -4024,7 +4046,12 @@
     },
     "STOCK_ADJUST_BELOW_RESERVED": {
       "public": true,
-      "params": ["locationName", "reserved", "orderNumbers", "orderIds"]
+      "params": [
+        "locationName",
+        "reserved",
+        "orderNumbers",
+        "orderIds"
+      ]
     },
     "STOCK_ADJUST_BOTH_GIVEN": {
       "public": true,
@@ -4235,7 +4262,9 @@
     },
     "TENANT_CONTEXT_MISMATCH": {
       "public": true,
-      "params": ["activeTenantId"]
+      "params": [
+        "activeTenantId"
+      ]
     },
     "TENANT_INACTIVE": {
       "public": true,

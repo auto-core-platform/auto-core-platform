@@ -21,6 +21,8 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
   let fixture: Awaited<ReturnType<typeof bankFixture>>;
   let admin: string;
   let sales: string;
+  let tech: string;
+  let accounting: string;
   let otherTenantAdmin: string;
   const api = '/api/bank-reconciliation';
 
@@ -42,6 +44,18 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
       app.get(AuthService),
       tenant,
       'SALES',
+    );
+    tech = await createMemberBearer(
+      base,
+      app.get(AuthService),
+      tenant,
+      'TECH',
+    );
+    accounting = await createMemberBearer(
+      base,
+      app.get(AuthService),
+      tenant,
+      'ACCOUNTING',
     );
     await fixture.enable(true);
   });
@@ -323,6 +337,21 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     await exportBatch(otherTenantAdmin).expect(404);
   });
 
+  it('lets accounting export, list and download, and keeps sales and tech out (AUT-2909)', async () => {
+    const batch = await exportBatch(accounting).expect(200);
+    created.push(batch.body.id);
+    const listed = await history(entity(), '', accounting).expect(200);
+    expect(listed.body.data.map((row: { id: string }) => row.id)).toContain(
+      batch.body.id,
+    );
+    await download(batch.body.id, accounting).expect(200);
+    for (const denied of [sales, tech]) {
+      await exportBatch(denied).expect(403);
+      await history(entity(), '', denied).expect(403);
+      await download(batch.body.id, denied).expect(403);
+    }
+  });
+
   describe('follow-up', () => {
     const followUp = () =>
       request(app.getHttpServer())
@@ -373,12 +402,24 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
       expect(again.body.code).toBe('BANK_FOLLOW_UP_NOT_OPEN');
     });
 
-    it('rejects non-admin members and other tenants', async () => {
+    it('lets accounting clear a follow-up', async () => {
+      const invoice = await fixture.invoice('RE-FU-3', 80);
+      const transfer = await fixture.transfer('RE-FU-3', 120);
+      await confirm(transfer.id, invoice.id).expect(200);
+      await post(
+        `/transactions/${transfer.id}/accounting-handled`,
+        { note: 'Buchhaltung erledigt' },
+        accounting,
+      ).expect(200);
+    });
+
+    it('rejects sales, tech and other tenants', async () => {
       const invoice = await fixture.invoice('RE-FU-2', 80);
       const transfer = await fixture.transfer('RE-FU-2', 120);
       await confirm(transfer.id, invoice.id).expect(200);
       const path = `/transactions/${transfer.id}/accounting-handled`;
       await post(path, { note: 'x' }, sales).expect(403);
+      await post(path, { note: 'x' }, tech).expect(403);
       await post(path, { note: 'x' }, otherTenantAdmin).expect(404);
     });
   });
