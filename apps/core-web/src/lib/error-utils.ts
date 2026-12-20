@@ -35,8 +35,13 @@ export function getErrorCode(error: unknown): string | undefined {
 }
 
 /** Message of an error; a fiscal-lock rejection gets the caller's own next step appended (AUT-2878). */
-export function getLockAwareErrorMessage(error: unknown, fallbackMessage: string, lockedHint: string): string {
-  const message = getErrorMessage(error, fallbackMessage)
+export function getLockAwareErrorMessage(
+  error: unknown,
+  fallbackMessage: string,
+  lockedHint: string,
+  resolveBaseMessage: (err: unknown, fallback: string) => string = getErrorMessage,
+): string {
+  const message = resolveBaseMessage(error, fallbackMessage)
   return getErrorCode(error) === 'FISCAL_PERIOD_LOCKED' ? `${message} ${lockedHint}` : message
 }
 

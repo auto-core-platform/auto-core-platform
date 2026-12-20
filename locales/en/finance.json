@@ -812,7 +812,7 @@
       "confirm": "Cancel bill",
       "done": "Bill cancelled",
       "failed": "Could not cancel the bill",
-      "periodLockedHint": "The bill cannot be cancelled.",
+      "periodLockedHint": "Create a counter-entry in the open month instead.",
       "copyAsDraft": "Copy as draft",
       "copied": "Draft created",
       "copyFailed": "Could not create the draft",
@@ -820,6 +820,14 @@
       "cancelledBy": "Cancelled on {{date}} by {{user}}",
       "paidHintLabel": "Note on cancelling",
       "paidHint": "With payments: cancel the payments first, then the bill."
+    },
+    "counterEntry": {
+      "dateLabel": "Document date in open month",
+      "confirm": "Create counter-entry",
+      "done": "Counter-entry posted in the open month",
+      "failed": "Could not create the counter-entry",
+      "reversesNotice": "Counter-entry for bill {{number}}",
+      "reversedByNotice": "Corrected by counter-entry {{number}}"
     },
     "document": {
       "title": "Original document",

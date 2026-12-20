@@ -54,7 +54,6 @@ for (const viewport of VIEWPORTS) {
       await expect(toast).toContainText('Rechnungsdatum im offenen Monat wählen');
       // Let the toast finish sliding in so the capture shows it fully opaque and inside the viewport.
       await expect(toast).toBeInViewport({ ratio: 1 });
-      await page.waitForTimeout(800);
       await testInfo.attach(`purchase-bill-post-period-locked-de-${viewport.width}`, {
         body: await page.screenshot({ animations: 'disabled' }),
         contentType: 'image/png',

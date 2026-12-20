@@ -6,7 +6,9 @@ import { contentClippedByAncestor, controlsShorterThan44, pageOverflow, PHONE_WI
 
 const BILL_ID = 'bill-cancel-1'
 const DRAFT_ID = 'bill-draft-copy'
+const COUNTER_ENTRY_ID = 'bill-counter-entry-1'
 const CANCEL = DE_FINANCE.purchaseBills.cancel
+const COUNTER_ENTRY = DE_FINANCE.purchaseBills.counterEntry
 const USER = { id: 'u1', firstName: 'Anna', lastName: 'Buchhalter', email: 'anna@example.com' }
 const LINES = [
   { id: 'l1', purchase_invoice_id: BILL_ID, description: 'Bremsbeläge vorne', quantity: '2.00', unit_price: '50.00', tax_rate: 20, line_total: '100.00' },
@@ -18,7 +20,7 @@ type Options = { status?: 'POSTED' | 'PAID'; activePayment?: boolean; rejectCanc
 async function mockBill(page: Page, options: Options = {}) {
   const vendor = createMockVendor({ name: 'Teile GmbH' })
   const state = { status: options.status ?? 'POSTED', reason: null as string | null, cancelledAt: null as string | null }
-  const requests: { cancel: unknown[]; copy: number } = { cancel: [], copy: 0 }
+  const requests: { cancel: unknown[]; copy: number; counterEntry: unknown[] } = { cancel: [], copy: 0, counterEntry: [] }
   const payments = options.activePayment || options.status === 'PAID'
     ? [{
         id: 'pay-1', paid_at: '2026-12-01T00:00:00.000Z', amount: '100.00', discount_amount: '0.00', note: null,
@@ -34,6 +36,24 @@ async function mockBill(page: Page, options: Options = {}) {
     cancelled_at: state.cancelledAt,
     cancelled_by_user: state.cancelledAt ? USER : null,
     cancel_reason: state.reason,
+  })
+  const counterEntryView = (invoiceDate = '2026-12-01', reason = 'Zahlendreher') => ({
+    ...createMockPurchaseBill({
+      id: COUNTER_ENTRY_ID,
+      vendor_invoice_number: 'STORNO-UIA-ER-02',
+      vendor,
+      status: 'POSTED',
+      total_amount: '-100.00',
+      lines: [{ ...LINES[0], id: 'l-rev-1', purchase_invoice_id: COUNTER_ENTRY_ID, quantity: '-2.00', line_total: '-100.00' }],
+    }),
+    invoice_date: invoiceDate,
+    due_date: invoiceDate,
+    paid_amount: '0.00',
+    open_amount: '0.00',
+    payments: [],
+    reverses_invoice_id: BILL_ID,
+    reverses_invoice: { id: BILL_ID, invoice_number: 'ER-2026-0002', vendor_invoice_number: 'UIA-ER-02' },
+    cancel_reason: reason,
   })
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
@@ -66,6 +86,16 @@ async function mockBill(page: Page, options: Options = {}) {
     state.reason = body.reason
     state.cancelledAt = new Date().toISOString()
     await route.fulfill(json(view()))
+  })
+  let lastCounterEntry = counterEntryView()
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/counter-entry`), async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}')
+    requests.counterEntry.push(body)
+    lastCounterEntry = counterEntryView(body.invoiceDate, body.reason)
+    await route.fulfill(json(lastCounterEntry, 201))
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${COUNTER_ENTRY_ID}`), async (route) => {
+    await route.fulfill(json(lastCounterEntry))
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/copy-as-draft`), async (route) => {
     requests.copy += 1
@@ -165,8 +195,8 @@ test.describe('AUT-1539: Gebuchte Eingangsrechnung stornieren und als Entwurf ko
     await testInfo.attach('purchase-bill-cancel-server-error-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('AUT-2878: WHEN der Monat gesperrt ist THEN nennt der Dialog das Sperrdatum und dass nicht storniert werden kann', async ({ page }, testInfo) => {
-    await mockBill(page, { rejectCancelWith: 'FISCAL_PERIOD_LOCKED' })
+  test('AUT-2878: WHEN der Monat gesperrt ist THEN nennt der Dialog Sperrdatum und nächsten Schritt und erstellt die Gegenbuchung im offenen Monat', async ({ page }, testInfo) => {
+    const { requests } = await mockBill(page, { rejectCancelWith: 'FISCAL_PERIOD_LOCKED' })
     await openBill(page)
 
     await page.getByRole('button', { name: CANCEL.action }).click()
@@ -175,8 +205,16 @@ test.describe('AUT-1539: Gebuchte Eingangsrechnung stornieren und als Entwurf ko
     await dialog.getByRole('button', { name: CANCEL.confirm }).click()
 
     await expect(dialog.getByRole('alert')).toContainText('Sperrdatum 30.11.2026')
-    await expect(dialog.getByRole('alert')).toContainText('Die Rechnung kann nicht storniert werden')
+    await expect(dialog.getByRole('alert')).toContainText(CANCEL.periodLockedHint)
+    const dateInput = dialog.getByLabel(COUNTER_ENTRY.dateLabel)
+    await expect(dateInput).toHaveValue('2026-12-01')
     await testInfo.attach('purchase-bill-cancel-period-locked-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('button', { name: COUNTER_ENTRY.confirm }).click()
+    await expect(page).toHaveURL(new RegExp(`/purchase-bills/${COUNTER_ENTRY_ID}$`))
+    await expect(page.getByRole('heading', { name: 'STORNO-UIA-ER-02' })).toBeVisible()
+    await expect(page.getByTestId('purchase-bill-cancelled')).toContainText('ER-2026-0002')
+    expect(requests.counterEntry).toEqual([{ invoiceDate: '2026-12-01', reason: 'Zahlendreher' }])
   })
 
   test('WHEN die Rechnung bezahlt ist THEN gibt es keinen Storno-Button, aber den Hinweis', async ({ page }, testInfo) => {

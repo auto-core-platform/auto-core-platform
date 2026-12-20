@@ -12,7 +12,7 @@ import {
   useUpdatePurchaseInvoice,
 } from '@/api/usePurchaseInvoices'
 import { useVendor } from '@/api/vendors'
-import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage, getLockAwareErrorMessage } from '@/lib/error-utils'
 import { getSaveErrorMessage } from '@/lib/save-error-message'
 import { i18n } from '@/lib/i18n'
 import {
@@ -443,10 +443,12 @@ export async function executePostPurchaseBill(params: {
     params.onSuccess(posted)
   } catch (error: unknown) {
     toast.error(i18n.t('purchaseBills.form.toast.postFailed', { ns: 'finance' }), {
-      description:
-        getErrorCode(error) === 'FISCAL_PERIOD_LOCKED'
-          ? `${getSaveErrorMessage(error)} ${i18n.t('purchaseBills.form.toast.periodLockedHint', { ns: 'finance' })}`
-          : getSaveErrorMessage(error),
+      description: getLockAwareErrorMessage(
+        error,
+        '',
+        i18n.t('purchaseBills.form.toast.periodLockedHint', { ns: 'finance' }),
+        (err) => getSaveErrorMessage(err),
+      ),
     })
   } finally {
     params.setIsPosting(false)

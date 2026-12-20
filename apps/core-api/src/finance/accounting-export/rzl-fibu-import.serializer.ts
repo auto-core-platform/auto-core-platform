@@ -160,12 +160,14 @@ export function buildRzlFibuImportBookingFields(
     return buildRzlStockAdjustmentFields(row);
   }
   const isCredit = row.documentKind === 'CREDIT_NOTE';
-  // Credit notes and incoming bills credit their account; sales invoices debit it.
-  const expectedPolarity = row.documentKind === 'INVOICE' ? 'S' : 'H';
-  if (row.polarity !== expectedPolarity) {
-    throw new Error(
-      `RZL row polarity ${row.polarity} does not match ${row.documentKind}`,
-    );
+  // Sales invoices debit (S), credit notes credit (H); incoming bills credit (H) or debit (S) for counter-entries.
+  if (row.documentKind !== 'PURCHASE_INVOICE') {
+    const expectedPolarity = row.documentKind === 'INVOICE' ? 'S' : 'H';
+    if (row.polarity !== expectedPolarity) {
+      throw new Error(
+        `RZL row polarity ${row.polarity} does not match ${row.documentKind}`,
+      );
+    }
   }
   if (row.buKey !== null) {
     throw new Error('RZL rows must not carry DATEV BU keys');

@@ -15,6 +15,7 @@ describe('purchase invoice role matrix (AUT-1521)', () => {
     'downloadDocument',
     'post',
     'cancel',
+    'counterEntry',
     'pay',
     'cancelPayment',
   ])('admits ACCOUNTING on %s', (handler) => {

@@ -8,6 +8,8 @@ export type PurchaseInvoiceCancelRecord = {
   status: string
   /** Number of payments that still count (not cancelled). */
   activePaymentCount: number
+  /** True when a counter-entry already reverses this bill. */
+  hasReversal?: boolean
 }
 
 export type PurchaseInvoiceCancelRunContext = { run: () => void }
@@ -20,7 +22,7 @@ export function createPurchaseInvoiceCancelActions(t: TFunction<'finance'>) {
     label: t('purchaseBills.cancel.action'),
     icon: Ban,
     isAllowed: (access) => can(access, 'purchase.invoice.post'),
-    isEnabled: (invoice) => invoice.status === 'POSTED' && invoice.activePaymentCount === 0,
+    isEnabled: (invoice) => invoice.status === 'POSTED' && invoice.activePaymentCount === 0 && !invoice.hasReversal,
     run: (_invoice, context) => context.run(),
   }
   const copyAsDraft: EntityActionDefinition<PurchaseInvoiceCancelRecord, PurchaseInvoiceCancelRunContext> = {

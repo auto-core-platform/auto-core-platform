@@ -1,10 +1,14 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import type { PurchaseInvoice } from '@/api/types'
-import { useCancelPurchaseInvoice, useCopyPurchaseInvoiceAsDraft } from '@/api/usePurchaseInvoices'
+import {
+    useCancelPurchaseInvoice,
+    useCopyPurchaseInvoiceAsDraft,
+    useCreatePurchaseInvoiceCounterEntry,
+} from '@/api/usePurchaseInvoices'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -13,7 +17,7 @@ import { Label } from '@/components/ui/label'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createPurchaseInvoiceCancelActions } from '@/features/actions/purchase-invoice-cancel-actions'
-import { getErrorMessage, getLockAwareErrorMessage } from '@/lib/error-utils'
+import { getErrorBody, getErrorCode, getErrorMessage, getLockAwareErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 
 type CancelUser = PurchaseInvoice['cancelled_by_user']
@@ -23,11 +27,24 @@ function userName(user: CancelUser | undefined): string {
     return [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email
 }
 
+/** First calendar day after the lock date (YYYY-MM-DD), e.g. 2026-11-30 -> 2026-12-01. */
+function nextOpenDayAfter(lockDay: string): string {
+    const day = lockDay.slice(0, 10)
+    const parsed = new Date(`${day}T00:00:00.000Z`)
+    if (Number.isNaN(parsed.getTime())) return new Date().toISOString().slice(0, 10)
+    parsed.setUTCDate(parsed.getUTCDate() + 1)
+    return parsed.toISOString().slice(0, 10)
+}
+
 function CancelBillDialog({ invoiceId, open, onClose }: { invoiceId: string; open: boolean; onClose: () => void }) {
     const { t } = useTranslation('finance')
+    const navigate = useNavigate()
     const cancelMutation = useCancelPurchaseInvoice()
+    const counterEntryMutation = useCreatePurchaseInvoiceCounterEntry()
     const [reason, setReason] = useState('')
     const [error, setError] = useState<string | null>(null)
+    const [lockedDay, setLockedDay] = useState<string | null>(null)
+    const [counterEntryDate, setCounterEntryDate] = useState('')
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault()
@@ -42,6 +59,32 @@ function CancelBillDialog({ invoiceId, open, onClose }: { invoiceId: string; ope
             onClose()
         } catch (err) {
             setError(getLockAwareErrorMessage(err, t('purchaseBills.cancel.failed'), t('purchaseBills.cancel.periodLockedHint')))
+            if (getErrorCode(err) === 'FISCAL_PERIOD_LOCKED') {
+                const body = getErrorBody(err) as { lockDay?: unknown } | undefined
+                const lockDayValue = typeof body?.lockDay === 'string' ? body.lockDay : ''
+                setLockedDay(lockDayValue || 'locked')
+                setCounterEntryDate((prev) => prev || nextOpenDayAfter(lockDayValue))
+            }
+        }
+    }
+
+    const handleCounterEntry = async () => {
+        if (counterEntryMutation.isPending) return
+        if (!reason.trim()) {
+            setError(t('purchaseBills.cancel.reasonRequired'))
+            return
+        }
+        try {
+            const created = await counterEntryMutation.mutateAsync({
+                id: invoiceId,
+                invoiceDate: counterEntryDate,
+                reason: reason.trim(),
+            })
+            toast.success(t('purchaseBills.counterEntry.done'))
+            onClose()
+            navigate(`/purchase-bills/${created.id}`)
+        } catch (err) {
+            setError(getLockAwareErrorMessage(err, t('purchaseBills.counterEntry.failed'), t('purchaseBills.form.toast.periodLockedHint')))
         }
     }
 
@@ -68,13 +111,36 @@ function CancelBillDialog({ invoiceId, open, onClose }: { invoiceId: string; ope
                             {error}
                         </p>
                     )}
+                    {lockedDay && (
+                        <div className="space-y-2 rounded-md border bg-muted/40 p-3">
+                            <Label htmlFor="bill-counter-entry-date">{t('purchaseBills.counterEntry.dateLabel')}</Label>
+                            <Input
+                                id="bill-counter-entry-date"
+                                type="date"
+                                className="max-sm:min-h-11"
+                                value={counterEntryDate}
+                                onChange={(e) => setCounterEntryDate(e.target.value)}
+                            />
+                        </div>
+                    )}
                     <DialogFooter>
                         <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={onClose}>
                             {t('actions.cancel')}
                         </Button>
-                        <Button type="submit" variant="destructive" className="max-sm:min-h-11" disabled={cancelMutation.isPending}>
-                            {t('purchaseBills.cancel.confirm')}
-                        </Button>
+                        {lockedDay ? (
+                            <Button
+                                type="button"
+                                className="max-sm:min-h-11"
+                                disabled={counterEntryMutation.isPending || !counterEntryDate}
+                                onClick={() => void handleCounterEntry()}
+                            >
+                                {t('purchaseBills.counterEntry.confirm')}
+                            </Button>
+                        ) : (
+                            <Button type="submit" variant="destructive" className="max-sm:min-h-11" disabled={cancelMutation.isPending}>
+                                {t('purchaseBills.cancel.confirm')}
+                            </Button>
+                        )}
                     </DialogFooter>
                 </form>
             </DialogContent>
@@ -112,9 +178,10 @@ export function PurchaseBillCancelControls({ invoice }: { invoice: PurchaseInvoi
     const [dialogOpen, setDialogOpen] = useState(false)
     const actions = useMemo(() => createPurchaseInvoiceCancelActions(t), [t])
     const activePaymentCount = (invoice.payments ?? []).filter((payment) => !payment.cancelled_at).length
+    const hasReversal = (invoice.reversals?.length ?? 0) > 0
     const record = useMemo(
-        () => ({ id: invoice.id, status: invoice.status, activePaymentCount }),
-        [invoice.id, invoice.status, activePaymentCount],
+        () => ({ id: invoice.id, status: invoice.status, activePaymentCount, hasReversal }),
+        [invoice.id, invoice.status, activePaymentCount, hasReversal],
     )
     const cancelList = useMemo(() => [actions.cancel], [actions])
     const copyList = useMemo(() => [actions.copyAsDraft], [actions])
@@ -152,22 +219,51 @@ export function PurchaseBillCancelControls({ invoice }: { invoice: PurchaseInvoi
     )
 }
 
-/** History entry of a cancelled bill: who, when and why. */
+/** History entry of a cancelled bill (who, when, why) and links to counter-entries (AUT-2878). */
 export function PurchaseBillCancelledNotice({ invoice }: { invoice: PurchaseInvoice }) {
     const { t } = useTranslation('finance')
-    if (invoice.status !== 'CANCELLED' || !invoice.cancelled_at) return null
+    const reverses = invoice.reverses_invoice
+    const reversals = invoice.reversals ?? []
+    const isCancelled = invoice.status === 'CANCELLED' && Boolean(invoice.cancelled_at)
+    if (!isCancelled && !reverses && reversals.length === 0) return null
+
     return (
-        <section className="bg-card rounded-lg border p-6" aria-labelledby="purchase-cancel-heading" data-testid="purchase-bill-cancelled">
+        <section className="bg-card rounded-lg border p-6 space-y-2" aria-labelledby="purchase-cancel-heading" data-testid="purchase-bill-cancelled">
             <h2 id="purchase-cancel-heading" className="text-lg font-semibold">
                 {t('purchaseBills.cancel.history')}
             </h2>
-            <p className="mt-2 text-sm">
-                {t('purchaseBills.cancel.cancelledBy', {
-                    user: userName(invoice.cancelled_by_user) || t('placeholders.missing', { ns: 'common' }),
-                    date: formatDateTime(invoice.cancelled_at),
-                })}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">{invoice.cancel_reason}</p>
+            {isCancelled && invoice.cancelled_at && (
+                <>
+                    <p className="text-sm">
+                        {t('purchaseBills.cancel.cancelledBy', {
+                            user: userName(invoice.cancelled_by_user) || t('placeholders.missing', { ns: 'common' }),
+                            date: formatDateTime(invoice.cancelled_at),
+                        })}
+                    </p>
+                    <p className="text-sm text-muted-foreground">{invoice.cancel_reason}</p>
+                </>
+            )}
+            {reverses && (
+                <p className="text-sm">
+                    <Link to={`/purchase-bills/${reverses.id}`} className="underline underline-offset-4 hover:text-primary">
+                        {t('purchaseBills.counterEntry.reversesNotice', {
+                            number: reverses.invoice_number || reverses.vendor_invoice_number,
+                        })}
+                    </Link>
+                    {invoice.cancel_reason && (
+                        <span className="block mt-1 text-muted-foreground">{invoice.cancel_reason}</span>
+                    )}
+                </p>
+            )}
+            {reversals.map((rev) => (
+                <p key={rev.id} className="text-sm">
+                    <Link to={`/purchase-bills/${rev.id}`} className="underline underline-offset-4 hover:text-primary">
+                        {t('purchaseBills.counterEntry.reversedByNotice', {
+                            number: rev.invoice_number || rev.vendor_invoice_number,
+                        })}
+                    </Link>
+                </p>
+            ))}
         </section>
     )
 }

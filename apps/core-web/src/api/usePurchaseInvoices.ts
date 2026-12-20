@@ -259,6 +259,27 @@ export function useCancelPurchaseInvoice() {
     })
 }
 
+export function useCreatePurchaseInvoiceCounterEntry() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'counter-entry'],
+        mutationFn: async ({ id, invoiceDate, reason }: { id: string; invoiceDate: string; reason: string }) => {
+            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/counter-entry`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ invoiceDate, reason }),
+            })
+            if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.counterEntry.failed'))
+            return response.json() as Promise<PurchaseInvoice>
+        },
+        onSuccess: (data, variables) => {
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(variables.id) })
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
+        },
+    })
+}
+
 export function useCopyPurchaseInvoiceAsDraft() {
     const queryClient = useQueryClient()
     return useMutation({

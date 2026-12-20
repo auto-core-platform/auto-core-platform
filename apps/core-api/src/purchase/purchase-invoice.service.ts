@@ -456,6 +456,21 @@ export class PurchaseInvoiceService {
     return this.afterPaymentChange(tenantId, id);
   }
 
+  /** AUT-2878: counter-entry in an open fiscal period reversing a posted/paid bill. */
+  async createCounterEntry(
+    id: string,
+    dto: { invoiceDate: string; reason: string },
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const created = await this.lifecycleService.createCounterEntry(
+      tenantId,
+      id,
+      dto.invoiceDate,
+      dto.reason,
+    );
+    return this.findOne(created.id);
+  }
+
   /** New DRAFT with head and lines of a cancelled bill, for the corrected re-entry (AUT-1539). */
   async copyAsDraft(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
@@ -641,6 +656,24 @@ export class PurchaseInvoiceService {
         vendor: true,
         cancelled_by_user: {
           select: { id: true, firstName: true, lastName: true, email: true },
+        },
+        reverses_invoice: {
+          select: {
+            id: true,
+            invoice_number: true,
+            vendor_invoice_number: true,
+            invoice_date: true,
+          },
+        },
+        reversals: {
+          where: { status: { not: PurchaseInvoiceStatus.CANCELLED } },
+          select: {
+            id: true,
+            invoice_number: true,
+            vendor_invoice_number: true,
+            invoice_date: true,
+          },
+          orderBy: { createdAt: 'asc' },
         },
         lines: {
           include: {

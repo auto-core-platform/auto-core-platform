@@ -139,6 +139,12 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
     ['pay', 'patch', () => `${BILLS}/${invoiceId}/pay`, false],
     ['cancel', 'patch', () => `${BILLS}/${invoiceId}/cancel`, true],
     [
+      'counter entry',
+      'post',
+      () => `${BILLS}/${invoiceId}/counter-entry`,
+      true,
+    ],
+    [
       'copy as draft',
       'post',
       () => `${BILLS}/${invoiceId}/copy-as-draft`,
@@ -162,6 +168,7 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
     'post',
     'pay',
     'cancel',
+    'counter entry',
     'unbilled receipts',
   ]);
 
