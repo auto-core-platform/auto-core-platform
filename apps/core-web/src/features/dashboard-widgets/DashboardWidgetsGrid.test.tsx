@@ -216,13 +216,43 @@ describe('DashboardWidgetsGrid data fetching (AUT-776)', () => {
   })
 
   it('applies each widget\'s own filters to the shared rows', async () => {
-    mocks.widgets = [widget('all', '/vehicles'), widget('bmw', '/vehicles?search=bmw')]
+    mocks.widgets = [widget('all', '/vehicles'), widget('bmw', '/vehicles?filter_make=bmw')]
     mocks.fetchWithAuth.mockImplementation(async () => new Response(JSON.stringify({ data: VEHICLES })))
 
     renderGrid()
 
     await waitFor(() => expect(screen.getByText('1')).toBeInTheDocument())
     expect(screen.getByText('2')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['metric', { displayType: 'metric' as const }, () => expect(screen.getByText('3')).toBeInTheDocument()],
+    [
+      'list',
+      { displayType: 'list' as const },
+      () => {
+        for (const plate of ['W-1', 'W-2', 'W-3']) expect(screen.getAllByText(`Volkswagen · Golf · ${plate}`).length).toBeGreaterThan(0)
+      },
+    ],
+    [
+      'donut',
+      { displayType: 'donut' as const, groupByField: 'make' },
+      // The chart draws no text in jsdom: the donut shows a chart, not the empty state.
+      () => {
+        expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
+        expect(screen.queryByText('Widget wird geladen…')).not.toBeInTheDocument()
+        expect(document.querySelector('.recharts-responsive-container, svg.recharts-surface, [data-chart]')).not.toBeNull()
+      },
+    ],
+  ])('WHEN a %s widget has the search "VW Golf" THEN the rows the server returned are all kept (AUT-2845)', async (_name, overrides, expectResult) => {
+    mocks.widgets = [widget('vw', '/vehicles?search=VW%20Golf', overrides)]
+    const golfs = [1, 2, 3].map((index) => ({ id: `g${index}`, make: 'Volkswagen', model: 'Golf', plate: `W-${index}`, year: 2020 }))
+    mocks.fetchWithAuth.mockImplementation(async () => new Response(JSON.stringify({ data: golfs, meta: { total: 3 } })))
+
+    renderGrid()
+
+    await waitFor(() => { expectResult() })
+    expect(requestedUrls()[0]).toContain('search=VW+Golf')
   })
 
   it('keeps the source key as a cache prefix so realtime invalidation still reaches the widgets', async () => {
@@ -272,7 +302,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
   })
 
   it('marks a count as a lower bound when its own filter narrows a truncated page', async () => {
-    mocks.widgets = [widget('bmw', '/vehicles?search=bmw')]
+    mocks.widgets = [widget('bmw', '/vehicles?filter_make=bmw')]
     respondWithPage(manyVehicles(50), 75)
 
     renderGrid()
@@ -305,7 +335,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
   })
 
   it('does not claim "no data" when the first page has no match but more entries exist', async () => {
-    mocks.widgets = [widget('none', '/vehicles?search=zzz')]
+    mocks.widgets = [widget('none', '/vehicles?filter_make=zzz')]
     respondWithPage(manyVehicles(50), 75)
 
     renderGrid()
@@ -363,7 +393,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
   })
 
   it('says "no data" when the whole result was fetched and nothing matches', async () => {
-    mocks.widgets = [widget('none', '/vehicles?search=zzz', { displayType: 'list' })]
+    mocks.widgets = [widget('none', '/vehicles?filter_make=zzz', { displayType: 'list' })]
     respondWithPage(manyVehicles(30), 30)
 
     renderGrid()
