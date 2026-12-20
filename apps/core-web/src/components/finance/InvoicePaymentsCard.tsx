@@ -122,59 +122,109 @@ type LoadedProps = {
 
 type Reversing = { id: string; credit: boolean }
 
-function InvoicePaymentsCardLoaded({ payments, invoiceId, outstanding, canRecord, credit, canReverse }: LoadedProps) {
+type RunContext = { run: () => void }
+
+/** Header buttons: payout and offset (with credit) and "Überweisung erfassen" (open invoice). */
+function CardActions({
+  invoiceId,
+  canRecord,
+  credit,
+  contexts,
+}: {
+  invoiceId: string
+  canRecord: boolean
+  credit: number
+  contexts: { record: RunContext; payout: RunContext; offset: RunContext }
+}) {
   const { t } = useTranslation('finance')
   const access = useAccess()
+  const record = useMemo(() => ({ id: invoiceId }), [invoiceId])
+  const actions = createInvoiceSettlementActions(t)
+  usePublishCurrentRecordActions('invoice', record, canRecord ? [actions.recordTransfer] : [], contexts.record, access, '')
+  usePublishCurrentRecordActions('invoice', record, credit > 0 ? [actions.payoutCredit] : [], contexts.payout, access, '')
+  usePublishCurrentRecordActions('invoice', record, credit > 0 ? [actions.offsetCredit] : [], contexts.offset, access, '')
+  const entries = [
+    { show: credit > 0, action: actions.payoutCredit, context: contexts.payout, outline: true },
+    { show: credit > 0, action: actions.offsetCredit, context: contexts.offset, outline: true },
+    { show: canRecord, action: actions.recordTransfer, context: contexts.record, outline: false },
+  ]
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {entries
+        .filter((entry) => entry.show)
+        .map((entry) => (
+          <RegistryActionButton
+            key={entry.action.id}
+            action={entry.action}
+            record={record}
+            runContext={entry.context}
+            access={access}
+            size="sm"
+            variant={entry.outline ? 'outline' : undefined}
+            className="max-sm:min-h-11"
+          />
+        ))}
+    </div>
+  )
+}
+
+type DialogsProps = {
+  invoiceId: string
+  outstanding: number | undefined
+  canRecord: boolean
+  credit: number
+  canReverse: boolean
+  open: { record: boolean; payout: boolean; offset: boolean }
+  setOpen: { record: (open: boolean) => void; payout: (open: boolean) => void; offset: (open: boolean) => void }
+  reversing: Reversing | null
+  onCloseReverse: () => void
+}
+
+function CardDialogs({ invoiceId, outstanding, canRecord, credit, canReverse, open, setOpen, reversing, onCloseReverse }: DialogsProps) {
+  return (
+    <>
+      {canRecord ? (
+        <RecordTransferDialog invoiceId={invoiceId} outstanding={outstanding} open={open.record} onOpenChange={setOpen.record} />
+      ) : null}
+      {credit > 0 ? (
+        <>
+          <PayoutCreditDialog invoiceId={invoiceId} credit={credit} open={open.payout} onOpenChange={setOpen.payout} />
+          <OffsetCreditDialog invoiceId={invoiceId} credit={credit} open={open.offset} onOpenChange={setOpen.offset} />
+        </>
+      ) : null}
+      {canReverse ? (
+        <ReverseTransferDialog
+          invoiceId={invoiceId}
+          paymentId={reversing && !reversing.credit ? reversing.id : null}
+          onClose={onCloseReverse}
+        />
+      ) : null}
+      {canReverse && reversing?.credit ? (
+        <ReverseCreditDialog invoiceId={invoiceId} paymentId={reversing.id} onClose={onCloseReverse} />
+      ) : null}
+    </>
+  )
+}
+
+function InvoicePaymentsCardLoaded({ payments, invoiceId, outstanding, canRecord, credit, canReverse }: LoadedProps) {
+  const { t } = useTranslation('finance')
   const [recordOpen, setRecordOpen] = useState(false)
   const [payoutOpen, setPayoutOpen] = useState(false)
   const [offsetOpen, setOffsetOpen] = useState(false)
   const [reversing, setReversing] = useState<Reversing | null>(null)
-  const record = useMemo(() => ({ id: invoiceId }), [invoiceId])
-  const actions = createInvoiceSettlementActions(t)
-  const runContext = useMemo(() => ({ run: () => setRecordOpen(true) }), [])
-  const payoutContext = useMemo(() => ({ run: () => setPayoutOpen(true) }), [])
-  const offsetContext = useMemo(() => ({ run: () => setOffsetOpen(true) }), [])
-  usePublishCurrentRecordActions('invoice', record, canRecord ? [actions.recordTransfer] : [], runContext, access, '')
-  usePublishCurrentRecordActions('invoice', record, credit > 0 ? [actions.payoutCredit] : [], payoutContext, access, '')
-  usePublishCurrentRecordActions('invoice', record, credit > 0 ? [actions.offsetCredit] : [], offsetContext, access, '')
+  const contexts = useMemo(
+    () => ({
+      record: { run: () => setRecordOpen(true) },
+      payout: { run: () => setPayoutOpen(true) },
+      offset: { run: () => setOffsetOpen(true) },
+    }),
+    [],
+  )
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
         <CardTitle className="text-base font-semibold">{t('settlement.payments.title')}</CardTitle>
-        <div className="flex flex-wrap items-center gap-2">
-          {credit > 0 ? (
-            <>
-              <RegistryActionButton
-                action={actions.payoutCredit}
-                record={record}
-                runContext={payoutContext}
-                access={access}
-                size="sm"
-                variant="outline"
-                className="max-sm:min-h-11"
-              />
-              <RegistryActionButton
-                action={actions.offsetCredit}
-                record={record}
-                runContext={offsetContext}
-                access={access}
-                size="sm"
-                variant="outline"
-                className="max-sm:min-h-11"
-              />
-            </>
-          ) : null}
-          {canRecord ? (
-            <RegistryActionButton
-              action={actions.recordTransfer}
-              record={record}
-              runContext={runContext}
-              access={access}
-              size="sm"
-              className="max-sm:min-h-11"
-            />
-          ) : null}
-        </div>
+        <CardActions invoiceId={invoiceId} canRecord={canRecord} credit={credit} contexts={contexts} />
       </CardHeader>
       <CardContent>
         <ul className="divide-y">
@@ -183,30 +233,17 @@ function InvoicePaymentsCardLoaded({ payments, invoiceId, outstanding, canRecord
           ))}
         </ul>
       </CardContent>
-      {canRecord ? (
-        <RecordTransferDialog
-          invoiceId={invoiceId}
-          outstanding={outstanding}
-          open={recordOpen}
-          onOpenChange={setRecordOpen}
-        />
-      ) : null}
-      {credit > 0 ? (
-        <>
-          <PayoutCreditDialog invoiceId={invoiceId} credit={credit} open={payoutOpen} onOpenChange={setPayoutOpen} />
-          <OffsetCreditDialog invoiceId={invoiceId} credit={credit} open={offsetOpen} onOpenChange={setOffsetOpen} />
-        </>
-      ) : null}
-      {canReverse ? (
-        <ReverseTransferDialog
-          invoiceId={invoiceId}
-          paymentId={reversing && !reversing.credit ? reversing.id : null}
-          onClose={() => setReversing(null)}
-        />
-      ) : null}
-      {canReverse && reversing?.credit ? (
-        <ReverseCreditDialog invoiceId={invoiceId} paymentId={reversing.id} onClose={() => setReversing(null)} />
-      ) : null}
+      <CardDialogs
+        invoiceId={invoiceId}
+        outstanding={outstanding}
+        canRecord={canRecord}
+        credit={credit}
+        canReverse={canReverse}
+        open={{ record: recordOpen, payout: payoutOpen, offset: offsetOpen }}
+        setOpen={{ record: setRecordOpen, payout: setPayoutOpen, offset: setOffsetOpen }}
+        reversing={reversing}
+        onCloseReverse={() => setReversing(null)}
+      />
     </Card>
   )
 }
