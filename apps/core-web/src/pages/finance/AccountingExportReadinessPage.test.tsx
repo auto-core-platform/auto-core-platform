@@ -189,7 +189,7 @@ describe('AccountingExportReadinessPage', () => {
       expect(Boolean(within(summary).queryByText(/^Gesperrt bis/))).toBe(periodClosed)
       expect(
         within(summary).getByRole('link', { name: deFinance.accountingExportReadiness.lockSettingsLink }),
-      ).toHaveAttribute('href', `${APP_ROUTE_PATHS.settings}/finance`)
+      ).toHaveAttribute('href', `${APP_ROUTE_PATHS.settings}/finance?legalEntityId=le-berlin`)
       const rule = within(summary).queryByText(deFinance.accountingExportReadiness.lockExportRule)
       expect(Boolean(rule)).toBe(!periodClosed)
     },

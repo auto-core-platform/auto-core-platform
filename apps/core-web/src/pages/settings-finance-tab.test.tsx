@@ -96,8 +96,14 @@ vi.mock("@/components/settings/split-invoicing-settings", () => ({
 
 registerGermanUiForTests();
 
-function FinanceTabHarness({ canEdit }: { canEdit: boolean }) {
-  const form = useFinanceSettingsForm();
+function FinanceTabHarness({
+  canEdit,
+  initialLegalEntityId,
+}: {
+  canEdit: boolean;
+  initialLegalEntityId?: string;
+}) {
+  const form = useFinanceSettingsForm(initialLegalEntityId);
   return (
     <>
       <FinanceSettingsTab
@@ -199,6 +205,15 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     expect(
       screen.queryByRole("button", { name: deSettings.finance.saveChanges }),
     ).not.toBeInTheDocument();
+  });
+
+  it("opens the settings of the legal entity named by the link (AUT-2881)", () => {
+    render(
+      <FinanceTabHarness canEdit={true} initialLegalEntityId="le-linked" />,
+    );
+
+    expect(mockUseFinanceSettings).toHaveBeenCalledWith("le-linked");
+    expect(mockUseUpdateFinanceSettings).toHaveBeenCalledWith("le-linked");
   });
 
   it("omits lock_date from PATCH payload when only invoice_prefix is edited", async () => {

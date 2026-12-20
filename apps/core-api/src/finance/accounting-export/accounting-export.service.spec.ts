@@ -110,6 +110,9 @@ function buildService(createImpl: Fn = async () => existingRow) {
   };
   const tx = {
     financeSettings: { findFirst: async () => ({ lock_date: null }) },
+    legalEntityFinanceSettings: {
+      findFirst: async () => ({ lock_date: null }),
+    },
     legalEntityAccountingProfile: { findFirst: async () => profile },
     legalEntity: { findFirst: async () => ({ name: 'Müller & Söhne GmbH' }) },
     accountingExport: {
@@ -123,6 +126,9 @@ function buildService(createImpl: Fn = async () => existingRow) {
     legalEntity: { findFirst: async () => ({ id: 'le-1' }) },
     financeSettings: {
       findFirst: async () => ({ lock_date: null, fiscal_year_start_month: 1 }),
+    },
+    legalEntityFinanceSettings: {
+      findFirst: async () => ({ lock_date: null }),
     },
     legalEntityAccountingProfile: { findFirst: async () => profile },
     siteMembership: { findMany: async () => [{ site_id: 'site-1' }] },
