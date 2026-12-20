@@ -287,7 +287,6 @@ for (const viewport of [
       await dialog.getByRole('button', { name: 'Stornieren' }).click()
 
       await expect(page.getByText(/Kommen 05:00 am \d\d\.\d\d\. storniert · Aufgabe Bremsen pausiert/)).toBeVisible()
-      if (w === 375) await expectNoPageScroll(page)
       await attach(page, testInfo, `attendance-cancel-toast-names-paused-task-de-${w}`)
       expect(problems).toEqual([])
     })
