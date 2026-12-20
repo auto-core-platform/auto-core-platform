@@ -42,6 +42,7 @@ import { PurchaseInvoiceDocumentService } from './purchase-invoice-document.serv
 import { PURCHASE_DOCUMENT_MAX_BYTES } from './purchase-invoice-document.helpers.js';
 import { PurchaseInvoiceService } from './purchase-invoice.service.js';
 import {
+  AssignPurchaseInvoiceLegalEntityDto,
   CreatePurchaseInvoiceDto,
   PostPurchaseInvoiceDto,
 } from './dto/create-purchase-invoice.dto.js';
@@ -252,6 +253,15 @@ export class PurchaseInvoiceController {
   @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
   update(@Param('id') id: string, @Body() updateDto: CreatePurchaseInvoiceDto) {
     return this.service.update(id, updateDto);
+  }
+
+  @Patch(':id/legal-entity')
+  @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
+  assignLegalEntity(
+    @Param('id') id: string,
+    @Body() dto: AssignPurchaseInvoiceLegalEntityDto,
+  ) {
+    return this.service.assignLegalEntity(id, dto.legalEntityId);
   }
 
   @Post(':id/document')

@@ -886,6 +886,22 @@ export interface paths {
         patch: operations["PurchaseInvoiceController_update"];
         trace?: never;
     };
+    "/api/purchase-invoices/{id}/legal-entity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PurchaseInvoiceController_assignLegalEntity"];
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}/document": {
         parameters: {
             query?: never;
@@ -11478,6 +11494,10 @@ export interface components {
         PurchaseInvoiceCursorPageResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        AssignPurchaseInvoiceLegalEntityDto: {
+            /** Format: uuid */
+            legalEntityId: string;
         };
         PostPurchaseInvoiceDto: {
             /** @description Confirms posting although the bill total differs from the document total. */
@@ -25983,6 +26003,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreatePurchaseInvoiceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_assignLegalEntity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignPurchaseInvoiceLegalEntityDto"];
             };
         };
         responses: {

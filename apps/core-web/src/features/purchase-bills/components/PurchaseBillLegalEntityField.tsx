@@ -1,29 +1,37 @@
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useLegalEntities } from '@/api/site-admin'
+import { useAuthSession } from '@/api/auth-session'
+import { useMySites } from '@/api/sites'
+import { useAssignPurchaseInvoiceLegalEntity } from '@/api/usePurchaseInvoices'
+import { i18n } from '@/lib/i18n'
+import { getErrorMessage } from '@/lib/error-utils'
 import { setLegalEntityChoice, useLegalEntityChoice } from '../legal-entity-choice'
 
-/** Sentinel for "no explicit choice": the server uses the legal entity of the active site. */
-const ACTIVE_SITE_VALUE = '__active-site__'
-
-/** Legal entity of a new bill (AUT-2882). Shown only when the tenant has several. */
-export function PurchaseBillLegalEntityField() {
+function LegalEntitySelect({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string
+  onChange: (legalEntityId: string) => void
+  disabled?: boolean
+}) {
   const { t } = useTranslation('finance')
-  const value = useLegalEntityChoice()
-  const onChange = setLegalEntityChoice
   const { data: legalEntities = [] } = useLegalEntities()
   const active = legalEntities.filter((entity) => entity.is_active !== false)
   if (active.length < 2) return null
   return (
     <div className="space-y-2 max-w-md">
       <Label htmlFor="purchase-bill-legal-entity">{t('purchaseBills.form.legalEntity')}</Label>
-      <Select value={value || ACTIVE_SITE_VALUE} onValueChange={(next) => onChange(next === ACTIVE_SITE_VALUE ? '' : next)}>
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger id="purchase-bill-legal-entity" className="max-md:min-h-11">
-          <SelectValue />
+          <SelectValue placeholder={t(value ? 'purchaseBills.form.legalEntityNone' : 'purchaseBills.form.legalEntityChoose')} />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={ACTIVE_SITE_VALUE}>{t('purchaseBills.form.legalEntityActiveSite')}</SelectItem>
           {active.map((entity) => (
             <SelectItem key={entity.id} value={entity.id}>
               {entity.name}
@@ -32,5 +40,38 @@ export function PurchaseBillLegalEntityField() {
         </SelectContent>
       </Select>
     </div>
+  )
+}
+
+/** Legal entity of a new bill (AUT-2882): preset from the active site, shown only with several entities. */
+export function PurchaseBillLegalEntityField() {
+  const choice = useLegalEntityChoice()
+  const activeSiteId = useAuthSession().data?.activeSiteId
+  const { data: sites = [] } = useMySites()
+  const siteEntityId = sites.find((site) => site.id === activeSiteId)?.legalEntityId ?? ''
+  useEffect(() => {
+    if (!choice && siteEntityId) setLegalEntityChoice(siteEntityId)
+  }, [choice, siteEntityId])
+  return <LegalEntitySelect value={choice} onChange={setLegalEntityChoice} />
+}
+
+/** Legal entity of a saved bill, also after posting: saves at once (AUT-2882). */
+export function PurchaseBillLegalEntityAssign({ invoiceId, legalEntityId }: { invoiceId: string; legalEntityId: string | null }) {
+  const { t } = useTranslation('finance')
+  const assign = useAssignPurchaseInvoiceLegalEntity()
+  return (
+    <LegalEntitySelect
+      value={legalEntityId ?? ''}
+      disabled={assign.isPending}
+      onChange={(next) =>
+        assign.mutate(
+          { id: invoiceId, legalEntityId: next },
+          {
+            onSuccess: () => toast.success(t('purchaseBills.form.legalEntitySaved')),
+            onError: (error) => toast.error(getErrorMessage(error, i18n.t('common:apiErrors.purchaseInvoices.assignLegalEntityFailed'))),
+          },
+        )
+      }
+    />
   )
 }

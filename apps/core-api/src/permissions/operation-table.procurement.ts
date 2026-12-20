@@ -151,6 +151,12 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  // AUT-2882: assigns the legal entity of a bill for the accounting export, also after posting.
+  'PurchaseInvoiceController.assignLegalEntity': op(
+    'purchase.invoice.post',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
   'PurchaseInvoiceController.uploadDocument': op(
     'purchase.invoice.update',
     BACK_OFFICE,

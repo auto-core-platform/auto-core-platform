@@ -2944,6 +2944,46 @@
         ]
       }
     },
+    "/api/purchase-invoices/{id}/legal-entity": {
+      "patch": {
+        "operationId": "PurchaseInvoiceController_assignLegalEntity",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignPurchaseInvoiceLegalEntityDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/{id}/document": {
       "post": {
         "operationId": "PurchaseInvoiceController_uploadDocument",
@@ -36888,6 +36928,18 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "AssignPurchaseInvoiceLegalEntityDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "legalEntityId"
         ]
       },
       "PostPurchaseInvoiceDto": {

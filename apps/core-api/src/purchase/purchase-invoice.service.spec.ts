@@ -32,6 +32,7 @@ describe('PurchaseInvoiceService', () => {
       vendor: {
         findFirst: jest.fn(),
       },
+      accountingExport: { findFirst: jest.fn().mockResolvedValue(null) },
       legalEntity: {
         findFirst: jest.fn(),
         findMany: jest.fn().mockResolvedValue([]),
@@ -339,6 +340,59 @@ describe('PurchaseInvoiceService', () => {
       ]);
       await service.create(dto);
       expect(storedEntity()).toBeNull();
+    });
+  });
+
+  describe('assignLegalEntity (AUT-2882)', () => {
+    const ENTITY = '6f1c1d1e-2b1a-4c7e-9a43-0d6c2f8a1b11';
+    beforeEach(() => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        status: PurchaseInvoiceStatus.POSTED,
+      });
+      mockPrisma.legalEntity.findFirst.mockResolvedValue({ id: ENTITY });
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+      jest
+        .spyOn(service, 'findOne')
+        .mockResolvedValue({ id: 'inv-1' } as never);
+    });
+
+    it('sets the entity of a posted bill, scoped to the tenant', async () => {
+      await service.assignLegalEntity('inv-1', ENTITY);
+      expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith({
+        where: { id: 'inv-1', tenant_id: 'tenant-1' },
+        data: { legal_entity_id: ENTITY },
+      });
+      expect(
+        mockPrisma.accountingExport.findFirst.mock.calls[0][0].where.tenant_id,
+      ).toBe('tenant-1');
+    });
+
+    it('rejects an unknown bill, a cancelled bill and an entity of another tenant', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce(null);
+      await expect(service.assignLegalEntity('x', ENTITY)).rejects.toThrow(
+        NotFoundException,
+      );
+
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce({
+        status: PurchaseInvoiceStatus.CANCELLED,
+      });
+      await expect(service.assignLegalEntity('x', ENTITY)).rejects.toThrow(
+        BadRequestException,
+      );
+
+      mockPrisma.legalEntity.findFirst.mockResolvedValueOnce(null);
+      await expect(service.assignLegalEntity('x', ENTITY)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses a bill that is already part of an export run', async () => {
+      mockPrisma.accountingExport.findFirst.mockResolvedValue({ id: 'run-1' });
+      await expect(service.assignLegalEntity('inv-1', ENTITY)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
     });
   });
 

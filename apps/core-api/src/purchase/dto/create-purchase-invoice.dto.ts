@@ -140,3 +140,10 @@ export class PostPurchaseInvoiceDto {
   @IsBoolean()
   acknowledgeTotalDifference?: boolean;
 }
+
+export class AssignPurchaseInvoiceLegalEntityDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  @IsNotEmpty()
+  legalEntityId!: string;
+}

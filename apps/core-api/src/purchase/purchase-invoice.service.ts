@@ -481,6 +481,42 @@ export class PurchaseInvoiceService {
     return omitDocumentStorage(updatedInvoice);
   }
 
+  /**
+   * AUT-2882: sets the legal entity of a bill, also after posting, as long as no
+   * export run contains it and it is not cancelled.
+   */
+  async assignLegalEntity(id: string, legalEntityId: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const invoice = await this.prisma.purchaseInvoice.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: { status: true },
+    });
+    if (!invoice) throw new NotFoundException('Invoice not found');
+    if (invoice.status === PurchaseInvoiceStatus.CANCELLED) {
+      throw new BadRequestException(
+        'The legal entity of a cancelled bill cannot be changed.',
+      );
+    }
+    const exported = await this.prisma.accountingExport.findFirst({
+      where: {
+        tenant_id: tenantId,
+        document_manifest: { array_contains: [{ id }] },
+      },
+      select: { id: true },
+    });
+    if (exported) {
+      throw new ConflictException(
+        'The bill is already part of an accounting export.',
+      );
+    }
+    const entityId = await this.resolveLegalEntityId(tenantId, legalEntityId);
+    await this.prisma.purchaseInvoice.updateMany({
+      where: { id, tenant_id: tenantId },
+      data: { legal_entity_id: entityId },
+    });
+    return this.findOne(id);
+  }
+
   async post(id: string, dto: PostPurchaseInvoiceDto = {}) {
     const tenantId = await this.tenantContext.getTenantId();
     await this.lifecycleService.post(

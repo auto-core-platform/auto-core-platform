@@ -8,6 +8,10 @@ import { toast } from 'sonner'
 import deFinance from '../../../../../locales/de/finance.json'
 import PurchaseBillDetailPage from './PurchaseBillDetailPage'
 
+vi.mock('@/features/purchase-bills/components/PurchaseBillLegalEntityField', () => ({
+  PurchaseBillLegalEntityField: () => null,
+  PurchaseBillLegalEntityAssign: () => null,
+}))
 vi.mock('@/api/usePurchaseInvoices')
 let role: FixtureRole = 'ADMIN'
 vi.mock('@/access/use-access', async () => {

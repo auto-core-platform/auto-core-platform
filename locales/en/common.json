@@ -552,6 +552,7 @@
       "calculateFailed": "NoVA calculation failed"
     },
     "purchaseInvoices": {
+      "assignLegalEntityFailed": "Legal entity could not be saved",
       "createFailed": "Failed to create bill",
       "postFailed": "Purchase bill could not be posted",
       "updateFailed": "Failed to save bill",
