@@ -78,6 +78,22 @@ function hasUnsaved(values: SalesOrderForm, lastSaved: string | null, toPayload:
   return JSON.stringify(toPayload(values)) !== lastSaved
 }
 
+/** "Done": saves now, then opens the stored order (or the list when nothing was stored). */
+async function finishDraft(
+  deps: Pick<FlushDeps, 'markInvalid' | 'triggerAutoSave'> & {
+    navigate: (to: string) => void
+    orderIdRef: { current: string | null }
+  },
+  snapshot: SalesOrderForm,
+) {
+  if (hasInvalidLines(snapshot.items)) {
+    deps.markInvalid()
+    return
+  }
+  await deps.triggerAutoSave(snapshot, { immediate: true })
+  deps.navigate(deps.orderIdRef.current ? `/sales-orders/${deps.orderIdRef.current}` : '/sales-orders')
+}
+
 /**
  * One save of the live form: skipped when nothing can be saved or the server already has this content.
  * Saves run one after the other and are never aborted, so a new order is created exactly once.
@@ -163,22 +179,8 @@ export function useSalesOrderDraft(
 
   useAutoSaveOnChange(form, triggerAutoSave, markInvalid, JSON.stringify({ customerId, vehicleId, notes, items }))
 
-  const finish = async () => {
-    if (hasInvalidLines(items)) {
-      markInvalid()
-      return
-    }
-    await triggerAutoSave(
-      {
-        customer_id: customerId,
-        vehicle_id: vehicleId,
-        notes,
-        items,
-      },
-      { immediate: true },
-    )
-    navigate(orderIdRef.current ? `/sales-orders/${orderIdRef.current}` : '/sales-orders')
-  }
+  const finish = () =>
+    finishDraft({ markInvalid, triggerAutoSave, navigate, orderIdRef }, { customer_id: customerId, vehicle_id: vehicleId, notes, items })
 
   const hasUnsavedEntries = () => hasUnsaved(form.getValues(), lastSavedRef.current, toPayload)
 
