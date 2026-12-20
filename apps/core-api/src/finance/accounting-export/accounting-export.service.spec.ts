@@ -396,6 +396,14 @@ describe('AUT-2226: unwritable booking text blocks preview and generate', () => 
     expect(result.canGenerate).toBe(false);
   });
 
+  it('AUT-2887: preview names the profile code so export-only roles can mark draft formats', async () => {
+    const { service } = buildService();
+
+    const result = await service.preview(dto);
+
+    expect(result.profileCode).toBe('ACP-DATEV-DE-SKR03-1');
+  });
+
   it('generate answers 422 EXPORT_BLOCKED and never serializes', async () => {
     const { service, accountingExport, tx } = buildService();
     accountingExport.findFirst.mockResolvedValue(null);

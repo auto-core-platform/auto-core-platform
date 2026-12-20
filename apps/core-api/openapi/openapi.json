@@ -45236,6 +45236,10 @@
           "profileVersion": {
             "type": "number"
           },
+          "profileCode": {
+            "type": "string",
+            "example": "ACP-RZL-AT-EUR-1"
+          },
           "previewHash": {
             "type": "string"
           },
@@ -45280,6 +45284,7 @@
           "dateFrom",
           "dateTo",
           "profileVersion",
+          "profileCode",
           "previewHash",
           "documentCount",
           "leftOut",
