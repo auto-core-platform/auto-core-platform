@@ -190,7 +190,7 @@ export async function applyLegacyOpenItemRow(
 
 /**
  * Makes the job's snapshot the current one: older snapshots of the same legal entity are marked
- * superseded and kept. Run only after every row of the job applied.
+ * superseded and kept (only already published ones). Run only after every row of the job applied.
  */
 export async function publishOpenItemSnapshot(
   tx: Prisma.TransactionClient,
@@ -204,6 +204,13 @@ export async function publishOpenItemSnapshot(
   if (!run) {
     throw new ApplyRowStaleError();
   }
+  // One publish per legal entity at a time: a concurrent import waits here, then sees the published state.
+  const material = `open_item_publish:${tenantId}:${run.legal_entity_id}`;
+  const executeRaw = tx['$executeRaw'].bind(tx) as (
+    query: TemplateStringsArray,
+    ...values: unknown[]
+  ) => Promise<unknown>;
+  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${material}::text, 0))`;
   // The control sum covers every applied row, however many apply batches the job took.
   const total = await tx.legacyDocument.aggregate({
     where: {
@@ -212,6 +219,7 @@ export async function publishOpenItemSnapshot(
       migration_run_id: runId,
     },
     _sum: { remaining_amount: true },
+    _count: { _all: true },
   });
   await tx.legacyDocument.updateMany({
     where: {
@@ -219,10 +227,31 @@ export async function publishOpenItemSnapshot(
       doc_type: LegacyDocumentType.OPEN_ITEM,
       legal_entity_id: run.legal_entity_id,
       migration_run_id: { not: runId },
+      // Only published snapshots are replaced, never rows of a run that is still importing.
+      migration_run: { is: { status: MigrationRunStatus.APPLIED } },
       superseded_by_run_id: null,
     },
     data: { superseded_by_run_id: runId },
   });
+  // Visible rows of this run must equal what the file delivered; otherwise nothing is published.
+  const visible = await tx.legacyDocument.aggregate({
+    where: {
+      tenant_id: tenantId,
+      doc_type: LegacyDocumentType.OPEN_ITEM,
+      migration_run_id: runId,
+      superseded_by_run_id: null,
+    },
+    _sum: { remaining_amount: true },
+    _count: { _all: true },
+  });
+  if (
+    visible._count._all !== total._count._all ||
+    !(visible._sum.remaining_amount ?? new Prisma.Decimal(0)).equals(
+      total._sum.remaining_amount ?? new Prisma.Decimal(0),
+    )
+  ) {
+    throw new ApplyRowStaleError();
+  }
   await tx.migrationRun.updateMany({
     where: { id: runId, tenant_id: tenantId },
     data: {

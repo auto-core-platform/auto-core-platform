@@ -51,8 +51,10 @@ function makeTx(existing: { id: string; payload_sha256: string } | null) {
       updateMany: jest.fn().mockResolvedValue({ count: 3 }),
       aggregate: jest.fn().mockResolvedValue({
         _sum: { remaining_amount: new Prisma.Decimal('58') },
+        _count: { _all: 2 },
       }),
     },
+    $executeRaw: jest.fn().mockResolvedValue(1),
     importJobRow: { update: jest.fn().mockResolvedValue({}) },
     migrationRun: {
       findFirst: jest.fn().mockResolvedValue({
@@ -191,6 +193,7 @@ describe('publishOpenItemSnapshot', () => {
         doc_type: 'OPEN_ITEM',
         legal_entity_id: 'entity-1',
         migration_run_id: { not: 'run-2' },
+        migration_run: { is: { status: 'APPLIED' } },
         superseded_by_run_id: null,
       }),
       data: { superseded_by_run_id: 'run-2' },
@@ -203,6 +206,28 @@ describe('publishOpenItemSnapshot', () => {
         },
       }),
     );
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses to publish when visible rows differ from the control sum', async () => {
+    const { tx } = makeTx(null);
+    tx.legacyDocument.aggregate
+      .mockResolvedValueOnce({
+        _sum: { remaining_amount: new Prisma.Decimal('58') },
+        _count: { _all: 20000 },
+      })
+      .mockResolvedValueOnce({
+        _sum: { remaining_amount: new Prisma.Decimal('30') },
+        _count: { _all: 11100 },
+      });
+    await expect(
+      publishOpenItemSnapshot(
+        tx as unknown as Prisma.TransactionClient,
+        'tenant-a',
+        'run-2',
+      ),
+    ).rejects.toBeInstanceOf(ApplyRowStaleError);
+    expect(tx.migrationRun.updateMany).not.toHaveBeenCalled();
   });
 });
 

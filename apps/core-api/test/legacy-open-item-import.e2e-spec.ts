@@ -438,6 +438,38 @@ describe('Legacy open item import (e2e)', () => {
     expect(runs.map((run) => run.status)).toEqual(['APPLIED', 'APPLIED']);
   });
 
+  it('leaves exactly one complete snapshot when two imports of the same legal entity are applied at once', async () => {
+    const big = await open.dryRun(csv(SNAPSHOT()));
+    const small = await open.dryRun(
+      csv([
+        item({
+          external_id: 'OI100',
+          doc_no: 'NEW-001',
+          remaining_amount: '20.00',
+        }),
+      ]),
+    );
+    await Promise.all([open.applyJob(big.id), open.applyJob(small.id)]);
+
+    const runs = await suite.prisma.migrationRun.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+    });
+    expect(runs.map((run) => run.status)).toEqual(['APPLIED', 'APPLIED']);
+    const docs = await suite.prisma.legacyDocument.findMany({
+      where: { tenant_id: suite.tenant.tenantId, doc_type: 'OPEN_ITEM' },
+    });
+    const visible = docs.filter((doc) => doc.superseded_by_run_id === null);
+    expect(new Set(visible.map((doc) => doc.migration_run_id)).size).toBe(1);
+    const winner = runs.find((run) => run.id === visible[0].migration_run_id);
+    const list = (await get('').expect(200)).body;
+    expect(list.items).toHaveLength(
+      docs.filter((doc) => doc.migration_run_id === winner?.id).length,
+    );
+    expect(list.totals.remaining_amount).toBe(
+      (winner?.manifest_json as { control_sum: string }).control_sum,
+    );
+  });
+
   it('blocks a snapshot with an unknown customer and keeps the current one', async () => {
     await importSnapshot(SNAPSHOT());
     await applyWithBlockedSecondRow(
