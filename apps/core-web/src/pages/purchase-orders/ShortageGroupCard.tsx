@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate, formatQuantity } from '@/lib/format'
 import { ShortageReserveButton, ShortageStockLine } from './ShortageStockLine'
-import { articleBrandIds, blockingShortages, isCoveredByStock, isOrderable, parseUnitCost, vendorsForBrands, type ShortageGroup } from './shortage-groups'
+import { articleBrandIds, blockingShortages, isCoveredByStock, isOrderable, parseUnitCost, shortageGroupKey, vendorsForBrands, type ShortageGroup } from './shortage-groups'
 
 function JobSummary({ shortage }: { shortage: PartsShortage }) {
   const { t } = useTranslation('finance')
@@ -65,7 +65,6 @@ function ShortageRow({
       <div className="min-w-0 flex-1 basis-48">
         <div className="font-medium break-words">{label}</div>
         <JobSummary shortage={shortage} />
-        {shortage.catalogItemId && !orderable ? <div className="text-sm text-warning">{t('shortages.noBrand')}</div> : null}
         <ShortageStockLine shortage={shortage} />
       </div>
       <ShortageReserveButton shortage={shortage} />
@@ -171,7 +170,7 @@ function useGroupOrder(group: ShortageGroup, vendors: Vendor[]) {
   const reason = orderBlockedReason(t, { vendorId, lineCount: parsed.length, costsValid: parsed.every((line) => line.unitCost !== null), noFit: vendors.length > 0 && fittingVendors.length === 0 })
 
   const submit = () => {
-    if (!ready || group.brandId === null) return
+    if (!ready) return
     const lines = parsed.map(({ shortage, unitCost }) => ({ shortage, unitCost: unitCost ?? 0 }))
     order.mutate(
       { vehicleMakeBrandId: group.brandId, vendorId, lines },
@@ -224,7 +223,7 @@ export function ShortageGroupCard({
     state.blockers.length > 0
       ? t('shortages.noVendorForParts', { parts: state.blockers.map((shortage) => shortage.catalogItemBrandName ? `${shortage.itemNo} (${shortage.catalogItemBrandName})` : shortage.itemNo).join(', ') })
       : undefined
-  const groupId = `shortage-${group.brandId ?? 'none'}-${group.make}`
+  const groupId = `shortage-${shortageGroupKey(group.brandId, group.make)}`
   return (
     <Card data-testid="shortage-group">
       <CardHeader>
@@ -243,22 +242,20 @@ export function ShortageGroupCard({
             />
           ))}
         </ul>
-        {group.brandId === null ? null : (
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <VendorPicker vendors={state.fittingVendors} loaded={vendorsLoaded} value={state.vendorId} onChange={state.setVendorId} id={groupId} emptyHint={emptyHint} />
-            <div className="grid gap-1 max-sm:w-full">
-              <SubmitButtonPending
-                pending={state.isPending}
-                label={t('shortages.order')}
-                onClick={state.submit}
-                disabled={!state.ready}
-                describedBy={disabledReasonDescribedBy(`${groupId}-reason`, state.reason)}
-                className="max-sm:min-h-11 max-sm:w-full"
-              />
-              <DisabledReason id={`${groupId}-reason`} reason={state.reason} />
-            </div>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <VendorPicker vendors={state.fittingVendors} loaded={vendorsLoaded} value={state.vendorId} onChange={state.setVendorId} id={groupId} emptyHint={emptyHint} />
+          <div className="grid gap-1 max-sm:w-full">
+            <SubmitButtonPending
+              pending={state.isPending}
+              label={t('shortages.order')}
+              onClick={state.submit}
+              disabled={!state.ready}
+              describedBy={disabledReasonDescribedBy(`${groupId}-reason`, state.reason)}
+              className="max-sm:min-h-11 max-sm:w-full"
+            />
+            <DisabledReason id={`${groupId}-reason`} reason={state.reason} />
           </div>
-        )}
+        </div>
       </CardContent>
     </Card>
   )

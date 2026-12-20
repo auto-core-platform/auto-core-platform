@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { groupShortagesByMake } from './shortage-groups'
+import { groupShortagesByMake, shortageGroupKey } from './shortage-groups'
 import { ShortageGroupCard } from './ShortageGroupCard'
 import { useShortageReservePalette } from './use-shortage-reserve'
 
@@ -43,7 +43,7 @@ export default function PartsShortageQueue() {
         <>
           {groups.map((group) => (
               <ShortageGroupCard
-                key={`${group.brandId ?? 'none'}:${group.make}`}
+                key={shortageGroupKey(group.brandId, group.make)}
                 group={group}
                 vendors={vendors.data?.data ?? []}
                 vendorsLoaded={vendors.isSuccess}

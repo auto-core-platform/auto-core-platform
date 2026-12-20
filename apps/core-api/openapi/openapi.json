@@ -37285,7 +37285,7 @@
         "properties": {
           "vehicleMakeBrandId": {
             "type": "number",
-            "description": "Vehicle-make Brand the sheet is raised for.",
+            "description": "Vehicle-make Brand the sheet is raised for. Omit for vehicles that are not linked to a brand; then every line must belong to such a vehicle.",
             "example": 1
           },
           "items": {
@@ -37296,7 +37296,6 @@
           }
         },
         "required": [
-          "vehicleMakeBrandId",
           "items"
         ]
       },
@@ -37382,7 +37381,8 @@
             "format": "uuid"
           },
           "vehicleMakeBrandId": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "status": {
             "type": "string",
@@ -37450,7 +37450,7 @@
         "properties": {
           "vehicleMakeBrandId": {
             "type": "number",
-            "description": "Vehicle-make Brand the shortages belong to.",
+            "description": "Vehicle-make Brand the shortages belong to. Omit for vehicles that are not linked to a brand.",
             "example": 1
           },
           "vendorId": {
@@ -37465,7 +37465,6 @@
           }
         },
         "required": [
-          "vehicleMakeBrandId",
           "vendorId",
           "items"
         ]

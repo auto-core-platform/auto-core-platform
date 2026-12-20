@@ -11634,10 +11634,10 @@ export interface components {
         };
         CreatePartsRequisitionDto: {
             /**
-             * @description Vehicle-make Brand the sheet is raised for.
+             * @description Vehicle-make Brand the sheet is raised for. Omit for vehicles that are not linked to a brand; then every line must belong to such a vehicle.
              * @example 1
              */
-            vehicleMakeBrandId: number;
+            vehicleMakeBrandId?: number;
             items: components["schemas"]["PartsRequisitionItemDto"][];
         };
         PartsRequisitionLineResponseDto: {
@@ -11668,7 +11668,7 @@ export interface components {
             id: string;
             /** Format: uuid */
             tenantId: string;
-            vehicleMakeBrandId: number;
+            vehicleMakeBrandId: number | null;
             /** @enum {string} */
             status: "DRAFT" | "ORDERED" | "COMPLETED" | "CANCELLED";
             lines: components["schemas"]["PartsRequisitionLineResponseDto"][];
@@ -11690,10 +11690,10 @@ export interface components {
         };
         OrderRequisitionShortagesDto: {
             /**
-             * @description Vehicle-make Brand the shortages belong to.
+             * @description Vehicle-make Brand the shortages belong to. Omit for vehicles that are not linked to a brand.
              * @example 1
              */
-            vehicleMakeBrandId: number;
+            vehicleMakeBrandId?: number;
             /** Format: uuid */
             vendorId: string;
             items: components["schemas"]["OrderRequisitionShortageItemDto"][];

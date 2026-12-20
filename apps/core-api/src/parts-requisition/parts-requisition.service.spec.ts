@@ -924,7 +924,7 @@ describe('PartsRequisitionService', () => {
   });
 
   describe('createRequisitionSheet', () => {
-    function buildCandidateLine(makeBrandId: number) {
+    function buildCandidateLine(makeBrandId: number | null) {
       return {
         id: lineId,
         workshop_task_id: taskId,
@@ -1033,6 +1033,54 @@ describe('PartsRequisitionService', () => {
       ).rejects.toBeInstanceOf(UnprocessableEntityException);
 
       expect(tx.partsReservation.create).not.toHaveBeenCalled();
+    });
+
+    it('raises a requisition without a brand for a vehicle that has none (AUT-2780)', async () => {
+      tx.workshopTaskLineItem.findMany.mockResolvedValue([
+        buildCandidateLine(null),
+      ]);
+      tx.partsRequisition.create.mockResolvedValue({ id: 'requisition-1' });
+      tx.partsRequisitionLine.create.mockResolvedValue({
+        id: 'requisition-line-1',
+      });
+      tx.partsRequisition.findFirst.mockResolvedValue({
+        id: 'requisition-1',
+        tenant_id: tenantId,
+        vehicle_make_brand_id: null,
+        status: PartsRequisitionStatus.DRAFT,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        lines: [],
+      });
+
+      const result = await service.createRequisitionSheet({
+        items: [{ workshopTaskLineItemId: lineId, quantity: 1 }],
+      });
+
+      expect(tx.brand.findFirst).not.toHaveBeenCalled();
+      expect(tx.partsRequisition.create).toHaveBeenCalledWith({
+        data: {
+          tenant_id: tenantId,
+          vehicle_make_brand_id: null,
+          status: PartsRequisitionStatus.DRAFT,
+        },
+        select: { id: true },
+      });
+      expect(result.vehicleMakeBrandId).toBeNull();
+    });
+
+    it('rejects a brand-less request for a line whose vehicle has a brand', async () => {
+      tx.workshopTaskLineItem.findMany.mockResolvedValue([
+        buildCandidateLine(2),
+      ]);
+
+      await expect(
+        service.createRequisitionSheet({
+          items: [{ workshopTaskLineItemId: lineId, quantity: 1 }],
+        }),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+
+      expect(tx.partsRequisition.create).not.toHaveBeenCalled();
     });
   });
 

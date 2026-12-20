@@ -1483,7 +1483,6 @@
     "reserved": "Reserviert",
     "reserveFailed": "Reservierung fehlgeschlagen.",
     "assign": "Artikel zuordnen",
-    "noBrand": "Marke des Fahrzeugs unbekannt.",
     "noVendors": "Kein passender Lieferant.",
     "noVendorForParts": "Kein Lieferant für alle Teile: {{parts}}",
     "vendorPlaceholder": "Lieferant wählen",

@@ -166,18 +166,17 @@ export async function executeCreateRequisitionSheet(
   siteId: string,
   dto: CreatePartsRequisitionDto,
 ): Promise<PartsRequisitionResponseDto> {
-  const brand = await tx.brand.findFirst({
-    where: {
-      id: dto.vehicleMakeBrandId,
-      tenant_id: tenantId,
-      isVehicleMake: true,
-    },
-    select: { id: true },
-  });
-  if (!brand) {
-    throw new UnprocessableEntityException(
-      'Vehicle-make brand is not available.',
-    );
+  const makeBrandId = dto.vehicleMakeBrandId ?? null;
+  if (makeBrandId !== null) {
+    const brand = await tx.brand.findFirst({
+      where: { id: makeBrandId, tenant_id: tenantId, isVehicleMake: true },
+      select: { id: true },
+    });
+    if (!brand) {
+      throw new UnprocessableEntityException(
+        'Vehicle-make brand is not available.',
+      );
+    }
   }
 
   const lineIds = dto.items.map((item) => item.workshopTaskLineItemId);
@@ -242,8 +241,8 @@ export async function executeCreateRequisitionSheet(
       );
     }
     if (
-      line.workshop_task.workshop_order.vehicle.make_brand_id !==
-      dto.vehicleMakeBrandId
+      (line.workshop_task.workshop_order.vehicle.make_brand_id ?? null) !==
+      makeBrandId
     ) {
       throw new UnprocessableEntityException(
         'Selected workshop part line belongs to a different vehicle make.',
@@ -259,7 +258,7 @@ export async function executeCreateRequisitionSheet(
   const requisition = await tx.partsRequisition.create({
     data: {
       tenant_id: tenantId,
-      vehicle_make_brand_id: dto.vehicleMakeBrandId,
+      vehicle_make_brand_id: makeBrandId,
       status: PartsRequisitionStatus.DRAFT,
     },
     select: { id: true },

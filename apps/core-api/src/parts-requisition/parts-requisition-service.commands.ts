@@ -134,7 +134,7 @@ function createPartsRequisitionSheetCommand(
   dto: CreatePartsRequisitionDto,
 ): Promise<PartsRequisitionResponseDto> {
   deps.logger.debug(
-    `Creating requisition sheet for brand ${dto.vehicleMakeBrandId} with ${dto.items.length} items`,
+    `Creating requisition sheet for brand ${dto.vehicleMakeBrandId ?? 'none'} with ${dto.items.length} items`,
   );
   assertUniqueSelections(dto.items.map((item) => item.workshopTaskLineItemId));
   return runAuthorized(deps, (tx, tenantId, siteId) =>
@@ -171,7 +171,7 @@ function orderShortagesCommand(
   dto: OrderRequisitionShortagesDto,
 ): Promise<PurchaseOrderWithRelations> {
   deps.logger.debug(
-    `Ordering ${dto.items.length} shortage lines for brand ${dto.vehicleMakeBrandId}`,
+    `Ordering ${dto.items.length} shortage lines for brand ${dto.vehicleMakeBrandId ?? 'none'}`,
   );
   assertUniqueSelections(dto.items.map((item) => item.workshopTaskLineItemId));
   return runAuthorized(deps, async (tx, tenantId, siteId) => {

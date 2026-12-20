@@ -171,6 +171,36 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     expect(errors).toEqual([])
   })
 
+  test('AUT-2780: a make without a linked brand is orderable and posts no brand id', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const posts: unknown[] = []
+    await mockQueue(page, [{ ...shortage, vehicleMake: 'Renault', vehicleMakeBrandId: null }])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/order'), async (route) => {
+      posts.push(route.request().postDataJSON())
+      await route.fulfill(json(orderedPo, 201))
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(orderedPo)))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
+    await page.setViewportSize(DESKTOP)
+
+    await page.goto('/purchase-orders/shortages')
+    const group = page.getByTestId('shortage-group')
+    await expect(group).toContainText('Renault')
+    await expect(group).not.toContainText('unbekannt')
+    await expect(page.getByRole('checkbox')).toBeEnabled()
+    await pickVendor(page)
+    await expect(page.getByRole('button', { name: text.order })).toBeEnabled()
+    await testInfo.attach('shortages-no-brand-orderable-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByRole('button', { name: text.order }).click()
+    await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
+    expect(posts).toEqual([
+      { vendorId: 'vendor-vw', items: [{ workshopTaskLineItemId: 'line-1', quantity: 1, unitCost: 42.5 }] },
+    ])
+    expect(errors).toEqual([])
+  })
+
   test('a line without a catalog article offers "Artikel zuordnen"; after assigning it is orderable (AUT-2309)', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     let assigned = false
