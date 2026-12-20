@@ -1329,6 +1329,8 @@ model FinanceSettings {
   sales_order_prefix             String    @default("SO-{YYYY}-")
   next_workshop_order_number     Int       @default(1)
   workshop_order_prefix          String
+  /// AUT-3472: year of the running workshop order counter (0 = prefix without {YYYY}); the counter restarts when it changes.
+  workshop_order_sequence_year   Int       @default(0)
   next_vehicle_purchase_number   Int       @default(1)
   vehicle_purchase_prefix        String    @default("VP-{YYYY}-")
   next_vehicle_sale_number       Int       @default(1)

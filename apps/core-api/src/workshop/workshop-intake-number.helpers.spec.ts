@@ -1,21 +1,33 @@
 import { generateNextWorkshopOrderNumber } from './workshop-intake-number.helpers.js';
 
 describe('generateNextWorkshopOrderNumber', () => {
-  const currentYear = new Date().getFullYear();
+  afterEach(() => {
+    jest.useRealTimers();
+  });
 
-  function buildDb(nextWorkshopOrderNumber: number) {
+  function buildDb(options: {
+    nextWorkshopOrderNumber: number;
+    prefix?: string;
+  }) {
+    const prefix = options.prefix ?? 'WO-{YYYY}-';
     return {
       financeSettings: {
         upsert: jest.fn().mockResolvedValue({}),
+        findUniqueOrThrow: jest
+          .fn()
+          .mockResolvedValue({ workshop_order_prefix: prefix }),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         update: jest.fn().mockResolvedValue({
-          next_workshop_order_number: nextWorkshopOrderNumber,
+          next_workshop_order_number: options.nextWorkshopOrderNumber,
+          workshop_order_prefix: prefix,
         }),
       },
     } as any;
   }
 
-  it('seeds the tenant finance settings with the current-year prefix before incrementing', async () => {
-    const db = buildDb(2);
+  it('seeds new tenants with the {YYYY} prefix, like every other document', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2027-01-05T10:00:00Z'));
+    const db = buildDb({ nextWorkshopOrderNumber: 2 });
 
     await generateNextWorkshopOrderNumber(db, 'tenant-1');
 
@@ -26,39 +38,88 @@ describe('generateNextWorkshopOrderNumber', () => {
         create: expect.objectContaining({
           tenant_id: 'tenant-1',
           next_workshop_order_number: 1,
-          workshop_order_prefix: `WO-${currentYear}-`,
+          workshop_order_prefix: 'WO-{YYYY}-',
+          workshop_order_sequence_year: 2027,
         }),
       }),
     );
-    expect(db.financeSettings.upsert.mock.invocationCallOrder[0]).toBeLessThan(
-      db.financeSettings.update.mock.invocationCallOrder[0],
-    );
   });
 
-  it('increments the tenant workshop order counter and reads back the consumed value', async () => {
-    const db = buildDb(2);
+  it('numbers an order in January 2027 with WO-2027-', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2027-01-05T10:00:00Z'));
+
+    await expect(
+      generateNextWorkshopOrderNumber(
+        buildDb({ nextWorkshopOrderNumber: 2 }),
+        'tenant-1',
+      ),
+    ).resolves.toBe('WO-2027-0001');
+  });
+
+  it('restarts the counter when the stored sequence year differs, scoped to the tenant', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2027-01-05T10:00:00Z'));
+    const db = buildDb({ nextWorkshopOrderNumber: 2 });
 
     await generateNextWorkshopOrderNumber(db, 'tenant-1');
 
+    expect(db.financeSettings.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 'tenant-1',
+        workshop_order_sequence_year: { not: 2027 },
+      },
+      data: {
+        next_workshop_order_number: 1,
+        workshop_order_sequence_year: 2027,
+      },
+    });
+    expect(
+      db.financeSettings.updateMany.mock.invocationCallOrder[0],
+    ).toBeLessThan(db.financeSettings.update.mock.invocationCallOrder[0]);
     expect(db.financeSettings.update).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1' },
-      data: {
-        next_workshop_order_number: { increment: 1 },
-        workshop_order_prefix: `WO-${currentYear}-`,
+      data: { next_workshop_order_number: { increment: 1 } },
+      select: {
+        next_workshop_order_number: true,
+        workshop_order_prefix: true,
       },
-      select: { next_workshop_order_number: true },
     });
   });
 
-  it('pads the consumed sequence to four digits behind the prefix', async () => {
+  it('uses the Vienna calendar year at the new-year boundary', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-31T23:30:00Z'));
+
     await expect(
-      generateNextWorkshopOrderNumber(buildDb(2), 'tenant-1'),
-    ).resolves.toBe(`WO-${currentYear}-0001`);
+      generateNextWorkshopOrderNumber(
+        buildDb({ nextWorkshopOrderNumber: 8 }),
+        'tenant-1',
+      ),
+    ).resolves.toBe('WO-2027-0007');
+  });
+
+  it('keeps one continuous series for a prefix without {YYYY}', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2027-06-01T10:00:00Z'));
+    const db = buildDb({ nextWorkshopOrderNumber: 12, prefix: 'AUF-' });
+
+    await expect(generateNextWorkshopOrderNumber(db, 'tenant-1')).resolves.toBe(
+      'AUF-0011',
+    );
+    expect(db.financeSettings.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          workshop_order_sequence_year: { not: 0 },
+        }),
+      }),
+    );
   });
 
   it('keeps sequences of four or more digits intact', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2027-03-01T10:00:00Z'));
+
     await expect(
-      generateNextWorkshopOrderNumber(buildDb(1011), 'tenant-1'),
-    ).resolves.toBe(`WO-${currentYear}-1010`);
+      generateNextWorkshopOrderNumber(
+        buildDb({ nextWorkshopOrderNumber: 1011 }),
+        'tenant-1',
+      ),
+    ).resolves.toBe('WO-2027-1010');
   });
 });

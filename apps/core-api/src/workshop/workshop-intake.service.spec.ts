@@ -87,12 +87,27 @@ describe('WorkshopIntakeService', () => {
     rescheduleOrder.mockReset();
   });
   it('creates workshop order with generated order number', async () => {
+    jest.useFakeTimers({
+      now: new Date('2026-06-15T10:00:00Z'),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'setTimeout',
+        'setInterval',
+        'queueMicrotask',
+      ],
+    });
     mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'v-1' });
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.financeSettings.upsert.mockResolvedValue({ id: 1 });
+    mockPrisma.financeSettings.findUniqueOrThrow.mockResolvedValue({
+      workshop_order_prefix: 'WO-{YYYY}-',
+    });
+    mockPrisma.financeSettings.updateMany.mockResolvedValue({ count: 0 });
     mockPrisma.financeSettings.update.mockResolvedValue({
       next_workshop_order_number: 2,
+      workshop_order_prefix: 'WO-{YYYY}-',
     });
     mockPrisma.workshopOrder.create.mockResolvedValue({
       id: 'wo-1',
@@ -122,6 +137,7 @@ describe('WorkshopIntakeService', () => {
       }),
     );
     expect(result.order_number).toBe('WO-2026-0001');
+    jest.useRealTimers();
   });
 
   it.each([
@@ -427,8 +443,13 @@ describe('WorkshopIntakeService', () => {
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.workshopOrder.findFirst.mockResolvedValue(null);
     mockPrisma.financeSettings.upsert.mockResolvedValue({ id: 1 });
+    mockPrisma.financeSettings.findUniqueOrThrow.mockResolvedValue({
+      workshop_order_prefix: 'WO-{YYYY}-',
+    });
+    mockPrisma.financeSettings.updateMany.mockResolvedValue({ count: 0 });
     mockPrisma.financeSettings.update.mockResolvedValue({
       next_workshop_order_number: 2,
+      workshop_order_prefix: 'WO-{YYYY}-',
     });
     mockPrisma.workshopOrder.create.mockResolvedValue({
       id: 'wo-1',
