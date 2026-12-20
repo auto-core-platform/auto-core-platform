@@ -132,6 +132,11 @@ function InvoiceActionButtons({
   )
 }
 
+/** The always-offered actions plus each optional one whose flag is set. */
+function publishedActions<T>(base: T[], optional: T[], enabled: boolean[]): T[] {
+  return [...base, ...optional.filter((_action, index) => enabled[index])]
+}
+
 /** Switching the active site to the invoice's site, offered only when the member may activate it. */
 function useInvoiceSiteSwitch(site: InvoiceSiteState) {
   const setActiveSite = useSetActiveSite()
@@ -147,6 +152,20 @@ function useInvoiceSiteSwitch(site: InvoiceSiteState) {
     switchSiteTo,
     isSwitching: setActiveSite.isPending,
   }
+}
+
+function hasPdfAction(invoice: Invoice, isDownloadingPdf: boolean) {
+  return invoice.status !== 'DRAFT' && !isDownloadingPdf
+}
+
+function CreditNoteGuidance({ show }: { show: boolean }) {
+  const { t } = useTranslation('sales')
+  if (!show) return null
+  return (
+    <p className="max-w-sm text-right text-xs text-muted-foreground max-sm:max-w-none max-sm:text-left">
+      {t('invoices.detail.creditNoteGuidance')}
+    </p>
+  )
 }
 
 function InvoiceDetailActions({
@@ -170,31 +189,19 @@ function InvoiceDetailActions({
   )
   const { createCreditNote, downloadPdf, preview, switchSite } = invoiceDetailActions(t, site.siteName)
   // A draft has no PDF (its preview is the customer document); a running PDF download hides the PDF action.
-  const withPdf = invoice.status !== 'DRAFT' && !isDownloadingPdf
+  const withPdf = hasPdfAction(invoice, isDownloadingPdf)
   usePublishCurrentRecordActions(
     'invoice', record,
-    [createCreditNote, preview, ...(withPdf ? [downloadPdf] : []), ...(switchableSiteId ? [switchSite] : [])],
+    publishedActions([createCreditNote, preview], [downloadPdf, switchSite], [withPdf, Boolean(switchableSiteId)]),
     context, access, invoice.invoice_number ?? invoice.id,
   )
-  const showCreditNoteGuidance = isInvoiceCreditEligible(invoice) && !canManageCreditNote
 
   return (
     <div className="flex flex-col items-end gap-2 max-sm:items-stretch">
-      {showCreditNoteGuidance ? (
-        <p className="max-w-sm text-right text-xs text-muted-foreground max-sm:max-w-none max-sm:text-left">
-          {t('invoices.detail.creditNoteGuidance')}
-        </p>
-      ) : null}
+      <CreditNoteGuidance show={isInvoiceCreditEligible(invoice) && !canManageCreditNote} />
       <div className="flex flex-wrap items-start justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
         {switchableSiteId ? (
-          <RegistryActionButton
-            action={switchSite}
-            record={record}
-            runContext={context}
-            access={access}
-            variant="default"
-            loading={isSwitching}
-          />
+          <RegistryActionButton action={switchSite} record={record} runContext={context} access={access} variant="default" loading={isSwitching} />
         ) : null}
         {showSettlement ? (
           <InvoiceSettlementActions
