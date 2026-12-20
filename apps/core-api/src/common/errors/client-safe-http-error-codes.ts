@@ -132,6 +132,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TENANT_MEMBER_IDP_UNAVAILABLE',
   'CONTEXT_REQUIRED',
   'CONTEXT_MISMATCH',
+  // AUT-3220: a write from a page that shows another tenant than the active one.
+  'TENANT_CONTEXT_MISMATCH',
   'CAPABILITY_UNAVAILABLE',
   // Workshop command operational codes
   'AUDIO_EMPTY',

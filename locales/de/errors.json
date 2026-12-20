@@ -996,6 +996,7 @@
     "TASK_ALREADY_COMPLETED": "Diese Aufgabe ist bereits erledigt.",
     "TASK_HAS_OPEN_PART_REQUEST": "Abschließen nicht möglich: offene Teileanforderung ({{parts}}). Erst erfüllen oder stornieren.",
     "TASK_LINE_NOT_FOUND": "Diese Teilezeile gehört nicht zur Aufgabe.",
+    "TENANT_CONTEXT_MISMATCH": "Sie arbeiten inzwischen in einem anderen Autohaus. Es wurde nichts gespeichert.",
     "TENANT_INACTIVE": "Ihr Autohaus-Zugang ist derzeit deaktiviert. Bitte wenden Sie sich an Ihre Werkstattleitung oder den Support.",
     "TENANT_MEMBER_IDP_UNAVAILABLE": "Der Anmeldedienst ist nicht erreichbar. Bitte die Einladung später erneut senden.",
     "TENANT_MEMBER_INVITE_NOT_PENDING": "Dieses Mitglied hat sich bereits angemeldet. Eine neue Einladung ist nicht nötig.",

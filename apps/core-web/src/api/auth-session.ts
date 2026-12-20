@@ -161,6 +161,20 @@ export function useAuthSession(userKey?: string | null, enabled = true) {
   });
 }
 
+/**
+ * AUT-3220: makes the tenant a page still shows the active one again after another tab moved on. Unlike
+ * {@link useSwitchTenant} nothing is cleared or reloaded, so open forms keep their inputs.
+ */
+export async function restoreShownTenant(tenantId: string): Promise<void> {
+  const payload: SwitchTenantPayload = { tenantId }
+  await fetchJsonWithAuth<AuthSession>("/api/auth/switch-tenant", "Failed to switch tenant", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  })
+  await firebaseAuth?.currentUser?.getIdToken(true)
+}
+
 export function useSwitchTenant() {
   const queryClient = useQueryClient()
 

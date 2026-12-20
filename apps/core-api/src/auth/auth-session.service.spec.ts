@@ -412,6 +412,78 @@ describe('AuthSessionService identity resolution and email verification', () => 
   });
 });
 
+describe('AuthSessionService tenant pinning for writes (AUT-3220)', () => {
+  function membership(tenantId: string) {
+    return {
+      tenant_id: tenantId,
+      role: 'ADMIN',
+      is_active: true,
+      demo_access_expires_at: null,
+      tenant: {
+        id: tenantId,
+        name: tenantId,
+        slug: tenantId,
+        is_active: true,
+      },
+    };
+  }
+
+  /** The user chose tenant-b, which is locked now: only tenant-a is left among the usable memberships. */
+  function createLockedActiveTenantService(activeTenantId: string | null) {
+    const findFirst = asyncMock().mockResolvedValue({
+      id: 'user-1',
+      firebaseUid: 'firebase-user-1',
+      email: 'user@example.com',
+      active_tenant_id: activeTenantId,
+      active_site_id: null,
+      platformAdmin: null,
+      memberships: [membership('tenant-a')],
+    });
+    const update = asyncMock().mockResolvedValue({});
+    const systemPrisma = {
+      user: {
+        findFirst,
+        update,
+        findUnique: asyncMock().mockResolvedValue(null),
+      },
+      siteMembership: {
+        findFirst: asyncMock().mockResolvedValue(null),
+        findMany: asyncMock().mockResolvedValue([]),
+      },
+    } as unknown as SystemPrismaService;
+    return {
+      update,
+      service: new AuthSessionService(
+        systemPrisma,
+        createLandingDemoGrantMock(),
+      ),
+    };
+  }
+  const claims = { sub: 'firebase-user-1', email: 'user@example.com' };
+
+  it('does not move a write to another tenant when the chosen active tenant is locked', async () => {
+    const { service, update } = createLockedActiveTenantService('tenant-b');
+    await expect(
+      service.resolveTenantUser(claims, { pinActiveTenant: true }),
+    ).resolves.toBeNull();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('still falls back for reads, so the session can recover', async () => {
+    const { service } = createLockedActiveTenantService('tenant-b');
+    const result = await service.resolveTenantUser(claims);
+    expect(result?.tenantId).toBe('tenant-a');
+  });
+
+  it('still assigns a first tenant to a write when none was ever chosen', async () => {
+    const { service } = createLockedActiveTenantService(null);
+    const result = await service.resolveTenantUser(claims, {
+      pinActiveTenant: true,
+    });
+    expect(result?.tenantId).toBe('tenant-a');
+  });
+});
+
 describe('AuthSessionService.switchTenant', () => {
   const TENANT_A = 'tenant-a';
   const TENANT_B = 'tenant-b';

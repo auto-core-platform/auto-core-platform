@@ -18,12 +18,14 @@ import type { CheckInOfflinePurgePrompt } from '@/components/shell/ShellPurgePro
 import { ClientSessionLoadingScreen } from '@/components/shell/ClientSessionLoadingScreen'
 import { ActiveSiteGateProvider, ActiveSiteOutlet } from '@/components/shell/ActiveSiteGate'
 import { useUserChangeOfflinePurge } from '@/components/shell/use-user-change-purge-prompt'
+import { setShownTenantId } from '@/api/tenant-write-context'
+import { TenantContextMismatchDialog } from '@/components/shell/TenantContextMismatchDialog'
 import { PushLinkGate, useShellPush, useSignOutRequest, useTenantSwitch } from '@/components/shell/use-shell-push'
 import { MechanicShell } from '@/components/shell/MechanicShell'
 import { TyreLabelScanHost } from '@/features/tyre-qr/TyreLabelScanHost'
 import { shellSwitchSiteFailedMessage } from '@/lib/shell-session-toasts'
 import type { components } from '@/api/generated/openapi'
-import { useAuthSession, useSwitchTenant, type AuthSession, type AuthSessionMembership, type AuthSessionTenant } from '@/api/auth-session'
+import { restoreShownTenant, useAuthSession, useSwitchTenant, type AuthSession, type AuthSessionMembership, type AuthSessionTenant } from '@/api/auth-session'
 import { useMySites, useSetActiveSite, type MeSite } from '@/api/sites'
 import { Toaster } from '@/components/ui/sonner'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
@@ -374,6 +376,12 @@ function AuthenticatedShell({
   signOutUser: () => Promise<void>
 }) {
   const switchTenantMutation = useSwitchTenant()
+  const shownTenantId = session.activeTenant.id
+  // AUT-3220: writes name the tenant this page shows; the API refuses them once the user works elsewhere.
+  React.useEffect(() => {
+    setShownTenantId(shownTenantId)
+    return () => setShownTenantId(null)
+  }, [shownTenantId])
   // Scoped to the active tenant, so after a tenant switch the list of the old tenant is never taken for the new one.
   const mySitesQuery = useMySites(true, session.activeTenant.id)
   const switchSiteMutation = useSetActiveSite()
@@ -407,6 +415,11 @@ function AuthenticatedShell({
   return (
     <>
       <PermissionsSync />
+      <TenantContextMismatchDialog
+        shownTenant={session.activeTenant}
+        memberships={session.memberships}
+        restoreShownTenant={() => restoreShownTenant(shownTenantId)}
+      />
       <PushLinkGate resolving={pushLink.resolving}>
         <ActiveSiteGateProvider
           activeSiteId={session.activeSiteId}

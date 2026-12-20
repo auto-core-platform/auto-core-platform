@@ -57,6 +57,7 @@ function buildGuard(
   );
 
   const mockRequest = {
+    method: 'GET',
     headers: { authorization: 'Bearer test-token' },
     user: undefined as unknown,
   };
@@ -128,5 +129,46 @@ describe('JwtAuthGuard — mechanic-mode restrictions (ADR-0014 §8.2)', () => {
       { [MECHANIC_ACCESSIBLE_KEY]: false },
     );
     await expect(guard.canActivate(context)).resolves.toBe(true);
+  });
+});
+
+describe('JwtAuthGuard — tenant pinning (AUT-3220)', () => {
+  function run(method: string) {
+    const reflector = new Reflector();
+    jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(false);
+    const authenticateBearerToken = jest
+      .fn<() => Promise<object>>()
+      .mockResolvedValue(ADMIN_USER);
+    const guard = new JwtAuthGuard(
+      reflector,
+      { authenticateBearerToken } as never,
+      { setAuthenticatedUser: jest.fn() } as never,
+    );
+    const request = { method, headers: { authorization: 'Bearer t' } };
+    const context = {
+      getHandler: () => ({}),
+      getClass: () => ({}),
+      switchToHttp: () => ({ getRequest: () => request }),
+    } as unknown as ExecutionContext;
+    return { guard, context, authenticateBearerToken };
+  }
+
+  it.each(['POST', 'PATCH', 'PUT', 'DELETE'])(
+    'authenticates %s without switching to another tenant',
+    async (method) => {
+      const { guard, context, authenticateBearerToken } = run(method);
+      await guard.canActivate(context);
+      expect(authenticateBearerToken).toHaveBeenCalledWith('Bearer t', {
+        pinActiveTenant: true,
+      });
+    },
+  );
+
+  it('keeps the recovering fallback for GET', async () => {
+    const { guard, context, authenticateBearerToken } = run('GET');
+    await guard.canActivate(context);
+    expect(authenticateBearerToken).toHaveBeenCalledWith('Bearer t', {
+      pinActiveTenant: false,
+    });
   });
 });

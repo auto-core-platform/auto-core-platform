@@ -996,6 +996,7 @@
     "TASK_ALREADY_COMPLETED": "This task is already completed.",
     "TASK_HAS_OPEN_PART_REQUEST": "Cannot complete: open part request ({{parts}}). Fulfil or cancel it first.",
     "TASK_LINE_NOT_FOUND": "This part line was not found on the task.",
+    "TENANT_CONTEXT_MISMATCH": "The active tenant changed. Nothing was saved. Check the active tenant and try again.",
     "TENANT_INACTIVE": "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
     "TENANT_MEMBER_IDP_UNAVAILABLE": "The sign-in service is unreachable. Send the invitation again later.",
     "TENANT_MEMBER_INVITE_NOT_PENDING": "This member has already signed in. No new invitation is needed.",

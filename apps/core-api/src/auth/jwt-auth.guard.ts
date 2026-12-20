@@ -19,6 +19,8 @@ import {
   type AuthenticatedUser,
 } from './types/authenticated-user.js';
 
+const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
@@ -53,13 +55,15 @@ export class JwtAuthGuard implements CanActivate {
       return true;
     }
 
+    const pinActiveTenant = !READ_METHODS.has(request.method.toUpperCase());
     request.user = allowPlatformAdmin
       ? await this.authService.authenticateBearerToken(
           request.headers.authorization,
-          { allowPlatformAdmin: true },
+          { allowPlatformAdmin: true, pinActiveTenant },
         )
       : await this.authService.authenticateBearerToken(
           request.headers.authorization,
+          { pinActiveTenant },
         );
 
     if (request.user.tenantId) {
