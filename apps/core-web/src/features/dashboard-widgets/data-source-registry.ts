@@ -232,7 +232,7 @@ export function resolveWidgetSourceByPath(pathname: string): WidgetSourceDefinit
 
 export type WidgetRequest = {
   apiUrl: string
-  /** Query params parsed from the widget href; they are applied on the client over the fetched rows. */
+  /** Query params parsed from the widget href; they are applied on the client over the fetched rows (no search the API already applied). */
   queryParams: DataTableQueryParams
   /**
    * The client narrows the fetched rows by something the server total does not reflect: any `filter_*` value (the API
@@ -263,7 +263,8 @@ export function resolveWidgetRequest(href: string): WidgetRequest | null {
   return {
     apiUrl: source.buildApiUrl(queryForDashboard, url.searchParams),
     scoped: source.cappedCountPath !== undefined,
-    queryParams: { ...queryParams, filters: clientFilters },
+    // A search the API request carries is applied by the server only (same words/synonyms/typos as the list).
+    queryParams: { ...queryParams, filters: clientFilters, search: hasClientOnlySearch ? queryParams.search : undefined },
     hasClientOnlyFilters: clientFilters.length > 0 || hasClientOnlySearch,
   }
 }

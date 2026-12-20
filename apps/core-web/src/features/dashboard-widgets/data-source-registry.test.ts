@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RequestTimeoutError } from '@/api/request-timeout'
-import { fetchWidgetRows, resolveWidgetRequest, widgetHrefForList } from './data-source-registry'
+import { fetchWidgetRows, filterWidgetRows, resolveWidgetRequest, widgetHrefForList } from './data-source-registry'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 
@@ -94,5 +94,26 @@ describe('gewaehrleistung-due widget source (AUT-1782)', () => {
     expect(url.pathname).toBe('/api/vehicle-stock/gewaehrleistung-due')
     expect(url.searchParams.get('endsWithinDays')).toBe(days)
     expect(url.searchParams.get('followUpStand')).toBe('ACTIVE')
+  })
+})
+
+describe('resolveWidgetRequest search (AUT-2845)', () => {
+  it.each([
+    ['two words', '/customers?search=Huber%20Anna', 'Huber Anna'],
+    ['a synonym', '/vehicles?search=VW%20Golf', 'VW Golf'],
+    ['a workshop order search', '/workshop/orders?search=VW%20Golf&filter_status=all', 'VW Golf'],
+  ])('WHEN the href searches %s THEN the API gets the whole search and the client does not filter it again', (_name, href, search) => {
+    const request = resolveWidgetRequest(href)
+    expect(new URL(request?.apiUrl ?? '', 'http://localhost').searchParams.get('search')).toBe(search)
+    expect(request?.queryParams.search).toBeUndefined()
+    expect(request?.hasClientOnlyFilters).toBe(false)
+    const rows = [{ first_name: 'Anna', last_name: 'Huber' }]
+    expect(filterWidgetRows(rows, request)).toEqual(rows)
+  })
+
+  it('WHEN the source sends no search to the API THEN the client keeps the search', () => {
+    const request = resolveWidgetRequest('/vehicles/pickerl-due?search=golf')
+    expect(request?.queryParams.search).toBe('golf')
+    expect(request?.hasClientOnlyFilters).toBe(true)
   })
 })

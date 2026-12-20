@@ -216,7 +216,7 @@ describe('DashboardWidgetsGrid data fetching (AUT-776)', () => {
   })
 
   it('applies each widget\'s own filters to the shared rows', async () => {
-    mocks.widgets = [widget('all', '/vehicles'), widget('bmw', '/vehicles?search=bmw')]
+    mocks.widgets = [widget('all', '/vehicles'), widget('bmw', '/vehicles?filter_make=bmw')]
     mocks.fetchWithAuth.mockImplementation(async () => new Response(JSON.stringify({ data: VEHICLES })))
 
     renderGrid()
@@ -272,7 +272,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
   })
 
   it('marks a count as a lower bound when its own filter narrows a truncated page', async () => {
-    mocks.widgets = [widget('bmw', '/vehicles?search=bmw')]
+    mocks.widgets = [widget('bmw', '/vehicles?filter_make=bmw')]
     respondWithPage(manyVehicles(50), 75)
 
     renderGrid()
@@ -294,7 +294,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
   })
 
   it('does not claim "no data" when the first page has no match but more entries exist', async () => {
-    mocks.widgets = [widget('none', '/vehicles?search=zzz')]
+    mocks.widgets = [widget('none', '/vehicles?filter_make=zzz')]
     respondWithPage(manyVehicles(50), 75)
 
     renderGrid()
@@ -352,7 +352,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
   })
 
   it('says "no data" when the whole result was fetched and nothing matches', async () => {
-    mocks.widgets = [widget('none', '/vehicles?search=zzz', { displayType: 'list' })]
+    mocks.widgets = [widget('none', '/vehicles?filter_make=zzz', { displayType: 'list' })]
     respondWithPage(manyVehicles(30), 30)
 
     renderGrid()
