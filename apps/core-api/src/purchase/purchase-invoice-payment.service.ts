@@ -4,7 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AuditLogAction, Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import {
+  AuditLogAction,
+  BankTransactionStatus,
+  Prisma,
+  PurchaseInvoiceStatus,
+} from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -239,6 +244,36 @@ export class PurchaseInvoicePaymentService {
         },
         data: { status: PurchaseInvoiceStatus.POSTED },
       });
+      if (payment.bank_transaction_id) {
+        await this.reopenBankDebit(tx, tenantId, payment.bank_transaction_id);
+      }
+    });
+  }
+
+  /** AUT-2914: a debit whose payment was cancelled here goes back to the open list instead of staying matched. */
+  private async reopenBankDebit(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    transactionId: string,
+  ): Promise<void> {
+    const remaining = await tx.purchaseInvoicePayment.count({
+      where: {
+        tenant_id: tenantId,
+        bank_transaction_id: transactionId,
+        cancelled_at: null,
+      },
+    });
+    if (remaining > 0) return;
+    await tx.bankTransaction.updateMany({
+      where: {
+        id: transactionId,
+        tenant_id: tenantId,
+        status: BankTransactionStatus.MATCHED,
+      },
+      data: {
+        status: BankTransactionStatus.UNMATCHED,
+        version: { increment: 1 },
+      },
     });
   }
 }

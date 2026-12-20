@@ -1120,7 +1120,7 @@
       "reason": "Grund",
       "by": "Von",
       "at": "Am",
-      "debitNote": "Zahlungsausgang – wird nicht abgeglichen",
+      "debitNote": "Zahlungsausgang ohne passende Eingangsrechnung",
       "noReason": "Kein Grund erfasst"
     },
     "filters": {
@@ -1183,7 +1183,10 @@
       "AMOUNT_EXACT": "Betrag {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Rechnung {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
-      "NAME_SIMILAR": "Name {{value}}"
+      "NAME_SIMILAR": "Name {{value}}",
+      "IBAN_MATCHES_VENDOR": "IBAN {{value}}",
+      "SKONTO_AMOUNT": "Skonto {{value}}",
+      "PAYMENT_ALREADY_RECORDED": "Erfasst {{value}}"
     },
     "actions": {
       "confirm": "Bestätigen",
