@@ -7355,6 +7355,252 @@
         ]
       }
     },
+    "/api/signature-requests/{id}/refresh": {
+      "post": {
+        "operationId": "SignatureRequestController_refresh",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureRefreshResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The connection is paused or retired."
+          },
+          "429": {
+            "description": "Refreshed less than 30 s ago."
+          },
+          "503": {
+            "description": "autosign is unreachable."
+          }
+        },
+        "tags": [
+          "signature"
+        ]
+      }
+    },
+    "/api/signature-requests/{id}/remind": {
+      "post": {
+        "operationId": "SignatureRequestController_remind",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureRequestResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No reminder is possible (not a sent link, too soon, limit)."
+          }
+        },
+        "tags": [
+          "signature"
+        ]
+      }
+    },
+    "/api/signature-requests/{id}/replace": {
+      "post": {
+        "operationId": "SignatureRequestController_replace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceSignatureRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureRequestResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was already signed."
+          }
+        },
+        "tags": [
+          "signature"
+        ]
+      }
+    },
+    "/api/signature-requests/{id}/withdraw": {
+      "post": {
+        "operationId": "SignatureRequestController_withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "signature"
+        ]
+      }
+    },
+    "/api/signature-requests/{id}/signed-document": {
+      "get": {
+        "operationId": "SignatureRequestController_signedDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedDocumentLinkResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "signature"
+        ]
+      }
+    },
+    "/api/signature-requests/{id}": {
+      "get": {
+        "operationId": "SignatureRequestController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureRequestDetailResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "signature"
+        ]
+      }
+    },
+    "/api/signature-requests/{id}/signing-link": {
+      "post": {
+        "operationId": "SignatureRequestController_signingLink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureSigningLinkResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request is not open any more."
+          }
+        },
+        "tags": [
+          "signature"
+        ]
+      }
+    },
     "/api/finance/settings": {
       "get": {
         "operationId": "FinanceController_getSettings",
@@ -16980,252 +17226,6 @@
         },
         "tags": [
           "FollowUp"
-        ]
-      }
-    },
-    "/api/signature-requests/{id}/refresh": {
-      "post": {
-        "operationId": "SignatureRequestController_refresh",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignatureRefreshResponseDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The connection is paused or retired."
-          },
-          "429": {
-            "description": "Refreshed less than 30 s ago."
-          },
-          "503": {
-            "description": "autosign is unreachable."
-          }
-        },
-        "tags": [
-          "signature"
-        ]
-      }
-    },
-    "/api/signature-requests/{id}/remind": {
-      "post": {
-        "operationId": "SignatureRequestController_remind",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignatureRequestResponseDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "No reminder is possible (not a sent link, too soon, limit)."
-          }
-        },
-        "tags": [
-          "signature"
-        ]
-      }
-    },
-    "/api/signature-requests/{id}/replace": {
-      "post": {
-        "operationId": "SignatureRequestController_replace",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "idempotency-key",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReplaceSignatureRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignatureRequestResponseDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request was already signed."
-          }
-        },
-        "tags": [
-          "signature"
-        ]
-      }
-    },
-    "/api/signature-requests/{id}/withdraw": {
-      "post": {
-        "operationId": "SignatureRequestController_withdraw",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignatureRequestResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "signature"
-        ]
-      }
-    },
-    "/api/signature-requests/{id}/signed-document": {
-      "get": {
-        "operationId": "SignatureRequestController_signedDocument",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignedDocumentLinkResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "signature"
-        ]
-      }
-    },
-    "/api/signature-requests/{id}": {
-      "get": {
-        "operationId": "SignatureRequestController_detail",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignatureRequestDetailResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "signature"
-        ]
-      }
-    },
-    "/api/signature-requests/{id}/signing-link": {
-      "post": {
-        "operationId": "SignatureRequestController_signingLink",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignatureSigningLinkResponseDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request is not open any more."
-          }
-        },
-        "tags": [
-          "signature"
         ]
       }
     },
@@ -35604,7 +35604,7 @@
             "example": "123e4567-e89b-12d3-a456-426614174000"
           },
           "items": {
-            "description": "Items to include in the purchase order",
+            "description": "Items to include in the purchase order. May be empty: an empty DRAFT is filled in the detail; sending and receiving stay blocked until a line exists.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderItemDto"
@@ -40657,6 +40657,18 @@
           "CANCELLED"
         ]
       },
+      "InvoiceSiteRefDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Graz"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "InvoiceOrderRefDto": {
         "type": "object",
         "properties": {
@@ -40866,6 +40878,21 @@
             "items": {
               "type": "number"
             }
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Site the invoice belongs to (AUT-2848). Payments are recorded at this site."
+          },
+          "site": {
+            "nullable": true,
+            "description": "Name of the invoice site, set on list and detail.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceSiteRefDto"
+              }
+            ]
           },
           "sales_order_id": {
             "type": "string",
@@ -41179,6 +41206,21 @@
               "type": "number"
             }
           },
+          "site_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Site the invoice belongs to (AUT-2848). Payments are recorded at this site."
+          },
+          "site": {
+            "nullable": true,
+            "description": "Name of the invoice site, set on list and detail.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceSiteRefDto"
+              }
+            ]
+          },
           "sales_order_id": {
             "type": "string",
             "nullable": true
@@ -41460,6 +41502,21 @@
             "items": {
               "type": "number"
             }
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Site the invoice belongs to (AUT-2848). Payments are recorded at this site."
+          },
+          "site": {
+            "nullable": true,
+            "description": "Name of the invoice site, set on list and detail.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceSiteRefDto"
+              }
+            ]
           },
           "sales_order_id": {
             "type": "string",
@@ -43494,6 +43551,421 @@
         "required": [
           "entity",
           "orderedIds"
+        ]
+      },
+      "SignatureRefreshResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "SENT",
+              "PARTIALLY_SIGNED",
+              "SIGNED",
+              "EXPIRED",
+              "CANCELLED",
+              "FAILED"
+            ]
+          },
+          "lastObservedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "refreshed": {
+            "type": "boolean",
+            "description": "False when the request was already final, so autosign was not asked."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "lastObservedAt",
+          "refreshed"
+        ]
+      },
+      "SignatureRequestResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WORKSHOP_ESTIMATE",
+              "CUSTOMER_PRIVACY_DECLARATION"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "TABLET",
+              "LINK_EMAIL",
+              "LINK_HANDOUT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "SENT",
+              "PARTIALLY_SIGNED",
+              "SIGNED",
+              "EXPIRED",
+              "CANCELLED",
+              "FAILED"
+            ]
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "recipientEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "signeeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expiredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lateSignatureAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set when the customer signed but ACP did not apply it (late, or decided through another channel)."
+          },
+          "integrityAlertAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set when the signed document no longer matches the one ACP sent."
+          },
+          "lastObservedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastErrorType": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastErrorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "remindCount": {
+            "type": "number"
+          },
+          "lastRemindedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "hasSignedDocument": {
+            "type": "boolean",
+            "description": "The signed PDF is stored and can be opened."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "channel",
+          "status",
+          "cancelReason",
+          "recipientEmail",
+          "signeeName",
+          "createdAt",
+          "sentAt",
+          "signedAt",
+          "expiredAt",
+          "cancelledAt",
+          "lateSignatureAt",
+          "integrityAlertAt",
+          "lastObservedAt",
+          "lastErrorType",
+          "lastErrorCode",
+          "remindCount",
+          "lastRemindedAt",
+          "hasSignedDocument"
+        ]
+      },
+      "ReplaceSignatureRequestDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "TABLET",
+              "LINK_EMAIL",
+              "LINK_HANDOUT"
+            ]
+          },
+          "clientId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Tablet or tablet group."
+          },
+          "recipientEmail": {
+            "type": "string",
+            "description": "Customer email for `LINK_EMAIL`."
+          }
+        }
+      },
+      "SignedDocumentLinkResponseDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "filename": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt",
+          "filename"
+        ]
+      },
+      "SignatureEvidenceResponseDto": {
+        "type": "object",
+        "properties": {
+          "signedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "signingClientTime": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Device time as the tablet reported it. Display only."
+          },
+          "signeeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "signeeEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "signingLocation": {
+            "type": "string",
+            "nullable": true
+          },
+          "signingClientName": {
+            "type": "string",
+            "nullable": true
+          },
+          "signingClientTimeZone": {
+            "type": "string",
+            "nullable": true
+          },
+          "documentSha256": {
+            "type": "string",
+            "description": "SHA-256 of the document ACP sent."
+          },
+          "signedPdfSha256": {
+            "type": "string",
+            "nullable": true
+          },
+          "evidenceSha256": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "signedAt",
+          "signingClientTime",
+          "signeeName",
+          "signeeEmail",
+          "signingLocation",
+          "signingClientName",
+          "signingClientTimeZone",
+          "documentSha256",
+          "signedPdfSha256",
+          "evidenceSha256"
+        ]
+      },
+      "SignatureRequestDetailResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WORKSHOP_ESTIMATE",
+              "CUSTOMER_PRIVACY_DECLARATION"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "TABLET",
+              "LINK_EMAIL",
+              "LINK_HANDOUT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "SENT",
+              "PARTIALLY_SIGNED",
+              "SIGNED",
+              "EXPIRED",
+              "CANCELLED",
+              "FAILED"
+            ]
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "recipientEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "signeeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expiredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lateSignatureAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set when the customer signed but ACP did not apply it (late, or decided through another channel)."
+          },
+          "integrityAlertAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set when the signed document no longer matches the one ACP sent."
+          },
+          "lastObservedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastErrorType": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastErrorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "remindCount": {
+            "type": "number"
+          },
+          "lastRemindedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "hasSignedDocument": {
+            "type": "boolean",
+            "description": "The signed PDF is stored and can be opened."
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/SignatureEvidenceResponseDto"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "channel",
+          "status",
+          "cancelReason",
+          "recipientEmail",
+          "signeeName",
+          "createdAt",
+          "sentAt",
+          "signedAt",
+          "expiredAt",
+          "cancelledAt",
+          "lateSignatureAt",
+          "integrityAlertAt",
+          "lastObservedAt",
+          "lastErrorType",
+          "lastErrorCode",
+          "remindCount",
+          "lastRemindedAt",
+          "hasSignedDocument",
+          "evidence"
+        ]
+      },
+      "SignatureSigningLinkResponseDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
         ]
       },
       "FinanceLegalEntityOptionDto": {
@@ -54107,137 +54579,6 @@
           }
         }
       },
-      "SignatureRequestResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "WORKSHOP_ESTIMATE",
-              "CUSTOMER_PRIVACY_DECLARATION"
-            ]
-          },
-          "channel": {
-            "type": "string",
-            "enum": [
-              "TABLET",
-              "LINK_EMAIL",
-              "LINK_HANDOUT"
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "PREPARING",
-              "SENT",
-              "PARTIALLY_SIGNED",
-              "SIGNED",
-              "EXPIRED",
-              "CANCELLED",
-              "FAILED"
-            ]
-          },
-          "cancelReason": {
-            "type": "string",
-            "nullable": true
-          },
-          "recipientEmail": {
-            "type": "string",
-            "nullable": true
-          },
-          "signeeName": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "sentAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "signedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "expiredAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "cancelledAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "lateSignatureAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "Set when the customer signed but ACP did not apply it (late, or decided through another channel)."
-          },
-          "integrityAlertAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "Set when the signed document no longer matches the one ACP sent."
-          },
-          "lastObservedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "lastErrorType": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastErrorCode": {
-            "type": "string",
-            "nullable": true
-          },
-          "remindCount": {
-            "type": "number"
-          },
-          "lastRemindedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "hasSignedDocument": {
-            "type": "boolean",
-            "description": "The signed PDF is stored and can be opened."
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "channel",
-          "status",
-          "cancelReason",
-          "recipientEmail",
-          "signeeName",
-          "createdAt",
-          "sentAt",
-          "signedAt",
-          "expiredAt",
-          "cancelledAt",
-          "lateSignatureAt",
-          "integrityAlertAt",
-          "lastObservedAt",
-          "lastErrorType",
-          "lastErrorCode",
-          "remindCount",
-          "lastRemindedAt",
-          "hasSignedDocument"
-        ]
-      },
       "AutosignClientDto": {
         "type": "object",
         "properties": {
@@ -58026,290 +58367,6 @@
           "subject_type",
           "subject_id",
           "outcome"
-        ]
-      },
-      "SignatureRefreshResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "PREPARING",
-              "SENT",
-              "PARTIALLY_SIGNED",
-              "SIGNED",
-              "EXPIRED",
-              "CANCELLED",
-              "FAILED"
-            ]
-          },
-          "lastObservedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "refreshed": {
-            "type": "boolean",
-            "description": "False when the request was already final, so autosign was not asked."
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "lastObservedAt",
-          "refreshed"
-        ]
-      },
-      "ReplaceSignatureRequestDto": {
-        "type": "object",
-        "properties": {
-          "channel": {
-            "type": "string",
-            "enum": [
-              "TABLET",
-              "LINK_EMAIL",
-              "LINK_HANDOUT"
-            ]
-          },
-          "clientId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Tablet or tablet group."
-          },
-          "recipientEmail": {
-            "type": "string",
-            "description": "Customer email for `LINK_EMAIL`."
-          }
-        }
-      },
-      "SignedDocumentLinkResponseDto": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string"
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "filename": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "url",
-          "expiresAt",
-          "filename"
-        ]
-      },
-      "SignatureEvidenceResponseDto": {
-        "type": "object",
-        "properties": {
-          "signedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "signingClientTime": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "Device time as the tablet reported it. Display only."
-          },
-          "signeeName": {
-            "type": "string",
-            "nullable": true
-          },
-          "signeeEmail": {
-            "type": "string",
-            "nullable": true
-          },
-          "signingLocation": {
-            "type": "string",
-            "nullable": true
-          },
-          "signingClientName": {
-            "type": "string",
-            "nullable": true
-          },
-          "signingClientTimeZone": {
-            "type": "string",
-            "nullable": true
-          },
-          "documentSha256": {
-            "type": "string",
-            "description": "SHA-256 of the document ACP sent."
-          },
-          "signedPdfSha256": {
-            "type": "string",
-            "nullable": true
-          },
-          "evidenceSha256": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "signedAt",
-          "signingClientTime",
-          "signeeName",
-          "signeeEmail",
-          "signingLocation",
-          "signingClientName",
-          "signingClientTimeZone",
-          "documentSha256",
-          "signedPdfSha256",
-          "evidenceSha256"
-        ]
-      },
-      "SignatureRequestDetailResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "WORKSHOP_ESTIMATE",
-              "CUSTOMER_PRIVACY_DECLARATION"
-            ]
-          },
-          "channel": {
-            "type": "string",
-            "enum": [
-              "TABLET",
-              "LINK_EMAIL",
-              "LINK_HANDOUT"
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "PREPARING",
-              "SENT",
-              "PARTIALLY_SIGNED",
-              "SIGNED",
-              "EXPIRED",
-              "CANCELLED",
-              "FAILED"
-            ]
-          },
-          "cancelReason": {
-            "type": "string",
-            "nullable": true
-          },
-          "recipientEmail": {
-            "type": "string",
-            "nullable": true
-          },
-          "signeeName": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "sentAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "signedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "expiredAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "cancelledAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "lateSignatureAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "Set when the customer signed but ACP did not apply it (late, or decided through another channel)."
-          },
-          "integrityAlertAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "Set when the signed document no longer matches the one ACP sent."
-          },
-          "lastObservedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "lastErrorType": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastErrorCode": {
-            "type": "string",
-            "nullable": true
-          },
-          "remindCount": {
-            "type": "number"
-          },
-          "lastRemindedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "hasSignedDocument": {
-            "type": "boolean",
-            "description": "The signed PDF is stored and can be opened."
-          },
-          "evidence": {
-            "$ref": "#/components/schemas/SignatureEvidenceResponseDto"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "channel",
-          "status",
-          "cancelReason",
-          "recipientEmail",
-          "signeeName",
-          "createdAt",
-          "sentAt",
-          "signedAt",
-          "expiredAt",
-          "cancelledAt",
-          "lateSignatureAt",
-          "integrityAlertAt",
-          "lastObservedAt",
-          "lastErrorType",
-          "lastErrorCode",
-          "remindCount",
-          "lastRemindedAt",
-          "hasSignedDocument",
-          "evidence"
-        ]
-      },
-      "SignatureSigningLinkResponseDto": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "url"
         ]
       },
       "WarrantyClaimLineResponseDto": {

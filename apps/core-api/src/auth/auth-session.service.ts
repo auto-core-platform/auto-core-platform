@@ -74,6 +74,11 @@ export type AuthSessionTenant = {
   slug: string;
 };
 
+export type ResolveTenantUserOptions = {
+  /** Writes: do not fall back to another membership when the chosen active tenant is unusable (AUT-3220). */
+  pinActiveTenant?: boolean;
+};
+
 export type AuthSessionMembership = {
   tenantId: string;
   tenantName: string;
@@ -158,8 +163,9 @@ export class AuthSessionService {
 
   async resolveTenantUser(
     claims: AuthSessionClaims,
+    options: ResolveTenantUserOptions = {},
   ): Promise<TenantAuthenticatedUser | null> {
-    const resolvedSession = await this.resolveSessionForClaims(claims);
+    const resolvedSession = await this.resolveSessionForClaims(claims, options);
 
     if (!resolvedSession) {
       return null;
@@ -331,6 +337,7 @@ export class AuthSessionService {
 
   private async resolveSessionForClaims(
     claims: AuthSessionClaims,
+    options: ResolveTenantUserOptions = {},
   ): Promise<{ session: AuthSession; user: UserAccessRecord } | null> {
     const user = await this.findUserAccessRecordByIdentity(claims);
 
@@ -342,7 +349,7 @@ export class AuthSessionService {
       isMembershipCurrentlyValid(membership),
     );
 
-    const activeMembership = await this.ensureActiveMembership(user);
+    const activeMembership = await this.ensureActiveMembership(user, options);
 
     if (!activeMembership) {
       return null;
@@ -475,13 +482,22 @@ export class AuthSessionService {
 
   private async ensureActiveMembership(
     user: UserAccessRecord,
+    options: ResolveTenantUserOptions,
   ): Promise<UserAccessMembership | null> {
-    const activeMembership =
-      user.memberships.find(
-        (membership) => membership.tenant_id === user.active_tenant_id,
-      ) ??
-      user.memberships[0] ??
-      null;
+    const current = user.memberships.find(
+      (membership) => membership.tenant_id === user.active_tenant_id,
+    );
+    // AUT-3220: a write never moves the user to another tenant on its own. Once a tenant is chosen
+    // and it is no longer usable (locked, membership ended), the write fails instead of landing elsewhere.
+    if (
+      !current &&
+      options.pinActiveTenant &&
+      user.active_tenant_id !== null &&
+      user.active_tenant_id !== undefined
+    ) {
+      return null;
+    }
+    const activeMembership = current ?? user.memberships[0] ?? null;
 
     if (!activeMembership) {
       return null;

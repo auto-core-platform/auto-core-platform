@@ -13,6 +13,7 @@ import { AppThrottlerGuard } from './common/throttling/app-throttler.guard.js';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller.js';
+import { TenantContextWriteGuard } from './auth/tenant-context-write.guard.js';
 import { AccountingWriteGuard } from './permissions/accounting-write.guard.js';
 import { AppService } from './app.service.js';
 import { TenantContextMiddleware } from './common/services/tenant-context.middleware.js';
@@ -209,6 +210,11 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     {
       provide: APP_GUARD,
       useClass: AccountingWriteGuard,
+    },
+    // AUT-3220: a write from a page that shows another tenant than the active one is rejected.
+    {
+      provide: APP_GUARD,
+      useClass: TenantContextWriteGuard,
     },
   ],
 })

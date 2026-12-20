@@ -94,6 +94,11 @@ export class InvoiceOrderRefDto {
   order_number!: string;
 }
 
+export class InvoiceSiteRefDto {
+  @ApiProperty({ example: 'Graz' })
+  name!: string;
+}
+
 export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty()
   id!: string;
@@ -115,6 +120,23 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
       'VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.',
   })
   allowed_tax_rates?: number[];
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Site the invoice belongs to (AUT-2848). Payments are recorded at this site.',
+  })
+  site_id?: string | null;
+
+  @ApiProperty({
+    type: () => InvoiceSiteRefDto,
+    required: false,
+    nullable: true,
+    description: 'Name of the invoice site, set on list and detail.',
+  })
+  site?: InvoiceSiteRefDto | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   sales_order_id?: string | null;

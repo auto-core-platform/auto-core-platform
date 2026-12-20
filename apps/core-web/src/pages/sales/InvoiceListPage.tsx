@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useMySites } from '@/api/sites'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
@@ -30,6 +31,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import {
   InvoiceCustomerCell,
+  InvoiceSiteCell,
   InvoiceDateCell,
   InvoiceDueDateCell,
   InvoiceNumberCell,
@@ -55,12 +57,32 @@ function UnknownStatusFilterNotice({ values }: { values: string[] }) {
   )
 }
 
+function useIsMultiSite() {
+  return (useMySites().data?.length ?? 0) > 1
+}
+
+function columnKey(column: ColumnDef<InvoiceListEntry>): string {
+  return (column as { accessorKey?: string }).accessorKey ?? column.id ?? ''
+}
+
+/** Status hides when a single status filter implies it; the site column shows only for tenants with several sites. */
+function visibleInvoiceColumns(
+  columns: ColumnDef<InvoiceListEntry>[],
+  { hideStatusColumn, multiSite }: { hideStatusColumn: boolean; multiSite: boolean },
+) {
+  const hidden = new Set<string>()
+  if (hideStatusColumn) hidden.add('status')
+  if (!multiSite) hidden.add('site')
+  return columns.filter((column) => !hidden.has(columnKey(column)))
+}
+
 export default function InvoiceListPage() {
   const { t } = useTranslation('sales')
   useEffect(() => {
     void ensureNamespaceLoaded('sales')
   }, [])
   const navigate = useNavigate()
+  const multiSite = useIsMultiSite()
   const access = useActionAccess()
   const queryClient = useQueryClient()
   const { queryParams, ...tableState } = useDataTableQuery({
@@ -142,6 +164,13 @@ export default function InvoiceListPage() {
       cell: ({ row }) => <InvoiceVehicleCell invoice={row.original} />,
     },
     {
+      id: 'site',
+      accessorFn: (row) => row.site?.name ?? '',
+      enableSorting: false,
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('invoices.list.columns.site')} />,
+      cell: ({ row }) => <InvoiceSiteCell invoice={row.original} />,
+    },
+    {
       accessorKey: 'status',
       meta: { mobile: 'status' },
       header: ({ column }) => (
@@ -178,9 +207,7 @@ export default function InvoiceListPage() {
     },
   ]
 
-  const columns = hideStatusColumn
-    ? allColumns.filter((column) => (column as { accessorKey?: string }).accessorKey !== 'status')
-    : allColumns
+  const columns = visibleInvoiceColumns(allColumns, { hideStatusColumn, multiSite })
 
   return (
     <>

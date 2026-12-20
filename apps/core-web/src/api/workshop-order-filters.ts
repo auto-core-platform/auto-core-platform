@@ -12,12 +12,12 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   waiting_tasks: 'waitingTasks',
 }
 
-/** The query with `today` / `tomorrow` in the schedule filters replaced by the instant of that local midnight. */
-export function resolveWorkshopOrderDays(queryParams: DataTableQueryParams): DataTableQueryParams {
+/** The query with `today` / `tomorrow` in the schedule filters replaced by the instant of that Vienna midnight. */
+export function resolveWorkshopOrderDays(queryParams: DataTableQueryParams, today?: string): DataTableQueryParams {
   return {
     ...queryParams,
     filters: queryParams.filters.map((filter) =>
-      filter.field.startsWith('scheduled_') ? { ...filter, value: resolveRelativeDay(filter.value) } : filter,
+      filter.field.startsWith('scheduled_') ? { ...filter, value: resolveRelativeDay(filter.value, today) } : filter,
     ),
   }
 }

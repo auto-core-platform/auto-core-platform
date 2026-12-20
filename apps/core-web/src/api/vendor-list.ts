@@ -20,7 +20,7 @@ export function isVendorCursorEligible(query: DataTableQueryParams): boolean {
 /** Column id of the brand facet; its URL form is `filter_supportedBrands=1,2` (brand ids). */
 export const VENDOR_BRAND_FILTER_FIELD = 'supportedBrands'
 
-function vendorFilters(query: DataTableQueryParams, includeInactive: boolean) {
+export function vendorFilters(query: DataTableQueryParams, includeInactive: boolean) {
   return {
     search: resolveListSearch(query, ['name']) || undefined,
     brandIds: query.filters.find((filter) => filter.field === VENDOR_BRAND_FILTER_FIELD)?.value || undefined,

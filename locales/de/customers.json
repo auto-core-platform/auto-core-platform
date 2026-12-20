@@ -119,6 +119,16 @@
       "vehicles": "Fahrzeuge",
       "consent": "Kontaktpräferenzen"
     },
+    "addressBlock": {
+      "zipMismatch": "PLZ passt nicht zu {{country}} ({{format}})",
+      "countryMismatch": "PLZ {{zip}} passt nicht zu {{country}} ({{format}})",
+      "countryMismatchInline": "PLZ {{zip}} passt nicht zum neuen Land – Adresse zusammen ändern",
+      "format": { "AT": "4 Ziffern", "DE": "5 Ziffern" },
+      "editBlock": "Adresse zusammen ändern",
+      "blockTitle": "Adresse ändern",
+      "save": "Adresse speichern",
+      "cancel": "Abbrechen"
+    },
     "contactInformation": "Kontaktdaten",
     "neededForOrders": "Für Aufträge nötig",
     "addressIncomplete": "Unvollständig",
@@ -471,6 +481,7 @@
       "AUTOSIGN_NOT_CONFIGURED": "autosign ist für diese Firma nicht eingerichtet.",
       "SIGNATURE_REFRESH_THROTTLED": "Bitte 30 Sekunden warten.",
       "SIGNATURE_REQUEST_SIGNED": "Die Anfrage ist schon unterschrieben.",
+      "SIGNATURE_CUSTOMER_ERASED": "Der Kunde ist gelöscht. Keine neue Unterschrift möglich.",
       "SIGNATURE_REQUEST_BUSY": "Die Anfrage wird gerade bearbeitet.",
       "SIGNATURE_LINK_NOT_AVAILABLE": "Der Link ist nicht mehr verfügbar.",
       "SIGNED_DOCUMENT_NOT_AVAILABLE": "Kein unterschriebenes PDF vorhanden.",

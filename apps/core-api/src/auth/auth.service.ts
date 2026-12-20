@@ -31,6 +31,8 @@ type AuthClaims = {
 
 type AuthenticateBearerTokenOptions = {
   allowPlatformAdmin?: boolean;
+  /** AUT-3220: set for writes, so a locked active tenant fails the request instead of switching tenant. */
+  pinActiveTenant?: boolean;
 };
 
 @Injectable()
@@ -52,15 +54,22 @@ export class AuthService {
   ): Promise<TenantAuthenticatedUser>;
   async authenticateBearerToken(
     authorizationHeader: string | undefined,
-    options: { allowPlatformAdmin: true },
+    options: { allowPlatformAdmin: true; pinActiveTenant?: boolean },
   ): Promise<AuthenticatedUser>;
+  async authenticateBearerToken(
+    authorizationHeader: string | undefined,
+    options: { pinActiveTenant?: boolean },
+  ): Promise<TenantAuthenticatedUser>;
   async authenticateBearerToken(
     authorizationHeader?: string,
     options: AuthenticateBearerTokenOptions = {},
   ): Promise<AuthenticatedUser> {
     const token = extractBearerTokenFromHeader(authorizationHeader);
     const claims = await this.verifyToken(token);
-    const tenantUser = await this.authSessionService.resolveTenantUser(claims);
+    const tenantUser = await this.authSessionService.resolveTenantUser(
+      claims,
+      ...(options.pinActiveTenant ? [{ pinActiveTenant: true }] : []),
+    );
 
     if (tenantUser) {
       // AUT-2746: a logout ends the token's sign-in lineage; REST, MCP and socket handshakes all pass here.

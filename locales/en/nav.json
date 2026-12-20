@@ -321,5 +321,13 @@
     "notFound": "Page not found",
     "tyrePrepare": "Prepare tyres",
     "mechanicLeave": "My leave"
+  },
+  "tenantContextMismatch": {
+    "title": "Different dealership active",
+    "body": "You now work in {{active}}. Nothing was saved. Your input is kept.",
+    "backTo": "Back to {{name}}",
+    "close": "Close",
+    "backFailed": "Could not switch. Please reload the page.",
+    "bodyUnknown": "You now work in another dealership. Nothing was saved. Your input is kept."
   }
 }

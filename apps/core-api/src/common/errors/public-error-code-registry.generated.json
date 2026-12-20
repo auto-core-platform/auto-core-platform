@@ -3920,6 +3920,10 @@
       "public": true,
       "params": []
     },
+    "SIGNATURE_CUSTOMER_ERASED": {
+      "public": true,
+      "params": []
+    },
     "SIGNATURE_LINK_EMAIL_INCOMPLETE": {
       "public": true,
       "params": []
@@ -4228,6 +4232,10 @@
     "TASK_LINE_NOT_FOUND": {
       "public": true,
       "params": []
+    },
+    "TENANT_CONTEXT_MISMATCH": {
+      "public": true,
+      "params": ["activeTenantId"]
     },
     "TENANT_INACTIVE": {
       "public": true,
