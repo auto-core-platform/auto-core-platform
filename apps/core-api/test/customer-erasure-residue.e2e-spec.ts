@@ -36,6 +36,7 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
   let siteId: string;
   let legalEntityId: string;
   let connectionId: string;
+  let privacyVersionId: string;
 
   async function seedBooking(
     db: PrismaService,
@@ -127,6 +128,28 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
       },
     });
     connectionId = connection.id;
+    const template = await prisma.privacyDeclarationTemplate.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        customer_type: 'PRIVATE',
+      },
+    });
+    const privacyVersion =
+      await prisma.privacyDeclarationTemplateVersion.create({
+        data: {
+          tenant_id: tenantId,
+          template_id: template.id,
+          version_number: 1,
+          notice_text_version: '2026-12',
+          consent_text_version: '2026-12',
+          pdf_file_name: 'dse.pdf',
+          pdf_size_bytes: 4,
+          pdf_sha256: 'a'.repeat(64),
+          pdf_bytes: Buffer.from('%PDF'),
+        },
+      });
+    privacyVersionId = privacyVersion.id;
     const signature = await prisma.signatureRequest.create({
       data: {
         tenant_id: tenantId,
@@ -135,6 +158,7 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
         connection_id: connectionId,
         kind: 'CUSTOMER_PRIVACY_DECLARATION',
         customer_id: customerId,
+        privacy_template_version_id: privacyVersionId,
         channel: 'TABLET',
         status: 'PREPARING',
         external_folder_id: `folder-${SUFFIX}`,
@@ -284,6 +308,7 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
         connectionId,
         kind: 'CUSTOMER_PRIVACY_DECLARATION',
         customerId,
+        privacyTemplateVersionId: privacyVersionId,
         channel: 'TABLET',
         documentSha256: 'b'.repeat(64),
       }),
