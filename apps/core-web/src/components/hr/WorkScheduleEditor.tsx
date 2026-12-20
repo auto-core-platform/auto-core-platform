@@ -30,6 +30,7 @@ import {
   DEFAULT_WORKING_DAY,
   isScheduleFormDirty,
 } from '@/components/hr/work-schedule-form'
+import { WorkScheduleLeavePreview } from '@/components/hr/WorkScheduleLeavePreview'
 import { useReportDirty } from '@/components/hr/useReportDirty'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
@@ -443,6 +444,7 @@ export function WorkScheduleEditor({
             <DateField id='schedule-new-effective-from' value={effectiveFrom} onChange={setEffectiveFrom} />
           </div>
           <ScheduleDaysTable t={t} days={newVersionDays} canEdit onChange={updateNewVersionDay} />
+          <WorkScheduleLeavePreview employeeId={employeeId} effectiveFrom={effectiveFrom} siteId={newVersionSiteId} days={newVersionDays} />
           <div className='flex flex-wrap gap-2'>
             <Button
               type='button'

@@ -45,6 +45,7 @@ describe('HrWorkScheduleWriter', () => {
   let identityService: { assertOwnerAdmin: jest.Mock };
   let tenantContext: { getTenantId: jest.Mock };
   let siteContext: { listAuthorizedSiteIds: jest.Mock };
+  let leaveConversion: { applyOnCreate: jest.Mock; preview: jest.Mock };
   let writer: HrWorkScheduleWriter;
 
   beforeEach(() => {
@@ -60,6 +61,10 @@ describe('HrWorkScheduleWriter', () => {
       $transaction: jest.fn(async (callback) => callback(transaction)),
     };
     identityService = { assertOwnerAdmin: jest.fn() };
+    leaveConversion = {
+      applyOnCreate: jest.fn().mockResolvedValue(undefined),
+      preview: jest.fn(),
+    };
     tenantContext = { getTenantId: jest.fn().mockResolvedValue('tenant-1') };
     siteContext = {
       listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
@@ -69,7 +74,35 @@ describe('HrWorkScheduleWriter', () => {
       identityService as never,
       tenantContext as never,
       siteContext as never,
+      leaveConversion as never,
     );
+  });
+
+  describe('previewLeaveConversion', () => {
+    it('requires owner or admin before reading anything', async () => {
+      identityService.assertOwnerAdmin.mockImplementationOnce(() => {
+        throw new ForbiddenException('owner or admin required');
+      });
+
+      await expect(
+        writer.previewLeaveConversion('employee-1', createPayload()),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(leaveConversion.preview).not.toHaveBeenCalled();
+    });
+
+    it('returns the conversion for a valid week', async () => {
+      leaveConversion.preview.mockResolvedValue({ applies: true });
+
+      await expect(
+        writer.previewLeaveConversion('employee-1', createPayload()),
+      ).resolves.toEqual({ applies: true });
+      expect(leaveConversion.preview).toHaveBeenCalledWith(
+        'tenant-1',
+        'employee-1',
+        new Date('2026-09-01T00:00:00.000Z'),
+        expect.any(Array),
+      );
+    });
   });
 
   describe('createForEmployee', () => {
@@ -114,6 +147,20 @@ describe('HrWorkScheduleWriter', () => {
       );
       expect(data.days.create).toHaveLength(7);
       expect(response.id).toBe('schedule-2');
+    });
+
+    it('rescales the open leave inside the same transaction', async () => {
+      await writer.createForEmployee('employee-1', createPayload());
+
+      expect(leaveConversion.applyOnCreate).toHaveBeenCalledWith(
+        transaction,
+        'tenant-1',
+        'employee-1',
+        new Date('2026-09-01T00:00:00.000Z'),
+        expect.arrayContaining([
+          expect.objectContaining({ weekday: 1, is_working: true }),
+        ]),
+      );
     });
 
     it('rejects an effectiveFrom that is not later than the latest version', async () => {

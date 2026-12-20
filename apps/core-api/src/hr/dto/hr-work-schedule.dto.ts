@@ -154,3 +154,23 @@ export class EmployeeWorkScheduleResponseDto {
   @ApiProperty({ type: [EmployeeWorkScheduleVersionResponseDto] })
   history!: EmployeeWorkScheduleVersionResponseDto[];
 }
+
+export class WorkScheduleLeavePreviewResponseDto {
+  @ApiProperty({
+    description:
+      'True when the new version is already in effect and rescales the open leave.',
+  })
+  applies!: boolean;
+
+  @ApiProperty({ description: 'Open leave before the change, in minutes.' })
+  remainingBeforeMinutes!: number;
+
+  @ApiProperty({ description: 'Open leave after the change, in minutes.' })
+  remainingAfterMinutes!: number;
+
+  @ApiProperty({ description: 'Average workday of the current version.' })
+  averageBeforeMinutes!: number;
+
+  @ApiProperty({ description: 'Average workday of the new version.' })
+  averageAfterMinutes!: number;
+}

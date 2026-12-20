@@ -1,0 +1,233 @@
+import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import { formatLocalDate } from '../workshop/workshop-planner.time.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  ACTIVE_LEAVE_STATUSES,
+  entitledAllowanceMinutes,
+} from './hr-leave.helpers.js';
+import {
+  averageExpectedMinutesPerWorkday,
+  expectedMinutesForScheduleDay,
+} from './hr-work-schedule.time.js';
+import type { ScheduleDayInput } from './hr-work-schedule.types.js';
+
+const DEFAULT_TIME_ZONE = 'Europe/Vienna';
+
+type DbClient = Prisma.TransactionClient | PrismaService;
+
+export interface LeaveConversion {
+  /** False when the version is not in effect yet or there is nothing to compare. */
+  applies: boolean;
+  remainingBeforeMinutes: number;
+  remainingAfterMinutes: number;
+  averageBeforeMinutes: number;
+  averageAfterMinutes: number;
+  newAllowanceMinutes: number;
+  newCarryoverMinutes: number;
+  year: number;
+}
+
+/** Minutes worked in a week: the entitlement is kept in weeks, so this is the conversion base. */
+export function weeklyScheduleMinutes(days: ScheduleDayInput[]): number {
+  return days.reduce((sum, day) => sum + expectedMinutesForScheduleDay(day), 0);
+}
+
+/** Stored allowance that yields `entitled` after the hire-year proration of `entitledAllowanceMinutes`. */
+function storedAllowanceFor(
+  entitled: number,
+  hiredOn: Date | null,
+  year: number,
+): number {
+  if (!hiredOn || hiredOn.getUTCFullYear() !== year) {
+    return entitled;
+  }
+  return Math.round((entitled * 12) / (12 - hiredOn.getUTCMonth()));
+}
+
+/**
+ * Rescale the open leave to the new weekly minutes, so the remaining days stay equal for the same number of
+ * workdays and shrink proportionally for fewer workdays. Booked minutes keep their value.
+ */
+export function convertLeaveMinutes(input: {
+  allowanceMinutes: number;
+  carryoverMinutes: number;
+  bookedMinutes: number;
+  hiredOn: Date | null;
+  year: number;
+  weeklyBefore: number;
+  weeklyAfter: number;
+}): Pick<
+  LeaveConversion,
+  | 'remainingBeforeMinutes'
+  | 'remainingAfterMinutes'
+  | 'newAllowanceMinutes'
+  | 'newCarryoverMinutes'
+> {
+  const entitled = entitledAllowanceMinutes(
+    input.allowanceMinutes,
+    input.hiredOn,
+    input.year,
+  );
+  const remainingBefore =
+    entitled + input.carryoverMinutes - input.bookedMinutes;
+  const factor =
+    input.weeklyBefore > 0 ? input.weeklyAfter / input.weeklyBefore : 1;
+  const remainingAfter = Math.round(remainingBefore * factor);
+  const newCarryover = Math.round(input.carryoverMinutes * factor);
+  const newEntitled = remainingAfter - newCarryover + input.bookedMinutes;
+  return {
+    remainingBeforeMinutes: remainingBefore,
+    remainingAfterMinutes: remainingAfter,
+    newAllowanceMinutes: storedAllowanceFor(
+      newEntitled,
+      input.hiredOn,
+      input.year,
+    ),
+    newCarryoverMinutes: newCarryover,
+  };
+}
+
+@Injectable()
+export class HrWorkScheduleLeaveConversion {
+  constructor(private readonly prisma: PrismaService) {}
+
+  preview(
+    tenantId: string,
+    employeeId: string,
+    effectiveFrom: Date,
+    days: ScheduleDayInput[],
+  ): Promise<LeaveConversion> {
+    return this.compute(this.prisma, tenantId, employeeId, effectiveFrom, days);
+  }
+
+  /** Applies the conversion inside the schedule transaction. */
+  async applyOnCreate(
+    transaction: Prisma.TransactionClient,
+    tenantId: string,
+    employeeId: string,
+    effectiveFrom: Date,
+    days: ScheduleDayInput[],
+  ): Promise<void> {
+    const conversion = await this.compute(
+      transaction,
+      tenantId,
+      employeeId,
+      effectiveFrom,
+      days,
+    );
+    if (!conversion.applies) {
+      return;
+    }
+    await transaction.employeeLeaveBalance.upsert({
+      where: {
+        tenant_id_employee_id_year: {
+          tenant_id: tenantId,
+          employee_id: employeeId,
+          year: conversion.year,
+        },
+      },
+      create: {
+        tenant_id: tenantId,
+        employee_id: employeeId,
+        year: conversion.year,
+        allowance_minutes: conversion.newAllowanceMinutes,
+        carryover_minutes: conversion.newCarryoverMinutes,
+      },
+      update: {
+        allowance_minutes: conversion.newAllowanceMinutes,
+        carryover_minutes: conversion.newCarryoverMinutes,
+      },
+    });
+  }
+
+  private async compute(
+    db: DbClient,
+    tenantId: string,
+    employeeId: string,
+    effectiveFrom: Date,
+    days: ScheduleDayInput[],
+  ): Promise<LeaveConversion> {
+    const site = await db.site.findFirst({
+      where: { tenant_id: tenantId, code: 'MAIN', is_active: true },
+      select: { timezone: true },
+    });
+    const today = formatLocalDate(
+      new Date(),
+      site?.timezone ?? DEFAULT_TIME_ZONE,
+    );
+    const year = Number(today.slice(0, 4));
+    const previous = await db.employeeWorkSchedule.findFirst({
+      where: {
+        tenant_id: tenantId,
+        employee_id: employeeId,
+        effective_from: { lt: effectiveFrom },
+      },
+      orderBy: { effective_from: 'desc' },
+      select: {
+        days: {
+          select: {
+            weekday: true,
+            is_working: true,
+            start_time: true,
+            end_time: true,
+            break_minutes: true,
+          },
+        },
+      },
+    });
+    const inEffect = effectiveFrom.toISOString().slice(0, 10) <= today;
+    const weeklyBefore = previous ? weeklyScheduleMinutes(previous.days) : 0;
+    const weeklyAfter = weeklyScheduleMinutes(days);
+    const averageAfter = averageExpectedMinutesPerWorkday(days);
+    const averageBefore = previous
+      ? averageExpectedMinutesPerWorkday(previous.days)
+      : averageAfter;
+
+    const [employee, balance, booked] = await Promise.all([
+      db.employee.findFirst({
+        where: { id: employeeId, tenant_id: tenantId },
+        select: { annual_leave_minutes: true, hired_on: true },
+      }),
+      db.employeeLeaveBalance.findFirst({
+        where: { tenant_id: tenantId, employee_id: employeeId, year },
+        select: { allowance_minutes: true, carryover_minutes: true },
+      }),
+      db.leaveRequest.aggregate({
+        where: {
+          tenant_id: tenantId,
+          employee_id: employeeId,
+          status: { in: ACTIVE_LEAVE_STATUSES },
+          leave_type: 'VACATION',
+          start_on: {
+            gte: new Date(Date.UTC(year, 0, 1)),
+            lt: new Date(Date.UTC(year + 1, 0, 1)),
+          },
+        },
+        _sum: { minutes_charged: true },
+      }),
+    ]);
+
+    const converted = convertLeaveMinutes({
+      allowanceMinutes:
+        balance?.allowance_minutes ?? employee?.annual_leave_minutes ?? 0,
+      carryoverMinutes: balance?.carryover_minutes ?? 0,
+      bookedMinutes: booked._sum.minutes_charged ?? 0,
+      hiredOn: employee?.hired_on ?? null,
+      year,
+      weeklyBefore,
+      weeklyAfter,
+    });
+    const applies = Boolean(previous) && weeklyBefore > 0 && inEffect;
+    return {
+      applies,
+      ...converted,
+      remainingAfterMinutes: applies
+        ? converted.remainingAfterMinutes
+        : converted.remainingBeforeMinutes,
+      averageBeforeMinutes: averageBefore,
+      averageAfterMinutes: averageAfter,
+      year,
+    };
+  }
+}

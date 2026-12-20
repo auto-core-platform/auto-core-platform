@@ -549,6 +549,13 @@
     "latestDocHint": "Die neueste Dokumentreferenz wird nur im autorisierten Speicher abgelegt (hier nicht herunterladbar)."
   },
   "workSchedule": {
+    "leavePreview": {
+      "summary": "Resturlaub bisher {{before}}, neu {{after}}",
+      "rule": "Anspruch wird in Wochen geführt, der Rest am Stichtag umgerechnet.",
+      "future": "Gilt erst ab dem Stichtag, bis dahin keine Umrechnung.",
+      "loading": "Vorschau wird berechnet …",
+      "failed": "Vorschau nicht verfügbar"
+    },
     "title": "Arbeitszeitmodell",
     "currentFrom": "Aktuelle Version ab {{date}}",
     "noVersion": "Noch keine Version.",

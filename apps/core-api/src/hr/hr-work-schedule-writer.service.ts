@@ -24,6 +24,10 @@ import {
   toScheduleVersionResponse,
 } from './hr-work-schedule.mapper.js';
 import type { ScheduleWithDays } from './hr-work-schedule.types.js';
+import {
+  HrWorkScheduleLeaveConversion,
+  type LeaveConversion,
+} from './hr-work-schedule.leave-conversion.js';
 import { assertValidScheduleDays } from './hr-work-schedule.validation.js';
 
 @Injectable()
@@ -33,6 +37,7 @@ export class HrWorkScheduleWriter {
     private readonly identityService: HrIdentityService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly leaveConversion: HrWorkScheduleLeaveConversion,
   ) {}
 
   async createForEmployee(
@@ -54,6 +59,22 @@ export class HrWorkScheduleWriter {
     } catch (error) {
       rethrowScheduleWriteError(error);
     }
+  }
+
+  async previewLeaveConversion(
+    employeeId: string,
+    dto: CreateEmployeeWorkScheduleDto,
+  ): Promise<LeaveConversion> {
+    this.identityService.assertOwnerAdmin();
+    assertValidScheduleDays(dto.days);
+    const tenantId = await this.tenantContext.getTenantId();
+    await assertScheduleEmployeeExists(this.prisma, employeeId, tenantId);
+    return this.leaveConversion.preview(
+      tenantId,
+      employeeId,
+      toScheduleDateOnly(dto.effectiveFrom),
+      dto.days.map(toScheduleDayRow),
+    );
   }
 
   async updateForEmployee(
@@ -112,6 +133,14 @@ export class HrWorkScheduleWriter {
         'effectiveFrom must be later than the latest work schedule version.',
       );
     }
+
+    await this.leaveConversion.applyOnCreate(
+      transaction,
+      tenantId,
+      employeeId,
+      effectiveFrom,
+      dto.days.map(toScheduleDayRow),
+    );
 
     return transaction.employeeWorkSchedule.create({
       data: {

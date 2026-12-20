@@ -44,6 +44,7 @@ export type EmployeeWorkScheduleVersion =
 export type EmployeeWorkScheduleDay = components['schemas']['EmployeeWorkScheduleDayDto']
 export type CreateEmployeeWorkSchedulePayload =
   components['schemas']['CreateEmployeeWorkScheduleDto']
+export type WorkScheduleLeavePreview = components['schemas']['WorkScheduleLeavePreviewResponseDto']
 export type UpdateEmployeeWorkSchedulePayload =
   components['schemas']['UpdateEmployeeWorkScheduleDto']
 
@@ -487,6 +488,27 @@ export function useCreateWorkSchedule(employeeId: string) {
       return parseHrResponse<EmployeeWorkScheduleVersion>(response)
     },
     onSuccess: () => invalidateWorkScheduleQueries(queryClient, employeeId),
+  })
+}
+
+export function useWorkScheduleLeavePreview(
+  employeeId: string,
+  payload: CreateEmployeeWorkSchedulePayload | null,
+) {
+  return useQuery<WorkScheduleLeavePreview, HrApiError>({
+    queryKey: [...hrKeys.workSchedule(employeeId), 'leave-preview', payload] as const,
+    queryFn: async () => {
+      const response = await fetchWithAuth(
+        `${HR_API}/employees/${employeeId}/work-schedule/leave-preview`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+      )
+      return parseHrResponse<WorkScheduleLeavePreview>(response)
+    },
+    enabled: payload !== null,
   })
 }
 

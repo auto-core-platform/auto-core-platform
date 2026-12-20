@@ -24227,6 +24227,47 @@
         ]
       }
     },
+    "/api/hr/employees/{id}/work-schedule/leave-preview": {
+      "post": {
+        "operationId": "HrController_previewWorkScheduleLeave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmployeeWorkScheduleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkScheduleLeavePreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview the open leave before and after a new work schedule version (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/employees/{id}/work-schedule/{scheduleId}": {
       "patch": {
         "operationId": "HrController_updateWorkSchedule",
@@ -67355,6 +67396,38 @@
           "days",
           "siteId",
           "effectiveFrom"
+        ]
+      },
+      "WorkScheduleLeavePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "applies": {
+            "type": "boolean",
+            "description": "True when the new version is already in effect and rescales the open leave."
+          },
+          "remainingBeforeMinutes": {
+            "type": "number",
+            "description": "Open leave before the change, in minutes."
+          },
+          "remainingAfterMinutes": {
+            "type": "number",
+            "description": "Open leave after the change, in minutes."
+          },
+          "averageBeforeMinutes": {
+            "type": "number",
+            "description": "Average workday of the current version."
+          },
+          "averageAfterMinutes": {
+            "type": "number",
+            "description": "Average workday of the new version."
+          }
+        },
+        "required": [
+          "applies",
+          "remainingBeforeMinutes",
+          "remainingAfterMinutes",
+          "averageBeforeMinutes",
+          "averageAfterMinutes"
         ]
       },
       "UpdateEmployeeWorkScheduleDto": {

@@ -121,6 +121,7 @@ describe('HrWorkScheduleService', () => {
           identityService as never,
           tenantContext as never,
           siteContext as never,
+          { applyOnCreate: jest.fn(), preview: jest.fn() } as never,
         ),
         new HrWorkScheduleSeeder(siteContext as never),
       );

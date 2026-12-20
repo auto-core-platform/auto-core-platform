@@ -50,6 +50,7 @@ import {
   EmployeeWorkScheduleResponseDto,
   EmployeeWorkScheduleVersionResponseDto,
   UpdateEmployeeWorkScheduleDto,
+  WorkScheduleLeavePreviewResponseDto,
 } from './dto/hr-work-schedule.dto.js';
 import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
@@ -358,6 +359,20 @@ export class HrController {
     @Body() dto: CreateEmployeeWorkScheduleDto,
   ): Promise<EmployeeWorkScheduleVersionResponseDto> {
     return this.workSchedule.createForEmployee(employeeId, dto);
+  }
+
+  @Post('employees/:id/work-schedule/leave-preview')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Preview the open leave before and after a new work schedule version (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: WorkScheduleLeavePreviewResponseDto })
+  async previewWorkScheduleLeave(
+    @Param('id') employeeId: string,
+    @Body() dto: CreateEmployeeWorkScheduleDto,
+  ): Promise<WorkScheduleLeavePreviewResponseDto> {
+    return this.workSchedule.previewLeaveConversion(employeeId, dto);
   }
 
   @Patch('employees/:id/work-schedule/:scheduleId')
