@@ -606,7 +606,9 @@ describe('Tyre storage (e2e)', () => {
     clock.setOverride(null);
 
     expect(createRes.body.plannedSwapOn).toBe('2027-03-01');
-    expect(winterRes.body.plannedSwapOn).toBe('2027-10-01');
+    expect(winterRes.body.plannedSwapOn).toBe(
+      new Date(Date.UTC(2027, 9, 1)).toISOString().slice(0, 10),
+    );
   });
 
   it('rejects blank label, past swap date and invalid DOT codes on create and update', async () => {
