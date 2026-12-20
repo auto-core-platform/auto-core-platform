@@ -119,6 +119,16 @@
       "vehicles": "Fahrzeuge",
       "consent": "Kontaktpräferenzen"
     },
+    "addressBlock": {
+      "zipMismatch": "PLZ passt nicht zu {{country}} ({{format}})",
+      "countryMismatch": "PLZ {{zip}} passt nicht zu {{country}} ({{format}})",
+      "countryMismatchInline": "PLZ {{zip}} passt nicht zum neuen Land – Adresse zusammen ändern",
+      "format": { "AT": "4 Ziffern", "DE": "5 Ziffern" },
+      "editBlock": "Adresse zusammen ändern",
+      "blockTitle": "Adresse ändern",
+      "save": "Adresse speichern",
+      "cancel": "Abbrechen"
+    },
     "contactInformation": "Kontaktdaten",
     "neededForOrders": "Für Aufträge nötig",
     "addressIncomplete": "Unvollständig",

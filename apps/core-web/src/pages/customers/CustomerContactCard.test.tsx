@@ -398,6 +398,54 @@ describe('CustomerContactCard', () => {
     })
   })
 
+  describe('address block and ZIP/country refusals (AUT-2828)', () => {
+    const refusal = (data: Record<string, unknown>) => Object.assign(new Error('Failed'), { status: 400, data })
+    const zipIssue = { field: 'address_zip', code: 'invalid_zip' }
+    const countryIssue = { field: 'address_country', code: 'invalid_zip_for_country' }
+    const fieldLabel = (label: string) => screen.getByLabelText(label, { exact: true })
+
+    function openBlock(mutateAsync: ReturnType<typeof vi.fn>) {
+      mockUpdate({ mutateAsync })
+      render(<MemoryRouter><CustomerContactCard customer={CUSTOMER as never} /></MemoryRouter>)
+      fireEvent.click(screen.getByTestId('customer-address-block-open'))
+    }
+
+    it.each([
+      {
+        name: 'a country the ZIP does not fit',
+        edits: { country: 'DE' },
+        error: refusal({ code: 'CUSTOMER_VALIDATION_FAILED', field_issues: [zipIssue, countryIssue] }),
+        reasons: [['country', 'PLZ 1010 passt nicht zu Deutschland (5 Ziffern)']],
+      },
+      {
+        name: 'an unknown country code',
+        edits: { country: 'XX' },
+        error: refusal({ code: 'CUSTOMER_VALIDATION_FAILED', field_issues: [{ field: 'address_country', code: 'invalid_country' }] }),
+        reasons: [['country', deCustomers.dialog.errors.invalid]],
+      },
+    ] as const)('names the reason at the field of the block for $name and keeps the input', async ({ edits, error, reasons }) => {
+      openBlock(vi.fn().mockRejectedValue(error))
+      const labels = deCustomers.detail.fields as Record<string, string>
+      for (const [key, value] of Object.entries(edits)) fireEvent.change(fieldLabel(labels[key]), { target: { value } })
+      fireEvent.click(screen.getByRole('button', { name: deCustomers.detail.addressBlock.save }))
+
+      for (const [key, text] of reasons) {
+        await waitFor(() => expect(fieldLabel(labels[key])).toHaveAccessibleDescription(text))
+      }
+      for (const [key, value] of Object.entries(edits)) expect(fieldLabel(labels[key])).toHaveValue(value)
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('still toasts a connection failure of the block without a field reason', async () => {
+      openBlock(vi.fn().mockRejectedValue(new Error('Failed to fetch')))
+      fireEvent.change(fieldLabel(deCustomers.detail.fields.city), { target: { value: 'Graz' } })
+      fireEvent.click(screen.getByRole('button', { name: deCustomers.detail.addressBlock.save }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deCustomers.detail.updateFailed))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+  })
+
   it('labels every contact and address value and shows the country as a name (AUT-2676)', () => {
     render(<CustomerContactCard customer={CUSTOMER as never} />)
 
