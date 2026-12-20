@@ -4229,6 +4229,10 @@
       "public": true,
       "params": []
     },
+    "TENANT_CONTEXT_MISMATCH": {
+      "public": true,
+      "params": ["activeTenantId"]
+    },
     "TENANT_INACTIVE": {
       "public": true,
       "params": []
