@@ -122,6 +122,8 @@
     "description": "Teile und Bestände verwalten.",
     "searchPlaceholder": "Teile suchen…",
     "locationAria": "Lagerort",
+    "brandFilterChip": "Marke: {{brand}}",
+    "brandFilterRemove": "Filter „Marke“ entfernen",
     "allLocations": "Alle Lagerorte",
     "saveViewTitle": "Lager",
     "columns": {
