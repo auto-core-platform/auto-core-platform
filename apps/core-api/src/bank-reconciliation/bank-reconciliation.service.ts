@@ -2,12 +2,7 @@ import {
   screenBankEntries,
   toImportWarnings,
 } from './bank-import-screening.js';
-import {
-  BadRequestException,
-  Logger,
-  Injectable,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { BadRequestException, Logger, Injectable } from '@nestjs/common';
 import {
   bankStatementAccountMissing,
   bankStatementAmbiguousAccount,
@@ -23,7 +18,11 @@ import {
   PaymentStatus,
   Prisma,
 } from '@prisma/client';
-import { createHash, createHmac } from 'node:crypto';
+import { createHash } from 'node:crypto';
+import {
+  computeIbanFingerprint,
+  readIbanHmacSecret,
+} from './bank-iban-fingerprint.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
@@ -34,6 +33,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import { assertBankReconciliationRole } from './bank-access.js';
+import { BankPayableService } from './bank-payable.service.js';
 import {
   BANK_USER_NAME_SELECT,
   userDisplayName,
@@ -98,26 +98,6 @@ function statementBookingPeriod(
   };
 }
 
-function readIbanHmacSecret(): string {
-  const secret = process.env.BANK_RECONCILIATION_IBAN_HMAC_SECRET?.trim();
-  if (!secret) {
-    throw new InternalServerErrorException(
-      'BANK_RECONCILIATION_IBAN_HMAC_SECRET is required.',
-    );
-  }
-  return secret;
-}
-
-function computeIbanFingerprint(
-  tenantId: string,
-  normalizedIban: string,
-  secret: string,
-): string {
-  return createHmac('sha256', secret)
-    .update(`${tenantId}:${normalizedIban}`)
-    .digest('hex');
-}
-
 const BANK_PAYMENT_SELECT = {
   id: true,
   invoice_id: true,
@@ -138,6 +118,25 @@ const BANK_PAYMENT_SELECT = {
 
 type BankPaymentRow = Prisma.PaymentGetPayload<{
   select: typeof BANK_PAYMENT_SELECT;
+}>;
+
+const PURCHASE_PAYMENT_SELECT = {
+  id: true,
+  purchase_invoice_id: true,
+  amount: true,
+  createdAt: true,
+  recorded_by_user: { select: BANK_USER_NAME_SELECT },
+  purchase_invoice: {
+    select: {
+      invoice_number: true,
+      vendor_invoice_number: true,
+      vendor: { select: { name: true } },
+    },
+  },
+} satisfies Prisma.PurchaseInvoicePaymentSelect;
+
+type PurchasePaymentRow = Prisma.PurchaseInvoicePaymentGetPayload<{
+  select: typeof PURCHASE_PAYMENT_SELECT;
 }>;
 
 function joinName(parts: (string | null | undefined)[]): string | null {
@@ -161,6 +160,21 @@ function toAllocationDto(payment: BankPaymentRow) {
     confirmed_by_name: userDisplayName(payment.recorded_by_user),
     confirmed_at: payment.createdAt.toISOString(),
     recorded_transfer: payment.transfer_date !== null,
+  };
+}
+
+/** A payment on an incoming bill, shown like an allocation of the debit (AUT-2914). */
+function toPurchaseAllocationDto(payment: PurchasePaymentRow) {
+  const invoice = payment.purchase_invoice;
+  return {
+    id: payment.id,
+    invoice_id: payment.purchase_invoice_id,
+    invoice_number: invoice.invoice_number ?? invoice.vendor_invoice_number,
+    customer_name: invoice.vendor.name,
+    amount: payment.amount.toFixed(2),
+    confirmed_by_name: userDisplayName(payment.recorded_by_user),
+    confirmed_at: payment.createdAt.toISOString(),
+    recorded_transfer: false,
   };
 }
 
@@ -290,12 +304,14 @@ function toTransactionDto(row: {
   createdAt: Date;
   ignore?: BankIgnoreInfo;
   payments: BankPaymentRow[];
+  purchase_payments: PurchasePaymentRow[];
 }): BankTransactionItemDto {
   const latest = latestPayment(row.payments);
-  const allocated = row.payments.reduce(
+  const allocated = [...row.payments, ...row.purchase_payments].reduce(
     (sum, payment) => sum.plus(payment.amount),
     new Prisma.Decimal(0),
   );
+  const purchase = row.purchase_payments[0]?.purchase_invoice;
   return {
     id: row.id,
     legal_entity_id: row.legal_entity_id,
@@ -320,10 +336,17 @@ function toTransactionDto(row: {
     // A return debit is never allocated to invoices: it has no remainder to work off.
     unallocated_amount: unallocatedOf(row, allocated),
     latest_allocation_amount: latest?.amount.toFixed(2) ?? null,
-    latest_allocation_invoice_number: latest?.invoice.invoice_number ?? null,
-    allocations: [...row.payments]
-      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-      .map(toAllocationDto),
+    latest_allocation_invoice_number:
+      latest?.invoice.invoice_number ??
+      (purchase
+        ? (purchase.invoice_number ?? purchase.vendor_invoice_number)
+        : null),
+    allocations: [
+      ...[...row.payments]
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map(toAllocationDto),
+      ...row.purchase_payments.map(toPurchaseAllocationDto),
+    ],
     createdAt: row.createdAt.toISOString(),
     ...ignoreFields(row.ignore),
   };
@@ -398,6 +421,7 @@ export class BankReconciliationService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly payables: BankPayableService,
   ) {}
 
   private parseStatementFile(buffer: Buffer) {
@@ -487,17 +511,44 @@ export class BankReconciliationService {
         }),
       });
 
+      // AUT-2914: a debit with a suggestion from the open bills joins the open list; the rest stays skipped.
+      const suggestedDebits = await this.payables.debitsWithSuggestion(
+        tx,
+        tenantId,
+        newEntries.map((entry) =>
+          entry.isCredit || entry.isReturnDebit || entry.currency !== 'EUR'
+            ? null
+            : {
+                amount: new Prisma.Decimal(entry.amount),
+                bookingDate: new Date(`${entry.bookingDate}T00:00:00.000Z`),
+                referenceText: entry.referenceText,
+                counterpartyName: entry.remitterName,
+                ibanFingerprint: entry.remitterIban
+                  ? computeIbanFingerprint(
+                      tenantId,
+                      entry.remitterIban,
+                      ibanHmacSecret,
+                    )
+                  : null,
+              },
+        ),
+      );
+
       if (newEntries.length > 0) {
         await tx.bankTransaction.createMany({
-          data: newEntries.map((entry) =>
-            toBankTransactionRow(entry, {
+          data: newEntries.map((entry, index) => ({
+            ...toBankTransactionRow(entry, {
               tenantId,
               legalEntityId,
               importId: createdImport.id,
               receivingIban,
               ibanHmacSecret,
             }),
-          ),
+            // AUT-2914: a debit with a suggestion from the open bills joins the open list.
+            ...(suggestedDebits.has(index)
+              ? { status: BankTransactionStatus.UNMATCHED }
+              : {}),
+          })),
         });
       }
 
@@ -680,13 +731,14 @@ export class BankReconciliationService {
           where: { tenant_id: tenantId, ...SETTLED_BANK_PAYMENTS },
           select: BANK_PAYMENT_SELECT,
         },
+        purchase_payments: {
+          where: { tenant_id: tenantId, cancelled_at: null },
+          select: PURCHASE_PAYMENT_SELECT,
+        },
       },
     });
     const ignoredIds = rows
-      .filter(
-        (row) =>
-          (row.is_credit || row.is_return_debit) && row.status === 'IGNORED',
-      )
+      .filter((row) => row.status === 'IGNORED')
       .map((row) => row.id);
     const info = await loadBankIgnoreInfo(this.prisma, tenantId, ignoredIds);
     return rows.map((row) => ({ ...row, ignore: info.get(row.id) }));

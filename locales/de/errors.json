@@ -442,6 +442,7 @@
     "IMPORT_MODEL_REQUIRED": "Das Fahrzeugmodell fehlt. Bitte ergänzen Sie es in dieser Zeile.",
     "IMPORT_NATURAL_KEY_CONFLICT": "Ein Eintrag mit denselben Angaben ist bereits vorhanden. Bitte prüfen Sie doppelte Zeilen und bestehende Fahrzeugdaten.",
     "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": "Die Datei ist älter als die aktuellen offenen Posten. Bitte bestätigen Sie das Ersetzen.",
+    "IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS": "Der Stand enthält fehlerhafte Zeilen und wird nicht übernommen. Korrigieren Sie die Datei und spielen Sie sie ganz neu ein.",
     "IMPORT_OWNER_CONTACT_CONFLICT": "Die Halterzuordnung widerspricht dem Hauptkontakt des Fahrzeugs. Bitte prüfen Sie den Halter und den Gültigkeitszeitraum.",
     "IMPORT_PACKAGE_VERSION_OVERLAP": "Der Gültigkeitszeitraum überschneidet sich mit einer anderen Version dieses Pakets. Bitte prüfen Sie die Datumswerte.",
     "IMPORT_PART_NAME_REQUIRED": "Die Bezeichnung fehlt. Bitte ergänzen Sie sie in dieser Zeile.",

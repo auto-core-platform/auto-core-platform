@@ -14371,7 +14371,7 @@ export interface components {
         };
         BankMatchReasonDto: {
             /** @enum {string} */
-            code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR";
+            code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR" | "IBAN_MATCHES_VENDOR" | "SKONTO_AMOUNT" | "PAYMENT_ALREADY_RECORDED";
             value: string;
         };
         BankSuggestionDto: {
@@ -22143,6 +22143,8 @@ export interface components {
             applied_at: string | null;
             cancellable: boolean;
             undoable: boolean;
+            /** @description Open-item imports only: the published snapshot is still the current one of its legal entity. */
+            is_current_snapshot: boolean;
             apply_failure_code?: string;
         };
         ImportJobListMetaDto: {

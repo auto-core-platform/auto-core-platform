@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 
 import {
   type AttendanceEvent,
+  type PunchResponse,
   useCancelAttendanceEvent,
   useCorrectAttendanceEvent,
   usePunchEmployeeClock,
@@ -23,6 +24,7 @@ import { Input } from '@/components/ui/input'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { formatAttendanceEventType } from '@/lib/i18n/enum-labels'
 import { entryDialogTitle, entrySuccessMessage, originalEntryLine } from './attendance-entry-summary'
+import { withPausedTasksMessage } from './usePunchConfirmation'
 import { AttendanceShiftForm } from './AttendanceShiftForm'
 import { EntryNotices, useEntryNotices } from './AttendanceEntryExtras'
 import { type EntryBlockReason, entryBlockReason, expectedNextType, isDraftComplete, isOccurredAtInFuture, todayInZone, toLocalParts, toOccurredAt, type AttendanceEntryDraft } from './attendance-entry-form'
@@ -126,7 +128,7 @@ type EntryMutations = {
   cancel: ReturnType<typeof useCancelAttendanceEvent>
 }
 type EntryValues = { type: AttendanceEventType; occurredAt: string | undefined; reason: string; withPartner: boolean; partnerEventId?: string }
-type EntryOptions = { onSuccess: () => void; onError: (failure: unknown) => void }
+type EntryOptions = { onSuccess: (response: PunchResponse) => void; onError: (failure: unknown) => void }
 
 function dispatchEntry(m: EntryMutations, target: EntryFormTarget, v: EntryValues, options: EntryOptions) {
   if (target.mode === 'add') {
@@ -186,8 +188,9 @@ function EntryForm({ target, timezone, dayEvents, employeeName, onRetarget, onCl
     const occurredAt = withTime ? (toOccurredAt(timezone, draft.date, draft.time) ?? undefined) : undefined
     if (!isDraftComplete(draft, withTime) || (withTime && !occurredAt) || timeInFuture || dateInFuture) return
     const options = {
-      onSuccess: () => {
-        toast.success(entrySuccessMessage(t, target.mode, employeeName, successEntry(target, draft.type, occurredAt), timezone, i18n.language))
+      onSuccess: (response: PunchResponse) => {
+        // AUT-3000: a cancel or correction may end running order time; the message names the paused task like a punch
+        toast.success(withPausedTasksMessage(t, entrySuccessMessage(t, target.mode, employeeName, successEntry(target, draft.type, occurredAt), timezone, i18n.language), response.pausedTasks))
         onClose()
       },
       onError: notices.fail,

@@ -57,6 +57,12 @@ export class ImportJobListItemDto {
   @ApiProperty()
   undoable!: boolean;
 
+  @ApiProperty({
+    description:
+      'Open-item imports only: the published snapshot is still the current one of its legal entity.',
+  })
+  is_current_snapshot!: boolean;
+
   @ApiPropertyOptional()
   apply_failure_code?: string;
 }

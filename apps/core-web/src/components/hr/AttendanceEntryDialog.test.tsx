@@ -125,7 +125,7 @@ describe('AttendanceEntryDialog', () => {
   })
 
   it('AUT-2398 names the employee in the title and the success toast when adding an entry', () => {
-    mocks.punch.mockImplementation((_payload: unknown, options: { onSuccess: () => void }) => options.onSuccess())
+    mocks.punch.mockImplementation((_payload: unknown, options: { onSuccess: (response: unknown) => void }) => options.onSuccess({ pausedTasks: [] }))
     render(
       <AttendanceEntryDialog
         target={{ mode: 'add', employeeId: 'emp-1', day: '2026-12-08' }}
@@ -154,7 +154,7 @@ describe('AttendanceEntryDialog', () => {
   })
 
   it('AUT-2398 shows the original entry, the employee and a named toast when cancelling', () => {
-    mocks.cancel.mockImplementation((_payload: unknown, options: { onSuccess: () => void }) => options.onSuccess())
+    mocks.cancel.mockImplementation((_payload: unknown, options: { onSuccess: (response: unknown) => void }) => options.onSuccess({ pausedTasks: [] }))
     render(
       <AttendanceEntryDialog target={{ mode: 'cancel', event }} employeeNames={new Map([['emp-1', 'Sabine Kern']])} timezone='Europe/Vienna' onClose={vi.fn()} />,
     )
@@ -167,8 +167,23 @@ describe('AttendanceEntryDialog', () => {
     expect(toast.success).toHaveBeenCalledWith('Sabine Kern: Gehen 23:59 am 04.12. storniert')
   })
 
+  it.each([
+    [[{ id: 't1', title: 'Bremsen' }], 'Sabine Kern: Gehen 23:59 am 04.12. storniert · Aufgabe Bremsen pausiert'],
+    [[{ id: 't1', title: 'Bremsen' }, { id: 't2', title: 'Ölwechsel' }], 'Sabine Kern: Gehen 23:59 am 04.12. storniert · 2 Aufgaben pausiert'],
+  ])('AUT-3000 names the paused tasks in the cancel toast (%j)', (pausedTasks, expected) => {
+    mocks.cancel.mockImplementation((_payload: unknown, options: { onSuccess: (response: unknown) => void }) => options.onSuccess({ pausedTasks }))
+    render(
+      <AttendanceEntryDialog target={{ mode: 'cancel', event }} employeeNames={new Map([['emp-1', 'Sabine Kern']])} timezone='Europe/Vienna' onClose={vi.fn()} />,
+    )
+
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.reason), { target: { value: 'Irrtum' } })
+    fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.cancel.submit }))
+
+    expect(toast.success).toHaveBeenCalledWith(expected)
+  })
+
   it('AUT-2398 falls back to the plain title and toast when the name is unknown', () => {
-    mocks.punch.mockImplementation((_payload: unknown, options: { onSuccess: () => void }) => options.onSuccess())
+    mocks.punch.mockImplementation((_payload: unknown, options: { onSuccess: (response: unknown) => void }) => options.onSuccess({ pausedTasks: [] }))
     render(<AttendanceEntryDialog target={{ mode: 'add', employeeId: 'emp-9', day: '2026-12-08' }} timezone='Europe/Vienna' onClose={vi.fn()} />)
 
     expect(screen.getByText(deHr.clock.entry.add.title)).toBeInTheDocument()

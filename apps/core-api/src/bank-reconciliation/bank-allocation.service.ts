@@ -62,6 +62,11 @@ import { isAllocatableCredit } from './bank-outstanding.js';
 import { BANK_IGNORE_EVENT } from './bank-ignore-info.js';
 import { isReturnTarget } from './bank-return-debit.js';
 import {
+  BankPayableService,
+  isSupplierDebit,
+  type DebitAllocation,
+} from './bank-payable.service.js';
+import {
   hasRecordedTransferOfAmount,
   recordedTransferWhere,
 } from './bank-recorded-transfers.js';
@@ -76,6 +81,8 @@ type ActionContext = {
   transfer: BankTransaction;
   access: Awaited<ReturnType<typeof loadBankAccess>>;
   payments: Payment[];
+  /** AUT-2914: payments on incoming bills that settle a debit (instead of invoice payments). */
+  debitAllocations?: DebitAllocation[];
 };
 
 type Allocation = { invoiceId: string; amount: string | null };
@@ -212,7 +219,23 @@ async function assertUndoPeriodOpen(
   }
 }
 
+function debitResponse(context: ActionContext): BankTransactionActionDto {
+  const { transfer, debitAllocations = [] } = context;
+  const paid = debitAllocations.reduce(
+    (sum, allocation) => sum.plus(allocation.amount),
+    new Prisma.Decimal(0),
+  );
+  return {
+    id: transfer.id,
+    status: transfer.status,
+    version: transfer.version,
+    unallocatedAmount: transfer.amount.minus(paid).toFixed(2),
+    allocations: debitAllocations,
+  };
+}
+
 function actionResponse(context: ActionContext): BankTransactionActionDto {
+  if (isSupplierDebit(context.transfer)) return debitResponse(context);
   const { transfer, payments, access } = context;
   return {
     id: transfer.id,
@@ -346,6 +369,7 @@ export class BankAllocationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    private readonly payables: BankPayableService,
   ) {}
 
   confirm(
@@ -363,8 +387,13 @@ export class BankAllocationService {
     return this.runAction(id, async (context) => {
       assertBankVersion(context.transfer.version, bankVersionOf(dto));
       if (
+        isSupplierDebit(context.transfer) &&
+        context.transfer.status !== BankTransactionStatus.IGNORED
+      ) {
+        return this.reverseDebit(context, dto);
+      }
+      if (
         context.transfer.status === BankTransactionStatus.IGNORED &&
-        (context.transfer.is_credit || context.transfer.is_return_debit) &&
         !dto.allocationId
       ) {
         await this.assertNotTakenBackByReturn(context);
@@ -385,10 +414,22 @@ export class BankAllocationService {
     id: string,
     dto: IgnoreBankTransactionDto,
   ): Promise<BankTransactionActionDto> {
-    return this.runAction(id, (context) => {
+    return this.runAction(id, async (context) => {
       assertBankVersion(context.transfer.version, bankVersionOf(dto));
+      // AUT-2914: an open debit without a booked bill payment can be ignored like a credit.
       if (
-        !(context.transfer.is_credit || context.transfer.is_return_debit) ||
+        !context.transfer.is_credit &&
+        (
+          await this.payables.allocations(
+            context.tx,
+            context.access.tenantId,
+            context.transfer.id,
+          )
+        ).length
+      ) {
+        throw bankMatchConflict();
+      }
+      if (
         context.transfer.status !== BankTransactionStatus.UNMATCHED ||
         context.payments.length
       ) {
@@ -498,6 +539,8 @@ export class BankAllocationService {
   }
 
   private async allocate(context: ActionContext, command: ConfirmCommand) {
+    if (isSupplierDebit(context.transfer))
+      return this.confirmDebit(context, command);
     const { tx, transfer, access } = context;
     if (isMatchingRetry(context, command)) return actionResponse(context);
     assertBankVersion(transfer.version, command.version);
@@ -567,6 +610,49 @@ export class BankAllocationService {
     );
   }
 
+  // AUT-2914: a debit settles one incoming bill; the amount is always the debited amount.
+  private async confirmDebit(context: ActionContext, command: ConfirmCommand) {
+    const { tx, transfer, access } = context;
+    const line = command.allocations[0];
+    if (command.allocations.length !== 1) throw invalidBankAllocation();
+    if (line.amount !== null && !transfer.amount.equals(line.amount)) {
+      throw bankAllocationInvalidAmount();
+    }
+    const existing = await this.payables.allocations(
+      tx,
+      access.tenantId,
+      transfer.id,
+    );
+    if (
+      transfer.version === command.version + 1 &&
+      existing.some(({ invoiceId }) => invoiceId === line.invoiceId)
+    ) {
+      return debitResponse({ ...context, debitAllocations: existing });
+    }
+    assertBankVersion(transfer.version, command.version);
+    assertBankBookingNotFuture(transfer.booking_date);
+    await assertBookingDayOpen(
+      tx,
+      access.tenantId,
+      transfer.legal_entity_id,
+      transfer.booking_date,
+    );
+    const { allocations, audit } = await this.payables.confirm(
+      context,
+      line.invoiceId,
+    );
+    return this.commitAction(
+      { ...context, debitAllocations: allocations },
+      BankTransactionStatus.MATCHED,
+      {
+        event: 'bank_reconciliation.confirm',
+        source: command.source,
+        allocations: allocations.map((allocation) => ({ ...allocation })),
+        payable: JSON.parse(JSON.stringify(audit)) as Prisma.InputJsonObject,
+      },
+    );
+  }
+
   private async linkRecorded(context: ActionContext, dto: LinkBankPaymentDto) {
     const { tx, transfer, access } = context;
     const version = bankVersionOf(dto);
@@ -627,6 +713,25 @@ export class BankAllocationService {
           },
         ],
       },
+    );
+  }
+
+  private async reverseDebit(
+    context: ActionContext,
+    dto: UndoBankTransactionDto,
+  ) {
+    const { tx, transfer, access } = context;
+    await assertUndoPeriodOpen(
+      tx,
+      access.tenantId,
+      transfer.legal_entity_id,
+      transfer.booking_date,
+    );
+    const { reversed } = await this.payables.reverse(context, dto.allocationId);
+    return this.commitAction(
+      { ...context, debitAllocations: [] },
+      BankTransactionStatus.UNMATCHED,
+      { event: 'bank_reconciliation.undo', allocations: reversed },
     );
   }
 
@@ -855,8 +960,8 @@ export class BankAllocationService {
         accounting_handled_note: null,
         ...extra,
         has_open_remainder:
-          status === BankTransactionStatus.MATCHED &&
           transfer.is_credit &&
+          status === BankTransactionStatus.MATCHED &&
           unallocatedAmount(transfer, context.payments).gt(0),
       },
     });

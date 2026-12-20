@@ -30,7 +30,6 @@ export async function seedFinance(
           ),
         );
 
-  const currentYear = new Date().getFullYear();
   const financeSettings = await prisma.financeSettings.upsert({
     where: { tenant_id: tenantId },
     update: {},
@@ -41,7 +40,7 @@ export async function seedFinance(
       next_invoice_number: 1,
       invoice_prefix: 'RE-{YYYY}-',
       next_workshop_order_number: 1,
-      workshop_order_prefix: `WO-${currentYear}-`,
+      workshop_order_prefix: 'WO-{YYYY}-',
       next_sales_order_number: 1,
       sales_order_prefix: 'SO-{YYYY}-',
     },

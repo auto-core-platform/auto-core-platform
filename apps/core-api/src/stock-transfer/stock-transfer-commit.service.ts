@@ -48,7 +48,7 @@ export class StockTransferCommitService {
         next_sales_order_number: 1001,
         sales_order_prefix: 'SO-{YYYY}-',
         next_workshop_order_number: 1,
-        workshop_order_prefix: `WO-${currentYear}-`,
+        workshop_order_prefix: 'WO-{YYYY}-',
         stock_transfer_prefix: prefix,
       },
     });

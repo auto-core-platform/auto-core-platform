@@ -34,24 +34,41 @@ async function expectInputsAligned(page: Page) {
   expect(Math.abs((prefix?.y ?? 0) - (next?.y ?? 99))).toBeLessThan(1);
 }
 
-async function openFinanceSettings(page: Page, patchPayloads: unknown[]) {
-  const settings = createMockFinanceSettings({ invoice_prefix: 'RE-{YYYY}-', next_invoice_number: 11 });
+type OpenOptions = {
+  now?: string;
+  settings?: Parameters<typeof createMockFinanceSettings>[0];
+  /** PATCH answer: the intended 409 unless a test needs the saved settings back. */
+  patchOk?: boolean;
+};
+
+async function openFinanceSettings(page: Page, patchPayloads: unknown[], options: OpenOptions = {}) {
+  let settings = createMockFinanceSettings({
+    invoice_prefix: 'RE-{YYYY}-',
+    next_invoice_number: 11,
+    ...options.settings,
+  });
   for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
   }
-  await page.clock.setFixedTime(new Date('2026-12-06T10:00:00'));
+  await page.clock.setFixedTime(new Date(options.now ?? '2026-12-06T10:00:00'));
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
-      patchPayloads.push(route.request().postDataJSON());
+      const body = route.request().postDataJSON() as { lock_date?: string };
+      patchPayloads.push(body);
+      if (options.patchOk) {
+        settings = { ...settings, ...(body.lock_date && { lock_date: `${body.lock_date}T00:00:00.000Z` }) };
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(settings) });
+        return;
+      }
       await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(TOO_LOW) });
       return;
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(settings) });
   });
   await new AutoCorePage(page, 'Settings').navigate('/settings/finance');
-  await expect(page.getByLabel(DE_SETTINGS.finance.invoicing.prefix)).toHaveValue('RE-{YYYY}-');
+  await expect(page.getByLabel(DE_SETTINGS.finance.invoicing.prefix)).toHaveValue(settings.invoice_prefix);
 }
 
 for (const width of [1280, 375]) {
@@ -112,6 +129,45 @@ for (const width of [1280, 375]) {
       await page.getByLabel(DE_SETTINGS.finance.invoicing.prefix).fill('AR-');
       await expect(preview).toHaveText('Nächste Rechnung: AR-0042');
       await testInfo.attach(`finance-invoice-preview-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
+      expect(problems).toEqual([]);
+    });
+
+    test('new year: preview starts at RE-2027-0001 although the old year ended at 77', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
+      await openFinanceSettings(page, [], {
+        now: '2027-01-05T10:00:00',
+        settings: { next_invoice_number: 1, lock_date: null },
+      });
+
+      await expect(page.getByTestId('invoice-number-preview')).toHaveText('Nächste Rechnung: RE-2027-0001');
+      await testInfo.attach(`finance-new-year-preview-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
+      expect(problems).toEqual([]);
+    });
+
+    test('new year: saving only the lock date sends nothing else and keeps RE-2027-0001', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
+      const patchPayloads: unknown[] = [];
+      await openFinanceSettings(page, patchPayloads, {
+        now: '2027-01-05T10:00:00',
+        settings: { next_invoice_number: 1, lock_date: null },
+        patchOk: true,
+      });
+
+      await page.getByRole('textbox', { name: DE_SETTINGS.finance.fiscal.lockDate }).fill('31.12.2026');
+      await page.getByRole('button', { name: DE_SETTINGS.finance.saveChanges }).click();
+      const dialog = page.getByRole('alertdialog');
+      await dialog.getByRole('button', { name: DE_SETTINGS.finance.lockDialog.confirm }).click();
+      await expect(dialog).toBeHidden();
+
+      expect(patchPayloads).toEqual([{ lock_date: '2026-12-31' }]);
+      await expect(page.getByTestId('invoice-number-preview')).toHaveText('Nächste Rechnung: RE-2027-0001');
+      await testInfo.attach(`finance-lock-date-only-saved-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       });
