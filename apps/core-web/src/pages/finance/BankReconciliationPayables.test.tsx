@@ -98,7 +98,7 @@ describe('BankReconciliationPage: debits against incoming bills (AUT-2914)', () 
     const card = suggestion.closest('button') as HTMLElement
     expect(within(card).getByText(/Skonto .*15,26/)).toBeInTheDocument()
     expect(within(card).getByText('Rechnung RE-4711')).toBeInTheDocument()
-    expect(within(card).getByText(deFinance.bankReconciliation.reasons.IBAN_MATCHES_VENDOR)).toBeInTheDocument()
+    expect(within(card).getByText('IBAN Teile Lieferant GmbH')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deFinance.bankReconciliation.actions.ignore })).toBeNull()
   })
 

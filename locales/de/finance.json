@@ -1175,9 +1175,9 @@
       "INVOICE_NO_IN_REFERENCE": "Rechnung {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
       "NAME_SIMILAR": "Name {{value}}",
-      "IBAN_MATCHES_VENDOR": "IBAN des Lieferanten",
+      "IBAN_MATCHES_VENDOR": "IBAN {{value}}",
       "SKONTO_AMOUNT": "Skonto {{value}}",
-      "PAYMENT_ALREADY_RECORDED": "Zahlung bereits erfasst {{value}}"
+      "PAYMENT_ALREADY_RECORDED": "Erfasst {{value}}"
     },
     "actions": {
       "confirm": "Bestätigen",

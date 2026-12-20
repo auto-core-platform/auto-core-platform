@@ -1175,9 +1175,9 @@
       "INVOICE_NO_IN_REFERENCE": "Invoice {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
       "NAME_SIMILAR": "Name {{value}}",
-      "IBAN_MATCHES_VENDOR": "Vendor IBAN",
-      "SKONTO_AMOUNT": "Cash discount {{value}}",
-      "PAYMENT_ALREADY_RECORDED": "Payment already recorded {{value}}"
+      "IBAN_MATCHES_VENDOR": "IBAN {{value}}",
+      "SKONTO_AMOUNT": "Discount {{value}}",
+      "PAYMENT_ALREADY_RECORDED": "Recorded {{value}}"
     },
     "actions": {
       "confirm": "Confirm",

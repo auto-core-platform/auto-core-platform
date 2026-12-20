@@ -84,7 +84,7 @@ for (const viewport of [
       const errors = await openDebit(page)
       await expect(page.getByText('ER-2026-0001').first()).toBeVisible()
       await expect(page.getByText(/Skonto .*15,26/)).toBeVisible()
-      await expect(page.getByText(deFinance.bankReconciliation.reasons.IBAN_MATCHES_VENDOR)).toBeVisible()
+      await expect(page.getByText('IBAN Teile Lieferant GmbH')).toBeVisible()
       await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore })).toHaveCount(0)
       await testInfo.attach(`debit-bill-suggestion-skonto-de-${viewport.width}`, {
         body: await page.screenshot(),
