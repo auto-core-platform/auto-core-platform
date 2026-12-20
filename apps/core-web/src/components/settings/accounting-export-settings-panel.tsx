@@ -130,6 +130,19 @@ function getBlockerSettingsLabel(tab: string, t: TFunction<'settings'>): string 
 
 const RZL_PROFILE_CODE = 'ACP-RZL-AT-EUR-1'
 
+/** Draft-format mark next to the export action; the preview names the profile for roles that cannot read it. */
+function ExportRzlDraftMark({
+  preview,
+  profile,
+}: {
+  preview: AccountingExportPreviewResponseDto | null
+  profile: { profile_code?: string | null } | undefined
+}) {
+  const profileCode = preview?.profileCode ?? profile?.profile_code
+  if (profileCode !== RZL_PROFILE_CODE) return null
+  return <RzlDraftFormatNotice testId="rzl-draft-format-notice-export" />
+}
+
 function exportSystemLabel(
   profile: { profile_code?: string | null } | undefined,
   t: TFunction<'settings'>,
@@ -298,7 +311,6 @@ export function AccountingExportSettingsPanel({
   const [preview, setPreview] = React.useState<AccountingExportPreviewResponseDto | null>(
     null,
   )
-  const showRzlDraftNotice = (preview?.profileCode ?? accountingProfile?.profile_code) === RZL_PROFILE_CODE
   const [previewForbidden, setPreviewForbidden] = React.useState(false)
   const [acknowledgeOverlap, setAcknowledgeOverlap] = React.useState(false)
   const [lastGeneratedId, setLastGeneratedId] = React.useState<string | null>(null)
@@ -644,7 +656,7 @@ export function AccountingExportSettingsPanel({
               )}
             </p>
           ) : null}
-          {showRzlDraftNotice ? <RzlDraftFormatNotice testId="rzl-draft-format-notice-export" /> : null}
+          <ExportRzlDraftMark preview={preview} profile={accountingProfile} />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <AutoPreview allowed={canManageExports} periodReady={periodReady} start={handlePreview} />
