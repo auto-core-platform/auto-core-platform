@@ -1,7 +1,8 @@
 {
   "generic": {
     "unexpected": "An unexpected error occurred.",
-    "requestTimeout": "The server is not responding. Please try again."
+    "requestTimeout": "The server is not responding. Please try again.",
+    "offline": "No network. Not saved, please try again."
   },
   "lockedOn": {
     "FISCAL_PERIOD_LOCKED": "Fiscal period locked (lock date {{lockDay}}).",
