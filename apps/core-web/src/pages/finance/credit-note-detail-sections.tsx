@@ -104,6 +104,58 @@ function CreditNoteReasonField({
   )
 }
 
+function CreditNoteDateField({
+  creditNote,
+  draft,
+  invoiceDate,
+  canEditDraft,
+}: {
+  creditNote: CreditNoteResponseDto
+  draft: CreditNoteDraft
+  invoiceDate: string | undefined
+  canEditDraft: boolean
+}) {
+  const { t, i18n } = useTranslation('finance')
+  // The invoice date was set in the site time zone and is never in the future for the API.
+  const latestDate = latestNotFutureDateInput(invoiceDate)
+  const dateInFuture = isAfterDateInput(draft.date, latestDate)
+  const dateBeforeInvoice = draft.dateBeforeInvoice
+  const lockedDay = draft.dateLockedDay
+  const hint = lockedDay
+    ? t('creditNotes.createDialog.lockedDateHint', { date: formatIsoDateOnlyLocalized(lockedDay, i18n.language) })
+    : dateBeforeInvoice
+      ? t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })
+      : dateInFuture
+        ? t('creditNotes.createDialog.futureDateHint')
+        : null
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="credit-note-date">{t('columns.date')}</Label>
+      {canEditDraft ? (
+        <DateField
+          id="credit-note-date"
+          minDate={invoiceDate}
+          maxDate={latestDate}
+          value={draft.date}
+          aria-invalid={hint !== null}
+          aria-describedby={hint ? 'credit-note-date-hint' : undefined}
+          onChange={(date) => {
+            draft.setDate(date)
+            draft.queueAutoSave({ date })
+          }}
+        />
+      ) : (
+        <div className="font-medium">{formatDateShort(creditNote.date)}</div>
+      )}
+      {canEditDraft && hint ? (
+        <p id="credit-note-date-hint" role="alert" className="text-xs text-destructive">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 export function CreditNoteInfoCard({
   creditNote,
   originalInvoice,
@@ -115,15 +167,9 @@ export function CreditNoteInfoCard({
   draft: CreditNoteDraft
   canEditDraft: boolean
 }) {
-  const { t, i18n } = useTranslation('finance')
+  const { t } = useTranslation('finance')
   const originalInvoiceLabel = originalInvoice?.invoice_number ?? creditNote.originalInvoiceId.slice(0, 8)
   const invoiceDate = originalInvoice?.date?.slice(0, 10)
-  // The invoice date was set in the site time zone and is never in the future for the API.
-  const latestDate = latestNotFutureDateInput(invoiceDate)
-  const dateInFuture = isAfterDateInput(draft.date, latestDate)
-  const dateBeforeInvoice = draft.dateBeforeInvoice
-  const lockedDay = draft.dateLockedDay
-  const dateHintId = dateInFuture || dateBeforeInvoice || lockedDay ? 'credit-note-date-hint' : undefined
 
   return (
     <Card>
@@ -151,38 +197,7 @@ export function CreditNoteInfoCard({
             </Link>
           </div>
         ) : null}
-        <div className="space-y-2">
-          <Label htmlFor="credit-note-date">{t('columns.date')}</Label>
-          {canEditDraft ? (
-            <DateField
-              id="credit-note-date"
-              minDate={invoiceDate}
-              maxDate={latestDate}
-              value={draft.date}
-              aria-invalid={dateInFuture || dateBeforeInvoice || lockedDay !== null}
-              aria-describedby={dateHintId}
-              onChange={(date) => {
-                draft.setDate(date)
-                draft.queueAutoSave({ date })
-              }}
-            />
-          ) : (
-            <div className="font-medium">{formatDateShort(creditNote.date)}</div>
-          )}
-          {canEditDraft && lockedDay ? (
-            <p id="credit-note-date-hint" role="alert" className="text-xs text-destructive">
-              {t('creditNotes.createDialog.lockedDateHint', { date: formatIsoDateOnlyLocalized(lockedDay, i18n.language) })}
-            </p>
-          ) : canEditDraft && dateBeforeInvoice ? (
-            <p id="credit-note-date-hint" role="alert" className="text-xs text-destructive">
-              {t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })}
-            </p>
-          ) : canEditDraft && dateInFuture ? (
-            <p id="credit-note-date-hint" role="alert" className="text-xs text-destructive">
-              {t('creditNotes.createDialog.futureDateHint')}
-            </p>
-          ) : null}
-        </div>
+        <CreditNoteDateField creditNote={creditNote} draft={draft} invoiceDate={invoiceDate} canEditDraft={canEditDraft} />
         <CreditNoteReasonField creditNote={creditNote} draft={draft} canEditDraft={canEditDraft} />
       </CardContent>
     </Card>
