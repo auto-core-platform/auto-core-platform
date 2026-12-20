@@ -1154,14 +1154,14 @@ export class CreditNotesService {
       isFullCredit: input.isFullCredit,
       priorCreditTaxBuckets: input.priorCreditTaxBuckets,
     });
+    assertCreditRefundsMoney({
+      net: summary.totalNet,
+      gross: summary.totalGross,
+    });
     assertCreditWithinInvoiceTotals({
       originalSnapshot: input.originalSnapshot,
       taxBreakdown: summary.taxBreakdown,
       priorCreditTaxBuckets: input.priorCreditTaxBuckets,
-    });
-    assertCreditRefundsMoney({
-      net: summary.totalNet,
-      gross: summary.totalGross,
     });
 
     return {
