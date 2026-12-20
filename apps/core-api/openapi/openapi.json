@@ -46798,6 +46798,11 @@
             "type": "string",
             "nullable": true
           },
+          "collective_count": {
+            "type": "number",
+            "nullable": true,
+            "description": "Payments of a collective booking kept as one row (AUT-2911); null otherwise."
+          },
           "bank_ref": {
             "type": "string"
           },
@@ -46867,6 +46872,7 @@
           "remitter_name",
           "remitter_iban_last4",
           "reference_text",
+          "collective_count",
           "bank_ref",
           "status",
           "version",

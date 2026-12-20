@@ -14431,6 +14431,8 @@ export interface components {
             remitter_name: string | null;
             remitter_iban_last4: string | null;
             reference_text: string | null;
+            /** @description Payments of a collective booking kept as one row (AUT-2911); null otherwise. */
+            collective_count: number | null;
             bank_ref: string;
             status: components["schemas"]["BankTransactionStatus"];
             version: number;

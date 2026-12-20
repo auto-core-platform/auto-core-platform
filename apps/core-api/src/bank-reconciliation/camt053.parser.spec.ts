@@ -319,22 +319,35 @@ describe('parseCamt053', () => {
       });
     });
 
-    it('keeps one entry with a hint and all names when an amount is missing', () => {
-      const entries = parseCamt053(collective('2780.16', null)).statements[0]
-        .entries;
-      expect(entries).toHaveLength(1);
-      expect(entries[0].amount).toBe('5000.00');
-      expect(entries[0].remitterName).toBe('Johanna Huber / Markus Gruber');
-      expect(entries[0].referenceText).toBe(
-        'Sammelbuchung, 2 Zahlungen: RE-2026-0034 / RE-2026-0036',
-      );
-    });
+    it.each([
+      ['an amount is missing', '2780.16', null],
+      ['the amounts do not add up', '2780.16', '2000.00'],
+    ])(
+      'keeps one entry with the count and all names and purposes when %s',
+      (_case, a, b) => {
+        const entries = parseCamt053(collective(a, b)).statements[0].entries;
+        expect(entries).toHaveLength(1);
+        expect(entries[0].amount).toBe('5000.00');
+        expect(entries[0].collectiveCount).toBe(2);
+        expect(entries[0].remitterName).toBe('Johanna Huber / Markus Gruber');
+        expect(entries[0].referenceText).toBe('RE-2026-0034 / RE-2026-0036');
+      },
+    );
 
-    it('keeps one entry with a hint when the amounts do not add up', () => {
-      const entries = parseCamt053(collective('2780.16', '2000.00'))
-        .statements[0].entries;
-      expect(entries).toHaveLength(1);
-      expect(entries[0].referenceText).toContain('Sammelbuchung, 2 Zahlungen');
+    it('keys split payments by their own reference when each has one', () => {
+      const xml = collective('2780.16', '2219.84')
+        .replace(
+          '<RltdPties><Dbtr><Nm>Johanna',
+          '<Refs><TxId>A</TxId></Refs><RltdPties><Dbtr><Nm>Johanna',
+        )
+        .replace(
+          '<RltdPties><Dbtr><Nm>Markus',
+          '<Refs><TxId>B</TxId></Refs><RltdPties><Dbtr><Nm>Markus',
+        );
+      const refs = parseCamt053(xml).statements[0].entries.map(
+        (e) => e.bankRef,
+      );
+      expect(refs).toEqual(['SAMMEL-1/A', 'SAMMEL-1/B']);
     });
   });
 });

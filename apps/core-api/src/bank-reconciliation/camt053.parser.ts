@@ -34,6 +34,8 @@ export type ParsedCamt053Entry = {
    * stored the booking as one row is recognised and not doubled.
    */
   collectiveParent?: { bankRef: string; amount: string };
+  /** Payments of a collective booking kept as one entry (amounts missing or not adding up). */
+  collectiveCount?: number;
 };
 
 export type ParsedCamt053Statement = {
@@ -451,6 +453,25 @@ function joinDistinct(values: (string | null)[]): string | null {
 }
 
 /**
+ * Suffix per payment: the payment's own reference when every payment has a
+ * distinct one (stable if the bank reorders the TxDtls), else its position.
+ * A booking first imported split and later delivered without amounts is not
+ * recognised as the same booking (known edge case).
+ */
+function splitRefs(txList: XmlNode[]): string[] {
+  const own = txList.map(
+    (tx) =>
+      pathText(tx, 'Refs', 'AcctSvcrRef') ??
+      pathText(tx, 'Refs', 'TxId') ??
+      pathText(tx, 'Refs', 'EndToEndId'),
+  );
+  const usable =
+    own.every((r) => r !== null && r !== 'NOTPROVIDED') &&
+    new Set(own).size === own.length;
+  return usable ? (own as string[]) : txList.map((_, i) => String(i + 1));
+}
+
+/**
  * A booking with several TxDtls (Sammelbuchung) becomes one entry per
  * payment when every payment states its amount and they add up to the
  * booking. Otherwise it stays one entry that names every payer and purpose
@@ -470,10 +491,11 @@ function expandCollective(
     total.equals(new Prisma.Decimal(base.amount)) &&
     amounts.every((a) => a!.gt(0));
   if (splittable) {
+    const refs = splitRefs(txList);
     return txList.map((tx, i) => ({
       ...base,
       amount: amounts[i]!.toFixed(2),
-      bankRef: `${base.bankRef}/${i + 1}`,
+      bankRef: `${base.bankRef}/${refs[i]}`,
       remitterName: extractRemitterName(tx, base.isCredit),
       remitterIban: extractRemitterIban(tx),
       referenceText: extractReferenceText(entry, tx),
@@ -483,14 +505,14 @@ function expandCollective(
   const texts = joinDistinct(
     txList.map((tx) => extractReferenceText(entry, tx)),
   );
-  const hint = `Sammelbuchung, ${txList.length} Zahlungen`;
   return [
     {
       ...base,
       remitterName: joinDistinct(
         txList.map((tx) => extractRemitterName(tx, base.isCredit)),
       ),
-      referenceText: texts ? `${hint}: ${texts}` : hint,
+      referenceText: texts,
+      collectiveCount: txList.length,
     },
   ];
 }

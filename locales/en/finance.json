@@ -1123,6 +1123,7 @@
     "unknownPayee": "Unknown payee",
     "ibanMask": "IBAN •••• {{last4}}",
     "referenceLabel": "Reference",
+    "collectiveBooking": "Collective booking, {{n}} payments",
     "bankRefLabel": "Bank reference",
     "bookingDateLabel": "Booking date",
     "suggestionsHeading": "Suggestions",
