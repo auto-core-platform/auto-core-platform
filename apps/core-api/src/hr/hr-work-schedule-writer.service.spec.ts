@@ -39,9 +39,10 @@ describe('HrWorkScheduleWriter', () => {
   let transaction: ReturnType<typeof createTransactionClient>;
   let prisma: {
     employee: { findFirst: jest.Mock };
-    employeeWorkSchedule: { findFirst: jest.Mock };
+    employeeWorkSchedule: { findFirst: jest.Mock; deleteMany: jest.Mock };
     $transaction: jest.Mock;
   };
+  let settingsService: { getOrCreateSettings: jest.Mock };
   let identityService: { assertOwnerAdmin: jest.Mock };
   let tenantContext: { getTenantId: jest.Mock };
   let siteContext: { listAuthorizedSiteIds: jest.Mock };
@@ -49,6 +50,23 @@ describe('HrWorkScheduleWriter', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Only Date is faked: "today" is 2026-06-15 in the tenant timezone, whatever day CI runs on.
+    jest.useFakeTimers({
+      now: new Date('2026-06-15T10:00:00.000Z'),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'setInterval',
+        'setTimeout',
+        'clearImmediate',
+        'clearInterval',
+        'clearTimeout',
+        'queueMicrotask',
+      ],
+    });
+    settingsService = {
+      getOrCreateSettings: jest.fn().mockResolvedValue({ timezone: 'UTC' }),
+    };
     transaction = createTransactionClient();
     prisma = {
       employee: {
@@ -56,6 +74,7 @@ describe('HrWorkScheduleWriter', () => {
       },
       employeeWorkSchedule: {
         findFirst: jest.fn().mockResolvedValue(createSchedule()),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       $transaction: jest.fn(async (callback) => callback(transaction)),
     };
@@ -69,7 +88,12 @@ describe('HrWorkScheduleWriter', () => {
       identityService as never,
       tenantContext as never,
       siteContext as never,
+      settingsService as never,
     );
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   describe('createForEmployee', () => {
@@ -116,15 +140,51 @@ describe('HrWorkScheduleWriter', () => {
       expect(response.id).toBe('schedule-2');
     });
 
-    it('rejects an effectiveFrom that is not later than the latest version', async () => {
+    it('names the version that already applies when the new date does not follow it', async () => {
       transaction.employeeWorkSchedule.findFirst.mockResolvedValue({
-        effective_from: new Date('2026-09-01T00:00:00.000Z'),
+        effective_from: new Date('2026-06-01T00:00:00.000Z'),
       });
 
-      await expect(
-        writer.createForEmployee('employee-1', createPayload()),
-      ).rejects.toBeInstanceOf(ConflictException);
+      const failure = await writer
+        .createForEmployee('employee-1', createPayload())
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(ConflictException);
+      expect((failure as ConflictException).getResponse()).toEqual(
+        expect.objectContaining({
+          code: 'HR_WORK_SCHEDULE_VERSION_CONFLICT',
+          conflictingEffectiveFrom: '2026-06-01',
+        }),
+      );
       expect(transaction.employeeWorkSchedule.create).not.toHaveBeenCalled();
+    });
+
+    it('only looks at versions of this tenant and employee that apply or share the date', async () => {
+      await writer.createForEmployee('employee-1', createPayload());
+
+      expect(
+        transaction.employeeWorkSchedule.findFirst.mock.calls[0][0].where,
+      ).toEqual({
+        tenant_id: 'tenant-1',
+        employee_id: 'employee-1',
+        effective_from: { gte: new Date('2026-09-01T00:00:00.000Z') },
+        OR: [
+          { effective_from: { lte: new Date('2026-06-15T00:00:00.000Z') } },
+          { effective_from: new Date('2026-09-01T00:00:00.000Z') },
+        ],
+      });
+    });
+
+    it('allows a version before a planned future version (no blocker found)', async () => {
+      transaction.employeeWorkSchedule.findFirst.mockResolvedValue(null);
+
+      const response = await writer.createForEmployee(
+        'employee-1',
+        createPayload({ effectiveFrom: '2026-09-01' }),
+      );
+
+      expect(transaction.employeeWorkSchedule.create).toHaveBeenCalled();
+      expect(response.id).toBe('schedule-2');
     });
 
     it('maps a duplicate effectiveFrom (P2002) to Conflict', async () => {
@@ -156,7 +216,7 @@ describe('HrWorkScheduleWriter', () => {
       const response = await writer.updateForEmployee(
         'employee-1',
         'schedule-1',
-        createPayload(),
+        createPayload({ effectiveFrom: undefined }),
       );
 
       expect(transaction.employeeWorkSchedule.update).toHaveBeenCalledWith(
@@ -198,6 +258,55 @@ describe('HrWorkScheduleWriter', () => {
       expect(data).not.toHaveProperty('site_id');
     });
 
+    it('moves a version that has not started and checks the new date without itself', async () => {
+      prisma.employeeWorkSchedule.findFirst.mockResolvedValue(
+        createSchedule('schedule-1', '2062-01-01'),
+      );
+      transaction.employeeWorkSchedule.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(createSchedule('schedule-1', '2027-02-01'));
+
+      await writer.updateForEmployee(
+        'employee-1',
+        'schedule-1',
+        createPayload({ effectiveFrom: '2027-02-01' }),
+      );
+
+      expect(
+        transaction.employeeWorkSchedule.findFirst.mock.calls[0][0].where,
+      ).toEqual(
+        expect.objectContaining({
+          tenant_id: 'tenant-1',
+          id: { not: 'schedule-1' },
+        }),
+      );
+      expect(
+        transaction.employeeWorkSchedule.update.mock.calls[0][0].data,
+      ).toEqual(
+        expect.objectContaining({
+          effective_from: new Date('2027-02-01T00:00:00.000Z'),
+        }),
+      );
+    });
+
+    it('refuses to move a version that already applies', async () => {
+      const failure = await writer
+        .updateForEmployee(
+          'employee-1',
+          'schedule-1',
+          createPayload({ effectiveFrom: '2027-02-01' }),
+        )
+        .catch((error: unknown) => error);
+
+      expect((failure as ConflictException).getResponse()).toEqual(
+        expect.objectContaining({
+          code: 'HR_WORK_SCHEDULE_VERSION_STARTED',
+          conflictingEffectiveFrom: '2026-01-01',
+        }),
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
     it('reports a missing schedule as NotFound before opening a transaction', async () => {
       prisma.employeeWorkSchedule.findFirst.mockResolvedValue(null);
 
@@ -230,11 +339,62 @@ describe('HrWorkScheduleWriter', () => {
       );
 
       await expect(
-        writer.updateForEmployee('employee-1', 'schedule-1', createPayload()),
+        writer.updateForEmployee(
+          'employee-1',
+          'schedule-1',
+          createPayload({ effectiveFrom: undefined }),
+        ),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(
         transaction.employeeWorkScheduleDay.deleteMany,
       ).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteForEmployee', () => {
+    it('deletes a version that has not started, scoped to tenant and employee', async () => {
+      prisma.employeeWorkSchedule.findFirst.mockResolvedValue(
+        createSchedule('schedule-9', '2062-01-01'),
+      );
+
+      await writer.deleteForEmployee('employee-1', 'schedule-9');
+
+      expect(prisma.employeeWorkSchedule.deleteMany).toHaveBeenCalledWith({
+        where: {
+          id: 'schedule-9',
+          tenant_id: 'tenant-1',
+          employee_id: 'employee-1',
+        },
+      });
+    });
+
+    it('keeps a version that already applies', async () => {
+      const failure = await writer
+        .deleteForEmployee('employee-1', 'schedule-1')
+        .catch((error: unknown) => error);
+
+      expect((failure as ConflictException).getResponse()).toEqual(
+        expect.objectContaining({ code: 'HR_WORK_SCHEDULE_VERSION_STARTED' }),
+      );
+      expect(prisma.employeeWorkSchedule.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('requires owner or admin', async () => {
+      identityService.assertOwnerAdmin.mockImplementationOnce(() => {
+        throw new ForbiddenException('owner or admin required');
+      });
+
+      await expect(
+        writer.deleteForEmployee('employee-1', 'schedule-9'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('reports an unknown version as NotFound', async () => {
+      prisma.employeeWorkSchedule.findFirst.mockResolvedValue(null);
+
+      await expect(
+        writer.deleteForEmployee('employee-1', 'schedule-9'),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

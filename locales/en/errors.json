@@ -353,6 +353,8 @@
     "HR_ATTENDANCE_LATER_EVENT_EXISTS": "A later time entry already exists. Please inform your supervisor.",
     "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": "The time is in the future.",
     "HR_FIELD_TOO_LONG": "The text is too long.",
+    "HR_WORK_SCHEDULE_VERSION_CONFLICT": "A work schedule version from {{conflictingEffectiveFrom}} is in the way. Pick a later date or delete that version.",
+    "HR_WORK_SCHEDULE_VERSION_STARTED": "This work schedule version has applied since {{conflictingEffectiveFrom}} and cannot be deleted or moved.",
     "HTTP_400": "The request could not be processed.",
     "HTTP_401": "Authentication is required.",
     "HTTP_403": "You do not have permission for this action.",

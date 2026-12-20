@@ -40,6 +40,15 @@ describe('HR Work Schedule API (e2e)', () => {
   let realtimeService: DashboardRealtimeService;
   let emitEntityUpdatedSpy: jest.SpyInstance;
 
+  // Far enough from today (30+ days) that the tenant timezone never changes the answer.
+  function isoDaysFromNow(days: number): string {
+    return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  }
+
+  function workScheduleUrl(scheduleId?: string): string {
+    return `/api/hr/employees/${employeeId}/work-schedule${scheduleId ? `/${scheduleId}` : ''}`;
+  }
+
   async function createOwnerVersion(effectiveFrom: string) {
     const response = await request(app.getHttpServer())
       .post(`/api/hr/employees/${employeeId}/work-schedule`)
@@ -275,7 +284,7 @@ describe('HR Work Schedule API (e2e)', () => {
       .expect(400);
   });
 
-  it('patches times without changing effectiveFrom', async () => {
+  it('patches times and keeps an unchanged effectiveFrom', async () => {
     const { id: scheduleId } = await createOwnerVersion('2027-01-01');
 
     const correctedDays = scheduleDays.map((day) =>
@@ -285,13 +294,113 @@ describe('HR Work Schedule API (e2e)', () => {
       .patch(`/api/hr/employees/${employeeId}/work-schedule/${scheduleId}`)
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({
-        effectiveFrom: '2099-01-01',
+        effectiveFrom: '2027-01-01',
         days: correctedDays,
       })
       .expect(200);
 
     expect(response.body.effectiveFrom).toBe('2027-01-01');
     expect(response.body.days[0].startTime).toBe('08:00');
+  });
+
+  describe('AUT-3042 future versions', () => {
+    it('lets a version start before a planned future version and deletes the typo', async () => {
+      const typo = await createOwnerVersion(isoDaysFromNow(36_500));
+      const earlier = await createOwnerVersion(isoDaysFromNow(60));
+
+      await request(app.getHttpServer())
+        .delete(workScheduleUrl(typo.id))
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(204);
+
+      const response = await request(app.getHttpServer())
+        .get(workScheduleUrl())
+        .set('Authorization', `Bearer ${salesToken}`)
+        .expect(200);
+      const ids = (response.body.history as Array<{ id: string }>).map(
+        (version) => version.id,
+      );
+      expect(ids).toContain(earlier.id);
+      expect(ids).not.toContain(typo.id);
+
+      await request(app.getHttpServer())
+        .delete(workScheduleUrl(earlier.id))
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(204);
+    });
+
+    it('names the version that blocks a date before the applying version', async () => {
+      const current = await request(app.getHttpServer())
+        .get(workScheduleUrl())
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200);
+
+      const response = await request(app.getHttpServer())
+        .post(workScheduleUrl())
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ siteId, effectiveFrom: '2026-01-01', days: scheduleDays })
+        .expect(409);
+
+      expect(response.body.code).toBe('HR_WORK_SCHEDULE_VERSION_CONFLICT');
+      expect(response.body.conflictingEffectiveFrom).toBe(
+        current.body.current.effectiveFrom,
+      );
+    });
+
+    it('keeps a version that already applies', async () => {
+      const current = await request(app.getHttpServer())
+        .get(workScheduleUrl())
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200);
+
+      const response = await request(app.getHttpServer())
+        .delete(workScheduleUrl(current.body.current.id))
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(409);
+
+      expect(response.body.code).toBe('HR_WORK_SCHEDULE_VERSION_STARTED');
+      await request(app.getHttpServer())
+        .patch(workScheduleUrl(current.body.current.id))
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ effectiveFrom: isoDaysFromNow(90), days: scheduleDays })
+        .expect(409);
+    });
+
+    it('moves a future version to a corrected date', async () => {
+      const typo = await createOwnerVersion(isoDaysFromNow(36_500));
+      const corrected = isoDaysFromNow(120);
+
+      const response = await request(app.getHttpServer())
+        .patch(workScheduleUrl(typo.id))
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ effectiveFrom: corrected, days: scheduleDays })
+        .expect(200);
+
+      expect(response.body.effectiveFrom).toBe(corrected);
+      await request(app.getHttpServer())
+        .delete(workScheduleUrl(typo.id))
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(204);
+    });
+
+    it('rejects deleting from SALES and for unknown or foreign versions', async () => {
+      const future = await createOwnerVersion(isoDaysFromNow(200));
+
+      await request(app.getHttpServer())
+        .delete(workScheduleUrl(future.id))
+        .set('Authorization', `Bearer ${salesToken}`)
+        .expect(403);
+      await request(app.getHttpServer())
+        .delete(
+          `/api/hr/employees/${employeeId}/work-schedule/${foreignScheduleId}`,
+        )
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(404);
+      await request(app.getHttpServer())
+        .delete(workScheduleUrl(future.id))
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(204);
+    });
   });
 
   it('rejects schedule reads from TECH', async () => {

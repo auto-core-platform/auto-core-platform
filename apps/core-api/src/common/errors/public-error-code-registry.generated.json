@@ -1454,6 +1454,18 @@
       "public": true,
       "params": []
     },
+    "HR_WORK_SCHEDULE_VERSION_CONFLICT": {
+      "public": true,
+      "params": [
+        "conflictingEffectiveFrom"
+      ]
+    },
+    "HR_WORK_SCHEDULE_VERSION_STARTED": {
+      "public": true,
+      "params": [
+        "conflictingEffectiveFrom"
+      ]
+    },
     "HTTP_400": {
       "public": true,
       "params": []

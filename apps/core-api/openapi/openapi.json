@@ -24270,7 +24270,37 @@
             }
           }
         },
-        "summary": "Correct times on an existing employee work schedule version",
+        "summary": "Correct times, site or (before it starts) date of a work schedule version",
+        "tags": [
+          "HR"
+        ]
+      },
+      "delete": {
+        "operationId": "HrController_deleteWorkSchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scheduleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Delete a work schedule version that has not started yet",
         "tags": [
           "HR"
         ]
@@ -67380,7 +67410,7 @@
             "type": "string",
             "format": "date",
             "nullable": true,
-            "description": "Accepted for compatibility but ignored; effectiveFrom is immutable."
+            "description": "New start date. Only a version that has not started yet may change it."
           }
         },
         "required": [

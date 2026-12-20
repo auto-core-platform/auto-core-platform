@@ -5,12 +5,16 @@ export function toScheduleDateOnly(isoDate: string): Date {
   return new Date(`${isoDate}T00:00:00.000Z`);
 }
 
+export function toDateOnlyString(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
 export function toScheduleVersionResponse(
   schedule: ScheduleWithDays,
 ): EmployeeWorkScheduleVersionResponseDto {
   return {
     id: schedule.id,
-    effectiveFrom: schedule.effective_from.toISOString().slice(0, 10),
+    effectiveFrom: toDateOnlyString(schedule.effective_from),
     siteId: schedule.site_id,
     days: schedule.days.map((day) => ({
       id: day.id,
