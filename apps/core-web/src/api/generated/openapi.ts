@@ -7026,6 +7026,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/attendance/day-totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN only, max 31 days) */
+        get: operations["HrController_attendanceDayTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/attendance/summary": {
         parameters: {
             query?: never;
@@ -20189,6 +20206,23 @@ export interface components {
             event: components["schemas"]["AttendanceEventResponseDto"];
             /** @description Tasks paused because this punch closed the open labor entries. */
             pausedTasks?: components["schemas"]["PausedTaskDto"][];
+        };
+        AttendanceDayTotalsDto: {
+            /** Format: uuid */
+            employeeId: string;
+            /**
+             * Format: date
+             * @example 2026-12-08
+             */
+            day: string;
+            /** @description Minutes worked on this local day */
+            workMinutes: number;
+            /** @description Minutes on break on this local day */
+            pauseMinutes: number;
+            /** @description Minutes at the doctor on this local day */
+            doctorMinutes: number;
+            /** @description Past day whose last interval is never closed (a shift over midnight closed later is complete) */
+            incomplete: boolean;
         };
         CreateHrAttendanceDto: {
             /** Format: uuid */
@@ -37873,6 +37907,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_attendanceDayTotals: {
+        parameters: {
+            query: {
+                employeeId?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceDayTotalsDto"][];
                 };
             };
         };

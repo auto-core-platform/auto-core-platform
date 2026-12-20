@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 
 import type { AttendanceEvent } from '@/api/hr'
-import { useTeamLeave } from '@/api/hr'
+import { useHrAttendanceDayTotals, useTeamLeave } from '@/api/hr'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -122,18 +122,6 @@ function FilterBar({ value, onChange, t }: {
   )
 }
 
-const CLOCK_TICK_MS = 60_000
-
-/** Current time, refreshed every minute so open segments of today keep counting. */
-function useMinuteClock(): number {
-  const [nowMs, setNowMs] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), CLOCK_TICK_MS)
-    return () => window.clearInterval(timer)
-  }, [])
-  return nowMs
-}
-
 /** One row per active employee for the chosen day; a click selects the employee for punching and details. */
 export function TeamAttendanceOverview({
   day,
@@ -149,15 +137,15 @@ export function TeamAttendanceOverview({
   const { t } = useTranslation('hr')
   const [filter, setFilter] = useState<TeamAttendanceFilter>('all')
   const { data: leave = [] } = useTeamLeave(day, day)
-  const nowMs = useMinuteClock()
+  const { data: totals = [] } = useHrAttendanceDayTotals(day, day, { live: day === today })
 
   const employees = useMemo(
     () => Array.from(employeeNames, ([id, name]) => ({ id, name })),
     [employeeNames],
   )
   const rows = useMemo(
-    () => buildTeamAttendanceRows(employees, events, leave, day, day === today ? nowMs : null),
-    [day, employees, events, leave, nowMs, today],
+    () => buildTeamAttendanceRows(employees, events, leave, day, totals),
+    [day, employees, events, leave, totals],
   )
   const visibleRows = rows.filter((row) => matchesFilter(row, filter))
 

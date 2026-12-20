@@ -36,6 +36,11 @@ const EVENTS = [
   event('b2', BERND.id, 'CLOCK_OUT', 3, '16:00', { source: 'AUTO_SHIFT_CLOSE', needsReview: true }),
 ]
 
+const total = (employeeId: string, day: number, workMinutes: number, pauseMinutes = 0, incomplete = false) => ({
+  employeeId, day: `${prevMonth}-${String(day).padStart(2, '0')}`, workMinutes, pauseMinutes, doctorMinutes: 0, incomplete,
+})
+const TOTALS = [total(ANNA.id, 3, 550, 30), total(ANNA.id, 4, 480), total(BERND.id, 3, 480)]
+
 function collectErrors(page: Page): string[] {
   const errors: string[] = []
   page.on('console', (message) => {
@@ -46,7 +51,7 @@ function collectErrors(page: Page): string[] {
   return errors
 }
 
-async function mockHr(page: Page, { events = EVENTS, fail = false, ranges = [] as string[] } = {}) {
+async function mockHr(page: Page, { events = EVENTS, totals = TOTALS, fail = false, ranges = [] as string[] } = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
@@ -63,6 +68,11 @@ async function mockHr(page: Page, { events = EVENTS, fail = false, ranges = [] a
   )
   await page.route(/\/api\/hr\/leave(\?.*)?$/, (route) => route.fulfill(json([])))
   await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json({ workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false })))
+  await page.route(/\/api\/hr\/attendance\/day-totals/, (route) => {
+    const from = new URL(route.request().url()).searchParams.get('from') ?? ''
+    if (fail) return route.fulfill(json({ statusCode: 500, message: 'Auswertung kaputt' }, 500))
+    return route.fulfill(json(from.startsWith(prevMonth) ? totals : []))
+  })
   await page.route(/\/api\/hr\/attendance(\?.*)?$/, (route) => {
     const url = new URL(route.request().url())
     ranges.push(`${url.searchParams.get('from')}..${url.searchParams.get('to')}`)
@@ -128,4 +138,29 @@ test('WHEN exporting THEN the CSV has employee, date, times and totals', async (
   expect(errors).toEqual([])
   expect(csv).toContain('Anna Leiter;Summe;;;17:10;0:30;0:00')
   await testInfo.attach('hr-clock-month-export-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
+
+test('WHEN a night shift 22:00-06:00 with break is exported THEN month and CSV show 2:00 h, 5:30 h and 7:30 h (AUT-2997)', async ({ page }, testInfo) => {
+  const errors = collectErrors(page)
+  const night = [
+    event('n1', ANNA.id, 'CLOCK_IN', 8, '22:00'),
+    event('n2', ANNA.id, 'PAUSE', 9, '02:00'),
+    event('n3', ANNA.id, 'CLOCK_IN', 9, '02:30'),
+    event('n4', ANNA.id, 'CLOCK_OUT', 9, '06:00'),
+  ]
+  await mockHr(page, { events: night, totals: [total(ANNA.id, 8, 120), total(ANNA.id, 9, 330, 30)] })
+  await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
+  const region = page.getByRole('region', { name: 'Monatsauswertung' })
+  await expect(region.getByText('7:30').first()).toBeVisible()
+  await expect(page.getByTestId('month-incomplete')).toHaveCount(0)
+  await testInfo.attach('hr-clock-month-night-shift-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('month-attendance-export').click()])
+  const stream = await download.createReadStream()
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+  const csv = Buffer.concat(chunks).toString('utf8')
+  expect(csv).toContain(`Anna Leiter;${prevMonth}-08;22:00;;2:00;0:00;0:00;`)
+  expect(csv).toContain(`Anna Leiter;${prevMonth}-09;02:30;06:00;5:30;0:30;0:00;`)
+  expect(csv).toContain('Anna Leiter;Summe;;;7:30;0:30;0:00')
+  expect(errors).toEqual([])
 })

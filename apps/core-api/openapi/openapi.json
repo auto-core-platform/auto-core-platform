@@ -23283,6 +23283,61 @@
         ]
       }
     },
+    "/api/hr/attendance/day-totals": {
+      "get": {
+        "operationId": "HrController_attendanceDayTotals",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-22",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceDayTotalsDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN only, max 31 days)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/attendance/summary": {
       "get": {
         "operationId": "HrController_attendanceSummary",
@@ -66250,6 +66305,44 @@
         "required": [
           "state",
           "event"
+        ]
+      },
+      "AttendanceDayTotalsDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-08"
+          },
+          "workMinutes": {
+            "type": "number",
+            "description": "Minutes worked on this local day"
+          },
+          "pauseMinutes": {
+            "type": "number",
+            "description": "Minutes on break on this local day"
+          },
+          "doctorMinutes": {
+            "type": "number",
+            "description": "Minutes at the doctor on this local day"
+          },
+          "incomplete": {
+            "type": "boolean",
+            "description": "Past day whose last interval is never closed (a shift over midnight closed later is complete)"
+          }
+        },
+        "required": [
+          "employeeId",
+          "day",
+          "workMinutes",
+          "pauseMinutes",
+          "doctorMinutes",
+          "incomplete"
         ]
       },
       "CreateHrAttendanceDto": {

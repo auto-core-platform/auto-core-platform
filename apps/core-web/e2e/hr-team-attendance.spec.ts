@@ -49,6 +49,7 @@ async function mockHr(page: Page, { events = [], leave = [], failAttendance = fa
   )
   await page.route(/\/api\/hr\/leave(\?.*)?$/, (route) => route.fulfill(json(leave)))
   await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json({ workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false })))
+  await page.route(/\/api\/hr\/attendance\/day-totals/, (route) => route.fulfill(json([])))
   await page.route(/\/api\/hr\/attendance(\?.*)?$/, (route) =>
     failAttendance
       ? route.fulfill(json({ statusCode: 500, message: 'x' }, 500))

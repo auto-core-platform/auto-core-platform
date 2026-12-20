@@ -70,6 +70,7 @@ async function mockHr(page: Page, events: Row[], handlers: { onPunch?: (body: Re
     route.fulfill(json({ data: [{ id: EMPLOYEE_ID, name: 'Werkstattleiter', role: 'MECHANIC', isActive: true }], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } })),
   )
   await page.route(/\/api\/hr\/leave(\?.*)?$/, (route) => route.fulfill(json([])))
+  await page.route(/\/api\/hr\/attendance\/day-totals/, (route) => route.fulfill(json([])))
   await page.route(/\/api\/hr\/attendance(\?.*)?$/, async (route) => {
     const request = route.request()
     if (request.method() === 'POST') {

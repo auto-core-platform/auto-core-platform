@@ -20,6 +20,7 @@ import {
   CreateHrAttendanceShiftDto,
   QueryHrAttendanceDto,
   QueryHrAttendanceSummaryDto,
+  AttendanceDayTotalsDto,
 } from './dto/hr-attendance.dto.js';
 import {
   AttendanceDaySummaryDto,
@@ -110,6 +111,18 @@ export class HrController {
     @Query() query: QueryHrAttendanceDto,
   ): Promise<AttendanceEventResponseDto[]> {
     return this.attendance.getAttendance(query);
+  }
+
+  @Get('attendance/day-totals')
+  @ApiOperation({
+    summary:
+      'Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN only, max 31 days)',
+  })
+  @ApiResponse({ status: 200, type: [AttendanceDayTotalsDto] })
+  async attendanceDayTotals(
+    @Query() query: QueryHrAttendanceDto,
+  ): Promise<AttendanceDayTotalsDto[]> {
+    return this.attendance.getAttendanceDayTotals(query);
   }
 
   @Get('attendance/summary')

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 
 import { useEmployees } from '@/api/employees'
-import { useHrAttendance } from '@/api/hr'
+import { useHrAttendance, useHrAttendanceDayTotals } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
@@ -125,7 +125,10 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
   const [monthParam, setMonth] = useSearchParamValue('month')
   const month = parseMonthParam(monthParam) ?? currentMonth
   const { from, to } = monthRange(month)
-  const { data: events = [], isLoading, error } = useHrAttendance(from, to)
+  const { data: events = [], isLoading: eventsLoading, error: eventsError } = useHrAttendance(from, to)
+  const { data: totals = [], isLoading: totalsLoading, error: totalsError } = useHrAttendanceDayTotals(from, to)
+  const isLoading = eventsLoading || totalsLoading
+  const error = eventsError ?? totalsError
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
 
   const { data: allEmployees } = useEmployees({ includeInactive: true, fetchAll: true })
@@ -134,11 +137,11 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
 
   const rows = useMemo(
     () => sortMonthRows(
-      buildMonthRows(events, employeeNames, timezone, today, new Date(), { known: knownNames, unknown: unknownName }),
+      buildMonthRows(events, employeeNames, timezone, totals, { known: knownNames, unknown: unknownName }),
       queryParams.sortField,
       queryParams.sortDirection,
     ),
-    [events, employeeNames, timezone, today, knownNames, unknownName, queryParams.sortField, queryParams.sortDirection],
+    [events, employeeNames, timezone, totals, knownNames, unknownName, queryParams.sortField, queryParams.sortDirection],
   )
   const firstDayOf = useMemo(() => (row: MonthEmployeeRow) => row.days.find((d) => d.incomplete)?.day ?? row.days[0]?.day ?? from, [from])
   const columns = useMonthColumns(t, onOpenDay, firstDayOf)
