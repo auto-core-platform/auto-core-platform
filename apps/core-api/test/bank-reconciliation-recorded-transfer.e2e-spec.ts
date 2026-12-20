@@ -65,8 +65,8 @@ describe('Bank reconciliation: manually recorded transfer (AUT-2913, e2e)', () =
     });
 
   it('offers the recorded transfer, links it without booking again and unlinks only the connection', async () => {
-    const invoice = await fixture.invoice('RE-LINK-FULL');
-    const transfer = await fixture.transfer('RE-LINK-FULL');
+    const invoice = await fixture.invoice('RE-LINK-1001');
+    const transfer = await fixture.transfer('RE-LINK-1001');
     await record(invoice.id, '120.00');
     const [recorded] = await payments(invoice.id);
 
@@ -74,7 +74,7 @@ describe('Bank reconciliation: manually recorded transfer (AUT-2913, e2e)', () =
     expect(offered.body.recordedTransfers).toEqual([
       expect.objectContaining({
         paymentId: recorded.id,
-        invoiceNumber: 'RE-LINK-FULL',
+        invoiceNumber: 'RE-LINK-1001',
         amount: '120.00',
         transferDate: viennaToday(),
       }),
@@ -123,8 +123,8 @@ describe('Bank reconciliation: manually recorded transfer (AUT-2913, e2e)', () =
   });
 
   it('asks for a deliberate decision before a second payment of the same amount', async () => {
-    const invoice = await fixture.invoice('RE-LINK-PART', 300);
-    const transfer = await fixture.transfer('RE-LINK-PART', 100);
+    const invoice = await fixture.invoice('RE-LINK-1002', 300);
+    const transfer = await fixture.transfer('RE-LINK-1002', 100);
     await record(invoice.id, '100.00');
 
     const refused = await confirm(transfer.id, invoice.id).expect(409);
@@ -138,8 +138,8 @@ describe('Bank reconciliation: manually recorded transfer (AUT-2913, e2e)', () =
   });
 
   it('does not offer a recorded transfer of another amount and refuses to link it', async () => {
-    const invoice = await fixture.invoice('RE-LINK-OTHER', 300);
-    const transfer = await fixture.transfer('RE-LINK-OTHER', 100);
+    const invoice = await fixture.invoice('RE-LINK-1003', 300);
+    const transfer = await fixture.transfer('RE-LINK-1003', 100);
     await record(invoice.id, '50.00');
     const [recorded] = await payments(invoice.id);
 
@@ -150,8 +150,8 @@ describe('Bank reconciliation: manually recorded transfer (AUT-2913, e2e)', () =
   });
 
   it('keeps the link route closed for roles without bank access', async () => {
-    const invoice = await fixture.invoice('RE-LINK-ROLE');
-    const transfer = await fixture.transfer('RE-LINK-ROLE');
+    const invoice = await fixture.invoice('RE-LINK-1004');
+    const transfer = await fixture.transfer('RE-LINK-1004');
     await record(invoice.id, '120.00');
     const [recorded] = await payments(invoice.id);
     await link(transfer.id, recorded.id, sales).expect(403);
