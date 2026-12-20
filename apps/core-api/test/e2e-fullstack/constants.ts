@@ -40,3 +40,9 @@ export const E2E_FULLSTACK_LEGACY_PREVIOUS_LAST = 'Altbestand';
 export const E2E_FULLSTACK_LEGACY_NEW_FIRST = 'Noah';
 export const E2E_FULLSTACK_LEGACY_NEW_LAST = 'Neuhalter';
 export const E2E_FULLSTACK_LEGACY_PLATE = 'W-1752LG';
+
+/** AUT-2817: customers for the delete flow (open privacy request, signed privacy request). */
+export const E2E_FULLSTACK_DELETE_OPEN_FIRST = 'Loeschtest';
+export const E2E_FULLSTACK_DELETE_OPEN_LAST = 'Offeneanfrage';
+export const E2E_FULLSTACK_DELETE_PROOF_FIRST = 'Loeschtest';
+export const E2E_FULLSTACK_DELETE_PROOF_LAST = 'Nachweisvorhanden';

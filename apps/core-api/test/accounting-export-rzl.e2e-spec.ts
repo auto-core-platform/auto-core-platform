@@ -8,9 +8,7 @@ import {
   DEFAULT_RZL_FORMAT_VERSION,
   RZL_SERIALIZER_RELEASE_ENV,
 } from '../src/finance/accounting-profile/accounting-profile.codes.js';
-import {
-  FIXED_SOURCE_CATEGORY_KEYS,
-} from '../src/finance/accounting-profile/accounting-profile.types.js';
+import { FIXED_SOURCE_CATEGORY_KEYS } from '../src/finance/accounting-profile/accounting-profile.types.js';
 import {
   createTenantAwarePrisma,
   createTestAuthToken,
@@ -347,7 +345,9 @@ describe('RZL accounting export (e2e)', () => {
       .send({ expectedVersion: profile.body.version, isEnabled: true })
       .expect(200);
 
-    const preview = await previewRzlExport('2026-11-01', '2026-11-30').expect(200);
+    const preview = await previewRzlExport('2026-11-01', '2026-11-30').expect(
+      200,
+    );
     expect(preview.body.canGenerate).toBe(false);
 
     const generated = await generateRzlExport({
@@ -371,9 +371,10 @@ describe('RZL accounting export (e2e)', () => {
 
   it('RZ-02: reports incomplete RZL configuration as global blockers', async () => {
     process.env[RZL_SERIALIZER_RELEASE_ENV] = 'true';
-    const profile = await tenantPrisma.legalEntityAccountingProfile.findFirstOrThrow({
-      where: { tenant_id: tenant.tenantId, legal_entity_id: atEntityId },
-    });
+    const profile =
+      await tenantPrisma.legalEntityAccountingProfile.findFirstOrThrow({
+        where: { tenant_id: tenant.tenantId, legal_entity_id: atEntityId },
+      });
     await tenantPrisma.legalEntityAccountingProfile.update({
       where: profileWhere(),
       data: {
@@ -388,7 +389,9 @@ describe('RZL accounting export (e2e)', () => {
       },
     });
 
-    const preview = await previewRzlExport('2026-11-01', '2026-11-30').expect(200);
+    const preview = await previewRzlExport('2026-11-01', '2026-11-30').expect(
+      200,
+    );
     expect(preview.body.canGenerate).toBe(false);
     expect(preview.body.blockers).toEqual(
       expect.arrayContaining([
@@ -424,7 +427,9 @@ describe('RZL accounting export (e2e)', () => {
     await finalizeAtInvoice(1, 100, '2028-06-12');
     await closeFinancePeriod(prisma, tenant.tenantId, '2028-06-30');
 
-    const preview = await previewRzlExport('2028-06-01', '2028-06-30').expect(200);
+    const preview = await previewRzlExport('2028-06-01', '2028-06-30').expect(
+      200,
+    );
     expect(preview.body.canGenerate).toBe(true);
     expect(preview.body.blockers).toEqual([]);
     expect(preview.body.rowCount).toBe(1);
@@ -456,11 +461,15 @@ describe('RZL accounting export (e2e)', () => {
     const second = await downloadRun(generated.body.id);
     expect(first.body.equals(second.body)).toBe(true);
     expect(
-      createHash('sha256').update(first.body as Buffer).digest('hex'),
+      createHash('sha256')
+        .update(first.body as Buffer)
+        .digest('hex'),
     ).toBe(generated.body.sha256);
 
     const csv = (first.body as Buffer).toString('latin1');
-    expect(csv.startsWith('K;"RZL-FIBU-IMPORT-ACP-DRAFT-1";"FN-AT-1";')).toBe(true);
+    expect(csv.startsWith('K;"RZL-FIBU-IMPORT-ACP-DRAFT-1";"FN-AT-1";')).toBe(
+      true,
+    );
     expect(csv).toContain('B;AR;');
     expect(csv).toContain('S;120,00;"2000";"8400";20;');
     expect(csv.endsWith('\r\n')).toBe(true);
@@ -490,7 +499,9 @@ describe('RZL accounting export (e2e)', () => {
     await finalizeAtInvoice(1, 100, '2029-03-10');
     await closeFinancePeriod(prisma, tenant.tenantId, '2029-03-31');
 
-    const preview = await previewRzlExport('2029-03-01', '2029-03-31').expect(200);
+    const preview = await previewRzlExport('2029-03-01', '2029-03-31').expect(
+      200,
+    );
     const generated = await generateRzlExport({
       legalEntityId: atEntityId,
       dateFrom: '2029-03-01',
@@ -519,8 +530,66 @@ describe('RZL accounting export (e2e)', () => {
     const afterMutation = await downloadRun(generated.body.id);
     expect(afterMutation.body.equals(beforeMutation.body)).toBe(true);
     expect(
-      createHash('sha256').update(afterMutation.body as Buffer).digest('hex'),
+      createHash('sha256')
+        .update(afterMutation.body as Buffer)
+        .digest('hex'),
     ).toBe(generated.body.sha256);
+
+    await tenantPrisma.legalEntityAccountingProfile.update({
+      where: profileWhere(),
+      data: { is_enabled: false },
+    });
+  });
+
+  // Dates are built from the day number, not typed as literals (e2e date guard).
+  const august = (day: number) =>
+    new Date(Date.UTC(2028, 7, day)).toISOString().slice(0, 10);
+
+  it('RZ-03b: leaves a cancelled invoice out of the RZL run and still generates (AUT-2876)', async () => {
+    process.env[RZL_SERIALIZER_RELEASE_ENV] = 'true';
+    await openFinancePeriod();
+    await tenantPrisma.legalEntityAccountingProfile.update({
+      where: profileWhere(),
+      data: {
+        is_enabled: true,
+        serializer_params: {
+          rzl: {
+            firmNumber: 'FN-AT-1',
+            costCenterLength: null,
+            steuercodes: { vat20: '20', vat13: '13', vat10: '10' },
+          },
+        },
+      },
+    });
+    await finalizeAtInvoice(1, 100, august(12));
+    const cancelled = await finalizeAtInvoice(1, 250, august(13));
+    await closeFinancePeriod(prisma, tenant.tenantId, august(31));
+    await tenantPrisma.invoice.updateMany({
+      where: { id: cancelled.id },
+      data: { status: 'CANCELLED' },
+    });
+
+    const preview = await previewRzlExport(august(1), august(31)).expect(
+      200,
+    );
+    expect(preview.body.blockers).toEqual([]);
+    expect(preview.body.canGenerate).toBe(true);
+    expect(preview.body.rowCount).toBe(1);
+    expect(preview.body.leftOut).toMatchObject({
+      documentCount: 1,
+      documents: [{ id: cancelled.id, code: 'CANCELLED_DOCUMENT' }],
+    });
+
+    const generated = await generateRzlExport({
+      legalEntityId: atEntityId,
+      dateFrom: august(1),
+      dateTo: august(31),
+      previewHash: preview.body.previewHash,
+      profileVersion: preview.body.profileVersion,
+      idempotencyKey: `rzl-left-out-${randomUUID()}`,
+      acknowledgeOverlap: true,
+    }).expect(201);
+    expect(generated.body.leftOutCount).toBe(1);
 
     await tenantPrisma.legalEntityAccountingProfile.update({
       where: profileWhere(),

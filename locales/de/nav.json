@@ -321,5 +321,13 @@
     "notFound": "Seite nicht gefunden",
     "tyrePrepare": "Reifen vorbereiten",
     "mechanicLeave": "Mein Urlaub"
+  },
+  "tenantContextMismatch": {
+    "title": "Anderes Autohaus aktiv",
+    "body": "Sie arbeiten inzwischen in {{active}}. Nichts wurde gespeichert. Ihre Eingaben bleiben stehen.",
+    "backTo": "Zurück zu {{name}}",
+    "close": "Schließen",
+    "backFailed": "Wechsel nicht möglich. Bitte Seite neu laden.",
+    "bodyUnknown": "Sie arbeiten inzwischen in einem anderen Autohaus. Nichts wurde gespeichert. Ihre Eingaben bleiben stehen."
   }
 }

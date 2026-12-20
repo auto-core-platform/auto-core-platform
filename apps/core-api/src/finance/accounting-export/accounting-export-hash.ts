@@ -27,6 +27,8 @@ export function computePreviewHash(input: {
   profileVersion: number;
   siteIds: string[];
   documents: AccountingExportManifestDocument[];
+  /** Left-out document ids; hashed only when present, so runs without any keep their hash. */
+  leftOutIds?: string[];
 }): string {
   const payload = {
     legalEntityId: input.legalEntityId,
@@ -53,6 +55,9 @@ export function computePreviewHash(input: {
         snapshotHash: document.snapshotHash,
         lineIds: [...document.lineIds].sort(),
       })),
+    ...(input.leftOutIds?.length
+      ? { leftOut: [...input.leftOutIds].sort() }
+      : {}),
   };
 
   return createHash('sha256').update(canonicalize(payload)).digest('hex');

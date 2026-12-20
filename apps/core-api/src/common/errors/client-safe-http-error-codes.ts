@@ -132,6 +132,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TENANT_MEMBER_IDP_UNAVAILABLE',
   'CONTEXT_REQUIRED',
   'CONTEXT_MISMATCH',
+  // AUT-3220: a write from a page that shows another tenant than the active one.
+  'TENANT_CONTEXT_MISMATCH',
   'CAPABILITY_UNAVAILABLE',
   // Workshop command operational codes
   'AUDIO_EMPTY',
@@ -507,6 +509,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_QUANTITY_TOO_LARGE',
   'STOCK_QUANTITY_LIMIT_EXCEEDED',
   'STOCK_ADJUST_COUNT_CONFLICT',
+  // AUT-3123: a correction below the reserved quantity names the orders that hold it.
+  'STOCK_ADJUST_BELOW_RESERVED',
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
   'PART_REQUEST_QTY_TOO_LARGE',
@@ -640,6 +644,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_BILL_TO_CHAIN',
   'CUSTOMER_BILL_TO_NOT_FOUND',
   'CUSTOMER_RETENTION_BLOCKS_DELETE',
+  'CUSTOMER_IS_COST_BEARER_PAYER',
+  'CUSTOMER_HAS_SIGNATURE_PROOF',
   'COMMUNICATION_CONTROLLER_REQUIRED',
   // Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy.
   'ESTIMATE_APPROVAL_NOT_FOUND',
@@ -677,6 +683,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Back-office workshop role gate (task writes, checklist, waiting tasks, completion). UI maps it to the errors:codes copy.
   'WORKSHOP_ROLE_FORBIDDEN',
   // AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines.
+  'WORKSHOP_TASK_LABOR_RUNNING',
   'WORKSHOP_TASK_PARTS_INCOMPLETE',
   'TASK_HAS_OPEN_PART_REQUEST',
   'WORKSHOP_INVALID_CATALOG_ITEM',
@@ -854,9 +861,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'AGENT_POLICY_LOOSER_THAN_PLATFORM',
   'AGENT_POLICY_UNKNOWN_ACTION_TYPE',
   'AGENT_POLICY_VERSION_CONFLICT',
+  'AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN',
   'AGENT_PROPOSAL_ORDER_CANCELLED',
   'AGENT_PROPOSAL_ORDER_INVOICED',
   'AGENT_PROPOSAL_ORDER_LOCKED',
+  'AGENT_PROPOSAL_PAYLOAD_INVALID',
   'AGENT_PROPOSAL_TARGET_CHANGED',
   'BRAND_ASSET_INVALID',
   'BRAND_ASSET_NOT_ATTACHABLE',
@@ -1538,12 +1547,16 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // The task the mechanic is already clocked in on, so the client can offer to switch.
   LABOR_ENTRY_ALREADY_OPEN: ['runningTaskId'],
   // Comma-joined part lines (number, description, quantity) that block completing a workshop task.
+  // Mechanics with time still running on a task the office moves off IN_PROGRESS.
+  WORKSHOP_TASK_LABOR_RUNNING: ['mechanicName'],
   WORKSHOP_TASK_PARTS_INCOMPLETE: ['parts'],
   TASK_HAS_OPEN_PART_REQUEST: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],
   LEAVE_BEFORE_HIRE_DATE: ['hiredOn'],
   LEAVE_NO_WORK_SCHEDULE: ['date'],
   // Names the booked period (dd.MM.yyyy HH:mm), the follow-up customer's display name only, and the lowest valid return odometer.
+  // AUT-3220: the tenant the user works in now; the web notice names it.
+  TENANT_CONTEXT_MISMATCH: ['activeTenantId'],
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo', 'bookedBy'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],
@@ -1587,6 +1600,13 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STOCK_ADJUST_INSUFFICIENT_ON_HAND: ['locationName', 'available'],
   // Count-mode correction: names the bin and its current on-hand quantity.
   STOCK_ADJUST_COUNT_CONFLICT: ['locationName', 'available'],
+  // Names the bin, its reserved quantity and the holding orders (comma-joined numbers and ids).
+  STOCK_ADJUST_BELOW_RESERVED: [
+    'locationName',
+    'reserved',
+    'orderNumbers',
+    'orderIds',
+  ],
   // Names the first line, and all lines (comma-joined), whose posting would take on-hand below reserved.
   INVENTORY_COUNT_POSTING_BELOW_RESERVED: [
     'sku',

@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { SafeTrans } from '@/lib/i18n'
 import { useSearchParams } from 'react-router-dom'
 import { AutoPreview } from './auto-preview'
+import { LeftOutNotice, LeftOutRunDetail, generatedToastDescription } from './accounting-export-left-out'
 import { ExportBackToReadinessLink } from './export-back-to-readiness-link'
 import { readAccountingExportScope } from '@/pages/finance/accounting-export-links'
 import { toast } from 'sonner'
@@ -482,10 +483,7 @@ export function AccountingExportSettingsPanel({
       setLastGeneratedId(created.id)
       setLastGeneratedSha256(created.sha256)
       toast.success(t('accountingExport.toast.generated'), {
-        description: t('accountingExport.toast.generatedDescription', {
-          documents: created.documentCount,
-          hash: truncateHash(created.sha256),
-        }),
+        description: generatedToastDescription(t, created, truncateHash(created.sha256)),
       })
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('accountingExport.toast.generateFailed')))
@@ -517,6 +515,12 @@ export function AccountingExportSettingsPanel({
         accessorKey: 'documentCount',
         enableSorting: false,
         header: t('accountingExport.history.columns.documents'),
+      },
+      {
+        accessorKey: 'leftOutCount',
+        enableSorting: false,
+        header: t('accountingExport.history.columns.leftOut'),
+        cell: ({ row }) => formatNumber(row.original.leftOutCount),
       },
       {
         accessorKey: 'createdAt',
@@ -777,7 +781,14 @@ export function AccountingExportSettingsPanel({
             </div>
           ) : null}
 
-          {preview.documentCount === 0 && preview.blockers.length === 0 ? (
+          <LeftOutNotice
+            count={preview.leftOut.documentCount}
+            gross={preview.leftOut.grossTotal}
+            documents={preview.leftOut.documents}
+            filename={`left-out-documents_${preview.dateFrom}_${preview.dateTo}.csv`}
+          />
+
+          {preview.documentCount === 0 && preview.blockers.length === 0 && preview.leftOut.documentCount === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t('accountingExport.preview.emptyPeriod')}
             </p>
@@ -906,6 +917,12 @@ export function AccountingExportSettingsPanel({
                   {formatDateTime(detailQuery.data.createdAt)}
                 </p>
               </div>
+              <LeftOutRunDetail
+                count={detailQuery.data.leftOutCount}
+                gross={detailQuery.data.leftOutGross}
+                documents={detailQuery.data.leftOutDocuments}
+                filename={`left-out-documents_${detailQuery.data.dateFrom}_${detailQuery.data.dateTo}.csv`}
+              />
               <Button
                 type="button"
                 className="w-full"

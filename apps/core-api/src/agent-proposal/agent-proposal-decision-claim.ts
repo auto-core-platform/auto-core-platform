@@ -9,6 +9,7 @@ import type { TenantUserContact } from '../common/services/tenant-user-contact.u
 import type { PendingActionExecutor } from '../pending-action-executor/pending-action-executor.service.js';
 import { deleteCommandReplays } from '../workshop-command/workshop-command-session-cleanup.js';
 import { StaleProposalTargetException } from '../pending-action-executor/pending-action-executor.util.js';
+import { sanitizeValidatorError } from './agent-proposal-submit-validation.js';
 import { siteBoundExecutionContext } from './site-bound-pending-actions.js';
 import { proposalUserAuditBase } from './agent-proposal-decision-audit.js';
 import { toAgentProposalResponseDto } from './agent-proposal-response.mapper.js';
@@ -130,7 +131,8 @@ export async function claimAndExecuteProposal(
       tenantId,
       now,
     );
-  } catch (error) {
+  } catch (rawError) {
+    const error = sanitizeValidatorError(rawError);
     if (claimed) {
       await markExecutionFailed({
         prisma,

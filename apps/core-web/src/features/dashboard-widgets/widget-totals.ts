@@ -10,6 +10,8 @@ export type WidgetData = {
   total: number
   /** The client narrows the rows by a `filter_*` value or a search the server total does not reflect. */
   hasClientFilters: boolean
+  /** `filter_*` fields of the widget href its source does not know: the numbers would not match the list. */
+  unsupportedFilters: string[]
 }
 
 /** The request returned only one page of a longer result, so anything computed from the rows alone is partial. */

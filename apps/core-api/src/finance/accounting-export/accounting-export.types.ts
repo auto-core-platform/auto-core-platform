@@ -22,6 +22,23 @@ export type AccountingExportBlocker = {
   documentNumber?: string | null;
 };
 
+export type AccountingExportLeftOutDocument = {
+  id: string;
+  kind: AccountingExportDocumentKind;
+  number: string | null;
+  date: string;
+  grossTotal: string | null;
+  code: AccountingExportBlockerCode;
+  message: string;
+};
+
+/** Documents the profile cannot book; reported with the run, never in the file (AUT-2876). */
+export type AccountingExportLeftOut = {
+  documentCount: number;
+  grossTotal: string;
+  documents: AccountingExportLeftOutDocument[];
+};
+
 export type AccountingExportManifestDocument = {
   id: string;
   kind: AccountingExportDocumentKind;

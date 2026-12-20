@@ -1252,6 +1252,11 @@
     "undoNotes": {
       "action": "Rückgängig"
     },
+    "laborRunning": {
+      "title": "Zeit beenden?",
+      "body": "{{name}} arbeitet gerade daran. Zeit beenden und Status ändern?",
+      "confirm": "Zeit beenden"
+    },
     "toast": {
       "notesSaved": "Interne Notizen gespeichert",
       "notesSaveFailed": "Notizen konnten nicht gespeichert werden",

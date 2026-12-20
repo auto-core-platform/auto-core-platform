@@ -15,7 +15,7 @@ import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { isCustomerUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
-import { infiniteListQueryOptions, refreshInfiniteLists } from '@/lib/infinite-list-query'
+import { infiniteListQueryOptions, refreshInfiniteLists, removeRowFromInfiniteLists } from '@/lib/infinite-list-query'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { patchRecordInCache, restoreRecordFields } from '@/lib/optimistic-record-patch'
 
@@ -132,11 +132,25 @@ export function customerDetailQueryOptions<TCustomer = NormalizedCustomer>(id: s
             return {
                 ...json,
                 workshop_orders: normalizeWorkshopOrders(json.workshop_orders),
+                open_workshop_orders: json.open_workshop_orders ? normalizeWorkshopOrders(json.open_workshop_orders) : undefined,
             } as TCustomer
         },
         staleTime: CUSTOMER_DETAIL_STALE_MS,
         gcTime: DETAIL_PREFETCH_GC_MS,
     }
+}
+
+export type CustomerInvoiceHistoryPage = {
+    invoices: Array<Record<string, unknown> & { id: string }>
+    invoices_meta: { page: number; totalCount: number; hasMore: boolean }
+}
+
+/** One further page of the customer's invoice history (page size = server default). */
+export async function fetchCustomerInvoiceHistoryPage(id: string, page: number): Promise<CustomerInvoiceHistoryPage> {
+    const response = await fetchWithAuth(`/api/customers/${id}?historyPage=${page}`)
+    if (!response.ok) throw new Error('Failed to fetch customer invoices')
+    const json = await response.json()
+    return { invoices: json.invoices ?? [], invoices_meta: json.invoices_meta }
 }
 
 export function useCustomer<TCustomer = NormalizedCustomer>(id: string) {
@@ -224,7 +238,9 @@ export function useDeleteCustomer() {
             }
             return response.json()
         },
-        onSuccess: () => {
+        onSuccess: (_result, id) => {
+            // Cursor lists keep their loaded pages: the row is removed and the count adjusted, not refetched (AUT-2817).
+            removeRowFromInfiniteLists(queryClient, customerKeys.cursorLists(), id)
             queryClient.invalidateQueries({ queryKey: customerKeys.all })
         },
     })

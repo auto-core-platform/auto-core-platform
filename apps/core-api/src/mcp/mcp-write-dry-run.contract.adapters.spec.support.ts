@@ -94,6 +94,9 @@ export function buildRealAdapterServices(): RealAdapterServices {
     employee: {
       findFirst: jest.fn().mockResolvedValue({ id: 'employee-1' }),
     },
+    laborEntry: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     workshopTask: {
       findFirst: jest.fn().mockResolvedValue({
         id: TASK_ID,

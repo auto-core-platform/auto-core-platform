@@ -40,6 +40,7 @@ import {
   assertTaskPartsComplete,
   WORKSHOP_TASK_PARTS_INCOMPLETE,
 } from '../parts-requisition/task-parts-conflict.js';
+import { endRunningLaborForStatusChange } from './workshop-task-running-labor.js';
 import type { CreateWorkshopTaskDto } from './dto/create-workshop-task.dto.js';
 import {
   assertSplitInvoicingAllowedFor,
@@ -863,6 +864,13 @@ export async function executeTaskUpdateTransaction(params: {
     dto.warrantyClaimId,
   );
 
+  await endRunningLaborForStatusChange(tx, {
+    tenantId,
+    taskId,
+    currentStatus: task.status,
+    nextStatus: dto.status,
+    endOpenLabor: dto.endOpenLabor,
+  });
   await executeTaskUpdate({
     tx,
     tenantId,

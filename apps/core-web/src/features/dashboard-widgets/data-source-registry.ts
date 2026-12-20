@@ -1,6 +1,6 @@
 import { normalizeWidgetRows } from '@/features/dashboard-widgets/widget-row-normalizers'
 import { withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
-import { buildDataTableUrl } from '@/api/data-table-query'
+import { buildDataTableUrl, resolveListSearch } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
 import { fetchCursorPageWithCount } from '@/api/cursor-list'
 import {
@@ -11,6 +11,12 @@ import {
 } from '@/api/workshop-order-filters'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { applyClientFiltersAndSort, parseDataTableQueryParams } from '@/features/dashboard-widgets/utils'
+import {
+  purchaseInvoiceDueFilter,
+  purchaseInvoiceStatusFilter,
+  purchaseInvoiceVendorFilter,
+} from '@/api/purchase-invoice-filters'
+import { VENDOR_BRAND_FILTER_FIELD } from '@/api/vendor-list'
 import { parseVehicleKind } from '@/lib/vehicle-kind'
 import { MAX_LIST_PAGE_SIZE, MAX_VEHICLE_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 
@@ -22,6 +28,11 @@ type WidgetSourceDefinition = {
   searchSentToApi?: false
   /** `filter_*` fields the API applies exactly: they are not applied again on the client, so the server total stays exact. */
   serverFilterFields?: readonly string[]
+  /**
+   * Row fields the client matches a `filter_*` value against (substring). A `filter_*` field in neither list is not
+   * known to the widget: it is never matched on a row (which would drop every row) and the widget says so instead.
+   */
+  clientFilterFields?: readonly string[]
   /** The href a widget stores for the list URL the user is on; a list default the widget would not know becomes explicit. */
   widgetHref?: (href: string) => string
   /**
@@ -69,6 +80,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     widgetHref: explicitWorkshopOrderHref,
     // `status` is the quick filter / order status of the list; the API applies it, the client never matches it on a row.
     serverFilterFields: [...Object.keys(WORKSHOP_ORDER_EXACT_FILTER_MAP), 'status'],
+    clientFilterFields: ['order_number', 'id', 'customer.first_name', 'customer.last_name', 'vehicle.make', 'vehicle.model', 'vehicle.plate'],
     buildApiUrl: (queryParams) =>
       buildDataTableUrl('/api/workshop/orders', resolveWorkshopOrderDays(withWidgetQuickFilter(queryParams)), {
         exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP,
@@ -86,13 +98,23 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'purchase-bills',
     pathPrefix: '/purchase-bills',
+    // The list's status, due (`overdue`, `due_soon`, `skonto`) and vendor filters, sent as the list sends them.
+    serverFilterFields: ['status', 'due', 'vendorId'],
+    clientFilterFields: ['vendor_invoice_number', 'vendor.name'],
     buildApiUrl: (queryParams) => {
       const params = new URLSearchParams()
       params.set('page', '1')
       params.set('pageSize', String(MAX_LIST_PAGE_SIZE))
       if (queryParams.sortField) params.set('sortBy', queryParams.sortField)
       if (queryParams.sortDirection) params.set('order', queryParams.sortDirection)
-      setStatusAndSearch(params, queryParams)
+      const status = purchaseInvoiceStatusFilter(queryParams)
+      if (status) params.set('status', status)
+      const due = purchaseInvoiceDueFilter(queryParams)
+      if (due) params.set('due', due)
+      const vendorId = purchaseInvoiceVendorFilter(queryParams)
+      if (vendorId) params.set('vendorId', vendorId)
+      const search = resolveListSearch(queryParams, ['vendor_invoice_number'])?.trim()
+      if (search) params.set('search', search)
       return `/api/purchase-invoices?${params.toString()}`
     },
   },
@@ -101,6 +123,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     pathPrefix: '/sales/invoices',
     // `status` (incl. the derived OPEN and OVERDUE) is applied by the API, never again on a row.
     serverFilterFields: ['status'],
+    clientFilterFields: ['invoice_number', 'customer.last_name'],
     cappedCountPath: '/api/sales/invoices/capped-count',
     buildApiUrl: (queryParams) => {
       const params = new URLSearchParams({ pagination: 'cursor', limit: '25' })
@@ -113,6 +136,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     pathPrefix: '/purchase-orders',
     // The status chips (OPEN, ALL, none) map to an API status; the API applies it, the client never matches it on the row.
     serverFilterFields: ['status'],
+    clientFilterFields: ['order_number', 'vendor.name'],
     buildApiUrl: (queryParams) =>
       buildDataTableUrl('/api/purchase-orders', withPurchaseOrderApiStatus(queryParams), {
         exactFilterMap: { status: 'status' },
@@ -122,14 +146,21 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'sales-orders',
     pathPrefix: '/sales-orders',
+    // `status` is one value or a comma list ("Offen" chip); the API applies it, as it does for the list.
+    serverFilterFields: ['status'],
+    clientFilterFields: ['order_number', 'customer.last_name', 'customer.company_name'],
     buildApiUrl: (queryParams) =>
       buildDataTableUrl('/api/sales-orders', queryParams, {
+        exactFilterMap: { status: 'status' },
         searchFallbackFilterFields: ['order_number', 'customer.last_name', 'customer.company_name'],
       }),
   },
   {
     key: 'inventory',
     pathPrefix: '/inventory',
+    // `name` is the list's search, `brand` and `location` are API parameters.
+    serverFilterFields: ['name', 'brand', 'location'],
+    clientFilterFields: ['sku'],
     buildApiUrl: (queryParams) => {
       const params = new URLSearchParams()
       params.set('page', '1')
@@ -139,12 +170,16 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
       if (effectiveSearch) params.set('search', effectiveSearch)
       const brandFilter = queryParams.filters.find((filter) => filter.field === 'brand')?.value
       if (brandFilter) params.set('brand', brandFilter)
+      const locationFilter = queryParams.filters.find((filter) => filter.field === 'location')?.value
+      if (locationFilter) params.set('location', locationFilter)
       return `/api/inventory?${params.toString()}`
     },
   },
   {
     key: 'customers',
     pathPrefix: '/customers',
+    serverFilterFields: ['type', 'restricted', 'privacy_stale'],
+    clientFilterFields: ['last_name', 'email', 'address_city'],
     buildApiUrl: (queryParams) => {
       const params = new URLSearchParams()
       params.set('page', '1')
@@ -152,23 +187,33 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
       if (queryParams.search) params.set('search', queryParams.search)
       if (queryParams.sortField) params.set('sortField', queryParams.sortField)
       if (queryParams.sortDirection) params.set('sortDirection', queryParams.sortDirection)
-      const typeFilter = queryParams.filters.find((filter) => filter.field === 'type')?.value
-      if (typeFilter) params.set('type', typeFilter)
+      for (const field of ['type', 'restricted', 'privacy_stale']) {
+        const value = queryParams.filters.find((filter) => filter.field === field)?.value
+        if (value) params.set(field, value)
+      }
       return `/api/customers?${params.toString()}`
     },
   },
   {
     key: 'vendors',
     pathPrefix: '/vendors',
-    buildApiUrl: (queryParams) =>
-      buildDataTableUrl('/api/vendors', queryParams, {
+    serverFilterFields: [VENDOR_BRAND_FILTER_FIELD],
+    clientFilterFields: ['name', 'email', 'account_number'],
+    buildApiUrl: (queryParams) => {
+      const brandIds = queryParams.filters.find((filter) => filter.field === VENDOR_BRAND_FILTER_FIELD)?.value
+      return buildDataTableUrl('/api/vendors', queryParams, {
         searchFallbackFilterFields: ['name'],
-      }),
+        extraParams: brandIds ? { brandIds } : undefined,
+      })
+    },
   },
   {
     key: 'pickerl-due',
     pathPrefix: '/vehicles/pickerl-due',
     searchSentToApi: false,
+    // `window` and `status` are API parameters; the row has no such field to match.
+    serverFilterFields: ['window', 'status'],
+    clientFilterFields: ['plate', 'vehicle', 'customer'],
     buildApiUrl: (queryParams) => {
       const params = new URLSearchParams()
       params.set('page', '1')
@@ -186,6 +231,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     key: 'gewaehrleistung-due',
     pathPrefix: '/vehicles/gewaehrleistung-due',
     searchSentToApi: false,
+    clientFilterFields: ['vehicle.plate', 'customer.last_name'],
     // Same list as the page: window from `?days=` (30 by default, 60, 90) and the page's default stand "Aktiv".
     buildApiUrl: (_queryParams, searchParams) => {
       const days = searchParams.get('days')
@@ -196,6 +242,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'vehicles',
     pathPrefix: '/vehicles',
+    clientFilterFields: ['make', 'model', 'vin', 'plate', 'year'],
     // The list's `kind` (AUT-1758): a widget made from "Bestand" must not show customer vehicles. Links without
     // `kind` follow the list default (customer vehicles).
     buildApiUrl: (queryParams, searchParams) =>
@@ -239,6 +286,8 @@ export type WidgetRequest = {
    * may not apply it, or only as a looser search term) or a search the API request does not carry.
    */
   hasClientOnlyFilters: boolean
+  /** `filter_*` fields the source knows neither as API parameter nor as row field: not applied, never a silent 0. */
+  unsupportedFilters: string[]
   /** The source is read under the scope context (ADR-0038): fetch only once it is ready, keyed by its digest. */
   scoped: boolean
 }
@@ -257,7 +306,17 @@ export function resolveWidgetRequest(href: string): WidgetRequest | null {
   }
 
   // Fields the API applies exactly are dropped from the client filters, so rows are not narrowed twice.
-  const clientFilters = queryParams.filters.filter((filter) => !source.serverFilterFields?.includes(filter.field))
+  const isServerField = (field: string) => source.serverFilterFields?.includes(field) ?? false
+  const clientFilters = queryParams.filters.filter(
+    (filter) => !isServerField(filter.field) && (source.clientFilterFields?.includes(filter.field) ?? false),
+  )
+  const unsupportedFilters = [
+    ...new Set(
+      queryParams.filters
+        .filter((filter) => !isServerField(filter.field) && !(source.clientFilterFields?.includes(filter.field) ?? false))
+        .map((filter) => filter.field),
+    ),
+  ]
 
   const hasClientOnlySearch = Boolean(queryParams.search?.trim()) && source.searchSentToApi === false
   return {
@@ -265,6 +324,7 @@ export function resolveWidgetRequest(href: string): WidgetRequest | null {
     scoped: source.cappedCountPath !== undefined,
     queryParams: { ...queryParams, filters: clientFilters },
     hasClientOnlyFilters: clientFilters.length > 0 || hasClientOnlySearch,
+    unsupportedFilters,
   }
 }
 

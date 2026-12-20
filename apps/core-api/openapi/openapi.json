@@ -34848,6 +34848,10 @@
           "quantity_available": {
             "type": "number"
           },
+          "availability_clamped": {
+            "type": "boolean",
+            "description": "Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)"
+          },
           "unit": {
             "type": "string",
             "description": "Unit of measure (pcs, l, m, kg, set)"
@@ -35211,6 +35215,10 @@
           },
           "quantity_available": {
             "type": "number"
+          },
+          "availability_clamped": {
+            "type": "boolean",
+            "description": "Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)"
           },
           "unit": {
             "type": "string",
@@ -42893,6 +42901,22 @@
               "$ref": "#/components/schemas/InvoiceSummaryDto"
             }
           },
+          "open_sales_orders": {
+            "maxItems": 100,
+            "description": "All open sales orders, independent of the history page.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesOrderSummaryDto"
+            }
+          },
+          "open_workshop_orders": {
+            "maxItems": 100,
+            "description": "All open workshop orders, independent of the history page.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOrderSummaryDto"
+            }
+          },
           "workshop_orders_meta": {
             "$ref": "#/components/schemas/CustomerHistoryMetaDto"
           },
@@ -44976,6 +45000,73 @@
           "dateTo"
         ]
       },
+      "AccountingExportLeftOutDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "STOCK_ADJUSTMENT",
+              "PURCHASE_INVOICE"
+            ]
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "date": {
+            "type": "string"
+          },
+          "grossTotal": {
+            "type": "string",
+            "nullable": true
+          },
+          "code": {
+            "type": "string",
+            "description": "Why the profile cannot book the document."
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "number",
+          "date",
+          "grossTotal",
+          "code",
+          "message"
+        ]
+      },
+      "AccountingExportLeftOutDto": {
+        "type": "object",
+        "properties": {
+          "documentCount": {
+            "type": "number"
+          },
+          "grossTotal": {
+            "type": "string",
+            "description": "Signed gross sum of the left-out documents."
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportLeftOutDocumentDto"
+            }
+          }
+        },
+        "required": [
+          "documentCount",
+          "grossTotal",
+          "documents"
+        ]
+      },
       "AccountingExportTotalsBucketDto": {
         "type": "object",
         "properties": {
@@ -45086,6 +45177,14 @@
           "documentCount": {
             "type": "number"
           },
+          "leftOut": {
+            "description": "Documents the profile cannot book; not in the file.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AccountingExportLeftOutDto"
+              }
+            ]
+          },
           "rowCount": {
             "type": "number"
           },
@@ -45118,6 +45217,7 @@
           "profileVersion",
           "previewHash",
           "documentCount",
+          "leftOut",
           "rowCount",
           "totals",
           "blockers",
@@ -45190,6 +45290,9 @@
           "rowCount": {
             "type": "number"
           },
+          "leftOutCount": {
+            "type": "number"
+          },
           "createdAt": {
             "type": "string"
           }
@@ -45202,6 +45305,7 @@
           "sha256",
           "documentCount",
           "rowCount",
+          "leftOutCount",
           "createdAt"
         ]
       },
@@ -45235,6 +45339,13 @@
           "byteLength": {
             "type": "number"
           },
+          "leftOutCount": {
+            "type": "number"
+          },
+          "leftOutGross": {
+            "type": "string",
+            "description": "Signed gross sum of the left-out documents."
+          },
           "createdAt": {
             "type": "string"
           },
@@ -45253,6 +45364,8 @@
           "documentCount",
           "rowCount",
           "byteLength",
+          "leftOutCount",
+          "leftOutGross",
           "createdAt",
           "createdByUserId"
         ]
@@ -45287,6 +45400,13 @@
           "byteLength": {
             "type": "number"
           },
+          "leftOutCount": {
+            "type": "number"
+          },
+          "leftOutGross": {
+            "type": "string",
+            "description": "Signed gross sum of the left-out documents."
+          },
           "createdAt": {
             "type": "string"
           },
@@ -45299,6 +45419,12 @@
           },
           "documentManifest": {
             "type": "object"
+          },
+          "leftOutDocuments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportLeftOutDocumentDto"
+            }
           },
           "siteIds": {
             "type": "array",
@@ -45317,10 +45443,13 @@
           "documentCount",
           "rowCount",
           "byteLength",
+          "leftOutCount",
+          "leftOutGross",
           "createdAt",
           "createdByUserId",
           "profileSnapshot",
           "documentManifest",
+          "leftOutDocuments",
           "siteIds"
         ]
       },
@@ -52161,6 +52290,10 @@
           "notifyCustomer": {
             "type": "boolean",
             "description": "AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice."
+          },
+          "endOpenLabor": {
+            "type": "boolean",
+            "description": "AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING."
           }
         }
       },

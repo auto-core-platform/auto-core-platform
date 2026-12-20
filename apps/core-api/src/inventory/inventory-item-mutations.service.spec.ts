@@ -47,6 +47,7 @@ describe('InventoryItemMutationsService', () => {
     inventoryStock: {
       findFirst: jest.fn(),
     },
+    partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
     inventoryTransaction: { findFirst: jest.fn().mockResolvedValue(null) },
     stockTransferLine: { findFirst: jest.fn().mockResolvedValue(null) },
     purchaseOrderItem: { findFirst: jest.fn().mockResolvedValue(null) },
@@ -426,6 +427,73 @@ describe('InventoryItemMutationsService', () => {
       message: 'Adjustment would take the bin below zero.',
       locationName: 'Regal A, Fach 02',
       available: '4',
+    });
+    expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+  });
+
+  it('rejects a count of 0 below the reserved quantity and names the holding orders (13 on hand, 2 reserved)', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+    tx.inventoryStock.findFirst.mockResolvedValue({
+      quantity_on_hand: '13',
+      quantity_reserved: '2',
+      location: { name: 'Regal A, Fach 02' },
+    });
+    tx.partsReservation.findMany.mockResolvedValue([
+      {
+        workshop_task_line_item: {
+          workshop_task: {
+            workshop_order: { id: 'wo-1', order_number: 'WO-1001' },
+          },
+        },
+      },
+    ]);
+
+    const error = await service
+      .adjustStock('item-1', {
+        locationId: 'loc-1',
+        countedQuantity: 0,
+        expectedQuantity: 13,
+        reason: StockAdjustmentReason.INVENTORY_COUNT,
+      })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toEqual({
+      code: 'STOCK_ADJUST_BELOW_RESERVED',
+      message: 'Adjustment would take the bin below its reserved quantity.',
+      locationName: 'Regal A, Fach 02',
+      reserved: '2',
+      orderNumbers: 'WO-1001',
+      orderIds: 'wo-1',
+    });
+    expect(tx.partsReservation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+      }),
+    );
+    expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+  });
+
+  it('rejects a loss that leaves less than the reserved quantity', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+    tx.inventoryStock.findFirst.mockResolvedValue({
+      quantity_on_hand: '13',
+      quantity_reserved: '2',
+      location: { name: 'Regal A, Fach 02' },
+    });
+    tx.partsReservation.findMany.mockResolvedValue([]);
+
+    const error = await service
+      .adjustStock('item-1', {
+        locationId: 'loc-1',
+        quantity: -12,
+        reason: StockAdjustmentReason.SHRINKAGE,
+      })
+      .catch((e: unknown) => e);
+
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      code: 'STOCK_ADJUST_BELOW_RESERVED',
+      reserved: '2',
     });
     expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
   });

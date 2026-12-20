@@ -68,6 +68,8 @@ async function installAccountingExportMocks(
 
   const generatedRun = createMockAccountingExportRun({
     legalEntityId: mockEntity.id,
+    leftOutCount: preview.leftOut.documentCount,
+    leftOutGross: preview.leftOut.grossTotal,
     sha256:
       options.downloadSha256 ??
       '47dccfbf9145bb6deed7ca95424e41cb3b308b0414f32189a04867091b11d1b3',
@@ -168,6 +170,7 @@ async function installAccountingExportMocks(
           sha256: generatedRun.sha256,
           documentCount: generatedRun.documentCount,
           rowCount: generatedRun.rowCount,
+          leftOutCount: generatedRun.leftOutCount,
           createdAt: generatedRun.createdAt,
         }),
       });
@@ -176,6 +179,23 @@ async function installAccountingExportMocks(
 
     await route.continue();
   });
+
+  await page.route(
+    AutoCorePage.apiRouteMatcher(`/api/finance/accounting-exports/${generatedRun.id}`),
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...generatedRun,
+          profileSnapshot: {},
+          documentManifest: [],
+          siteIds: [],
+          leftOutDocuments: preview.leftOut.documents,
+        }),
+      });
+    },
+  );
 
   await page.route(
     AutoCorePage.apiRouteMatcher(`/api/finance/accounting-exports/${generatedRun.id}/download`),
@@ -227,6 +247,108 @@ test.describe('Accounting export settings', () => {
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toContain('.csv');
   });
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2876: WHEN documents the profile cannot book are left out at ${width}px THEN preview, confirmation and history name count, numbers and amount`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      const failedResponses: string[] = [];
+      const consoleErrors: string[] = [];
+      page.on('response', (response) => {
+        if (response.url().includes('/api/') && response.status() >= 400) {
+          failedResponses.push(`${response.status()} ${response.url()}`);
+        }
+      });
+      page.on('console', (message) => {
+        if (message.type() === 'error') consoleErrors.push(message.text());
+      });
+      const generated: unknown[] = [];
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await installAccountingExportMocks(page, {
+        profileCode: 'ACP-RZL-AT-EUR-1',
+        onGenerate: (body) => generated.push(body),
+        preview: {
+          leftOut: {
+            documentCount: 2,
+            grossTotal: '16675.20',
+            documents: [
+              {
+                id: 'inv-cancelled',
+                kind: 'INVOICE',
+                number: 'RE-2026-0075',
+                date: '2026-01-12',
+                grossTotal: '1200.00',
+                code: 'CANCELLED_DOCUMENT',
+                message: 'Cancelled invoices cannot be exported.',
+              },
+              {
+                id: 'inv-margin',
+                kind: 'INVOICE',
+                number: 'RE-2026-0080',
+                date: '2026-01-14',
+                grossTotal: '15475.20',
+                code: 'UNSUPPORTED_EXPORT_TAX_MODE',
+                message: 'Margin scheme is not supported.',
+              },
+            ],
+          },
+        },
+      });
+      await openAccountingExportTab(page);
+
+      await page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.preview }).click();
+      const list = page.getByTestId('accounting-export-left-out-list');
+      await expect(page.getByRole('status').filter({ hasText: '2 Belege fehlen in der Datei' })).toContainText('16.675,20');
+      await expect(list.getByText('RE-2026-0075')).toBeVisible();
+      await expect(list.getByText('RE-2026-0080')).toBeVisible();
+      const download = page.getByRole('link', { name: DE_SETTINGS.accountingExport.leftOut.download });
+      await expect(download).toBeVisible();
+      expect((await download.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const generate = page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.generate });
+      await expect(generate).toBeEnabled();
+      await expectNoPageScroll(page);
+      await list.scrollIntoViewIfNeeded();
+      await testInfo.attach(`aut-2876-left-out-preview-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await generate.click();
+      await expect(page.getByText(DE_SETTINGS.accountingExport.toast.generated)).toBeVisible();
+      await expect(page.getByText(/2 nicht in der Datei/)).toBeVisible();
+      expect(generated).toHaveLength(1);
+      await testInfo.attach(`aut-2876-left-out-generated-toast-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      if (width > 375) {
+        const header = page.getByRole('columnheader', { name: DE_SETTINGS.accountingExport.history.columns.leftOut });
+        await expect(header).toBeVisible();
+        await header.scrollIntoViewIfNeeded();
+        await testInfo.attach(`aut-2876-left-out-history-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      }
+
+      // The run detail names count, amount and numbers of the left-out documents (also on phones).
+      await page.getByText('Werkstatt GmbH').last().click();
+      const sheet = page.getByRole('dialog');
+      await expect(sheet.getByText(/2 Belege nicht in der Datei \(€\s16\.675,20\)/)).toBeVisible();
+      await expect(sheet.getByText('RE-2026-0075')).toBeVisible();
+      await expect(sheet.getByText('RE-2026-0080')).toBeVisible();
+      await testInfo.attach(`aut-2876-left-out-run-detail-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(failedResponses, 'failed API responses').toEqual([]);
+      expect(consoleErrors, 'console errors').toEqual([]);
+    });
+  }
 
   test('AUT-1293: quick select fills Von/Bis in the export panel', async ({ page }, testInfo) => {
     await page.clock.setFixedTime(PICK_NOW);
