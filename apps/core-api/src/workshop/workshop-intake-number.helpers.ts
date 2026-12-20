@@ -38,9 +38,23 @@ export async function generateNextWorkshopOrderNumber(
     where: { tenant_id: tenantId },
     select: { workshop_order_prefix: true },
   });
-  // Only a {YYYY} prefix restarts per year. A fixed prefix never resets the counter: a stale
-  // writer (old revision during a release) may put WO-<year>- back, and a reset would reissue numbers.
-  if (stored?.workshop_order_prefix.includes('{YYYY}')) {
+  let prefix = stored?.workshop_order_prefix ?? '';
+  // Legacy form WO-<year>-: the pre-AUT-3472 revision rewrites it on every allocation, also during
+  // a release after the migration ran. Heal it like the migration does (counter keeps its year).
+  const legacyYear = /^WO-(\d{4})-$/.exec(prefix)?.[1];
+  if (legacyYear) {
+    await db.financeSettings.updateMany({
+      where: { tenant_id: tenantId, workshop_order_prefix: prefix },
+      data: {
+        workshop_order_prefix: 'WO-{YYYY}-',
+        workshop_order_sequence_year: Number(legacyYear),
+      },
+    });
+    prefix = 'WO-{YYYY}-';
+  }
+  // Only a {YYYY} prefix restarts per year. Any other fixed prefix never resets the counter,
+  // so a reset can never reissue a number.
+  if (prefix.includes('{YYYY}')) {
     await db.financeSettings.updateMany({
       where: {
         tenant_id: tenantId,

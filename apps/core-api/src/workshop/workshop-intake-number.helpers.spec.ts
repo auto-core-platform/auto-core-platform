@@ -96,8 +96,8 @@ describe('generateNextWorkshopOrderNumber', () => {
     ).resolves.toBe('WO-2027-0007');
   });
 
-  it.each(['AUF-', 'WO-2026-'])(
-    'never resets the counter for the fixed prefix %s, even with a stale sequence year',
+  it.each(['AUF-', 'WA-'])(
+    'never resets the counter for the fixed prefix %s',
     async (prefix) => {
       jest.useFakeTimers().setSystemTime(new Date('2027-06-01T10:00:00Z'));
       const db = buildDb({ nextWorkshopOrderNumber: 12, prefix });
@@ -108,6 +108,26 @@ describe('generateNextWorkshopOrderNumber', () => {
       expect(db.financeSettings.updateMany).not.toHaveBeenCalled();
     },
   );
+
+  it('heals the legacy prefix WO-2026- written back by the old revision, keeping the 2026 counter', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-21T10:00:00Z'));
+    const db = buildDb({ nextWorkshopOrderNumber: 101, prefix: 'WO-2026-' });
+    db.financeSettings.update.mockResolvedValue({
+      next_workshop_order_number: 101,
+      workshop_order_prefix: 'WO-{YYYY}-',
+    });
+
+    await expect(generateNextWorkshopOrderNumber(db, 'tenant-1')).resolves.toBe(
+      'WO-2026-0100',
+    );
+    expect(db.financeSettings.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', workshop_order_prefix: 'WO-2026-' },
+      data: {
+        workshop_order_prefix: 'WO-{YYYY}-',
+        workshop_order_sequence_year: 2026,
+      },
+    });
+  });
 
   it('keeps sequences of four or more digits intact', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2027-03-01T10:00:00Z'));

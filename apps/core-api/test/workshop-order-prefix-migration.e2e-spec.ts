@@ -152,13 +152,55 @@ describe('AUT-3472 workshop order prefix migration (e2e)', () => {
     );
   });
 
-  it('does not reissue numbers when a stale writer puts a fixed prefix back', async () => {
+  it('heals a WO-2026- prefix put back by the old revision: 2026 continues, 2027 restarts', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
     await runWithTenantContext(tenant.tenantId, () =>
-      tenantPrisma.financeSettings.update({
+      tenantPrisma.financeSettings.upsert({
         where: { tenant_id: tenant.tenantId },
-        data: {
+        update: {
           workshop_order_prefix: 'WO-2026-',
+          workshop_order_sequence_year: 0,
+          next_workshop_order_number: 100,
+        },
+        create: {
+          tenant_id: tenant.tenantId,
+          workshop_order_prefix: 'WO-2026-',
+          workshop_order_sequence_year: 0,
+          next_workshop_order_number: 100,
+        },
+      }),
+    );
+    const allocate = (now: string) => {
+      jest.useFakeTimers({
+        now: new Date(now),
+        doNotFake: [...ALL_TIMERS_EXCEPT_DATE],
+      });
+      return runWithTenantContext(tenant.tenantId, () =>
+        generateNextWorkshopOrderNumber(tenantPrisma, tenant.tenantId),
+      );
+    };
+
+    await expect(allocate('2026-12-21T10:00:00Z')).resolves.toBe(
+      'WO-2026-0100',
+    );
+    await expect(allocate('2027-01-05T10:00:00Z')).resolves.toBe(
+      'WO-2027-0001',
+    );
+  });
+
+  it('never resets the counter for a custom fixed prefix', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
+    await runWithTenantContext(tenant.tenantId, () =>
+      tenantPrisma.financeSettings.upsert({
+        where: { tenant_id: tenant.tenantId },
+        update: {
+          workshop_order_prefix: 'WA-',
+          workshop_order_sequence_year: 2026,
+          next_workshop_order_number: 100,
+        },
+        create: {
+          tenant_id: tenant.tenantId,
+          workshop_order_prefix: 'WA-',
           workshop_order_sequence_year: 2026,
           next_workshop_order_number: 100,
         },
@@ -174,6 +216,6 @@ describe('AUT-3472 workshop order prefix migration (e2e)', () => {
       await generateNextWorkshopOrderNumber(tenantPrisma, tenant.tenantId),
     ]);
 
-    expect(numbers).toEqual(['WO-2026-0100', 'WO-2026-0101']);
+    expect(numbers).toEqual(['WA-0100', 'WA-0101']);
   });
 });
