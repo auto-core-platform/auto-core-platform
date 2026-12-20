@@ -256,6 +256,10 @@
       "public": true,
       "params": []
     },
+    "BANK_DUPLICATE_MANUAL_PAYMENT": {
+      "public": true,
+      "params": []
+    },
     "BANK_EXPORT_NOTHING_NEW": {
       "public": true,
       "params": []
@@ -324,6 +328,10 @@
       "params": []
     },
     "BANK_UNDO_NOT_LATEST": {
+      "public": true,
+      "params": []
+    },
+    "BANK_UNLINK_EXPORTED": {
       "public": true,
       "params": []
     },
@@ -4248,7 +4256,9 @@
     },
     "TENANT_CONTEXT_MISMATCH": {
       "public": true,
-      "params": ["activeTenantId"]
+      "params": [
+        "activeTenantId"
+      ]
     },
     "TENANT_INACTIVE": {
       "public": true,

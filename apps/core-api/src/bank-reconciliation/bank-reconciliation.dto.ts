@@ -109,6 +109,12 @@ export class BankTransactionAllocationDto {
 
   @ApiProperty()
   confirmed_at!: string;
+
+  @ApiProperty({
+    description:
+      'AUT-2913: a transfer recorded by hand and linked to this line; undo only removes the link.',
+  })
+  recorded_transfer!: boolean;
 }
 
 export class BankTransactionItemDto {

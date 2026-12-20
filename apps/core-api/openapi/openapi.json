@@ -9133,6 +9133,46 @@
         ]
       }
     },
+    "/api/bank-reconciliation/transactions/{id}/link-payment": {
+      "post": {
+        "operationId": "BankReconciliationController_linkPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkBankPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionActionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
     "/api/bank-reconciliation/transactions/{id}/undo": {
       "post": {
         "operationId": "BankReconciliationController_undo",
@@ -46180,6 +46220,37 @@
           "reasons"
         ]
       },
+      "BankRecordedTransferDto": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "transferDate": {
+            "type": "string",
+            "example": "2026-11-03",
+            "nullable": true
+          }
+        },
+        "required": [
+          "paymentId",
+          "invoiceId",
+          "invoiceNumber",
+          "amount",
+          "transferDate"
+        ]
+      },
       "BankReferencedInvoiceDto": {
         "type": "object",
         "properties": {
@@ -46224,6 +46295,13 @@
               "$ref": "#/components/schemas/BankSuggestionDto"
             }
           },
+          "recordedTransfers": {
+            "description": "AUT-2913: transfers recorded by hand on a named invoice with the same amount; linking books nothing again.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankRecordedTransferDto"
+            }
+          },
           "referencedInvoices": {
             "type": "array",
             "items": {
@@ -46233,6 +46311,7 @@
         },
         "required": [
           "data",
+          "recordedTransfers",
           "referencedInvoices"
         ]
       },
@@ -46332,6 +46411,10 @@
               "RULES"
             ],
             "default": "MANUAL"
+          },
+          "acknowledgeRecordedTransfer": {
+            "type": "boolean",
+            "description": "AUT-2913: set to book the amount although a transfer of the same amount was recorded on the invoice without a statement."
           }
         },
         "required": [
@@ -46393,6 +46476,33 @@
           "version",
           "unallocatedAmount",
           "allocations"
+        ]
+      },
+      "LinkBankPaymentDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "description": "Version of the transaction the client saw."
+          },
+          "transactionVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "deprecated": true,
+            "description": "Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match."
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Manually recorded transfer to connect to this statement line."
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "paymentId"
         ]
       },
       "UndoBankTransactionDto": {
@@ -46736,6 +46846,10 @@
           },
           "confirmed_at": {
             "type": "string"
+          },
+          "recorded_transfer": {
+            "type": "boolean",
+            "description": "AUT-2913: a transfer recorded by hand and linked to this line; undo only removes the link."
           }
         },
         "required": [
@@ -46745,7 +46859,8 @@
           "customer_name",
           "amount",
           "confirmed_by_name",
-          "confirmed_at"
+          "confirmed_at",
+          "recorded_transfer"
         ]
       },
       "BankTransactionItemDto": {

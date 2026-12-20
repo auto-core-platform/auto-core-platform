@@ -1193,7 +1193,8 @@
       "confirm": "Undo",
       "splitMessage": "Undo all allocations of {{remitter}} (together {{amount}}) or pick one.",
       "confirmAll": "Undo all",
-      "allocationUndoLabel": "Undo {{invoiceNumber}}"
+      "allocationUndoLabel": "Undo {{invoiceNumber}}",
+      "linkedMessage": "The link for {{remitter}} ({{amount}}) is removed. The recorded transfer and the invoice stay unchanged."
     },
     "cmdk": {
       "heading": "Bank reconciliation"
@@ -1327,7 +1328,20 @@
       "batchReversals_other": "{{count}} reversals",
       "loadMore": "Load more"
     },
-    "uploadFormatHintLabel": "File format info"
+    "uploadFormatHintLabel": "File format info",
+    "recorded": {
+      "heading": "Transfer already recorded",
+      "hint": "Linking books nothing twice. The invoice and its open items stay the same.",
+      "line": "Already recorded on {{date}}: {{number}}, {{amount}}",
+      "link": "Link recorded transfer",
+      "linking": "Linking …",
+      "linked": "Linked to the recorded transfer of {{invoiceNumber}}.",
+      "linkFailed": "Linking failed.",
+      "duplicateTitle": "Transfer already recorded",
+      "duplicateMessage": "A transfer of the same amount is already recorded on this invoice. Book it a second time anyway?",
+      "duplicateCancel": "Cancel",
+      "duplicateConfirm": "Book anyway"
+    }
   },
   "legacyOpenItems": {
     "title": "Legacy open items",

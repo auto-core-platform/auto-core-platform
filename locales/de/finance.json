@@ -1193,7 +1193,8 @@
       "confirm": "Rückgängig machen",
       "splitMessage": "Alle Zuordnungen von {{remitter}} (zusammen {{amount}}) zurücknehmen oder eine einzeln wählen.",
       "confirmAll": "Alle rückgängig machen",
-      "allocationUndoLabel": "{{invoiceNumber}} rückgängig machen"
+      "allocationUndoLabel": "{{invoiceNumber}} rückgängig machen",
+      "linkedMessage": "Die Verbindung für {{remitter}} ({{amount}}) wird gelöst. Die erfasste Überweisung und die Rechnung bleiben unverändert."
     },
     "cmdk": {
       "heading": "Bankabgleich"
@@ -1327,7 +1328,20 @@
       "batchReversals_other": "{{count}} Rücknahmen",
       "loadMore": "Mehr laden"
     },
-    "uploadFormatHintLabel": "Hinweis zum Dateiformat"
+    "uploadFormatHintLabel": "Hinweis zum Dateiformat",
+    "recorded": {
+      "heading": "Bereits erfasste Überweisung",
+      "hint": "Verbinden bucht nichts doppelt. Rechnung und offene Posten bleiben gleich.",
+      "line": "Bereits erfasst am {{date}}: {{number}}, {{amount}}",
+      "link": "Mit erfasster Überweisung verbinden",
+      "linking": "Verbinde …",
+      "linked": "Mit erfasster Überweisung zu {{invoiceNumber}} verbunden.",
+      "linkFailed": "Verbinden fehlgeschlagen.",
+      "duplicateTitle": "Überweisung schon erfasst",
+      "duplicateMessage": "Auf dieser Rechnung ist schon eine gleich hohe Überweisung erfasst. Trotzdem ein zweites Mal buchen?",
+      "duplicateCancel": "Abbrechen",
+      "duplicateConfirm": "Trotzdem buchen"
+    }
   },
   "legacyOpenItems": {
     "title": "Offene Posten Vorsystem",

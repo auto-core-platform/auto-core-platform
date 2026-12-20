@@ -2855,6 +2855,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-reconciliation/transactions/{id}/link-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_linkPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions/{id}/undo": {
         parameters: {
             query?: never;
@@ -14228,6 +14244,16 @@ export interface components {
             score: number;
             reasons: components["schemas"]["BankMatchReasonDto"][];
         };
+        BankRecordedTransferDto: {
+            /** Format: uuid */
+            paymentId: string;
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            amount: string;
+            /** @example 2026-11-03 */
+            transferDate: string | null;
+        };
         BankReferencedInvoiceDto: {
             /** Format: uuid */
             invoiceId: string;
@@ -14238,6 +14264,8 @@ export interface components {
         };
         BankSuggestionsDto: {
             data: components["schemas"]["BankSuggestionDto"][];
+            /** @description AUT-2913: transfers recorded by hand on a named invoice with the same amount; linking books nothing again. */
+            recordedTransfers: components["schemas"]["BankRecordedTransferDto"][];
             referencedInvoices: components["schemas"]["BankReferencedInvoiceDto"][];
         };
         BankCandidateDto: {
@@ -14276,6 +14304,8 @@ export interface components {
              * @enum {string}
              */
             source: "MANUAL" | "RULES";
+            /** @description AUT-2913: set to book the amount although a transfer of the same amount was recorded on the invoice without a statement. */
+            acknowledgeRecordedTransfer?: boolean;
         };
         BankAllocationDto: {
             /** Format: uuid */
@@ -14292,6 +14322,20 @@ export interface components {
             version: number;
             unallocatedAmount: string;
             allocations: components["schemas"]["BankAllocationDto"][];
+        };
+        LinkBankPaymentDto: {
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
+            /**
+             * Format: uuid
+             * @description Manually recorded transfer to connect to this statement line.
+             */
+            paymentId: string;
         };
         UndoBankTransactionDto: {
             /** @description Version of the transaction the client saw. */
@@ -14409,6 +14453,8 @@ export interface components {
             amount: string;
             confirmed_by_name: string | null;
             confirmed_at: string;
+            /** @description AUT-2913: a transfer recorded by hand and linked to this line; undo only removes the link. */
+            recorded_transfer: boolean;
         };
         BankTransactionItemDto: {
             /** Format: uuid */
@@ -29517,6 +29563,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConfirmBankTransactionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_linkPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkBankPaymentDto"];
             };
         };
         responses: {

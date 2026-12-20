@@ -4,6 +4,7 @@ import { Check, EyeOff, Landmark, Loader2, Undo2 } from 'lucide-react'
 import {
   isOpenBankTransaction,
   isPartiallyAllocated,
+  type BankRecordedTransfer,
   type BankReferencedInvoice,
   type BankSuggestion,
   type BankTransactionAllocation,
@@ -29,6 +30,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/
 import { Skeleton } from '@/components/ui/skeleton'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
 import { ReferencedInvoicesNotice } from './bank-referenced-invoices'
+import { RecordedTransfersSuggestion } from './bank-recorded-transfers'
 import type { BankSuggestionChecks } from '@/pages/finance/useBankSuggestionChecks'
 import { BankAllocationList } from './bank-allocation-list'
 import { ManualMatchSection } from './bank-manual-match'
@@ -744,6 +746,8 @@ export type BankUndoDialogTarget = {
   remitterName: string | null
   amount: string
   invoiceNumber?: string
+  /** Only a recorded transfer that was linked: undo removes the link and keeps the payment (AUT-2913). */
+  linked?: boolean
   /** Allocations of a multi-invoice confirmation, each undoable on its own. */
   allocations?: BankUndoAllocation[]
 }
@@ -807,7 +811,9 @@ function matchedUndoCopy(t: FinanceT, target: BankUndoDialogTarget | null, remit
   const invoiceNumber = target?.invoiceNumber
   return {
     title: t('bankReconciliation.undoDialog.title'),
-    message: invoiceNumber
+    message: target?.linked
+      ? t('bankReconciliation.undoDialog.linkedMessage', { remitter, amount })
+      : invoiceNumber
       ? t('bankReconciliation.undoDialog.allocationMessage', { remitter, amount, invoiceNumber })
       : t('bankReconciliation.undoDialog.message', { remitter, amount }),
     confirmLabel: t('bankReconciliation.undoDialog.confirm'),
@@ -874,6 +880,9 @@ type DetailPaneProps = {
   transaction: BankTransactionItem | null
   suggestions: readonly BankSuggestion[]
   referencedInvoices: readonly BankReferencedInvoice[]
+  recordedTransfers: readonly BankRecordedTransfer[]
+  onLinkRecordedTransfer: (transfer: BankRecordedTransfer) => void
+  isLinking: boolean
   isLoadingSuggestions: boolean
   isSuggestionsError: boolean
   onRetrySuggestions: () => void
@@ -916,6 +925,9 @@ function OpenTransactionPanel({
   DetailPaneProps,
   | 'transaction'
   | 'referencedInvoices'
+  | 'recordedTransfers'
+  | 'onLinkRecordedTransfer'
+  | 'isLinking'
   | 'onRequestUndo'
   | 'onRequestAllocationUndo'
   | 'canUndoTransaction'
@@ -954,6 +966,9 @@ function OpenTransactionPanel({
 export function TransactionDetailPane({
   transaction,
   referencedInvoices,
+  recordedTransfers,
+  onLinkRecordedTransfer,
+  isLinking,
   onRequestAllocationUndo,
   ...pane
 }: DetailPaneProps) {
@@ -971,6 +986,14 @@ export function TransactionDetailPane({
           onRequestUndo={onRequestAllocationUndo}
         />
         <IgnoredDetailInfo tx={transaction} />
+        {isOpen ? (
+          <RecordedTransfersSuggestion
+            transfers={recordedTransfers}
+            isBusy={pane.isConfirming || pane.isIgnoring}
+            isLinking={isLinking}
+            onLink={onLinkRecordedTransfer}
+          />
+        ) : null}
         {isOpen ? <ReferencedInvoicesNotice invoices={referencedInvoices} /> : null}
         {isOpen ? (
           <OpenTransactionPanel

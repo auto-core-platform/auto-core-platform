@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Upload } from 'lucide-react'
-import type { BankTransactionStatus, BankTransactionSummary } from '@/api/useBankReconciliation'
+import type { BankRecordedTransfer, BankTransactionStatus, BankTransactionSummary } from '@/api/useBankReconciliation'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { BankIgnoreReasonDialog } from '@/components/finance/bank-ignore-reason-dialog'
 import { Button } from '@/components/ui/button'
@@ -18,6 +18,7 @@ import {
   UndoBankTransactionDialog,
 } from '@/components/finance/bank-reconciliation-parts'
 import { InfiniteListRefreshNotice } from '@/components/list/InfiniteListRefreshNotice'
+import { DuplicateRecordedTransferDialog } from '@/components/finance/bank-recorded-transfers'
 import { BankDetailSlot } from '@/components/finance/bank-detail-slot'
 import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { IgnoredKindFilter } from '@/components/finance/bank-ignored-info'
@@ -89,6 +90,8 @@ function StatusTabs({ summary }: { summary: BankTransactionSummary | undefined }
   )
 }
 
+const NO_RECORDED_TRANSFERS: readonly BankRecordedTransfer[] = []
+
 export default function BankReconciliationPage() {
   const { t } = useTranslation('finance')
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -106,6 +109,7 @@ export default function BankReconciliationPage() {
   const suggestionsLoading =
     review.suggestionsQuery.isLoading || (review.suggestions.length === 0 && review.suggestionsQuery.isFetching)
   const referencedInvoices = review.suggestionsQuery.data?.referencedInvoices ?? []
+  const recordedTransfers = review.suggestionsQuery.data?.recordedTransfers ?? NO_RECORDED_TRANSFERS
 
   return (
     <div className="space-y-6 pb-20 sm:pb-0">
@@ -211,6 +215,9 @@ export default function BankReconciliationPage() {
                     transaction={review.selectedTx}
                     suggestions={review.suggestions}
                     referencedInvoices={referencedInvoices}
+                    recordedTransfers={recordedTransfers}
+                    onLinkRecordedTransfer={(transfer) => void review.handleLink(transfer)}
+                    isLinking={review.isLinking}
                     isLoadingSuggestions={suggestionsLoading}
                     isSuggestionsError={review.suggestionsQuery.isError}
                     onRetrySuggestions={() => void review.suggestionsQuery.refetch()}
@@ -245,6 +252,13 @@ export default function BankReconciliationPage() {
         open={review.ignoreDialogOpen}
         onOpenChange={review.setIgnoreDialogOpen}
         onSubmit={review.submitIgnore}
+      />
+
+      <DuplicateRecordedTransferDialog
+        open={review.duplicateDialogOpen}
+        isConfirming={review.isConfirming}
+        onOpenChange={review.setDuplicateDialogOpen}
+        onConfirm={() => void review.confirmDuplicate()}
       />
 
       <UndoBankTransactionDialog

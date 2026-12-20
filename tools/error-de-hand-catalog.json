@@ -1170,6 +1170,8 @@
   "PURCHASE_TAX_RATE_UNSUPPORTED": "Für den Steuersatz fehlt der Vorsteuerschlüssel im Exportprofil.",
   "REVENUE_GROUP_TAX_RATE_INVALID": "Steuersatz im Land nicht zulässig.",
   "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",
+  "BANK_DUPLICATE_MANUAL_PAYMENT": "Für diese Rechnung ist schon eine gleich hohe Überweisung erfasst. Verbinden oder bewusst doppelt buchen.",
+  "BANK_UNLINK_EXPORTED": "Die verbundene Überweisung ist schon exportiert. Auf der Rechnung korrigieren.",
   "BANK_UNDO_NOT_LATEST": "Zuerst die zuletzt zugeordnete Zahlung dieser Rechnung rückgängig machen.",
   "BANK_UNDO_INVOICE_CHANGED": "Rechnung wurde geändert. Rechnung öffnen und dort korrigieren.",
   "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt. In offener Periode buchen.",

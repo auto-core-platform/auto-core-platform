@@ -91,6 +91,24 @@ export function bankUndoInvoiceChanged(): ConflictException {
   });
 }
 
+/** AUT-2913: the invoice already carries a manually recorded transfer of the same amount that is not linked to a statement line. */
+export function bankDuplicateManualPayment(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_DUPLICATE_MANUAL_PAYMENT',
+    message:
+      'A transfer of this amount was already recorded on the invoice. Link it, or confirm to book the amount a second time.',
+  });
+}
+
+/** AUT-2913: a linked transfer that an accounting export already contains cannot be unlinked. */
+export function bankUnlinkExported(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_UNLINK_EXPORTED',
+    message:
+      'The linked transfer was already exported. Correct it on the invoice instead.',
+  });
+}
+
 export function bankPeriodLocked(
   lockDay?: string,
 ): UnprocessableEntityException {
