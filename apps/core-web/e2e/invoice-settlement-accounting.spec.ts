@@ -562,6 +562,8 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
     await dialog.getByRole('button', { name: 'Auszahlen' }).click()
     await expect(page.getByText('Für diese Rechnung gibt es kein Guthaben.').first()).toBeVisible()
     await expect(dialog).toBeVisible()
+    // Let the toast finish sliding in so the text is fully readable.
+    await page.waitForTimeout(800)
     await testInfo.attach('aut-2945-payout-refused-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
@@ -595,12 +597,14 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
     await mockJson(page, CANDIDATES_ROUTE, [])
     await page.getByRole('button', { name: 'Mit Rechnung verrechnen' }).click()
     await expect(page.getByTestId('credit-no-targets')).toHaveText('Keine offene Rechnung dieses Kunden.')
+    await expect(page.getByRole('dialog').getByLabel('Offene Rechnung')).toHaveCount(0)
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Verrechnen' })).toHaveCount(0)
     await testInfo.attach('aut-2945-offset-no-open-invoice-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   for (const width of WIDTHS) {
     test(`WHEN a credit payout is reversed with a reason at ${width}px THEN the card marks it as Storniert`, async ({ page }, testInfo) => {
-      await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', width, permissions: TRANSFER_PERMISSIONS, bankPayments: [creditRow('CREDIT_REFUND', '-140.00', 'Rückzahlung')] })
+      const { errors } = await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', width, permissions: TRANSFER_PERMISSIONS, bankPayments: [creditRow('CREDIT_REFUND', '-140.00', 'Rückzahlung')] })
       const posts = await mockCreditApi(page, { invoiceCredit: '140.00', bankPayments: [creditRow('CREDIT_REFUND', '-140.00', 'Rückzahlung', 'REVERSED', 'Falscher Betrag')] })
 
       await page.getByTestId('reverse-transfer').click()
@@ -618,6 +622,7 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
       expect(posts[0].url).toContain('/credit-movements/cm1/reverse')
       expect(posts[0].body).toEqual({ reason: 'Falscher Betrag' })
       await testInfo.attach(`aut-2945-credit-reversed-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+      expect(errors, 'console errors and failed API responses').toEqual([])
     })
   }
 
@@ -637,5 +642,19 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
     await page.getByRole('option', { name: /Auszahlung erfassen/ }).first().click()
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Auszahlen' })).toBeVisible()
     await testInfo.attach('aut-2945-payout-command-palette-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the user presses Ctrl+K THEN "Mit Rechnung verrechnen" is listed and opens the offset dialog', async ({ page }, testInfo) => {
+    await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', permissions: TRANSFER_PERMISSIONS, invoiceCredit: '140.00' })
+    await mockJson(page, CANDIDATES_ROUTE, [candidate])
+    await page.keyboard.press('Control+k')
+    const search = page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…')
+    await expect(search).toBeVisible()
+    await search.fill('Mit Rechnung verrechnen')
+    const option = page.getByRole('option', { name: /Mit Rechnung verrechnen/ }).first()
+    await expect(option).toBeVisible()
+    await testInfo.attach('aut-2945-offset-command-palette-listed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await option.click()
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Verrechnen' })).toBeVisible()
   })
 })

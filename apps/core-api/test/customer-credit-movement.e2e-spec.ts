@@ -121,13 +121,70 @@ describe('Customer credit payout and offset (e2e)', () => {
     };
   }
 
+  type ReceivableRow = {
+    invoiceNumber: string;
+    outstanding: string;
+    customerCredit: string;
+  };
+
+  const receivables = (path: string, query: Record<string, unknown> = {}) =>
+    request(suite.app.getHttpServer())
+      .get(`/api/finance/receivables${path}`)
+      .query({ customerId: suite.customerId, ...query })
+      .set('Authorization', `Bearer ${suite.authToken}`)
+      .expect(200);
+
+  async function invoiceNumber(invoiceId: string) {
+    const row = await suite.tenantPrisma.invoice.findFirstOrThrow({
+      where: { id: invoiceId },
+      select: { invoice_number: true },
+    });
+    return row.invoice_number!;
+  }
+
+  /** Receivables list, CSV and customer summary (customer file) as the accountant sees them. */
+  async function receivablesView(sourceId: string, targetId?: string) {
+    const [sourceNo, targetNo] = await Promise.all([
+      invoiceNumber(sourceId),
+      targetId ? invoiceNumber(targetId) : Promise.resolve(null),
+    ]);
+    const summary = await receivables('/summary');
+    const credit = await receivables('', { limit: 100, creditOnly: true });
+    const open = await receivables('', { limit: 100 });
+    const creditCsv = await receivables('/export.csv', { creditOnly: true });
+    const openCsv = await receivables('/export.csv');
+    const find = (
+      res: { body: { data: ReceivableRow[] } },
+      no: string | null,
+    ) => res.body.data.find((row) => row.invoiceNumber === no);
+    const csvLine = (res: { text: string }, no: string | null) =>
+      res.text.split('\r\n').find((line) => no !== null && line.includes(no));
+    return {
+      customerCredit: Number(summary.body.customerCredit),
+      sourceCredit: find(credit, sourceNo)?.customerCredit ?? null,
+      sourceCsvCredit: csvLine(creditCsv, sourceNo)?.split(';').at(-1) ?? null,
+      targetOutstanding: find(open, targetNo)?.outstanding ?? null,
+      targetCsvLine: csvLine(openCsv, targetNo) ?? null,
+    };
+  }
+
+  const csvAmount = (value: string) =>
+    Number(value).toFixed(2).replace('.', ',');
+
   it('WHEN part of the credit is paid out THEN the credit drops by that amount and a rest stays', async () => {
     const invoice = await overpaidInvoice();
     expect((await settlement(invoice.id)).invoiceCredit).toBe('40.00');
+    const before = await receivablesView(invoice.id);
+    expect(before.sourceCredit).toBe('40.00');
 
     await payout(invoice.id, { amount: '15.00' }).expect(201);
     const after = await settlement(invoice.id);
     expect(after.invoiceCredit).toBe('25.00');
+    // Offene Posten, CSV and customer file show the rest.
+    const view = await receivablesView(invoice.id);
+    expect(view.sourceCredit).toBe('25.00');
+    expect(view.sourceCsvCredit).toBe('25,00');
+    expect(view.customerCredit).toBeCloseTo(before.customerCredit - 15, 2);
     expect(after.bankPayments).toEqual([
       expect.objectContaining({
         method: 'CREDIT_REFUND',
@@ -164,6 +221,9 @@ describe('Customer credit payout and offset (e2e)', () => {
     const source = await overpaidInvoice();
     const target = await suite.createInvoice();
     const targetBefore = Number((await settlement(target.id)).outstanding);
+    const before = await receivablesView(source.id, target.id);
+    expect(before.sourceCredit).toBe('40.00');
+    expect(before.targetOutstanding).toBe(targetBefore.toFixed(2));
 
     const candidates = await request(suite.app.getHttpServer())
       .get(`/api/invoices/${source.id}/credit-offset-candidates`)
@@ -184,6 +244,20 @@ describe('Customer credit payout and offset (e2e)', () => {
       targetBefore - CREDIT,
       2,
     );
+    const offsetView = await receivablesView(source.id, target.id);
+    expect(offsetView.sourceCredit).toBeNull();
+    expect(offsetView.sourceCsvCredit).toBeNull();
+    expect(Number(offsetView.targetOutstanding)).toBeCloseTo(
+      targetBefore - CREDIT,
+      2,
+    );
+    expect(offsetView.targetCsvLine).toContain(
+      csvAmount(String(targetBefore - CREDIT)),
+    );
+    expect(offsetView.customerCredit).toBeCloseTo(
+      before.customerCredit - CREDIT,
+      2,
+    );
 
     const out = (done.body.bankPayments as Array<{ id: string }>)[0];
     await post(`${source.id}/credit-movements/${out.id}/reverse`, {
@@ -194,6 +268,11 @@ describe('Customer credit payout and offset (e2e)', () => {
       targetBefore,
       2,
     );
+    const restored = await receivablesView(source.id, target.id);
+    expect(restored.sourceCredit).toBe('40.00');
+    expect(restored.sourceCsvCredit).toBe('40,00');
+    expect(restored.targetOutstanding).toBe(targetBefore.toFixed(2));
+    expect(restored.customerCredit).toBeCloseTo(before.customerCredit, 2);
   });
 
   it('WHEN the target belongs to another customer THEN the offset is refused', async () => {

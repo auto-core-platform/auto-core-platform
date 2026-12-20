@@ -66,6 +66,36 @@ function DateAmountFields({ amountId, date, today, onDate, amount, onAmount }: D
   )
 }
 
+function SubmitFooter({
+  label,
+  disabled,
+  reasonId,
+  reason,
+  onClick,
+}: {
+  label: string
+  disabled: boolean
+  reasonId: string
+  reason: string | null
+  onClick: () => void
+}) {
+  return (
+    <DialogFooter className="max-sm:flex-col max-sm:items-stretch">
+      <div className="flex flex-col gap-1 sm:items-end">
+        <Button
+          className="min-h-11"
+          disabled={disabled}
+          aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+          onClick={onClick}
+        >
+          {label}
+        </Button>
+        <DisabledReason id={reasonId} reason={reason} />
+      </div>
+    </DialogFooter>
+  )
+}
+
 /** "Auszahlung erfassen": value date, amount (prefilled with the credit) and a short reference (AUT-2945). */
 export function PayoutCreditDialog({ invoiceId, credit, open, onOpenChange }: Props) {
   const { t } = useTranslation('finance')
@@ -131,19 +161,13 @@ export function PayoutCreditDialog({ invoiceId, credit, open, onOpenChange }: Pr
             />
           </div>
         </div>
-        <DialogFooter className="max-sm:flex-col max-sm:items-stretch">
-          <div className="flex flex-col gap-1 sm:items-end">
-            <Button
-              className="min-h-11"
-              disabled={Boolean(blocker) || payout.isPending}
-              aria-describedby={disabledReasonDescribedBy(ids.reason, reason)}
-              onClick={submit}
-            >
-              {t('settlement.credit.payoutSubmit')}
-            </Button>
-            <DisabledReason id={ids.reason} reason={reason} />
-          </div>
-        </DialogFooter>
+        <SubmitFooter
+          label={t('settlement.credit.payoutSubmit')}
+          disabled={Boolean(blocker) || payout.isPending}
+          reasonId={ids.reason}
+          reason={reason}
+          onClick={submit}
+        />
       </DialogContent>
     </Dialog>
   )
@@ -221,6 +245,7 @@ export function OffsetCreditDialog({ invoiceId, credit, open, onOpenChange }: Pr
   const candidates = useCreditOffsetCandidates(invoiceId, open)
   const offset = useOffsetCredit(invoiceId)
   const list = candidates.data ?? []
+  const empty = !candidates.isLoading && !candidates.isError && list.length === 0
   const target = list.find((candidate) => candidate.invoiceId === targetId)
   const targetOutstanding = target ? Number(target.outstanding) : undefined
   const limit = targetOutstanding === undefined ? credit : Math.min(credit, targetOutstanding)
@@ -256,37 +281,37 @@ export function OffsetCreditDialog({ invoiceId, credit, open, onOpenChange }: Pr
             {t('settlement.credit.available', { amount: formatCurrency(credit) })}
           </p>
           <CandidateStatus state={candidates} count={list.length} />
-          <TargetSelect
-            id={ids.target}
-            value={targetId}
-            list={list}
-            onChange={(value) => {
-              setTargetId(value)
-              setAmount(null)
-            }}
-          />
-          <DateAmountFields
-            amountId={ids.amount}
-            date={date}
-            today={today}
-            onDate={setDate}
-            amount={shownAmount}
-            onAmount={setAmount}
-          />
+          {empty ? null : (
+            <>
+              <TargetSelect
+                id={ids.target}
+                value={targetId}
+                list={list}
+                onChange={(value) => {
+                  setTargetId(value)
+                  setAmount(null)
+                }}
+              />
+              <DateAmountFields
+                amountId={ids.amount}
+                date={date}
+                today={today}
+                onDate={setDate}
+                amount={shownAmount}
+                onAmount={setAmount}
+              />
+            </>
+          )}
         </div>
-        <DialogFooter className="max-sm:flex-col max-sm:items-stretch">
-          <div className="flex flex-col gap-1 sm:items-end">
-            <Button
-              className="min-h-11"
-              disabled={Boolean(blocker) || offset.isPending}
-              aria-describedby={disabledReasonDescribedBy(ids.reason, reason)}
-              onClick={submit}
-            >
-              {t('settlement.credit.offsetSubmit')}
-            </Button>
-            <DisabledReason id={ids.reason} reason={reason} />
-          </div>
-        </DialogFooter>
+        {empty ? null : (
+          <SubmitFooter
+            label={t('settlement.credit.offsetSubmit')}
+            disabled={Boolean(blocker) || offset.isPending}
+            reasonId={ids.reason}
+            reason={reason}
+            onClick={submit}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )
