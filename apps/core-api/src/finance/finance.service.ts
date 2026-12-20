@@ -237,6 +237,35 @@ async function maybeAdvanceInvoiceSequence(
   );
 }
 
+/**
+ * Number the next invoice gets: the counter of the current year (site time zone) when the prefix
+ * contains {YYYY}. The stored value is only a snapshot of the last issued year, so in a new year
+ * without a counter the series starts at 1 (AUT-3467).
+ */
+async function currentNextInvoiceNumber(
+  db: Pick<Prisma.TransactionClient, 'invoiceSequence' | 'site'>,
+  tenantId: string,
+  legalEntityId: string,
+  entity: LegalEntityFinanceSettingsRow,
+  siteId: string | null,
+): Promise<number> {
+  const yearly = entity.invoice_prefix.includes('{YYYY}');
+  const year = yearly
+    ? calendarYearInTimeZone(
+        new Date(),
+        await resolveSiteTimeZone(db, tenantId, siteId),
+      )
+    : 0;
+  const sequence = await db.invoiceSequence.findFirst({
+    where: { tenant_id: tenantId, legal_entity_id: legalEntityId, year },
+    select: { current: true },
+  });
+  if (sequence) {
+    return sequence.current + 1;
+  }
+  return yearly ? DEFAULT_NEXT_INVOICE_NUMBER : entity.next_invoice_number;
+}
+
 function withEntitySettings<T extends object>(
   tenantSettings: T,
   entity: LegalEntityFinanceSettingsRow,
@@ -391,7 +420,16 @@ export class FinanceService {
     );
     return withEntitySettings(
       tenantSettings,
-      entity,
+      {
+        ...entity,
+        next_invoice_number: await currentNextInvoiceNumber(
+          this.prisma,
+          tenantId,
+          entityId,
+          entity,
+          activeSite?.id ?? null,
+        ),
+      },
       await listActiveLegalEntities(this.prisma, tenantId),
     );
   }
@@ -449,7 +487,16 @@ export class FinanceService {
       });
       return withEntitySettings(
         tenantRow,
-        updated,
+        {
+          ...updated,
+          next_invoice_number: await currentNextInvoiceNumber(
+            tx,
+            tenantId,
+            entityId,
+            updated,
+            activeSite?.id ?? null,
+          ),
+        },
         await listActiveLegalEntities(tx, tenantId),
       );
     });

@@ -434,3 +434,81 @@ describe('FinanceService default revenue groups (AUT-2595)', () => {
     expect(count).not.toHaveBeenCalled();
   });
 });
+
+describe('invoice number in the new year (AUT-3467)', () => {
+  // Vienna is already 2027-01-05; the stored number is still the 2026 snapshot.
+  const JANUARY = new Date('2027-01-05T09:00:00.000Z');
+
+  function buildStale() {
+    const ctx = build();
+    for (const entityId of [LE_SALES, LE_WORKSHOP]) {
+      ctx.sequenceRows.push({
+        id: `seq-${entityId}`,
+        tenant_id: TENANT_ID,
+        legal_entity_id: entityId,
+        year: 2026,
+        current: 77,
+      });
+      const row = ctx.row(entityId);
+      if (row) row.next_invoice_number = 78;
+    }
+    return ctx;
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: JANUARY });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('reads 1 for each legal entity as the 2027 series has no counter yet', async () => {
+    const { service } = buildStale();
+    await expect(service.getSettings(LE_SALES)).resolves.toMatchObject({
+      next_invoice_number: 1,
+    });
+    await expect(service.getSettings(LE_WORKSHOP)).resolves.toMatchObject({
+      next_invoice_number: 1,
+    });
+  });
+
+  it('reads the counter of the current year once invoices exist', async () => {
+    const { service, sequenceRows } = buildStale();
+    sequenceRows.push({
+      id: 'seq-2027',
+      tenant_id: TENANT_ID,
+      legal_entity_id: LE_SALES,
+      year: 2027,
+      current: 3,
+    });
+    await expect(service.getSettings(LE_SALES)).resolves.toMatchObject({
+      next_invoice_number: 4,
+    });
+    await expect(service.getSettings(LE_WORKSHOP)).resolves.toMatchObject({
+      next_invoice_number: 1,
+    });
+  });
+
+  it('saving only the lock date creates no counter and keeps the series at 1', async () => {
+    const { service, sequenceRows, mocks } = buildStale();
+    const result = await service.updateSettings(
+      { lock_date: '2026-12-31' },
+      LE_SALES,
+    );
+    expect(result.next_invoice_number).toBe(1);
+    expect(result.lock_date).toEqual(new Date('2026-12-31T00:00:00.000Z'));
+    expect(mocks.invoiceSequence.create).not.toHaveBeenCalled();
+    expect(mocks.invoiceSequence.updateMany).not.toHaveBeenCalled();
+    expect(sequenceRows.filter((r) => r.year === 2027)).toEqual([]);
+  });
+
+  it('keeps the stored number for a prefix without year', async () => {
+    const { service, row } = buildStale();
+    const entity = row(LE_SALES);
+    if (entity) entity.invoice_prefix = 'RE-';
+    await expect(service.getSettings(LE_SALES)).resolves.toMatchObject({
+      next_invoice_number: 78,
+    });
+  });
+});
+
