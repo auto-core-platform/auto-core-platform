@@ -6,6 +6,10 @@ import ts from 'typescript';
 import { MAX_CUSTOM_FIELDS_PER_ENTITY } from '../custom-fields/custom-fields.constants.js';
 import { OPERATION_TABLE } from '../permissions/operation-table.js';
 import { FUZZY_CANDIDATE_LIMIT } from './fuzzy-match.js';
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from './provider-read-roles.js';
 import { createSearchProviders } from './search-providers.js';
 import { parseSearchQuery } from './search-query.parser.js';
 import {
@@ -1727,9 +1731,28 @@ describe('invoice and part providers', () => {
     });
 
     it.each([
-      ['two bins', [['b', 10, 0], ['a', 4, 0]]],
-      ['tie on available stock', [['b', 5, 0], ['a', 5, 0], ['c', 5, 0]]],
-      ['no bin has available stock', [['b', 2, 2], ['a', 0, 0]]],
+      [
+        'two bins',
+        [
+          ['b', 10, 0],
+          ['a', 4, 0],
+        ],
+      ],
+      [
+        'tie on available stock',
+        [
+          ['b', 5, 0],
+          ['a', 5, 0],
+          ['c', 5, 0],
+        ],
+      ],
+      [
+        'no bin has available stock',
+        [
+          ['b', 2, 2],
+          ['a', 0, 0],
+        ],
+      ],
       ['single bin', [['a', 3, 1]]],
     ] as const)(
       'AUT-2292: list and Ctrl+K show the same Lagerort and +N (%s)',
@@ -2842,5 +2865,56 @@ describe('document numbers without prefix (AUT-2679)', () => {
     ).search(ctx('GR 12', { limit: 3 }));
     expect(results.map((r) => r.id)).toContain('o-plate');
     expect(results[0].id).toBe('o-plate');
+  });
+});
+
+describe('search roles follow list read access (AUT-2941)', () => {
+  const providers = createSearchProviders({} as never);
+
+  it.each(Object.entries(SEARCH_READ_OPERATIONS))(
+    '%s provider has exactly the roles of %s',
+    (type, operationKey) => {
+      const entry = OPERATION_TABLE[operationKey];
+      expect(entry.kind).toBe('protected');
+      expect([
+        ...provider(providers, type as SearchResultType).allowedRoles,
+      ]).toEqual([...listReadRoles(operationKey)]);
+    },
+  );
+
+  it('lets ACCOUNTING search invoices, credit notes, customers, purchase invoices and vendors', () => {
+    for (const type of [
+      'invoice',
+      'credit_note',
+      'customer',
+      'purchase_invoice',
+      'vendor',
+    ] as const) {
+      expect(provider(providers, type).allowedRoles).toContain('ACCOUNTING');
+    }
+  });
+
+  it('keeps record types without a list read right hidden from ACCOUNTING', () => {
+    for (const type of [
+      'vehicle',
+      'part',
+      'estimate',
+      'appointment',
+    ] as const) {
+      expect(provider(providers, type).allowedRoles).not.toContain(
+        'ACCOUNTING',
+      );
+    }
+  });
+
+  it('never exposes a gated type to a role its list denies', () => {
+    for (const [type, key] of Object.entries(SEARCH_READ_OPERATIONS)) {
+      const entry = OPERATION_TABLE[key];
+      if (entry.kind !== 'protected') continue;
+      for (const role of provider(providers, type as SearchResultType)
+        .allowedRoles) {
+        expect(entry.legacy).toContain(role);
+      }
+    }
   });
 });
