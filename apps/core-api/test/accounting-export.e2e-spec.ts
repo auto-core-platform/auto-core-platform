@@ -1288,12 +1288,14 @@ describe('Accounting export (e2e)', () => {
         purchaseExpenseAccount: '3400',
       },
     });
+    const augustDay = (day: number) =>
+      new Date(Date.UTC(2026, 7, day)).toISOString().slice(0, 10);
     const vendor = await tenantPrisma.vendor.create({
       data: {
         tenant_id: tenantA.tenantId,
         name: 'Rueckgabe Lieferant',
         email: `aut2879-${randomUUID()}@example.com`,
-        account_number: '70001',
+        account_number: `7${Date.now().toString().slice(-8)}`,
       },
     });
     const order = await tenantPrisma.purchaseOrder.create({
@@ -1348,12 +1350,12 @@ describe('Accounting export (e2e)', () => {
       })),
     });
     await openFinancePeriod();
-    await closeFinancePeriod(prisma, tenantA.tenantId, '2026-08-31');
+    await closeFinancePeriod(prisma, tenantA.tenantId, augustDay(31));
 
     const range = {
       legalEntityId: deEntityId,
-      dateFrom: '2026-08-01',
-      dateTo: '2026-08-31',
+      dateFrom: augustDay(1),
+      dateTo: augustDay(31),
     };
     const preview = await previewExport(range).expect(200);
     expect(preview.body.blockers).toEqual([]);
