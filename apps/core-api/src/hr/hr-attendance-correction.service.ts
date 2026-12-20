@@ -35,6 +35,7 @@ import {
   sequenceInvalid,
   type SequenceEvent,
 } from './hr-attendance-sequence.js';
+import { shortenAutoClosedLaborEntries } from './hr-attendance-correction.labor.js';
 import { mapAttendanceEvent } from './hr-attendance.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
 
@@ -161,6 +162,13 @@ export class HrAttendanceCorrectionService {
               },
             });
             replacementId = replacementRow.id;
+            await shortenAutoClosedLaborEntries(
+              tx,
+              this.audit,
+              original,
+              next,
+              reason,
+            );
           }
           for (const event of removed) {
             await this.recordAudit(

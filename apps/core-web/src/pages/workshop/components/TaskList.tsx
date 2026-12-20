@@ -22,6 +22,7 @@ import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
 import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
 import { TaskLineItemsFooter } from '@/components/workshop/TaskLineItemsFooter'
+import { TaskLaborEntries } from '@/components/workshop/TaskLaborEntries'
 import { TaskCostBearerControl } from '@/components/workshop/TaskCostBearerControl'
 import { TaskCostBearerPaletteActions } from '@/components/workshop/TaskCostBearerPaletteActions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -671,6 +672,8 @@ function TaskRowDetails({
         onLineItemsChange={(items) => onTaskLineItemsChange(task.id, items)}
       />
       <TaskLineItemsFooter workshopOrderId={workshopOrderId} taskId={task.id} vehicleId={laborContext.vehicleId} locked={isLocked} />
+
+      <TaskLaborEntries orderId={workshopOrderId} taskId={task.id} />
 
       <TaskCostBearerControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
 

@@ -474,6 +474,8 @@ for (const viewport of [
         const dialog = page.getByTestId('attendance-entry-dialog')
         await expect(dialog.getByLabel('Uhrzeit')).toHaveValue('23:59')
         await dialog.getByLabel('Uhrzeit').fill('16:30')
+        await expect(dialog.getByTestId('attendance-entry-auto-close-labor')).toHaveText('Auftragszeit, die automatisch mit beendet wurde, endet dann auch um 16:30.')
+        await attach(page, testInfo, `attendance-auto-close-labor-hint-de-${w}`)
         await dialog.getByLabel('Grund').fill('Gegangen um 16:30')
         await dialog.getByRole('button', { name: 'Korrigieren' }).click()
   

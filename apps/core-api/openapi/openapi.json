@@ -12713,6 +12713,105 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/labor-entries": {
+      "get": {
+        "operationId": "WorkshopController_listTaskLaborEntries",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkshopLaborEntryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Clocked time entries of a task, flagged when outside attendance",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/labor-entries/{entryId}": {
+      "patch": {
+        "operationId": "WorkshopController_correctTaskLaborEntry",
+        "parameters": [
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectWorkshopLaborEntryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopLaborEntryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Correct a clocked time entry with a reason (logged)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/tasks/{taskId}/checklist": {
       "get": {
         "operationId": "WorkshopController_getTaskChecklist",
@@ -52900,6 +52999,85 @@
             "description": "AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING."
           }
         }
+      },
+      "LaborPauseReason": {
+        "type": "string",
+        "enum": [
+          "WAITING_PARTS",
+          "WAITING_CUSTOMER",
+          "AUTO_SHIFT_CLOSE",
+          "SWITCHED_TO_HIGHER_PRIORITY",
+          "OTHER",
+          "ATTENDANCE_PUNCH"
+        ]
+      },
+      "WorkshopLaborEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "pauseReason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LaborPauseReason"
+              }
+            ]
+          },
+          "needsReview": {
+            "type": "boolean",
+            "description": "Clocked time lies (partly) outside the attendance of the employee: check it."
+          }
+        },
+        "required": [
+          "id",
+          "employeeId",
+          "employeeName",
+          "startedAt",
+          "endedAt",
+          "pauseReason",
+          "needsReview"
+        ]
+      },
+      "CorrectWorkshopLaborEntryDto": {
+        "type": "object",
+        "properties": {
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "New start; unchanged when omitted."
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "New end."
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "endedAt",
+          "reason"
+        ]
       },
       "WorkshopInspectionItemResponseDto": {
         "type": "object",

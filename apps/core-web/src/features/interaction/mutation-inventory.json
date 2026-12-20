@@ -1025,6 +1025,13 @@
       "serverConfirmedReason": "A correction or cancel is appended after the server checks the whole attendance sequence; the dialog waits for the result and shows its error."
     },
     {
+      "operationId": "workshop.labor_entry.correct",
+      "owningHook": "useCorrectWorkshopTaskLaborEntry",
+      "sourceFile": "api/workshop-labor-entries.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A correction of clocked task time is logged with old value, new value and reason after the server checks the entry and the range; the dialog waits for the result and shows its error."
+    },
+    {
       "operationId": "hr.attendance.createShift",
       "owningHook": "useCreateAttendanceShift",
       "sourceFile": "api/hr.ts",

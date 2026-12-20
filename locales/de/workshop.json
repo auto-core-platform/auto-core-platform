@@ -2275,7 +2275,30 @@
     "noParts": "Keine Teile",
     "hoursValue": "{{hours}} Std.",
     "partsOpen_one": "{{count}} offen",
-    "partsOpen_other": "{{count}} offen"
+    "partsOpen_other": "{{count}} offen",
+    "labor": {
+      "title": "Gestempelte Zeit",
+      "empty": "Keine Zeit gestempelt.",
+      "review": "Prüfen",
+      "reviewHint": "Außerhalb der Anwesenheit",
+      "running": "läuft",
+      "correct": "Korrigieren",
+      "dialogTitle": "Auftragszeit korrigieren",
+      "end": "Ende",
+      "endDate": "Datum Ende",
+      "start": "Beginn",
+      "reason": "Grund",
+      "submit": "Speichern",
+      "cancel": "Abbrechen",
+      "success": "Auftragszeit korrigiert",
+      "failed": "Auftragszeit konnte nicht gespeichert werden",
+      "loadFailed": "Gestempelte Zeit konnte nicht geladen werden",
+      "reasonMissing": "Grund fehlt",
+      "timeMissing": "Ende fehlt",
+      "future": "Ende liegt in der Zukunft",
+      "logged": "Alter und neuer Wert werden mit Grund protokolliert.",
+      "hours": "{{hours}} h"
+    }
   },
   "taskLineEditor": {
     "searchPlaceholder": "Arbeit oder Teilenummer suchen…",
