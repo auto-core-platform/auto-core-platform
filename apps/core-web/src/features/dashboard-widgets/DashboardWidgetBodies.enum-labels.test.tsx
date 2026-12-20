@@ -61,7 +61,7 @@ describe('dashboard widget enum labels (AUT-1254)', () => {
     const source = dashboardWidgetSourcesByKey[sourceKey]
     render(
       <MemoryRouter>
-        <WidgetBody widget={widgetFor(sourceKey)} source={source} data={{ rows: [rowWithValue(field, raw)], total: 1, fetchedCount: 1, hasClientFilters: false }} />
+        <WidgetBody widget={widgetFor(sourceKey)} source={source} data={{ rows: [rowWithValue(field, raw)], total: 1, fetchedCount: 1, hasClientFilters: false, unsupportedFilters: [] }} />
       </MemoryRouter>,
     )
     const text = screen.getByRole('listitem').textContent ?? ''
@@ -90,7 +90,7 @@ describe('dashboard metric widget label (AUT-1782)', () => {
         <WidgetBody
           widget={{ ...widgetFor('gewaehrleistung-due'), displayType: 'metric', metricCalculation: 'count' }}
           source={source}
-          data={{ rows: [], total: 3, fetchedCount: 0, hasClientFilters: false }}
+          data={{ rows: [], total: 3, fetchedCount: 0, hasClientFilters: false, unsupportedFilters: [] }}
         />
       </MemoryRouter>,
     )
@@ -105,7 +105,7 @@ describe('dashboard widget repeated texts (AUT-2691)', () => {
   const renderRows = (rows: unknown[]) =>
     render(
       <MemoryRouter>
-        <WidgetBody widget={widgetFor('purchase-bills')} source={bills} data={{ rows, total: rows.length, fetchedCount: rows.length, hasClientFilters: false }} />
+        <WidgetBody widget={widgetFor('purchase-bills')} source={bills} data={{ rows, total: rows.length, fetchedCount: rows.length, hasClientFilters: false, unsupportedFilters: [] }} />
       </MemoryRouter>,
     )
 
@@ -128,7 +128,7 @@ describe('dashboard widget repeated texts (AUT-2691)', () => {
 
   it('WHEN the card title already names the source THEN the count has no caption; a custom title keeps it', () => {
     const metric = (name: string): DashboardWidget => ({ ...widgetFor('purchase-bills'), name, displayType: 'metric', metricCalculation: 'count' })
-    const data = { rows: [], total: 3, fetchedCount: 0, hasClientFilters: false }
+    const data = { rows: [], total: 3, fetchedCount: 0, hasClientFilters: false, unsupportedFilters: [] }
     const { rerender } = render(
       <MemoryRouter>
         <WidgetBody widget={metric('Eingangsrechnungen gesamt')} source={bills} data={data} />
@@ -148,7 +148,7 @@ describe('dashboard widget repeated texts (AUT-2691)', () => {
     const row = (plate: string) => ({ plate, vehicle: 'VW Golf', customer: 'Demo Kunde', status: 'DUE_SOON', pickerl_due: { due_month: '2026-08' } })
     render(
       <MemoryRouter>
-        <WidgetBody widget={widgetFor('pickerl-due')} source={pickerl} data={{ rows: [row('W-PK05'), row('W-PK06')], total: 2, fetchedCount: 2, hasClientFilters: false }} />
+        <WidgetBody widget={widgetFor('pickerl-due')} source={pickerl} data={{ rows: [row('W-PK05'), row('W-PK06')], total: 2, fetchedCount: 2, hasClientFilters: false, unsupportedFilters: [] }} />
       </MemoryRouter>,
     )
     const items = screen.getAllByRole('listitem').map((item) => item.textContent)
