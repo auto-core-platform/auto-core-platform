@@ -836,6 +836,119 @@ describe('InvoiceSnapshotCommitService', () => {
     });
   });
 
+  describe('AUT-3314: draft dated inside the fiscal lock', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const lockDay = new Date(Date.now() - 20 * DAY_MS);
+    const lockDate = new Date(
+      `${lockDay.toISOString().slice(0, 10)}T00:00:00.000Z`,
+    );
+    const draftDate = new Date(
+      `${new Date(lockDate.getTime() - 2 * DAY_MS).toISOString().slice(0, 10)}T12:00:00.000Z`,
+    );
+
+    function lockedDraft() {
+      return {
+        id: 'inv-1',
+        tenant_id: 'tenant-1',
+        customer_id: customer.id,
+        vehicle_id: null,
+        sales_order_id: null,
+        workshop_order_id: 'wo-1',
+        vehicle_sale_id: null,
+        site_id: 'site-1',
+        legal_entity_id: 'le-1',
+        currency: 'EUR',
+        status: InvoiceStatus.DRAFT,
+        tax_mode: InvoiceTaxMode.STANDARD,
+        cost_bearer: 'CUSTOMER' as const,
+        warranty_claim_id: null,
+        invoice_number: null,
+        draft_number: 'RE-D-1',
+        draft_number_seq: 1,
+        date: draftDate,
+        date_day: draftDate,
+        due_date: draftDate,
+        due_date_manual: false,
+        supply_date_from: null,
+        supply_date_to: null,
+        total_net: new Prisma.Decimal(0),
+        total_tax: new Prisma.Decimal(0),
+        total_gross: new Prisma.Decimal(0),
+        notes: null,
+        internal_notes: null,
+        snapshot: null,
+        global_discount_type: null,
+        global_discount_value: null,
+        pdf_storage_bucket: null,
+        pdf_storage_key: null,
+        pdf_archive_bucket: null,
+        pdf_archive_key: null,
+        pdf_archive_generation: null,
+        pdf_archive_sha256: null,
+        pdf_generated_at: null,
+        pdf_generation_error: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        customer,
+        vehicle: null,
+        items: [],
+      };
+    }
+
+    it('issues with today as invoice date and keeps the supply date on the draft day', async () => {
+      tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: lockDate,
+      });
+
+      const prepared = await service.prepareV2Snapshot({
+        tx: tx as never,
+        tenantId: 'tenant-1',
+        invoice: lockedDraft(),
+        invoiceNumber: '',
+        redateIfLocked: true,
+      });
+
+      const draftDay = draftDate.toISOString().slice(0, 10);
+      expect(prepared.snapshot.date > lockDate.toISOString().slice(0, 10)).toBe(
+        true,
+      );
+      expect(prepared.snapshot.date).not.toBe(draftDay);
+      expect(prepared.supplyFrom.toISOString().slice(0, 10)).toBe(draftDay);
+      expect(prepared.supplyTo.toISOString().slice(0, 10)).toBe(draftDay);
+    });
+
+    it('rejects the locked draft date when no re-dating is requested', async () => {
+      tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: lockDate,
+      });
+
+      await expect(
+        service.prepareV2Snapshot({
+          tx: tx as never,
+          tenantId: 'tenant-1',
+          invoice: lockedDraft(),
+          invoiceNumber: '',
+        }),
+      ).rejects.toMatchObject({ response: { code: 'FISCAL_PERIOD_LOCKED' } });
+    });
+
+    it('still rejects when today is inside the lock too', async () => {
+      tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: new Date(Date.now() + 5 * DAY_MS),
+      });
+
+      await expect(
+        service.prepareV2Snapshot({
+          tx: tx as never,
+          tenantId: 'tenant-1',
+          invoice: lockedDraft(),
+          invoiceNumber: '',
+          redateIfLocked: true,
+        }),
+      ).rejects.toMatchObject({ response: { code: 'FISCAL_PERIOD_LOCKED' } });
+    });
+  });
+
   // AUT-1087 Scenario 5: a draft created before the change is recomputed with the per-rate rule on issue
   it('AUT-1087 S5: recomputes pre-change line-summed draft totals (4.96 on 2 x 12.38 at 20%) to per-rate totals (4.95 / 29.71) on commit', async () => {
     tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
