@@ -22,12 +22,17 @@ import { AddressIncompleteBadge, NeededForOrdersHint } from './CustomerAddressNe
 import { CustomerBillToField } from './CustomerBillToField'
 import type { CustomerDetailResponse } from './customer-detail-model'
 import { describeCustomerFieldError, hasCustomerFieldError } from './customer-field-error'
+import { describeAddressFieldError } from './customer-address-error'
+import { CustomerAddressBlockEditor } from './CustomerAddressBlockEditor'
 
 const NAME_FIELDS: readonly CustomerField[] = ['first_name', 'last_name', 'company_name']
 
-/** Names are server-confirmed (AUT-2372): a refusal keeps the editor open with its reason, never a reload offer. */
+/** ZIP and country check each other on the server (AUT-2828), so they are confirmed there like the names. */
+const ADDRESS_CHECKED_FIELDS: readonly CustomerField[] = ['address_zip', 'address_country']
+
+/** Names, ZIP and country are server-confirmed (AUT-2372, AUT-2828): a refusal keeps the editor open with its reason, never a reload offer. */
 const isOptimisticField = (field: CustomerField) =>
-  !NAME_FIELDS.includes(field) && isCustomerUpdateOptimisticEligible({ data: { [field]: '' } })
+  !NAME_FIELDS.includes(field) && !ADDRESS_CHECKED_FIELDS.includes(field) && isCustomerUpdateOptimisticEligible({ data: { [field]: '' } })
 
 function useSaveCustomerField(customerId: string) {
   const { t } = useTranslation('customers')
@@ -62,6 +67,13 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
     }
     return saveField(field, value)
   }
+  // A refused ZIP names the stored country; a refused country names the ZIP it clashes with (AUT-2828).
+  const describeAddressError = (field: 'address_zip' | 'address_country') => (error: unknown) =>
+    describeAddressFieldError(error, field, t, {
+      country: field === 'address_zip' ? (customer.address_country ?? '') : null,
+      zip: customer.address_zip ?? '',
+      language: i18n.language,
+    }) ?? describeFieldError(field)(error)
   const missingAddress = missingCustomerAddress(customer)
   const record = customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`
 
@@ -207,7 +219,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <InlineEdit
                   value={customer.address_zip}
                   onSave={(nextValue) => handleSaveCustomerField('address_zip', nextValue)}
-                  describeSaveError={describeFieldError('address_zip')}
+                  describeSaveError={describeAddressError('address_zip')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_zip}
                   placeholder={t('detail.placeholders.zip')}
                   emptyText={t('detail.empty.zip')}
@@ -234,12 +246,13 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               value={customer.address_country}
               formatDisplay={(value) => formatCountryName(value, i18n.language)}
               onSave={(nextValue) => handleSaveCustomerField('address_country', nextValue)}
-              describeSaveError={describeFieldError('address_country')}
+              describeSaveError={describeAddressError('address_country')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_country}
               placeholder={t('detail.placeholders.country')}
               emptyText={t('detail.empty.country')}
               ariaLabel={t('detail.aria.country')}
             />
+            <CustomerAddressBlockEditor customer={customer} />
           </div>
         </div>
         <div className='pt-2 border-t'>

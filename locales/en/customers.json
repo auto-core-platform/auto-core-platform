@@ -119,6 +119,16 @@
       "vehicles": "Vehicles",
       "consent": "Contact preferences"
     },
+    "addressBlock": {
+      "zipMismatch": "ZIP does not fit {{country}} ({{format}})",
+      "countryMismatch": "ZIP {{zip}} does not fit {{country}} ({{format}})",
+      "countryMismatchInline": "ZIP {{zip}} does not fit the new country – edit address together",
+      "format": { "AT": "4 digits", "DE": "5 digits" },
+      "editBlock": "Edit address together",
+      "blockTitle": "Edit address",
+      "save": "Save address",
+      "cancel": "Cancel"
+    },
     "contactInformation": "Contact Information",
     "neededForOrders": "Needed for orders",
     "addressIncomplete": "Incomplete",
