@@ -10,7 +10,10 @@ import {
   loadAccountingExportCandidates,
   loadTenantOwnershipBlockers,
 } from './accounting-export-candidates.js';
-import { isLeftOutOfExport } from './accounting-export-left-out.js';
+import {
+  isLeftOutOfExport,
+  summarizeLeftOut,
+} from './accounting-export-left-out.js';
 import { listAccountingExportSites } from './accounting-export-scope.js';
 import {
   buildPurchaseInvoiceCandidate,
@@ -546,6 +549,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         },
         sites: [],
         candidates: [candidate],
+        leftOut: summarizeLeftOut([]),
         ownershipBlockers: [],
         profileBlockers: [],
         overlaps,
@@ -621,6 +625,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         },
         sites: [],
         candidates,
+        leftOut: summarizeLeftOut([]),
         ownershipBlockers: [],
         profileBlockers: [],
         overlaps: [],

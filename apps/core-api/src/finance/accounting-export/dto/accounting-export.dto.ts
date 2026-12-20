@@ -107,6 +107,40 @@ export class AccountingExportOverlapSummaryDto {
   documentCount!: number;
 }
 
+export class AccountingExportLeftOutDocumentDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: ACCOUNTING_EXPORT_DOCUMENT_KINDS })
+  kind!: AccountingExportDocumentKind;
+
+  @ApiProperty({ type: String, nullable: true })
+  number!: string | null;
+
+  @ApiProperty()
+  date!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  grossTotal!: string | null;
+
+  @ApiProperty({ description: 'Why the profile cannot book the document.' })
+  code!: string;
+
+  @ApiProperty()
+  message!: string;
+}
+
+export class AccountingExportLeftOutDto {
+  @ApiProperty()
+  documentCount!: number;
+
+  @ApiProperty({ description: 'Signed gross sum of the left-out documents.' })
+  grossTotal!: string;
+
+  @ApiProperty({ type: [AccountingExportLeftOutDocumentDto] })
+  documents!: AccountingExportLeftOutDocumentDto[];
+}
+
 export class AccountingExportPreviewResponseDto {
   @ApiProperty()
   legalEntityId!: string;
@@ -125,6 +159,12 @@ export class AccountingExportPreviewResponseDto {
 
   @ApiProperty()
   documentCount!: number;
+
+  @ApiProperty({
+    type: AccountingExportLeftOutDto,
+    description: 'Documents the profile cannot book; not in the file.',
+  })
+  leftOut!: AccountingExportLeftOutDto;
 
   @ApiProperty()
   rowCount!: number;
@@ -169,6 +209,9 @@ export class AccountingExportCreatedResponseDto {
 
   @ApiProperty()
   rowCount!: number;
+
+  @ApiProperty()
+  leftOutCount!: number;
 
   @ApiProperty()
   createdAt!: string;
@@ -229,6 +272,12 @@ export class AccountingExportSummaryDto {
   byteLength!: number;
 
   @ApiProperty()
+  leftOutCount!: number;
+
+  @ApiProperty({ description: 'Signed gross sum of the left-out documents.' })
+  leftOutGross!: string;
+
+  @ApiProperty()
   createdAt!: string;
 
   @ApiProperty({ type: String, nullable: true })
@@ -241,6 +290,9 @@ export class AccountingExportDetailDto extends AccountingExportSummaryDto {
 
   @ApiProperty()
   documentManifest!: Record<string, unknown>;
+
+  @ApiProperty({ type: [AccountingExportLeftOutDocumentDto] })
+  leftOutDocuments!: AccountingExportLeftOutDocumentDto[];
 
   @ApiProperty({ type: [String] })
   siteIds!: string[];

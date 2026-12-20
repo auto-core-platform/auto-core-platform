@@ -13775,6 +13775,23 @@ export interface components {
             /** @example 2026-01-31 */
             dateTo: string;
         };
+        AccountingExportLeftOutDocumentDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            number: string | null;
+            date: string;
+            grossTotal: string | null;
+            /** @description Why the profile cannot book the document. */
+            code: string;
+            message: string;
+        };
+        AccountingExportLeftOutDto: {
+            documentCount: number;
+            /** @description Signed gross sum of the left-out documents. */
+            grossTotal: string;
+            documents: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
+        };
         AccountingExportTotalsBucketDto: {
             account: string;
             taxRate: string;
@@ -13805,6 +13822,8 @@ export interface components {
             profileVersion: number;
             previewHash: string;
             documentCount: number;
+            /** @description Documents the profile cannot book; not in the file. */
+            leftOut: components["schemas"]["AccountingExportLeftOutDto"];
             rowCount: number;
             totals: components["schemas"]["AccountingExportTotalsBucketDto"][];
             blockers: components["schemas"]["AccountingExportBlockerDto"][];
@@ -13839,6 +13858,7 @@ export interface components {
             sha256: string;
             documentCount: number;
             rowCount: number;
+            leftOutCount: number;
             createdAt: string;
         };
         AccountingExportSummaryDto: {
@@ -13851,6 +13871,9 @@ export interface components {
             documentCount: number;
             rowCount: number;
             byteLength: number;
+            leftOutCount: number;
+            /** @description Signed gross sum of the left-out documents. */
+            leftOutGross: string;
             createdAt: string;
             createdByUserId: string | null;
         };
@@ -13864,10 +13887,14 @@ export interface components {
             documentCount: number;
             rowCount: number;
             byteLength: number;
+            leftOutCount: number;
+            /** @description Signed gross sum of the left-out documents. */
+            leftOutGross: string;
             createdAt: string;
             createdByUserId: string | null;
             profileSnapshot: Record<string, never>;
             documentManifest: Record<string, never>;
+            leftOutDocuments: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
             siteIds: string[];
         };
         AccountingExportReadinessProfileGapDto: {
