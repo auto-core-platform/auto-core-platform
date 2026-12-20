@@ -39,6 +39,13 @@ type DebitContext = {
 };
 
 /** A payment on an incoming bill that a debit settled (what the review shows as allocation). */
+/** A debit that may settle an incoming bill; a returned direct debit (AUT-2912) is handled by its own flow. */
+export function isSupplierDebit(
+  transfer: Pick<BankTransaction, 'is_credit' | 'is_return_debit'>,
+): boolean {
+  return !transfer.is_credit && !transfer.is_return_debit;
+}
+
 export type DebitAllocation = {
   id: string;
   invoiceId: string;
@@ -468,7 +475,7 @@ export class BankPayableService {
 
   private isPayableDebit(transfer: BankTransaction): boolean {
     return (
-      !transfer.is_credit &&
+      isSupplierDebit(transfer) &&
       transfer.currency === 'EUR' &&
       transfer.amount.gt(0)
     );

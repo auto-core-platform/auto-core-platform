@@ -18,7 +18,7 @@ import {
 } from './bank-matching.query.js';
 import { loadReferencedInvoices } from './bank-referenced-invoices.js';
 import { isAllocatableCredit } from './bank-outstanding.js';
-import { BankPayableService } from './bank-payable.service.js';
+import { BankPayableService, isSupplierDebit } from './bank-payable.service.js';
 import { loadRecordedTransfers } from './bank-recorded-transfers.js';
 
 const SUGGESTION_LIMIT = 3;
@@ -77,7 +77,9 @@ export async function loadOpenDebit(
   const tenantId = await tenantContext.getTenantId();
   await loadBankAccess(prisma, tenantContext, tenantId);
   const transfer = await loadBankTransaction(prisma, tenantId, id);
-  return !transfer.is_credit && transfer.status !== 'MATCHED' ? transfer : null;
+  return isSupplierDebit(transfer) && transfer.status !== 'MATCHED'
+    ? transfer
+    : null;
 }
 
 export async function loadCustomerNames(

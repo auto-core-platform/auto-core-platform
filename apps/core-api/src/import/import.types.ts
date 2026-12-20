@@ -10,6 +10,8 @@ export type ImportJobOptions = {
   allow_bin_label_only?: boolean;
   accept_all_price_jumps?: boolean;
   accepted_row_numbers?: number[];
+  /** Legacy open items: confirms that an older file replaces the newer current snapshot. */
+  accept_older_snapshot?: boolean;
   price_jump_threshold_percent?: number;
   vendor_id?: string;
   /** Labor operations: code prefix per make (normalised make to prefix, for example `MB-`). */

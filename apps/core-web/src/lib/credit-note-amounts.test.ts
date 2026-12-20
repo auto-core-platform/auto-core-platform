@@ -73,4 +73,19 @@ describe('quantity preview after an amount credit', () => {
     }
     expect(previewLineGross('1', discounted)).toBe(108)
   })
+
+  it('AUT-2943: previews a negative line with its sign and caps by magnitude', () => {
+    const deposit = {
+      remainingQuantity: '2.000',
+      remainingNet: '-100.00',
+      remainingTax: '-20.00',
+      remainingGross: '-120.00',
+      originalQuantity: '2',
+      originalNet: '-100.00',
+      originalTax: '-20.00',
+    }
+    expect(previewLineGross('1', deposit)).toBe(-60)
+    expect(previewLineGross('2', deposit)).toBe(-120)
+    expect(previewLineGross('1', { ...deposit, remainingNet: '-30.00', remainingTax: '-6.00' })).toBe(-36)
+  })
 })

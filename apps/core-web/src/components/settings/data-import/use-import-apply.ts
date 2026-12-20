@@ -9,7 +9,7 @@ import {
   type ApplyImportJobPayload,
 } from '@/api/imports'
 import { laborKeys } from '@/api/labor'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 
 import type { ImportEntityTypeUi } from './import-field-labels'
 import { canApplyImport } from './import-wizard-logic'
@@ -19,9 +19,13 @@ function buildApplyPayload(params: {
   jobId: string
   acceptAllPriceJumps: boolean
   acceptedRowNumbers: number[]
+  acceptOlderSnapshot: boolean
 }): ApplyImportJobPayload {
+  const olderOptions = params.acceptOlderSnapshot ? { accept_older_snapshot: true } : {}
   if (params.entityType !== 'SUPPLIER_PRICE_LIST') {
-    return params.jobId
+    return params.acceptOlderSnapshot
+      ? { jobId: params.jobId, options: olderOptions }
+      : params.jobId
   }
   return {
     jobId: params.jobId,
@@ -32,6 +36,7 @@ function buildApplyPayload(params: {
         : params.acceptedRowNumbers.length > 0
           ? params.acceptedRowNumbers
           : undefined,
+      ...olderOptions,
     },
   }
 }
@@ -89,13 +94,26 @@ export function useImportApply(params: {
   confirmApplyOpen: boolean
   setConfirmApplyOpen: (open: boolean) => void
   handleApply: () => Promise<void>
+  /** The server asked to confirm that an older open items file replaces the current one. */
+  olderSnapshotRequired: boolean
+  olderSnapshotAccepted: boolean
+  setOlderSnapshotAccepted: (accepted: boolean) => void
 } {
   const { t } = useTranslation(['settings', 'common'])
   const queryClient = useQueryClient()
   const mutation = useApplyImportJob()
   const [applyInFlight, setApplyInFlight] = React.useState(false)
   const [confirmApplyOpen, setConfirmApplyOpen] = React.useState(false)
+  const [olderSnapshotRequired, setOlderSnapshotRequired] = React.useState(false)
+  const [olderSnapshotAccepted, setOlderSnapshotAccepted] = React.useState(false)
   const applyInFlightRef = React.useRef(false)
+  const jobId = params.dryRunJob?.id
+
+  // The confirmation belongs to one job: a later job asks again.
+  React.useEffect(() => {
+    setOlderSnapshotRequired(false)
+    setOlderSnapshotAccepted(false)
+  }, [jobId])
 
   const applyEnabled = applyIsEnabled({
     dryRunJob: params.dryRunJob,
@@ -123,8 +141,11 @@ export function useImportApply(params: {
           jobId: job.id,
           acceptAllPriceJumps: params.acceptAllPriceJumps,
           acceptedRowNumbers: params.acceptedRowNumbers,
+          acceptOlderSnapshot: olderSnapshotRequired && olderSnapshotAccepted,
         }),
       )
+      setOlderSnapshotRequired(false)
+      setOlderSnapshotAccepted(false)
       if (result.status === 'APPLIED') {
         params.onApplied(result)
         setConfirmApplyOpen(false)
@@ -140,6 +161,10 @@ export function useImportApply(params: {
       params.onApplied(result)
       setConfirmApplyOpen(false)
     } catch (error) {
+      if (getErrorCode(error) === 'IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION') {
+        setOlderSnapshotRequired(true)
+        return
+      }
       toast.error(getErrorMessage(error, t('dataImport.toast.applyFailed')))
     } finally {
       applyInFlightRef.current = false
@@ -154,5 +179,8 @@ export function useImportApply(params: {
     confirmApplyOpen,
     setConfirmApplyOpen,
     handleApply,
+    olderSnapshotRequired,
+    olderSnapshotAccepted,
+    setOlderSnapshotAccepted,
   }
 }

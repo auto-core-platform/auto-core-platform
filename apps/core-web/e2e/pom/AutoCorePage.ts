@@ -56,6 +56,16 @@ export class AutoCorePage {
    */
   async navigate(path: string) {
     await ensureDefaultScopeContextHandshake(this.page);
+    // Context routes rank below page routes: a spec's own bank-accounts mock still wins.
+    await this.page.context().route(
+      AutoCorePage.apiRouteMatcher(/\/api\/legal-entities\/[^/]+\/bank-accounts/),
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: "[]",
+        }),
+    );
     await this.page.route(
       AutoCorePage.apiRouteMatcher("/api/auth/session"),
       async (route) => {

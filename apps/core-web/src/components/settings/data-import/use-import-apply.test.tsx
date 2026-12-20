@@ -165,3 +165,122 @@ describe('useImportApply stalled resume', () => {
     expect(onApplied).not.toHaveBeenCalled()
   })
 })
+
+describe('useImportApply older snapshot confirmation', () => {
+  beforeEach(() => {
+    vi.mocked(fetchWithAuth).mockReset()
+  })
+
+  const openItemJob = {
+    ...stalledJob,
+    id: 'job-open-items',
+    status: 'DRY_RUN_DONE',
+    stalled: false,
+    entity_type: 'LEGACY_OPEN_ITEM',
+    totals: { rows: 1, create: 1, update: 0, skip: 0, error: 0 },
+  } as unknown as ImportJob
+
+  it('asks for the confirmation on the server code and then sends accept_older_snapshot', async () => {
+    const onApplied = vi.fn()
+    vi.mocked(fetchWithAuth)
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        json: async () => ({ code: 'IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION' }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ ...openItemJob, status: 'APPLIED' }),
+      } as Response)
+    const { result } = renderHook(
+      () =>
+        useImportApply({
+          entityType: 'CUSTOMER',
+          dryRunJob: openItemJob,
+          dryRunStale: false,
+          errorThreshold: 0,
+          sourceIsCurrent: true,
+          acceptAllPriceJumps: false,
+          acceptedRowNumbers: [],
+          onApplied,
+        }),
+      { wrapper: wrapper(new QueryClient()) },
+    )
+    await act(async () => {
+      await result.current.handleApply()
+    })
+    expect(result.current.olderSnapshotRequired).toBe(true)
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(onApplied).not.toHaveBeenCalled()
+
+    act(() => result.current.setOlderSnapshotAccepted(true))
+    await act(async () => {
+      await result.current.handleApply()
+    })
+    const [, init] = vi.mocked(fetchWithAuth).mock.calls[1]
+    expect(JSON.parse(String((init as RequestInit).body))).toEqual({
+      accept_older_snapshot: true,
+    })
+    expect(onApplied).toHaveBeenCalledWith(expect.objectContaining({ status: 'APPLIED' }))
+  })
+
+  it('asks again for the next job and keeps the price-jump options of a supplier job', async () => {
+    const olderRefusal = {
+      ok: false,
+      status: 400,
+      json: async () => ({ code: 'IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION' }),
+    } as Response
+    vi.mocked(fetchWithAuth)
+      .mockResolvedValueOnce(olderRefusal)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ ...openItemJob, status: 'APPLIED' }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ ...failedSupplierJob, status: 'APPLIED' }),
+      } as Response)
+    const { result, rerender } = renderHook(
+      ({ job, entityType }: { job: ImportJob; entityType: 'CUSTOMER' | 'SUPPLIER_PRICE_LIST' }) =>
+        useImportApply({
+          entityType,
+          dryRunJob: job,
+          dryRunStale: false,
+          errorThreshold: 0,
+          sourceIsCurrent: true,
+          acceptAllPriceJumps: true,
+          acceptedRowNumbers: [],
+          onApplied: vi.fn(),
+        }),
+      {
+        wrapper: wrapper(new QueryClient()),
+        initialProps: { job: openItemJob, entityType: 'CUSTOMER' as const },
+      },
+    )
+    await act(async () => {
+      await result.current.handleApply()
+    })
+    act(() => result.current.setOlderSnapshotAccepted(true))
+    await act(async () => {
+      await result.current.handleApply()
+    })
+    expect(result.current.olderSnapshotRequired).toBe(false)
+    expect(result.current.olderSnapshotAccepted).toBe(false)
+
+    rerender({
+      job: { ...failedSupplierJob, status: 'DRY_RUN_DONE' } as ImportJob,
+      entityType: 'SUPPLIER_PRICE_LIST' as never,
+    })
+    expect(result.current.olderSnapshotAccepted).toBe(false)
+    await act(async () => {
+      await result.current.handleApply()
+    })
+    const [, init] = vi.mocked(fetchWithAuth).mock.calls[2]
+    expect(JSON.parse(String((init as RequestInit).body))).toEqual({
+      accept_all_price_jumps: true,
+    })
+  })
+})

@@ -44,6 +44,7 @@ import { bankImportToast } from './bankImportResultToast'
 import { useBankFilteredSummary } from './useBankTransactionFilters'
 import { useBankManualMatch, type ConfirmTarget } from './useBankManualMatch'
 import { useBankSuggestionPicking } from './useBankSuggestionChecks'
+import { useBankReturnDebit } from './useBankReturnDebit'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCurrency } from '@/lib/format'
@@ -76,6 +77,9 @@ function parseStatusFilter(raw: string | null): BankTransactionStatus {
 
 function isBankTransactionUndoEligible(tx: BankTransactionItem | null): boolean {
   if (!tx) return false
+  // A confirmed return debit and the payment it took back stay settled (AUT-2912); an ignored return debit can be restored.
+  if (tx.is_return_debit) return tx.status === 'IGNORED'
+  if (tx.ignored_return_debit_id) return false
   return tx.status === 'MATCHED' || isManuallyIgnored(tx)
 }
 
@@ -381,11 +385,13 @@ function useBankReconciliationPalette(params: {
   isOpenTx: boolean
   canIgnore: boolean
   hasSuggestion: boolean
+  canConfirmReturn: boolean
   recordedTransfers: readonly BankRecordedTransfer[]
   onLinkRecorded: (transfer: BankRecordedTransfer) => void
   canUndo: boolean
   allocations: readonly BankTransactionAllocation[]
   onConfirm: () => void
+  onConfirmReturn: () => void
   onIgnore: () => void
   onUndo: () => void
   onUndoAllocation: (allocation: BankTransactionAllocation) => void
@@ -398,11 +404,13 @@ function useBankReconciliationPalette(params: {
     isOpenTx,
     canIgnore,
     hasSuggestion,
+    canConfirmReturn,
     recordedTransfers,
     onLinkRecorded,
     canUndo,
     allocations,
     onConfirm,
+    onConfirmReturn,
     onIgnore,
     onUndo,
     onUndoAllocation,
@@ -418,6 +426,9 @@ function useBankReconciliationPalette(params: {
     const items = [
       ...(isOpenTx && hasSuggestion
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionConfirm, label: t('bankReconciliation.actions.confirm'), description: '', icon: Check, onSelect: onConfirm }]
+        : []),
+      ...(canConfirmReturn
+        ? [{ id: ENTITY_ACTION_IDS.bankTransactionConfirmReturn, label: t('bankReconciliation.returnDebit.confirm'), description: '', icon: Check, onSelect: onConfirmReturn }]
         : []),
       ...(isOpenTx
         ? recordedTransfers.slice(0, 1).map((transfer) => ({ id: ENTITY_ACTION_IDS.bankTransactionLink, label: t('bankReconciliation.recorded.link'), description: '', icon: Link2, onSelect: () => onLinkRecorded(transfer) }))
@@ -444,7 +455,7 @@ function useBankReconciliationPalette(params: {
     ]
     publishSelectionPaletteSection({ heading: t('bankReconciliation.cmdk.heading'), items })
     return () => publishSelectionPaletteSection(null)
-  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, recordedTransfers, onLinkRecorded, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, t])
+  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, canConfirmReturn, onConfirmReturn, recordedTransfers, onLinkRecorded, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, t])
 }
 
 function useBankIgnoreDialog(canManage: boolean, canIgnore: boolean, ignore: (reason: string) => Promise<void>) {
@@ -882,7 +893,8 @@ function useBankConfirmTarget(data: ReturnType<typeof useBankTransactionData>) {
 /** A partially allocated transfer stays open for more allocations; only an untouched one can be ignored. */
 function openTransactionFlags(tx: BankTransactionItem | null) {
   const isOpenTx = isOpenBankTransaction(tx)
-  return { isOpenTx, canIgnore: isOpenTx && tx?.status === 'UNMATCHED' }
+  const isOpenReturnDebit = Boolean(tx?.is_return_debit && tx.status === 'UNMATCHED')
+  return { isOpenTx, canIgnore: isOpenReturnDebit || (isOpenTx && tx?.status === 'UNMATCHED') }
 }
 
 function undoPermissions(canManage: boolean, selectedTx: BankTransactionItem | null, hasUndoEntry: boolean) {
@@ -910,6 +922,29 @@ function useDetailSheetState(
   const closeDetail = useCallback(() => setOpenedTxId(null), [])
   const detailOpen = openedTxId !== null && openedTxId === selectedId
   return { detailOpen, detailHidden: compact && !detailOpen, selectTx, closeDetail }
+}
+
+function useUndoDialogActions(
+  undo: ReturnType<typeof useBankReconciliationUndo>,
+  selectedTx: BankTransactionItem | null,
+  canManage: boolean,
+) {
+  const requestUndoConfirmation = useCallback(() => {
+    if (canManage) {
+      undo.openUndoConfirmation(selectedTx)
+    }
+  }, [selectedTx, canManage, undo])
+
+  const confirmUndoDialog = useCallback(
+    (allocationId?: string) => {
+      const target = undo.undoDialogTarget
+      if (target) {
+        void undo.executeUndo({ ...target, allocationId: allocationId ?? target.allocationId })
+      }
+    },
+    [undo],
+  )
+  return { requestUndoConfirmation, confirmUndoDialog }
 }
 
 export function useBankReconciliationReview(onTriggerUpload: () => void, compact: boolean, onOpenAccounting: () => void) {
@@ -972,23 +1007,17 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     Boolean(undo.undoEntry),
   )
 
-  const requestUndoConfirmation = useCallback(() => {
-    if (canManageReconciliation) {
-      undo.openUndoConfirmation(data.selectedTx)
-    }
-  }, [data.selectedTx, canManageReconciliation, undo])
-
-  const confirmUndoDialog = useCallback(
-    (allocationId?: string) => {
-      const target = undo.undoDialogTarget
-      if (target) {
-        void undo.executeUndo({ ...target, allocationId: allocationId ?? target.allocationId })
-      }
-    },
-    [undo],
+  const { requestUndoConfirmation, confirmUndoDialog } = useUndoDialogActions(
+    undo,
+    data.selectedTx,
+    canManageReconciliation,
   )
 
+  const returnDebit = useBankReturnDebit(data.selectedTx, canManageReconciliation)
+
   useBankReconciliationPalette({
+    canConfirmReturn: returnDebit.canConfirm,
+    onConfirmReturn: returnDebit.confirmSync,
     canManageReconciliation,
     isOpenTx,
     canIgnore,
@@ -1022,6 +1051,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     manual,
     canConfirm: Boolean(confirmTarget),
     canUndoTransaction,
+    returnDebit,
+    canManageReconciliation,
     requestUndoConfirmation,
     requestAllocationUndo: undo.requestAllocationUndo,
     undoDialogTarget: undo.undoDialogTarget,

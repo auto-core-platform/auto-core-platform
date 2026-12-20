@@ -282,6 +282,7 @@
       "infoText": "Kaufmännische Korrektur. Kein Lager-Rücklauf und keine Erstattung.",
       "creditDate": "Gutschriftsdatum",
       "beforeInvoiceDateHint": "Datum liegt vor dem Rechnungsdatum {{date}}",
+      "lockedDateHint": "Bis {{date}} gesperrt. Bitte ein späteres Datum wählen.",
       "futureDateHint": "Datum liegt in der Zukunft",
       "reasonPlaceholder": "Begründen Sie die Korrektur",
       "correctionType": "Korrekturart",
@@ -291,8 +292,11 @@
       "creditedQuantities": "Gutgeschriebene Mengen",
       "loadingRemaining": "Verbleibende Positionen werden geladen…",
       "noPartialLines": "Für eine Teilgutschrift sind keine Rechnungspositionen mehr verfügbar.",
+      "fullyCredited": "Nichts mehr gutzuschreiben. Rechnung ist ausgeglichen.",
+      "negativeLine": "Minusposition: nur zusammen mit einer positiven Position",
       "toast": {
         "reasonRequired": "Bitte geben Sie einen Grund für die Gutschrift ein.",
+        "negativeOnly": "Eine Minusposition lässt sich nur zusammen mit einer positiven Position gutschreiben.",
         "partialRequired": "Geben Sie mindestens eine gutgeschriebene Menge für eine Teilgutschrift ein.",
         "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie den Entwurf anlegen.",
         "created": "Gutschrift-Entwurf angelegt",
@@ -1088,6 +1092,8 @@
     "uploadCredits_other": "{{count}} Zahlungseingänge zum Abgleich",
     "uploadDebitsSkipped_one": "{{count}} Zahlungsausgang übersprungen",
     "uploadDebitsSkipped_other": "{{count}} Zahlungsausgänge übersprungen",
+    "uploadReturnDebits_one": "{{count}} Rücklastschrift zu prüfen",
+    "uploadReturnDebits_other": "{{count}} Rücklastschriften zu prüfen",
     "uploadDuplicatesSkipped_one": "{{count}} Duplikat übersprungen",
     "uploadDuplicatesSkipped_other": "{{count}} Duplikate übersprungen",
     "uploadZeroSkipped_one": "{{count}} 0-€-Buchung übersprungen",
@@ -1261,7 +1267,9 @@
         "quarter": "Quartal",
         "all": "Alle"
       },
-      "toBeforeFrom": "Bis liegt vor Von."
+      "toBeforeFrom": "Bis liegt vor Von.",
+      "account": "Konto",
+      "allAccounts": "Alle Konten"
     },
     "ignoreDialog": {
       "title": "Grund für Ignorieren",
@@ -1347,6 +1355,28 @@
       "duplicateMessage": "Auf dieser Rechnung ist schon eine gleich hohe Überweisung erfasst. Trotzdem ein zweites Mal buchen?",
       "duplicateCancel": "Abbrechen",
       "duplicateConfirm": "Trotzdem buchen"
+    },
+    "returnDebit": {
+      "badge": "Rücklastschrift",
+      "heading": "Ursprüngliche Zahlung",
+      "infoText": "Bestätigen nimmt die Zahlung zurück, öffnet die Rechnung wieder und erledigt beide Umsätze.",
+      "noMatch": "Keine passende Zahlung gefunden.",
+      "loadFailed": "Vorschläge konnten nicht geladen werden.",
+      "invoices": "Rechnung: {{numbers}}",
+      "noInvoice": "Ohne Rechnung",
+      "confirm": "Rücklastschrift bestätigen",
+      "confirming": "Wird bestätigt…",
+      "pickPayment": "Zahlung auswählen.",
+      "confirmed": "Rechnung wieder offen, beide Umsätze erledigt.",
+      "confirmFailed": "Rücklastschrift konnte nicht bestätigt werden.",
+      "linked": "Bestätigt: Zahlung zurückgenommen, Rechnung wieder offen.",
+      "reason": {
+        "INVOICE_REFERENCE": "Rechnungsnr. im Text",
+        "SAME_IBAN": "Gleiche IBAN",
+        "SAME_AMOUNT": "Gleicher Betrag"
+      },
+      "takenBack": "Rücklastschrift: Zahlung zurückgenommen",
+      "noPayment": "Keine Zahlung – ignorieren möglich."
     }
   },
   "legacyOpenItems": {

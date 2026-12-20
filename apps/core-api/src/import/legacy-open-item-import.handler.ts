@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { BadRequestException } from '@nestjs/common';
 import {
   ImportEntityType,
   ImportJobStatus,
@@ -10,15 +11,21 @@ import type { ParsedCsv } from './csv-parse.util.js';
 import type { SerializedImportJob } from './import-job.serializer.js';
 import type {
   ImportApplyInput,
+  ImportApplyJob,
+  ImportApplyPreparation,
   ImportApplyRow,
   ImportDryRunInput,
 } from './import-type-handler.js';
-import type { DryRunRowResult } from './import.types.js';
+import { IMPORT_ERROR_CODES } from './import.constants.js';
+import type { DryRunRowResult, ImportJobOptions } from './import.types.js';
 import {
   applyLegacyOpenItemRow,
   publishOpenItemSnapshot,
 } from './legacy-open-item-import.apply.js';
-import { planLegacyOpenItemDryRun } from './legacy-open-item-import.dry-run.js';
+import {
+  loadCurrentSnapshotDays,
+  planLegacyOpenItemDryRun,
+} from './legacy-open-item-import.dry-run.js';
 import type { NormalizedOpenItemRow } from './legacy-open-item-import.logic.js';
 import { RowByRowImportHandler } from './row-by-row-import.handler.js';
 
@@ -31,6 +38,45 @@ export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
     parsed: ParsedCsv,
   ): Promise<DryRunRowResult[]> {
     return planLegacyOpenItemDryRun(this.prisma, input, parsed);
+  }
+
+  /**
+   * An older file replaces a newer current snapshot only with an explicit confirmation. The check
+   * runs against the snapshot that is current now, not the one the dry-run saw.
+   */
+  async prepareApply(input?: {
+    tenantId: string;
+    job: ImportApplyJob;
+    effectiveOptions: ImportJobOptions;
+  }): Promise<ImportApplyPreparation> {
+    if (input && input.effectiveOptions.accept_older_snapshot !== true) {
+      const row = await this.prisma.importJobRow.findFirst({
+        where: {
+          tenant_id: input.tenantId,
+          import_job_id: input.job.id,
+          action: ImportRowAction.CREATE,
+        },
+        orderBy: { row_no: 'asc' },
+        select: { normalized_json: true },
+      });
+      const item = row?.normalized_json as Pick<
+        NormalizedOpenItemRow,
+        'balance_as_of' | 'legal_entity_id'
+      > | null;
+      const current = item?.legal_entity_id
+        ? (await loadCurrentSnapshotDays(this.prisma, input.tenantId)).get(
+            item.legal_entity_id,
+          )
+        : undefined;
+      if (item && current && item.balance_as_of < current) {
+        throw new BadRequestException({
+          code: IMPORT_ERROR_CODES.OLDER_SNAPSHOT_REQUIRES_CONFIRMATION,
+          message:
+            'An older snapshot replaces the current one only if confirmed',
+        });
+      }
+    }
+    return super.prepareApply();
   }
 
   protected writeRow(
