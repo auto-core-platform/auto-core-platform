@@ -144,6 +144,14 @@ export class PurchaseInvoiceResponseDto {
     type: String,
     required: false,
     nullable: true,
+    format: 'uuid',
+  })
+  legal_entity_id?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
     description:
       'Internal ER-YYYY-NNNN number, assigned when the bill is posted.',
   })

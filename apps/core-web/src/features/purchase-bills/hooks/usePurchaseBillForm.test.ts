@@ -192,6 +192,16 @@ describe('executeCreatePurchaseBillDraft document upload (AUT-2431)', () => {
     expect(params.onSuccess).toHaveBeenCalledWith({ id: 'bill-1' })
   })
 
+  it('AUT-2882: sends an explicit legal entity and omits it when none was chosen', async () => {
+    const chosen = base()
+    await executeCreatePurchaseBillDraft({ ...chosen, legalEntityId: 'le-2' })
+    expect(chosen.createMutation.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ legalEntityId: 'le-2' }))
+
+    const defaulted = base()
+    await executeCreatePurchaseBillDraft({ ...defaulted, legalEntityId: '' })
+    expect(defaulted.createMutation.mutateAsync.mock.calls[0][0]).not.toHaveProperty('legalEntityId')
+  })
+
   it('still opens the draft when the upload fails', async () => {
     uploadMock.mockRejectedValue(new Error('boom'))
     const params = base()

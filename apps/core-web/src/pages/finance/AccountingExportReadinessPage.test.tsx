@@ -758,6 +758,7 @@ describe('AccountingExportReadinessPage', () => {
       ['ACCOUNTING_MAPPING_INCOMPLETE', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['MISSING_OWNERSHIP_EVIDENCE', 'actionDocument', 'Invoice detail page'],
       ['MISSING_CREDITOR_ACCOUNT', 'actionDocument', 'Invoice detail page'],
+      ['MISSING_LEGAL_ENTITY', 'actionDocument', 'Invoice detail page'],
       ['PURCHASE_PROFILE_UNSUPPORTED', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['PURCHASE_TAX_RATE_UNSUPPORTED', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['CANCELLED_DOCUMENT', null, null],

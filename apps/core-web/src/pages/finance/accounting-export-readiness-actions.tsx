@@ -23,6 +23,7 @@ const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
   CANCELLED_DOCUMENT: 'none',
   INACTIVE_SITE_BLOCKED: 'document',
   MISSING_CREDITOR_ACCOUNT: 'document',
+  MISSING_LEGAL_ENTITY: 'document',
   PURCHASE_PROFILE_UNSUPPORTED: 'settings',
   PURCHASE_TAX_RATE_UNSUPPORTED: 'settings',
 }
@@ -43,6 +44,7 @@ export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> 
     CANCELLED_DOCUMENT: t('accountingExportReadiness.whatToDo.CANCELLED_DOCUMENT'),
     INACTIVE_SITE_BLOCKED: t('accountingExportReadiness.whatToDo.INACTIVE_SITE_BLOCKED'),
     MISSING_CREDITOR_ACCOUNT: t('accountingExportReadiness.whatToDo.MISSING_CREDITOR_ACCOUNT'),
+    MISSING_LEGAL_ENTITY: t('accountingExportReadiness.whatToDo.MISSING_LEGAL_ENTITY'),
     PURCHASE_PROFILE_UNSUPPORTED: t('accountingExportReadiness.whatToDo.PURCHASE_PROFILE_UNSUPPORTED'),
     PURCHASE_TAX_RATE_UNSUPPORTED: t('accountingExportReadiness.whatToDo.PURCHASE_TAX_RATE_UNSUPPORTED'),
   }

@@ -7,6 +7,7 @@ import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.se
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import {
   BadRequestException,
   ConflictException,
@@ -21,6 +22,7 @@ describe('PurchaseInvoiceService', () => {
   let mockTenantContext: any;
   let mockPayments: any;
   let mockLifecycle: any;
+  let mockSiteContext: any;
 
   beforeEach(async () => {
     mockPrisma = {
@@ -29,6 +31,10 @@ describe('PurchaseInvoiceService', () => {
         .mockImplementation((cb: (tx: any) => any) => cb(mockPrisma)),
       vendor: {
         findFirst: jest.fn(),
+      },
+      legalEntity: {
+        findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       purchaseOrderItem: {
         findMany: jest.fn(),
@@ -70,6 +76,10 @@ describe('PurchaseInvoiceService', () => {
       cancel: jest.fn().mockResolvedValue(undefined),
     };
 
+    mockSiteContext = {
+      tryGetSite: jest.fn().mockResolvedValue(null),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PurchaseInvoiceService,
@@ -78,6 +88,7 @@ describe('PurchaseInvoiceService', () => {
         { provide: TenantContextService, useValue: mockTenantContext },
         { provide: PurchaseInvoiceLifecycleService, useValue: mockLifecycle },
         { provide: PurchaseInvoicePaymentService, useValue: mockPayments },
+        { provide: SiteContextService, useValue: mockSiteContext },
       ],
     }).compile();
 
@@ -255,6 +266,79 @@ describe('PurchaseInvoiceService', () => {
       });
       // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
       expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('legal entity of a new bill (AUT-2882)', () => {
+    const dto = {
+      vendorId: 'vendor-1',
+      vendorInvoiceNumber: 'MIETE-12',
+      invoiceDate: '2026-11-01',
+      dueDate: '2026-11-30',
+      items: [{ description: 'Miete', quantity: 1, unitPrice: 100 }],
+    };
+    const storedEntity = () =>
+      mockPrisma.purchaseInvoice.create.mock.calls[0][0].data.legal_entity_id;
+
+    beforeEach(() => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseOrderItem.findMany.mockResolvedValue([]);
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({
+        id: 'inv-1',
+        lines: [],
+      });
+    });
+
+    it('takes the legal entity of the active site', async () => {
+      mockSiteContext.tryGetSite.mockResolvedValue({
+        id: 'site-1',
+        legal_entity_id: 'le-2',
+      });
+      await service.create(dto);
+      expect(storedEntity()).toBe('le-2');
+    });
+
+    it('stores an explicit choice that belongs to the tenant, scoped by tenant_id', async () => {
+      mockPrisma.legalEntity.findFirst.mockResolvedValue({ id: 'le-3' });
+      await service.create({
+        ...dto,
+        legalEntityId: '6f1c1d1e-2b1a-4c7e-9a43-0d6c2f8a1b11',
+      });
+      expect(mockPrisma.legalEntity.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: '6f1c1d1e-2b1a-4c7e-9a43-0d6c2f8a1b11',
+          tenant_id: 'tenant-1',
+        },
+        select: { id: true },
+      });
+      expect(storedEntity()).toBe('le-3');
+    });
+
+    it('rejects a legal entity of another tenant', async () => {
+      mockPrisma.legalEntity.findFirst.mockResolvedValue(null);
+      await expect(
+        service.create({
+          ...dto,
+          legalEntityId: '6f1c1d1e-2b1a-4c7e-9a43-0d6c2f8a1b11',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.purchaseInvoice.create).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the only legal entity of the tenant without an active site', async () => {
+      mockPrisma.legalEntity.findMany.mockResolvedValue([{ id: 'le-1' }]);
+      await service.create(dto);
+      expect(storedEntity()).toBe('le-1');
+    });
+
+    it('stays unassigned with several entities and no active site', async () => {
+      mockPrisma.legalEntity.findMany.mockResolvedValue([
+        { id: 'le-1' },
+        { id: 'le-2' },
+      ]);
+      await service.create(dto);
+      expect(storedEntity()).toBeNull();
     });
   });
 

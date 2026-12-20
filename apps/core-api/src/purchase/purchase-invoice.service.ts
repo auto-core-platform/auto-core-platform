@@ -23,6 +23,7 @@ import {
   PurchaseInvoiceLifecycleService,
 } from './purchase-invoice-lifecycle.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import {
   toListRowWithPaymentSummary,
@@ -70,6 +71,7 @@ export class PurchaseInvoiceService {
       prisma,
     ),
     private readonly paymentService: PurchaseInvoicePaymentService,
+    private readonly siteContext: SiteContextService,
   ) {}
 
   async getUnbilledReceipts(vendorId: string, invoiceId?: string) {
@@ -130,6 +132,38 @@ export class PurchaseInvoiceService {
         'Vendor not found or belongs to another tenant',
       );
     }
+  }
+
+  /**
+   * AUT-2882: legal entity of a new bill. An explicit choice must belong to the
+   * tenant; otherwise the entity of the active site, else the tenant's only one.
+   */
+  private async resolveLegalEntityId(
+    tenantId: string,
+    requested?: string,
+  ): Promise<string | null> {
+    if (requested) {
+      const entity = await this.prisma.legalEntity.findFirst({
+        where: { id: requested, tenant_id: tenantId },
+        select: { id: true },
+      });
+      if (!entity) {
+        throw new BadRequestException(
+          'Legal entity not found or belongs to another tenant',
+        );
+      }
+      return entity.id;
+    }
+    const activeSite = await this.siteContext.tryGetSite();
+    if (activeSite?.legal_entity_id) {
+      return activeSite.legal_entity_id;
+    }
+    const entities = await this.prisma.legalEntity.findMany({
+      where: { tenant_id: tenantId },
+      select: { id: true },
+      take: 2,
+    });
+    return entities.length === 1 ? entities[0].id : null;
   }
 
   private async validateAndGetPoItems(
@@ -257,6 +291,10 @@ export class PurchaseInvoiceService {
     assertPurchaseInvoiceInput(createDto);
 
     await this.assertVendorExists(tenantId, data.vendorId);
+    const legalEntityId = await this.resolveLegalEntityId(
+      tenantId,
+      data.legalEntityId,
+    );
     const poItemTotals = aggregatePoItemTotals(items);
 
     const invoice = await this.prisma.$transaction(async (tx) => {
@@ -279,6 +317,7 @@ export class PurchaseInvoiceService {
         data: {
           tenant_id: tenantId,
           vendor_id: data.vendorId,
+          legal_entity_id: legalEntityId,
           vendor_invoice_number: data.vendorInvoiceNumber,
           vendor_invoice_number_normalized: normalizeVendorInvoiceNumber(
             data.vendorInvoiceNumber,
@@ -318,6 +357,9 @@ export class PurchaseInvoiceService {
     assertPurchaseInvoiceInput(updateDto);
 
     await this.assertVendorExists(tenantId, data.vendorId);
+    const requestedLegalEntityId = data.legalEntityId
+      ? await this.resolveLegalEntityId(tenantId, data.legalEntityId)
+      : null;
     const poItemTotals = aggregatePoItemTotals(items);
 
     const updatedInvoice = await this.prisma.$transaction(async (tx) => {
@@ -379,6 +421,9 @@ export class PurchaseInvoiceService {
         where: { id, tenant_id: tenantId },
         data: {
           vendor_id: data.vendorId,
+          ...(requestedLegalEntityId
+            ? { legal_entity_id: requestedLegalEntityId }
+            : {}),
           vendor_invoice_number: data.vendorInvoiceNumber,
           vendor_invoice_number_normalized: normalizeVendorInvoiceNumber(
             data.vendorInvoiceNumber,
@@ -472,6 +517,9 @@ export class PurchaseInvoiceService {
     }
     return this.create({
       vendorId: source.vendor_id,
+      ...(source.legal_entity_id
+        ? { legalEntityId: source.legal_entity_id }
+        : {}),
       vendorInvoiceNumber: source.vendor_invoice_number,
       invoiceDate: source.invoice_date.toISOString(),
       dueDate: source.due_date.toISOString(),

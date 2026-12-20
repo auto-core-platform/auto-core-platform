@@ -8514,6 +8514,7 @@
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
                 "MISSING_CREDITOR_ACCOUNT",
+                "MISSING_LEGAL_ENTITY",
                 "PURCHASE_PROFILE_UNSUPPORTED",
                 "PURCHASE_TAX_RATE_UNSUPPORTED"
               ]
@@ -36425,6 +36426,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Legal entity of the bill. Omit to use the active site (AUT-2882)."
+          },
           "vendorInvoiceNumber": {
             "type": "string"
           },
@@ -36696,6 +36702,11 @@
           },
           "vendor": {
             "$ref": "#/components/schemas/VendorResponseDto"
+          },
+          "legal_entity_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
           },
           "invoice_number": {
             "type": "string",
@@ -45133,6 +45144,7 @@
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
+              "MISSING_LEGAL_ENTITY",
               "PURCHASE_PROFILE_UNSUPPORTED",
               "PURCHASE_TAX_RATE_UNSUPPORTED"
             ]
@@ -45227,6 +45239,7 @@
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
+              "MISSING_LEGAL_ENTITY",
               "PURCHASE_PROFILE_UNSUPPORTED",
               "PURCHASE_TAX_RATE_UNSUPPORTED"
             ]
