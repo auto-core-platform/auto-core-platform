@@ -65,4 +65,28 @@ test.describe('AUT-1556: vendor pick is only a selection', () => {
     expect(errors).toEqual([])
     await testInfo.attach('po-create-detail-quick-add-focus-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  test('AUT-3282: a coded refusal shows its reason in the list, not the generic text', async ({ page }, testInfo) => {
+    await mockFlow(page)
+    // Registered last, so it wins over the success answer of mockFlow.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders'), async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'PURCHASE_ORDER_VENDOR_INACTIVE', message: 'Vendor is inactive' }),
+        })
+        return
+      }
+      await json(createMockListResponse([]))(route)
+    })
+    await page.goto('/purchase-orders/new')
+    await page.getByRole('option', { name: /Mahle Parts Direct/ }).click()
+    await page.getByRole('button', { name: 'Bestellung anlegen' }).click()
+
+    const alert = page.getByRole('alert').filter({ hasText: 'Der Lieferant ist inaktiv' })
+    await expect(alert).toBeVisible()
+    await expect(alert).not.toContainText('Bestellung konnte nicht angelegt werden')
+    await testInfo.attach('po-create-refused-reason-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })
