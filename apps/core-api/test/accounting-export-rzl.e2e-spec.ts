@@ -663,6 +663,8 @@ describe('RZL accounting export (e2e)', () => {
         },
       });
 
+      await closeFinancePeriod(prisma, tenant.tenantId, august(31));
+
       try {
         const preview = await previewRzlExport(august(1), august(31)).expect(
           200,
