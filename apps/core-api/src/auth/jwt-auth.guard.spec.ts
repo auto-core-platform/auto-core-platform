@@ -137,7 +137,7 @@ describe('JwtAuthGuard — tenant pinning (AUT-3220)', () => {
     const reflector = new Reflector();
     jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(false);
     const authenticateBearerToken = jest
-      .fn<() => Promise<object>>()
+      .fn<(header: string, options: object) => Promise<object>>()
       .mockResolvedValue(ADMIN_USER);
     const guard = new JwtAuthGuard(
       reflector,
