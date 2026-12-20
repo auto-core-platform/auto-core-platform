@@ -60,6 +60,7 @@ function useWidgetRows(widget: DashboardWidget) {
       fetchedCount: result.rows.length,
       total: result.total,
       hasClientFilters: request?.hasClientOnlyFilters ?? false,
+      unsupportedFilters: request?.unsupportedFilters ?? [],
     }),
     [request],
   )
@@ -128,6 +129,13 @@ function WidgetCardBody({
   if (isLoading) return <p className="text-sm text-muted-foreground">{t('dashboard.loadingWidget')}</p>
   if (error) {
     return <DashboardCardError showPlaceholder={false} message={t('dashboard.loadWidgetFailed')} onRetry={() => void refetch()} />
+  }
+  if (data && data.unsupportedFilters.length > 0) {
+    return (
+      <p className="text-sm text-muted-foreground" data-testid="widget-unsupported-filter">
+        {t('dashboard.unsupportedFilter', { filters: data.unsupportedFilters.join(', ') })}
+      </p>
+    )
   }
   if (!data || (rows.length === 0 && !isZeroMetric(widget, data))) return <WidgetEmptyMessage data={data} />
   return (

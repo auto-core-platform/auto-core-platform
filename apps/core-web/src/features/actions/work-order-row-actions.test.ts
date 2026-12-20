@@ -373,6 +373,35 @@ describe('work order row actions', () => {
     })
   })
 
+  // AUT-3185: time still running on the task asks the office first; confirming repeats the change and ends the time.
+  it('asks to end the running time instead of an error toast and repeats with endOpenLabor on confirm', async () => {
+    const { toast } = await import('sonner')
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'toast-err')
+    const confirmHost = await import('@/features/actions/action-confirm-host')
+    const confirmSpy = vi.spyOn(confirmHost, 'requestEntityActionConfirm').mockImplementation(() => undefined)
+    const refusal = {
+      response: { status: 409, data: { code: 'WORKSHOP_TASK_LABOR_RUNNING', mechanicName: 'Lukas Hofer' } },
+    }
+    const mutateTask = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValueOnce({})
+
+    const saved = await runUpdateWorkshopOrderTaskStatus('order-1', 'task-1', 'DONE', mutateTask, t, 'IN_PROGRESS')
+
+    expect(saved).toBe(false)
+    expect(errorSpy).not.toHaveBeenCalled()
+    expect(confirmSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ description: 'orderDetail.laborRunning.body' }),
+    )
+    confirmSpy.mock.calls[0]?.[0].onConfirm()
+    await vi.waitFor(() =>
+      expect(mutateTask).toHaveBeenLastCalledWith({
+        orderId: 'order-1',
+        taskId: 'task-1',
+        status: 'DONE',
+        endOpenLabor: true,
+      }),
+    )
+  })
+
   it('still shows the error toast for other task update failures', async () => {
     const { toast } = await import('sonner')
     const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'toast-err')

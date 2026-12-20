@@ -727,6 +727,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Only {{available}} pcs at {{locationName}}.',
   CATALOG_ITEM_UNIT_LOCKED: 'Unit locked: stock or movements exist.',
   INVENTORY_UNIT_INVALID: 'Choose a valid unit: pcs, l, m, kg or set.',
+  STOCK_ADJUST_BELOW_RESERVED:
+    '{{reserved}} pcs at {{locationName}} are reserved ({{orderNumbers}}). Release the reservation first.',
   STOCK_ADJUST_COUNT_CONFLICT:
     'Stock at {{locationName}} now {{available}} pcs. Count again.',
   STOCK_ADJUST_BOTH_GIVEN: 'Send either quantity or counted quantity, not both.',
@@ -757,6 +759,8 @@ export const CANONICAL_EN_MESSAGES = {
   MECHANIC_ATTENDANCE_REQUIRED: 'You are not clocked in. Clock in first.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
+  WORKSHOP_TASK_LABOR_RUNNING:
+    '{{mechanicName}} is working on this task. End the time first.',
   WORKSHOP_TASK_PARTS_INCOMPLETE:
     'Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.',
   TASK_HAS_OPEN_PART_REQUEST:

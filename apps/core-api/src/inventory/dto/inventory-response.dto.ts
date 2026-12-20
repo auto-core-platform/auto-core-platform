@@ -143,6 +143,13 @@ export class InventoryItemResponseDto {
   @ApiProperty()
   quantity_available!: number;
 
+  @ApiProperty({
+    required: false,
+    description:
+      'Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)',
+  })
+  availability_clamped?: boolean;
+
   @ApiProperty({ description: 'Unit of measure (pcs, l, m, kg, set)' })
   unit!: string;
 

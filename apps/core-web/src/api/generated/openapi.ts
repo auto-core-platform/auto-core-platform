@@ -10814,6 +10814,8 @@ export interface components {
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
+            /** @description Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123) */
+            availability_clamped?: boolean;
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
             warehouse_location: string | null;
@@ -10912,6 +10914,8 @@ export interface components {
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
+            /** @description Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123) */
+            availability_clamped?: boolean;
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
             warehouse_location: string | null;
@@ -13284,6 +13288,10 @@ export interface components {
             sales_orders?: components["schemas"]["SalesOrderSummaryDto"][];
             workshop_orders?: components["schemas"]["WorkshopOrderSummaryDto"][];
             invoices?: components["schemas"]["InvoiceSummaryDto"][];
+            /** @description All open sales orders, independent of the history page. */
+            open_sales_orders?: components["schemas"]["SalesOrderSummaryDto"][];
+            /** @description All open workshop orders, independent of the history page. */
+            open_workshop_orders?: components["schemas"]["WorkshopOrderSummaryDto"][];
             workshop_orders_meta: components["schemas"]["CustomerHistoryMetaDto"];
             invoices_meta: components["schemas"]["CustomerHistoryMetaDto"];
             legacy_restricted_at?: string | null;
@@ -13771,6 +13779,23 @@ export interface components {
             /** @example 2026-01-31 */
             dateTo: string;
         };
+        AccountingExportLeftOutDocumentDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            number: string | null;
+            date: string;
+            grossTotal: string | null;
+            /** @description Why the profile cannot book the document. */
+            code: string;
+            message: string;
+        };
+        AccountingExportLeftOutDto: {
+            documentCount: number;
+            /** @description Signed gross sum of the left-out documents. */
+            grossTotal: string;
+            documents: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
+        };
         AccountingExportTotalsBucketDto: {
             account: string;
             taxRate: string;
@@ -13801,6 +13826,8 @@ export interface components {
             profileVersion: number;
             previewHash: string;
             documentCount: number;
+            /** @description Documents the profile cannot book; not in the file. */
+            leftOut: components["schemas"]["AccountingExportLeftOutDto"];
             rowCount: number;
             totals: components["schemas"]["AccountingExportTotalsBucketDto"][];
             blockers: components["schemas"]["AccountingExportBlockerDto"][];
@@ -13835,6 +13862,7 @@ export interface components {
             sha256: string;
             documentCount: number;
             rowCount: number;
+            leftOutCount: number;
             createdAt: string;
         };
         AccountingExportSummaryDto: {
@@ -13847,6 +13875,9 @@ export interface components {
             documentCount: number;
             rowCount: number;
             byteLength: number;
+            leftOutCount: number;
+            /** @description Signed gross sum of the left-out documents. */
+            leftOutGross: string;
             createdAt: string;
             createdByUserId: string | null;
         };
@@ -13860,10 +13891,14 @@ export interface components {
             documentCount: number;
             rowCount: number;
             byteLength: number;
+            leftOutCount: number;
+            /** @description Signed gross sum of the left-out documents. */
+            leftOutGross: string;
             createdAt: string;
             createdByUserId: string | null;
             profileSnapshot: Record<string, never>;
             documentManifest: Record<string, never>;
+            leftOutDocuments: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
             siteIds: string[];
         };
         AccountingExportReadinessProfileGapDto: {
@@ -15938,6 +15973,8 @@ export interface components {
             estimateOverrideReason?: string;
             /** @description AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice. */
             notifyCustomer?: boolean;
+            /** @description AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING. */
+            endOpenLabor?: boolean;
         };
         WorkshopInspectionItemResponseDto: {
             /** Format: uuid */

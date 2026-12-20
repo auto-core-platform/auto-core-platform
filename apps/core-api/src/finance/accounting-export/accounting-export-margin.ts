@@ -43,6 +43,20 @@ function readMarginTax(margin: unknown): string | null {
     : null;
 }
 
+const MARGIN_SWITCH_HINT = 'Switch on the margin scheme in the export profile.';
+const MARGIN_SWITCH_OFF = `The margin scheme is not switched on. ${MARGIN_SWITCH_HINT}`;
+
+/** A margin document on a profile that can book it once switched on is fixable; otherwise the profile cannot carry it. */
+function marginNotEnabledIssue(
+  switchable: boolean | undefined,
+  unsupportedMessage: string,
+  fixableMessage: string = MARGIN_SWITCH_OFF,
+): AccountingExportRuleIssue {
+  return switchable
+    ? { code: 'ACCOUNTING_MAPPING_INCOMPLETE', message: fixableMessage }
+    : { code: 'UNSUPPORTED_EXPORT_TAX_MODE', message: unsupportedMessage };
+}
+
 const MARGIN_ALLOCATION_NOT_EXPORTABLE =
   'Margin-scheme allocations cannot be exported with the active profile.';
 const MARGIN_LINE_ALLOCATION_MISSING =
@@ -59,6 +73,7 @@ const MARGIN_MANUAL_BU_NOT_SUPPORTED =
 export function marginDocumentIssue(input: {
   isMarginDocument: boolean;
   availability: MarginSchemeAvailability;
+  switchable?: boolean;
   notSupportedMessage: string;
   margin: unknown;
   lineGrosses: string[];
@@ -67,10 +82,11 @@ export function marginDocumentIssue(input: {
     return null;
   }
   if (input.availability === 'NOT_ENABLED') {
-    return {
-      code: 'UNSUPPORTED_EXPORT_TAX_MODE',
-      message: input.notSupportedMessage,
-    };
+    return marginNotEnabledIssue(
+      input.switchable,
+      input.notSupportedMessage,
+      `${input.notSupportedMessage} ${MARGIN_SWITCH_HINT}`,
+    );
   }
   if (input.availability === 'VAT_ACCOUNT_MISSING') {
     return {
@@ -112,15 +128,24 @@ export function marginDocumentIssue(input: {
 export function marginLineIssue(input: {
   isMarginDocument: boolean;
   availability: MarginSchemeAvailability;
+  switchable?: boolean;
   allocationTaxMode: string;
   allocationTaxTreatment: string;
 }): AccountingExportRuleIssue | null {
   if (input.allocationTaxMode === 'MARGIN_SCHEME') {
-    if (!input.isMarginDocument || input.availability === 'NOT_ENABLED') {
-      return {
-        code: 'UNSUPPORTED_EXPORT_TAX_MODE',
-        message: MARGIN_ALLOCATION_NOT_EXPORTABLE,
-      };
+    if (input.isMarginDocument && input.availability === 'NOT_ENABLED') {
+      return marginNotEnabledIssue(
+        input.switchable,
+        MARGIN_ALLOCATION_NOT_EXPORTABLE,
+        MARGIN_ALLOCATION_NOT_EXPORTABLE,
+      );
+    }
+    if (!input.isMarginDocument) {
+      return marginNotEnabledIssue(
+        input.switchable,
+        MARGIN_ALLOCATION_NOT_EXPORTABLE,
+        MARGIN_ALLOCATION_NOT_EXPORTABLE,
+      );
     }
     return input.allocationTaxTreatment === 'manual_bu'
       ? {
