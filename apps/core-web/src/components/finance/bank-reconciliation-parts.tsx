@@ -138,6 +138,7 @@ function TransactionRow({
       <IgnoredRowSummary tx={tx} />
       <div className="mt-1 flex items-start justify-between gap-2 text-xs text-muted-foreground">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <CollectiveHint count={tx.collective_count} />
           {tx.reference_text ? (
             <span className="max-w-full truncate">{tx.reference_text}</span>
           ) : null}
@@ -477,11 +478,26 @@ function formatSignedAmount(tx: Pick<BankTransactionItem, 'amount' | 'is_credit'
   return formatCurrency(tx.is_credit ? amount : -amount)
 }
 
+function CollectiveHint({ count }: { count: number | null | undefined }) {
+  const { t } = useTranslation('finance')
+  if (!count) return null
+  return (
+    <span data-testid="bank-collective-hint" className="shrink-0 font-medium text-foreground">
+      {t('bankReconciliation.collectiveBooking', { n: count })}
+    </span>
+  )
+}
+
 function ReferenceFields({ transaction }: { transaction: BankTransactionItem }) {
   const { t } = useTranslation('finance')
   if (!transaction.reference_text && !transaction.bank_ref) return null
   return (
     <div className="mt-2 flex flex-col gap-2 text-sm xl:flex-row xl:flex-wrap">
+      {transaction.collective_count ? (
+        <p className="w-full rounded bg-muted/50 px-2.5 py-1.5 font-medium text-foreground">
+          {t('bankReconciliation.collectiveBooking', { n: transaction.collective_count })}
+        </p>
+      ) : null}
       {transaction.reference_text ? (
         <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground xl:flex-1">
           <span className="mr-1.5 text-xs text-muted-foreground">{t('bankReconciliation.referenceLabel')}:</span>

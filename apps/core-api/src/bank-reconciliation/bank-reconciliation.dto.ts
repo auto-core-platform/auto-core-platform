@@ -151,6 +151,14 @@ export class BankTransactionItemDto {
   @ApiProperty({ type: String, nullable: true })
   reference_text!: string | null;
 
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Payments of a collective booking kept as one row (AUT-2911); null otherwise.',
+  })
+  collective_count!: number | null;
+
   @ApiProperty()
   bank_ref!: string;
 
