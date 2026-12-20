@@ -96,3 +96,17 @@ Decision recorded in [AUT-1328](https://linear.app/auto-core-platform/issue/AUT-
 - **Scope.** The role `ACCOUNTING` has tenant-wide operating scope, like admins, including import for every receiving account. This replaces the grant and legal-entity model above until custom roles (ADR-0034) exist. Every query stays bound to `tenant_id`; the site checks in `loadBankAccess` apply to suggestions, candidates, confirm and undo.
 - **Settings switch.** Who may switch the reconciliation on in the finance settings is unchanged.
 - **No access.** With the flag on and without `bank_reconciliation.read`, the route shows the no-access state instead of "page not found". With the flag off it stays "page not found".
+
+## Amendment (2026-12-20) — Debits settle incoming bills
+
+[AUT-2914](https://linear.app/auto-core-platform/issue/AUT-2914): the V1 rule "debit entries do not become allocatable transfers" is lifted for payments to suppliers. Credits and their rules above are unchanged.
+
+- **Which debits.** EUR debits with a positive amount. On import a debit joins the open list (`UNMATCHED`) only when at least one open incoming bill is a suggestion for it. Every other debit (fees, rent) stays `IGNORED` as before and does not disturb the open list.
+- **Candidates.** Incoming bills (`PurchaseInvoice`) of the same tenant in status `POSTED` with an open amount, plus `PAID` bills that hold a payment recorded by hand which no debit has claimed. Bills carry no legal entity or site: the debit is bound to its legal entity and the user's reconciliation access, every query is bound to `tenant_id`.
+- **Evidence.** The bill number or the supplier's own invoice number in the reference is the strongest evidence. The supplier IBAN (keyed fingerprint, same secret and tenant binding as for credits) and the supplier name support it. Amount alone never suggests a bill: a name together with the open amount, the IBAN, or a reference is required.
+- **Amount and Skonto.** One debit settles exactly one bill with the debited amount, never more than the open amount. When the debit equals the open amount less the Skonto of the bill (rate and last day as saved on the bill, booking day counts, no earlier payment) the Skonto is booked as the discount of the same payment. Otherwise a part payment is booked without Skonto.
+- **Confirm.** A human confirms every debit, with the bank's version check like credits. Confirming books a payment on the bill with the booking day of the bank as payment date, links it to the debit and moves the bill to `PAID` when nothing is open. The debit becomes `MATCHED`.
+- **Link instead of double booking.** When the bill already holds an active payment of exactly the debited amount that no debit has claimed, confirming links that payment and books nothing.
+- **Undo.** A payment booked by the confirmation is cancelled (history kept) and a `PAID` bill returns to `POSTED`; a linked payment is only unlinked and stays as recorded. The debit returns to `UNMATCHED`. Same version check, period lock and audit entry as for credits.
+- **Not part of it.** No export rows for debits (the reconciliation CSV stays credit based), no split of one debit over several bills.
+

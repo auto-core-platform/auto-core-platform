@@ -5,10 +5,15 @@ export const BANK_MATCH_REASON = {
   INVOICE_NO_IN_REFERENCE: 'INVOICE_NO_IN_REFERENCE',
   IBAN_SEEN_BEFORE: 'IBAN_SEEN_BEFORE',
   NAME_SIMILAR: 'NAME_SIMILAR',
+  // AUT-2914: debits against incoming bills.
+  IBAN_MATCHES_VENDOR: 'IBAN_MATCHES_VENDOR',
+  SKONTO_AMOUNT: 'SKONTO_AMOUNT',
+  PAYMENT_ALREADY_RECORDED: 'PAYMENT_ALREADY_RECORDED',
 } as const;
 
-type ReasonCode = (typeof BANK_MATCH_REASON)[keyof typeof BANK_MATCH_REASON];
-type MatchReason = { code: ReasonCode; value: string };
+export type ReasonCode =
+  (typeof BANK_MATCH_REASON)[keyof typeof BANK_MATCH_REASON];
+export type MatchReason = { code: ReasonCode; value: string };
 type Candidate = { number: string; name: string; outstanding: Prisma.Decimal };
 type TransferEvidence = Pick<
   BankTransaction,
@@ -20,9 +25,14 @@ const WEIGHTS: Record<ReasonCode, number> = {
   INVOICE_NO_IN_REFERENCE: 60,
   IBAN_SEEN_BEFORE: 15,
   NAME_SIMILAR: 5,
+  IBAN_MATCHES_VENDOR: 40,
+  SKONTO_AMOUNT: 20,
+  PAYMENT_ALREADY_RECORDED: 20,
 };
 
-function normalizedName(name: string): string {
+export const BANK_MATCH_WEIGHTS = WEIGHTS;
+
+export function normalizedName(name: string): string {
   return (
     name
       .normalize('NFKD')
@@ -56,7 +66,10 @@ function precedingWord(reference: string, index: number): string {
 // (e.g. year + running number) must match exactly without extra digits.
 // A foreign prefix (VS-, SO-, GS-) is rejected: other documents share the
 // same {YYYY}-NNNN shape.
-function hasInvoiceReference(reference: string, number: string): boolean {
+export function hasInvoiceReference(
+  reference: string,
+  number: string,
+): boolean {
   if (hasExactReference(reference, number)) return true;
   const groups = number.match(/\d+/gu) ?? [];
   if (groups.length < 2) return false;

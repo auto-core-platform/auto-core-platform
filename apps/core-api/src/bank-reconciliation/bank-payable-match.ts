@@ -1,0 +1,205 @@
+import { Prisma } from '@prisma/client';
+import {
+  BANK_MATCH_REASON,
+  BANK_MATCH_WEIGHTS,
+  hasInvoiceReference,
+  normalizedName,
+  type MatchReason,
+} from './bank-match-score.js';
+
+type Decimal = Prisma.Decimal;
+const ZERO = new Prisma.Decimal(0);
+const CENT = new Prisma.Decimal('0.01');
+
+/** The bank side of a debit (an outgoing transfer). */
+export type PayableDebit = {
+  amount: Decimal;
+  bookingDate: Date;
+  referenceText: string | null;
+  counterpartyName: string | null;
+  ibanFingerprint: string | null;
+};
+
+/** An incoming bill as the matcher sees it. `payments` are the active ones (not cancelled). */
+export type PayableInvoice = {
+  id: string;
+  number: string | null;
+  vendorInvoiceNumber: string;
+  vendorName: string;
+  vendorIbanFingerprint: string | null;
+  total: Decimal;
+  skontoPercent: Decimal | null;
+  skontoDeadline: Date | null;
+  payments: readonly {
+    id: string;
+    amount: Decimal;
+    discount: Decimal;
+    linkedToBank: boolean;
+  }[];
+};
+
+/** What confirming does to the bill: book a new payment, or link one that was recorded by hand. */
+export type PayablePlan =
+  | { kind: 'create'; amount: Decimal; discount: Decimal }
+  | { kind: 'link'; paymentId: string; amount: Decimal };
+
+export function payableOpen(invoice: PayableInvoice): Decimal {
+  const settled = invoice.payments.reduce(
+    (sum, p) => sum.plus(p.amount).plus(p.discount),
+    ZERO,
+  );
+  return Prisma.Decimal.max(invoice.total.minus(settled), ZERO);
+}
+
+/** Skonto still available on the booking day: none after a payment, after the deadline or without terms. */
+export function availableSkonto(
+  invoice: PayableInvoice,
+  bookingDate: Date,
+): Decimal {
+  if (!invoice.skontoPercent || !invoice.skontoDeadline) return ZERO;
+  if (invoice.payments.length > 0) return ZERO;
+  if (bookingDate.getTime() > invoice.skontoDeadline.getTime()) return ZERO;
+  return invoice.total
+    .times(invoice.skontoPercent)
+    .div(100)
+    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+}
+
+function isSkontoAmount(
+  debit: PayableDebit,
+  invoice: PayableInvoice,
+  open: Decimal,
+): boolean {
+  const skonto = availableSkonto(invoice, debit.bookingDate);
+  return skonto.gt(0) && debit.amount.minus(open.minus(skonto)).abs().lte(CENT);
+}
+
+/** A payment recorded by hand with exactly the debited amount that no debit has claimed yet. */
+function manualPaymentFor(debit: PayableDebit, invoice: PayableInvoice) {
+  return invoice.payments.find(
+    (p) => !p.linkedToBank && p.amount.equals(debit.amount),
+  );
+}
+
+/** How a debit settles a bill, or null when it cannot (the debit exceeds what is open). */
+export function planPayable(
+  debit: PayableDebit,
+  invoice: PayableInvoice,
+): PayablePlan | null {
+  const manual = manualPaymentFor(debit, invoice);
+  if (manual) {
+    return { kind: 'link', paymentId: manual.id, amount: manual.amount };
+  }
+  const open = payableOpen(invoice);
+  if (!debit.amount.gt(0) || !open.gt(0)) return null;
+  if (isSkontoAmount(debit, invoice, open)) {
+    return {
+      kind: 'create',
+      amount: debit.amount,
+      discount: open.minus(debit.amount),
+    };
+  }
+  return debit.amount.lte(open)
+    ? { kind: 'create', amount: debit.amount, discount: ZERO }
+    : null;
+}
+
+function amountReason(
+  debit: PayableDebit,
+  invoice: PayableInvoice,
+  plan: PayablePlan,
+): MatchReason | null {
+  if (plan.kind === 'link') {
+    return {
+      code: BANK_MATCH_REASON.PAYMENT_ALREADY_RECORDED,
+      value: plan.amount.toFixed(2),
+    };
+  }
+  if (plan.discount.gt(0)) {
+    return {
+      code: BANK_MATCH_REASON.SKONTO_AMOUNT,
+      value: plan.discount.toFixed(2),
+    };
+  }
+  return plan.amount.equals(payableOpen(invoice)) &&
+    debit.amount.equals(plan.amount)
+    ? { code: BANK_MATCH_REASON.AMOUNT_EXACT, value: plan.amount.toFixed(2) }
+    : null;
+}
+
+function referenceReason(
+  debit: PayableDebit,
+  invoice: PayableInvoice,
+): MatchReason | null {
+  const text = debit.referenceText ?? '';
+  const found = [invoice.number, invoice.vendorInvoiceNumber].find(
+    (candidate) => candidate && hasInvoiceReference(text, candidate),
+  );
+  return found
+    ? { code: BANK_MATCH_REASON.INVOICE_NO_IN_REFERENCE, value: found }
+    : null;
+}
+
+function counterpartyReasons(
+  debit: PayableDebit,
+  invoice: PayableInvoice,
+): MatchReason[] {
+  const reasons: MatchReason[] = [];
+  if (
+    debit.ibanFingerprint &&
+    debit.ibanFingerprint === invoice.vendorIbanFingerprint
+  ) {
+    reasons.push({
+      code: BANK_MATCH_REASON.IBAN_MATCHES_VENDOR,
+      value: invoice.vendorName,
+    });
+  }
+  if (
+    invoice.vendorName &&
+    debit.counterpartyName &&
+    normalizedName(invoice.vendorName) ===
+      normalizedName(debit.counterpartyName)
+  ) {
+    reasons.push({
+      code: BANK_MATCH_REASON.NAME_SIMILAR,
+      value: invoice.vendorName,
+    });
+  }
+  return reasons;
+}
+
+export type PayableMatch = {
+  plan: PayablePlan;
+  score: number;
+  reasons: MatchReason[];
+};
+
+/**
+ * Suggestion for one bill. Amount alone is no evidence (fees and rent often equal a bill by chance): the bill needs
+ * its number in the reference, the vendor's IBAN, or the vendor's name together with a fitting amount.
+ */
+export function matchPayable(
+  debit: PayableDebit,
+  invoice: PayableInvoice,
+): PayableMatch | null {
+  const plan = planPayable(debit, invoice);
+  if (!plan) return null;
+  const amount = amountReason(debit, invoice, plan);
+  const reference = referenceReason(debit, invoice);
+  const counterparty = counterpartyReasons(debit, invoice);
+  const hasIban = counterparty.some(
+    ({ code }) => code === BANK_MATCH_REASON.IBAN_MATCHES_VENDOR,
+  );
+  const hasName = counterparty.length > (hasIban ? 1 : 0);
+  if (!reference && !hasIban && !(hasName && amount)) return null;
+  const reasons = [
+    ...(amount ? [amount] : []),
+    ...(reference ? [reference] : []),
+    ...counterparty,
+  ];
+  return {
+    plan,
+    reasons,
+    score: reasons.reduce((sum, r) => sum + BANK_MATCH_WEIGHTS[r.code], 0),
+  };
+}

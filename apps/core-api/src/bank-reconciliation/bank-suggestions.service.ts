@@ -18,6 +18,7 @@ import {
 } from './bank-matching.query.js';
 import { loadReferencedInvoices } from './bank-referenced-invoices.js';
 import { isAllocatableCredit } from './bank-outstanding.js';
+import { BankPayableService } from './bank-payable.service.js';
 
 const SUGGESTION_LIMIT = 3;
 const CANDIDATE_PAGE_SIZE = 200;
@@ -64,6 +65,18 @@ export async function loadAllocatableTransfer(
     await settledTransferPayments(prisma, transfer),
   );
   return available.gt(0) ? { access, transfer, available } : null;
+}
+
+/** The debit (outgoing transfer) behind the id when it can still be matched to an incoming bill, else null. */
+export async function loadOpenDebit(
+  prisma: PrismaService,
+  tenantContext: TenantContextService,
+  id: string,
+) {
+  const tenantId = await tenantContext.getTenantId();
+  await loadBankAccess(prisma, tenantContext, tenantId);
+  const transfer = await loadBankTransaction(prisma, tenantId, id);
+  return !transfer.is_credit && transfer.status !== 'MATCHED' ? transfer : null;
 }
 
 export async function loadCustomerNames(
@@ -159,9 +172,17 @@ export class BankSuggestionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    private readonly payables: BankPayableService,
   ) {}
 
   async list(id: string): Promise<BankSuggestionsDto> {
+    const debit = await loadOpenDebit(this.prisma, this.tenantContext, id);
+    if (debit) {
+      return {
+        data: await this.payables.suggest(this.prisma, debit),
+        referencedInvoices: [],
+      };
+    }
     const allocatable = await loadAllocatableTransfer(
       this.prisma,
       this.tenantContext,

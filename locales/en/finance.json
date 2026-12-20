@@ -1112,7 +1112,7 @@
       "reason": "Reason",
       "by": "By",
       "at": "On",
-      "debitNote": "Outgoing payment – not reconciled",
+      "debitNote": "Outgoing payment without a matching bill",
       "noReason": "No reason recorded"
     },
     "filters": {
@@ -1174,7 +1174,10 @@
       "AMOUNT_EXACT": "Amount {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Invoice {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
-      "NAME_SIMILAR": "Name {{value}}"
+      "NAME_SIMILAR": "Name {{value}}",
+      "IBAN_MATCHES_VENDOR": "Vendor IBAN",
+      "SKONTO_AMOUNT": "Cash discount {{value}}",
+      "PAYMENT_ALREADY_RECORDED": "Payment already recorded {{value}}"
     },
     "actions": {
       "confirm": "Confirm",

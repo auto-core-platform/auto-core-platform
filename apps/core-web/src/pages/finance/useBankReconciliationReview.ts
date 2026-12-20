@@ -816,7 +816,7 @@ function useBankConfirmTarget(data: ReturnType<typeof useBankTransactionData>) {
 /** A partially allocated transfer stays open for more allocations; only an untouched one can be ignored. */
 function openTransactionFlags(tx: BankTransactionItem | null) {
   const isOpenTx = isOpenBankTransaction(tx)
-  return { isOpenTx, canIgnore: isOpenTx && tx?.status === 'UNMATCHED' }
+  return { isOpenTx, canIgnore: isOpenTx && tx?.status === 'UNMATCHED' && tx.is_credit }
 }
 
 function undoPermissions(canManage: boolean, selectedTx: BankTransactionItem | null, hasUndoEntry: boolean) {

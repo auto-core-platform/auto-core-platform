@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 
+import { BankPayableService } from './bank-payable.service.js';
 import { BankReconciliationService } from './bank-reconciliation.service.js';
 
 const SECRET_NAME = 'Erika Geheimname';
@@ -34,6 +35,7 @@ describe('camt.053 import log (AUT-2546 Security Watch)', () => {
       {} as never,
       tenantContext as never,
       {} as never,
+      new BankPayableService(),
     );
   });
 

@@ -279,7 +279,7 @@ export function TransactionListPane({
 }
 
 function formatReasonValue(code: string, value: string): string {
-  if (code === 'AMOUNT_EXACT') {
+  if (code === 'AMOUNT_EXACT' || code === 'SKONTO_AMOUNT' || code === 'PAYMENT_ALREADY_RECORDED') {
     const numeric = Number(value)
     if (Number.isFinite(numeric)) {
       return formatCurrency(numeric)
@@ -976,7 +976,7 @@ export function TransactionDetailPane({
           <OpenTransactionPanel
             {...pane}
             referenceText={transaction.reference_text}
-            canIgnore={transaction.status === 'UNMATCHED'}
+            canIgnore={transaction.status === 'UNMATCHED' && transaction.is_credit}
           />
         ) : null}
         {pane.canUndoTransaction ? (
