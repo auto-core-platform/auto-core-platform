@@ -192,13 +192,14 @@ export class HrWorkScheduleLeaveConversion {
       days,
       checkPredecessor: false,
     });
-    const { conversion, bookingsAfter, factor } = await this.compute(
-      transaction,
-      tenantId,
-      employeeId,
-      effectiveFrom,
-      days,
-    );
+    const { conversion, bookingsAfter, factor, employeeAnnualMinutes } =
+      await this.compute(
+        transaction,
+        tenantId,
+        employeeId,
+        effectiveFrom,
+        days,
+      );
     if (conversion.blocked) {
       throw new BadRequestException(
         'A future work schedule version cannot change the weekly minutes yet; create it on its effective date.',
@@ -240,6 +241,7 @@ export class HrWorkScheduleLeaveConversion {
       employeeId,
       conversion,
       factor,
+      employeeAnnualMinutes,
     );
   }
 
@@ -253,10 +255,15 @@ export class HrWorkScheduleLeaveConversion {
     employeeId: string,
     conversion: LeaveConversion,
     factor: number,
+    employeeAnnualMinutes: number,
   ): Promise<void> {
+    // The employee default is scaled on its own: the current year's stored allowance still carries the booked
+    // minutes that keep their old value, which must not leak into later years.
     await transaction.employee.updateMany({
       where: { id: employeeId, tenant_id: tenantId },
-      data: { annual_leave_minutes: conversion.newAllowanceMinutes },
+      data: {
+        annual_leave_minutes: Math.round(employeeAnnualMinutes * factor),
+      },
     });
     const [balances, bookings] = await Promise.all([
       transaction.employeeLeaveBalance.findMany({
@@ -305,6 +312,7 @@ export class HrWorkScheduleLeaveConversion {
     conversion: LeaveConversion;
     bookingsAfter: { id: string; minutes_charged: number }[];
     factor: number;
+    employeeAnnualMinutes: number;
   }> {
     const site = await db.site.findFirst({
       where: { tenant_id: tenantId, code: 'MAIN', is_active: true },
@@ -398,6 +406,7 @@ export class HrWorkScheduleLeaveConversion {
       },
       bookingsAfter,
       factor: converted.factor,
+      employeeAnnualMinutes: employee?.annual_leave_minutes ?? 0,
     };
   }
 }

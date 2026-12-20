@@ -280,12 +280,19 @@ describe('HrWorkScheduleLeaveConversion', () => {
     prisma.employeeLeaveBalance.findMany.mockResolvedValue([
       { id: 'next', allowance_minutes: 12000, carryover_minutes: 2550 },
     ]);
+    // 10 days (5100 min) booked this summer, before the switch.
     prisma.leaveRequest.findMany.mockImplementation(
       (args: { where: { start_on: { gte: Date } } }) =>
         Promise.resolve(
           args.where.start_on.gte.getUTCFullYear() === 2027
             ? [{ id: 'next-booking', minutes_charged: 2550 }]
-            : [],
+            : [
+                {
+                  id: 'summer',
+                  minutes_charged: 5100,
+                  end_on: new Date('2026-05-15T00:00:00.000Z'),
+                },
+              ],
         ),
     );
     await service.applyOnCreate(
@@ -297,10 +304,13 @@ describe('HrWorkScheduleLeaveConversion', () => {
     );
 
     const factor = 1200 / 2550;
+    const defaultMinutes = Math.round(12000 * factor);
     expect(prisma.employee.updateMany).toHaveBeenCalledWith({
       where: { id: 'employee-1', tenant_id: 'tenant-1' },
-      data: { annual_leave_minutes: Math.round(12000 * factor) },
+      data: { annual_leave_minutes: defaultMinutes },
     });
+    // Next year starts from the default: 23.5 days again, not inflated by this year's bookings.
+    expect(defaultMinutes / 240).toBeCloseTo(12000 / 510, 1);
     expect(prisma.employeeLeaveBalance.updateMany).toHaveBeenCalledWith({
       where: { id: 'next', tenant_id: 'tenant-1' },
       data: {
