@@ -66,6 +66,7 @@ import {
 } from './mechanic-error-codes.js';
 import {
   closeLaborEntryAndTransitionTask,
+  closeStuckLaborEntry,
   completeLaborAndTask,
   ensureOrderInProgress,
   pauseReasonToTaskStatus,
@@ -389,10 +390,21 @@ export class MechanicExecutionService {
     // Reject if the mechanic has an open entry on a *different* task; they must switch.
     const openEntryElsewhere = await this.prisma.laborEntry.findFirst({
       where: { tenant_id: tenantId, employee_id: mechanicId, ended_at: null },
-      select: { id: true, workshop_task_id: true },
+      select: {
+        id: true,
+        workshop_task_id: true,
+        workshop_task: { select: { status: true } },
+      },
     });
 
-    if (openEntryElsewhere) {
+    // AUT-3185: a time on a task that is no longer IN_PROGRESS is stuck (the office moved the task); it never blocks a start.
+    const stuckEntryId =
+      openEntryElsewhere &&
+      openEntryElsewhere.workshop_task.status !== WorkshopTaskStatus.IN_PROGRESS
+        ? openEntryElsewhere.id
+        : null;
+
+    if (openEntryElsewhere && stuckEntryId === null) {
       throw new ConflictException({
         code: LABOR_ENTRY_ALREADY_OPEN,
         message:
@@ -410,6 +422,9 @@ export class MechanicExecutionService {
         employeeId: mechanicId,
         clockIn,
       });
+      if (stuckEntryId !== null) {
+        await closeStuckLaborEntry(tx, { tenantId, openEntryId: stuckEntryId });
+      }
       await startLaborAndTransitionTask(tx, {
         tenantId,
         taskId,
@@ -553,7 +568,6 @@ export class MechanicExecutionService {
         taskId: previousTaskId,
         pauseReason: dto.previousPauseReason,
         nextTaskStatus: previousTaskNextStatus,
-        taskLabel: `Previous task ${previousTaskId}`,
       });
 
       // Advisor notice for the shelved task, in the same transaction as its transition.

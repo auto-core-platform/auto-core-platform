@@ -51,7 +51,6 @@ export interface CloseLaborAndTransitionParams {
   pauseReason: LaborPauseReason;
   pauseNote?: string | null;
   nextTaskStatus: WorkshopTaskStatus | null;
-  taskLabel?: string;
 }
 
 /**
@@ -64,7 +63,6 @@ export async function closeLaborEntryAndTransitionTask(
 ): Promise<void> {
   const { tenantId, openEntryId, taskId, pauseReason, nextTaskStatus } = params;
   const pauseNote = params.pauseNote ?? null;
-  const label = params.taskLabel ?? `Task ${taskId}`;
 
   const laborEntryUpdate = await tx.laborEntry.updateMany({
     where: {
@@ -86,7 +84,8 @@ export async function closeLaborEntryAndTransitionTask(
   }
 
   if (nextTaskStatus !== null) {
-    const taskUpdate = await tx.workshopTask.updateMany({
+    // AUT-3185: a task the office already moved off IN_PROGRESS keeps its status; the entry above is closed either way.
+    await tx.workshopTask.updateMany({
       where: {
         id: taskId,
         tenant_id: tenantId,
@@ -94,13 +93,29 @@ export async function closeLaborEntryAndTransitionTask(
       },
       data: { status: nextTaskStatus },
     });
-
-    if (taskUpdate.count === 0) {
-      throw new ConflictException(
-        `${label} status changed concurrently. Please refresh and try again.`,
-      );
-    }
   }
+}
+
+/**
+ * AUT-3185: ends the open labor entry of a task whose status is no longer IN_PROGRESS (a stuck time),
+ * in the caller's transaction. Returns whether an entry was closed.
+ */
+export async function closeStuckLaborEntry(
+  tx: Prisma.TransactionClient,
+  params: { tenantId: string; openEntryId: string },
+): Promise<boolean> {
+  const closed = await tx.laborEntry.updateMany({
+    where: {
+      id: params.openEntryId,
+      tenant_id: params.tenantId,
+      ended_at: null,
+    },
+    data: {
+      ended_at: new Date(),
+      pause_reason: LaborPauseReason.OTHER,
+    },
+  });
+  return closed.count > 0;
 }
 
 export interface StartLaborAndTransitionParams {

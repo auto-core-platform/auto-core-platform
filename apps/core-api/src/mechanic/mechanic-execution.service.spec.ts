@@ -702,7 +702,10 @@ describe('MechanicExecutionService', () => {
       // First findFirst (task-scoped) returns null, second (mechanic-scoped) returns entry → 409
       (mockPrisma.laborEntry.findFirst as jest.Mock)
         .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ id: 'existing-entry' });
+        .mockResolvedValueOnce({
+          id: 'existing-entry',
+          workshop_task: { status: WorkshopTaskStatus.IN_PROGRESS },
+        });
 
       const body = await conflictBody(service.startTask(MECHANIC_ID, TASK_ID));
       expect(body).toMatchObject({ code: 'LABOR_ENTRY_ALREADY_OPEN' });
@@ -717,6 +720,7 @@ describe('MechanicExecutionService', () => {
         .mockResolvedValueOnce({
           id: 'existing-entry',
           workshop_task_id: 'other-task',
+          workshop_task: { status: WorkshopTaskStatus.IN_PROGRESS },
         });
 
       const error = await service
@@ -726,6 +730,48 @@ describe('MechanicExecutionService', () => {
         code: 'LABOR_ENTRY_ALREADY_OPEN',
         runningTaskId: 'other-task',
       });
+    });
+
+    it('closes a stuck time on a task the office moved off IN_PROGRESS and starts (AUT-3185)', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock)
+        .mockResolvedValueOnce(makeStartableTask())
+        .mockResolvedValueOnce(
+          makeStartableTask({ status: WorkshopTaskStatus.IN_PROGRESS }),
+        );
+      (mockPrisma.laborEntry.findFirst as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'stuck-entry',
+          workshop_task_id: 'done-task',
+          workshop_task: { status: WorkshopTaskStatus.DONE },
+        })
+        .mockResolvedValue(null);
+      (mockPrisma.laborEntry.updateMany as jest.Mock).mockResolvedValue({
+        count: 1,
+      });
+      (mockPrisma.laborEntry.create as jest.Mock).mockResolvedValue({
+        id: 'new-entry',
+      });
+      (mockPrisma.workshopTask.updateMany as jest.Mock).mockResolvedValue({
+        count: 1,
+      });
+      (mockPrisma.workshopOrder.updateMany as jest.Mock).mockResolvedValue({
+        count: 0,
+      });
+      (mockPrisma.workshopOrder.findFirst as jest.Mock).mockResolvedValue(null);
+
+      await service.startTask(MECHANIC_ID, TASK_ID);
+
+      expect(mockPrisma.laborEntry.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'stuck-entry',
+            tenant_id: TENANT_ID,
+            ended_at: null,
+          }),
+        }),
+      );
+      expect(mockPrisma.laborEntry.create).toHaveBeenCalledTimes(1);
     });
 
     it('refuses to start a completed task with TASK_ALREADY_COMPLETED', async () => {

@@ -675,6 +675,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Back-office workshop role gate (task writes, checklist, waiting tasks, completion). UI maps it to the errors:codes copy.
   'WORKSHOP_ROLE_FORBIDDEN',
   // AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines.
+  'WORKSHOP_TASK_LABOR_RUNNING',
   'WORKSHOP_TASK_PARTS_INCOMPLETE',
   'TASK_HAS_OPEN_PART_REQUEST',
   'WORKSHOP_INVALID_CATALOG_ITEM',
@@ -1536,6 +1537,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // The task the mechanic is already clocked in on, so the client can offer to switch.
   LABOR_ENTRY_ALREADY_OPEN: ['runningTaskId'],
   // Comma-joined part lines (number, description, quantity) that block completing a workshop task.
+  // Mechanics with time still running on a task the office moves off IN_PROGRESS.
+  WORKSHOP_TASK_LABOR_RUNNING: ['mechanicName'],
   WORKSHOP_TASK_PARTS_INCOMPLETE: ['parts'],
   TASK_HAS_OPEN_PART_REQUEST: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],

@@ -1231,6 +1231,7 @@
     "WORKSHOP_SCHEDULE_START_REQUIRED": "Bitte einen Beginn für den Termin angeben.",
     "WORKSHOP_SLOT_MINUTES_INVALID": "Die Terminlänge muss 15, 30 oder 60 Minuten sein.",
     "WORKSHOP_TASK_CHANGED": "Die Aufgaben wurden beim Fortsetzen geändert. Laden Sie den Auftrag neu und versuchen Sie es erneut.",
+    "WORKSHOP_TASK_LABOR_RUNNING": "{{mechanicName}} arbeitet gerade daran. Zeit beenden und Status ändern?",
     "WORKSHOP_TASK_PARTS_INCOMPLETE": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Erst kommissionieren und ausgeben.",
     "WORKSHOP_TIMEZONE_INVALID": "Die Zeitzone ist ungültig.",
     "ZERO_UNIT_PRICE": "Stückpreis null."

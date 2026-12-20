@@ -1252,6 +1252,11 @@
     "undoNotes": {
       "action": "Undo"
     },
+    "laborRunning": {
+      "title": "End time?",
+      "body": "{{name}} is working on this task. End the time and change the status?",
+      "confirm": "End time"
+    },
     "toast": {
       "notesSaved": "Internal notes saved",
       "notesSaveFailed": "Failed to save notes",
