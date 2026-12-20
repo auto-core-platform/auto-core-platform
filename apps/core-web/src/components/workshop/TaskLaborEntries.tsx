@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -10,6 +10,14 @@ import {
 import { useWorkshopSettings } from '@/api/workshop'
 import { useAccess } from '@/access/use-access'
 import { canCorrectWorkshopLaborEntries } from '@/features/actions/action-role-predicates'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useActionAccess } from '@/features/actions/use-action-access'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import {
+  createTaskLaborCorrectAction,
+  createTaskLaborCorrectButtonAction,
+  type TaskLaborCorrectRunContext,
+} from '@/features/actions/task-labor-correct-actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -21,6 +29,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatNumber, formatTimeInZone } from '@/lib/format'
 import { isOccurredAtInFuture, toLocalParts, toOccurredAt } from '@/components/hr/attendance-entry-form'
 
+const NO_ENTRIES: WorkshopLaborEntry[] = []
 const FALLBACK_TIMEZONE = 'Europe/Vienna'
 const REASON_ID = 'labor-entry-block-reason'
 
@@ -103,8 +112,10 @@ function CorrectDialog({ orderId, taskId, entry, timezone, onClose }: { orderId:
   )
 }
 
-function EntryRow({ entry, timezone, onCorrect }: { entry: WorkshopLaborEntry; timezone: string; onCorrect: () => void }) {
+function EntryRow({ orderId, entry, timezone, context }: { orderId: string; entry: WorkshopLaborEntry; timezone: string; context: TaskLaborCorrectRunContext }) {
   const { t } = useTranslation('workshop')
+  const access = useActionAccess()
+  const action = useMemo(() => createTaskLaborCorrectButtonAction(entry, t('taskList.labor.correct')), [entry, t])
   const hours = hoursOf(entry)
   return (
     <li className='flex flex-wrap items-center justify-between gap-2' data-testid={`labor-entry-${entry.id}`}>
@@ -114,11 +125,7 @@ function EntryRow({ entry, timezone, onCorrect }: { entry: WorkshopLaborEntry; t
       </span>
       <span className='flex items-center gap-2'>
         {entry.needsReview ? <Badge variant='outline' title={t('taskList.labor.reviewHint')}>{t('taskList.labor.review')}</Badge> : null}
-        {entry.endedAt ? (
-          <Button type='button' variant='outline' size='sm' className='min-h-11' data-action-exempt='ui-state' onClick={onCorrect}>
-            {t('taskList.labor.correct')}
-          </Button>
-        ) : null}
+        <RegistryActionButton action={action} record={{ id: orderId }} runContext={context} access={access} size='sm' showIcon={false} className='min-h-11' />
       </span>
     </li>
   )
@@ -132,10 +139,23 @@ export function TaskLaborEntries({ orderId, taskId }: { orderId: string; taskId:
 
 function TaskLaborEntriesList({ orderId, taskId }: { orderId: string; taskId: string }) {
   const { t } = useTranslation('workshop')
-  const { data: entries = [], isError } = useWorkshopTaskLaborEntries(orderId, taskId)
+  const { data: entries = NO_ENTRIES, isError } = useWorkshopTaskLaborEntries(orderId, taskId)
   const { data: settings } = useWorkshopSettings()
   const [editing, setEditing] = useState<WorkshopLaborEntry | null>(null)
   const timezone = settings?.timezone ?? FALLBACK_TIMEZONE
+  const access = useActionAccess()
+  const context = useMemo<TaskLaborCorrectRunContext>(() => ({ open: setEditing }), [])
+  const record = useMemo(() => ({ id: orderId }), [orderId])
+  const definitions = useMemo(
+    () => [
+      createTaskLaborCorrectAction(entries, {
+        action: t('taskList.labor.dialogTitle'),
+        entry: (entry) => `${entry.employeeName} · ${formatTimeInZone(entry.startedAt, timezone) ?? '—'} – ${formatTimeInZone(entry.endedAt ?? entry.startedAt, timezone) ?? '—'}`,
+      }),
+    ],
+    [entries, t, timezone],
+  )
+  usePublishCurrentRecordActions('workshop_order', record, definitions, context, access, t('taskList.labor.title'))
 
   return (
     <div className='space-y-2' data-testid={`task-labor-entries-${taskId}`}>
@@ -145,7 +165,7 @@ function TaskLaborEntriesList({ orderId, taskId }: { orderId: string; taskId: st
       {entries.length > 0 ? (
         <ul className='space-y-2'>
           {entries.map((entry) => (
-            <EntryRow key={entry.id} entry={entry} timezone={timezone} onCorrect={() => setEditing(entry)} />
+            <EntryRow key={entry.id} orderId={orderId} entry={entry} timezone={timezone} context={context} />
           ))}
         </ul>
       ) : null}

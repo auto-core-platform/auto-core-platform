@@ -58,7 +58,13 @@ export async function resolveAuditEntityLabels(
   const inSites = { workshop_order: { site_id: { in: [...siteIds] } } };
   const taskIds = idsOf(open, 'WorkshopTask');
   const lineIds = idsOf(open, 'WorkshopTaskLineItem');
-  const entryIds = idsOf(open, 'LaborEntry');
+  // AUT-3001: a logged correction of clocked time points at the same labor entry
+  const entryIds = [
+    ...new Set([
+      ...idsOf(open, 'LaborEntry'),
+      ...idsOf(open, 'LaborEntryCorrection'),
+    ]),
+  ];
   const [tasks, lines, entries] = await Promise.all([
     taskIds.length
       ? prisma.workshopTask.findMany({
@@ -95,7 +101,9 @@ export async function resolveAuditEntityLabels(
     put('WorkshopTaskLineItem', line.id, clip(line.description.trim()));
   }
   for (const entry of entries) {
-    put('LaborEntry', entry.id, taskLabel(entry.workshop_task));
+    const label = taskLabel(entry.workshop_task);
+    put('LaborEntry', entry.id, label);
+    put('LaborEntryCorrection', entry.id, label);
   }
   return labels;
 }
