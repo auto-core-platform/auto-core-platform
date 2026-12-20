@@ -355,11 +355,42 @@ function buildPartialLines(
 }
 
 /** Nothing left to refund (e.g. only +50 and -50 remain): no draft can be created, so say so up front. */
-function useNothingLeftToCredit(coverageStatus: string | undefined) {
+function useNothingLeftToCredit(context: { coverageStatus?: string } | undefined) {
   const { t } = useTranslation('finance')
-  const blocked = coverageStatus === 'FULLY_CREDITED'
+  const blocked = context?.coverageStatus === 'FULLY_CREDITED'
   const reason = blocked ? t('creditNotes.createDialog.fullyCredited') : null
   return { blocked, reason, describedBy: disabledReasonDescribedBy('credit-fully-credited', reason) }
+}
+
+function CreateDraftFooter({
+  pending,
+  invalid,
+  creditContext,
+  onCancel,
+  onCreate,
+}: {
+  pending: boolean
+  invalid: boolean
+  creditContext: { coverageStatus?: string } | undefined
+  onCancel: () => void
+  onCreate: () => void
+}) {
+  const { t } = useTranslation('finance')
+  const nothingLeft = useNothingLeftToCredit(creditContext)
+  return (
+    <>
+      <DialogFooter>
+        <Button variant="outline" onClick={onCancel}>
+          {t('actions.cancel')}
+        </Button>
+        <Button onClick={onCreate} disabled={pending || invalid || nothingLeft.blocked} aria-describedby={nothingLeft.describedBy}>
+          {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          {t('actions.createDraft')}
+        </Button>
+      </DialogFooter>
+      <DisabledReason id="credit-fully-credited" reason={nothingLeft.reason} className="text-right" />
+    </>
+  )
 }
 
 export function CreateCreditNoteDialog({
@@ -427,8 +458,6 @@ export function CreateCreditNoteDialog({
     isAmountMode ? amount.errors.size : partialLineErrors.size,
     onlyNegativeLinesSelected(partialLines),
   )
-
-  const nothingLeft = useNothingLeftToCredit(creditContext?.coverageStatus)
 
   const handleCreate = async () => {
     if (credit.invalid) return
@@ -519,22 +548,13 @@ export function CreateCreditNoteDialog({
           />
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t('actions.cancel')}
-          </Button>
-          <Button
-            onClick={() => void handleCreate()}
-            disabled={createMutation.isPending || credit.invalid || nothingLeft.blocked}
-            aria-describedby={nothingLeft.describedBy}
-          >
-            {createMutation.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : null}
-            {t('actions.createDraft')}
-          </Button>
-        </DialogFooter>
-        <DisabledReason id="credit-fully-credited" reason={nothingLeft.reason} className="text-right" />
+        <CreateDraftFooter
+          pending={createMutation.isPending}
+          invalid={credit.invalid}
+          creditContext={creditContext}
+          onCancel={() => onOpenChange(false)}
+          onCreate={() => void handleCreate()}
+        />
       </DialogContent>
     </Dialog>
   )
