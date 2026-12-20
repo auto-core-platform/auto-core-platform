@@ -93,6 +93,19 @@ function resolveActionState(
   return { enabled, isPrimary: action.type === 'CLOCK_IN' && enabled, describedBy: blockedByLeave }
 }
 
+/** Why CLOCK_IN is blocked: booked leave (only while clocked out) or another fixed reason; the reason line shows only while Kommen would otherwise be usable. */
+function resolveClockInBlock(
+  state: AttendanceState,
+  blockedByLeave: boolean,
+  leaveText: string,
+  otherReason: string | undefined,
+): { reason: string | null; blocked: boolean } {
+  const leaveBlocks = blockedByLeave && state === 'CLOCKED_OUT'
+  if (leaveBlocks) return { reason: leaveText, blocked: true }
+  const reason = otherReason && attendanceActions[0].enabledStates.includes(state) ? otherReason : null
+  return { reason, blocked: Boolean(otherReason) }
+}
+
 export function AttendancePunchBar({
   state,
   pending = false,
@@ -112,13 +125,12 @@ export function AttendancePunchBar({
   }
 
   const isCompact = size === 'compact'
-  const leaveBlocksClockIn = clockInBlockedByLeave && state === 'CLOCKED_OUT'
-  const clockInCanStart = attendanceActions[0].enabledStates.includes(state)
-  const otherBlocksClockIn = Boolean(clockInBlockedReason) && clockInCanStart
-  const leaveReason = leaveBlocksClockIn
-    ? t('punchBar.clockInOnLeave')
-    : otherBlocksClockIn ? (clockInBlockedReason ?? null) : null
-  const clockInBlocked = leaveBlocksClockIn || Boolean(clockInBlockedReason)
+  const { reason: leaveReason, blocked: clockInBlocked } = resolveClockInBlock(
+    state,
+    clockInBlockedByLeave,
+    t('punchBar.clockInOnLeave'),
+    clockInBlockedReason,
+  )
 
   return (
     <div className='flex flex-col gap-1'>
