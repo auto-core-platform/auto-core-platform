@@ -1,3 +1,7 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -118,7 +122,7 @@ function toResult({ row, score }: ScoredRow<EstimateRow>): SearchResult {
 
 export class EstimateSearchProvider implements SearchProvider {
   readonly type = 'estimate';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
+  readonly allowedRoles = listReadRoles(SEARCH_READ_OPERATIONS.estimate);
 
   constructor(private readonly prisma: PrismaService) {}
 

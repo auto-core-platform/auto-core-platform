@@ -46,6 +46,8 @@ export type AccountingExportAllocationRules = {
   roundingAccount?: string;
   roundingSteuercode?: string;
   stockAdjustmentAccount?: string;
+  /** BMD has no approved booking of a negative line on the opposite side (AUT-2942). */
+  blocksReversedLines?: boolean;
   /** Second account of a stock adjustment: the inventory account (AUT-2596). */
   stockAdjustmentStockAccount?: string;
   /** DATEV and RZL with an expense account (AUT-1541, AUT-2430); BMD has no incoming-bill layout. Other profiles show their bills as blocked. */
@@ -130,6 +132,7 @@ function buildAtStandardVatRules(
     countryIso: 'AT',
     unsupportedCountryMessage: `Only AT STANDARD VAT allocations can be exported with the ${name} profile.`,
     allowManualBu: profile.manualBuPerAllocation,
+    blocksReversedLines: name === 'BMD',
     textRule: profile.textRule,
     // No approved RZL or BMD posting for margin-scheme documents: the switch never lifts them.
     marginScheme: { enabled: false, switchable: false, vatAccount: null },

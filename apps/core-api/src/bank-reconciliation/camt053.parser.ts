@@ -28,6 +28,16 @@ export type ParsedCamt053Entry = {
   remitterName: string | null;
   remitterIban: string | null;
   referenceText: string | null;
+  /** Debit the bank booked as a reversal (`RvslInd` or return info): a returned direct debit (AUT-2912). */
+  isReturnDebit: boolean;
+  /**
+   * Set on a payment split out of a collective booking (AUT-2911): the
+   * reference and total of the original booking, so an earlier import that
+   * stored the booking as one row is recognised and not doubled.
+   */
+  collectiveParent?: { bankRef: string; amount: string };
+  /** Payments of a collective booking kept as one entry (amounts missing or not adding up). */
+  collectiveCount?: number;
 };
 
 export type ParsedCamt053Statement = {
@@ -356,12 +366,34 @@ function extractReferenceText(
   );
 }
 
-function parseEntry(
+function isTrueFlag(value: string | null): boolean {
+  return value !== null && ['true', '1'].includes(value.toLowerCase());
+}
+
+/** `RvslInd` on the entry or its details, or a `RtrInf` return block on the transaction. */
+function isReversalEntry(entry: XmlNode, txDtls: XmlNode | undefined): boolean {
+  return (
+    isTrueFlag(textOf(child(entry, 'RvslInd'))) ||
+    isTrueFlag(textOf(child(txDtls, 'RvslInd'))) ||
+    child(txDtls, 'RtrInf') !== undefined
+  );
+}
+
+function entryFlags(
   entry: XmlNode,
-  entryIndex: number,
-): ParsedCamt053Entry | null {
+  txDtls: XmlNode | undefined,
+  isCredit: boolean,
+  currency: string,
+) {
+  return {
+    nonEur: isCredit && currency !== 'EUR',
+    isReturnDebit: !isCredit && isReversalEntry(entry, txDtls),
+  };
+}
+
+function parseEntry(entry: XmlNode, entryIndex: number): ParsedCamt053Entry[] {
   if (!isBookedStatus(entry)) {
-    return null;
+    return [];
   }
 
   const cdtDbt = textOf(child(entry, 'CdtDbtInd'))?.toUpperCase();
@@ -404,7 +436,8 @@ function parseEntry(
     'ValDt',
   );
 
-  const txDtls = child(child(entry, 'NtryDtls'), 'TxDtls');
+  const txList = children(child(entry, 'NtryDtls'), 'TxDtls');
+  const txDtls = txList[0];
   const bankRef = extractBankRef(
     entry,
     txDtls,
@@ -415,11 +448,11 @@ function parseEntry(
     entryIndex,
   );
 
-  return {
+  const base: ParsedCamt053Entry = {
     isCredit,
     amount,
     currency,
-    nonEur: isCredit && currency !== 'EUR',
+    ...entryFlags(entry, txDtls, isCredit, currency),
     bookingDate,
     valueDate,
     bankRef,
@@ -427,6 +460,90 @@ function parseEntry(
     remitterIban: extractRemitterIban(txDtls),
     referenceText: extractReferenceText(entry, txDtls),
   };
+  if (txList.length < 2) return [base];
+  return expandCollective(entry, txList, base);
+}
+
+function txAmount(txDtls: XmlNode, currency: string): Prisma.Decimal | null {
+  const amt = child(child(child(txDtls, 'AmtDtls'), 'TxAmt'), 'Amt');
+  const raw = textOf(amt);
+  const ccy = amt?.attrs.Ccy?.trim().toUpperCase();
+  if (!raw || ccy !== currency || !/^\d{1,10}(?:\.\d{1,2})?$/.test(raw)) {
+    return null;
+  }
+  return new Prisma.Decimal(raw);
+}
+
+function joinDistinct(values: (string | null)[]): string | null {
+  const parts = [...new Set(values.filter((v): v is string => v !== null))];
+  return parts.length > 0 ? parts.join(' / ') : null;
+}
+
+/**
+ * Suffix per payment: the payment's own reference when every payment has a
+ * distinct one (stable if the bank reorders the TxDtls), else its position.
+ * A booking first imported split and later delivered without amounts is not
+ * recognised as the same booking (known edge case).
+ */
+function splitRefs(txList: XmlNode[]): string[] {
+  const own = txList.map(
+    (tx) =>
+      pathText(tx, 'Refs', 'AcctSvcrRef') ??
+      pathText(tx, 'Refs', 'TxId') ??
+      pathText(tx, 'Refs', 'EndToEndId'),
+  );
+  const usable =
+    own.every((r) => r !== null && r !== 'NOTPROVIDED') &&
+    new Set(own).size === own.length;
+  return usable ? (own as string[]) : txList.map((_, i) => String(i + 1));
+}
+
+/**
+ * A booking with several TxDtls (Sammelbuchung) becomes one entry per
+ * payment when every payment states its amount and they add up to the
+ * booking. Otherwise it stays one entry that names every payer and purpose
+ * and says it is a collective booking (AUT-2911).
+ */
+function expandCollective(
+  entry: XmlNode,
+  txList: XmlNode[],
+  base: ParsedCamt053Entry,
+): ParsedCamt053Entry[] {
+  const amounts = txList.map((tx) => txAmount(tx, base.currency));
+  const total = amounts.every((a) => a !== null)
+    ? amounts.reduce((sum, a) => sum.plus(a), new Prisma.Decimal(0))
+    : null;
+  const splittable =
+    total !== null &&
+    total.equals(new Prisma.Decimal(base.amount)) &&
+    amounts.every((a) => a!.gt(0));
+  if (splittable) {
+    const refs = splitRefs(txList);
+    return txList.map((tx, i) => ({
+      ...base,
+      amount: amounts[i]!.toFixed(2),
+      bankRef: `${base.bankRef}/${refs[i]}`,
+      remitterName: extractRemitterName(tx, base.isCredit),
+      remitterIban: extractRemitterIban(tx),
+      referenceText: extractReferenceText(entry, tx),
+      collectiveParent: { bankRef: base.bankRef, amount: base.amount },
+    }));
+  }
+  const texts = joinDistinct(
+    txList.map((tx) => extractReferenceText(entry, tx)),
+  );
+  return [
+    {
+      ...base,
+      remitterName: joinDistinct(
+        txList.map((tx) => extractRemitterName(tx, base.isCredit)),
+      ),
+      // One IBAN would belong to only one of the payers.
+      remitterIban: null,
+      referenceText: texts,
+      collectiveCount: txList.length,
+    },
+  ];
 }
 
 function isoDatePart(value: string | null): string | null {
@@ -470,9 +587,9 @@ export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
         null,
       );
     }
-    const entries = children(stmt, 'Ntry')
-      .map((entry, entryIdx) => parseEntry(entry, entryIdx))
-      .filter((e): e is ParsedCamt053Entry => e !== null);
+    const entries = children(stmt, 'Ntry').flatMap((entry, entryIdx) =>
+      parseEntry(entry, entryIdx),
+    );
 
     return {
       statementId: textOf(child(stmt, 'Id')),

@@ -3,7 +3,10 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, PurchaseTaxCode } from '@prisma/client';
+import { LegalEntityCountry, Prisma, PurchaseTaxCode } from '@prisma/client';
+
+import type { PrismaService } from '../prisma/prisma.service.js';
+import { SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY } from '../sales/helpers/sales-order-update.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -26,8 +29,36 @@ export type LineInput = {
   taxCode?: PurchaseTaxCode;
 };
 
-/** Valid Austrian VAT rates for incoming bills (AUT-1536). */
-export const ALLOWED_PURCHASE_TAX_RATES: readonly number[] = [0, 10, 13, 20];
+/** VAT rates an incoming bill may carry; `defaultRate` is the standard rate preselected for domestic lines. */
+export type PurchaseTaxPolicy = {
+  country: LegalEntityCountry;
+  allowedRates: readonly number[];
+  defaultRate: number;
+};
+
+/** Standard rate first: AT 20, DE 19 (same lists as sales, AUT-1536 / AUT-2883). */
+export function purchaseTaxPolicyForCountry(
+  country: LegalEntityCountry,
+): PurchaseTaxPolicy {
+  const allowedRates = SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY[country];
+  return { country, allowedRates, defaultRate: allowedRates[0] };
+}
+
+/** Tax policy of the legal entity that owns the active site; the lookup is scoped to `tenantId`. */
+export async function resolvePurchaseTaxPolicy(
+  prisma: Pick<PrismaService, 'site'>,
+  tenantId: string,
+  siteId: string,
+): Promise<PurchaseTaxPolicy> {
+  const site = await prisma.site.findFirst({
+    where: { id: siteId, tenant_id: tenantId },
+    select: { legal_entity: { select: { country_iso: true } } },
+  });
+  if (!site) {
+    throw new NotFoundException('Active site not found');
+  }
+  return purchaseTaxPolicyForCountry(site.legal_entity.country_iso);
+}
 
 export type CalculatedLineData = {
   tenant_id: string;
@@ -145,14 +176,15 @@ function assertPurchaseInvoiceAmountsWithinLimits(
   );
 }
 
-/** Rate for a line: DOMESTIC defaults to 20, IG/RC/third country only allow 0 (default 0). */
+/** Rate for a line: DOMESTIC defaults to the country's standard rate, IG/RC/third country only allow 0 (default 0). */
 function resolveTaxRate(
   taxCode: PurchaseTaxCode,
   taxRate: number | undefined,
   index: number,
+  policy: PurchaseTaxPolicy,
 ): number {
   if (taxCode === PurchaseTaxCode.DOMESTIC) {
-    return taxRate ?? 20;
+    return taxRate ?? policy.defaultRate;
   }
   if (taxRate !== undefined && taxRate !== 0) {
     throw new BadRequestException({
@@ -216,6 +248,7 @@ const roundMoney = (value: Prisma.Decimal): Prisma.Decimal =>
 export function calculateLineAmounts(
   items: LineInput[],
   tenantId: string,
+  policy: PurchaseTaxPolicy,
 ): { linesData: CalculatedLineData[]; totalAmount: Prisma.Decimal } {
   let totalAmount = new Decimal(0);
   const linesData = items.map((line, index) => {
@@ -224,11 +257,13 @@ export function calculateLineAmounts(
       new Decimal(line.quantity).mul(new Decimal(line.unitPrice)),
     );
     const taxCode = line.taxCode ?? PurchaseTaxCode.DOMESTIC;
-    const taxRate = resolveTaxRate(taxCode, line.taxRate, index);
-    if (!ALLOWED_PURCHASE_TAX_RATES.includes(taxRate)) {
+    const taxRate = resolveTaxRate(taxCode, line.taxRate, index, policy);
+    if (!policy.allowedRates.includes(taxRate)) {
+      const rates = policy.allowedRates.join(', ');
       throw new BadRequestException({
         code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',
-        message: 'The VAT rate must be one of 0, 10, 13 or 20 percent.',
+        message: `The VAT rate must be one of ${rates} percent.`,
+        rates,
       });
     }
     // Non-domestic codes always carry rate 0, so the payable is the net amount.

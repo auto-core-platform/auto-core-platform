@@ -483,6 +483,12 @@ export const CANONICAL_EN_MESSAGES = {
     'The brand was not found. Check the spelling or create the brand first.',
   IMPORT_UNKNOWN_CUSTOMER:
     'The customer was not found. Check the external customer ID or import the customer first.',
+  IMPORT_SNAPSHOT_DATE_IN_FUTURE:
+    'The balance date is in the future. Enter a date up to today.',
+  IMPORT_SNAPSHOT_OLDER_THAN_CURRENT:
+    'The current open items are newer than this file. Applying replaces them only after you confirm.',
+  IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION:
+    'The file is older than the current open items. Confirm to replace them.',
   IMPORT_UNKNOWN_OWNER:
     'The vehicle owner was not found. Check the external customer ID or import the customer first.',
   IMPORT_UNKNOWN_REVENUE_GROUP:
@@ -889,6 +895,8 @@ export const CANONICAL_EN_MESSAGES = {
   LEGAL_ENTITY_NAME_TAKEN: 'A legal entity with this name already exists.',
   LEGAL_ENTITY_HAS_ACTIVE_SITES:
     'This legal entity still has active sites. Move or deactivate them first.',
+  LEGAL_ENTITY_IBAN_IN_USE: 'This IBAN already belongs to a legal entity of this tenant.',
+  LEGAL_ENTITY_BANK_ACCOUNT_IBAN_INVALID: 'The IBAN is not valid. Please check it.',
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',
   VEHICLE_NOTICE_NOT_EDITABLE: 'Only open remarks and warnings can be edited.',
   SCHEDULED_ORDER_DECISION_REQUIRED: 'This vehicle has {{orderNumber}} scheduled on another day. Take the appointment or create a new order.',

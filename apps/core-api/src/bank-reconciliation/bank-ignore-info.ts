@@ -8,6 +8,8 @@ export const BANK_IGNORE_EVENT = 'bank_reconciliation.ignore';
 
 export type BankIgnoreInfo = {
   reason: string | null;
+  /** Set when the credit was settled because a return debit took it back (AUT-2912). */
+  returnDebitId: string | null;
   by: string | null;
   at: Date;
 };
@@ -53,9 +55,14 @@ export async function loadBankIgnoreInfo(
   const actorById = new Map(actors.map((user) => [user.id, user]));
   for (const event of events) {
     if (result.has(event.entity_id)) continue;
-    const after = event.after as { reason?: unknown } | null;
+    const after = event.after as {
+      reason?: unknown;
+      returnDebitId?: unknown;
+    } | null;
     result.set(event.entity_id, {
       reason: typeof after?.reason === 'string' ? after.reason : null,
+      returnDebitId:
+        typeof after?.returnDebitId === 'string' ? after.returnDebitId : null,
       by:
         userDisplayName(
           event.actor_user_id ? actorById.get(event.actor_user_id) : null,

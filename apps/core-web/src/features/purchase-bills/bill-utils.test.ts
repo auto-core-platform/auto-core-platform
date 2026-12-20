@@ -22,6 +22,7 @@ import {
   mapInvoiceLinesToBillLines,
   parseNumber,
   taxCodeUpdates,
+  AT_TAX_POLICY,
   taxDefaultsForVendor,
   taxRateOptions,
   toLocalDateIsoString,
@@ -377,6 +378,11 @@ describe('tax rate and tax code (AUT-1536)', () => {
     expect(taxRateOptions(19)).toEqual([20, 13, 10, 0, 19])
   })
 
+  it('offers the German rates 19, 7 and 0 for a German entity (AUT-2883)', () => {
+    expect(taxRateOptions(19, 'DOMESTIC', [19, 7, 0])).toEqual([19, 7, 0])
+    expect(taxRateOptions(20, 'DOMESTIC', [19, 7, 0])).toEqual([19, 7, 0, 20])
+  })
+
   it.each(['INTRA_COMMUNITY', 'REVERSE_CHARGE', 'THIRD_COUNTRY'] as const)(
     'offers only 0 % for %s and keeps a legacy rate visible (AUT-2570)',
     (code) => {
@@ -407,6 +413,24 @@ describe('taxDefaultsForVendor (AUT-1536)', () => {
     ['US', null, 0, 'THIRD_COUNTRY'],
   ])('country %s / VAT ID %s gives %s %% and %s', (country, vatId, taxRate, taxCode) => {
     expect(taxDefaultsForVendor({ address_country: country, vat_id: vatId })).toEqual({ taxRate, taxCode })
+  })
+
+  it('AUT-2883: German entity preselects 19 % for a German or unknown vendor, 0 % intra-community for an Austrian one with VAT ID', () => {
+    const de = { country: 'DE', allowedRates: [19, 7, 0], defaultRate: 19 } as const
+    expect(taxDefaultsForVendor({ address_country: 'DE', vat_id: 'DE123456789' }, de)).toEqual({
+      taxRate: 19,
+      taxCode: 'DOMESTIC',
+    })
+    expect(taxDefaultsForVendor(null, de)).toEqual({ taxRate: 19, taxCode: 'DOMESTIC' })
+    expect(taxDefaultsForVendor({ address_country: 'AT', vat_id: 'ATU12345678' }, de)).toEqual({
+      taxRate: 0,
+      taxCode: 'INTRA_COMMUNITY',
+    })
+    expect(taxDefaultsForVendor({ address_country: 'US' }, de)).toEqual({ taxRate: 0, taxCode: 'THIRD_COUNTRY' })
+  })
+
+  it('uses the Austrian policy until the site policy has loaded', () => {
+    expect(taxDefaultsForVendor(null, AT_TAX_POLICY)).toEqual({ taxRate: 20, taxCode: 'DOMESTIC' })
   })
 
   it('falls back to domestic without a vendor', () => {

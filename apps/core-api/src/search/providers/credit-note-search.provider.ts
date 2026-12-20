@@ -1,3 +1,7 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -88,7 +92,7 @@ function toResult({ row, score }: ScoredRow<CreditNoteRow>): SearchResult {
 /** Only finalized credit notes (those with a number) are searchable; drafts have none. */
 export class CreditNoteSearchProvider implements SearchProvider {
   readonly type = 'credit_note';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
+  readonly allowedRoles = listReadRoles(SEARCH_READ_OPERATIONS.credit_note);
 
   constructor(private readonly prisma: PrismaService) {}
 

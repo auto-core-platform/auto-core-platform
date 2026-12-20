@@ -132,6 +132,7 @@ model Tenant {
   legalEntityFinanceSettings       LegalEntityFinanceSettings[]
   invoiceItems                     InvoiceItem[]
   bankStatementImports             BankStatementImport[]
+  legalEntityBankAccounts          LegalEntityBankAccount[]
   bankTransactions                 BankTransaction[]
   bankExportBatches                BankExportBatch[]
   creditNotes                      CreditNote[]
@@ -697,6 +698,7 @@ model LegalEntity {
   sites                            Site[]
   fiscal_registers                 FiscalRegister[]
   payments                         Payment[]
+  bankAccounts                     LegalEntityBankAccount[]
   bankStatementImports             BankStatementImport[]
   bankTransactions                 BankTransaction[]
   bankExportBatches                BankExportBatch[]
@@ -732,6 +734,23 @@ model LegalEntity {
   @@index([tax_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "legal_entities_tax_number_trgm_idx")
   @@index([registration_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "legal_entities_registration_number_trgm_idx")
   @@map("legal_entities")
+}
+
+/// AUT-2922: additional receiving accounts of a legal entity (the main account stays legal_entities.iban and is the one on invoices). An IBAN belongs to one legal entity per tenant.
+model LegalEntityBankAccount {
+  id              String      @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id String
+  legal_entity    LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  iban            String
+  label           String?
+  createdAt       DateTime    @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, iban])
+  @@index([tenant_id, legal_entity_id])
+  @@map("legal_entity_bank_accounts")
 }
 
 model FiscalRegister {
@@ -891,11 +910,17 @@ model BankTransaction {
   amount                    Decimal               @db.Decimal(12, 2)
   currency                  String
   is_credit                 Boolean
+  /// AUT-2912: a debit the bank booked as a reversal (RvslInd / return info), i.e. a returned direct debit.
+  is_return_debit           Boolean               @default(false)
+  /// AUT-2912: the credit this return debit was confirmed against (set on confirm).
+  returns_transaction_id    String?
   non_eur                   Boolean               @default(false)
   remitter_name             String?
   remitter_iban_fingerprint String?
   remitter_iban_last4       String?
   reference_text            String?
+  /// AUT-2911: payments of a collective booking that could not be split (amounts missing or not adding up); null otherwise.
+  collective_count          Int?
   bank_ref                  String
   payments                  Payment[]
   status                    BankTransactionStatus @default(UNMATCHED)
@@ -911,6 +936,7 @@ model BankTransaction {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id, receiving_iban, bank_ref])
+  @@index([tenant_id, returns_transaction_id])
   @@index([tenant_id, has_open_remainder, booking_date(sort: Desc), id(sort: Desc)])
   @@index([tenant_id, status, booking_date(sort: Desc), id(sort: Desc)])
   @@index([tenant_id, booking_date(sort: Desc), id(sort: Desc)])

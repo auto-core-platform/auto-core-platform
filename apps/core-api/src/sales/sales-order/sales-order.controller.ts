@@ -22,6 +22,10 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
+import {
+  CustomerCreateIdempotencyService,
+  IDEMPOTENCY_KEY_HEADER,
+} from '../../customer/customer-create-idempotency.service.js';
 import { SalesOrderService } from './sales-order.service.js';
 import { salesOrderBarcode } from './sales-order-barcode.js';
 import { SalesOrderListService } from './sales-order-list.service.js';
@@ -47,18 +51,37 @@ import {
 import { CappedListCountResponseDto } from '../../common/dto/list-cursor-response.dto.js';
 import { SCOPE_CONTEXT_HEADER } from '../../auth/scope-context/scope-context.constants.js';
 
+export const SALES_ORDER_CREATE_IDEMPOTENCY_SCOPE = 'sales-orders.create';
+
 @Controller('sales-orders')
 @UseGuards(PermissionGuard)
 export class SalesOrderController {
   constructor(
     private readonly salesOrderService: SalesOrderService,
     private readonly salesOrderList: SalesOrderListService,
+    private readonly createIdempotency: CustomerCreateIdempotencyService,
   ) {}
 
   @Post()
   @ApiCreatedResponse({ type: SalesOrderResponseDto })
-  create(@Body() createDto: CreateSalesOrderDto) {
-    return this.salesOrderService.create(createDto);
+  @ApiHeader({
+    name: IDEMPOTENCY_KEY_HEADER,
+    required: false,
+    description:
+      'Optional. The same key (per tenant) with the same body returns the first order and creates no second one.',
+  })
+  create(
+    @Body() createDto: CreateSalesOrderDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.createIdempotency.run(
+      idempotencyKey,
+      createDto,
+      () => this.salesOrderService.create(createDto),
+      (order) => order.id,
+      (id) => this.salesOrderService.findOne(id),
+      SALES_ORDER_CREATE_IDEMPOTENCY_SCOPE,
+    );
   }
 
   @Get('capped-count')

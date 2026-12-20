@@ -16,12 +16,12 @@ const line: BillLine = {
   taxCode: 'INTRA_COMMUNITY',
 }
 
-function renderCells(next: Partial<BillLine>) {
+function renderCells(next: Partial<BillLine>, allowedRates: readonly number[] = [20, 13, 10, 0]) {
   render(
     <table>
       <tbody>
         <tr aria-label="Zeile">
-          <PurchaseBillTaxCells line={{ ...line, ...next }} onChange={vi.fn()} />
+          <PurchaseBillTaxCells line={{ ...line, ...next }} allowedRates={allowedRates} onChange={vi.fn()} />
         </tr>
       </tbody>
     </table>,
@@ -39,5 +39,9 @@ describe('PurchaseBillTaxCells (AUT-2570)', () => {
 
   it('offers 0, 10, 13 and 20 % for a domestic line', () => {
     expect(renderCells({ taxCode: 'DOMESTIC', taxRate: 20 })).toEqual(['20 %', '13 %', '10 %', '0 %'])
+  })
+
+  it('offers 19, 7 and 0 % for a domestic line of a German entity (AUT-2883)', () => {
+    expect(renderCells({ taxCode: 'DOMESTIC', taxRate: 19 }, [19, 7, 0])).toEqual(['19 %', '7 %', '0 %'])
   })
 })

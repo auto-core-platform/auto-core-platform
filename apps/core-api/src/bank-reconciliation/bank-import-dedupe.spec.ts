@@ -20,6 +20,7 @@ function entry(
     remitterName: null,
     remitterIban: null,
     referenceText: null,
+    isReturnDebit: false,
     ...overrides,
   };
 }
@@ -126,5 +127,39 @@ describe('dedupeBankEntries', () => {
       '1',
       '1#2026-12-01:C:100.00:EUR',
     ]);
+  });
+
+  describe('AUT-2911 split collective booking', () => {
+    const parts = [
+      entry({
+        bankRef: 'S/1',
+        amount: '60.00',
+        collectiveParent: { bankRef: 'S', amount: '100.00' },
+      }),
+      entry({
+        bankRef: 'S/2',
+        amount: '40.00',
+        collectiveParent: { bankRef: 'S', amount: '100.00' },
+      }),
+    ];
+
+    it('imports both payments the first time and none on re-import', () => {
+      expect(dedupeBankEntries(parts, []).entries).toHaveLength(2);
+      const again = dedupeBankEntries(parts, [
+        stored('S/1', { amount: new Prisma.Decimal('60.00') }),
+        stored('S/2', { amount: new Prisma.Decimal('40.00') }),
+      ]);
+      expect(again.entries).toHaveLength(0);
+      expect(again.duplicateCount).toBe(2);
+    });
+
+    it('skips the payments when an old import stored the whole booking', () => {
+      const result = dedupeBankEntries(parts, [stored('S')]);
+      expect(result.entries).toHaveLength(0);
+    });
+
+    it('looks up the parent reference too', () => {
+      expect(bankRefLookupKeys(parts)).toContain('S');
+    });
   });
 });

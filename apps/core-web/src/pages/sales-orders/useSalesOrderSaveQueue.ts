@@ -6,17 +6,16 @@ import { hasInvalidLines, type SalesOrderForm } from './sales-order-form'
 
 type Save = (snapshot: SalesOrderForm, signal: AbortSignal) => Promise<void>
 
-/** Stored order: saves run one after the other, so a new line can never be sent twice. */
-export function useSerializedSave(save: Save, serialize: boolean): Save {
+/** Saves run one after the other, so a new order or a new line can never be sent twice. */
+export function useSerializedSave(save: Save): Save {
   const queueRef = useRef<Promise<void>>(Promise.resolve())
   return useCallback(
     (snapshot, signal) => {
-      if (!serialize) return save(snapshot, signal)
       const run = queueRef.current.then(() => save(snapshot, signal))
       queueRef.current = run.catch(() => undefined)
       return run
     },
-    [save, serialize],
+    [save],
   )
 }
 

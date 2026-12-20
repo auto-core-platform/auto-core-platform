@@ -1,75 +1,10 @@
-import { Prisma } from '@prisma/client';
 import { NotFoundException } from '@nestjs/common';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
+import { createIdempotencyKeyStore } from './http-idempotency-key.spec.support.js';
 import { CustomerCreateIdempotencyService } from './customer-create-idempotency.service.js';
 
-type Row = { request_hash: string; resource_id: string | null };
-
 function setup() {
-  const rows = new Map<string, Row>();
-  const keyOf = (w: { tenant_id: string; scope: string; key: string }) =>
-    [w.tenant_id, w.scope, w.key].join('|');
-  const prisma = {
-    httpIdempotencyKey: {
-      create: jest.fn(
-        ({
-          data,
-        }: {
-          data: {
-            tenant_id: string;
-            scope: string;
-            key: string;
-            request_hash: string;
-            expires_at: Date;
-          };
-        }) => {
-          const id = [data.tenant_id, data.scope, data.key].join('|');
-          if (rows.has(id)) {
-            throw new Prisma.PrismaClientKnownRequestError('dup', {
-              code: 'P2002',
-              clientVersion: 'test',
-            });
-          }
-          rows.set(id, {
-            request_hash: data.request_hash,
-            resource_id: null,
-          });
-          return Promise.resolve();
-        },
-      ),
-      updateMany: jest.fn(
-        ({
-          where,
-          data,
-        }: {
-          where: { tenant_id: string; scope: string; key: string };
-          data: Row;
-        }) => {
-          rows.get(keyOf(where))!.resource_id = data.resource_id;
-          return Promise.resolve();
-        },
-      ),
-      deleteMany: jest.fn(
-        ({
-          where,
-        }: {
-          where: { tenant_id: string; scope: string; key?: string };
-        }) => {
-          if (where.key !== undefined) {
-            rows.delete(keyOf(where as never));
-          }
-          return Promise.resolve();
-        },
-      ),
-      findFirst: jest.fn(
-        ({
-          where,
-        }: {
-          where: { tenant_id: string; scope: string; key: string };
-        }) => Promise.resolve(rows.get(keyOf(where)) ?? null),
-      ),
-    },
-  };
+  const { rows, prisma } = createIdempotencyKeyStore();
   const tenantContext = { getTenantId: jest.fn().mockResolvedValue('t-1') };
   const service = new CustomerCreateIdempotencyService(
     prisma as never,

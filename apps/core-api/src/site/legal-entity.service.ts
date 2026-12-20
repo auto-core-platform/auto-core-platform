@@ -15,6 +15,10 @@ import { CreateLegalEntityDto, UpdateLegalEntityDto } from './dto/site.dto.js';
 import { toLegalEntityResponse } from './legal-entity.mapper.js';
 import { buildLegalEntitySellerUpdateData } from './legal-entity-seller.validation.js';
 import { buildLegalEntityProfileUpdateData } from './legal-entity-profile-update.data.js';
+import {
+  assertIbanFreeForEntity,
+  dropPromotedBankAccount,
+} from './legal-entity-bank-account.service.js';
 import { assertTenantAdmin } from './site.authorization.js';
 import { isForeignKeyViolation } from './site.helpers.js';
 import { validateLegalEntityCreateInput } from './site.validator.js';
@@ -160,12 +164,18 @@ export class LegalEntityService {
     }
 
     const sellerUpdate = buildLegalEntitySellerUpdateData(existing, dto);
+    const newIban = await this.assertChangedIbanFree(
+      tenantId,
+      existing,
+      sellerUpdate.iban,
+    );
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const row = await tx.legalEntity.update({
         where: { id: existing.id },
         data: buildLegalEntityProfileUpdateData(existing, dto, sellerUpdate),
       });
+      await dropPromotedBankAccount(tx, tenantId, existing.id, newIban);
       if (dto.isActive !== undefined && dto.isActive !== existing.is_active) {
         await advanceScopeEpoch(tx, {
           kind: 'tenantAuthorization',
@@ -176,6 +186,17 @@ export class LegalEntityService {
     });
 
     return toLegalEntityResponse(updated);
+  }
+
+  /** Returns the new main IBAN when it changed; throws 409 when another legal entity owns it. */
+  private async assertChangedIbanFree(
+    tenantId: string,
+    existing: { id: string; iban: string | null },
+    iban: string | null | undefined,
+  ): Promise<string | null> {
+    if (typeof iban !== 'string' || iban === existing.iban) return null;
+    await assertIbanFreeForEntity(this.prisma, tenantId, existing.id, iban);
+    return iban;
   }
 
   async deleteLegalEntity(id: string) {

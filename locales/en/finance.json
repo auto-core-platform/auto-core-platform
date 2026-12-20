@@ -152,6 +152,7 @@
       "CANCELLED_DOCUMENT": "Cancelled",
       "INACTIVE_SITE_BLOCKED": "Inactive site",
       "MISSING_CREDITOR_ACCOUNT": "Creditor account missing",
+      "EXPORT_AMOUNT_UNWRITABLE": "Amount not exportable",
       "PURCHASE_NUMBER_UNWRITABLE": "Invoice number not exportable",
       "PURCHASE_PROFILE_UNSUPPORTED": "Profile has no purchase bills",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Tax rate without input tax code"
@@ -176,6 +177,7 @@
       "CANCELLED_DOCUMENT": "Cancelled invoice: missing from the file. Book manually only if needed.",
       "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
       "MISSING_CREDITOR_ACCOUNT": "Enter the creditor account on the vendor (digits only).",
+      "EXPORT_AMOUNT_UNWRITABLE": "Negative line: book manually in this profile.",
       "PURCHASE_NUMBER_UNWRITABLE": "Cancel the posted bill and enter it again with a valid number (no “;”, quotes or leading “-”, “+”, “=”, “@”).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Set a purchase expense account in the export profile. BMD has no purchase bills: post manually.",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Set the tax code for this rate in the export profile. Otherwise post manually."
@@ -299,6 +301,7 @@
       "infoText": "Commercial correction. No stock return and no refund.",
       "creditDate": "Credit date",
       "beforeInvoiceDateHint": "Date is before the invoice date {{date}}",
+      "lockedDateHint": "Locked through {{date}}. Please pick a later date.",
       "futureDateHint": "Date is in the future",
       "reasonPlaceholder": "Describe why this correction is needed",
       "correctionType": "Correction type",
@@ -308,8 +311,11 @@
       "creditedQuantities": "Credited quantities",
       "loadingRemaining": "Loading remaining lines…",
       "noPartialLines": "No remaining invoice lines are available for partial credit.",
+      "fullyCredited": "Nothing left to credit. The invoice is settled.",
+      "negativeLine": "Negative line: only together with a positive line",
       "toast": {
         "reasonRequired": "Please enter a reason for the credit note.",
+        "negativeOnly": "A negative line can only be credited together with a positive line.",
         "partialRequired": "Enter at least one credited quantity for a partial credit.",
         "fixQuantities": "Fix invalid credited quantities before creating the draft.",
         "created": "Credit note draft created",
@@ -1105,6 +1111,8 @@
     "uploadCredits_other": "{{count}} incoming payments to reconcile",
     "uploadDebitsSkipped_one": "{{count}} outgoing payment skipped",
     "uploadDebitsSkipped_other": "{{count}} outgoing payments skipped",
+    "uploadReturnDebits_one": "{{count}} direct debit return to review",
+    "uploadReturnDebits_other": "{{count}} direct debit returns to review",
     "uploadDuplicatesSkipped_one": "{{count}} duplicate skipped",
     "uploadDuplicatesSkipped_other": "{{count}} duplicates skipped",
     "uploadZeroSkipped_one": "{{count}} 0 € entry skipped",
@@ -1144,6 +1152,7 @@
     "unknownPayee": "Unknown payee",
     "ibanMask": "IBAN •••• {{last4}}",
     "referenceLabel": "Reference",
+    "collectiveBooking": "Collective booking, {{n}} payments",
     "bankRefLabel": "Bank reference",
     "bookingDateLabel": "Booking date",
     "suggestionsHeading": "Suggestions",
@@ -1212,7 +1221,8 @@
       "confirm": "Undo",
       "splitMessage": "Undo all allocations of {{remitter}} (together {{amount}}) or pick one.",
       "confirmAll": "Undo all",
-      "allocationUndoLabel": "Undo {{invoiceNumber}}"
+      "allocationUndoLabel": "Undo {{invoiceNumber}}",
+      "linkedMessage": "The link for {{remitter}} ({{amount}}) is removed. The recorded transfer and the invoice stay unchanged."
     },
     "cmdk": {
       "heading": "Bank reconciliation"
@@ -1273,7 +1283,9 @@
         "quarter": "Quarter",
         "all": "All"
       },
-      "toBeforeFrom": "To is before From."
+      "toBeforeFrom": "To is before From.",
+      "account": "Account",
+      "allAccounts": "All accounts"
     },
     "ignoreDialog": {
       "title": "Reason for ignoring",
@@ -1346,7 +1358,42 @@
       "batchReversals_other": "{{count}} reversals",
       "loadMore": "Load more"
     },
-    "uploadFormatHintLabel": "File format info"
+    "uploadFormatHintLabel": "File format info",
+    "recorded": {
+      "heading": "Transfer already recorded",
+      "noDoubleBooking": "Linking books nothing twice. The invoice and its open items stay the same.",
+      "line": "Already recorded on {{date}}: {{number}}, {{amount}}",
+      "link": "Link recorded transfer",
+      "linking": "Linking …",
+      "linked": "Linked to the recorded transfer of {{invoiceNumber}}.",
+      "linkFailed": "Linking failed.",
+      "duplicateTitle": "Transfer already recorded",
+      "duplicateMessage": "A transfer of the same amount is already recorded on this invoice. Book it a second time anyway?",
+      "duplicateCancel": "Cancel",
+      "duplicateConfirm": "Book anyway"
+    },
+    "returnDebit": {
+      "badge": "Direct debit return",
+      "heading": "Original payment",
+      "infoText": "Confirming takes the payment back, reopens the invoice and settles both entries.",
+      "noMatch": "No matching payment found.",
+      "loadFailed": "Suggestions could not be loaded.",
+      "invoices": "Invoice: {{numbers}}",
+      "noInvoice": "No invoice",
+      "confirm": "Confirm return",
+      "confirming": "Confirming…",
+      "pickPayment": "Select a payment.",
+      "confirmed": "Invoice open again, both entries settled.",
+      "confirmFailed": "The return could not be confirmed.",
+      "linked": "Confirmed: payment taken back, invoice open again.",
+      "reason": {
+        "INVOICE_REFERENCE": "Invoice no. in text",
+        "SAME_IBAN": "Same IBAN",
+        "SAME_AMOUNT": "Same amount"
+      },
+      "takenBack": "Direct debit return: payment taken back",
+      "noPayment": "No payment – you can ignore it."
+    }
   },
   "legacyOpenItems": {
     "title": "Legacy open items",

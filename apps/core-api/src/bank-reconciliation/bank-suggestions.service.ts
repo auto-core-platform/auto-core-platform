@@ -18,6 +18,7 @@ import {
 } from './bank-matching.query.js';
 import { loadReferencedInvoices } from './bank-referenced-invoices.js';
 import { isAllocatableCredit } from './bank-outstanding.js';
+import { loadRecordedTransfers } from './bank-recorded-transfers.js';
 
 const SUGGESTION_LIMIT = 3;
 const CANDIDATE_PAGE_SIZE = 200;
@@ -167,7 +168,8 @@ export class BankSuggestionsService {
       this.tenantContext,
       id,
     );
-    if (!allocatable) return { data: [], referencedInvoices: [] };
+    if (!allocatable)
+      return { data: [], referencedInvoices: [], recordedTransfers: [] };
     const { access, transfer, available } = allocatable;
 
     const evidenceScope = {
@@ -203,7 +205,14 @@ export class BankSuggestionsService {
       transfer,
       siteIds: access.siteIds,
     });
-    return { data: best, referencedInvoices };
+    // Only a statement line that is still whole can take over a recorded transfer of its full amount.
+    const recordedTransfers = available.eq(transfer.amount)
+      ? await loadRecordedTransfers(this.prisma, {
+          transfer,
+          siteIds: access.siteIds,
+        })
+      : [];
+    return { data: best, referencedInvoices, recordedTransfers };
   }
 
   private async rankPage(

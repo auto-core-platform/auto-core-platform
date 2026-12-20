@@ -44,9 +44,35 @@ export function contentScopedBankRef(
 export function bankRefLookupKeys(entries: ParsedCamt053Entry[]): string[] {
   return [
     ...new Set(
-      entries.flatMap((e) => [e.bankRef, contentScopedBankRef(e.bankRef, e)]),
+      entries.flatMap((e) => [
+        e.bankRef,
+        contentScopedBankRef(e.bankRef, e),
+        ...(e.collectiveParent
+          ? [
+              e.collectiveParent.bankRef,
+              contentScopedBankRef(e.collectiveParent.bankRef, {
+                ...e,
+                amount: e.collectiveParent.amount,
+              }),
+            ]
+          : []),
+      ]),
     ),
   ];
+}
+
+/** An earlier import stored the whole collective booking as one row. */
+function storedAsCollective(
+  entry: ParsedCamt053Entry,
+  contentsByRef: Map<string, Set<string>>,
+): boolean {
+  const parent = entry.collectiveParent;
+  if (!parent) return false;
+  const whole = { ...entry, amount: parent.amount };
+  const content = contentKey(whole);
+  return [parent.bankRef, contentScopedBankRef(parent.bankRef, whole)].some(
+    (ref) => contentsByRef.get(ref)?.has(content),
+  );
 }
 
 /**
@@ -84,6 +110,7 @@ export function dedupeBankEntries(
     const content = contentKey(entry);
     const scopedRef = contentScopedBankRef(entry.bankRef, entry);
     if (contentsByRef.get(entry.bankRef)?.has(content)) continue;
+    if (storedAsCollective(entry, contentsByRef)) continue;
     if (takenRefs.has(scopedRef)) continue;
     const bankRef = takenRefs.has(entry.bankRef) ? scopedRef : entry.bankRef;
     remember(bankRef, content);

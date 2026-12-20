@@ -49,18 +49,62 @@ export type CreditNoteLineSnapshot = {
 
 const AMOUNT_CREDIT_LABEL = { de: 'Preisnachlass', en: 'Price reduction' };
 
+/** Caps `value` at `limit` in the direction of the limit's sign (negative limits cap from below). */
+function capTowardZero(
+  value: Prisma.Decimal,
+  limit: Prisma.Decimal,
+): Prisma.Decimal {
+  return limit.lt(0)
+    ? Prisma.Decimal.max(value, limit)
+    : Prisma.Decimal.min(value, limit);
+}
+
 const moneyString = (value: Prisma.Decimal): string => value.toFixed(2);
 const quantityString = (value: Prisma.Decimal): string => value.toFixed(3);
 
+/** Sign of a line's money and of its quantity; a negative line (discount, trade-in, deposit return) carries -1. */
+export function originalLineSigns(item: { net: string; quantity: string }): {
+  money: 1 | -1;
+  quantity: 1 | -1;
+} {
+  return {
+    money: new Prisma.Decimal(item.net).lt(0) ? -1 : 1,
+    quantity: new Prisma.Decimal(item.quantity).lt(0) ? -1 : 1,
+  };
+}
+
+/** Credit line amounts (magnitudes) with the sign of the original line applied, so a negative line is reversed as negative. */
+export function applyOriginalLineSigns(
+  item: { net: string; quantity: string },
+  amounts: {
+    quantity: Prisma.Decimal;
+    net: Prisma.Decimal;
+    tax: Prisma.Decimal;
+    gross: Prisma.Decimal;
+  },
+) {
+  const signs = originalLineSigns(item);
+  return {
+    quantity: amounts.quantity.mul(signs.quantity),
+    net: amounts.net.mul(signs.money),
+    tax: amounts.tax.mul(signs.money),
+    gross: amounts.gross.mul(signs.money),
+  };
+}
+
+/**
+ * Original lines as magnitudes: the credit engine allocates quantities and amounts on absolute values and
+ * re-applies the line sign when the credit line snapshot is built, so negative lines reverse like positive ones.
+ */
 export function extractOriginalLineSnapshots(
   snapshot: InvoiceSnapshotV2,
 ): OriginalLineSnapshot[] {
   return snapshot.items.map((item) => ({
     id: item.id,
-    quantity: new Prisma.Decimal(item.quantity),
-    net: new Prisma.Decimal(item.net),
-    tax: new Prisma.Decimal(item.tax),
-    gross: new Prisma.Decimal(item.gross),
+    quantity: new Prisma.Decimal(item.quantity).abs(),
+    net: new Prisma.Decimal(item.net).abs(),
+    tax: new Prisma.Decimal(item.tax).abs(),
+    gross: new Prisma.Decimal(item.gross).abs(),
   }));
 }
 
@@ -175,12 +219,16 @@ export function computeCreditNoteTaxSummary(input: {
   for (const bucket of input.originalSnapshot.tax_breakdown) {
     const rate = moneyString(new Prisma.Decimal(bucket.rate));
     originalNetByRate.set(rate, new Prisma.Decimal(bucket.net));
-    const remaining = new Prisma.Decimal(bucket.tax).sub(
+    const bucketTax = new Prisma.Decimal(bucket.tax);
+    const remaining = bucketTax.sub(
       priorTaxByRate.get(rate) ?? new Prisma.Decimal(0),
     );
+    // A bucket made only of negative lines has negative tax; the remainder never flips its sign.
     remainingTaxByRate.set(
       rate,
-      Prisma.Decimal.max(remaining, new Prisma.Decimal(0)),
+      bucketTax.lt(0)
+        ? Prisma.Decimal.min(remaining, new Prisma.Decimal(0))
+        : Prisma.Decimal.max(remaining, new Prisma.Decimal(0)),
     );
   }
 
@@ -210,7 +258,7 @@ export function computeCreditNoteTaxSummary(input: {
         remainingTax !== undefined
           ? remainingTax
           : remainingTax !== undefined
-            ? Prisma.Decimal.min(
+            ? capTowardZero(
                 halfUpTax(net, new Prisma.Decimal(rate)),
                 remainingTax,
               )
