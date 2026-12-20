@@ -95,6 +95,30 @@ describe('datev-serializer', () => {
     expect(DATEV_ENCODING).toBe('win1252');
   });
 
+  it.each([
+    [1, '2026-02-01', '2026-02-28', '20260101'],
+    [4, '2026-02-01', '2026-02-28', '20250401'],
+    [4, '2026-08-01', '2026-08-31', '20260401'],
+    [7, '2026-02-01', '2026-02-28', '20250701'],
+    [7, '2026-08-01', '2026-08-31', '20260701'],
+    [7, '2026-07-01', '2026-07-31', '20260701'],
+    [10, '2026-02-01', '2026-02-28', '20251001'],
+    [10, '2026-11-01', '2026-11-30', '20261001'],
+  ])(
+    'AUT-2884: fiscal year start %i with period %s has Wirtschaftsjahr-Beginn %s',
+    (fiscalYearStartMonth, dateFrom, dateTo, expected) => {
+      const result = serializeDatevBuchungsstapel({
+        profile: { ...profile, fiscalYearStartMonth },
+        dateFrom,
+        dateTo,
+        createdAt: new Date('2026-09-15T10:04:04.000Z'),
+        rows: [],
+      });
+      const adminFields = result.csvText.split('\r\n')[0].split(';');
+      expect(adminFields[12]).toBe(expected);
+    },
+  );
+
   it.each(['=1+1', '+cmd', '-1', '@SUM(A1)'])(
     'refuses booking text %s that starts like a spreadsheet formula (AUT-2277)',
     (bookingText) => {
