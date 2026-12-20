@@ -153,6 +153,7 @@
   "COMMAND_ID_REUSED": "Diese Befehls-ID wurde bereits verwendet. Bitte starten Sie einen neuen Befehl.",
   "COMMUNICATION_CONTROLLER_REQUIRED": "Bitte wählen Sie den verantwortlichen Betrieb aus, da mehrere Betriebe aktiv sind.",
   "CONTRACT_VERSION_UNSUPPORTED": "Diese Version des Befehlsschemas wird nicht unterstützt.",
+  "CONSENT_CONTACT_POINT_REQUIRED": "Ohne hinterlegte E-Mail-Adresse oder Telefonnummer kann keine Einwilligung erteilt werden.",
   "CONTEXT_MISMATCH": "Der Gültigkeitskontext passt nicht mehr zu Ihrem Zugriff.",
   "CONTEXT_REQUIRED": "Diese Liste erfordert einen aktuellen Gültigkeitskontext.",
   "CREDIT_DATE_BEFORE_INVOICE": "Das Gutschriftsdatum darf nicht vor dem Rechnungsdatum liegen.",
@@ -1232,5 +1233,6 @@
   "LINE_ITEM_HOURS_TOO_LARGE": "Stunden zu hoch (max. 99.999.999,99).",
   "PRICE_TOO_PRECISE": "Preis mit höchstens 2 Nachkommastellen angeben.",
   "PRICE_OUT_OF_RANGE": "Preis zu hoch (max. 9.999.999,99).",
-  "ESTIMATE_TOTAL_TOO_LARGE": "Die Summe der Positionen ist zu hoch (max. 9.999.999,99)."
+  "ESTIMATE_TOTAL_TOO_LARGE": "Die Summe der Positionen ist zu hoch (max. 9.999.999,99).",
+  "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": "Diese Aktion dürfen Sie mit Ihrer Rolle nicht freigeben."
 }

@@ -37,7 +37,7 @@ Unknown action keys fail closed. Policy context is built by the executor from th
 
 ## Authorization and apply safety
 
-OWNER, ADMIN, and ADVISOR can review and apply proposals. SALES and TECH cannot apply them. A pending action is claimed with a tenant-scoped compare-and-set before execution. The operation and state transition run in the same transaction, so concurrent apply requests dispatch at most once. Batch results remain independent when one ID is invalid, expired, or already claimed.
+OWNER, ADMIN, and SALES (the service advisor) can review and apply proposals. SALES sees its own sites and own submissions, and cannot apply actions its role may not do itself (`403 AGENT_PROPOSAL_ACTION_NOT_PERMITTED`, see agent-supervision.md). TECH, ACCOUNTING and DEMO cannot apply them. A pending action is claimed with a tenant-scoped compare-and-set before execution. The operation and state transition run in the same transaction, so concurrent apply requests dispatch at most once. Batch results remain independent when one ID is invalid, expired, or already claimed.
 
 Workshop-order creation stores its server-resolved submission site in the simulation context. Apply requires that same site to remain the caller's active authorized site, preventing a site switch from changing the simulated destination.
 

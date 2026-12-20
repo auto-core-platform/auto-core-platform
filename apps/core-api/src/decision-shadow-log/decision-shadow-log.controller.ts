@@ -17,7 +17,7 @@ export class DecisionShadowLogController {
 
   @Get()
   @ApiOperation({
-    summary: 'List decision shadow logs (OWNER/ADMIN/ADVISOR)',
+    summary: 'List decision shadow logs (OWNER/ADMIN)',
     description:
       'Returns cursor-paginated, read-only Jev/decision-adapter shadow rows for the authenticated tenant. Suggestions are never applied.',
   })

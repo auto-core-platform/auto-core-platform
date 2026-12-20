@@ -138,7 +138,7 @@ const ROLE_CASES: RoleCase[] = [
     agentFlag: false,
     gated: [TYRE_STORAGE, PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS],
   },
-  { name: 'SALES, agent flag on', role: 'SALES', platformRole: null, agentFlag: true, gated: [TYRE_STORAGE, PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, PAYABLES] },
+  { name: 'SALES, agent flag on', role: 'SALES', platformRole: null, agentFlag: true, gated: [TYRE_STORAGE, PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, PAYABLES] },
   { name: 'SALES, agent flag off', role: 'SALES', platformRole: null, agentFlag: false, gated: [TYRE_STORAGE, PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, PAYABLES] },
   { name: 'DEMO, agent flag on', role: 'DEMO', platformRole: null, agentFlag: true, gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, HR, PAYABLES] },
   { name: 'DEMO, agent flag off', role: 'DEMO', platformRole: null, agentFlag: false, gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, HR, PAYABLES] },

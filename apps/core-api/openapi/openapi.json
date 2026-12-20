@@ -18366,7 +18366,7 @@
             }
           }
         },
-        "summary": "List agent proposals (OWNER/ADMIN/ADVISOR)",
+        "summary": "List agent proposals (OWNER/ADMIN; SALES for its own sites)",
         "tags": [
           "Agent Proposals"
         ]
@@ -18806,7 +18806,7 @@
             }
           }
         },
-        "summary": "List agent action logs (OWNER/ADMIN/ADVISOR)",
+        "summary": "List agent action logs (OWNER/ADMIN)",
         "tags": [
           "Agent Actions"
         ]
@@ -18838,7 +18838,7 @@
             }
           }
         },
-        "summary": "Get agent action trace detail (OWNER/ADMIN/ADVISOR)",
+        "summary": "Get agent action trace detail (OWNER/ADMIN)",
         "tags": [
           "Agent Actions"
         ]
@@ -31351,7 +31351,7 @@
             }
           }
         },
-        "summary": "List decision shadow logs (OWNER/ADMIN/ADVISOR)",
+        "summary": "List decision shadow logs (OWNER/ADMIN)",
         "tags": [
           "Decision Shadow Logs"
         ]
@@ -37295,7 +37295,7 @@
         "properties": {
           "vehicleMakeBrandId": {
             "type": "number",
-            "description": "Vehicle-make Brand the sheet is raised for.",
+            "description": "Vehicle-make Brand the sheet is raised for. Omit for vehicles that are not linked to a brand; then every line must belong to such a vehicle.",
             "example": 1
           },
           "items": {
@@ -37306,7 +37306,6 @@
           }
         },
         "required": [
-          "vehicleMakeBrandId",
           "items"
         ]
       },
@@ -37392,7 +37391,8 @@
             "format": "uuid"
           },
           "vehicleMakeBrandId": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "status": {
             "type": "string",
@@ -37460,7 +37460,7 @@
         "properties": {
           "vehicleMakeBrandId": {
             "type": "number",
-            "description": "Vehicle-make Brand the shortages belong to.",
+            "description": "Vehicle-make Brand the shortages belong to. Omit for vehicles that are not linked to a brand.",
             "example": 1
           },
           "vendorId": {
@@ -37475,7 +37475,6 @@
           }
         },
         "required": [
-          "vehicleMakeBrandId",
           "vendorId",
           "items"
         ]
@@ -38596,7 +38595,7 @@
           "preferences"
         ]
       },
-      "CommunicationEventSummaryDto": {
+      "CommunicationHistoryEventDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -38681,6 +38680,10 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "has_contact_point": {
+            "type": "boolean",
+            "description": "False when the entry has no contact point (no address on file): it has no effect."
           }
         },
         "required": [
@@ -38691,7 +38694,8 @@
           "sequence",
           "recorded_at",
           "occurred_at",
-          "source"
+          "source",
+          "has_contact_point"
         ]
       },
       "CommunicationHistoryResponseDto": {
@@ -38700,7 +38704,7 @@
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/CommunicationEventSummaryDto"
+              "$ref": "#/components/schemas/CommunicationHistoryEventDto"
             }
           },
           "meta": {
@@ -59851,6 +59855,11 @@
             "additionalProperties": true,
             "nullable": true
           },
+          "approval_blocked_code": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set on list and detail reads when the caller may see the card but not approve it (AGENT_PROPOSAL_ACTION_NOT_PERMITTED: the target action is closed to the caller role). Null otherwise."
+          },
           "created_by_agent": {
             "type": "string",
             "nullable": true
@@ -59904,6 +59913,7 @@
           "workshop_order_summary",
           "subject_context",
           "preview_json",
+          "approval_blocked_code",
           "created_by_agent",
           "decided_by",
           "decided_by_name",

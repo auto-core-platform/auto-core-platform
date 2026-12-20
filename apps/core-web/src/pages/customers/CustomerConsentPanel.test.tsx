@@ -300,7 +300,7 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
 
   it('WHEN the grant dialog opens THEN purposes show labels, no raw enum and no text version control', async () => {
     mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
-    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail='a@example.com' /></MemoryRouter>)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Marketing-Einwilligung erfassen' }))
     const select = await screen.findByLabelText('Zweck')
@@ -324,5 +324,14 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
     view.rerender(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
 
     expect(within(await screen.findByTestId('consent-preferences-matrix')).getByRole('img', { name: 'Ja' })).toBeInTheDocument()
+  })
+
+  it('WHEN the customer has no email THEN clicking grant records nothing (AUT-2816)', async () => {
+    mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail={null} /></MemoryRouter>)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Marketing-Einwilligung erfassen' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(mutateAsync).not.toHaveBeenCalled()
   })
 })

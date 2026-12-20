@@ -67,6 +67,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'FORBIDDEN_PERMISSION',
   'LIST_CURSOR_INVALID',
   'PICKERL_CONSENT_BLOCKED',
+  'CONSENT_CONTACT_POINT_REQUIRED',
   'LIST_CURSOR_SORT_UNSUPPORTED',
   'LIST_CURSOR_STOCK_FILTER_REQUIRED',
   'LIST_CURSOR_PARAM_FORBIDDEN',
@@ -530,6 +531,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LINE_ITEM_HOURS_TOO_LARGE',
   // AUT-2495 R6: order or document total above the cap (422). The line editor shows it at the table.
   'ESTIMATE_TOTAL_TOO_LARGE',
+  // AUT-2792: SALES sees the card but may not approve an action closed to its role. The card shows the hint.
+  'AGENT_PROPOSAL_ACTION_NOT_PERMITTED',
   // AUT-2495 R8: inventory price decimals/range.
   'PRICE_TOO_PRECISE',
   'PRICE_OUT_OF_RANGE',

@@ -29,7 +29,8 @@ export function usePartsShortages(enabled = true) {
 export type ShortageOrderLine = { shortage: PartsShortage; unitCost: number }
 
 export type ShortageOrderInput = {
-  vehicleMakeBrandId: number
+  /** Null when the vehicle make is not linked to a brand; the API then accepts no brand. */
+  vehicleMakeBrandId: number | null
   vendorId: string
   lines: ShortageOrderLine[]
 }
@@ -56,7 +57,7 @@ export function useOrderShortages() {
       return postJson<PurchaseOrder>(
         `${REQUISITIONS_API}/order`,
         {
-          vehicleMakeBrandId,
+          ...(vehicleMakeBrandId === null ? {} : { vehicleMakeBrandId }),
           vendorId,
           items: lines.map(({ shortage, unitCost }) => ({
             workshopTaskLineItemId: shortage.workshopTaskLineItemId,

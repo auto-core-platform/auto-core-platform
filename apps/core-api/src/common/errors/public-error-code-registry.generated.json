@@ -29,6 +29,10 @@
       "public": true,
       "params": []
     },
+    "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": {
+      "public": true,
+      "params": []
+    },
     "AGENT_PROPOSAL_ORDER_CANCELLED": {
       "public": true,
       "params": []
@@ -654,6 +658,10 @@
       "params": []
     },
     "COMMUNICATION_CONTROLLER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "CONSENT_CONTACT_POINT_REQUIRED": {
       "public": true,
       "params": []
     },

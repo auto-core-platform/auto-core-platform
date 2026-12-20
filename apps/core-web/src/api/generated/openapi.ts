@@ -5651,7 +5651,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List agent proposals (OWNER/ADMIN/ADVISOR)
+         * List agent proposals (OWNER/ADMIN; SALES for its own sites)
          * @description Returns agent proposals for the authenticated tenant with lazy expiration handling.
          */
         get: operations["AgentProposalController_listProposals"];
@@ -5826,7 +5826,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List agent action logs (OWNER/ADMIN/ADVISOR)
+         * List agent action logs (OWNER/ADMIN)
          * @description Returns cursor-paginated agent action log rows for the authenticated tenant.
          */
         get: operations["AgentActionLogController_findAll"];
@@ -5846,7 +5846,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get agent action trace detail (OWNER/ADMIN/ADVISOR)
+         * Get agent action trace detail (OWNER/ADMIN)
          * @description Returns all log rows for a trace ID plus audit entries correlated on the same trace.
          */
         get: operations["AgentActionLogController_findByTraceId"];
@@ -9713,7 +9713,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List decision shadow logs (OWNER/ADMIN/ADVISOR)
+         * List decision shadow logs (OWNER/ADMIN)
          * @description Returns cursor-paginated, read-only Jev/decision-adapter shadow rows for the authenticated tenant. Suggestions are never applied.
          */
         get: operations["DecisionShadowLogController_findAll"];
@@ -11638,10 +11638,10 @@ export interface components {
         };
         CreatePartsRequisitionDto: {
             /**
-             * @description Vehicle-make Brand the sheet is raised for.
+             * @description Vehicle-make Brand the sheet is raised for. Omit for vehicles that are not linked to a brand; then every line must belong to such a vehicle.
              * @example 1
              */
-            vehicleMakeBrandId: number;
+            vehicleMakeBrandId?: number;
             items: components["schemas"]["PartsRequisitionItemDto"][];
         };
         PartsRequisitionLineResponseDto: {
@@ -11672,7 +11672,7 @@ export interface components {
             id: string;
             /** Format: uuid */
             tenantId: string;
-            vehicleMakeBrandId: number;
+            vehicleMakeBrandId: number | null;
             /** @enum {string} */
             status: "DRAFT" | "ORDERED" | "COMPLETED" | "CANCELLED";
             lines: components["schemas"]["PartsRequisitionLineResponseDto"][];
@@ -11694,10 +11694,10 @@ export interface components {
         };
         OrderRequisitionShortagesDto: {
             /**
-             * @description Vehicle-make Brand the shortages belong to.
+             * @description Vehicle-make Brand the shortages belong to. Omit for vehicles that are not linked to a brand.
              * @example 1
              */
-            vehicleMakeBrandId: number;
+            vehicleMakeBrandId?: number;
             /** Format: uuid */
             vendorId: string;
             items: components["schemas"]["OrderRequisitionShortageItemDto"][];
@@ -12009,7 +12009,7 @@ export interface components {
             processing_status: "ACTIVE" | "RESTRICTED" | "ERASURE_PENDING" | "TOMBSTONED";
             preferences: components["schemas"]["ChannelPreferenceDto"][];
         };
-        CommunicationEventSummaryDto: {
+        CommunicationHistoryEventDto: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
@@ -12030,9 +12030,11 @@ export interface components {
             text_snapshot?: string | null;
             /** Format: uuid */
             signature_request_id?: string | null;
+            /** @description False when the entry has no contact point (no address on file): it has no effect. */
+            has_contact_point: boolean;
         };
         CommunicationHistoryResponseDto: {
-            data: components["schemas"]["CommunicationEventSummaryDto"][];
+            data: components["schemas"]["CommunicationHistoryEventDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
         };
         RecordCommunicationEventDto: {
@@ -18303,6 +18305,8 @@ export interface components {
             preview_json: {
                 [key: string]: unknown;
             } | null;
+            /** @description Set on list and detail reads when the caller may see the card but not approve it (AGENT_PROPOSAL_ACTION_NOT_PERMITTED: the target action is closed to the caller role). Null otherwise. */
+            approval_blocked_code: string | null;
             created_by_agent: string | null;
             decided_by: string | null;
             /** @description Name of the user who decided (first and last name). Null when the proposal is undecided or the user has no name set. */

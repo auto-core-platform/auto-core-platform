@@ -1483,7 +1483,6 @@
     "reserved": "Reserved",
     "reserveFailed": "Reservation failed.",
     "assign": "Assign article",
-    "noBrand": "Vehicle make unknown.",
     "noVendors": "No matching vendor.",
     "noVendorForParts": "No vendor for all parts: {{parts}}",
     "vendorPlaceholder": "Choose vendor",
