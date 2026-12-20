@@ -270,6 +270,27 @@ for (const viewport of [
       })
     }
 
+    test('AUT-3000 WHEN the manager cancels Kommen while an order task runs THEN the toast names the paused task', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const today = isoOffset(0)
+      const events: Row[] = [row({ id: 'wrong', type: 'CLOCK_IN', occurredAt: atVienna(today, '05:00'), source: 'MANAGER', note: 'Irrtum' })]
+      await mockHr(page, events)
+      await page.route(/\/api\/hr\/attendance\/wrong\/cancel$/, async (route) => {
+        events[0] = { ...events[0], voided: true, voidReason: 'Falsche Person gestempelt', voidedAt: new Date().toISOString() }
+        await route.fulfill(json({ state: 'CLOCKED_OUT', event: events[0], pausedTasks: [{ id: 'task-1', title: 'Bremsen' }] }))
+      })
+      await openClock(page)
+
+      await page.getByRole('button', { name: 'Stornieren' }).click()
+      const dialog = page.getByTestId('attendance-entry-dialog')
+      await dialog.getByLabel('Grund').fill('Falsche Person gestempelt')
+      await dialog.getByRole('button', { name: 'Stornieren' }).click()
+
+      await expect(page.getByText(/Kommen 05:00 am \d\d\.\d\d\. storniert · Aufgabe Bremsen pausiert/)).toBeVisible()
+      await attach(page, testInfo, `attendance-cancel-toast-names-paused-task-de-${w}`)
+      expect(problems).toEqual([])
+    })
+
     test('AUT-2399 WHEN the manager cancels a wrong Pause that is followed by Kommen THEN one step cancels both with one reason', async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
       const today = isoOffset(0)
