@@ -27,20 +27,23 @@ export type MonthEmployeeRow = {
 const byTime = (a: AttendanceEvent, b: AttendanceEvent) =>
   new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime()
 
+const NO_MINUTES = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, incomplete: false }
+
 /** Minutes come from the server day totals (one rule for every view); the UI only adds times and review flags from the events. */
 function summarizeDay(day: string, events: AttendanceEvent[], timezone: string, total: AttendanceDayTotals | undefined): MonthDay {
   const sorted = [...events].sort(byTime)
   const first = sorted.find((event) => event.type === 'CLOCK_IN')
   const last = sorted[sorted.length - 1]
   const lastOut = last?.type === 'CLOCK_OUT' ? last : undefined
+  const { workMinutes, pauseMinutes, doctorMinutes, incomplete } = total ?? NO_MINUTES
   return {
     day,
-    workMinutes: total?.workMinutes ?? 0,
-    pauseMinutes: total?.pauseMinutes ?? 0,
-    doctorMinutes: total?.doctorMinutes ?? 0,
+    workMinutes,
+    pauseMinutes,
+    doctorMinutes,
     firstIn: first ? formatTimeInZone(first.occurredAt, timezone) : null,
     lastOut: lastOut ? formatTimeInZone(lastOut.occurredAt, timezone) : null,
-    incomplete: Boolean(total?.incomplete) || sorted.some((event) => event.needsReview),
+    incomplete: incomplete || sorted.some((event) => event.needsReview),
   }
 }
 

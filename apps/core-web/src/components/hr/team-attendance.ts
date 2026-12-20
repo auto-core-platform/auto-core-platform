@@ -50,12 +50,14 @@ export function isOnLeaveOn(leave: readonly LeaveRequest[], employeeId: string, 
   )
 }
 
+const NO_TOTAL = { workMinutes: 0, pauseMinutes: 0 }
+
 type BuildRowInput = {
   employee: { id: string; name: string }
   events: readonly AttendanceEvent[]
   onLeave: boolean
   /** Server day totals of this employee for the shown day (one rule for every view). */
-  total: AttendanceDayTotals | undefined
+  total: { workMinutes: number; pauseMinutes: number }
 }
 
 function buildRow({ employee, events, onLeave, total }: BuildRowInput): TeamAttendanceRow {
@@ -71,8 +73,8 @@ function buildRow({ employee, events, onLeave, total }: BuildRowInput): TeamAtte
     status: last ? STATUS_AFTER[last.type] : fallback,
     firstIn: effective.find((event) => event.type === 'CLOCK_IN')?.occurredAt ?? null,
     lastOut: last?.type === 'CLOCK_OUT' ? last.occurredAt : null,
-    workedMinutes: total?.workMinutes ?? 0,
-    pauseMinutes: total?.pauseMinutes ?? 0,
+    workedMinutes: total.workMinutes,
+    pauseMinutes: total.pauseMinutes,
     onLeave,
     autoClosed: effective.some((event) => event.needsReview),
   }
@@ -90,7 +92,7 @@ export function buildTeamAttendanceRows(
       employee,
       events,
       onLeave: isOnLeaveOn(leave, employee.id, day),
-      total: totals.find((total) => total.employeeId === employee.id && total.day === day),
+      total: totals.find((total) => total.employeeId === employee.id && total.day === day) ?? NO_TOTAL,
     }))
     .sort((left, right) => left.name.localeCompare(right.name))
 }
