@@ -611,6 +611,35 @@ export class HrAttendanceService {
     );
   }
 
+  /** AUT-3002: who punched for whom; the actor comes from the request context. */
+  private async auditManagerPunch(
+    tx: Prisma.TransactionClient,
+    eventId: string,
+    employeeId: string,
+    entry: {
+      type: AttendanceEventType;
+      occurredAt: Date;
+      reason: string | null;
+    },
+  ): Promise<void> {
+    await this.audit.recordTenantMutation(
+      {
+        entityType: 'AttendanceEvent',
+        entityId: eventId,
+        action: AuditLogAction.CREATE,
+        source: 'ATTENDANCE_MANAGER_PUNCH',
+        before: null,
+        after: {
+          type: entry.type,
+          occurred_at: entry.occurredAt.toISOString(),
+          employee_id: employeeId,
+          reason: entry.reason,
+        },
+      },
+      tx,
+    );
+  }
+
   async punchEmployee(dto: CreateHrAttendanceDto): Promise<PunchResponseDto> {
     this.identity.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
@@ -724,6 +753,8 @@ export class HrAttendanceService {
               note,
             },
           });
+          // AUT-3002: exactly one audit entry per manager punch (AZG § 26); on a
+          // vacation day the ids-only leave entry is that one entry.
           if (leaveRequestId) {
             await this.auditLeaveDayEntry(
               tx,
@@ -732,6 +763,12 @@ export class HrAttendanceService {
               leaveRequestId,
               dto.type,
             );
+          } else {
+            await this.auditManagerPunch(tx, created.id, dto.employeeId, {
+              type: dto.type,
+              occurredAt: created.occurred_at,
+              reason: note,
+            });
           }
           return created;
         },
