@@ -40,6 +40,9 @@ type MockOptions = {
   transaction: { id: string } & Record<string, unknown>
   suggestions: unknown[]
   referencedInvoices?: unknown[]
+  /** Transfers recorded by hand that the statement line can take over (AUT-2913). */
+  recordedTransfers?: unknown[]
+  onLink?: (body: unknown) => void
   onConfirm?: (url: string, body: unknown) => void
   /** Status code for the confirm call; defaults to a fully allocating 200. */
   confirmStatus?: number
@@ -68,7 +71,7 @@ export async function mockBankTransactionSummary(page: Page, unmatchedCount = 1,
 }
 
 export async function mockBankReconciliationApis(page: Page, options: MockOptions) {
-  const { transaction, suggestions, referencedInvoices = [], onConfirm, onUndo } = options
+  const { transaction, suggestions, referencedInvoices = [], recordedTransfers = [], onConfirm, onUndo, onLink } = options
   // A validated scope, as in production: without it the list offers "Liste aktualisieren" and shifts the rows.
   await ensureDefaultScopeContextHandshake(page)
   const json = (body: unknown, status = 200) => ({
@@ -95,7 +98,16 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
     AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/suggestions`),
     (route) => {
       options.onSuggestions?.()
-      return route.fulfill(json({ data: suggestions, referencedInvoices }))
+      return route.fulfill(json({ data: suggestions, referencedInvoices, recordedTransfers }))
+    },
+  )
+  await page.route(
+    AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/link-payment`),
+    (route) => {
+      onLink?.(route.request().postDataJSON())
+      return route.fulfill(
+        json({ id: transaction.id, status: 'MATCHED', version: 2, unallocatedAmount: '0.00', allocations: [] }),
+      )
     },
   )
   await page.route(
