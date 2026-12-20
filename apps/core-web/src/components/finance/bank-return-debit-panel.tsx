@@ -85,6 +85,58 @@ function SuggestionBody({ state }: { state: BankReturnDebitState }) {
   return <SuggestionList state={state} />
 }
 
+function ReturnDebitActions({
+  state,
+  isIgnoring,
+  onIgnore,
+}: {
+  state: BankReturnDebitState
+  isIgnoring: boolean
+  onIgnore: () => void
+}) {
+  const { t } = useTranslation('finance')
+  const reasonId = useId()
+  const noPayment = state.suggestions.length === 0
+  const reason = state.selectedId
+    ? null
+    : t(noPayment ? 'bankReconciliation.returnDebit.noPayment' : 'bankReconciliation.returnDebit.pickPayment')
+  return (
+    <div className="flex flex-col items-end gap-1 border-t border-border pt-4">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          variant="outline"
+          className="max-sm:min-h-11"
+          data-action-id={ENTITY_ACTION_IDS.bankTransactionIgnore}
+          disabled={isIgnoring || state.isConfirming}
+          onClick={onIgnore}
+        >
+          {isIgnoring ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <EyeOff className="mr-2 h-4 w-4" aria-hidden="true" />
+          )}
+          {isIgnoring ? t('bankReconciliation.actions.ignoring') : t('bankReconciliation.actions.ignore')}
+        </Button>
+        <Button
+          className="max-sm:min-h-11"
+          data-action-id={ENTITY_ACTION_IDS.bankTransactionConfirmReturn}
+          disabled={!state.canConfirm}
+          aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+          onClick={() => void state.confirm()}
+        >
+          {state.isConfirming ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+          )}
+          {state.isConfirming ? t('bankReconciliation.returnDebit.confirming') : t('bankReconciliation.returnDebit.confirm')}
+        </Button>
+      </div>
+      <DisabledReason id={reasonId} reason={state.isLoading ? null : reason} />
+    </div>
+  )
+}
+
 /** Detail panel of an open return debit: the original payment is suggested, one click settles both. */
 export function BankReturnDebitPanel({
   state,
@@ -98,11 +150,6 @@ export function BankReturnDebitPanel({
   onIgnore: () => void
 }) {
   const { t } = useTranslation('finance')
-  const reasonId = useId()
-  const noPayment = state.suggestions.length === 0
-  const reason = state.selectedId
-    ? null
-    : t(noPayment ? 'bankReconciliation.returnDebit.noPayment' : 'bankReconciliation.returnDebit.pickPayment')
   return (
     <section className="space-y-3" data-testid="bank-return-panel">
       <div className="flex items-center gap-2">
@@ -110,41 +157,7 @@ export function BankReturnDebitPanel({
         <InfoHint label={t('bankReconciliation.returnDebit.heading')}>{t('bankReconciliation.returnDebit.infoText')}</InfoHint>
       </div>
       <SuggestionBody state={state} />
-      {canManage ? (
-        <div className="flex flex-col items-end gap-1 border-t border-border pt-4">
-          <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            variant="outline"
-            className="max-sm:min-h-11"
-            data-action-id={ENTITY_ACTION_IDS.bankTransactionIgnore}
-            disabled={isIgnoring || state.isConfirming}
-            onClick={onIgnore}
-          >
-            {isIgnoring ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <EyeOff className="mr-2 h-4 w-4" aria-hidden="true" />
-            )}
-            {isIgnoring ? t('bankReconciliation.actions.ignoring') : t('bankReconciliation.actions.ignore')}
-          </Button>
-          <Button
-            className="max-sm:min-h-11"
-            data-action-id={ENTITY_ACTION_IDS.bankTransactionConfirmReturn}
-            disabled={!state.canConfirm}
-            aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
-            onClick={() => void state.confirm()}
-          >
-            {state.isConfirming ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Check className="mr-2 h-4 w-4" aria-hidden="true" />
-            )}
-            {state.isConfirming ? t('bankReconciliation.returnDebit.confirming') : t('bankReconciliation.returnDebit.confirm')}
-          </Button>
-          </div>
-          <DisabledReason id={reasonId} reason={state.isLoading ? null : reason} />
-        </div>
-      ) : null}
+      {canManage ? <ReturnDebitActions state={state} isIgnoring={isIgnoring} onIgnore={onIgnore} /> : null}
     </section>
   )
 }

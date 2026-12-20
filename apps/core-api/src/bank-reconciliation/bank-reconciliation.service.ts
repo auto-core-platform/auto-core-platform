@@ -290,14 +290,7 @@ function toTransactionDto(row: {
   ignore?: BankIgnoreInfo;
   payments: BankPaymentRow[];
 }): BankTransactionItemDto {
-  const latest = row.payments.reduce<(typeof row.payments)[number] | null>(
-    (best, payment) =>
-      !best ||
-      (payment.bank_confirm_version ?? 0) > (best.bank_confirm_version ?? 0)
-        ? payment
-        : best,
-    null,
-  );
+  const latest = latestPayment(row.payments);
   const allocated = row.payments.reduce(
     (sum, payment) => sum.plus(payment.amount),
     new Prisma.Decimal(0),
@@ -307,10 +300,8 @@ function toTransactionDto(row: {
     legal_entity_id: row.legal_entity_id,
     import_id: row.import_id,
     receiving_iban: row.receiving_iban,
-    booking_date: row.booking_date.toISOString().slice(0, 10),
-    value_date: row.value_date
-      ? row.value_date.toISOString().slice(0, 10)
-      : null,
+    booking_date: isoDay(row.booking_date),
+    value_date: row.value_date ? isoDay(row.value_date) : null,
     amount: row.amount.toFixed(2),
     currency: row.currency,
     is_credit: row.is_credit,
@@ -333,10 +324,31 @@ function toTransactionDto(row: {
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
       .map(toAllocationDto),
     createdAt: row.createdAt.toISOString(),
-    ignored_reason: row.ignore?.reason ?? null,
-    ignored_return_debit_id: row.ignore?.returnDebitId ?? null,
-    ignored_by: row.ignore?.by ?? null,
-    ignored_at: row.ignore?.at.toISOString() ?? null,
+    ...ignoreFields(row.ignore),
+  };
+}
+
+function isoDay(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function latestPayment(payments: BankPaymentRow[]): BankPaymentRow | null {
+  return payments.reduce<BankPaymentRow | null>(
+    (best, payment) =>
+      !best ||
+      (payment.bank_confirm_version ?? 0) > (best.bank_confirm_version ?? 0)
+        ? payment
+        : best,
+    null,
+  );
+}
+
+function ignoreFields(ignore?: BankIgnoreInfo) {
+  return {
+    ignored_reason: ignore?.reason ?? null,
+    ignored_return_debit_id: ignore?.returnDebitId ?? null,
+    ignored_by: ignore?.by ?? null,
+    ignored_at: ignore?.at.toISOString() ?? null,
   };
 }
 

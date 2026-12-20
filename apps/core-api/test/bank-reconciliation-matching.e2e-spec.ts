@@ -1795,10 +1795,21 @@ describe('Bank reconciliation matching (e2e)', () => {
         .set('Authorization', admin)
         .send({ invoiceId: invoice.id, transactionVersion: 1 })
         .expect(200);
+      const debit = await returnDebitRow(amount, `RETURN-${number}`, {
+        reference_text: `RUECKLASTSCHRIFT ${number} mangels Deckung`,
+      });
+      return { invoice, credit, debit };
+    }
+
+    async function returnDebitRow(
+      amount: number,
+      bankRef: string,
+      extra: { reference_text?: string } = {},
+    ) {
       const statement = await prisma.bankStatementImport.findFirstOrThrow({
         where: { ...fixture.ownership },
       });
-      const debit = await prisma.bankTransaction.create({
+      return prisma.bankTransaction.create({
         data: {
           ...fixture.ownership,
           import_id: statement.id,
@@ -1808,11 +1819,20 @@ describe('Bank reconciliation matching (e2e)', () => {
           currency: 'EUR',
           is_credit: false,
           is_return_debit: true,
-          bank_ref: `RETURN-${number}`,
-          reference_text: `RUECKLASTSCHRIFT ${number} mangels Deckung`,
+          bank_ref: bankRef,
+          ...extra,
         },
       });
-      return { invoice, credit, debit };
+    }
+
+    async function ignoredCredits(): Promise<Array<{ id: string }>> {
+      const list = await request(app.getHttpServer())
+        .get(
+          '/api/bank-reconciliation/transactions?status=IGNORED&direction=CREDIT&limit=50',
+        )
+        .set('Authorization', admin)
+        .expect(200);
+      return list.body.data;
     }
 
     const returnSuggestions = (id: string, header = admin) =>
@@ -1844,7 +1864,8 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
 
     it('reopens the invoice and settles both transactions on confirm', async () => {
-      const { invoice, credit, debit } = await paidAndReturned('RE-RET-CONFIRM');
+      const { invoice, credit, debit } =
+        await paidAndReturned('RE-RET-CONFIRM');
       expect(
         (await prisma.invoice.findFirstOrThrow({ where: { id: invoice.id } }))
           .status,
@@ -1858,7 +1879,9 @@ describe('Bank reconciliation matching (e2e)', () => {
         select: { status: true, payments: { select: { status: true } } },
       });
       expect(reopened.status).toBe('ISSUED');
-      expect(reopened.payments.map(({ status }) => status)).toEqual(['REVERSED']);
+      expect(reopened.payments.map(({ status }) => status)).toEqual([
+        'REVERSED',
+      ]);
 
       const settledDebit = await prisma.bankTransaction.findFirstOrThrow({
         where: { ...fixture.ownership, id: debit.id },
@@ -1930,44 +1953,21 @@ describe('Bank reconciliation matching (e2e)', () => {
         where: { ...fixture.ownership, id: credit.id },
       });
       expect(after.status).toBe('IGNORED');
-      const list = await request(app.getHttpServer())
-        .get('/api/bank-reconciliation/transactions?status=IGNORED&direction=CREDIT&limit=50')
-        .set('Authorization', admin)
-        .expect(200);
       expect(
-        list.body.data.find(({ id }: { id: string }) => id === credit.id),
+        (await ignoredCredits()).find(({ id }) => id === credit.id),
       ).toMatchObject({ ignored_return_debit_id: debit.id });
     });
 
     it('ignores a return debit without a matching payment and restores it', async () => {
-      const statement = await prisma.bankStatementImport.findFirstOrThrow({
-        where: { ...fixture.ownership },
-      });
-      const debit = await prisma.bankTransaction.create({
-        data: {
-          ...fixture.ownership,
-          import_id: statement.id,
-          receiving_iban: fixture.receivingIban,
-          booking_date: fixture.date,
-          amount: 77,
-          currency: 'EUR',
-          is_credit: false,
-          is_return_debit: true,
-          bank_ref: 'RETURN-NO-MATCH',
-        },
-      });
+      const debit = await returnDebitRow(77, 'RETURN-NO-MATCH');
       const ignored = await request(app.getHttpServer())
         .post(`${path(debit.id)}/ignore`)
         .set('Authorization', admin)
         .send({ expectedVersion: 1, reason: 'Bankkorrektur' })
         .expect(200);
       expect(ignored.body.status).toBe('IGNORED');
-      const list = await request(app.getHttpServer())
-        .get('/api/bank-reconciliation/transactions?status=IGNORED&direction=CREDIT&limit=50')
-        .set('Authorization', admin)
-        .expect(200);
       expect(
-        list.body.data.find(({ id }: { id: string }) => id === debit.id),
+        (await ignoredCredits()).find(({ id }) => id === debit.id),
       ).toMatchObject({ ignored_reason: 'Bankkorrektur' });
       const restored = await undo(debit.id, ignored.body.version).expect(200);
       expect(restored.body.status).toBe('UNMATCHED');
