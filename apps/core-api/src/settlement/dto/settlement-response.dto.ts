@@ -135,6 +135,12 @@ export class SettlementResponseDto {
   outstanding?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Customer credit of this invoice (paid beyond gross minus credit notes), the cap for a payout or offset. Set on GET only.',
+  })
+  invoiceCredit?: string;
+
+  @ApiPropertyOptional({
     type: SettlementPaymentSummaryDto,
     nullable: true,
     description:

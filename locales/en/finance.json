@@ -412,6 +412,39 @@
         "reference": "Enter a reference",
         "reason": "Enter a reason"
       }
+    },
+    "credit": {
+      "payoutAction": "Record payout",
+      "offsetAction": "Offset against invoice",
+      "payoutTitle": "Record payout",
+      "offsetTitle": "Offset against invoice",
+      "available": "Credit: {{amount}}",
+      "date": "Date",
+      "amount": "Amount (EUR)",
+      "reference": "Reference",
+      "referenceHint": "Keep it short, no personal data (max. 140 characters).",
+      "hintLabel": "Reference hint",
+      "target": "Open invoice",
+      "targetOutstanding": "{{number}} · open {{amount}}",
+      "noTargets": "No open invoice of this customer.",
+      "loadFailed": "The open invoices could not be loaded.",
+      "payoutSubmit": "Pay out",
+      "offsetSubmit": "Offset",
+      "payoutRecorded": "Payout recorded.",
+      "offsetRecorded": "Credit offset.",
+      "payoutFailed": "The payout could not be recorded.",
+      "offsetFailed": "The credit could not be offset.",
+      "reverseTitle": "Reverse credit booking",
+      "reversed": "Booking reversed.",
+      "reverseFailed": "The booking could not be reversed.",
+      "sourcePayout": "Credit payout",
+      "sourceOffset": "Credit offset",
+      "disabled": {
+        "date": "Pick a date (not in the future)",
+        "amount": "Enter an amount up to the credit",
+        "reference": "Enter a reference",
+        "target": "Pick an open invoice"
+      }
     }
   },
   "purchaseOrders": {
@@ -1467,7 +1500,7 @@
   "customerCredit": {
     "label": "Customer credit",
     "noteLabel": "Credit info",
-    "note": "Amount paid beyond the invoice minus credit notes. Record the refund or offset outside ACP."
+    "note": "Amount paid beyond the invoice minus credit notes. Record the payout or offset in the payments of the invoice."
   },
   "shortages": {
     "title": "Parts demand",

@@ -122,40 +122,32 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
   )
 }
 
-type ReverseProps = {
-  invoiceId: string
-  paymentId: string | null
+type ReasonDialogProps = {
+  open: boolean
+  title: string
+  pending: boolean
   onClose: () => void
+  /** Called with the trimmed, non-empty reason. */
+  onSubmit: (reason: string) => void
 }
 
-/** Reverses a manual transfer; the reason is required (trimmed, not empty). */
-export function ReverseTransferDialog({ invoiceId, paymentId, onClose }: ReverseProps) {
+/** Dialog that asks for a required reason before a reversal (shared by transfers and credit bookings). */
+export function ReasonDialog({ open, title, pending, onClose, onSubmit }: ReasonDialogProps) {
   const { t } = useTranslation('finance')
   const ids = { reason: useId(), hint: useId() }
   const [text, setText] = useState('')
-  const reverse = useReverseTransferPayment(invoiceId)
   const reason = text.trim() ? null : t('settlement.transfer.disabled.reason')
 
   const submit = () => {
-    if (!paymentId || reason) return
-    reverse.mutate(
-      { paymentId, reason: text.trim() },
-      {
-        onSuccess: () => {
-          toast.success(t('settlement.transfer.reversed'))
-          setText('')
-          onClose()
-        },
-        onError: (error) => toast.error(getErrorMessage(error, t('settlement.transfer.reverseFailed'))),
-      },
-    )
+    if (reason) return
+    onSubmit(text.trim())
   }
 
   return (
-    <Dialog open={paymentId !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
+    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       <DialogContent className="max-sm:max-w-[calc(100vw-2rem)]">
         <DialogHeader>
-          <DialogTitle>{t('settlement.transfer.reverseTitle')}</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <div className="space-y-1">
           <Label htmlFor={ids.reason} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.reason')}</Label>
@@ -172,7 +164,7 @@ export function ReverseTransferDialog({ invoiceId, paymentId, onClose }: Reverse
             <Button
               className="min-h-11"
               variant="destructive"
-              disabled={Boolean(reason) || reverse.isPending}
+              disabled={Boolean(reason) || pending}
               aria-describedby={disabledReasonDescribedBy(ids.hint, reason)}
               onClick={submit}
             >
@@ -183,5 +175,39 @@ export function ReverseTransferDialog({ invoiceId, paymentId, onClose }: Reverse
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+type ReverseProps = {
+  invoiceId: string
+  paymentId: string | null
+  onClose: () => void
+}
+
+/** Reverses a manual transfer; the reason is required (trimmed, not empty). */
+export function ReverseTransferDialog({ invoiceId, paymentId, onClose }: ReverseProps) {
+  const { t } = useTranslation('finance')
+  const reverse = useReverseTransferPayment(invoiceId)
+  return (
+    <ReasonDialog
+      key={paymentId ?? 'none'}
+      open={paymentId !== null}
+      title={t('settlement.transfer.reverseTitle')}
+      pending={reverse.isPending}
+      onClose={onClose}
+      onSubmit={(reason) => {
+        if (!paymentId) return
+        reverse.mutate(
+          { paymentId, reason },
+          {
+            onSuccess: () => {
+              toast.success(t('settlement.transfer.reversed'))
+              onClose()
+            },
+            onError: (error) => toast.error(getErrorMessage(error, t('settlement.transfer.reverseFailed'))),
+          },
+        )
+      }}
+    />
   )
 }

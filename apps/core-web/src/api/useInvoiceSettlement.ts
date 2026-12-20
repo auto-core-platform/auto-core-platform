@@ -97,6 +97,8 @@ export type SettlementResponse = {
   siteTimezone?: string
   /** Gross minus finalized credit notes minus settled payments; set on GET only. */
   outstanding?: string
+  /** Customer credit of this invoice (AUT-2945); the cap for a payout or offset. GET only. */
+  invoiceCredit?: string
   payment: SettlementPaymentSummary | null
   bankPayments?: BankPaymentHistoryItem[]
 }

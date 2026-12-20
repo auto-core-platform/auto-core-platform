@@ -47,6 +47,8 @@ type InvoiceScenario = {
   creditContext?: unknown
   /** Overrides the role's permission list (AUT-2640). */
   permissions?: string[]
+  /** Customer credit of this invoice (AUT-2945). */
+  invoiceCredit?: string
 }
 
 async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES' | 'ADMIN', permissions: string[], width = 1280, rksvMode = 'REQUIRED_EXTERNAL_KASSE', payment: unknown = null, scenario: InvoiceScenario = {}) {
@@ -96,6 +98,7 @@ async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES' | 'ADMIN', p
     invoiceStatus: status,
     rksvMode,
     outstanding: scenario.outstanding ?? (payment ? '0.00' : '80.00'),
+    ...(scenario.invoiceCredit ? { invoiceCredit: scenario.invoiceCredit } : {}),
     payment,
     ...(scenario.bankPayments ? { bankPayments: scenario.bankPayments } : {}),
   })
@@ -482,5 +485,157 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
     await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', permissions: TRANSFER_PERMISSIONS, bankPayments: [manualTransfer()] })
     await expect(page.getByRole('button', { name: 'Überweisung erfassen' })).toHaveCount(0)
     await testInfo.attach('aut-2640-transfer-paid-no-action-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+const CREDIT_ROUTE = `/api/invoices/${INVOICE_ID}/(credit-payouts|credit-offsets|credit-movements/[^/]+/reverse)$`
+const CANDIDATES_ROUTE = `/api/invoices/${INVOICE_ID}/credit-offset-candidates`
+const creditRow = (method: 'CREDIT_REFUND' | 'CREDIT_OFFSET', amount: string, reference: string, status = 'SETTLED', reversalReason: string | null = null) => ({
+  id: 'cm1', method, status, amount, currency: 'EUR', bookingDate: '2026-12-14', reference, manual: true, reversalReason,
+})
+const candidate = { invoiceId: 'inv-open-2', invoiceNumber: 'RE-2026-0100', dueDate: '2026-12-30', outstanding: '90.00', suggestedAmount: '90.00' }
+
+/** Mocks the credit POSTs; the settlement GET then answers with the state after the call. */
+async function mockCreditApi(page: Page, after: { invoiceCredit?: string; bankPayments: unknown[] }) {
+  const posts: Array<{ url: string; body: Record<string, unknown> }> = []
+  await page.route(new RegExp(CREDIT_ROUTE), async (route) => {
+    posts.push({ url: route.request().url(), body: route.request().postDataJSON() as Record<string, unknown> })
+    const settlement = {
+      invoiceId: INVOICE_ID, invoiceStatus: 'PAID', rksvMode: 'OFF', outstanding: '0.00',
+      ...(after.invoiceCredit ? { invoiceCredit: after.invoiceCredit } : {}), payment: null, bankPayments: after.bankPayments,
+    }
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, settlement)
+    await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(settlement) })
+  })
+  return posts
+}
+
+test.describe('Customer credit payout and offset (AUT-2945)', () => {
+  for (const width of WIDTHS) {
+    test(`WHEN ACCOUNTING pays out the credit at ${width}px THEN the dialog is prefilled, needs a reference and the card lists "Auszahlung Guthaben"`, async ({ page }, testInfo) => {
+      const { errors } = await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', width, permissions: TRANSFER_PERMISSIONS, invoiceCredit: '140.00' })
+      const posts = await mockCreditApi(page, { bankPayments: [creditRow('CREDIT_REFUND', '-140.00', 'Rückzahlung 12/2026')] })
+
+      await page.getByRole('button', { name: 'Auszahlung erfassen' }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByText('Guthaben: € 140,00')).toBeVisible()
+      await expect(dialog.getByLabel('Betrag (EUR)')).toHaveValue('140.00')
+      await expect(dialog.getByRole('button', { name: 'Auszahlen' })).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText('Referenz eintragen')
+      await testInfo.attach(`aut-2945-payout-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByLabel('Referenz', { exact: true }).fill('Rückzahlung 12/2026')
+      await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+      await dialog.getByRole('button', { name: 'Auszahlen' }).click()
+
+      const row = page.getByTestId('invoice-payment-row')
+      await expect(row).toHaveCount(1)
+      await expect(row).toContainText('Auszahlung Guthaben')
+      await expect(page.getByRole('button', { name: 'Auszahlung erfassen' })).toHaveCount(0)
+      expect(posts).toHaveLength(1)
+      expect(posts[0].url).toContain('/credit-payouts')
+      expect(posts[0].body).toMatchObject({ amount: '140.00', reference: 'Rückzahlung 12/2026' })
+      await testInfo.attach(`aut-2945-payout-recorded-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+      expect(errors, 'console errors and failed API responses').toEqual([])
+    })
+  }
+
+  test('WHEN the amount is above the credit THEN the payout button stays disabled with a reason', async ({ page }, testInfo) => {
+    await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', permissions: TRANSFER_PERMISSIONS, invoiceCredit: '140.00' })
+    await page.getByRole('button', { name: 'Auszahlung erfassen' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Betrag (EUR)').fill('140,01')
+    await dialog.getByLabel('Referenz', { exact: true }).fill('x')
+    await expect(dialog.getByRole('button', { name: 'Auszahlen' })).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Betrag bis zum Guthaben eingeben')
+    await testInfo.attach('aut-2945-payout-amount-too-high-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the server refuses the payout THEN the dialog stays open and shows the error text', async ({ page }, testInfo) => {
+    await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', permissions: TRANSFER_PERMISSIONS, invoiceCredit: '140.00' })
+    await page.route(new RegExp(CREDIT_ROUTE), (route) =>
+      route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'CREDIT_NOT_AVAILABLE', message: 'The invoice has no customer credit.' }) }),
+    )
+    await page.getByRole('button', { name: 'Auszahlung erfassen' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Referenz', { exact: true }).fill('Rückzahlung')
+    await dialog.getByRole('button', { name: 'Auszahlen' }).click()
+    await expect(page.getByText('Für diese Rechnung gibt es kein Guthaben.').first()).toBeVisible()
+    await expect(dialog).toBeVisible()
+    await testInfo.attach('aut-2945-payout-refused-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  for (const width of WIDTHS) {
+    test(`WHEN ACCOUNTING offsets the credit at ${width}px THEN the open invoice is suggested with the smaller amount and the card lists "Verrechnung Guthaben"`, async ({ page }, testInfo) => {
+      const { errors } = await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', width, permissions: TRANSFER_PERMISSIONS, invoiceCredit: '140.00' })
+      await mockJson(page, CANDIDATES_ROUTE, [candidate])
+      const posts = await mockCreditApi(page, { bankPayments: [creditRow('CREDIT_OFFSET', '-90.00', 'RE-2026-0100')] })
+
+      await page.getByRole('button', { name: 'Mit Rechnung verrechnen' }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByRole('button', { name: 'Verrechnen' })).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText('Offene Rechnung wählen')
+      await dialog.getByLabel('Offene Rechnung').selectOption('inv-open-2')
+      await expect(dialog.getByLabel('Betrag (EUR)')).toHaveValue('90.00')
+      await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+      await testInfo.attach(`aut-2945-offset-target-chosen-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: 'Verrechnen' }).click()
+
+      await expect(page.getByTestId('invoice-payment-row')).toContainText('Verrechnung Guthaben')
+      expect(posts).toHaveLength(1)
+      expect(posts[0].url).toContain('/credit-offsets')
+      expect(posts[0].body).toMatchObject({ targetInvoiceId: 'inv-open-2', amount: '90.00' })
+      await testInfo.attach(`aut-2945-offset-recorded-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+      expect(errors, 'console errors and failed API responses').toEqual([])
+    })
+  }
+
+  test('WHEN the customer has no other open invoice THEN the offset dialog says so', async ({ page }, testInfo) => {
+    await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', permissions: TRANSFER_PERMISSIONS, invoiceCredit: '140.00' })
+    await mockJson(page, CANDIDATES_ROUTE, [])
+    await page.getByRole('button', { name: 'Mit Rechnung verrechnen' }).click()
+    await expect(page.getByTestId('credit-no-targets')).toHaveText('Keine offene Rechnung dieses Kunden.')
+    await testInfo.attach('aut-2945-offset-no-open-invoice-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  for (const width of WIDTHS) {
+    test(`WHEN a credit payout is reversed with a reason at ${width}px THEN the card marks it as Storniert`, async ({ page }, testInfo) => {
+      await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', width, permissions: TRANSFER_PERMISSIONS, bankPayments: [creditRow('CREDIT_REFUND', '-140.00', 'Rückzahlung')] })
+      const posts = await mockCreditApi(page, { invoiceCredit: '140.00', bankPayments: [creditRow('CREDIT_REFUND', '-140.00', 'Rückzahlung', 'REVERSED', 'Falscher Betrag')] })
+
+      await page.getByTestId('reverse-transfer').click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByText('Guthaben-Buchung stornieren')).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Stornieren' })).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText('Grund eintragen')
+      await dialog.getByLabel('Grund').fill('Falscher Betrag')
+      await dialog.getByRole('button', { name: 'Stornieren' }).click()
+
+      const row = page.getByTestId('invoice-payment-row')
+      await expect(row).toContainText('Storniert')
+      await expect(row).toContainText('Grund: Falscher Betrag')
+      await expect(page.getByRole('button', { name: 'Auszahlung erfassen' })).toBeVisible()
+      expect(posts[0].url).toContain('/credit-movements/cm1/reverse')
+      expect(posts[0].body).toEqual({ reason: 'Falscher Betrag' })
+      await testInfo.attach(`aut-2945-credit-reversed-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+  }
+
+  test('WHEN SALES (no transfer right) opens an invoice with credit THEN no payout or offset action shows', async ({ page }, testInfo) => {
+    await open(page, 'SALES', { status: 'PAID', outstanding: '0.00', permissions: ['invoice.read', 'customer.read'], invoiceCredit: '140.00' })
+    await expect(page.getByRole('button', { name: 'Auszahlung erfassen' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Mit Rechnung verrechnen' })).toHaveCount(0)
+    await testInfo.attach('aut-2945-credit-actions-hidden-sales-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the user presses Ctrl+K THEN "Auszahlung erfassen" opens the payout dialog', async ({ page }, testInfo) => {
+    await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', permissions: TRANSFER_PERMISSIONS, invoiceCredit: '140.00' })
+    await page.keyboard.press('Control+k')
+    const search = page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…')
+    await expect(search).toBeVisible()
+    await search.fill('Auszahlung erfassen')
+    await page.getByRole('option', { name: /Auszahlung erfassen/ }).first().click()
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Auszahlen' })).toBeVisible()
+    await testInfo.attach('aut-2945-payout-command-palette-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

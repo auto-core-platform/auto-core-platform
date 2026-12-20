@@ -205,6 +205,30 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'SettlementController.recordCreditPayout': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'SettlementController.recordCreditOffset': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'SettlementController.creditOffsetCandidates': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'SettlementController.reverseCreditMovement': op(
+    'invoice.transfer.reverse',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'SettlementController.reconcileSettlement': op(
     'invoice.settlement.reconcile',
     ADMINS,

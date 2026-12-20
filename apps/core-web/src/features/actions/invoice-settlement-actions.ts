@@ -53,5 +53,21 @@ export function createInvoiceSettlementActions(t: TFunction<'finance'>) {
     isEnabled: () => true,
     run: (_record, context) => context.run(),
   }
-  return { record, reconcile, cancel, recordTransfer }
+  const payoutCredit: EntityActionDefinition<SettlementRecord, SettlementRunContext> = {
+    id: ENTITY_ACTION_IDS.invoicePayoutCredit,
+    kind: 'run',
+    label: t('settlement.credit.payoutAction'),
+    isAllowed: (access) => can(access, 'invoice.transfer.record'),
+    isEnabled: () => true,
+    run: (_record, context) => context.run(),
+  }
+  const offsetCredit: EntityActionDefinition<SettlementRecord, SettlementRunContext> = {
+    id: ENTITY_ACTION_IDS.invoiceOffsetCredit,
+    kind: 'run',
+    label: t('settlement.credit.offsetAction'),
+    isAllowed: (access) => can(access, 'invoice.transfer.record'),
+    isEnabled: () => true,
+    run: (_record, context) => context.run(),
+  }
+  return { record, reconcile, cancel, recordTransfer, payoutCredit, offsetCredit }
 }

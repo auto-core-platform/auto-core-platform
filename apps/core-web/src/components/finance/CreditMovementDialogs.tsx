@@ -1,0 +1,275 @@
+import { useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import {
+  useCreditOffsetCandidates,
+  useOffsetCredit,
+  usePayoutCredit,
+  useReverseCreditMovement,
+} from '@/api/useCreditMovements'
+import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { InfoHint } from '@/components/ui/info-hint'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { todayInputValue } from '@/lib/date-utils'
+import { getErrorMessage } from '@/lib/error-utils'
+import { formatCurrency } from '@/lib/format'
+import { creditBlocker, suggestedCreditAmount } from './credit-movement-form'
+import { ReasonDialog } from './TransferPaymentDialogs'
+import { parseTransferAmount, TRANSFER_REFERENCE_MAX_LENGTH } from './transfer-payment-form'
+
+type Props = {
+  invoiceId: string
+  /** Customer credit of this invoice: the cap and the prefilled amount. */
+  credit: number
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+/** "Auszahlung erfassen": value date, amount (prefilled with the credit) and a short reference (AUT-2945). */
+export function PayoutCreditDialog({ invoiceId, credit, open, onOpenChange }: Props) {
+  const { t } = useTranslation('finance')
+  const ids = { amount: useId(), reference: useId(), reason: useId() }
+  const today = todayInputValue()
+  const [date, setDate] = useState(today)
+  const [amount, setAmount] = useState<string | null>(null)
+  const [reference, setReference] = useState('')
+  const payout = usePayoutCredit(invoiceId)
+  const shownAmount = amount ?? credit.toFixed(2)
+  const blocker = creditBlocker('payout', { date, amount: shownAmount, reference }, today, credit)
+  const reason = blocker ? t(`settlement.credit.disabled.${blocker}`) : null
+
+  const submit = () => {
+    const parsed = parseTransferAmount(shownAmount)
+    if (blocker || !parsed) return
+    payout.mutate(
+      { bookingDate: date, amount: parsed, reference: reference.trim() },
+      {
+        onSuccess: () => {
+          toast.success(t('settlement.credit.payoutRecorded'))
+          setAmount(null)
+          setReference('')
+          onOpenChange(false)
+        },
+        onError: (error) => toast.error(getErrorMessage(error, t('settlement.credit.payoutFailed'))),
+      },
+    )
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-sm:max-w-[calc(100vw-2rem)]">
+        <DialogHeader>
+          <DialogTitle>{t('settlement.credit.payoutTitle')}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            {t('settlement.credit.available', { amount: formatCurrency(credit) })}
+          </p>
+          <div className="space-y-1">
+            <Label className={REQUIRED_LABEL_CLASS}>{t('settlement.credit.date')}</Label>
+            <DateField value={date} onChange={setDate} maxDate={today} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={ids.amount} className={REQUIRED_LABEL_CLASS}>
+              {t('settlement.credit.amount')}
+            </Label>
+            <Input
+              id={ids.amount}
+              className="min-h-11"
+              inputMode="decimal"
+              aria-required
+              value={shownAmount}
+              onChange={(event) => setAmount(event.target.value)}
+            />
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-center gap-1">
+              <Label htmlFor={ids.reference} className={REQUIRED_LABEL_CLASS}>
+                {t('settlement.credit.reference')}
+              </Label>
+              <InfoHint label={t('settlement.credit.hintLabel')}>{t('settlement.credit.referenceHint')}</InfoHint>
+            </div>
+            <Input
+              id={ids.reference}
+              className="min-h-11"
+              maxLength={TRANSFER_REFERENCE_MAX_LENGTH}
+              aria-required
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter className="max-sm:flex-col max-sm:items-stretch">
+          <div className="flex flex-col gap-1 sm:items-end">
+            <Button
+              className="min-h-11"
+              disabled={Boolean(blocker) || payout.isPending}
+              aria-describedby={disabledReasonDescribedBy(ids.reason, reason)}
+              onClick={submit}
+            >
+              {t('settlement.credit.payoutSubmit')}
+            </Button>
+            <DisabledReason id={ids.reason} reason={reason} />
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** "Mit Rechnung verrechnen": open invoices of the customer; the amount follows the choice (AUT-2945). */
+export function OffsetCreditDialog({ invoiceId, credit, open, onOpenChange }: Props) {
+  const { t } = useTranslation('finance')
+  const ids = { target: useId(), amount: useId(), reason: useId() }
+  const today = todayInputValue()
+  const [date, setDate] = useState(today)
+  const [targetId, setTargetId] = useState('')
+  const [amount, setAmount] = useState<string | null>(null)
+  const candidates = useCreditOffsetCandidates(invoiceId, open)
+  const offset = useOffsetCredit(invoiceId)
+  const list = candidates.data ?? []
+  const target = list.find((candidate) => candidate.invoiceId === targetId)
+  const targetOutstanding = target ? Number(target.outstanding) : undefined
+  const limit = targetOutstanding === undefined ? credit : Math.min(credit, targetOutstanding)
+  const shownAmount = amount ?? suggestedCreditAmount(credit, targetOutstanding)
+  const blocker = creditBlocker('offset', { date, amount: shownAmount, targetId }, today, limit)
+  const reason = blocker ? t(`settlement.credit.disabled.${blocker}`) : null
+
+  const submit = () => {
+    const parsed = parseTransferAmount(shownAmount)
+    if (blocker || !parsed) return
+    offset.mutate(
+      { bookingDate: date, amount: parsed, targetInvoiceId: targetId },
+      {
+        onSuccess: () => {
+          toast.success(t('settlement.credit.offsetRecorded'))
+          setAmount(null)
+          setTargetId('')
+          onOpenChange(false)
+        },
+        onError: (error) => toast.error(getErrorMessage(error, t('settlement.credit.offsetFailed'))),
+      },
+    )
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-sm:max-w-[calc(100vw-2rem)]">
+        <DialogHeader>
+          <DialogTitle>{t('settlement.credit.offsetTitle')}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            {t('settlement.credit.available', { amount: formatCurrency(credit) })}
+          </p>
+          {candidates.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {t('settlement.credit.loadFailed')}
+            </p>
+          ) : null}
+          {!candidates.isLoading && !candidates.isError && list.length === 0 ? (
+            <p className="text-sm text-muted-foreground" data-testid="credit-no-targets">
+              {t('settlement.credit.noTargets')}
+            </p>
+          ) : null}
+          <div className="space-y-1">
+            <Label htmlFor={ids.target} className={REQUIRED_LABEL_CLASS}>
+              {t('settlement.credit.target')}
+            </Label>
+            <select
+              id={ids.target}
+              aria-required
+              value={targetId}
+              onChange={(event) => {
+                setTargetId(event.target.value)
+                setAmount(null)
+              }}
+              className="min-h-11 w-full rounded-md border bg-background px-3 text-base md:text-sm"
+            >
+              <option value="">–</option>
+              {list.map((candidate) => (
+                <option key={candidate.invoiceId} value={candidate.invoiceId}>
+                  {t('settlement.credit.targetOutstanding', {
+                    number: candidate.invoiceNumber ?? candidate.invoiceId.slice(0, 8),
+                    amount: formatCurrency(Number(candidate.outstanding)),
+                  })}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <Label className={REQUIRED_LABEL_CLASS}>{t('settlement.credit.date')}</Label>
+            <DateField value={date} onChange={setDate} maxDate={today} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={ids.amount} className={REQUIRED_LABEL_CLASS}>
+              {t('settlement.credit.amount')}
+            </Label>
+            <Input
+              id={ids.amount}
+              className="min-h-11"
+              inputMode="decimal"
+              aria-required
+              value={shownAmount}
+              onChange={(event) => setAmount(event.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter className="max-sm:flex-col max-sm:items-stretch">
+          <div className="flex flex-col gap-1 sm:items-end">
+            <Button
+              className="min-h-11"
+              disabled={Boolean(blocker) || offset.isPending}
+              aria-describedby={disabledReasonDescribedBy(ids.reason, reason)}
+              onClick={submit}
+            >
+              {t('settlement.credit.offsetSubmit')}
+            </Button>
+            <DisabledReason id={ids.reason} reason={reason} />
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Reverses a credit payout or offset; the reason is required. */
+export function ReverseCreditDialog({
+  invoiceId,
+  paymentId,
+  onClose,
+}: {
+  invoiceId: string
+  paymentId: string | null
+  onClose: () => void
+}) {
+  const { t } = useTranslation('finance')
+  const reverse = useReverseCreditMovement(invoiceId)
+  return (
+    <ReasonDialog
+      key={paymentId ?? 'none'}
+      open={paymentId !== null}
+      title={t('settlement.credit.reverseTitle')}
+      pending={reverse.isPending}
+      onClose={onClose}
+      onSubmit={(reason) => {
+        if (!paymentId) return
+        reverse.mutate(
+          { paymentId, reason },
+          {
+            onSuccess: () => {
+              toast.success(t('settlement.credit.reversed'))
+              onClose()
+            },
+            onError: (error) => toast.error(getErrorMessage(error, t('settlement.credit.reverseFailed'))),
+          },
+        )
+      }}
+    />
+  )
+}

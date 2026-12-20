@@ -743,6 +743,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_AMOUNT_EXCEEDS_CREDIT": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_AMOUNT_INVALID": {
       "public": true,
       "params": []
@@ -763,6 +767,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_MOVEMENT_NOT_REVERSIBLE": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_REASON_REQUIRED": {
       "public": true,
       "params": []
@@ -772,6 +780,14 @@
       "params": []
     },
     "CREDIT_NOTE_STALE": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_OFFSET_TARGET_INVALID": {
       "public": true,
       "params": []
     },
@@ -4248,7 +4264,9 @@
     },
     "TENANT_CONTEXT_MISMATCH": {
       "public": true,
-      "params": ["activeTenantId"]
+      "params": [
+        "activeTenantId"
+      ]
     },
     "TENANT_INACTIVE": {
       "public": true,

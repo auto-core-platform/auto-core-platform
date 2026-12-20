@@ -651,6 +651,10 @@ enum PaymentMethod {
   CASH
   CARD
   BANK_TRANSFER
+  /// AUT-2945: payout of customer credit (negative amount on the invoice the credit arose on).
+  CREDIT_REFUND
+  /// AUT-2945: offset of customer credit against an open invoice (negative row on the source, positive row on the target, same credit_offset_group_id).
+  CREDIT_OFFSET
 }
 
 enum FiscalReceiptState {
@@ -793,6 +797,8 @@ model Payment {
   transfer_reference      String?          @db.VarChar(140)
   reversal_reason         String?
   reversed_at             DateTime?
+  /// AUT-2945: links the two rows of one credit offset (source and target invoice); NULL for everything else.
+  credit_offset_group_id  String?
   bank_export_batch       BankExportBatch? @relation("BankExportAllocation", fields: [tenant_id, bank_export_batch_id], references: [tenant_id, id], onDelete: Restrict)
   /// AUT-1331: batch that exported the reversal of this allocation; NULL = reversal not exported yet.
   bank_reversal_batch_id  String?
@@ -804,6 +810,7 @@ model Payment {
   @@unique([tenant_id, idempotency_key])
   @@unique([tenant_id, id])
   @@index([tenant_id, invoice_id, status])
+  @@index([tenant_id, credit_offset_group_id])
   @@index([tenant_id, bank_transaction_id, status])
   @@index([tenant_id, legal_entity_id, bank_export_batch_id])
   @@map("payments")
