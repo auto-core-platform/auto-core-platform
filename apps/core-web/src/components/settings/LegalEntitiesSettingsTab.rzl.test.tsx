@@ -72,16 +72,17 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
   it('marks the file as a draft format in DE and lists the columns behind the info hint', async () => {
     render(<LegalEntityAccountingProfileForm entity={atEntity} />)
 
-    expect(screen.getByText(rzl.draft.title)).toBeInTheDocument()
     expect(screen.getByText(rzl.draft.text)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: rzl.draft.columnsAria }))
     expect(await screen.findByText(rzl.draft.columns.openItemMode)).toBeInTheDocument()
   })
 
-  it('has the draft notice and every column description in DE and EN', () => {
+  it('translates the draft notice and every column description into EN', () => {
     const enRzl = enSettings.legalEntities.profile.rzl
-    expect(Object.keys(enRzl.draft.columns)).toEqual(Object.keys(rzl.draft.columns))
-    expect(enRzl.draft.text.length).toBeGreaterThan(0)
+    expect(enRzl.draft.text).not.toBe(rzl.draft.text)
+    for (const key of Object.keys(rzl.draft.columns) as Array<keyof typeof rzl.draft.columns>) {
+      expect(enRzl.draft.columns[key]).toBeTruthy()
+    }
   })
 
   it('shows the RZL configuration with the release toggle disabled while the flag is off', () => {

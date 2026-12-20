@@ -1,6 +1,6 @@
-import { RzlDraftFormatNotice } from './rzl-draft-format-notice'
 import * as React from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
+import { RzlDraftFormatNotice } from '@/components/settings/rzl-draft-format-notice'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'

@@ -13973,6 +13973,8 @@ export interface components {
             dateFrom: string;
             dateTo: string;
             profileVersion: number;
+            /** @example ACP-RZL-AT-EUR-1 */
+            profileCode: string;
             previewHash: string;
             documentCount: number;
             /** @description Documents the profile cannot book; not in the file. */

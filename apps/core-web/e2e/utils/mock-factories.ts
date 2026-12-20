@@ -1047,6 +1047,7 @@ type MockAccountingExportPreview = {
   dateFrom: string;
   dateTo: string;
   profileVersion: number;
+  profileCode: string;
   previewHash: string;
   documentCount: number;
   rowCount: number;
@@ -1089,6 +1090,7 @@ export const createMockAccountingExportPreview = (
   dateFrom: '2026-01-01',
   dateTo: '2026-01-31',
   profileVersion: 2,
+  profileCode: 'ACP-DATEV-DE-EUR-1',
   previewHash: 'preview-hash-abc',
   documentCount: 2,
   rowCount: 3,

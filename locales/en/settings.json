@@ -2112,7 +2112,6 @@
         "enabledTitle": "RZL export enabled",
         "notReleased": "Not released in this environment.",
         "draft": {
-          "title": "Draft format",
           "text": "Draft format. Please agree it with your tax advisor before the first import.",
           "columnsAria": "File columns",
           "columnsTitle": "File columns (ACP draft, not the official RZL format)",

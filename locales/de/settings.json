@@ -2112,7 +2112,6 @@
         "enabledTitle": "RZL-Export aktiviert",
         "notReleased": "In dieser Umgebung nicht freigegeben.",
         "draft": {
-          "title": "Vorläufiges Format",
           "text": "Vorläufiges Format. Bitte vor dem ersten Import mit dem Steuerberater abstimmen.",
           "columnsAria": "Spalten der Datei",
           "columnsTitle": "Spalten der Datei (ACP-Entwurf, kein offizielles RZL-Format)",

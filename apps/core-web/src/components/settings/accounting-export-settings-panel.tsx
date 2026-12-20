@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { SafeTrans } from '@/lib/i18n'
 import { useSearchParams } from 'react-router-dom'
 import { AutoPreview } from './auto-preview'
+import { RzlDraftFormatNotice } from './rzl-draft-format-notice'
 import { LeftOutNotice, LeftOutRunDetail, generatedToastDescription } from './accounting-export-left-out'
 import { ExportBackToReadinessLink } from './export-back-to-readiness-link'
 import { readAccountingExportScope } from '@/pages/finance/accounting-export-links'
@@ -127,6 +128,8 @@ function getBlockerSettingsLabel(tab: string, t: TFunction<'settings'>): string 
   }
 }
 
+const RZL_PROFILE_CODE = 'ACP-RZL-AT-EUR-1'
+
 function exportSystemLabel(
   profile: { profile_code?: string | null } | undefined,
   t: TFunction<'settings'>,
@@ -139,7 +142,7 @@ function exportTargetLabel(
   t: TFunction<'settings'>,
 ): string {
   switch (profileCode) {
-    case 'ACP-RZL-AT-EUR-1':
+    case RZL_PROFILE_CODE:
       return t('accountingExport.overlap.systems.rzl')
     case 'ACP-BMD-AT-EUR-1':
       return t('accountingExport.overlap.systems.bmd')
@@ -295,6 +298,7 @@ export function AccountingExportSettingsPanel({
   const [preview, setPreview] = React.useState<AccountingExportPreviewResponseDto | null>(
     null,
   )
+  const showRzlDraftNotice = (preview?.profileCode ?? accountingProfile?.profile_code) === RZL_PROFILE_CODE
   const [previewForbidden, setPreviewForbidden] = React.useState(false)
   const [acknowledgeOverlap, setAcknowledgeOverlap] = React.useState(false)
   const [lastGeneratedId, setLastGeneratedId] = React.useState<string | null>(null)
@@ -640,6 +644,7 @@ export function AccountingExportSettingsPanel({
               )}
             </p>
           ) : null}
+          {showRzlDraftNotice ? <RzlDraftFormatNotice testId="rzl-draft-format-notice-export" /> : null}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <AutoPreview allowed={canManageExports} periodReady={periodReady} start={handlePreview} />

@@ -170,7 +170,7 @@ The preview returns `leftOut` (count, signed gross sum, documents with number, d
 
 ## UI marking of the draft format (AUT-2887)
 
-The RZL profile block (settings, export tab) says "Vorläufiges Format. Bitte vor dem ersten Import mit dem Steuerberater abstimmen." (DE/EN) and has an info hint listing the 13 draft columns. The official RZL import format is a separate effort. Export-only roles without profile access do not see the profile block and therefore not this mark.
+The RZL profile block (settings, export tab) says "Vorläufiges Format. Bitte vor dem ersten Import mit dem Steuerberater abstimmen." (DE/EN) with an info hint listing the 13 draft columns. The same one-line mark also sits in the export card next to Vorschau/Erstellen. It reads the profile code from the profile, or from the preview response (`profileCode`) for export-only roles without profile access. The official RZL import format is a separate effort.
 
 ## Release gate
 
