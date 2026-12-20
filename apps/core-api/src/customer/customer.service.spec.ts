@@ -49,6 +49,15 @@ describe('CustomerService', () => {
     count: jest.fn(),
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
+  const signatureRequest = {
+    findMany: jest.fn().mockResolvedValue([]),
+    updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    count: jest.fn().mockResolvedValue(0),
+  };
+  const signatureRequestEvent = {
+    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+  };
   const auditLog = {
     create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
   };
@@ -71,6 +80,8 @@ describe('CustomerService', () => {
     httpIdempotencyKey,
     pickerlContactLog,
     customerNote,
+    signatureRequest,
+    signatureRequestEvent,
     $transaction: jest.fn(
       async (
         fn: (tx: {
@@ -83,6 +94,8 @@ describe('CustomerService', () => {
           httpIdempotencyKey: typeof httpIdempotencyKey;
           pickerlContactLog: typeof pickerlContactLog;
           customerNote: typeof customerNote;
+          signatureRequest: typeof signatureRequest;
+          signatureRequestEvent: typeof signatureRequestEvent;
         }) => Promise<unknown>,
       ) =>
         fn({
@@ -95,6 +108,8 @@ describe('CustomerService', () => {
           httpIdempotencyKey,
           pickerlContactLog,
           customerNote,
+          signatureRequest,
+          signatureRequestEvent,
         }),
     ),
     salesOrder: { count: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
@@ -112,6 +127,8 @@ describe('CustomerService', () => {
     loanerBooking: { count: jest.fn() },
     tyreSet: { count: jest.fn() },
     legacyDocument: { count: jest.fn() },
+    costBearerPayer: { count: jest.fn().mockResolvedValue(0) },
+    customerPrivacyNoticeReceipt: { count: jest.fn().mockResolvedValue(0) },
   };
 
   beforeEach(async () => {
@@ -141,6 +158,10 @@ describe('CustomerService', () => {
     });
     mockPrisma.customerContactPoint.count.mockResolvedValue(0);
     mockPrisma.vehicleParty.count.mockResolvedValue(0);
+    mockPrisma.costBearerPayer.count.mockResolvedValue(0);
+    mockPrisma.customerPrivacyNoticeReceipt.count.mockResolvedValue(0);
+    signatureRequest.count.mockResolvedValue(0);
+    signatureRequest.findMany.mockResolvedValue([]);
     mockPrisma.customerConsent.count.mockResolvedValue(0);
     mockPrisma.customerNote.count.mockResolvedValue(0);
     customer.findMany.mockResolvedValue([]);
@@ -549,6 +570,90 @@ describe('CustomerService', () => {
     });
     expect(mockPrisma.vehicleParty.count).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', customer_id: 'c-1' },
+    });
+  });
+
+  describe('remove with signature and payer references (AUT-2817)', () => {
+    beforeEach(() => {
+      mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+      for (const model of [
+        mockPrisma.salesOrder,
+        mockPrisma.invoice,
+        mockPrisma.workshopOrder,
+        mockPrisma.vehicle,
+        mockPrisma.vehiclePurchase,
+        mockPrisma.vehicleSale,
+        mockPrisma.customerConsent,
+        mockPrisma.loanerBooking,
+        mockPrisma.tyreSet,
+        mockPrisma.legacyDocument,
+        mockPrisma.customerNote,
+      ]) {
+        model.count.mockResolvedValue(0);
+      }
+      mockPrisma.customer.deleteMany.mockResolvedValue({ count: 1 });
+    });
+
+    it('blocks delete with CUSTOMER_IS_COST_BEARER_PAYER, scoped to the tenant', async () => {
+      mockPrisma.costBearerPayer.count.mockResolvedValue(1);
+      await expect(service.remove('c-1')).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_IS_COST_BEARER_PAYER' },
+      });
+      expect(mockPrisma.costBearerPayer.count).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', payer_customer_id: 'c-1' },
+      });
+      expect(customer.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('blocks delete with CUSTOMER_HAS_SIGNATURE_PROOF for a signed request', async () => {
+      signatureRequest.count.mockResolvedValue(1);
+      await expect(service.remove('c-1')).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_HAS_SIGNATURE_PROOF' },
+      });
+      expect(signatureRequest.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          customer_id: 'c-1',
+        }),
+      });
+      expect(signatureRequest.deleteMany).not.toHaveBeenCalled();
+      expect(customer.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('blocks delete with CUSTOMER_HAS_SIGNATURE_PROOF for a privacy receipt', async () => {
+      mockPrisma.customerPrivacyNoticeReceipt.count.mockResolvedValue(1);
+      await expect(service.remove('c-1')).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_HAS_SIGNATURE_PROOF' },
+      });
+      expect(
+        mockPrisma.customerPrivacyNoticeReceipt.count,
+      ).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', customer_id: 'c-1' },
+      });
+    });
+
+    it('ends open unsigned requests with the delete', async () => {
+      signatureRequest.findMany.mockResolvedValue([{ id: 'sr-1' }]);
+      await expect(service.remove('c-1')).resolves.toEqual({ id: 'c-1' });
+      expect(signatureRequest.findMany).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          customer_id: 'c-1',
+          status: { not: 'SIGNED' },
+          legal_hold: false,
+        }),
+        select: { id: true },
+      });
+      expect(signatureRequestEvent.deleteMany).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-1',
+          signature_request_id: { in: ['sr-1'] },
+        },
+      });
+      expect(signatureRequest.deleteMany).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', id: { in: ['sr-1'] } },
+      });
+      expect(customer.deleteMany).toHaveBeenCalled();
     });
   });
 

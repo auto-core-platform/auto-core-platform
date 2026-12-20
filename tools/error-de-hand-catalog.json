@@ -183,6 +183,8 @@
   "CUSTOMER_PROPOSAL_EXISTS": "Für diesen Idempotenzschlüssel liegt bereits ein offener Kundenvorschlag vor.",
   "CUSTOMER_PROPOSAL_INVALID": "Der Kundenvorschlag ist ungültig oder unvollständig.",
   "CUSTOMER_PROPOSAL_VALUE_INVALID": "Ein Wert im Kundenvorschlag ist leer oder ungültig.",
+  "CUSTOMER_HAS_SIGNATURE_PROOF": "Dieser Kunde kann nicht gelöscht werden: Es liegt ein Unterschriftsnachweis vor, zum Beispiel die unterschriebene Datenschutzerklärung. Nutzen Sie die Löschverarbeitung oder warten Sie das Ende der Aufbewahrungsfrist ab.",
+  "CUSTOMER_IS_COST_BEARER_PAYER": "Dieser Kunde kann nicht gelöscht werden, weil er als Kostenträger hinterlegt ist. Entfernen Sie ihn zuerst aus den Kostenträger-Zuordnungen.",
   "CUSTOMER_RETENTION_BLOCKS_DELETE": "Dieser Kunde kann nicht gelöscht werden, solange Kontakteinstellungen oder Einwilligungsnachweise aufbewahrt werden. Nutzen Sie die Löschverarbeitung oder warten Sie das Ende der Aufbewahrungsfrist ab.",
   "CUSTOMER_STALE_PROPOSAL": "Die Kundendaten haben sich seit dem Vorschlag geändert. Bitte neu vorschlagen.",
   "CUSTOM_FIELDS_DISABLED": "Eigene Felder sind für diesen Mandanten nicht aktiviert.",

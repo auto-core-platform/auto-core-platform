@@ -53,6 +53,7 @@ import {
   E2E_FULLSTACK_WORKSHOP_ORDER_NUMBER,
   E2E_FULLSTACK_WORKSHOP_TASK_TITLE,
 } from './constants.js';
+import { seedCustomerDeleteFixtures } from './customer-delete-seed.js';
 import { teardownTestApp } from '../test-lifecycle.js';
 
 export type E2eFullstackFixture = {
@@ -93,6 +94,8 @@ export type E2eFullstackFixture = {
   otherTenantId: string;
   otherTenantCustomerId: string;
   otherTenantAuthToken: string;
+  deleteOpenCustomerId: string;
+  deleteProofCustomerId: string;
 };
 
 const repoRoot = resolve(
@@ -147,6 +150,8 @@ async function seedBaseTenantData(
   otherTenantId: string;
   otherTenantCustomerId: string;
   otherTenantAuthToken: string;
+  deleteOpenCustomerId: string;
+  deleteProofCustomerId: string;
 }> {
   await truncateTransactionalTables(prisma);
 
@@ -568,6 +573,11 @@ async function seedBaseTenantData(
     legalEntityId,
     'e2e-fullstack',
   );
+  const deleteCustomers = await seedCustomerDeleteFixtures(tenantPrisma, {
+    tenantId: tenant.tenantId,
+    siteId,
+    legalEntityId,
+  });
   await confirmDocumentBrandTheme({
     app,
     authToken,
@@ -607,6 +617,8 @@ async function seedBaseTenantData(
     otherTenantId: otherTenant.tenantId,
     otherTenantCustomerId: otherTenantCustomer.id,
     otherTenantAuthToken,
+    deleteOpenCustomerId: deleteCustomers.openCustomerId,
+    deleteProofCustomerId: deleteCustomers.proofCustomerId,
   };
 }
 
@@ -680,6 +692,8 @@ export async function seedE2eFullstackFixture(
       otherTenantId: seeded.otherTenantId,
       otherTenantCustomerId: seeded.otherTenantCustomerId,
       otherTenantAuthToken: seeded.otherTenantAuthToken,
+      deleteOpenCustomerId: seeded.deleteOpenCustomerId,
+      deleteProofCustomerId: seeded.deleteProofCustomerId,
     };
 
     await mkdir(dirname(fixturePath), { recursive: true });

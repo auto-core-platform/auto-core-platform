@@ -844,11 +844,19 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_HAS_SIGNATURE_PROOF": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_IDENTITY_INCOMPLETE": {
       "public": true,
       "params": []
     },
     "CUSTOMER_IS_BILL_TO": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_IS_COST_BEARER_PAYER": {
       "public": true,
       "params": []
     },
