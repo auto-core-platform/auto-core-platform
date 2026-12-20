@@ -24,10 +24,15 @@ async function flushDraft(form: UseFormReturn<SalesOrderForm>, deps: FlushDeps) 
   return !deps.hasUnsavedEntries()
 }
 
-/** The live form values and no abort signal (see the save queue); nothing to save while invalid. */
-function saveTarget(form: UseFormReturn<SalesOrderForm>) {
+/**
+ * The live form values (see the save queue), or null when nothing can be saved: invalid lines, or a new order
+ * that has no customer or no line yet.
+ */
+function saveTarget(form: UseFormReturn<SalesOrderForm>, isStored: boolean) {
   const snapshot = form.getValues()
-  return hasInvalidLines(snapshot.items) ? null : snapshot
+  if (hasInvalidLines(snapshot.items)) return null
+  const complete = Boolean(snapshot.customer_id) && snapshot.items.length > 0
+  return isStored || complete ? snapshot : null
 }
 
 function initialSaved(
@@ -91,10 +96,8 @@ export function useSalesOrderDraft(
   // Saves run one after the other on the live form and are never aborted: leaving the page cannot cancel a
   // request halfway, a new line is not sent twice and a new order is created exactly once, however slow the line.
   const saveDraftNow = useCallback(async () => {
-    const snapshot = saveTarget(form)
+    const snapshot = saveTarget(form, orderIdRef.current !== null)
     if (!snapshot) return
-    // A new order is only created once it has a customer and a line.
-    if (!orderIdRef.current && (!snapshot.customer_id || snapshot.items.length === 0)) return
     const payload = toPayload(snapshot)
     const serialized = JSON.stringify(payload)
     if (serialized === lastSavedRef.current) return
