@@ -214,8 +214,8 @@ describe('Shift-close scheduler 14-hour rule (e2e)', () => {
   it('ends order time together with the attendance auto-close, even if the entry started later than the shift', async () => {
     const [late, autoClose] = await runWithTenantContext(tenantId, () =>
       Promise.all([
-        basePrisma.laborEntry.findUniqueOrThrow({
-          where: { tenant_id_id: { tenant_id: tenantId, id: lateEntryId } },
+        basePrisma.laborEntry.findFirstOrThrow({
+          where: { tenant_id: tenantId, id: lateEntryId },
         }),
         basePrisma.attendanceEvent.findFirstOrThrow({
           where: {
