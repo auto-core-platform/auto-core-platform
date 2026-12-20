@@ -36,7 +36,7 @@ import {
   parseDocumentTotal,
   toLocalDateIsoString,
 } from '../bill-utils'
-import type { BillLine, StagedBillItem } from '../types'
+import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
 import { computeDueDate, computeSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
 import { uploadNewPurchaseInvoiceDocument } from '@/api/purchase-invoice-document'
@@ -672,6 +672,44 @@ export function useBillPaymentTerms(params: {
   }
 }
 
+function initialBillFields(initialData: PurchaseInvoice | undefined, initialVendorId?: string) {
+  return {
+    vendorId: resolveInitialVendorId(initialData?.vendor_id, initialVendorId),
+    vendorInvoiceNumber: initialData?.vendor_invoice_number ?? '',
+    invoiceDate: formatDateField(initialData?.invoice_date, () => format(new Date(), 'yyyy-MM-dd')),
+    documentTotal: formatDocumentTotalInput(initialData?.document_total),
+  }
+}
+
+type SnapshotSaveContext = {
+  initialData: PurchaseInvoice | undefined
+  updateMutation: ReturnType<typeof useUpdatePurchaseInvoice>
+  vendor: Parameters<typeof buildPurchaseInvoiceMutationPayload>[6]
+  setServerInvoice: (invoice: PurchaseInvoice) => void
+}
+
+/** Autosave of an edited bill: sends the snapshot and keeps the server's amounts. */
+async function saveBillSnapshot(
+  { initialData, updateMutation, vendor, setServerInvoice }: SnapshotSaveContext,
+  snapshot: Omit<PurchaseBillSnapshot, 'immediate'> & { signal: AbortSignal },
+) {
+  if (!initialData) return
+  const saved = (await updateMutation.mutateAsync({
+    id: initialData.id,
+    payload: buildPurchaseInvoiceMutationPayload(
+      snapshot.vendorId,
+      snapshot.vendorInvoiceNumber,
+      snapshot.invoiceDate,
+      snapshot.dueDate,
+      snapshot.lines,
+      snapshot.documentTotal,
+      vendor,
+    ),
+    signal: snapshot.signal,
+  })) as PurchaseInvoice | undefined
+  if (saved?.total_amount != null) setServerInvoice(saved)
+}
+
 type QueuedBillFields = {
   vendorId?: string
   vendorInvoiceNumber?: string
@@ -699,16 +737,11 @@ function usePurchaseTaxDefaults(vendor: Parameters<typeof taxDefaultsForVendor>[
 export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, onSuccess, onCancel }: PurchaseBillFormProps) {
   const isEdit = Boolean(initialData)
 
-  const [vendorId, setVendorId] = useState(() => resolveInitialVendorId(initialData?.vendor_id, initialVendorId))
-  const [vendorInvoiceNumber, setVendorInvoiceNumber] = useState(
-    initialData?.vendor_invoice_number ?? '',
-  )
-  const [invoiceDate, setInvoiceDate] = useState(() =>
-    formatDateField(initialData?.invoice_date, () => format(new Date(), 'yyyy-MM-dd')),
-  )
-  const [documentTotal, setDocumentTotal] = useState(() =>
-    formatDocumentTotalInput(initialData?.document_total),
-  )
+  const [initial] = useState(() => initialBillFields(initialData, initialVendorId))
+  const [vendorId, setVendorId] = useState(initial.vendorId)
+  const [vendorInvoiceNumber, setVendorInvoiceNumber] = useState(initial.vendorInvoiceNumber)
+  const [invoiceDate, setInvoiceDate] = useState(initial.invoiceDate)
+  const [documentTotal, setDocumentTotal] = useState(initial.documentTotal)
   // Amounts always come from the server (AUT-2570): the saved bill, refreshed after every autosave.
   const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
@@ -734,23 +767,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave } =
     usePurchaseBillAutosave({
       enabled: isEdit,
-      save: async (snapshot) => {
-        if (!initialData) return
-        const saved = (await updateMutation.mutateAsync({
-          id: initialData.id,
-          payload: buildPurchaseInvoiceMutationPayload(
-            snapshot.vendorId,
-            snapshot.vendorInvoiceNumber,
-            snapshot.invoiceDate,
-            snapshot.dueDate,
-            snapshot.lines,
-            snapshot.documentTotal,
-            vendorData.selectedVendor,
-          ),
-          signal: snapshot.signal,
-        })) as PurchaseInvoice | undefined
-        if (saved?.total_amount != null) setServerInvoice(saved)
-      },
+      save: (snapshot) =>
+        saveBillSnapshot({ initialData, updateMutation, vendor: vendorData.selectedVendor, setServerInvoice }, snapshot),
     })
 
   const queueSave = (next: QueuedBillFields, immediate = false) => {
@@ -836,7 +854,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
       invoiceDate,
       dueDate,
       documentTotal,
-      acknowledgeTotalDifference: totalDifference !== null && totalDifference !== 0,
+      acknowledgeTotalDifference: Boolean(totalDifference),
       lines: linesManager.lines,
       vendorTerms: vendorData.selectedVendor,
       updateMutation,
