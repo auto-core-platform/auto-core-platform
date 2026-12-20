@@ -1,6 +1,6 @@
 import { normalizeWidgetRows } from '@/features/dashboard-widgets/widget-row-normalizers'
 import { withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
-import { buildDataTableUrl } from '@/api/data-table-query'
+import { buildDataTableUrl, resolveListSearch } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
 import { fetchCursorPageWithCount } from '@/api/cursor-list'
 import {
@@ -16,7 +16,6 @@ import {
   purchaseInvoiceStatusFilter,
   purchaseInvoiceVendorFilter,
 } from '@/api/purchase-invoice-filters'
-import { resolveListSearch } from '@/api/data-table-query'
 import { VENDOR_BRAND_FILTER_FIELD } from '@/api/vendor-list'
 import { parseVehicleKind } from '@/lib/vehicle-kind'
 import { MAX_LIST_PAGE_SIZE, MAX_VEHICLE_LIST_PAGE_SIZE } from '@/lib/list-page-size'

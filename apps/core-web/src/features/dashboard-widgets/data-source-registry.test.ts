@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RequestTimeoutError } from '@/api/request-timeout'
+import { WORKSHOP_ORDER_EXACT_FILTER_MAP } from '@/api/workshop-order-filters'
 import { fetchWidgetRows, resolveWidgetRequest, widgetHrefForList } from './data-source-registry'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
@@ -101,6 +102,15 @@ describe('gewaehrleistung-due widget source (AUT-1782)', () => {
 const LIST_FILTERS: Array<{ source: string; path: string; field: string; value: string; apiParam?: string; client?: true }> = [
   { source: 'workshop-orders', path: '/workshop/orders', field: 'status', value: 'INVOICED', apiParam: 'statuses' },
   { source: 'workshop-orders', path: '/workshop/orders', field: 'order_number', value: 'WO-1', client: true },
+  ...Object.entries(WORKSHOP_ORDER_EXACT_FILTER_MAP).map(([field, apiParam]) => ({
+    source: 'workshop-orders',
+    path: '/workshop/orders',
+    field,
+    value: field === 'estimate_state' ? 'APPROVED' : field === 'statuses' ? 'INVOICED' : field === 'waiting_tasks' ? 'true' : field.startsWith('scheduled') ? '2026-12-01' : 'id-1',
+    apiParam,
+  })),
+  { source: 'purchase-orders', path: '/purchase-orders', field: 'order_number', value: 'PO-1', client: true as const },
+  { source: 'vendors', path: '/vendors', field: 'name', value: 'Muster', client: true as const },
   { source: 'purchase-bills', path: '/purchase-bills', field: 'status', value: 'POSTED', apiParam: 'status' },
   { source: 'purchase-bills', path: '/purchase-bills', field: 'due', value: 'overdue', apiParam: 'due' },
   { source: 'purchase-bills', path: '/purchase-bills', field: 'vendorId', value: 'v-1', apiParam: 'vendorId' },
@@ -157,11 +167,4 @@ describe('resolveWidgetRequest list filters (AUT-2844)', () => {
       expect(request?.queryParams.filters).toEqual([])
     },
   )
-
-  it('WHEN a Kennzahl widget is made from the overdue bills list THEN the API request carries the list filters', () => {
-    const url = new URL(resolveWidgetRequest('/purchase-bills?filter_status=POSTED&filter_due=overdue')?.apiUrl ?? '', 'http://localhost')
-    expect(url.pathname).toBe('/api/purchase-invoices')
-    expect(url.searchParams.get('status')).toBe('POSTED')
-    expect(url.searchParams.get('due')).toBe('overdue')
-  })
 })
