@@ -329,6 +329,7 @@ describe('parseCamt053', () => {
         expect(entries).toHaveLength(1);
         expect(entries[0].amount).toBe('5000.00');
         expect(entries[0].collectiveCount).toBe(2);
+        expect(entries[0].remitterIban).toBeNull();
         expect(entries[0].remitterName).toBe('Johanna Huber / Markus Gruber');
         expect(entries[0].referenceText).toBe('RE-2026-0034 / RE-2026-0036');
       },

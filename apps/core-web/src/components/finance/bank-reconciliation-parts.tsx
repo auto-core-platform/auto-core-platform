@@ -494,7 +494,7 @@ function ReferenceFields({ transaction }: { transaction: BankTransactionItem }) 
   return (
     <div className="mt-2 flex flex-col gap-2 text-sm xl:flex-row xl:flex-wrap">
       {transaction.collective_count ? (
-        <p className="rounded bg-muted/50 px-2.5 py-1.5 font-medium text-foreground">
+        <p className="w-full rounded bg-muted/50 px-2.5 py-1.5 font-medium text-foreground">
           {t('bankReconciliation.collectiveBooking', { n: transaction.collective_count })}
         </p>
       ) : null}

@@ -511,6 +511,8 @@ function expandCollective(
       remitterName: joinDistinct(
         txList.map((tx) => extractRemitterName(tx, base.isCredit)),
       ),
+      // One IBAN would belong to only one of the payers.
+      remitterIban: null,
       referenceText: texts,
       collectiveCount: txList.length,
     },
