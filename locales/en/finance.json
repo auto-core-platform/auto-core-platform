@@ -292,8 +292,11 @@
       "creditedQuantities": "Credited quantities",
       "loadingRemaining": "Loading remaining lines…",
       "noPartialLines": "No remaining invoice lines are available for partial credit.",
+      "fullyCredited": "Nothing left to credit. The invoice is settled.",
+      "negativeLine": "Negative line: only together with a positive line",
       "toast": {
         "reasonRequired": "Please enter a reason for the credit note.",
+        "negativeOnly": "A negative line can only be credited together with a positive line.",
         "partialRequired": "Enter at least one credited quantity for a partial credit.",
         "fixQuantities": "Fix invalid credited quantities before creating the draft.",
         "created": "Credit note draft created",
