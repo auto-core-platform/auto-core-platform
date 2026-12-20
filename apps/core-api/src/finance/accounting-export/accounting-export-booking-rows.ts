@@ -121,6 +121,42 @@ function reconcileRowsWithTaxBreakdown(
   return adjusted;
 }
 
+/**
+ * A negative line (Altteilpfand, Nachlass) is booked with positive amounts on the
+ * opposite side, so the file carries no minus sign (AUT-2942).
+ */
+export function reverseNegativeLines(
+  rows: AccountingExportBookingRow[],
+): AccountingExportBookingRow[] {
+  return rows.map((row) => {
+    if (!row.gross.startsWith('-')) {
+      return row;
+    }
+    return {
+      ...row,
+      polarity: row.polarity === 'S' ? 'H' : 'S',
+      net: new Prisma.Decimal(row.net).abs().toFixed(2),
+      tax: new Prisma.Decimal(row.tax).abs().toFixed(2),
+      gross: new Prisma.Decimal(row.gross).abs().toFixed(2),
+      lineReversed: true,
+    };
+  });
+}
+
+function finalizeRows(
+  rows: AccountingExportBookingRow[],
+  snapshot: {
+    tax_mode: InvoiceTaxMode;
+    tax_breakdown?: readonly InvoiceSnapshotV2TaxBucket[];
+  },
+): AccountingExportBookingRow[] {
+  return snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
+    ? rows
+    : reverseNegativeLines(
+        reconcileRowsWithTaxBreakdown(rows, snapshot.tax_breakdown),
+      );
+}
+
 export function buildInvoiceRows(
   invoice: {
     id: string;
@@ -194,9 +230,7 @@ export function buildInvoiceRows(
     });
   }
 
-  return snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
-    ? rows
-    : reconcileRowsWithTaxBreakdown(rows, snapshot.tax_breakdown);
+  return finalizeRows(rows, snapshot);
 }
 
 export function buildCreditRows(
@@ -273,9 +307,7 @@ export function buildCreditRows(
     });
   }
 
-  return snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
-    ? rows
-    : reconcileRowsWithTaxBreakdown(rows, snapshot.tax_breakdown);
+  return finalizeRows(rows, snapshot);
 }
 
 export type StockAdjustmentCandidateTx = {

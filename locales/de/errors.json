@@ -309,6 +309,7 @@
     "EVENT_NOT_PUSHABLE": "Für dieses Ereignis gibt es keine Push-Nachricht.",
     "EVIDENCE_DOWNLOAD_FAILED": "Der Signaturnachweis konnte nicht abgerufen werden.",
     "EXCHANGE_NOT_CONFIGURED": "Wechselkurs ist nicht konfiguriert.",
+    "EXPORT_AMOUNT_UNWRITABLE": "Ein Betrag des Belegs kann nicht in die Exportdatei geschrieben werden.",
     "EXPORT_BLOCKED": "Der Export enthält blockierende Belege.",
     "EXPORT_EMPTY_PERIOD": "Für den gewählten Zeitraum liegen keine Buchungszeilen vor.",
     "EXPORT_IDEMPOTENCY_CONFLICT": "Dieser Export wurde bereits mit anderen Daten angefordert. Bitte laden Sie die Seite neu.",

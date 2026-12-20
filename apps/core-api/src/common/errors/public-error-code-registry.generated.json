@@ -1274,6 +1274,10 @@
       "public": false,
       "params": []
     },
+    "EXPORT_AMOUNT_UNWRITABLE": {
+      "public": false,
+      "params": []
+    },
     "EXPORT_BLOCKED": {
       "public": true,
       "params": []
