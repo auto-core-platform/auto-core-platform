@@ -21988,6 +21988,11 @@ export interface components {
              *     ]
              */
             accepted_row_numbers?: number[];
+            /**
+             * @description Confirm that an open items file older than the current snapshot replaces it
+             * @example true
+             */
+            accept_older_snapshot?: boolean;
         };
         TyreStorageSettingsResponseDto: {
             recommendationOverrides: {

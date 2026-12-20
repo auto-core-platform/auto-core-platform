@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { BadRequestException } from '@nestjs/common';
 import {
   ImportEntityType,
   ImportJobStatus,
@@ -10,10 +11,13 @@ import type { ParsedCsv } from './csv-parse.util.js';
 import type { SerializedImportJob } from './import-job.serializer.js';
 import type {
   ImportApplyInput,
+  ImportApplyJob,
+  ImportApplyPreparation,
   ImportApplyRow,
   ImportDryRunInput,
 } from './import-type-handler.js';
-import type { DryRunRowResult } from './import.types.js';
+import { IMPORT_ERROR_CODES } from './import.constants.js';
+import type { DryRunRowResult, ImportJobOptions } from './import.types.js';
 import {
   applyLegacyOpenItemRow,
   publishOpenItemSnapshot,
@@ -31,6 +35,33 @@ export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
     parsed: ParsedCsv,
   ): Promise<DryRunRowResult[]> {
     return planLegacyOpenItemDryRun(this.prisma, input, parsed);
+  }
+
+  /** An older file replaces a newer current snapshot only with an explicit confirmation. */
+  async prepareApply(input?: {
+    tenantId: string;
+    job: ImportApplyJob;
+    effectiveOptions: ImportJobOptions;
+  }): Promise<ImportApplyPreparation> {
+    if (input && input.effectiveOptions.accept_older_snapshot !== true) {
+      const older = await this.prisma.importJobRow.findFirst({
+        where: {
+          tenant_id: input.tenantId,
+          import_job_id: input.job.id,
+          action: ImportRowAction.CREATE,
+          normalized_json: { path: ['current_as_of'], string_contains: '-' },
+        },
+        select: { row_no: true },
+      });
+      if (older) {
+        throw new BadRequestException({
+          code: IMPORT_ERROR_CODES.OLDER_SNAPSHOT_REQUIRES_CONFIRMATION,
+          message:
+            'An older snapshot replaces the current one only if confirmed',
+        });
+      }
+    }
+    return super.prepareApply();
   }
 
   protected writeRow(

@@ -12,6 +12,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Checkbox } from '@/components/ui/checkbox'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { Label } from '@/components/ui/label'
 import { formatNumber } from '@/lib/format'
 
 import type { ImportEntityTypeUi } from './import-field-labels'
@@ -25,12 +28,20 @@ export type DataImportApplyDialogProps = {
   acceptedRowNumbers: number[]
   isApplying: boolean
   onConfirm: () => void
+  olderSnapshotRequired?: boolean
+  olderSnapshotAccepted?: boolean
+  onOlderSnapshotAcceptedChange?: (accepted: boolean) => void
 }
 
 /** Confirmation dialog that applies the dry-run job to the tenant. */
 export function DataImportApplyDialog(props: DataImportApplyDialogProps) {
   const { t } = useTranslation(['settings', 'common'])
   const job = props.job
+  const needsOlderConfirmation = props.olderSnapshotRequired === true
+  const confirmReason =
+    needsOlderConfirmation && props.olderSnapshotAccepted !== true
+      ? t('dataImport.confirm.olderSnapshotReason')
+      : null
 
   return (
     <AlertDialog open={props.open} onOpenChange={props.onOpenChange}>
@@ -57,13 +68,29 @@ export function DataImportApplyDialog(props: DataImportApplyDialogProps) {
                   </li>
                 ) : null}
               </ul>
+              {needsOlderConfirmation ? (
+                <div className="space-y-2 rounded-md border border-warning/40 bg-warning/10 p-3">
+                  <p>{t('dataImport.confirm.olderSnapshotHint')}</p>
+                  <Label className="flex min-h-11 cursor-pointer items-center gap-2 font-normal">
+                    <Checkbox
+                      checked={props.olderSnapshotAccepted === true}
+                      aria-required
+                      onCheckedChange={(checked) =>
+                        props.onOlderSnapshotAcceptedChange?.(checked === true)
+                      }
+                    />
+                    {t('dataImport.confirm.olderSnapshotAccept')} *
+                  </Label>
+                </div>
+              ) : null}
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
           <AlertDialogAction
-            disabled={props.isApplying}
+            disabled={props.isApplying || confirmReason !== null}
+            aria-describedby={disabledReasonDescribedBy('import-apply-disabled-reason', confirmReason)}
             onClick={(event) => {
               event.preventDefault()
               props.onConfirm()
@@ -73,6 +100,7 @@ export function DataImportApplyDialog(props: DataImportApplyDialogProps) {
             {t('dataImport.confirm.confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>
+        <DisabledReason id="import-apply-disabled-reason" reason={confirmReason} className="text-right" />
       </AlertDialogContent>
     </AlertDialog>
   )

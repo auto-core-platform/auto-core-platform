@@ -451,6 +451,54 @@ describe('Legacy open item import (e2e)', () => {
     expect(list.totals.remaining_amount).toBe('88.00');
   });
 
+  it('rejects a balance_as_of in the future with its own code and keeps the current snapshot', async () => {
+    await importSnapshot(SNAPSHOT());
+    const job = await open.dryRun(
+      csv([item({ external_id: 'OI300', balance_as_of: day(3) })]),
+    );
+    expect(job.totals).toMatchObject({ create: 0, error: 1 });
+    expect((await open.rowsOf(job.id))[0].errors).toEqual([
+      expect.objectContaining({ code: 'IMPORT_SNAPSHOT_DATE_IN_FUTURE' }),
+    ]);
+
+    const list = (await get('').expect(200)).body;
+    expect(list.items).toHaveLength(3);
+  });
+
+  it('warns on an older file and replaces the newer snapshot only after confirmation', async () => {
+    await importSnapshot(SNAPSHOT());
+    const job = await open.dryRun(
+      csv([
+        item({
+          external_id: 'OI400',
+          doc_no: 'OLD-FILE',
+          balance_as_of: day(-10),
+          remaining_amount: '10.00',
+        }),
+      ]),
+    );
+    expect((await open.rowsOf(job.id))[0].warnings).toEqual([
+      expect.objectContaining({ code: 'IMPORT_SNAPSHOT_OLDER_THAN_CURRENT' }),
+    ]);
+
+    const apply = (body?: Record<string, unknown>) =>
+      request(suite.app.getHttpServer())
+        .post(`/api/imports/${job.id}/apply`)
+        .set('Authorization', `Bearer ${suite.token}`)
+        .send(body);
+    const refused = await apply().expect(400);
+    expect(refused.body.code).toBe(
+      'IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION',
+    );
+    expect((await get('').expect(200)).body.items).toHaveLength(3);
+
+    await apply({ accept_older_snapshot: true }).expect(202);
+    const list = (await get('').expect(200)).body;
+    expect(list.items.map((entry: { doc_no: string }) => entry.doc_no)).toEqual(
+      ['OLD-FILE'],
+    );
+  });
+
   it('blocks rows of a second legal entity and keeps the current snapshot on a re-import', async () => {
     await suite.prisma.legalEntity.create({
       data: {
@@ -664,9 +712,8 @@ describe('Legacy open item import (e2e)', () => {
       const sales = await tokenForRole('SALES');
       const tech = await tokenForRole('TECH');
       for (const token of [undefined, sales]) {
-        const body = (
-          await get(flagPath(customerIds.C001), token).expect(200)
-        ).body;
+        const body = (await get(flagPath(customerIds.C001), token).expect(200))
+          .body;
         expect(body).toEqual({
           customer_id: customerIds.C001,
           has_overdue: true,
@@ -692,9 +739,8 @@ describe('Legacy open item import (e2e)', () => {
         (await get(flagPath(customerIds.C002), sales).expect(200)).body,
       ).toEqual({ customer_id: customerIds.C002, has_overdue: false });
       expect(
-        (
-          await get(flagPath(customerIds.C001), suite.otherToken).expect(200)
-        ).body,
+        (await get(flagPath(customerIds.C001), suite.otherToken).expect(200))
+          .body,
       ).toEqual({ customer_id: customerIds.C001, has_overdue: false });
     });
   });
