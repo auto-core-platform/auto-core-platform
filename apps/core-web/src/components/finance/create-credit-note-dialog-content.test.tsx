@@ -207,6 +207,25 @@ describe('CreateCreditNoteDialog amount credit (AUT-1348)', () => {
 })
 
 describe('CreateCreditNoteDialog default date and fiscal lock (AUT-2944)', () => {
+  it('WHEN the browser day lags behind the site day THEN the pre-filled site today is valid', () => {
+    // 23:30 UTC on 9 Dec is already 10 Dec in Europe/Vienna; the invoice is from November.
+    const originalTz = process.env.TZ
+    process.env.TZ = 'UTC'
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T23:30:00Z'))
+    try {
+      renderDialog({ ...invoice, date: '2026-11-21T00:00:00.000Z' } as Invoice)
+
+      const dateInput = screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)
+      expect(dateInput).toHaveValue('10.12.2026')
+      expect(dateInput).not.toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeEnabled()
+    } finally {
+      if (originalTz === undefined) delete process.env.TZ
+      else process.env.TZ = originalTz
+    }
+  })
+
   afterEach(() => {
     cleanup()
     vi.useRealTimers()

@@ -297,7 +297,7 @@ function useCreditDate(open: boolean, invoiceDate: string, siteTimezone: string)
   const beforeInvoice = isBeforeDateInput(date, invoiceDate)
   // The invoice date was set in the site time zone, so it is never in the future for the API even when the
   // browser-local today is still the day before.
-  const latestDate = latestNotFutureDateInput(invoiceDate)
+  const latestDate = latestNotFutureDateInput(defaultCreditNoteDate(invoiceDate, siteTimezone))
   const locked = isCreditDateLocked(date, lockDay)
   return {
     date,
@@ -422,8 +422,10 @@ export function CreateCreditNoteDialog({
       onOpenChange(false)
       onCreated(creditNote.id)
     } catch (error: unknown) {
-      credit.setLockDay(readFiscalLockDay(error))
-      toast.error(getErrorMessage(error, t('creditNotes.createDialog.toast.createFailed')))
+      const lockDay = readFiscalLockDay(error)
+      credit.setLockDay(lockDay)
+      // The field hint names the lock day, so the toast would only repeat it.
+      if (!lockDay) toast.error(getErrorMessage(error, t('creditNotes.createDialog.toast.createFailed')))
     }
   }
 
