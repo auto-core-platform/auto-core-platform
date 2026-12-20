@@ -122,6 +122,22 @@ function FilterBar({ value, onChange, t }: {
   )
 }
 
+/** Server day totals of the shown day; open segments of today keep counting through the live refetch. */
+function useTeamDayTotals(day: string, today: string) {
+  const { data, isLoading, error } = useHrAttendanceDayTotals(day, day, { live: day === today })
+  return { totals: data ?? [], isLoading, error }
+}
+
+function TeamUnavailable({ t }: { t: TFunction<'hr'> }) {
+  return (
+    <section className='space-y-3' aria-label={t('clock.team.overview')} data-testid='team-attendance-overview'>
+      <Empty className='p-4 md:p-4' role='alert'>
+        <EmptyDescription>{t('clock.attendanceUnavailable')}</EmptyDescription>
+      </Empty>
+    </section>
+  )
+}
+
 /** One row per active employee for the chosen day; a click selects the employee for punching and details. */
 export function TeamAttendanceOverview({
   day,
@@ -137,7 +153,7 @@ export function TeamAttendanceOverview({
   const { t } = useTranslation('hr')
   const [filter, setFilter] = useState<TeamAttendanceFilter>('all')
   const { data: leave = [] } = useTeamLeave(day, day)
-  const { data: totals = [], isLoading: totalsLoading, error: totalsError } = useHrAttendanceDayTotals(day, day, { live: day === today })
+  const { totals, isLoading: totalsLoading, error: totalsError } = useTeamDayTotals(day, today)
 
   const employees = useMemo(
     () => Array.from(employeeNames, ([id, name]) => ({ id, name })),
@@ -151,15 +167,7 @@ export function TeamAttendanceOverview({
 
   // The alert above explains the failure; rows built from no data would invent "not clocked in".
   if (hasError) return null
-  if (totalsError) {
-    return (
-      <section className='space-y-3' aria-label={t('clock.team.overview')} data-testid='team-attendance-overview'>
-        <Empty className='p-4 md:p-4' role='alert'>
-          <EmptyDescription>{t('clock.attendanceUnavailable')}</EmptyDescription>
-        </Empty>
-      </section>
-    )
-  }
+  if (totalsError) return <TeamUnavailable t={t} />
 
   return (
     <section className='space-y-3' aria-label={t('clock.team.overview')} data-testid='team-attendance-overview'>
