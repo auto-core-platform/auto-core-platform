@@ -241,6 +241,25 @@
         "action": "Book into stock",
         "readOnlyTitle": "Parts team must restock"
       },
+      "vehicleReturn": {
+        "title": "Take the vehicle back into stock? ({{sale}})",
+        "action": "Back into stock",
+        "confirmTitle": "Take the vehicle back into stock?",
+        "confirmDescription": "The sale counts as reversed and the warranty ends. The vehicle returns to stock at its original cost basis.",
+        "confirm": "Take back",
+        "openVehicle": "Open vehicle",
+        "doneTitle": "Sale {{sale}} reversed, vehicle back in stock.",
+        "readOnly": "Sales handles this.",
+        "toast": {
+          "done": "Vehicle is back in stock.",
+          "failed": "Taking the vehicle back failed."
+        },
+        "blocked": {
+          "VEHICLE_SALE_REVERSAL_TRADE_IN": "Not automatic with a trade-in. Settle the trade-in first.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Not margin-scheme stock, or the cost basis is missing.",
+          "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "The vehicle no longer belongs to the buyer."
+        }
+      },
       "pdfNotGeneratedHint": "PDF not available yet – an admin can generate it.",
       "pdfFailedHint": "PDF generation failed – try again.",
       "pdfFailedReadOnlyHint": "PDF generation failed – an admin can regenerate it.",
@@ -417,6 +436,39 @@
         "amount": "Enter an amount up to the open amount",
         "reference": "Enter a reference",
         "reason": "Enter a reason"
+      }
+    },
+    "credit": {
+      "payoutAction": "Record payout",
+      "offsetAction": "Offset against invoice",
+      "payoutTitle": "Record payout",
+      "offsetTitle": "Offset against invoice",
+      "available": "Credit: {{amount}}",
+      "date": "Date",
+      "amount": "Amount (EUR)",
+      "reference": "Reference",
+      "referenceHint": "Keep it short, no personal data (max. 140 characters).",
+      "hintLabel": "Reference hint",
+      "target": "Open invoice",
+      "targetOutstanding": "{{number}} · open {{amount}}",
+      "noTargets": "No open invoice of this customer.",
+      "loadFailed": "The open invoices could not be loaded.",
+      "payoutSubmit": "Pay out",
+      "offsetSubmit": "Offset",
+      "payoutRecorded": "Payout recorded.",
+      "offsetRecorded": "Credit offset.",
+      "payoutFailed": "The payout could not be recorded.",
+      "offsetFailed": "The credit could not be offset.",
+      "reverseTitle": "Reverse credit booking",
+      "reversed": "Booking reversed.",
+      "reverseFailed": "The booking could not be reversed.",
+      "sourcePayout": "Credit payout",
+      "sourceOffset": "Credit offset",
+      "disabled": {
+        "date": "Pick a date (not in the future)",
+        "amount": "Enter an amount up to the credit",
+        "reference": "Enter a reference",
+        "target": "Pick an open invoice"
       }
     }
   },
@@ -1517,7 +1569,7 @@
   "customerCredit": {
     "label": "Customer credit",
     "noteLabel": "Credit info",
-    "note": "Amount paid beyond the invoice minus credit notes. Record the refund or offset outside ACP."
+    "note": "Amount paid beyond the invoice minus credit notes. Record the payout or offset in the payments of the invoice."
   },
   "shortages": {
     "title": "Parts demand",

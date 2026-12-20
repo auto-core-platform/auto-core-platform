@@ -3,11 +3,13 @@ import { Cron } from '@nestjs/schedule';
 import { LaborPauseReason } from '@prisma/client';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
+import { openShiftCutoff } from '../scheduler/open-shift-max-age.js';
 
 /**
- * Nightly scheduled job that force-closes orphaned `LaborEntry` records.
+ * Hourly scheduled job that force-closes orphaned `LaborEntry` records.
  *
- * Runs at 23:59 every day (ADR-0014 §4.1.1).
+ * Runs hourly (ADR-0014 §4.1.1, AUT-3007) and closes only entries that were
+ * started more than 14 hours ago, so night shifts across midnight stay open.
  * Sets `ended_at = now()` and `pause_reason = AUTO_SHIFT_CLOSE`.
  * Does NOT alter task or order status — tasks remain resumable the next shift.
  *
@@ -22,7 +24,7 @@ export class MechanicSchedulerService {
 
   constructor(private readonly systemPrisma: SystemPrismaService) {}
 
-  @Cron('59 23 * * *', {
+  @Cron('0 * * * *', {
     name: 'mechanic-shift-close',
     timeZone: 'Europe/Vienna',
   })
@@ -38,10 +40,13 @@ export class MechanicSchedulerService {
           'Shift-close job started: closing orphaned labor entries.',
         );
 
-        // Pre-fetch all open entries so we can batch writes without an N+1 loop.
+        const now = new Date();
+
+        // Pre-fetch open entries older than the cutoff so we can batch writes
+        // without an N+1 loop. Writes are scoped by tenant_id and id.
         const openEntries = await this.systemPrisma.laborEntry.findMany({
-          where: { ended_at: null },
-          select: { id: true },
+          where: { ended_at: null, started_at: { lt: openShiftCutoff(now) } },
+          select: { id: true, tenant_id: true },
         });
 
         if (openEntries.length === 0) {
@@ -53,14 +58,12 @@ export class MechanicSchedulerService {
           `Shift-close job: closing ${openEntries.length} orphaned labor entries.`,
         );
 
-        const now = new Date();
-
         // Use chunkedPromiseAll to close entries concurrently in bounded batches
         // rather than one unbounded Promise.all (ADR-0014 §4.1.1 + performance rule).
         // Filter on ended_at: null so entries closed in between are skipped (count === 0).
         const results = await chunkedPromiseAll(openEntries, (entry) =>
           this.systemPrisma.laborEntry.updateMany({
-            where: { id: entry.id, ended_at: null },
+            where: { id: entry.id, tenant_id: entry.tenant_id, ended_at: null },
             data: {
               ended_at: now,
               pause_reason: LaborPauseReason.AUTO_SHIFT_CLOSE,

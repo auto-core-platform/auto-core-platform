@@ -29,10 +29,10 @@ export const standard: Day[] = [
   null,
 ]
 
-const scheduleOf = (days: Day[]) => ({
-  current: {
-    id: 'sched-1',
-    effectiveFrom: '2026-01-01',
+export const scheduleOf = (days: Day[], planned: string[] = []) => {
+  const version = (id: string, effectiveFrom: string) => ({
+    id,
+    effectiveFrom,
     siteId: 'site-1',
     days: days.map((day, index) => ({
       weekday: index + 1,
@@ -43,14 +43,18 @@ const scheduleOf = (days: Day[]) => ({
     })),
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
-  },
-  history: [],
-})
+  })
+  const current = version('sched-1', '2026-01-01')
+  return {
+    current,
+    history: [current, ...planned.map((date, index) => version(`sched-planned-${index}`, date))],
+  }
+}
 
-export async function openSchedule(page: Page, days: Day[], width: number) {
+export async function openSchedule(page: Page, days: Day[], width: number, planned: string[] = []) {
   await page.setViewportSize({ width, height: 900 })
   const problems = watchForErrors(page)
-  await mockEmployeesApi(page, { employee, schedule: scheduleOf(days) })
+  await mockEmployeesApi(page, { employee, schedule: scheduleOf(days, planned) })
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
     route.fulfill(json([{ id: 'site-1', name: 'Hauptstandort' }])),
   )

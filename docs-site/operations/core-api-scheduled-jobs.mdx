@@ -16,10 +16,10 @@ Lock-Helfer: `SystemPrismaService.withCronJobLock(jobName, fn)` hält für den g
 | `document-branding-extraction-recovery` | Jede Minute | `DocumentBrandingExtractionRecoveryService` | Hängende Logo-Extraktionen neu dispatchen und Retention-Cleanup. |
 | `document-branding-upload-recovery` | Jede Minute | `DocumentBrandingUploadRecoveryService` | Hängende Branding-Uploads erneut einreihen und abgelaufene Quarantäne-Assets purgen. |
 | `domain-event-consumer-recovery` | Jede Minute | `DomainEventConsumerRecoveryService` | Workshop-Estimate-Decided-Domain-Event-Consumer nachziehen. |
-| `hr-shift-close` | `59 23 * * *` | `HrAttendanceSchedulerService` | Nächtliches automatisches `CLOCK_OUT` für offene HR-Anwesenheitsschichten. |
+| `hr-shift-close` | `0 * * * *` | `HrAttendanceSchedulerService` | Stündlicher Lauf: automatisches `CLOCK_OUT` für HR-Anwesenheitsschichten, die länger als 14 Stunden offen sind. |
 | `import-job-row-purge` | `31 3 * * *` | `ImportRetentionService` | Legacy-Import-Zeilenpayloads nach 180 Tagen pro Mandant löschen (Job-Header und External-IDs bleiben). |
 | `landing-demo-access-cleanup` | Täglich 03:00 | `LandingDemoAccessCleanupService` | Abgelaufene Demo-Mitgliedschaften und veraltete öffentliche Rate-Limit-Zähler deaktivieren. |
-| `mechanic-shift-close` | `59 23 * * *` | `MechanicSchedulerService` | Nächtliches automatisches Schließen offener Mechaniker-`LaborEntry`-Zeilen. |
+| `mechanic-shift-close` | `0 * * * *` | `MechanicSchedulerService` | Stündlicher Lauf: schließt Mechaniker-`LaborEntry`-Zeilen, die länger als 14 Stunden offen sind. |
 | `notification-outbox-recovery` | Jede Minute | `NotificationOutboxRecoveryService` | Veraltete Benachrichtigungen fehlschlagen lassen, abgelaufene Leases freigeben, fällige Outbox-Zeilen wecken. |
 | `notification-outbox-body-purge` | `17 3 * * *` | `NotificationOutboxRetentionService` | Terminal-Benachrichtigungsinhalte nach Retention leeren. |
 | `registration-intake-byte-purge` | Jede Minute | `RegistrationIntakeBytePurgeService` | Zulassungs-Intake-Seitenbytes nach Apply löschen (Outbox-Claim). |

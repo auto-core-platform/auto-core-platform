@@ -195,3 +195,25 @@ export function weekdaysMissingBreak(days: ScheduleDayFormState[]): number[] {
     )
     .map((day) => day.weekday)
 }
+
+type ScheduleHistoryEntry = { id: string; effectiveFrom: string }
+
+/** Versions after the current one have not started yet; they can still be edited and deleted. */
+export function splitScheduleHistory<T extends ScheduleHistoryEntry>(
+  history: T[],
+  current: ScheduleHistoryEntry | null | undefined,
+): { upcoming: T[]; previous: T[] } {
+  const rest = history.filter((version) => version.id !== current?.id)
+  if (!current) return { upcoming: rest, previous: [] }
+  return {
+    upcoming: rest.filter((version) => version.effectiveFrom > current.effectiveFrom),
+    previous: rest.filter((version) => version.effectiveFrom < current.effectiveFrom),
+  }
+}
+
+/** True when the ISO date lies more than `months` calendar months after `now` (a likely typo in the year). */
+export function isMoreThanMonthsAhead(isoDate: string, months: number, now: Date = new Date()): boolean {
+  const limit = new Date(now.getFullYear(), now.getMonth() + months, now.getDate())
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return isoDate > `${limit.getFullYear()}-${pad(limit.getMonth() + 1)}-${pad(limit.getDate())}`
+}

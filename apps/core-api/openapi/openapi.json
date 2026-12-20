@@ -16088,6 +16088,66 @@
         ]
       }
     },
+    "/api/vehicle-sales/{id}/reversal": {
+      "get": {
+        "operationId": "VehicleSaleController_getReversalStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleSaleReversalStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/reverse": {
+      "post": {
+        "operationId": "VehicleSaleController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleSaleReversalStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
     "/api/vehicle-sales/{id}/trade-in": {
       "put": {
         "operationId": "VehicleSaleController_upsertTradeIn",
@@ -24369,7 +24429,37 @@
             }
           }
         },
-        "summary": "Correct times on an existing employee work schedule version",
+        "summary": "Correct times, site or (before it starts) date of a work schedule version",
+        "tags": [
+          "HR"
+        ]
+      },
+      "delete": {
+        "operationId": "HrController_deleteWorkSchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scheduleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Delete a work schedule version that has not started yet",
         "tags": [
           "HR"
         ]
@@ -30234,6 +30324,161 @@
           }
         },
         "summary": "Reverse a manual transfer with a reason (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
+    "/api/invoices/{id}/credit-payouts": {
+      "post": {
+        "operationId": "SettlementController_recordCreditPayout",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCreditPayoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record the payout of customer credit of an invoice (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
+    "/api/invoices/{id}/credit-offset-candidates": {
+      "get": {
+        "operationId": "SettlementController_creditOffsetCandidates",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Open invoices of the same customer that can take the credit (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
+    "/api/invoices/{id}/credit-offsets": {
+      "post": {
+        "operationId": "SettlementController_recordCreditOffset",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCreditOffsetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Offset customer credit against an open invoice of the same customer (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
+    "/api/invoices/{id}/credit-movements/{paymentId}/reverse": {
+      "post": {
+        "operationId": "SettlementController_reverseCreditMovement",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseTransferPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reverse a credit payout or offset with a reason (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "Settlement"
         ]
@@ -57764,6 +58009,58 @@
           }
         }
       },
+      "VehicleSaleStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "INVOICED",
+          "CANCELLED",
+          "REVERSED"
+        ]
+      },
+      "VehicleSaleReversalStatusDto": {
+        "type": "object",
+        "properties": {
+          "saleId": {
+            "type": "string"
+          },
+          "saleNumber": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleSaleStatus"
+              }
+            ]
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "blockedCode": {
+            "type": "string",
+            "enum": [
+              "VEHICLE_SALE_REVERSAL_NOT_INVOICED",
+              "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED",
+              "VEHICLE_SALE_REVERSAL_TRADE_IN",
+              "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK",
+              "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "saleId",
+          "saleNumber",
+          "vehicleId",
+          "status",
+          "eligible",
+          "blockedCode"
+        ]
+      },
       "UpsertVehicleSaleTradeInDto": {
         "type": "object",
         "properties": {
@@ -67558,7 +67855,7 @@
             "type": "string",
             "format": "date",
             "nullable": true,
-            "description": "Accepted for compatibility but ignored; effectiveFrom is immutable."
+            "description": "New start date. Only a version that has not started yet may change it."
           }
         },
         "required": [
@@ -74641,6 +74938,10 @@
             "type": "string",
             "description": "Amount still collectable: gross minus finalized credit notes minus settled payments (never negative). Set on GET only."
           },
+          "invoiceCredit": {
+            "type": "string",
+            "description": "Customer credit of this invoice (paid beyond gross minus credit notes), the cap for a payout or offset. Set on GET only."
+          },
           "payment": {
             "nullable": true,
             "description": "The most recent individual payment. Its amount is the value of that payment.",
@@ -74733,6 +75034,66 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "RecordCreditPayoutDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14"
+          },
+          "amount": {
+            "type": "string",
+            "example": "60.00",
+            "description": "EUR, up to the open amount."
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 140,
+            "description": "Short reference. No personal data."
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "bookingDate",
+          "amount",
+          "reference"
+        ]
+      },
+      "RecordCreditOffsetDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14"
+          },
+          "targetInvoiceId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Open invoice that receives the credit."
+          },
+          "amount": {
+            "type": "string",
+            "example": "60.00",
+            "description": "EUR, up to credit and open amount."
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "bookingDate",
+          "targetInvoiceId",
+          "amount"
         ]
       },
       "ReconcileSettlementDto": {

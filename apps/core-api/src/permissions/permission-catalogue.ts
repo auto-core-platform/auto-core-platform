@@ -809,6 +809,11 @@ const DEFINITIONS = [
   ],
   ['vehicle_sale.read', 'Fahrzeugverkäufe ansehen', 'View vehicle sales'],
   [
+    'vehicle_sale.reverse',
+    'Fahrzeugverkauf rückabwickeln',
+    'Reverse vehicle sale',
+  ],
+  [
     'vehicle_sale.trade_in.remove',
     'Inzahlungnahme entfernen',
     'Remove trade-in',

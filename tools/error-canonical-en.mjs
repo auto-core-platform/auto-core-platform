@@ -238,6 +238,16 @@ export const CANONICAL_EN_MESSAGES = {
     'No rule is configured for contracts before 01/01/2022.',
   GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER:
     'Shortening the statutory warranty period requires a consumer purchase.',
+  VEHICLE_SALE_REVERSAL_NOT_INVOICED:
+    "Only an invoiced vehicle sale can be taken back.",
+  VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED:
+    "The sale invoice is not fully credited.",
+  VEHICLE_SALE_REVERSAL_TRADE_IN:
+    "A sale with a trade-in cannot be taken back automatically. Please settle the trade-in first.",
+  VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK:
+    "The vehicle was not sold from margin-scheme stock, or its cost basis is missing.",
+  VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD:
+    "The vehicle no longer belongs to the buyer or was sold again.",
   VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK:
     'New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.',
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:

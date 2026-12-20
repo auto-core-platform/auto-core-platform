@@ -307,6 +307,7 @@ export type PermissionId =
   | 'vehicle_sale.finalize'
   | 'vehicle_sale.gewaehrleistung.correct'
   | 'vehicle_sale.read'
+  | 'vehicle_sale.reverse'
   | 'vehicle_sale.trade_in.remove'
   | 'vehicle_sale.trade_in.update'
   | 'vehicle_sale.update'

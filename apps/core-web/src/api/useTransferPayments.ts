@@ -11,7 +11,7 @@ import { generateId } from '@/lib/id'
 
 export type RecordTransferInput = { bookingDate: string; amount: string; reference: string }
 
-async function postTransfer(path: string, payload: unknown): Promise<SettlementResponse> {
+export async function postTransfer(path: string, payload: unknown): Promise<SettlementResponse> {
   const response = await fetchWithAuth(path, {
     method: 'POST',
     credentials: 'include',
