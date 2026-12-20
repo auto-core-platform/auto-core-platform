@@ -37972,6 +37972,12 @@
               "$ref": "#/components/schemas/SourceCategoryDefinitionDto"
             }
           },
+          "optional_source_categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCategoryDefinitionDto"
+            }
+          },
           "mapping_readiness": {
             "$ref": "#/components/schemas/AccountingProfileReadinessDto"
           }
@@ -37987,6 +37993,7 @@
           "export_missing_fields",
           "mapping_rules",
           "required_source_categories",
+          "optional_source_categories",
           "mapping_readiness"
         ]
       },
