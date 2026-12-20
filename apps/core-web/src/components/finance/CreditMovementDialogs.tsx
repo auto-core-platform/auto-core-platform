@@ -234,10 +234,9 @@ function TargetSelect({
   )
 }
 
-/** "Mit Rechnung verrechnen": open invoices of the customer; the amount follows the choice (AUT-2945). */
-export function OffsetCreditDialog({ invoiceId, credit, open, onOpenChange }: Props) {
+/** State, limits and submit of the offset dialog: the amount follows the chosen invoice (AUT-2945). */
+function useOffsetForm({ invoiceId, credit, open, onOpenChange }: Props) {
   const { t } = useTranslation('finance')
-  const ids = { target: useId(), amount: useId(), reason: useId() }
   const today = todayInputValue()
   const [date, setDate] = useState(today)
   const [targetId, setTargetId] = useState('')
@@ -245,13 +244,11 @@ export function OffsetCreditDialog({ invoiceId, credit, open, onOpenChange }: Pr
   const candidates = useCreditOffsetCandidates(invoiceId, open)
   const offset = useOffsetCredit(invoiceId)
   const list = candidates.data ?? []
-  const empty = !candidates.isLoading && !candidates.isError && list.length === 0
-  const target = list.find((candidate) => candidate.invoiceId === targetId)
-  const targetOutstanding = target ? Number(target.outstanding) : undefined
-  const limit = targetOutstanding === undefined ? credit : Math.min(credit, targetOutstanding)
-  const shownAmount = amount ?? suggestedCreditAmount(credit, targetOutstanding)
+  const targetOutstanding = Number(list.find((candidate) => candidate.invoiceId === targetId)?.outstanding ?? NaN)
+  const outstanding = Number.isNaN(targetOutstanding) ? undefined : targetOutstanding
+  const shownAmount = amount ?? suggestedCreditAmount(credit, outstanding)
+  const limit = Math.min(credit, outstanding ?? credit)
   const blocker = creditBlocker('offset', { date, amount: shownAmount, targetId }, today, limit)
-  const reason = blocker ? t(`settlement.credit.disabled.${blocker}`) : null
 
   const submit = () => {
     const parsed = parseTransferAmount(shownAmount)
@@ -270,46 +267,64 @@ export function OffsetCreditDialog({ invoiceId, credit, open, onOpenChange }: Pr
     )
   }
 
+  return {
+    today,
+    date,
+    setDate,
+    targetId,
+    selectTarget: (value: string) => {
+      setTargetId(value)
+      setAmount(null)
+    },
+    setAmount,
+    shownAmount,
+    candidates,
+    list,
+    empty: !candidates.isLoading && !candidates.isError && list.length === 0,
+    blockerKey: blocker,
+    pending: offset.isPending,
+    submit,
+  }
+}
+
+/** "Mit Rechnung verrechnen": open invoices of the customer; the amount follows the choice (AUT-2945). */
+export function OffsetCreditDialog(props: Props) {
+  const { t } = useTranslation('finance')
+  const ids = { target: useId(), amount: useId(), reason: useId() }
+  const form = useOffsetForm(props)
+  const reason = form.blockerKey ? t(`settlement.credit.disabled.${form.blockerKey}`) : null
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="max-sm:max-w-[calc(100vw-2rem)]">
         <DialogHeader>
           <DialogTitle>{t('settlement.credit.offsetTitle')}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            {t('settlement.credit.available', { amount: formatCurrency(credit) })}
+            {t('settlement.credit.available', { amount: formatCurrency(props.credit) })}
           </p>
-          <CandidateStatus state={candidates} count={list.length} />
-          {empty ? null : (
+          <CandidateStatus state={form.candidates} count={form.list.length} />
+          {form.empty ? null : (
             <>
-              <TargetSelect
-                id={ids.target}
-                value={targetId}
-                list={list}
-                onChange={(value) => {
-                  setTargetId(value)
-                  setAmount(null)
-                }}
-              />
+              <TargetSelect id={ids.target} value={form.targetId} list={form.list} onChange={form.selectTarget} />
               <DateAmountFields
                 amountId={ids.amount}
-                date={date}
-                today={today}
-                onDate={setDate}
-                amount={shownAmount}
-                onAmount={setAmount}
+                date={form.date}
+                today={form.today}
+                onDate={form.setDate}
+                amount={form.shownAmount}
+                onAmount={form.setAmount}
               />
             </>
           )}
         </div>
-        {empty ? null : (
+        {form.empty ? null : (
           <SubmitFooter
             label={t('settlement.credit.offsetSubmit')}
-            disabled={Boolean(blocker) || offset.isPending}
+            disabled={Boolean(form.blockerKey) || form.pending}
             reasonId={ids.reason}
             reason={reason}
-            onClick={submit}
+            onClick={form.submit}
           />
         )}
       </DialogContent>
