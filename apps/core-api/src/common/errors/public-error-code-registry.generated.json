@@ -1274,6 +1274,10 @@
       "public": false,
       "params": []
     },
+    "EXPORT_AMOUNT_UNWRITABLE": {
+      "public": false,
+      "params": []
+    },
     "EXPORT_BLOCKED": {
       "public": true,
       "params": []
@@ -4248,7 +4252,9 @@
     },
     "TENANT_CONTEXT_MISMATCH": {
       "public": true,
-      "params": ["activeTenantId"]
+      "params": [
+        "activeTenantId"
+      ]
     },
     "TENANT_INACTIVE": {
       "public": true,

@@ -152,6 +152,7 @@
       "CANCELLED_DOCUMENT": "Cancelled",
       "INACTIVE_SITE_BLOCKED": "Inactive site",
       "MISSING_CREDITOR_ACCOUNT": "Creditor account missing",
+      "EXPORT_AMOUNT_UNWRITABLE": "Amount not exportable",
       "PURCHASE_NUMBER_UNWRITABLE": "Invoice number not exportable",
       "PURCHASE_PROFILE_UNSUPPORTED": "Profile has no purchase bills",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Tax rate without input tax code"
@@ -176,6 +177,7 @@
       "CANCELLED_DOCUMENT": "Cancelled invoice: missing from the file. Book manually only if needed.",
       "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
       "MISSING_CREDITOR_ACCOUNT": "Enter the creditor account on the vendor (digits only).",
+      "EXPORT_AMOUNT_UNWRITABLE": "Check the document: line amounts must be numbers with two decimals. Negative lines cannot be booked in this profile.",
       "PURCHASE_NUMBER_UNWRITABLE": "Cancel the posted bill and enter it again with a valid number (no “;”, quotes or leading “-”, “+”, “=”, “@”).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Set a purchase expense account in the export profile. BMD has no purchase bills: post manually.",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Set the tax code for this rate in the export profile. Otherwise post manually."
