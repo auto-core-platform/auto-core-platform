@@ -48,19 +48,6 @@ describe('Auftragszeit nach korrigiertem automatischem Gehen (AUT-3001, e2e)', (
         select: { id: true },
       });
       siteId = site.id;
-      const owner = await prisma.user.findFirstOrThrow({
-        where: { firebaseUid: tenant.firebaseUid },
-        select: { id: true },
-      });
-      await prisma.siteMembership.create({
-        data: {
-          tenant_id: tenantId,
-          user_id: owner.id,
-          site_id: siteId,
-          is_active: true,
-        },
-      });
-
       const employee = await seedTestEmployee(prisma, {
         tenantId,
         name: 'Labor Mechaniker',
