@@ -21,6 +21,7 @@ import {
   readIbanHmacSecret,
 } from './bank-iban-fingerprint.js';
 import {
+  LINK_WINDOW_DAYS,
   matchPayable,
   payableOpen,
   planPayable,
@@ -63,6 +64,7 @@ const PAYABLE_SELECT = {
       id: true,
       amount: true,
       discount_amount: true,
+      paid_at: true,
       bank_transaction_id: true,
     },
   },
@@ -112,15 +114,29 @@ function toPayableInvoice(
       id: p.id,
       amount: p.amount,
       discount: p.discount_amount,
+      paidAt: p.paid_at,
       linkedToBank: p.bank_transaction_id !== null,
     })),
   };
 }
 
-/** Posted bills with an open amount, plus paid ones holding a hand-recorded payment no debit has claimed. */
+type PaidWindow = { from: Date; to: Date };
+
+/** Payment days that can belong to debits booked on the given days (see LINK_WINDOW_DAYS). */
+function paidWindow(days: readonly Date[]): PaidWindow {
+  const times = days.map((day) => day.getTime());
+  const margin = LINK_WINDOW_DAYS * 86_400_000;
+  return {
+    from: new Date(Math.min(...times) - margin),
+    to: new Date(Math.max(...times) + margin),
+  };
+}
+
+/** Posted bills with an open amount, plus paid ones holding a recent hand-recorded payment no debit has claimed. */
 function payableWhere(
   tenantId: string,
   extra: Prisma.PurchaseInvoiceWhereInput,
+  window: PaidWindow,
 ): Prisma.PurchaseInvoiceWhereInput {
   return {
     tenant_id: tenantId,
@@ -134,6 +150,7 @@ function payableWhere(
             tenant_id: tenantId,
             cancelled_at: null,
             bank_transaction_id: null,
+            paid_at: { gte: window.from, lte: window.to },
           },
         },
       },
@@ -145,12 +162,13 @@ async function forEachPayablePage(
   db: Database,
   tenantId: string,
   extra: Prisma.PurchaseInvoiceWhereInput,
+  window: PaidWindow,
   visit: (rows: PayableRow[]) => boolean | void,
 ) {
   let afterId: string | undefined;
   for (;;) {
     const rows = await db.purchaseInvoice.findMany({
-      where: payableWhere(tenantId, extra),
+      where: payableWhere(tenantId, extra, window),
       select: PAYABLE_SELECT,
       orderBy: { id: 'asc' },
       take: PAGE_SIZE,
@@ -199,29 +217,35 @@ export class BankPayableService {
     const secret = readIbanHmacSecret();
     const debit = debitEvidence(transfer);
     const found: BankSuggestionsDto['data'] = [];
-    await forEachPayablePage(db, transfer.tenant_id, {}, (rows) => {
-      for (const row of rows) {
-        const invoice = toPayableInvoice(row, transfer.tenant_id, secret);
-        const match = matchPayable(debit, invoice);
-        if (!match) continue;
-        const open = payableOpen(invoice);
-        const discount =
-          match.plan.kind === 'create' ? match.plan.discount : null;
-        found.push({
-          invoiceId: invoice.id,
-          invoiceNumber: invoice.number ?? invoice.vendorInvoiceNumber,
-          outstandingAmount: open.toFixed(2),
-          suggestedAmount: match.plan.amount.toFixed(2),
-          remainingInvoiceAmount: Prisma.Decimal.max(
-            open.minus(match.plan.amount).minus(discount ?? 0),
-            0,
-          ).toFixed(2),
-          unallocatedTransferAmount: '0.00',
-          score: match.score,
-          reasons: match.reasons,
-        });
-      }
-    });
+    await forEachPayablePage(
+      db,
+      transfer.tenant_id,
+      {},
+      paidWindow([transfer.booking_date]),
+      (rows) => {
+        for (const row of rows) {
+          const invoice = toPayableInvoice(row, transfer.tenant_id, secret);
+          const match = matchPayable(debit, invoice);
+          if (!match) continue;
+          const open = payableOpen(invoice);
+          const discount =
+            match.plan.kind === 'create' ? match.plan.discount : null;
+          found.push({
+            invoiceId: invoice.id,
+            invoiceNumber: invoice.number ?? invoice.vendorInvoiceNumber,
+            outstandingAmount: open.toFixed(2),
+            suggestedAmount: match.plan.amount.toFixed(2),
+            remainingInvoiceAmount: Prisma.Decimal.max(
+              open.minus(match.plan.amount).minus(discount ?? 0),
+              0,
+            ).toFixed(2),
+            unallocatedTransferAmount: '0.00',
+            score: match.score,
+            reasons: match.reasons,
+          });
+        }
+      },
+    );
     return found
       .sort(
         (a, b) => b.score - a.score || a.invoiceId.localeCompare(b.invoiceId),
@@ -240,27 +264,33 @@ export class BankPayableService {
     const debit = debitEvidence(transfer);
     const { where, amount } = candidateWhere(query.trim());
     const data: BankCandidatesDto['data'] = [];
-    await forEachPayablePage(db, transfer.tenant_id, where, (rows) => {
-      for (const row of rows) {
-        const invoice = toPayableInvoice(row, transfer.tenant_id, secret);
-        const plan = planPayable(debit, invoice);
-        if (!plan) continue;
-        if (
-          amount &&
-          !payableOpen(invoice).equals(amount) &&
-          !invoice.total.equals(amount)
-        )
-          continue;
-        data.push({
-          invoiceId: invoice.id,
-          invoiceNumber: invoice.number ?? invoice.vendorInvoiceNumber,
-          customerName: invoice.vendorName,
-          outstandingAmount: payableOpen(invoice).toFixed(2),
-          suggestedAmount: plan.amount.toFixed(2),
-        });
-      }
-      return data.length < CANDIDATE_LIMIT;
-    });
+    await forEachPayablePage(
+      db,
+      transfer.tenant_id,
+      where,
+      paidWindow([transfer.booking_date]),
+      (rows) => {
+        for (const row of rows) {
+          const invoice = toPayableInvoice(row, transfer.tenant_id, secret);
+          const plan = planPayable(debit, invoice);
+          if (!plan) continue;
+          if (
+            amount &&
+            !payableOpen(invoice).equals(amount) &&
+            !invoice.total.equals(amount)
+          )
+            continue;
+          data.push({
+            invoiceId: invoice.id,
+            invoiceNumber: invoice.number ?? invoice.vendorInvoiceNumber,
+            customerName: invoice.vendorName,
+            outstandingAmount: payableOpen(invoice).toFixed(2),
+            suggestedAmount: plan.amount.toFixed(2),
+          });
+        }
+        return data.length < CANDIDATE_LIMIT;
+      },
+    );
     return { data: data.slice(0, CANDIDATE_LIMIT) };
   }
 
@@ -276,16 +306,25 @@ export class BankPayableService {
     const hits = new Set<number>();
     if (debits.length === 0) return hits;
     const secret = readIbanHmacSecret();
-    await forEachPayablePage(db, tenantId, {}, (rows) => {
-      const invoices = rows.map((row) =>
-        toPayableInvoice(row, tenantId, secret),
-      );
-      debits.forEach((debit, index) => {
-        if (debit && invoices.some((invoice) => matchPayable(debit, invoice))) {
-          hits.add(index);
-        }
-      });
-    });
+    await forEachPayablePage(
+      db,
+      tenantId,
+      {},
+      paidWindow(debits.flatMap((debit) => (debit ? [debit.bookingDate] : []))),
+      (rows) => {
+        const invoices = rows.map((row) =>
+          toPayableInvoice(row, tenantId, secret),
+        );
+        debits.forEach((debit, index) => {
+          if (
+            debit &&
+            invoices.some((invoice) => matchPayable(debit, invoice))
+          ) {
+            hits.add(index);
+          }
+        });
+      },
+    );
     return hits;
   }
 
@@ -351,7 +390,11 @@ export class BankPayableService {
     ]);
     if (!locked) throw bankInvoiceNotFound();
     const row = await tx.purchaseInvoice.findFirst({
-      where: payableWhere(access.tenantId, { id: invoiceId }),
+      where: payableWhere(
+        access.tenantId,
+        { id: invoiceId },
+        paidWindow([transfer.booking_date]),
+      ),
       select: PAYABLE_SELECT,
     });
     if (!row) throw bankInvoiceNotOpen('PAID');

@@ -34,6 +34,7 @@ export type PayableInvoice = {
     id: string;
     amount: Decimal;
     discount: Decimal;
+    paidAt: Date;
     linkedToBank: boolean;
   }[];
 };
@@ -74,11 +75,31 @@ function isSkontoAmount(
   return skonto.gt(0) && debit.amount.minus(open.minus(skonto)).abs().lte(CENT);
 }
 
-/** A payment recorded by hand with exactly the debited amount that no debit has claimed yet. */
+/** Days a hand-recorded payment may lie from the booking day of the debit to count as the same payment. */
+export const LINK_WINDOW_DAYS = 14;
+const DAY_MS = 86_400_000;
+
+function daysApart(a: Date, b: Date): number {
+  return Math.round(Math.abs(a.getTime() - b.getTime()) / DAY_MS);
+}
+
+/**
+ * A payment recorded by hand with exactly the debited amount, close to the booking day, that no debit has
+ * claimed yet. The nearest one wins, so older same-amount payments of recurring bills are never linked.
+ */
 function manualPaymentFor(debit: PayableDebit, invoice: PayableInvoice) {
-  return invoice.payments.find(
-    (p) => !p.linkedToBank && p.amount.equals(debit.amount),
-  );
+  return invoice.payments
+    .filter(
+      (p) =>
+        !p.linkedToBank &&
+        p.amount.equals(debit.amount) &&
+        daysApart(p.paidAt, debit.bookingDate) <= LINK_WINDOW_DAYS,
+    )
+    .sort(
+      (a, b) =>
+        daysApart(a.paidAt, debit.bookingDate) -
+        daysApart(b.paidAt, debit.bookingDate),
+    )[0];
 }
 
 /** How a debit settles a bill, or null when it cannot (the debit exceeds what is open). */
@@ -168,6 +189,10 @@ function counterpartyReasons(
   return reasons;
 }
 
+function linkedPaidAt(invoice: PayableInvoice, paymentId: string): Date {
+  return invoice.payments.find((p) => p.id === paymentId)!.paidAt;
+}
+
 export type PayableMatch = {
   plan: PayablePlan;
   score: number;
@@ -197,9 +222,13 @@ export function matchPayable(
     ...(reference ? [reference] : []),
     ...counterparty,
   ];
-  return {
-    plan,
-    reasons,
-    score: reasons.reduce((sum, r) => sum + BANK_MATCH_WEIGHTS[r.code], 0),
-  };
+  const base = reasons.reduce((sum, r) => sum + BANK_MATCH_WEIGHTS[r.code], 0);
+  // Linking ranks below booking an open bill of equal evidence, and nearer payments rank first.
+  const linkPenalty =
+    plan.kind === 'link'
+      ? (1 +
+          daysApart(linkedPaidAt(invoice, plan.paymentId), debit.bookingDate)) /
+        100
+      : 0;
+  return { plan, reasons, score: base - linkPenalty };
 }

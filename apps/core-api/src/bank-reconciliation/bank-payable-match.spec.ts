@@ -151,7 +151,13 @@ describe('Skonto', () => {
     const bill = invoice({
       ...WITH_SKONTO,
       payments: [
-        { id: 'p1', amount: D(100), discount: D(0), linkedToBank: true },
+        {
+          id: 'p1',
+          amount: D(100),
+          discount: D(0),
+          paidAt: BOOKING,
+          linkedToBank: true,
+        },
       ],
     });
     expect(availableSkonto(bill, BOOKING)).toEqual(D(0));
@@ -163,6 +169,7 @@ describe('payment recorded by hand', () => {
     id: 'p-hand',
     amount: D('763.20'),
     discount: D(0),
+    paidAt: new Date('2026-03-09T00:00:00.000Z'),
     linkedToBank: false,
   };
 
@@ -184,5 +191,29 @@ describe('payment recorded by hand', () => {
       payments: [{ ...recorded, linkedToBank: true }],
     });
     expect(planPayable(debit(), claimed)).toBeNull();
+  });
+
+  it('ignores a payment recorded long before the booking day', () => {
+    const old = invoice({
+      payments: [{ ...recorded, paidAt: new Date('2025-03-09T00:00:00.000Z') }],
+    });
+    expect(planPayable(debit(), old)).toBeNull();
+  });
+
+  it('prefers the nearer of two paid bills with the same amount', () => {
+    const near = invoice({ id: 'near', payments: [recorded] });
+    const far = invoice({
+      id: 'far',
+      payments: [
+        {
+          ...recorded,
+          id: 'p-far',
+          paidAt: new Date('2026-02-27T00:00:00.000Z'),
+        },
+      ],
+    });
+    expect(matchPayable(debit(), near)!.score).toBeGreaterThan(
+      matchPayable(debit(), far)!.score,
+    );
   });
 });

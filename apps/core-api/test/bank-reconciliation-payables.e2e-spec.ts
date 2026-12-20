@@ -16,10 +16,18 @@ import {
 import { teardownTestApp } from './test-lifecycle.js';
 
 const SUPPLIER = 'Teile Lieferant GmbH';
+const IBAN_ONLY_SUPPLIER = 'Reifen Handel KG';
+const IBAN_ONLY_IBAN = 'DE89370400440532013000';
 
 function statement(
   receivingIban: string,
-  entries: { amount: string; bankRef: string; payee: string; text: string }[],
+  entries: {
+    amount: string;
+    bankRef: string;
+    payee: string;
+    text: string;
+    payeeIban?: string;
+  }[],
 ) {
   const day = new Date().toISOString().slice(0, 10);
   const xml = entries
@@ -28,7 +36,7 @@ function statement(
         e,
       ) => `<Ntry><Amt Ccy="EUR">${e.amount}</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts>
         <BookgDt><Dt>${day}</Dt></BookgDt><AcctSvcrRef>${e.bankRef}</AcctSvcrRef>
-        <NtryDtls><TxDtls><RltdPties><Cdtr><Nm>${e.payee}</Nm></Cdtr></RltdPties>
+        <NtryDtls><TxDtls><RltdPties><Dbtr><Nm>Wir GmbH</Nm></Dbtr><DbtrAcct><Id><IBAN>${receivingIban}</IBAN></Id></DbtrAcct><Cdtr><Nm>${e.payee}</Nm></Cdtr>${e.payeeIban ? `<CdtrAcct><Id><IBAN>${e.payeeIban}</IBAN></Id></CdtrAcct>` : ''}</RltdPties>
         <RmtInf><Ustrd>${e.text}</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>`,
     )
     .join('');
@@ -376,5 +384,99 @@ describe('Bank reconciliation: debits against incoming bills (e2e)', () => {
     expect(
       ignored.body.data.map((item: { amount: string }) => item.amount),
     ).toContain('12.00');
+  });
+
+  it('suggests by the payee IBAN of a real statement debit when name and reference differ', async () => {
+    const vendor = await prisma.vendor.create({
+      data: {
+        tenant_id: tenantId,
+        name: IBAN_ONLY_SUPPLIER,
+        iban: IBAN_ONLY_IBAN,
+        email: `vendor-${randomUUID()}@example.com`,
+        account_number: `6${Date.now().toString().slice(-8)}`,
+      },
+    });
+    const invoice = await bill('ER-PAY-IBAN', 500, { vendor_id: vendor.id });
+    await request(app.getHttpServer())
+      .post('/api/bank-reconciliation/imports')
+      .set('Authorization', admin)
+      .attach(
+        'file',
+        statement(fixture.receivingIban, [
+          {
+            amount: '200.00',
+            bankRef: `ref-${randomUUID()}`,
+            payee: 'Abweichender Name',
+            text: 'Anzahlung',
+            payeeIban: IBAN_ONLY_IBAN,
+          },
+        ]),
+        'iban.xml',
+      )
+      .expect(200);
+    const row = await prisma.bankTransaction.findFirstOrThrow({
+      where: { tenant_id: tenantId, amount: 200, is_credit: false },
+    });
+    expect(row.status).toBe('UNMATCHED');
+    expect(row.remitter_iban_last4).toBe('3000');
+    const found = await suggestions(row.id).expect(200);
+    expect(found.body.data[0]).toMatchObject({
+      invoiceId: invoice.id,
+      suggestedAmount: '200.00',
+      reasons: [{ code: 'IBAN_MATCHES_VENDOR', value: IBAN_ONLY_SUPPLIER }],
+    });
+  });
+
+  it('links only the recent hand-recorded payment, never one from a year ago', async () => {
+    const yearAgo = new Date(day.getTime() - 365 * 86_400_000);
+    const oldBill = await bill('ER-PAY-OLD', 99, {
+      status: 'PAID',
+      invoice_date: yearAgo,
+      due_date: yearAgo,
+    });
+    await prisma.purchaseInvoicePayment.create({
+      data: {
+        tenant_id: tenantId,
+        purchase_invoice_id: oldBill.id,
+        paid_at: yearAgo,
+        amount: 99,
+      },
+    });
+    const recentBill = await bill('ER-PAY-RECENT', 99, { status: 'PAID' });
+    await prisma.purchaseInvoicePayment.create({
+      data: {
+        tenant_id: tenantId,
+        purchase_invoice_id: recentBill.id,
+        paid_at: day,
+        amount: 99,
+      },
+    });
+    const transfer = await debit(99, 'Miete Teile');
+    const found = await suggestions(transfer.id).expect(200);
+    expect(
+      found.body.data.map((m: { invoiceId: string }) => m.invoiceId),
+    ).toEqual([recentBill.id]);
+    await confirm(transfer.id, oldBill.id).expect(409);
+  });
+
+  it('cancelling the payment in Verbindlichkeiten returns the debit to the open list', async () => {
+    const invoice = await bill('ER-PAY-CANCEL', 70);
+    const transfer = await debit(70, 'ER-PAY-CANCEL');
+    await confirm(transfer.id, invoice.id).expect(200);
+    const paymentId = (await billState(invoice.id)).payments[0].id;
+    await request(app.getHttpServer())
+      .patch(
+        `/api/purchase-invoices/${invoice.id}/payments/${paymentId}/cancel`,
+      )
+      .set('Authorization', admin)
+      .send({ reason: 'Falsch erfasst' })
+      .expect(200);
+    const row = await prisma.bankTransaction.findFirstOrThrow({
+      where: { tenant_id: tenantId, id: transfer.id },
+    });
+    expect(row.status).toBe('UNMATCHED');
+    expect(row.version).toBe(3);
+    const again = await suggestions(transfer.id).expect(200);
+    expect(again.body.data[0].invoiceId).toBe(invoice.id);
   });
 });

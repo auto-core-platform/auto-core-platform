@@ -23,7 +23,13 @@ export function bankTransaction(overrides: Record<string, unknown>) {
   }
 }
 
-export function bankSuggestion(invoiceId: string, invoiceNumber: string, amount: string, score = 90) {
+export function bankSuggestion(
+  invoiceId: string,
+  invoiceNumber: string,
+  amount: string,
+  score = 90,
+  reasons: { code: string; value: string }[] = [{ code: 'INVOICE_NO_IN_REFERENCE', value: invoiceNumber }],
+) {
   return {
     invoiceId,
     invoiceNumber,
@@ -32,7 +38,7 @@ export function bankSuggestion(invoiceId: string, invoiceNumber: string, amount:
     remainingInvoiceAmount: '0.00',
     unallocatedTransferAmount: '0.00',
     score,
-    reasons: [{ code: 'INVOICE_NO_IN_REFERENCE', value: invoiceNumber }],
+    reasons,
   }
 }
 

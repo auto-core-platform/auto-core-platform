@@ -281,3 +281,31 @@ describe('parseCamt053', () => {
     });
   });
 });
+
+describe('parseCamt053 payee account of a debit (AUT-2914)', () => {
+  const debit = (parties: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><Stmt>
+  <Id>S1</Id><Acct><Id><IBAN>AT611904300234573201</IBAN></Id></Acct>
+  <Ntry><Amt Ccy="EUR">763.20</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts>
+    <BookgDt><Dt>2026-11-10</Dt></BookgDt><AcctSvcrRef>D-1</AcctSvcrRef>
+    <NtryDtls><TxDtls><RltdPties>${parties}</RltdPties></TxDtls></NtryDtls></Ntry>
+</Stmt></BkToCstmrStmt></Document>`;
+
+  it('reads the creditor account, not our own debtor account', () => {
+    const entry = parseCamt053(
+      debit(`<Dbtr><Nm>Wir GmbH</Nm></Dbtr>
+        <DbtrAcct><Id><IBAN>AT611904300234573201</IBAN></Id></DbtrAcct>
+        <Cdtr><Nm>Teile Lieferant GmbH</Nm></Cdtr>
+        <CdtrAcct><Id><IBAN>de89 3704 0044 0532 0130 00</IBAN></Id></CdtrAcct>`),
+    ).statements[0].entries[0];
+    expect(entry.remitterIban).toBe('DE89370400440532013000');
+    expect(entry.remitterName).toBe('Teile Lieferant GmbH');
+  });
+
+  it('has no payee account when only our own debtor account is given', () => {
+    const entry = parseCamt053(
+      debit(`<DbtrAcct><Id><IBAN>AT611904300234573201</IBAN></Id></DbtrAcct>`),
+    ).statements[0].entries[0];
+    expect(entry.remitterIban).toBeNull();
+  });
+});

@@ -335,8 +335,18 @@ function extractRemitterName(
   );
 }
 
-function extractRemitterIban(txDtls: XmlNode | undefined): string | null {
-  const raw = pathText(txDtls, 'RltdPties', 'DbtrAcct', 'Id', 'IBAN');
+function extractRemitterIban(
+  txDtls: XmlNode | undefined,
+  isCredit: boolean,
+): string | null {
+  // On a debit DbtrAcct is our own account; the payee's account is CdtrAcct (AUT-2914).
+  const raw = pathText(
+    txDtls,
+    'RltdPties',
+    isCredit ? 'DbtrAcct' : 'CdtrAcct',
+    'Id',
+    'IBAN',
+  );
   return raw ? normalizeIban(raw) : null;
 }
 
@@ -424,7 +434,7 @@ function parseEntry(
     valueDate,
     bankRef,
     remitterName: extractRemitterName(txDtls, isCredit),
-    remitterIban: extractRemitterIban(txDtls),
+    remitterIban: extractRemitterIban(txDtls, isCredit),
     referenceText: extractReferenceText(entry, txDtls),
   };
 }
