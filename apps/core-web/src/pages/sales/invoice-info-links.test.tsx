@@ -16,6 +16,9 @@ vi.mock('@/api/sales-orders', () => ({
   useSalesOrder: (id: string) => ({ data: id ? { order_number: 'SO-2026-4' } : undefined }),
 }))
 
+let mockOtherSite = false
+vi.mock('./use-invoice-site', () => ({ useInvoiceSite: () => ({ isOtherSite: mockOtherSite }) }))
+
 const invoice = {
   id: 'inv-1',
   customer_id: 'cust-1',
@@ -39,6 +42,7 @@ describe('invoice info links', () => {
   afterEach(() => {
     cleanup()
     mockPermissions = []
+    mockOtherSite = false
   })
 
   it('links customer (with phone), workshop order and vehicle for members with read access', () => {
@@ -68,5 +72,13 @@ describe('invoice info links', () => {
     renderRows({ ...invoice, vehicle: null, vehicle_id: null, workshop_order_id: null })
     expect(screen.getAllByRole('link')).toHaveLength(1)
     expect(screen.queryByText('Fahrzeug')).not.toBeInTheDocument()
+  })
+
+  it('AUT-2848: at another site the order number comes with the invoice and no order read is made', () => {
+    mockPermissions = ['workshop.order.read']
+    mockOtherSite = true
+    renderRows({ ...invoice, workshop_order: { order_number: 'WO-GRAZ-1' } } as Invoice)
+    expect(screen.getByRole('link', { name: 'WO-GRAZ-1' })).toHaveAttribute('href', '/workshop/orders/wo-1')
+    expect(screen.queryByText('WO-2026-0006')).not.toBeInTheDocument()
   })
 })

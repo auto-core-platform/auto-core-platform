@@ -34,6 +34,11 @@ export function InvoiceDueDateCell({ invoice }: { invoice: InvoiceListEntry }) {
   return <div className={overdue ? 'font-medium text-destructive' : undefined}>{formatDateShort(invoice.due_date)}</div>
 }
 
+export function InvoiceSiteCell({ invoice }: { invoice: InvoiceListEntry }) {
+  if (isDataTablePendingRow(invoice)) return null
+  return <div className="whitespace-nowrap">{invoice.site?.name ?? ''}</div>
+}
+
 export function InvoiceCustomerCell({
   invoice,
   onDismiss,

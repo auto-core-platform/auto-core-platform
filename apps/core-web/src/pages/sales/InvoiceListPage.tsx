@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useMySites } from '@/api/sites'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
@@ -30,6 +31,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import {
   InvoiceCustomerCell,
+  InvoiceSiteCell,
   InvoiceDateCell,
   InvoiceDueDateCell,
   InvoiceNumberCell,
@@ -61,6 +63,7 @@ export default function InvoiceListPage() {
     void ensureNamespaceLoaded('sales')
   }, [])
   const navigate = useNavigate()
+  const multiSite = (useMySites().data?.length ?? 0) > 1
   const access = useActionAccess()
   const queryClient = useQueryClient()
   const { queryParams, ...tableState } = useDataTableQuery({
@@ -142,6 +145,13 @@ export default function InvoiceListPage() {
       cell: ({ row }) => <InvoiceVehicleCell invoice={row.original} />,
     },
     {
+      id: 'site',
+      accessorFn: (row) => row.site?.name ?? '',
+      enableSorting: false,
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('invoices.list.columns.site')} />,
+      cell: ({ row }) => <InvoiceSiteCell invoice={row.original} />,
+    },
+    {
       accessorKey: 'status',
       meta: { mobile: 'status' },
       header: ({ column }) => (
@@ -178,9 +188,10 @@ export default function InvoiceListPage() {
     },
   ]
 
-  const columns = hideStatusColumn
-    ? allColumns.filter((column) => (column as { accessorKey?: string }).accessorKey !== 'status')
-    : allColumns
+  const hiddenAccessors = new Set([...(hideStatusColumn ? ['status'] : []), ...(multiSite ? [] : ['site'])])
+  const columns = allColumns.filter(
+    (column) => !hiddenAccessors.has((column as { accessorKey?: string; id?: string }).accessorKey ?? (column as { id?: string }).id ?? ''),
+  )
 
   return (
     <>

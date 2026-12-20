@@ -40647,6 +40647,18 @@
           "CANCELLED"
         ]
       },
+      "InvoiceSiteRefDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Graz"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "InvoiceOrderRefDto": {
         "type": "object",
         "properties": {
@@ -40856,6 +40868,21 @@
             "items": {
               "type": "number"
             }
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Site the invoice belongs to (AUT-2848). Payments are recorded at this site."
+          },
+          "site": {
+            "nullable": true,
+            "description": "Name of the invoice site, set on list and detail.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceSiteRefDto"
+              }
+            ]
           },
           "sales_order_id": {
             "type": "string",
@@ -41169,6 +41196,21 @@
               "type": "number"
             }
           },
+          "site_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Site the invoice belongs to (AUT-2848). Payments are recorded at this site."
+          },
+          "site": {
+            "nullable": true,
+            "description": "Name of the invoice site, set on list and detail.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceSiteRefDto"
+              }
+            ]
+          },
           "sales_order_id": {
             "type": "string",
             "nullable": true
@@ -41450,6 +41492,21 @@
             "items": {
               "type": "number"
             }
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Site the invoice belongs to (AUT-2848). Payments are recorded at this site."
+          },
+          "site": {
+            "nullable": true,
+            "description": "Name of the invoice site, set on list and detail.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceSiteRefDto"
+              }
+            ]
           },
           "sales_order_id": {
             "type": "string",

@@ -11,6 +11,9 @@ vi.mock('@/api/workshop', () => ({ useWorkshopOrder: vi.fn() }))
 let role: 'SALES' | 'TECH' = 'SALES'
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(role) }))
 
+let mockOtherSite = false
+vi.mock('./use-invoice-site', () => ({ useInvoiceSite: () => ({ isOtherSite: mockOtherSite }) }))
+
 const draft = { id: 'inv-1', status: 'DRAFT', workshop_order_id: 'wo-1' } as Invoice
 
 function renderCard() {
@@ -27,6 +30,7 @@ function renderCard() {
 afterEach(() => {
   cleanup()
   role = 'SALES'
+  mockOtherSite = false
 })
 
 describe('InvoiceWorkshopOrderCard', () => {
@@ -49,6 +53,19 @@ describe('InvoiceWorkshopOrderCard', () => {
     vi.mocked(useWorkshopOrder).mockReturnValue({ data: undefined } as never)
     renderCard()
     expect(screen.queryByRole('button', { name: 'Im Werkstattauftrag ausstellen' })).toBeNull()
+  })
+
+  it('AUT-2848: at another site it reads no order and shows the number from the invoice', () => {
+    mockOtherSite = true
+    vi.mocked(useWorkshopOrder).mockClear()
+    vi.mocked(useWorkshopOrder).mockReturnValue({ data: undefined } as never)
+    render(
+      <MemoryRouter>
+        <InvoiceWorkshopOrderCard invoice={{ ...draft, workshop_order: { order_number: 'WO-GRAZ-1' } } as Invoice} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('WO-GRAZ-1')).toBeInTheDocument()
+    expect(useWorkshopOrder).toHaveBeenCalledWith('')
   })
 
   it('applies only to workshop drafts', () => {

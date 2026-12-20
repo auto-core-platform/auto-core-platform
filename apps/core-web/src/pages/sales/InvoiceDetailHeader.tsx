@@ -1,6 +1,11 @@
 import type { Access } from '@/access/access'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { MapPin } from 'lucide-react'
+import { toast } from 'sonner'
+import { useSetActiveSite } from '@/api/sites'
+import { shellSwitchSiteFailedMessage } from '@/lib/shell-session-toasts'
+import { useInvoiceSite } from './use-invoice-site'
 import type { Invoice } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { InvoiceSettlementActions } from '@/components/finance/InvoiceSettlementActions'
@@ -46,6 +51,7 @@ function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; cov
   const { t } = useTranslation('sales')
   const coverageLabelKey = coverageStatus ? COVERAGE_LABEL_KEYS[coverageStatus] : undefined
   const partiallyPaid = isInvoicePartiallyPaid(invoice)
+  const site = useInvoiceSite(invoice)
 
   return (
     <div className="flex flex-wrap items-center gap-3 max-sm:gap-y-2">
@@ -58,6 +64,15 @@ function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; cov
       ) : null}
       {coverageLabelKey ? (
         <StatusBadge status="PARTIAL" label={t(coverageLabelKey)} />
+      ) : null}
+      {site.multiSite && site.siteName ? (
+        <span
+          data-testid="invoice-site-badge"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground"
+        >
+          <MapPin aria-hidden="true" className="size-4 shrink-0" />
+          {site.siteName}
+        </span>
       ) : null}
       {invoice.customer ? (
         <CustomerBlockBadge
@@ -128,14 +143,29 @@ function InvoiceDetailActions({
   isDownloadingPdf,
 }: InvoiceDetailActionsProps) {
   const { t } = useTranslation('sales')
-  const record = { ...invoice, coverageStatus }
+  const site = useInvoiceSite(invoice)
+  const switchableSiteId = site.isOtherSite && site.canSwitch ? site.siteId : null
+  const record = { ...invoice, coverageStatus, switchableSiteId }
   const [previewOpen, setPreviewOpen] = useState(false)
-  const context = { onCreateCreditNote, onDownloadPdf, onOpenPreview: () => setPreviewOpen(true) }
-  const { createCreditNote, downloadPdf, preview } = invoiceDetailActions(t)
+  const setActiveSite = useSetActiveSite()
+  const mutateSite = setActiveSite.mutateAsync
+  const context = useMemo(
+    () => ({
+      onCreateCreditNote,
+      onDownloadPdf,
+      onOpenPreview: () => setPreviewOpen(true),
+      switchSite: (siteId: string) => {
+        mutateSite(siteId).catch((error: unknown) => toast.error(shellSwitchSiteFailedMessage(error)))
+      },
+    }),
+    [onCreateCreditNote, onDownloadPdf, mutateSite],
+  )
+  const { createCreditNote, downloadPdf, preview, switchSite } = invoiceDetailActions(t, site.siteName)
   // A draft has no PDF (its preview is the customer document); a running PDF download hides the PDF action.
   const withPdf = invoice.status !== 'DRAFT' && !isDownloadingPdf
   usePublishCurrentRecordActions(
-    'invoice', record, withPdf ? [createCreditNote, preview, downloadPdf] : [createCreditNote, preview],
+    'invoice', record,
+    [createCreditNote, preview, ...(withPdf ? [downloadPdf] : []), ...(switchableSiteId ? [switchSite] : [])],
     context, access, invoice.invoice_number ?? invoice.id,
   )
   const showCreditNoteGuidance = isInvoiceCreditEligible(invoice) && !canManageCreditNote
@@ -148,6 +178,16 @@ function InvoiceDetailActions({
         </p>
       ) : null}
       <div className="flex flex-wrap items-start justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
+        {switchableSiteId ? (
+          <RegistryActionButton
+            action={switchSite}
+            record={record}
+            runContext={context}
+            access={access}
+            variant="default"
+            loading={setActiveSite.isPending}
+          />
+        ) : null}
         {showSettlement ? (
           <InvoiceSettlementActions
             invoiceId={invoice.id}
