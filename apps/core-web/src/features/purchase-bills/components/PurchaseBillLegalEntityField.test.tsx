@@ -19,7 +19,7 @@ const mutate = vi.fn()
 
 function setup(names: string[], activeEntity = 'le-2') {
   vi.mocked(useLegalEntities).mockReturnValue({
-    data: names.map((name, index) => ({ id: `le-${index + 1}`, name, is_active: true })),
+    data: names.map((name, index) => ({ id: `le-${index + 1}`, name, is_active: true, country_iso: 'DE' })),
   } as unknown as ReturnType<typeof useLegalEntities>)
   vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as unknown as ReturnType<typeof useAuthSession>)
   vi.mocked(useMySites).mockReturnValue({
@@ -52,6 +52,21 @@ describe('legal entity of a purchase bill (AUT-2882)', () => {
     fireEvent.keyDown(select, { key: 'ArrowDown' })
     fireEvent.click(await screen.findByRole('option', { name: 'Autohaus GmbH' }))
     expect(getLegalEntityChoice()).toBe('le-1')
+  })
+
+  it('offers only legal entities of the active site country', async () => {
+    setup(['Autohaus GmbH', 'Service GmbH'])
+    vi.mocked(useLegalEntities).mockReturnValue({
+      data: [
+        { id: 'le-1', name: 'Autohaus GmbH', is_active: true, country_iso: 'DE' },
+        { id: 'le-2', name: 'Service GmbH', is_active: true, country_iso: 'DE' },
+        { id: 'le-3', name: 'Werkstatt GmbH', is_active: true, country_iso: 'AT' },
+      ],
+    } as unknown as ReturnType<typeof useLegalEntities>)
+    render(<PurchaseBillLegalEntityField />)
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Rechtsträger' }), { key: 'ArrowDown' })
+    expect(await screen.findByRole('option', { name: 'Autohaus GmbH' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Werkstatt GmbH' })).toBeNull()
   })
 
   it('asks for a choice when there is no active site entity', () => {

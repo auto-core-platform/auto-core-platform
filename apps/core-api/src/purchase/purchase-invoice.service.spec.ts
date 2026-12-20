@@ -373,7 +373,10 @@ describe('PurchaseInvoiceService', () => {
     });
 
     it('stores an explicit choice that belongs to the tenant, scoped by tenant_id', async () => {
-      mockPrisma.legalEntity.findFirst.mockResolvedValue({ id: 'le-3' });
+      mockPrisma.legalEntity.findFirst.mockResolvedValue({
+        id: 'le-3',
+        country_iso: 'AT',
+      });
       await service.create({
         ...dto,
         legalEntityId: '6f1c1d1e-2b1a-4c7e-9a43-0d6c2f8a1b11',
@@ -383,9 +386,23 @@ describe('PurchaseInvoiceService', () => {
           id: '6f1c1d1e-2b1a-4c7e-9a43-0d6c2f8a1b11',
           tenant_id: 'tenant-1',
         },
-        select: { id: true },
+        select: { id: true, country_iso: true },
       });
       expect(storedEntity()).toBe('le-3');
+    });
+
+    it('rejects an explicit legal entity in another country than the active site (AT site, DE entity)', async () => {
+      mockPrisma.legalEntity.findFirst.mockResolvedValue({
+        id: 'le-de',
+        country_iso: 'DE',
+      });
+      await expect(
+        service.create({
+          ...dto,
+          legalEntityId: '6f1c1d1e-2b1a-4c7e-9a43-0d6c2f8a1b11',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.purchaseInvoice.create).not.toHaveBeenCalled();
     });
 
     it('rejects a legal entity of another tenant', async () => {
@@ -431,7 +448,10 @@ describe('PurchaseInvoiceService', () => {
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
         status: PurchaseInvoiceStatus.POSTED,
       });
-      mockPrisma.legalEntity.findFirst.mockResolvedValue({ id: ENTITY });
+      mockPrisma.legalEntity.findFirst.mockResolvedValue({
+        id: ENTITY,
+        country_iso: 'AT',
+      });
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
       service.findOne = jest.fn().mockResolvedValue({ id: 'inv-1' });
     });
@@ -462,6 +482,21 @@ describe('PurchaseInvoiceService', () => {
 
       mockPrisma.legalEntity.findFirst.mockResolvedValueOnce(null);
       await expect(service.assignLegalEntity('x', ENTITY)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses an entity of another country than the one the bill was checked for', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        status: PurchaseInvoiceStatus.POSTED,
+        legal_entity: { country_iso: 'AT' },
+      });
+      mockPrisma.legalEntity.findFirst.mockResolvedValue({
+        id: ENTITY,
+        country_iso: 'DE',
+      });
+      await expect(service.assignLegalEntity('inv-1', ENTITY)).rejects.toThrow(
         BadRequestException,
       );
       expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();

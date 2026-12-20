@@ -152,20 +152,28 @@ export class PurchaseInvoiceService {
 
   /**
    * AUT-2882: legal entity of a new bill. An explicit choice must belong to the
-   * tenant; otherwise the entity of the active site, else the tenant's only one.
+   * tenant and, when `country` is given, lie in that country: the VAT rates of
+   * the bill were checked against it (AUT-2883). Otherwise the entity of the
+   * active site, else the tenant's only one.
    */
   private async resolveLegalEntityId(
     tenantId: string,
     requested?: string,
+    country?: string,
   ): Promise<string | null> {
     if (requested) {
       const entity = await this.prisma.legalEntity.findFirst({
         where: { id: requested, tenant_id: tenantId },
-        select: { id: true },
+        select: { id: true, country_iso: true },
       });
       if (!entity) {
         throw new BadRequestException(
           'Legal entity not found or belongs to another tenant',
+        );
+      }
+      if (country && entity.country_iso !== country) {
+        throw new BadRequestException(
+          'The legal entity must be in the same country as the active site.',
         );
       }
       return entity.id;
@@ -180,6 +188,16 @@ export class PurchaseInvoiceService {
       take: 2,
     });
     return entities.length === 1 ? entities[0].id : null;
+  }
+
+  /** Country whose VAT rules apply to a bill: the legal entity of the active site. */
+  private async activeSiteCountry(tenantId: string): Promise<string> {
+    const site = await this.prisma.site.findFirst({
+      where: { id: await this.siteContext.getSiteId(), tenant_id: tenantId },
+      select: { legal_entity: { select: { country_iso: true } } },
+    });
+    if (!site) throw new NotFoundException('Active site not found');
+    return site.legal_entity.country_iso;
   }
 
   private async validateAndGetPoItems(
@@ -310,6 +328,7 @@ export class PurchaseInvoiceService {
     const legalEntityId = await this.resolveLegalEntityId(
       tenantId,
       data.legalEntityId,
+      await this.activeSiteCountry(tenantId),
     );
     const taxPolicy = await this.resolveTaxPolicy(tenantId);
     const poItemTotals = aggregatePoItemTotals(items);
@@ -379,7 +398,11 @@ export class PurchaseInvoiceService {
 
     await this.assertVendorExists(tenantId, data.vendorId);
     const requestedLegalEntityId = data.legalEntityId
-      ? await this.resolveLegalEntityId(tenantId, data.legalEntityId)
+      ? await this.resolveLegalEntityId(
+          tenantId,
+          data.legalEntityId,
+          await this.activeSiteCountry(tenantId),
+        )
       : null;
     const taxPolicy = await this.resolveTaxPolicy(tenantId);
     const poItemTotals = aggregatePoItemTotals(items);
@@ -515,7 +538,10 @@ export class PurchaseInvoiceService {
     const tenantId = await this.tenantContext.getTenantId();
     const invoice = await this.prisma.purchaseInvoice.findFirst({
       where: { id, tenant_id: tenantId },
-      select: { status: true },
+      select: {
+        status: true,
+        legal_entity: { select: { country_iso: true } },
+      },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
     if (invoice.status === PurchaseInvoiceStatus.CANCELLED) {
@@ -535,7 +561,13 @@ export class PurchaseInvoiceService {
         'The bill is already part of an accounting export.',
       );
     }
-    const entityId = await this.resolveLegalEntityId(tenantId, legalEntityId);
+    // The rates of the bill were checked for the country of its entity, else of the active site.
+    const entityId = await this.resolveLegalEntityId(
+      tenantId,
+      legalEntityId,
+      invoice.legal_entity?.country_iso ??
+        (await this.activeSiteCountry(tenantId)),
+    );
     await this.prisma.purchaseInvoice.updateMany({
       where: { id, tenant_id: tenantId },
       data: { legal_entity_id: entityId },

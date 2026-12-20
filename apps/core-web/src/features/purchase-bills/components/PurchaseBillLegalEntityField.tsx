@@ -16,16 +16,20 @@ function LegalEntitySelect({
   onChange,
   disabled,
   minEntities = 2,
+  referenceEntityId,
 }: {
   value: string
   onChange: (legalEntityId: string) => void
   disabled?: boolean
+  /** The bill's VAT rates follow this entity's country (AUT-2883): only entities of that country are offered. */
+  referenceEntityId: string
   /** A bill without entity needs the select with a single active entity too: the server may have left it open. */
   minEntities?: number
 }) {
   const { t } = useTranslation('finance')
   const { data: legalEntities = [] } = useLegalEntities()
-  const active = legalEntities.filter((entity) => entity.is_active !== false)
+  const country = legalEntities.find((entity) => entity.id === referenceEntityId)?.country_iso
+  const active = legalEntities.filter((entity) => entity.is_active !== false && (!country || entity.country_iso === country))
   if (active.length < minEntities) return null
   return (
     <div className="space-y-2 max-w-md">
@@ -46,26 +50,32 @@ function LegalEntitySelect({
   )
 }
 
+function useActiveSiteEntityId(): string {
+  const activeSiteId = useAuthSession().data?.activeSiteId
+  const { data: sites = [] } = useMySites()
+  return sites.find((site) => site.id === activeSiteId)?.legalEntityId ?? ''
+}
+
 /** Legal entity of a new bill (AUT-2882): preset from the active site, shown only with several entities. */
 export function PurchaseBillLegalEntityField() {
   const choice = useLegalEntityChoice()
-  const activeSiteId = useAuthSession().data?.activeSiteId
-  const { data: sites = [] } = useMySites()
-  const siteEntityId = sites.find((site) => site.id === activeSiteId)?.legalEntityId ?? ''
+  const siteEntityId = useActiveSiteEntityId()
   useEffect(() => {
     if (!choice && siteEntityId) setLegalEntityChoice(siteEntityId)
   }, [choice, siteEntityId])
-  return <LegalEntitySelect value={choice} onChange={setLegalEntityChoice} />
+  return <LegalEntitySelect value={choice} onChange={setLegalEntityChoice} referenceEntityId={siteEntityId} />
 }
 
 /** Legal entity of a saved bill, also after posting: saves at once (AUT-2882). */
 export function PurchaseBillLegalEntityAssign({ invoiceId, legalEntityId }: { invoiceId: string; legalEntityId: string | null }) {
   const { t } = useTranslation('finance')
   const assign = useAssignPurchaseInvoiceLegalEntity()
+  const siteEntityId = useActiveSiteEntityId()
   return (
     <LegalEntitySelect
       value={legalEntityId ?? ''}
       minEntities={legalEntityId ? 2 : 1}
+      referenceEntityId={legalEntityId ?? siteEntityId}
       disabled={assign.isPending}
       onChange={(next) =>
         assign.mutate(

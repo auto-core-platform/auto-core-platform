@@ -10,6 +10,7 @@ const json = (body: unknown) => ({ status: 200, contentType: 'application/json',
 const ENTITIES = [
   { id: 'le-werkstatt', name: 'Werkstatt GmbH', country_iso: 'DE', is_active: true },
   { id: 'le-autohaus', name: 'Autohaus GmbH', country_iso: 'DE', is_active: true },
+  { id: 'le-wien', name: 'Wien GmbH', country_iso: 'AT', is_active: true },
 ]
 
 async function mockForm(page: Page, entities: unknown[]) {
@@ -27,7 +28,7 @@ for (const width of [375, 1280]) {
       await page.setViewportSize({ width, height: 812 })
     })
 
-    test(`WHEN the tenant has two legal entities THEN the select is preset to the active site's entity and lists both (${width})`, async ({ page }, testInfo) => {
+    test(`WHEN the tenant has two legal entities THEN the select is preset to the active site's entity and lists the entities of its country (${width})`, async ({ page }, testInfo) => {
       const errors = trackFlowErrors(page)
       await mockForm(page, ENTITIES)
       await new AutoCorePage(page, DE_FINANCE.purchaseBills.list.create).navigate('/purchase-bills/new')
@@ -39,6 +40,8 @@ for (const width of [375, 1280]) {
       await select.click()
       await expect(page.getByRole('option', { name: 'Werkstatt GmbH' })).toBeVisible()
       await expect(page.getByRole('option', { name: 'Autohaus GmbH' })).toBeVisible()
+      // The VAT rates follow the active site's country (AUT-2883): the Austrian entity is not offered.
+      await expect(page.getByRole('option', { name: 'Wien GmbH' })).toHaveCount(0)
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await testInfo.attach(`bill-new-legal-entity-select-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors.failedResponses).toEqual([])
