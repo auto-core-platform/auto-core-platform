@@ -1,7 +1,7 @@
 import { ImportRowAction } from '@prisma/client';
+import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
   planOpenItemRows,
-  viennaToday,
   type NormalizedOpenItemRow,
   type OpenItemPlanContext,
 } from './legacy-open-item-import.logic.js';
@@ -235,28 +235,24 @@ describe('snapshot day checks', () => {
     expect(row.normalized).toMatchObject({ current_as_of: '2026-12-18' });
   });
 
-  it('does not warn for the same day, a newer file or another legal entity', () => {
-    const current = new Map([['entity-1', '2026-12-18']]);
-    expect(
-      run('2026-12-18', { currentAsOfByLegalEntity: current }).warnings,
-    ).toEqual([]);
-    expect(
-      run('2026-12-19', { currentAsOfByLegalEntity: current }).warnings,
-    ).toEqual([]);
-    expect(
-      run('2026-07-22', {
-        currentAsOfByLegalEntity: new Map([['entity-2', '2026-12-18']]),
-      }).warnings,
-    ).toEqual([]);
+  it.each([
+    ['the same day', '2026-12-18', 'entity-1'],
+    ['a newer file', '2026-12-19', 'entity-1'],
+    ['another legal entity', '2026-07-22', 'entity-2'],
+  ])('does not warn for %s', (_name, balance, currentEntity) => {
+    const row = run(balance, {
+      currentAsOfByLegalEntity: new Map([[currentEntity, '2026-12-18']]),
+    });
+    expect(row.warnings).toEqual([]);
   });
 });
 
-describe('viennaToday', () => {
+describe('viennaIsoDay as the open items today', () => {
   it('uses the Vienna calendar day across the UTC midnight', () => {
-    expect(viennaToday(new Date('2026-12-19T23:30:00.000Z'))).toBe(
+    expect(viennaIsoDay(new Date('2026-12-19T23:30:00.000Z'))).toBe(
       '2026-12-20',
     );
-    expect(viennaToday(new Date('2026-12-20T22:59:00.000Z'))).toBe(
+    expect(viennaIsoDay(new Date('2026-12-20T22:59:00.000Z'))).toBe(
       '2026-12-20',
     );
   });

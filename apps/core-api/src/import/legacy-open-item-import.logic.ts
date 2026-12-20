@@ -31,16 +31,6 @@ export const OPEN_ITEM_ISSUE_CODES = {
   SNAPSHOT_OLDER_THAN_CURRENT: 'IMPORT_SNAPSHOT_OLDER_THAN_CURRENT',
 } as const;
 
-/** Today in Europe/Vienna as `YYYY-MM-DD`: the latest balance_as_of an open items file may carry. */
-export function viennaToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Vienna',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
-}
-
 export type OpenItemInstalment = { due_date: string; remaining_amount: string };
 
 /** One validated open item, as stored in the job row and written on apply. */

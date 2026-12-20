@@ -21,11 +21,11 @@ function buildApplyPayload(params: {
   acceptedRowNumbers: number[]
   acceptOlderSnapshot: boolean
 }): ApplyImportJobPayload {
-  if (params.acceptOlderSnapshot) {
-    return { jobId: params.jobId, options: { accept_older_snapshot: true } }
-  }
+  const olderOptions = params.acceptOlderSnapshot ? { accept_older_snapshot: true } : {}
   if (params.entityType !== 'SUPPLIER_PRICE_LIST') {
-    return params.jobId
+    return params.acceptOlderSnapshot
+      ? { jobId: params.jobId, options: olderOptions }
+      : params.jobId
   }
   return {
     jobId: params.jobId,
@@ -36,6 +36,7 @@ function buildApplyPayload(params: {
         : params.acceptedRowNumbers.length > 0
           ? params.acceptedRowNumbers
           : undefined,
+      ...olderOptions,
     },
   }
 }
@@ -106,6 +107,13 @@ export function useImportApply(params: {
   const [olderSnapshotRequired, setOlderSnapshotRequired] = React.useState(false)
   const [olderSnapshotAccepted, setOlderSnapshotAccepted] = React.useState(false)
   const applyInFlightRef = React.useRef(false)
+  const jobId = params.dryRunJob?.id
+
+  // The confirmation belongs to one job: a later job asks again.
+  React.useEffect(() => {
+    setOlderSnapshotRequired(false)
+    setOlderSnapshotAccepted(false)
+  }, [jobId])
 
   const applyEnabled = applyIsEnabled({
     dryRunJob: params.dryRunJob,
@@ -136,6 +144,8 @@ export function useImportApply(params: {
           acceptOlderSnapshot: olderSnapshotRequired && olderSnapshotAccepted,
         }),
       )
+      setOlderSnapshotRequired(false)
+      setOlderSnapshotAccepted(false)
       if (result.status === 'APPLIED') {
         params.onApplied(result)
         setConfirmApplyOpen(false)
