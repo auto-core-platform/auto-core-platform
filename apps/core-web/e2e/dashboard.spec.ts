@@ -4,7 +4,7 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON } from './helpers/de-common';
 import { expectPaletteActions } from './utils/palette';
 import { DE_SHELL } from './helpers/de-shell';
-import { createMockInventoryItem, createMockSalesOrder, createMockListResponse } from './utils/mock-factories';
+import { createMockInventoryItem, createMockSalesOrder, createMockListResponse, createMockVehicleListItem } from './utils/mock-factories';
 
 /**
  * Blueprint Validation Suite — Dashboard Page
@@ -300,7 +300,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     });
     page.on('pageerror', (error) => errors.page.push(error.message));
     page.on('response', (res) => {
-      if (/\/api\/(inventory|sales-orders|customers)/.test(res.url()) && res.status() >= 400) {
+      if (/\/api\/(inventory|sales-orders|customers|vehicles)/.test(res.url()) && res.status() >= 400) {
         errors.responses.push(`${res.request().method()} ${res.url()} ${res.status()}`);
       }
     });
@@ -578,6 +578,48 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     await expect(dialog.getByLabel('Widget-Name')).toHaveValue('Werkstattaufträge · Annahme');
     await expect(dialog.getByLabel('Widget-Name')).not.toHaveValue(/INTAKE/);
     await testInfo.attach('aut-1264-dialog-name-with-filter-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    expectNoErrors(errors);
+  });
+
+  test('AUT-2845: WHEN the vehicle list has the search "VW Golf" THEN metric, list and donut widgets show the list number 3', async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
+    // "Volkswagen" / "Golf" never contain the whole text "vw golf": only the server search matches these rows.
+    const golfs = [1, 2, 3].map((index) =>
+      createMockVehicleListItem({ id: `veh-golf-${index}`, make: 'Volkswagen', model: 'Golf', plate: `W-GOLF-${index}` }),
+    );
+    await seedWidgetsForApp(page, [
+      createListWidget({ id: 'w-metric', name: 'Golf Anzahl', sourceKey: 'vehicles', sourceLabel: 'Fahrzeuge', href: '/vehicles?search=VW%20Golf', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-01-01T00:00:00Z' }),
+      createListWidget({ id: 'w-donut', name: 'Golf nach Marke', sourceKey: 'vehicles', sourceLabel: 'Fahrzeuge', href: '/vehicles?search=VW%20Golf', displayType: 'donut', groupByField: 'make', createdAt: '2026-01-02T00:00:00Z' }),
+    ]);
+    const searches: string[] = [];
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get('pageSize') === '1') {
+        await route.fallback();
+        return;
+      }
+      searches.push(url.searchParams.get('search') ?? '');
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: golfs, meta: { total: 3, page: 1, pageSize: 25, totalPages: 1 } }) });
+    });
+
+    await page.goto('/vehicles?search=VW%20Golf');
+    await page.getByRole('button', { name: 'Zum Dashboard hinzufügen' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Widget-Name').fill('Golf Liste');
+    await dialog.getByRole('button', { name: 'Zum Dashboard hinzufügen' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.goto('/dashboard');
+    const metric = page.locator('div.rounded-xl', { hasText: 'Golf Anzahl' }).first();
+    await expect(metric.getByText('3', { exact: true })).toBeVisible();
+    const list = page.locator('div.rounded-xl', { hasText: 'Golf Liste' }).first();
+    for (const plate of ['W-GOLF-1', 'W-GOLF-2', 'W-GOLF-3']) {
+      await expect(list.getByText(plate)).toBeVisible();
+    }
+    await expect(page.getByText('Keine Daten für dieses Widget.')).toHaveCount(0);
+    expect(searches.length).toBeGreaterThan(0);
+    expect(new Set(searches)).toEqual(new Set(['VW Golf']));
+    await testInfo.attach('aut-2845-widget-search-vw-golf-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
     expectNoErrors(errors);
   });
 
