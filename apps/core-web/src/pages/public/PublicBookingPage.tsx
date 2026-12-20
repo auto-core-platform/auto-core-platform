@@ -69,11 +69,8 @@ function BookingHeader({ profile }: { profile: PublicBookingProfile }) {
           {address && <p className='break-words text-sm text-muted-foreground'>{address}</p>}
         </div>
       </div>
-      <div className='flex flex-wrap items-end justify-between gap-x-4'>
-        <div className='min-w-0 space-y-0.5'>
-          <h1 className='break-words text-2xl font-semibold tracking-tight'>{t('publicBooking.title')}</h1>
-          <p className='text-sm text-muted-foreground'>{t('publicBooking.subtitle')}</p>
-        </div>
+      <div className='flex flex-wrap items-baseline justify-between gap-x-4'>
+        <h1 className='min-w-0 break-words text-2xl font-semibold tracking-tight'>{t('publicBooking.title')}</h1>
         <BookingPhoneLink phone={profile.phone} className='text-sm' />
       </div>
     </header>

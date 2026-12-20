@@ -222,18 +222,34 @@ function CodeActions({ flow }: { flow: Flow }) {
   )
 }
 
-function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile }) {
-  const { t } = useTranslation('workshop')
+function BookingStepForm({
+  busy,
+  onSubmit,
+  children,
+}: {
+  busy: boolean
+  onSubmit: () => Promise<void>
+  children: ReactNode
+}) {
   return (
     <form
       noValidate
       className='space-y-6'
       onSubmit={(event) => {
         event.preventDefault()
-        if (flow.busy) return
-        void flow.verify()
+        if (busy) return
+        void onSubmit()
       }}
     >
+      {children}
+    </form>
+  )
+}
+
+function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <BookingStepForm busy={flow.busy} onSubmit={flow.verify}>
       <StepSection index={4} title={t('publicBooking.codeTitle')}>
         <p className='text-sm text-muted-foreground'>
           {t('publicBooking.codeSent', { email: flow.contact.email.trim() })}
@@ -271,22 +287,14 @@ function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
         busyLabel={t('publicBooking.verifying')}
         summary={<SelectionSummary flow={flow} profile={profile} />}
       />
-    </form>
+    </BookingStepForm>
   )
 }
 
 function FormStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile }) {
   const { t } = useTranslation('workshop')
   return (
-    <form
-      noValidate
-      className='space-y-6'
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (flow.busy) return
-        void flow.submit()
-      }}
-    >
+    <BookingStepForm busy={flow.busy} onSubmit={flow.submit}>
       <StepSection index={1} title={t('publicBooking.step.type')}>
         <BookingTypePicker types={profile.appointmentTypes} value={flow.typeId} onChange={flow.chooseType} />
       </StepSection>
@@ -302,7 +310,7 @@ function FormStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
         busyLabel={t('publicBooking.submitting')}
         summary={<SelectionSummary flow={flow} profile={profile} />}
       />
-    </form>
+    </BookingStepForm>
   )
 }
 

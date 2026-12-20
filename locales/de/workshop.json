@@ -3121,7 +3121,6 @@
     "notFound": "Diese Buchungsseite gibt es nicht.",
     "loadFailed": "Laden fehlgeschlagen. Bitte später erneut versuchen.",
     "retry": "Erneut versuchen",
-    "subtitle": "In wenigen Schritten zum Werkstatttermin.",
     "step": {
       "type": "Terminart",
       "slot": "Termin",

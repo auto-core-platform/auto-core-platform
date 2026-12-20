@@ -273,6 +273,41 @@ function TimeGrid({
   )
 }
 
+/** The day shown below the calendar: user's picked day, else the chosen slot's day, else the first free day. */
+function resolveActiveDay(days: SlotDay[], pickedDay: string | null, selected: string | null): SlotDay | undefined {
+  const picked = pickedDay ? days.find((day) => day.key === pickedDay) : undefined
+  if (picked) return picked
+  const selectedDay = selected ? days.find((day) => day.slots.some((slot) => slot.startAt === selected)) : undefined
+  return selectedDay ?? days[0]
+}
+
+/** Non-ready states of the slot picker: idle hint, loading placeholder, or retryable error. */
+function SlotPickerStatus({ status, onRetry }: { status: 'idle' | 'loading' | 'error'; onRetry: () => void }) {
+  const { t } = useTranslation('workshop')
+  if (status === 'idle') {
+    return <p className='text-sm text-muted-foreground'>{t('publicBooking.pickTypeFirst')}</p>
+  }
+  if (status === 'loading') {
+    return (
+      <p
+        className='flex min-h-40 items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 text-sm text-muted-foreground'
+        role='status'
+      >
+        <Loader2 className='h-4 w-4 animate-spin' />
+        {t('publicBooking.slotsLoading')}
+      </p>
+    )
+  }
+  return (
+    <div role='alert' className='space-y-2'>
+      <p className='text-sm text-destructive'>{t('publicBooking.slotsFailed')}</p>
+      <button type='button' className={buttonVariants({ variant: 'outline' })} onClick={onRetry}>
+        {t('publicBooking.retry')}
+      </button>
+    </div>
+  )
+}
+
 /**
  * Day calendar for the whole bookable window, then the free times of the chosen day. Only start times: no capacity
  * or customer data.
@@ -289,43 +324,17 @@ export function BookingSlotPicker({
   const { t } = useTranslation('workshop')
   const slots = state.status === 'ready' ? state.slots : null
   const [picked, setPicked] = useState<{ day: string; forSlots: typeof slots } | null>(null)
-  const pickedDay = picked && picked.forSlots === slots ? picked.day : null
+  const pickedDay = picked?.forSlots === slots ? picked.day : null
   const days = useMemo(() => (slots ? groupSlotsByDay(slots, timezone) : []), [slots, timezone])
 
-  if (state.status === 'idle') {
-    return <p className='text-sm text-muted-foreground'>{t('publicBooking.pickTypeFirst')}</p>
-  }
-  if (state.status === 'loading') {
-    return (
-      <p
-        className='flex min-h-40 items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 text-sm text-muted-foreground'
-        role='status'
-      >
-        <Loader2 className='h-4 w-4 animate-spin' />
-        {t('publicBooking.slotsLoading')}
-      </p>
-    )
-  }
   if (state.status !== 'ready') {
-    return (
-      <div role='alert' className='space-y-2'>
-        <p className='text-sm text-destructive'>{t('publicBooking.slotsFailed')}</p>
-        <button type='button' className={buttonVariants({ variant: 'outline' })} onClick={onRetry}>
-          {t('publicBooking.retry')}
-        </button>
-      </div>
-    )
+    return <SlotPickerStatus status={state.status} onRetry={onRetry} />
   }
 
   const todayKey = formatLocalDateInZone(now, timezone)
   const endKey = formatLocalDateInZone(new Date(Date.parse(range.to) - 1), timezone)
   const lastKey = endKey > todayKey ? endKey : todayKey
-  // The day of the chosen slot wins over the first free day, so coming back to the form shows the chosen time.
-  const selectedDayKey = selected
-    ? days.find((day) => day.slots.some((slot) => slot.startAt === selected))?.key
-    : undefined
-  const activeDay =
-    days.find((day) => day.key === pickedDay) ?? days.find((day) => day.key === selectedDayKey) ?? days[0]
+  const activeDay = resolveActiveDay(days, pickedDay, selected)
 
   return (
     <div className='space-y-5' data-testid='booking-slots'>

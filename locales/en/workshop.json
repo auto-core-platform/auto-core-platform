@@ -3121,7 +3121,6 @@
     "notFound": "This booking page does not exist.",
     "loadFailed": "Loading failed. Please try again later.",
     "retry": "Try again",
-    "subtitle": "Book your workshop visit in a few steps.",
     "step": {
       "type": "Type",
       "slot": "Time",
