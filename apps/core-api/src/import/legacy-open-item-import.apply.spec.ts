@@ -54,7 +54,7 @@ function makeTx(existing: { id: string; payload_sha256: string } | null) {
         _count: { _all: 2 },
       }),
     },
-    $executeRaw: jest.fn().mockResolvedValue(1),
+    legalEntity: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     importJobRow: { update: jest.fn().mockResolvedValue({}) },
     migrationRun: {
       findFirst: jest.fn().mockResolvedValue({
@@ -206,7 +206,10 @@ describe('publishOpenItemSnapshot', () => {
         },
       }),
     );
-    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(tx.legalEntity.updateMany).toHaveBeenCalledWith({
+      where: { id: 'entity-1', tenant_id: 'tenant-a' },
+      data: { updatedAt: expect.any(Date) },
+    });
   });
 
   it('refuses to publish when visible rows differ from the control sum', async () => {

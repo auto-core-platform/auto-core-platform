@@ -204,13 +204,12 @@ export async function publishOpenItemSnapshot(
   if (!run) {
     throw new ApplyRowStaleError();
   }
-  // One publish per legal entity at a time: a concurrent import waits here, then sees the published state.
-  const material = `open_item_publish:${tenantId}:${run.legal_entity_id}`;
-  const executeRaw = tx['$executeRaw'].bind(tx) as (
-    query: TemplateStringsArray,
-    ...values: unknown[]
-  ) => Promise<unknown>;
-  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${material}::text, 0))`;
+  // Publishes of one legal entity are serialised: the row lock is held until commit, so a concurrent
+  // publish waits here and then sees the state the first one published (tenant and legal entity scoped).
+  await tx.legalEntity.updateMany({
+    where: { id: run.legal_entity_id, tenant_id: tenantId },
+    data: { updatedAt: new Date() },
+  });
   // The control sum covers every applied row, however many apply batches the job took.
   const total = await tx.legacyDocument.aggregate({
     where: {
