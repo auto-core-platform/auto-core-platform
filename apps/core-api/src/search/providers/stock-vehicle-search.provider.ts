@@ -1,3 +1,7 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { DEALER_INVENTORY_ROLES } from '../../site/site.constants.js';
@@ -34,7 +38,7 @@ function toResult({ row, score }: ScoredRow<VehicleSearchRow>): SearchResult {
  */
 export class StockVehicleSearchProvider implements SearchProvider {
   readonly type = 'stock_vehicle';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
+  readonly allowedRoles = listReadRoles(SEARCH_READ_OPERATIONS.stock_vehicle);
 
   constructor(private readonly prisma: PrismaService) {}
 

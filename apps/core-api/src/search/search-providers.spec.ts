@@ -9,6 +9,7 @@ import { FUZZY_CANDIDATE_LIMIT } from './fuzzy-match.js';
 import {
   listReadRoles,
   SEARCH_READ_OPERATIONS,
+  SEARCH_ROLE_EXEMPTIONS,
 } from './provider-read-roles.js';
 import { createSearchProviders } from './search-providers.js';
 import { parseSearchQuery } from './search-query.parser.js';
@@ -870,7 +871,6 @@ describe('estimate provider (AUT-2451)', () => {
       'OWNER',
       'ADMIN',
       'SALES',
-      'DEMO',
     ]);
     const { findMany } = await run([{ version: 1 }]);
     const { where } = findMany.mock.calls[0][0];
@@ -2868,14 +2868,62 @@ describe('document numbers without prefix (AUT-2679)', () => {
   });
 });
 
+function readFrontendSearchRoles(): Record<string, string[]> {
+  const filePath = path.join(
+    REPO_ROOT,
+    'apps/core-web/src/components/global-search/global-search-types.ts',
+  );
+  const sf = ts.createSourceFile(
+    filePath,
+    fs.readFileSync(filePath, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const roles: Record<string, string[]> = {};
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.name.getText(sf) === 'SEARCH_TYPE_ROLES' &&
+      node.initializer &&
+      ts.isObjectLiteralExpression(node.initializer)
+    ) {
+      for (const prop of node.initializer.properties) {
+        if (
+          ts.isPropertyAssignment(prop) &&
+          ts.isArrayLiteralExpression(prop.initializer)
+        ) {
+          roles[prop.name.getText(sf).replace(/['"]/g, '')] =
+            prop.initializer.elements.map((e) =>
+              e.getText(sf).replace(/['"]/g, ''),
+            );
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return roles;
+}
+
 describe('search roles follow list read access (AUT-2941)', () => {
   const providers = createSearchProviders({} as never);
+
+  it('maps every provider type to a list operation or an exemption with a reason, never both', () => {
+    const mapped = Object.keys(SEARCH_READ_OPERATIONS);
+    const exempt = Object.keys(SEARCH_ROLE_EXEMPTIONS);
+    expect(mapped.filter((type) => exempt.includes(type))).toEqual([]);
+    expect([...mapped, ...exempt].sort()).toEqual(
+      providers.map((p) => p.type).sort(),
+    );
+    for (const reason of Object.values(SEARCH_ROLE_EXEMPTIONS)) {
+      expect(reason.length).toBeGreaterThan(10);
+    }
+  });
 
   it.each(Object.entries(SEARCH_READ_OPERATIONS))(
     '%s provider has exactly the roles of %s',
     (type, operationKey) => {
-      const entry = OPERATION_TABLE[operationKey];
-      expect(entry.kind).toBe('protected');
+      expect(OPERATION_TABLE[operationKey].kind).toBe('protected');
       expect([
         ...provider(providers, type as SearchResultType).allowedRoles,
       ]).toEqual([...listReadRoles(operationKey)]);
@@ -2894,7 +2942,7 @@ describe('search roles follow list read access (AUT-2941)', () => {
     }
   });
 
-  it('keeps record types without a list read right hidden from ACCOUNTING', () => {
+  it('keeps record types without a list read right hidden from ACCOUNTING and DEMO where the list denies them', () => {
     for (const type of [
       'vehicle',
       'part',
@@ -2905,16 +2953,18 @@ describe('search roles follow list read access (AUT-2941)', () => {
         'ACCOUNTING',
       );
     }
+    expect(provider(providers, 'estimate').allowedRoles).not.toContain('DEMO');
+    expect(provider(providers, 'credit_note').allowedRoles).not.toContain(
+      'DEMO',
+    );
   });
 
-  it('never exposes a gated type to a role its list denies', () => {
-    for (const [type, key] of Object.entries(SEARCH_READ_OPERATIONS)) {
-      const entry = OPERATION_TABLE[key];
-      if (entry.kind !== 'protected') continue;
-      for (const role of provider(providers, type as SearchResultType)
-        .allowedRoles) {
-        expect(entry.legacy).toContain(role);
-      }
+  it('mirrors every provider allowedRoles in the frontend SEARCH_TYPE_ROLES', () => {
+    const frontend = readFrontendSearchRoles();
+    for (const p of providers) {
+      expect([...(frontend[p.type] ?? [])].sort()).toEqual(
+        [...p.allowedRoles].sort(),
+      );
     }
   });
 });
