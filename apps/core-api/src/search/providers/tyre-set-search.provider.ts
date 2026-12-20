@@ -1,3 +1,7 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -104,7 +108,7 @@ function toResult({ row, score }: ScoredRow<TyreSetRow>): SearchResult {
 /** Site-scoped like workshop orders; gated to roles with `tyre.set.read`. */
 export class TyreSetSearchProvider implements SearchProvider {
   readonly type = 'tyre_set';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES'] as const;
+  readonly allowedRoles = listReadRoles(SEARCH_READ_OPERATIONS.tyre_set);
 
   constructor(private readonly prisma: PrismaService) {}
 

@@ -819,6 +819,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/tax-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** VAT rates of the active site legal entity country for incoming bills (AUT-2883) */
+        get: operations["PurchaseInvoiceController_taxPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/duplicate-check": {
         parameters: {
             query?: never;
@@ -2884,6 +2901,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["BankReconciliationController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/link-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_linkPayment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11489,6 +11522,14 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        PurchaseTaxPolicyResponseDto: {
+            /** @enum {string} */
+            country: "AT" | "DE";
+            /** @description VAT rates a domestic bill line may carry, standard rate first. */
+            allowedRates: number[];
+            /** @description Standard rate preselected for new lines. */
+            defaultRate: number;
+        };
         PurchaseInvoiceSummaryBucketDto: {
             count: number;
             /** @example 763.20 */
@@ -14021,6 +14062,8 @@ export interface components {
             dateFrom: string;
             dateTo: string;
             profileVersion: number;
+            /** @example ACP-RZL-AT-EUR-1 */
+            profileCode: string;
             previewHash: string;
             documentCount: number;
             /** @description Documents the profile cannot book; not in the file. */
@@ -14123,7 +14166,7 @@ export interface components {
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -14152,7 +14195,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
             message: string;
         };
         AccountingExportReadinessDocumentDto: {
@@ -14276,6 +14319,16 @@ export interface components {
             score: number;
             reasons: components["schemas"]["BankMatchReasonDto"][];
         };
+        BankRecordedTransferDto: {
+            /** Format: uuid */
+            paymentId: string;
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            amount: string;
+            /** @example 2026-11-03 */
+            transferDate: string | null;
+        };
         BankReferencedInvoiceDto: {
             /** Format: uuid */
             invoiceId: string;
@@ -14286,6 +14339,8 @@ export interface components {
         };
         BankSuggestionsDto: {
             data: components["schemas"]["BankSuggestionDto"][];
+            /** @description AUT-2913: transfers recorded by hand on a named invoice with the same amount; linking books nothing again. */
+            recordedTransfers: components["schemas"]["BankRecordedTransferDto"][];
             referencedInvoices: components["schemas"]["BankReferencedInvoiceDto"][];
         };
         BankCandidateDto: {
@@ -14324,6 +14379,8 @@ export interface components {
              * @enum {string}
              */
             source: "MANUAL" | "RULES";
+            /** @description AUT-2913: set to book the amount although a transfer of the same amount was recorded on the invoice without a statement. */
+            acknowledgeRecordedTransfer?: boolean;
         };
         BankAllocationDto: {
             /** Format: uuid */
@@ -14340,6 +14397,20 @@ export interface components {
             version: number;
             unallocatedAmount: string;
             allocations: components["schemas"]["BankAllocationDto"][];
+        };
+        LinkBankPaymentDto: {
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
+            /**
+             * Format: uuid
+             * @description Manually recorded transfer to connect to this statement line.
+             */
+            paymentId: string;
         };
         UndoBankTransactionDto: {
             /** @description Version of the transaction the client saw. */
@@ -14457,6 +14528,8 @@ export interface components {
             amount: string;
             confirmed_by_name: string | null;
             confirmed_at: string;
+            /** @description AUT-2913: a transfer recorded by hand and linked to this line; undo only removes the link. */
+            recorded_transfer: boolean;
         };
         BankTransactionItemDto: {
             /** Format: uuid */
@@ -14479,6 +14552,8 @@ export interface components {
             remitter_name: string | null;
             remitter_iban_last4: string | null;
             reference_text: string | null;
+            /** @description Payments of a collective booking kept as one row (AUT-2911); null otherwise. */
+            collective_count: number | null;
             bank_ref: string;
             status: components["schemas"]["BankTransactionStatus"];
             version: number;
@@ -25912,6 +25987,25 @@ export interface operations {
             };
         };
     };
+    PurchaseInvoiceController_taxPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseTaxPolicyResponseDto"];
+                };
+            };
+        };
+    };
     PurchaseInvoiceController_duplicateCheck: {
         parameters: {
             query: {
@@ -29455,7 +29549,7 @@ export interface operations {
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
@@ -29631,6 +29725,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConfirmBankTransactionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_linkPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkBankPaymentDto"];
             };
         };
         responses: {
@@ -30186,7 +30305,10 @@ export interface operations {
     SalesOrderController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional. The same key (per tenant) with the same body returns the first order and creates no second one. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };

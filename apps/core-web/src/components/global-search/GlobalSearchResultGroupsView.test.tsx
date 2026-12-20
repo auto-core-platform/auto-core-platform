@@ -440,8 +440,8 @@ describe('PrefixHelp', () => {
   it.each([
     ['TECH', ['mt'], ['k', 'r', 'g', 'op', 'er', 'm', 'u', 'f', 's', 'iv']],
     ['SALES', ['k', 'r', 'oa', 'rf', 'iv'], ['m', 'u', 'f', 's', 'op', 'mt']],
-    ['DEMO', ['k', 'r', 'a'], ['oa', 'rf', 'iv', 'm', 'u', 'f', 's', 'op', 'mt']],
-    ['ACCOUNTING', ['op', 'iv'], ['k', 'r', 'g', 'm', 'u', 'f', 's', 'oa', 'rf', 'mt']],
+    ['DEMO', ['k', 'r', 'a'], ['g', 'oa', 'rf', 'iv', 'm', 'u', 'f', 's', 'op', 'mt']],
+    ['ACCOUNTING', ['k', 'a', 'r', 'g', 'l', 'er', 'op', 'iv'], ['m', 'u', 'f', 's', 'oa', 'rf', 'mt']],
     ['ADMIN', ['k', 'm', 'u', 'f', 's', 'op', 'oa', 'iv'], ['mt']],
   ])('WHEN %s opens the help THEN only prefixes of searchable areas are offered (AUT-2610)', (role, shown, hidden) => {
     mocks.role = role

@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
+import { RzlDraftFormatNotice } from '@/components/settings/rzl-draft-format-notice'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -925,6 +926,7 @@ export function LegalEntityAccountingProfileForm({
                 {t('legalEntities.profile.rzl.useSuggested')}
               </Button>
             </div>
+            <RzlDraftFormatNotice />
             <div className="grid gap-4 md:grid-cols-4">
               <div className="grid gap-2">
                 <Label htmlFor="profile-rzl-firm-number">{t('legalEntities.profile.rzl.firmNumber')}</Label>

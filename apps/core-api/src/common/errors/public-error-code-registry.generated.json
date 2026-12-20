@@ -256,6 +256,10 @@
       "public": true,
       "params": []
     },
+    "BANK_DUPLICATE_MANUAL_PAYMENT": {
+      "public": true,
+      "params": []
+    },
     "BANK_EXPORT_NOTHING_NEW": {
       "public": true,
       "params": []
@@ -324,6 +328,10 @@
       "params": []
     },
     "BANK_UNDO_NOT_LATEST": {
+      "public": true,
+      "params": []
+    },
+    "BANK_UNLINK_EXPORTED": {
       "public": true,
       "params": []
     },
@@ -1271,6 +1279,10 @@
       "params": []
     },
     "EXCHANGE_NOT_CONFIGURED": {
+      "public": false,
+      "params": []
+    },
+    "EXPORT_AMOUNT_UNWRITABLE": {
       "public": false,
       "params": []
     },
@@ -3365,7 +3377,9 @@
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
       "public": true,
-      "params": []
+      "params": [
+        "rates"
+      ]
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE": {
       "public": true,

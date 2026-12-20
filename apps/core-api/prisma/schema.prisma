@@ -915,6 +915,8 @@ model BankTransaction {
   remitter_iban_fingerprint String?
   remitter_iban_last4       String?
   reference_text            String?
+  /// AUT-2911: payments of a collective booking that could not be split (amounts missing or not adding up); null otherwise.
+  collective_count          Int?
   bank_ref                  String
   payments                  Payment[]
   status                    BankTransactionStatus @default(UNMATCHED)

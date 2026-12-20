@@ -22,6 +22,7 @@ import {
   UndoBankTransactionDialog,
 } from '@/components/finance/bank-reconciliation-parts'
 import { InfiniteListRefreshNotice } from '@/components/list/InfiniteListRefreshNotice'
+import { DuplicateRecordedTransferDialog } from '@/components/finance/bank-recorded-transfers'
 import { BankDetailSlot } from '@/components/finance/bank-detail-slot'
 import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { IgnoredKindFilter } from '@/components/finance/bank-ignored-info'
@@ -220,6 +221,9 @@ export default function BankReconciliationPage() {
                     transaction={review.selectedTx}
                     suggestions={review.suggestions}
                     referencedInvoices={referencedInvoices}
+                    recordedTransfers={review.recordedTransfers}
+                    onLinkRecordedTransfer={(transfer) => void review.handleLink(transfer)}
+                    isLinking={review.isLinking}
                     isLoadingSuggestions={suggestionsLoading}
                     isSuggestionsError={review.suggestionsQuery.isError}
                     onRetrySuggestions={() => void review.suggestionsQuery.refetch()}
@@ -254,6 +258,13 @@ export default function BankReconciliationPage() {
         open={review.ignoreDialogOpen}
         onOpenChange={review.setIgnoreDialogOpen}
         onSubmit={review.submitIgnore}
+      />
+
+      <DuplicateRecordedTransferDialog
+        open={review.duplicateDialogOpen}
+        isConfirming={review.isConfirming}
+        onOpenChange={review.setDuplicateDialogOpen}
+        onConfirm={() => void review.confirmDuplicate()}
       />
 
       <UndoBankTransactionDialog

@@ -6,6 +6,11 @@ import ts from 'typescript';
 import { MAX_CUSTOM_FIELDS_PER_ENTITY } from '../custom-fields/custom-fields.constants.js';
 import { OPERATION_TABLE } from '../permissions/operation-table.js';
 import { FUZZY_CANDIDATE_LIMIT } from './fuzzy-match.js';
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+  SEARCH_ROLE_EXEMPTIONS,
+} from './provider-read-roles.js';
 import { createSearchProviders } from './search-providers.js';
 import { parseSearchQuery } from './search-query.parser.js';
 import {
@@ -866,7 +871,6 @@ describe('estimate provider (AUT-2451)', () => {
       'OWNER',
       'ADMIN',
       'SALES',
-      'DEMO',
     ]);
     const { findMany } = await run([{ version: 1 }]);
     const { where } = findMany.mock.calls[0][0];
@@ -1727,9 +1731,28 @@ describe('invoice and part providers', () => {
     });
 
     it.each([
-      ['two bins', [['b', 10, 0], ['a', 4, 0]]],
-      ['tie on available stock', [['b', 5, 0], ['a', 5, 0], ['c', 5, 0]]],
-      ['no bin has available stock', [['b', 2, 2], ['a', 0, 0]]],
+      [
+        'two bins',
+        [
+          ['b', 10, 0],
+          ['a', 4, 0],
+        ],
+      ],
+      [
+        'tie on available stock',
+        [
+          ['b', 5, 0],
+          ['a', 5, 0],
+          ['c', 5, 0],
+        ],
+      ],
+      [
+        'no bin has available stock',
+        [
+          ['b', 2, 2],
+          ['a', 0, 0],
+        ],
+      ],
       ['single bin', [['a', 3, 1]]],
     ] as const)(
       'AUT-2292: list and Ctrl+K show the same Lagerort and +N (%s)',
@@ -2842,5 +2865,106 @@ describe('document numbers without prefix (AUT-2679)', () => {
     ).search(ctx('GR 12', { limit: 3 }));
     expect(results.map((r) => r.id)).toContain('o-plate');
     expect(results[0].id).toBe('o-plate');
+  });
+});
+
+function readFrontendSearchRoles(): Record<string, string[]> {
+  const filePath = path.join(
+    REPO_ROOT,
+    'apps/core-web/src/components/global-search/global-search-types.ts',
+  );
+  const sf = ts.createSourceFile(
+    filePath,
+    fs.readFileSync(filePath, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const roles: Record<string, string[]> = {};
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.name.getText(sf) === 'SEARCH_TYPE_ROLES' &&
+      node.initializer &&
+      ts.isObjectLiteralExpression(node.initializer)
+    ) {
+      for (const prop of node.initializer.properties) {
+        if (
+          ts.isPropertyAssignment(prop) &&
+          ts.isArrayLiteralExpression(prop.initializer)
+        ) {
+          roles[prop.name.getText(sf).replace(/['"]/g, '')] =
+            prop.initializer.elements.map((e) =>
+              e.getText(sf).replace(/['"]/g, ''),
+            );
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return roles;
+}
+
+describe('search roles follow list read access (AUT-2941)', () => {
+  const providers = createSearchProviders({} as never);
+
+  it('maps every provider type to a list operation or an exemption with a reason, never both', () => {
+    const mapped = Object.keys(SEARCH_READ_OPERATIONS);
+    const exempt = Object.keys(SEARCH_ROLE_EXEMPTIONS);
+    expect(mapped.filter((type) => exempt.includes(type))).toEqual([]);
+    expect([...mapped, ...exempt].sort()).toEqual(
+      providers.map((p) => p.type).sort(),
+    );
+    for (const reason of Object.values(SEARCH_ROLE_EXEMPTIONS)) {
+      expect(reason.length).toBeGreaterThan(10);
+    }
+  });
+
+  it.each(Object.entries(SEARCH_READ_OPERATIONS))(
+    '%s provider has exactly the roles of %s',
+    (type, operationKey) => {
+      expect(OPERATION_TABLE[operationKey].kind).toBe('protected');
+      expect([
+        ...provider(providers, type as SearchResultType).allowedRoles,
+      ]).toEqual([...listReadRoles(operationKey)]);
+    },
+  );
+
+  it('lets ACCOUNTING search invoices, credit notes, customers, purchase invoices and vendors', () => {
+    for (const type of [
+      'invoice',
+      'credit_note',
+      'customer',
+      'purchase_invoice',
+      'vendor',
+    ] as const) {
+      expect(provider(providers, type).allowedRoles).toContain('ACCOUNTING');
+    }
+  });
+
+  it('keeps record types without a list read right hidden from ACCOUNTING and DEMO where the list denies them', () => {
+    for (const type of [
+      'vehicle',
+      'part',
+      'estimate',
+      'appointment',
+    ] as const) {
+      expect(provider(providers, type).allowedRoles).not.toContain(
+        'ACCOUNTING',
+      );
+    }
+    expect(provider(providers, 'estimate').allowedRoles).not.toContain('DEMO');
+    expect(provider(providers, 'credit_note').allowedRoles).not.toContain(
+      'DEMO',
+    );
+  });
+
+  it('mirrors every provider allowedRoles in the frontend SEARCH_TYPE_ROLES', () => {
+    const frontend = readFrontendSearchRoles();
+    for (const p of providers) {
+      expect([...(frontend[p.type] ?? [])].sort()).toEqual(
+        [...p.allowedRoles].sort(),
+      );
+    }
   });
 });

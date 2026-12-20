@@ -83,6 +83,7 @@ export class AccountingExportService {
       dateFrom: dto.dateFrom,
       dateTo: dto.dateTo,
       profileVersion: context.profile.version,
+      profileCode: context.profile.profile_code,
       previewHash,
       documentCount: context.candidates.length,
       leftOut: context.leftOut,
