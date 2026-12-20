@@ -45,17 +45,29 @@ describe('HR Work Schedule API (e2e)', () => {
 
   /** Days of the latest stored version: a later-dated version with the same weekly minutes needs no leave conversion. */
   async function latestStoredDays() {
-    const latest = await prisma.employeeWorkSchedule.findFirstOrThrow({
-      where: { tenant_id: tenantId, employee_id: employeeId },
-      orderBy: { effective_from: 'desc' },
-      include: { days: { orderBy: { weekday: 'asc' } } },
-    });
+    const response = await request(app.getHttpServer())
+      .get(`/api/hr/employees/${employeeId}/work-schedule`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    const history = response.body.history as Array<{
+      effectiveFrom: string;
+      days: Array<{
+        weekday: number;
+        isWorking: boolean;
+        startTime: string | null;
+        endTime: string | null;
+        breakMinutes: number;
+      }>;
+    }>;
+    const latest = [...history].sort((a, b) =>
+      b.effectiveFrom.localeCompare(a.effectiveFrom),
+    )[0];
     return latest.days.map((day) => ({
       weekday: day.weekday,
-      isWorking: day.is_working,
-      startTime: day.start_time,
-      endTime: day.end_time,
-      breakMinutes: day.break_minutes,
+      isWorking: day.isWorking,
+      startTime: day.startTime,
+      endTime: day.endTime,
+      breakMinutes: day.breakMinutes,
     }));
   }
 
