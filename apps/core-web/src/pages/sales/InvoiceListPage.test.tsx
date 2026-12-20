@@ -40,6 +40,11 @@ vi.mock('@/api/sales', async (importOriginal) => {
     useInvoices: vi.fn(),
   }
 })
+let mockSites: { id: string; name: string }[] = []
+vi.mock('@/api/sites', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/sites')>()),
+  useMySites: () => ({ data: mockSites }),
+}))
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/client')>()),
   fetchWithAuth: vi.fn(),
@@ -183,6 +188,7 @@ describe('InvoiceListPage', () => {
     resetCursorRecoveryForTests()
     restoreLayout = mockListLayout()
     mockNavigate.mockReset()
+    mockSites = []
     mockUseAuth.mockReturnValue({ claims: { role: 'ADMIN' } })
     resetIntentPrefetchScheduler()
     asMock(salesApi.useInvoices).mockReturnValue({ data: [], isLoading: false })
@@ -206,6 +212,20 @@ describe('InvoiceListPage', () => {
     expect(screen.getByRole('heading', { name: deSales.invoices.list.title })).toBeInTheDocument()
     expect(await screen.findByText('RE-2026-0001')).toBeInTheDocument()
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+  })
+
+  it.each([
+    { name: 'one site', sites: ['Wien'], shown: false },
+    { name: 'several sites', sites: ['Wien', 'Graz'], shown: true },
+  ])('AUT-2848: WHEN the tenant has $name THEN the Standort column is shown: $shown', async ({ sites, shown }) => {
+    mockSites = sites.map((name) => ({ id: name, name }))
+    serveInvoices(() => [makeInvoice({ site_id: 'Graz', site: { name: 'Graz' } })])
+    renderPage()
+
+    await screen.findByText('RE-2026-0001')
+    const header = screen.queryByRole('columnheader', { name: new RegExp(deSales.invoices.list.columns.site) })
+    expect(header !== null).toBe(shown)
+    expect(within(rowOf('RE-2026-0001')).queryByText('Graz') !== null).toBe(shown)
   })
 
   it('AUT-1592: WHEN an invoice with a balance is exported THEN no CSV column holds phone-only or screen-reader text', async () => {

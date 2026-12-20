@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { ArrowRight, Download, Eye, Plus } from 'lucide-react'
+import { ArrowRight, ArrowRightLeft, Download, Eye, Plus } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 import { fetchInvoicePdfGenerationError } from '@/api/invoices'
 import { usePdfDownload, type UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
@@ -25,12 +25,15 @@ export function canCreateInvoiceCreditNote(invoice: InvoiceDetailActionRecord) {
 
 type InvoiceDetailActionRecord = Invoice & {
   coverageStatus?: InvoiceCreditContextResponseDto['coverageStatus']
+  /** The invoice belongs to another, switchable site than the active one (AUT-2848). */
+  switchableSiteId?: string | null
 }
 
 type InvoiceDetailRunContext = {
   onDownloadPdf: (invoice: InvoiceListEntry) => Promise<unknown>
   onCreateCreditNote: () => void
   onOpenPreview: () => void
+  switchSite?: (siteId: string) => void
 }
 
 export function invoicePdfConfig(invoice: InvoiceListEntry | undefined, t: TFunction<'sales'>): UsePdfDownloadConfig {
@@ -97,7 +100,7 @@ export function invoiceOpenWorkshopOrderAction(
   }
 }
 
-export function invoiceDetailActions(t: TFunction<'sales'>) {
+export function invoiceDetailActions(t: TFunction<'sales'>, siteName?: string | null) {
   const downloadPdf = createInvoiceDownloadAction<InvoiceDetailRunContext>(t)
   const createCreditNote: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
     id: ENTITY_ACTION_IDS.invoiceCreateCreditNote,
@@ -117,7 +120,19 @@ export function invoiceDetailActions(t: TFunction<'sales'>) {
     isEnabled: () => true,
     run: (_invoice, { onOpenPreview }) => onOpenPreview(),
   }
-  return { downloadPdf, createCreditNote, preview }
+  // Payments are recorded at the invoice's site: the page offers the switch instead of a dead-end form.
+  const switchSite: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
+    id: ENTITY_ACTION_IDS.invoiceSwitchSite,
+    kind: 'run',
+    label: t('invoices.detail.switchSite', { site: siteName ?? '' }),
+    icon: ArrowRightLeft,
+    isAllowed: canOpenBackOfficeDetail,
+    isEnabled: (invoice) => Boolean(invoice.switchableSiteId),
+    run: (invoice, { switchSite: doSwitch }) => {
+      if (invoice.switchableSiteId) doSwitch?.(invoice.switchableSiteId)
+    },
+  }
+  return { downloadPdf, createCreditNote, preview, switchSite }
 }
 
 /** Invoice list: opens the order picker that creates the draft. */

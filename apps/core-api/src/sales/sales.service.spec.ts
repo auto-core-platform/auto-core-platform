@@ -216,6 +216,34 @@ describe('SalesService', () => {
     ]);
   });
 
+  it('AUT-2848: findOne and findAll carry the invoice site name and keep the allowed-site scope', async () => {
+    mockPrisma.invoice.findFirst.mockResolvedValue({
+      id: 'invoice-1',
+      site_id: 'graz',
+      site: { name: 'Graz' },
+      vehicle: null,
+      items: [],
+    });
+    mockPrisma.invoice.findMany.mockResolvedValue([]);
+
+    const result = await service.findOne('invoice-1');
+    await service.findAll(10, 1);
+
+    expect(result).toMatchObject({ site_id: 'graz', site: { name: 'Graz' } });
+    const include = expect.objectContaining({
+      site: { select: { name: true } },
+    });
+    expect(mockPrisma.invoice.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: expect.anything() }),
+        include,
+      }),
+    );
+    expect(mockPrisma.invoice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ include }),
+    );
+  });
+
   it('AUT-1636: findOne returns the catalog part number of a line as sku, null for free lines', async () => {
     mockPrisma.invoice.findFirst.mockResolvedValue({
       id: 'invoice-1',

@@ -12596,6 +12596,10 @@ export interface components {
         };
         /** @enum {string} */
         InvoiceStatus: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
+        InvoiceSiteRefDto: {
+            /** @example Graz */
+            name: string;
+        };
         InvoiceOrderRefDto: {
             /** @example SO-2026-1001 */
             order_number: string;
@@ -12671,6 +12675,10 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
+            site_id?: string | null;
+            /** @description Name of the invoice site, set on list and detail. */
+            site?: components["schemas"]["InvoiceSiteRefDto"] | null;
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
@@ -12785,6 +12793,10 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
+            site_id?: string | null;
+            /** @description Name of the invoice site, set on list and detail. */
+            site?: components["schemas"]["InvoiceSiteRefDto"] | null;
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
@@ -12890,6 +12902,10 @@ export interface components {
              *     ]
              */
             allowed_tax_rates?: number[];
+            /** @description Site the invoice belongs to (AUT-2848). Payments are recorded at this site. */
+            site_id?: string | null;
+            /** @description Name of the invoice site, set on list and detail. */
+            site?: components["schemas"]["InvoiceSiteRefDto"] | null;
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;

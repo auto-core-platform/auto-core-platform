@@ -43,6 +43,7 @@
       "searchPlaceholder": "No., customer, plate, order, total",
       "balanceSummary": "Paid: {{paid}} · Outstanding: {{outstanding}}",
       "columns": {
+        "site": "Site",
         "invoiceNumber": "Invoice #",
         "date": "Date",
         "dueDate": "Due date",
@@ -88,6 +89,12 @@
       "creditPartially": "Partially credited",
       "workshopOrder": "Workshop order",
       "issueInOrder": "Issue in workshop order",
+      "switchSite": "Switch to {{site}}",
+      "otherSite": {
+        "switchable": "Belongs to {{site}}. Record payments there.",
+        "noAccess": "Belongs to {{site}}. No access to that site.",
+        "unknown": "another site"
+      },
       "creditNoteGuidance": "Credit notes are issued by owner, admin or accounting.",
       "creditNote": "Credit Note",
       "generatingPdf": "Generating...",
