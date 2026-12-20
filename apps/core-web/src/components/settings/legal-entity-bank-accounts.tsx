@@ -103,11 +103,12 @@ export function LegalEntityBankAccounts({ legalEntityId }: { legalEntityId: stri
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor="seller-extra-iban" className={REQUIRED_LABEL_CLASS}>
-            {t('legalEntities.seller.fields.iban')}
+            {t('legalEntities.bankAccounts.ibanLabel')}
           </Label>
           <Input
             id="seller-extra-iban"
             value={iban}
+            placeholder={t('legalEntities.bankAccounts.ibanPlaceholder')}
             aria-required
             aria-invalid={ibanError ? true : undefined}
             aria-describedby={ibanError ? 'seller-extra-iban-error' : undefined}

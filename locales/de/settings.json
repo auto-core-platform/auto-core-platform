@@ -2233,7 +2233,7 @@
       "title": "Weitere Empfangskonten",
       "hintLabel": "Hinweis zu weiteren Konten anzeigen",
       "empty": "Keine weiteren Konten.",
-      "label": "Bezeichnung (optional)",
+      "label": "Bezeichnung",
       "add": "Konto hinzufügen",
       "reasonIban": "Bitte eine IBAN eingeben.",
       "added": "Konto hinzugefügt.",
@@ -2242,7 +2242,9 @@
       "removeFailed": "Konto konnte nicht entfernt werden.",
       "loadFailed": "Konten konnten nicht geladen werden.",
       "removeAria": "Konto {{iban}} entfernen",
-      "accountsInfo": "Auszüge dieser Konten lassen sich im Bankabgleich importieren. Auf Rechnungen steht weiterhin die IBAN oben. Eine IBAN gehört zu genau einem Rechtsträger."
+      "accountsInfo": "Auszüge dieser Konten lassen sich im Bankabgleich importieren. Auf Rechnungen steht weiterhin die IBAN oben. Eine IBAN gehört zu genau einem Rechtsträger.",
+      "ibanLabel": "Neues Konto",
+      "ibanPlaceholder": "AT00 0000 0000 0000 0000"
     }
   },
   "accountingExport": {

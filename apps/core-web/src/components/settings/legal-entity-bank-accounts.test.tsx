@@ -48,7 +48,7 @@ describe('LegalEntityBankAccounts (AUT-2922)', () => {
     const add = await screen.findByRole('button', { name: copy.add })
     expect(add).toBeDisabled()
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(copy.reasonIban)
-    fireEvent.change(screen.getByLabelText(deSettings.legalEntities.seller.fields.iban), {
+    fireEvent.change(screen.getByLabelText(copy.ibanLabel), {
       target: { value: ACCOUNT.iban },
     })
     expect(add).toBeEnabled()
@@ -58,7 +58,7 @@ describe('LegalEntityBankAccounts (AUT-2922)', () => {
   it('adds an account with the typed IBAN and label', async () => {
     fetchJsonWithAuth.mockResolvedValue([])
     renderSection()
-    fireEvent.change(await screen.findByLabelText(deSettings.legalEntities.seller.fields.iban), {
+    fireEvent.change(await screen.findByLabelText(copy.ibanLabel), {
       target: { value: ACCOUNT.iban },
     })
     fireEvent.change(screen.getByLabelText(copy.label), { target: { value: 'Sparkasse' } })
@@ -87,7 +87,7 @@ describe('LegalEntityBankAccounts (AUT-2922)', () => {
         : Promise.resolve([]),
     )
     renderSection()
-    fireEvent.change(await screen.findByLabelText(deSettings.legalEntities.seller.fields.iban), {
+    fireEvent.change(await screen.findByLabelText(copy.ibanLabel), {
       target: { value: ACCOUNT.iban },
     })
     fireEvent.click(screen.getByRole('button', { name: copy.add }))

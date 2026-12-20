@@ -5,7 +5,7 @@ import { createMockAccountingProfile, createMockLegalEntity } from './utils/mock
 
 const IBAN_SECOND = 'AT022050302101023600';
 const copy = DE_SETTINGS.legalEntities.bankAccounts;
-const ibanLabel = DE_SETTINGS.legalEntities.seller.fields.iban;
+const ibanLabel = copy.ibanLabel;
 
 const json = (body: unknown, status = 200) => ({
   status,
