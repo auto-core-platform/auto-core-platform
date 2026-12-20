@@ -13,7 +13,6 @@ import {
 } from './helpers/accounting-invoice-suite.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import { createRoleBearer } from './helpers/role-session.js';
-import { seedInvoiceReadyCustomer } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 // AUT-2945: payout and offset of customer credit after a credit note / overpayment.
@@ -199,10 +198,19 @@ describe('Customer credit payout and offset (e2e)', () => {
 
   it('WHEN the target belongs to another customer THEN the offset is refused', async () => {
     const source = await overpaidInvoice();
-    const other = await seedInvoiceReadyCustomer(
-      suite.prisma,
-      suite.tenant.tenantId,
-    );
+    const other = await suite.tenantPrisma.customer.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        first_name: 'Erika',
+        last_name: 'Musterfrau',
+        email: 'erika-aut2945@example.com',
+        address_street: 'Kundenstraße 3',
+        address_zip: '1020',
+        address_city: 'Wien',
+        address_country: 'AT',
+        type: 'PRIVATE',
+      },
+    });
     const otherInvoice = await suite.createInvoice();
     await suite.tenantPrisma.invoice.update({
       where: { id: otherInvoice.id },
@@ -216,13 +224,15 @@ describe('Customer credit payout and offset (e2e)', () => {
   it('WHEN the booking date is in a locked period THEN payout is refused', async () => {
     const invoice = await overpaidInvoice();
     await seedTenantLockDate(
-      suite.prisma,
+      suite.tenantPrisma,
       suite.tenant.tenantId,
       new Date(`${today()}T00:00:00Z`),
     );
-
-    await payout(invoice.id).expect(422);
-    await seedTenantLockDate(suite.prisma, suite.tenant.tenantId, null);
+    try {
+      await payout(invoice.id).expect(422);
+    } finally {
+      await seedTenantLockDate(suite.tenantPrisma, suite.tenant.tenantId, null);
+    }
   });
 
   it.each([TenantMemberRole.SALES, TenantMemberRole.TECH])(
