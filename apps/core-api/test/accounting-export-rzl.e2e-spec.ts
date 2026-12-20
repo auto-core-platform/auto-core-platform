@@ -580,6 +580,20 @@ describe('RZL accounting export (e2e)', () => {
       documents: [{ id: cancelled.id, code: 'CANCELLED_DOCUMENT' }],
     });
 
+    // AUT-2877: documents in the file plus left-out documents equal the readiness count.
+    const readiness = await request(app.getHttpServer())
+      .get('/api/finance/accounting-export-readiness')
+      .query({
+        legalEntityId: atEntityId,
+        dateFrom: august(1),
+        dateTo: august(31),
+      })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(readiness.body.summary.documentCount).toBe(
+      preview.body.documentCount + preview.body.leftOut.documentCount,
+    );
+
     const generated = await generateRzlExport({
       legalEntityId: atEntityId,
       dateFrom: august(1),

@@ -253,6 +253,10 @@ describe('AccountingExportSettingsPanel', () => {
     expect(within(list).getByText('RE-2026-0075')).toBeInTheDocument()
     expect(within(list).getByText('RE-2026-0080')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(/2 Belege fehlen in der Datei \(€ 16\.675,20\)/)
+    // AUT-2877: link to the readiness page of the same entity and period.
+    const readinessLink = screen.getByRole('link', { name: deSettings.accountingExport.leftOut.showInReadiness })
+    expect(readinessLink.getAttribute('href')).toContain('dateFrom=2026-01-01')
+    expect(readinessLink.getAttribute('href')).toContain('dateTo=2026-01-31')
     expect(screen.getByRole('link', { name: deSettings.accountingExport.leftOut.download })).toHaveAttribute(
       'download',
       'left-out-documents_2026-01-01_2026-01-31.csv',

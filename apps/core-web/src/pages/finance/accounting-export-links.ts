@@ -38,8 +38,10 @@ export function buildAccountingExportCreateLink(scope: AccountingExportScope): s
 }
 
 /** Readiness page for the same legal entity and period. */
-export function buildAccountingExportReadinessLink(scope: AccountingExportScope): string {
-  const query = scopeQuery(scope).toString()
+export function buildAccountingExportReadinessLink(scope: AccountingExportScope, reason?: string): string {
+  const params = scopeQuery(scope)
+  if (reason) params.set('reason', reason)
+  const query = params.toString()
   return query
     ? `${APP_ROUTE_PATHS.accountingExportReadiness}?${query}`
     : APP_ROUTE_PATHS.accountingExportReadiness

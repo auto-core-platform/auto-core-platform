@@ -309,8 +309,18 @@ test.describe('Accounting export settings', () => {
       expect((await download.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       const generate = page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.generate });
       await expect(generate).toBeEnabled();
+      // AUT-2877: the notice links to the readiness page of the same period.
+      const readinessLink = page.getByTestId('accounting-export-left-out-notice').getByRole('link', {
+        name: DE_SETTINGS.accountingExport.leftOut.showInReadiness,
+      });
+      await expect(readinessLink).toHaveAttribute('href', /accounting-export-readiness\?.*dateFrom=/);
+      expect((await readinessLink.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await expectNoPageScroll(page);
       await list.scrollIntoViewIfNeeded();
+      await testInfo.attach(`aut-2877-left-out-notice-readiness-link-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
       await testInfo.attach(`aut-2876-left-out-preview-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
