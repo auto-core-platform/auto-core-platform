@@ -44,7 +44,6 @@ import {
   calendarDateInTimeZone,
   calendarYearInTimeZone,
   DEFAULT_INVOICE_PREFIX,
-  DEFAULT_INVOICE_TIME_ZONE,
   DEFAULT_NEXT_INVOICE_NUMBER,
   resolveSiteTimeZone,
 } from '../sales/helpers/invoice-number.helpers.js';
@@ -377,10 +376,6 @@ export class FinanceService {
   ) {}
 
   private async ensureTenantSettings(tenantId: string) {
-    const currentYear = calendarYearInTimeZone(
-      new Date(),
-      DEFAULT_INVOICE_TIME_ZONE,
-    );
     return this.prisma.financeSettings.upsert({
       where: { tenant_id: tenantId },
       update: {},
@@ -393,7 +388,7 @@ export class FinanceService {
         next_sales_order_number: 1001,
         sales_order_prefix: 'SO-{YYYY}-',
         next_workshop_order_number: 1,
-        workshop_order_prefix: `WO-${currentYear}-`,
+        workshop_order_prefix: 'WO-{YYYY}-',
       },
     });
   }

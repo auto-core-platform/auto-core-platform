@@ -417,8 +417,6 @@ export class PlatformAdminService {
   }
 
   private buildDefaultFinanceSettings(tenantId: string) {
-    const currentYear = new Date().getFullYear();
-
     return {
       tenant_id: tenantId,
       fiscal_year_start_month: 1,
@@ -428,7 +426,7 @@ export class PlatformAdminService {
       next_sales_order_number: 1001,
       sales_order_prefix: 'SO-{YYYY}-',
       next_workshop_order_number: 1,
-      workshop_order_prefix: `WO-${currentYear}-`,
+      workshop_order_prefix: 'WO-{YYYY}-',
     };
   }
 
