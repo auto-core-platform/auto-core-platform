@@ -135,6 +135,17 @@ function useAutoSaveOnChange(
   }, [contentKey, isDirty, form, triggerAutoSave, markInvalid])
 }
 
+/** The current create and update mutations, readable from callbacks without re-creating them. */
+function useLatestMutations() {
+  const create = useCreateSalesOrder()
+  const update = useUpdateSalesOrder()
+  const ref = useRef({ create, update })
+  useEffect(() => {
+    ref.current = { create, update }
+  })
+  return ref
+}
+
 /** Debounced draft autosave for the sales order form, plus the "done" navigation. */
 export function useSalesOrderDraft(
   form: UseFormReturn<SalesOrderForm>,
@@ -143,30 +154,19 @@ export function useSalesOrderDraft(
   existingOrderId?: string,
 ) {
   const navigate = useNavigate()
-  const createMutation = useCreateSalesOrder()
-  const updateMutation = useUpdateSalesOrder()
   const orderIdRef = useRef<string | null>(existingOrderId ?? null)
   const createKeyRef = useRef(crypto.randomUUID())
   const lastSavedRef = useRef<string | null>(initialSaved(form, toPayload, existingOrderId))
-  const createMutationRef = useRef(createMutation)
-  const updateMutationRef = useRef(updateMutation)
+  const mutationsRef = useLatestMutations()
 
-  useEffect(() => {
-    createMutationRef.current = createMutation
-    updateMutationRef.current = updateMutation
-  })
-
-  const customerId = form.watch('customer_id')
-  const vehicleId = form.watch('vehicle_id')
-  const notes = form.watch('notes')
-  const items = form.watch('items')
+  const { customer_id: customerId, vehicle_id: vehicleId, notes, items } = form.watch()
 
   // Saves run one after the other on the live form and are never aborted: leaving the page cannot cancel a
   // request halfway, a new line is not sent twice and a new order is created exactly once, however slow the line.
   const saveDraftNow = useCallback(
     () =>
-      saveLiveDraft(form, toPayload, { orderIdRef, createKeyRef, lastSavedRef }, { create: createMutationRef.current, update: updateMutationRef.current }),
-    [toPayload, form],
+      saveLiveDraft(form, toPayload, { orderIdRef, createKeyRef, lastSavedRef }, mutationsRef.current),
+    [toPayload, form, mutationsRef],
   )
 
   const saveDraft = useSerializedSave(saveDraftNow)
