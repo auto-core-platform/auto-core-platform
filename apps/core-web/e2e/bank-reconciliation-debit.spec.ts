@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
+import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 import { AutoCorePage } from './pom/AutoCorePage'
 import {
   bankSuggestion,
@@ -108,15 +109,23 @@ const SUPPLIER_MATCHED = {
     },
   ],
 }
-const SKONTO_BILL = bankSuggestion('er-1', 'ER-2026-0001', '763.20', 120, [
-  { code: 'SKONTO_AMOUNT', value: '15.26' },
-  { code: 'INVOICE_NO_IN_REFERENCE', value: 'RE-4711' },
-  { code: 'IBAN_MATCHES_VENDOR', value: 'Teile Lieferant GmbH' },
-])
-const LINK_BILL = bankSuggestion('er-2', 'ER-2026-0002', '747.94', 80, [
-  { code: 'PAYMENT_ALREADY_RECORDED', value: '747.94' },
-  { code: 'NAME_SIMILAR', value: 'Teile Lieferant GmbH' },
-])
+// Like the backend: the open amount is the full bill, the suggestion is the debited amount (open less Skonto).
+const SKONTO_BILL = {
+  ...bankSuggestion('er-1', 'ER-2026-0001', '747.94', 120, [
+    { code: 'SKONTO_AMOUNT', value: '15.26' },
+    { code: 'INVOICE_NO_IN_REFERENCE', value: 'RE-4711' },
+    { code: 'IBAN_MATCHES_VENDOR', value: 'Teile Lieferant GmbH' },
+  ]),
+  outstandingAmount: '763.20',
+}
+// A paid bill with a hand-recorded payment has nothing open left.
+const LINK_BILL = {
+  ...bankSuggestion('er-2', 'ER-2026-0002', '747.94', 80, [
+    { code: 'PAYMENT_ALREADY_RECORDED', value: '747.94' },
+    { code: 'NAME_SIMILAR', value: 'Teile Lieferant GmbH' },
+  ]),
+  outstandingAmount: '0.00',
+}
 
 async function openSupplierDebit(page: Page, options: { matched?: boolean; suggestion?: unknown; onConfirm?: (body: unknown) => void } = {}) {
   const errors = watchBankErrors(page)
@@ -125,6 +134,11 @@ async function openSupplierDebit(page: Page, options: { matched?: boolean; sugge
   await mockBankReconciliationApis(page, {
     transaction: SUPPLIER_DEBIT,
     suggestions: [options.suggestion ?? SKONTO_BILL],
+    summaryFor: () => ({
+      unmatchedCount: state.matched ? 0 : 1,
+      unmatchedOpenAmount: state.matched ? '0.00' : '747.94',
+      matchedCount: state.matched ? 1 : 0,
+    }),
     transactionsFor: (status) =>
       state.matched
         ? status === 'MATCHED'
@@ -151,6 +165,40 @@ async function openSupplierDebit(page: Page, options: { matched?: boolean; sugge
   await page.goto(options.matched ? '/finance/bank-reconciliation?status=MATCHED' : '/finance/bank-reconciliation')
   await page.getByRole('option', { name: /Teile Lieferant GmbH/ }).click()
   return errors
+}
+
+/** The bill after the bank confirm: paid in full, Skonto booked with the bank payment. */
+async function mockPaidBill(page: Page) {
+  const user = { id: 'u1', firstName: 'Anna', lastName: 'Buchhalterin', email: 'anna@example.com' }
+  const bill = {
+    ...createMockPurchaseBill({
+      id: 'er-1',
+      invoice_number: 'ER-2026-0001',
+      vendor_invoice_number: 'RE-4711',
+      vendor: createMockVendor({ name: 'Teile Lieferant GmbH' }),
+      status: 'PAID',
+      total_amount: '763.20',
+    }),
+    paid_amount: '763.20',
+    open_amount: '0.00',
+    payments: [
+      {
+        id: 'pay-1',
+        paid_at: '2026-11-10T00:00:00.000Z',
+        amount: '747.94',
+        discount_amount: '15.26',
+        note: null,
+        recorded_by_user: user,
+        cancelled_at: null,
+        cancelled_by_user: null,
+        cancel_reason: null,
+        createdAt: '2026-12-09T09:00:00.000Z',
+      },
+    ],
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/er-1'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bill) }),
+  )
 }
 
 /** Opens the debit's detail; below lg the sheet may already be open after a tab switch. */
@@ -180,12 +228,12 @@ for (const viewport of [
   test.describe(`Bank debits against incoming bills (AUT-2914, ${viewport.width})`, () => {
     test.use({ viewport })
 
-    test('open debit shows the bill with Skonto and has no ignore action', async ({ page }, testInfo) => {
+    test('open debit shows the bill with Skonto and can be ignored', async ({ page }, testInfo) => {
       const errors = await openSupplierDebit(page)
       await expect(page.getByText('ER-2026-0001').first()).toBeVisible()
       await expect(page.getByText(/Skonto .*15,26/)).toBeVisible()
       await expect(page.getByText('IBAN Teile Lieferant GmbH')).toBeVisible()
-      await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore })).toBeVisible()
       await testInfo.attach(`debit-bill-suggestion-skonto-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -207,6 +255,77 @@ for (const viewport of [
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      // The bill is now paid including the Skonto and no longer an open payable.
+      await mockPaidBill(page)
+      await page.goto('/purchase-bills/er-1')
+      await expect(page.getByRole('heading', { name: 'ER-2026-0001' })).toBeVisible()
+      const payment = page.getByTestId('purchase-payment-pay-1')
+      await expect(payment).toContainText('747,94')
+      await expect(payment).toContainText('15,26')
+      await testInfo.attach(`debit-bill-paid-skonto-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+
+    test('an open debit can be ignored with a reason and restored from Ignoriert', async ({ page }, testInfo) => {
+      const sent: { ignore?: unknown; undo?: unknown } = {}
+      const errors = watchBankErrors(page)
+      await page.addInitScript(() => window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true'))
+      const state = { ignored: false }
+      const ignoredDebit = { ...SUPPLIER_DEBIT, status: 'IGNORED', version: 2, ignored_reason: deFinance.bankReconciliation.ignoreDialog.reasons.noInvoice, ignored_by: 'anna@example.com', ignored_at: '2026-12-09T09:00:00.000Z' }
+      await mockBankReconciliationApis(page, {
+        transaction: SUPPLIER_DEBIT,
+        suggestions: [SKONTO_BILL],
+        summaryFor: () => ({ unmatchedCount: state.ignored ? 0 : 1, unmatchedOpenAmount: state.ignored ? '0.00' : '747.94' }),
+        transactionsFor: (status) => (state.ignored ? (status === 'IGNORED' ? [ignoredDebit] : []) : status === 'UNMATCHED' ? [SUPPLIER_DEBIT] : []),
+        onUndo: (body) => {
+          sent.undo = body
+          state.ignored = false
+        },
+        undoResponse: { id: SUPPLIER_DEBIT.id, status: 'UNMATCHED', version: 3, unallocatedAmount: '747.94', allocations: [] },
+      })
+      // Like the API: the Ignoriert tab asks for credits first, so the ignored debit only shows for DEBIT.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), (route) => {
+        const params = new URL(route.request().url()).searchParams
+        const status = params.get('status') ?? 'UNMATCHED'
+        const debit = state.ignored ? (status === 'IGNORED' ? [ignoredDebit] : []) : status === 'UNMATCHED' ? [SUPPLIER_DEBIT] : []
+        const data = params.get('direction') === 'CREDIT' ? [] : debit
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data, meta: { nextCursor: null, hasNextPage: false } }),
+        })
+      })
+      await page.route('**/api/bank-reconciliation/transactions/tx-pay-1/ignore', (route) => {
+        sent.ignore = route.request().postDataJSON()
+        state.ignored = true
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 'tx-pay-1', status: 'IGNORED', version: 2, unallocatedAmount: '747.94', allocations: [] }),
+        })
+      })
+      await page.goto('/finance/bank-reconciliation')
+      await page.getByRole('option', { name: /Teile Lieferant GmbH/ }).click()
+      await page.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }).click()
+      await page.getByRole('button', { name: deFinance.bankReconciliation.ignoreDialog.reasons.noInvoice }).click()
+      await page.getByRole('button', { name: deFinance.bankReconciliation.ignoreDialog.confirm }).click()
+      await expect.poll(() => sent.ignore).toMatchObject({ expectedVersion: 1, reason: deFinance.bankReconciliation.ignoreDialog.reasons.noInvoice })
+      await closeDetailSheet(page)
+      await page.getByRole('tab', { name: new RegExp(deFinance.bankReconciliation.filters.ignored) }).click()
+      await page.getByRole('button', { name: deFinance.bankReconciliation.ignored.debits }).click()
+      await openSupplierDetail(page)
+      await expect(page.getByTestId('bank-ignored-detail')).toContainText(deFinance.bankReconciliation.ignoreDialog.reasons.noInvoice)
+      await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.undo }).first()).toBeVisible()
+      await testInfo.attach(`debit-ignored-with-reason-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await page.getByRole('button', { name: deFinance.bankReconciliation.actions.undo }).first().click()
+      await page.getByRole('button', { name: deFinance.bankReconciliation.undoDialog.confirm }).click()
+      await expect.poll(() => sent.undo).toMatchObject({ expectedVersion: 2 })
       expect(errors).toEqual([])
     })
 

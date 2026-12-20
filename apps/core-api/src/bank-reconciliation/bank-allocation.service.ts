@@ -339,10 +339,14 @@ export class BankAllocationService {
   ): Promise<BankTransactionActionDto> {
     return this.runAction(id, async (context) => {
       assertBankVersion(context.transfer.version, bankVersionOf(dto));
-      if (!context.transfer.is_credit) return this.reverseDebit(context, dto);
+      if (
+        !context.transfer.is_credit &&
+        context.transfer.status !== BankTransactionStatus.IGNORED
+      ) {
+        return this.reverseDebit(context, dto);
+      }
       if (
         context.transfer.status === BankTransactionStatus.IGNORED &&
-        context.transfer.is_credit &&
         !dto.allocationId
       ) {
         return this.commitAction(context, BankTransactionStatus.UNMATCHED, {
@@ -362,10 +366,22 @@ export class BankAllocationService {
     id: string,
     dto: IgnoreBankTransactionDto,
   ): Promise<BankTransactionActionDto> {
-    return this.runAction(id, (context) => {
+    return this.runAction(id, async (context) => {
       assertBankVersion(context.transfer.version, bankVersionOf(dto));
+      // AUT-2914: an open debit without a booked bill payment can be ignored like a credit.
       if (
-        !context.transfer.is_credit ||
+        !context.transfer.is_credit &&
+        (
+          await this.payables.allocations(
+            context.tx,
+            context.access.tenantId,
+            context.transfer.id,
+          )
+        ).length
+      ) {
+        throw bankMatchConflict();
+      }
+      if (
         context.transfer.status !== BankTransactionStatus.UNMATCHED ||
         context.payments.length
       ) {

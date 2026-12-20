@@ -110,3 +110,7 @@ Decision recorded in [AUT-1328](https://linear.app/auto-core-platform/issue/AUT-
 - **Undo.** A payment booked by the confirmation is cancelled (history kept) and a `PAID` bill returns to `POSTED`; a linked payment is only unlinked and stays as recorded. The debit returns to `UNMATCHED`. Same version check, period lock and audit entry as for credits.
 - **Not part of it.** No export rows for debits (the reconciliation CSV stays credit based), no split of one debit over several bills.
 
+
+### Amendment 2026-12-20 (review): ignoring and restoring debits
+
+An open debit can leave Offen without booking a bill payment: `ignore` accepts an `UNMATCHED` debit that has no active bill payment, with a reason like a credit. `undo` on an `IGNORED` debit (no allocation id) restores it to `UNMATCHED`. The Ignoriert tab shows reason, user and time for debits ignored by a person; debits skipped on import carry no ignore event and keep the note without undo.

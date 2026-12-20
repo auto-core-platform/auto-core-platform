@@ -634,7 +634,7 @@ export class BankReconciliationService {
       },
     });
     const ignoredIds = rows
-      .filter((row) => row.is_credit && row.status === 'IGNORED')
+      .filter((row) => row.status === 'IGNORED')
       .map((row) => row.id);
     const info = await loadBankIgnoreInfo(this.prisma, tenantId, ignoredIds);
     return rows.map((row) => ({ ...row, ignore: info.get(row.id) }));

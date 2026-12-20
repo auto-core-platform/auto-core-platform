@@ -1015,7 +1015,7 @@ export function TransactionDetailPane({
           <OpenTransactionPanel
             {...pane}
             referenceText={transaction.reference_text}
-            canIgnore={transaction.status === 'UNMATCHED' && transaction.is_credit}
+            canIgnore={transaction.status === 'UNMATCHED'}
           />
         ) : null}
         {pane.canUndoTransaction ? (

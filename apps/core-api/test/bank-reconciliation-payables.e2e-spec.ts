@@ -257,6 +257,51 @@ describe('Bank reconciliation: debits against incoming bills (e2e)', () => {
     expect(again.body.data[0].invoiceId).toBe(invoice.id);
   });
 
+  it('lets an open debit leave Offen: ignore with a reason after an undone confirm, restore later', async () => {
+    const invoice = await bill('ER-PAY-IGNORE', 330);
+    const transfer = await debit(330, 'ER-PAY-IGNORE');
+    const ignoreDebit = (version: number) =>
+      request(app.getHttpServer())
+        .post(`${path(transfer.id)}/ignore`)
+        .set('Authorization', admin)
+        .send({
+          expectedVersion: version,
+          reason: 'Lastschrift ohne Rechnung',
+        });
+
+    await confirm(transfer.id, invoice.id).expect(200);
+    // A booked debit cannot be ignored.
+    await ignoreDebit(2).expect(409);
+    await undo(transfer.id).expect(200);
+
+    const ignored = await ignoreDebit(3).expect(200);
+    expect(ignored.body).toMatchObject({ status: 'IGNORED', version: 4 });
+    await ignoreDebit(4).expect(409);
+
+    const list = await request(app.getHttpServer())
+      .get(
+        '/api/bank-reconciliation/transactions?status=IGNORED&direction=DEBIT&limit=100',
+      )
+      .set('Authorization', admin)
+      .expect(200);
+    const row = list.body.data.find(
+      (item: { id: string }) => item.id === transfer.id,
+    );
+    expect(row).toMatchObject({
+      status: 'IGNORED',
+      ignored_reason: 'Lastschrift ohne Rechnung',
+    });
+
+    const restored = await undo(transfer.id, 4).expect(200);
+    expect(restored.body).toMatchObject({
+      status: 'UNMATCHED',
+      version: 5,
+      allocations: [],
+    });
+    // The bill stays open and untouched by ignore and restore.
+    expect((await billState(invoice.id)).status).toBe('POSTED');
+  });
+
   it('links a payment recorded by hand instead of booking it twice; undo only unlinks it', async () => {
     const invoice = await bill('ER-PAY-LINK', 410, { status: 'PAID' });
     const manual = await prisma.purchaseInvoicePayment.create({
