@@ -1,7 +1,6 @@
 import {
   IsString,
   IsNotEmpty,
-  ArrayMinSize,
   IsArray,
   ValidateNested,
   IsNumber,
@@ -9,7 +8,6 @@ import {
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { itemsRequiredContext } from './purchase-dto-limits.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class PurchaseOrderItemDto {
@@ -56,10 +54,10 @@ export class CreatePurchaseOrderDto {
 
   @ApiProperty({
     type: [PurchaseOrderItemDto],
-    description: 'Items to include in the purchase order',
+    description:
+      'Items to include in the purchase order. May be empty: an empty DRAFT is filled in the detail; sending and receiving stay blocked until a line exists.',
   })
   @IsArray()
-  @ArrayMinSize(1, itemsRequiredContext('PURCHASE_ORDER_ITEMS_REQUIRED'))
   @ValidateNested({ each: true })
   @Type(() => PurchaseOrderItemDto)
   items!: PurchaseOrderItemDto[];

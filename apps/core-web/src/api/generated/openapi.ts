@@ -11077,7 +11077,7 @@ export interface components {
              * @example 123e4567-e89b-12d3-a456-426614174000
              */
             vendorId: string;
-            /** @description Items to include in the purchase order */
+            /** @description Items to include in the purchase order. May be empty: an empty DRAFT is filled in the detail; sending and receiving stay blocked until a line exists. */
             items: components["schemas"]["PurchaseOrderItemDto"][];
         };
         VendorContactResponseDto: {
