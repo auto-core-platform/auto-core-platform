@@ -1,7 +1,8 @@
 {
   "generic": {
     "unexpected": "Ein unerwarteter Fehler ist aufgetreten.",
-    "requestTimeout": "Der Server antwortet nicht. Bitte erneut versuchen."
+    "requestTimeout": "Der Server antwortet nicht. Bitte erneut versuchen.",
+    "offline": "Kein Netz. Nicht gespeichert, bitte erneut versuchen."
   },
   "lockedOn": {
     "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt (Sperrdatum {{lockDay}}).",
@@ -186,7 +187,7 @@
     "CREDIT_AMOUNT_INVALID": "Der Gutschriftsbetrag ist ungültig. Bitte einen Betrag größer als null mit Punkt und höchstens zwei Nachkommastellen eingeben.",
     "CREDIT_DATE_BEFORE_INVOICE": "Das Gutschriftsdatum darf nicht vor dem Rechnungsdatum liegen.",
     "CREDIT_DATE_IN_FUTURE": "Das Gutschriftsdatum darf nicht in der Zukunft liegen.",
-    "CREDIT_LIMIT_EXCEEDED": "Für diese Position ist kein gutschreibbarer Betrag mehr verfügbar.",
+    "CREDIT_LIMIT_EXCEEDED": "Der Gutschriftsbetrag übersteigt den noch gutschreibbaren Betrag. Bei Minuspositionen (z. B. Altteilpfand) die Minusposition mitnehmen.",
     "CREDIT_LINE_KIND_INVALID": "Pro Gutschriftsposition entweder eine Menge oder einen Betrag angeben.",
     "CREDIT_NOTE_REASON_REQUIRED": "Für die Gutschrift ist ein Grund erforderlich.",
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": "Gutschriften gibt es nur für ausgestellte Rechnungen.",
@@ -704,7 +705,7 @@
     "MISSING_OWNERSHIP_EVIDENCE": "Eigentumsnachweis fehlt.",
     "MISSING_PART_REFERENCE": "Teileposition erfordert einen Katalogartikel.",
     "MOBILE_DE_REFERENCE_V1": "mobile.de-Referenz v1.",
-    "NEGATIVE_LINE_CREDIT_UNSUPPORTED": "Rechnungen mit negativer Position (z. B. Nachlasszeile oder Inzahlungnahme) können noch nicht gutgeschrieben werden.",
+    "NEGATIVE_LINE_CREDIT_UNSUPPORTED": "Eine Minusposition lässt sich nicht allein gutschreiben. Wählen Sie mindestens eine positive Position oder nehmen Sie die ganze Rechnung.",
     "NOT_APPLICABLE": "Nicht zutreffend.",
     "NOT_A_CATALOG_LINE": "Keine Katalogzeile.",
     "NOT_CONFIGURED": "Der offizielle Katalog ist für Ihren Betrieb noch nicht freigeschaltet.",

@@ -336,6 +336,7 @@
     "resumeFromDoctor": "Zurück vom Arzt"
   },
   "punchConfirm": {
+    "offline": "Kein Netz. Nicht gestempelt, bitte erneut tippen.",
     "CLOCK_IN": "Eingestempelt um {{time}}",
     "PAUSE": "Pause ab {{time}}",
     "DOCTOR": "Arzt ab {{time}}",

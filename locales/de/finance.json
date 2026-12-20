@@ -292,8 +292,11 @@
       "creditedQuantities": "Gutgeschriebene Mengen",
       "loadingRemaining": "Verbleibende Positionen werden geladen…",
       "noPartialLines": "Für eine Teilgutschrift sind keine Rechnungspositionen mehr verfügbar.",
+      "fullyCredited": "Nichts mehr gutzuschreiben. Rechnung ist ausgeglichen.",
+      "negativeLine": "Minusposition: nur zusammen mit einer positiven Position",
       "toast": {
         "reasonRequired": "Bitte geben Sie einen Grund für die Gutschrift ein.",
+        "negativeOnly": "Eine Minusposition lässt sich nur zusammen mit einer positiven Position gutschreiben.",
         "partialRequired": "Geben Sie mindestens eine gutgeschriebene Menge für eine Teilgutschrift ein.",
         "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie den Entwurf anlegen.",
         "created": "Gutschrift-Entwurf angelegt",
