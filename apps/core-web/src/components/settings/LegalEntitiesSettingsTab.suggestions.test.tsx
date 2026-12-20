@@ -61,6 +61,7 @@ function buildProfile(overrides: Partial<AccountingProfileRecord> = {}): Account
       category('revenue_group:2', 'Reifen', '4099'),
       category('labor', 'Arbeit', null),
     ],
+    optional_source_categories: [],
     mapping_readiness: {
       is_ready: false,
       missing_fields: ['mapping_rules'],
@@ -133,5 +134,34 @@ describe('LegalEntityAccountingProfileForm revenue account suggestions', () => {
     render(<LegalEntityAccountingProfileForm entity={entity} />)
 
     expect(screen.getByRole('button', { name: mappings.applySuggested })).toBeDisabled()
+  })
+
+  it('lists the other country rates for labor as optional rows that save without being required', async () => {
+    profileFixture = buildProfile({
+      required_source_categories: [category('labor', 'Arbeit', null)],
+      optional_source_categories: [
+        { ...category('labor', 'Arbeit', null), taxRate: '10.00' },
+        { ...category('labor', 'Arbeit', null), taxRate: '0.00' },
+      ],
+    })
+    updateMutateAsync.mockResolvedValue({ ...profileFixture, version: 2 })
+    render(<LegalEntityAccountingProfileForm entity={entity} />)
+
+    expect(screen.getAllByLabelText(mappings.revenueAccount)).toHaveLength(3)
+    expect(screen.getAllByText(/^Fehlend: /)).toHaveLength(1)
+
+    fireEvent.change(screen.getAllByLabelText(mappings.revenueAccount)[1], {
+      target: { value: '4100' },
+    })
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled(), { timeout: 3000 })
+    const saved = updateMutateAsync.mock.calls[0][0].mappingRules as Array<{
+      sourceCategoryKey: string
+      taxRate: string
+      revenueAccount: string
+    }>
+    expect(saved.map((rule) => [rule.sourceCategoryKey, rule.taxRate, rule.revenueAccount])).toEqual([
+      ['labor', '10.00', '4100'],
+    ])
   })
 })

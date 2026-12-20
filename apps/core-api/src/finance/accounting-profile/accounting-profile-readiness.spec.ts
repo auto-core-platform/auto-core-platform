@@ -4,6 +4,7 @@ import {
   DEFAULT_DE_PROFILE_CODE,
 } from './accounting-profile.codes.js';
 import {
+  buildOptionalSourceCategories,
   buildRequiredSourceCategories,
   computeAccountingProfileReadiness,
 } from './accounting-profile-readiness.js';
@@ -202,5 +203,47 @@ describe('accounting-profile-readiness', () => {
 
     expect(readiness.unmappedCategories).toEqual([]);
     expect(readiness.isReady).toBe(true);
+  });
+});
+
+describe('buildOptionalSourceCategories', () => {
+  const group = {
+    id: 1,
+    name: 'Teile',
+    tax_rate: new Prisma.Decimal('20'),
+    account_number: '4000',
+  };
+
+  it('offers the other AT rates for labor and manual lines, never the required one', () => {
+    const required = buildRequiredSourceCategories([group]);
+    const optional = buildOptionalSourceCategories('AT', required);
+
+    expect(
+      optional.map((category) => `${category.key}:${category.taxRate}`),
+    ).toEqual([
+      'labor:13.00',
+      'labor:10.00',
+      'labor:0.00',
+      'manual_line:13.00',
+      'manual_line:10.00',
+      'manual_line:0.00',
+    ]);
+  });
+
+  it('offers the DE rates and keeps optional rows out of the readiness check', () => {
+    const required = buildRequiredSourceCategories([
+      { ...group, tax_rate: new Prisma.Decimal('19') },
+    ]);
+    const optional = buildOptionalSourceCategories('DE', required);
+
+    expect(optional.map((category) => category.taxRate)).toEqual([
+      '7.00',
+      '0.00',
+      '7.00',
+      '0.00',
+    ]);
+    expect(required.some((category) => category.taxRate === '7.00')).toBe(
+      false,
+    );
   });
 });

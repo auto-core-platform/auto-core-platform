@@ -1049,7 +1049,7 @@ export function LegalEntityAccountingProfileForm({
           </Button>
         </div>
         <AccountingMappingRulesList
-          categories={profile.required_source_categories}
+          categories={[...profile.required_source_categories, ...profile.optional_source_categories]}
           mappingRules={form.mappingRules}
           onUpdateMappingField={updateMappingField}
         />

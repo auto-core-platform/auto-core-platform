@@ -35,6 +35,13 @@ async function installAccountingExportMocks(
     unmappedCategoryKeys?: string[];
     profileFiscalMonth?: number | null;
     tenantFiscalMonth?: number;
+    optionalSourceCategories?: Array<{
+      key: string;
+      label: string;
+      taxMode: 'STANDARD' | 'MARGIN_SCHEME';
+      taxRate: string;
+      suggestedRevenueAccount: string | null;
+    }>;
     requiredSourceCategories?: Array<{
       key: string;
       label: string;
@@ -53,6 +60,9 @@ async function installAccountingExportMocks(
     version: 2,
     ...(options.requiredSourceCategories
       ? { required_source_categories: options.requiredSourceCategories }
+      : {}),
+    ...(options.optionalSourceCategories
+      ? { optional_source_categories: options.optionalSourceCategories }
       : {}),
     mapping_readiness: {
       is_ready: !options.unmappedCategoryKeys?.length,
@@ -578,6 +588,44 @@ test.describe('Accounting export settings', () => {
       await line.scrollIntoViewIfNeeded();
       await testInfo.attach(`aut-2599-unmapped-line-de-${width}`, {
         body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2886: WHEN the profile is opened at ${width} THEN labor offers optional rows for 13, 10 and 0 % beside the required 20 %`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      const labor = (taxRate: string) => ({
+        key: 'labor',
+        label: 'Arbeit',
+        taxMode: 'STANDARD' as const,
+        taxRate,
+        suggestedRevenueAccount: null,
+      });
+      await installAccountingExportMocks(page, {
+        profileCode: 'ACP-RZL-AT-EUR-1',
+        requiredSourceCategories: [labor('20.00')],
+        optionalSourceCategories: [labor('13.00'), labor('10.00'), labor('0.00')],
+        unmappedCategoryKeys: ['labor'],
+      });
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await page.goto('/settings/finance?subtab=accounting-export');
+
+      const heading = page.locator('#profile-mappings');
+      await heading.scrollIntoViewIfNeeded();
+      await expect(
+        page.getByLabel(DE_SETTINGS.legalEntities.profile.mappings.revenueAccount),
+      ).toHaveCount(4);
+      for (const rate of [/^20\s*%$/, /^13\s*%$/, /^10\s*%$/, /^0\s*%$/]) {
+        await expect(page.getByText(rate).first()).toBeVisible();
+      }
+      await testInfo.attach(`aut-2886-optional-tax-rates-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       });
     });

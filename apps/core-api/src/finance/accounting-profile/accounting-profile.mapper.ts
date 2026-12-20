@@ -1,5 +1,6 @@
 import type { LegalEntityAccountingProfile } from '@prisma/client';
 import {
+  buildOptionalSourceCategories,
   buildRequiredSourceCategories,
   computeAccountingProfileReadiness,
 } from './accounting-profile-readiness.js';
@@ -31,6 +32,7 @@ export type AccountingProfileResponse = {
   export_missing_fields: string[];
   mapping_rules: AccountingMappingRule[];
   required_source_categories: SourceCategoryDefinition[];
+  optional_source_categories: SourceCategoryDefinition[];
   mapping_readiness: {
     is_ready: boolean;
     missing_fields: string[];
@@ -98,6 +100,10 @@ export function toAccountingProfileResponse(
     export_missing_fields: exportMissingFields,
     mapping_rules: mappingRules,
     required_source_categories: requiredSourceCategories,
+    optional_source_categories: buildOptionalSourceCategories(
+      countryIso,
+      requiredSourceCategories,
+    ),
     mapping_readiness: {
       is_ready: readiness.isReady,
       missing_fields: readiness.missingFields,

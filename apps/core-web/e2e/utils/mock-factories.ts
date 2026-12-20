@@ -840,6 +840,7 @@ type MockAccountingProfile = {
     taxRate: string;
     suggestedRevenueAccount: string | null;
   }>;
+  optional_source_categories: MockAccountingProfile['required_source_categories'];
   mapping_readiness: {
     is_ready: boolean;
     missing_fields: string[];
@@ -890,6 +891,7 @@ export const createMockAccountingProfile = (
       suggestedRevenueAccount: null,
     },
   ],
+  optional_source_categories: [],
   mapping_readiness: {
     is_ready: false,
     missing_fields: [
