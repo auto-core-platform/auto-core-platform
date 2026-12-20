@@ -66,6 +66,18 @@ export class AutoCorePage {
           body: "[]",
         }),
     );
+    // AUT-3001: every expanded task row lists its clocked entries; specs not about task time get an empty list, not a 502.
+    await this.page.context().route(
+      /\/api\/workshop\/orders\/[^/]+\/tasks\/[^/]+\/labor-entries(\?.*)?$/,
+      (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({
+              status: 200,
+              contentType: "application/json",
+              body: "[]",
+            })
+          : route.fallback(),
+    );
     await this.page.route(
       AutoCorePage.apiRouteMatcher("/api/auth/session"),
       async (route) => {
