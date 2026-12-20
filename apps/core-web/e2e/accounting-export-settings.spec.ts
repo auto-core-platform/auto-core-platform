@@ -557,10 +557,14 @@ test.describe('Accounting export settings', () => {
     });
   }
 
-  test('AUT-2887: WHEN the profile is DATEV THEN no draft-format mark shows', async ({ page }) => {
+  test('AUT-2887: WHEN the profile is DATEV THEN no draft-format mark shows', async ({ page }, testInfo) => {
     await installAccountingExportMocks(page);
     await openAccountingExportTab(page);
     await expect(page.getByTestId('rzl-draft-format-notice')).toHaveCount(0);
+    await testInfo.attach('aut-2887-datev-no-draft-mark-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   for (const width of [375, 1280] as const) {
