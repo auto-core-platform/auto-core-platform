@@ -1290,6 +1290,7 @@ describe('Accounting export (e2e)', () => {
     });
     const augustDay = (day: number) =>
       new Date(Date.UTC(2026, 7, day)).toISOString().slice(0, 10);
+    const billNumber = `ER-2879-${randomUUID().slice(0, 8)}`;
     const vendor = await tenantPrisma.vendor.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -1319,7 +1320,7 @@ describe('Accounting export (e2e)', () => {
       data: {
         tenant_id: tenantA.tenantId,
         vendor_id: vendor.id,
-        vendor_invoice_number: 'ER-2879-RET',
+        vendor_invoice_number: billNumber,
         status: 'POSTED',
         invoice_date: new Date(Date.UTC(2026, 7, 10)),
         due_date: new Date(Date.UTC(2026, 8, 10)),
@@ -1374,7 +1375,8 @@ describe('Accounting export (e2e)', () => {
       .trimEnd()
       .split('\r\n')
       .slice(2)
-      .map((line) => line.split(';'));
+      .map((line) => line.split(';'))
+      .filter((fields) => fields.includes(`"${billNumber}"`));
     expect(lines.map((fields) => [fields[1], fields[0]])).toEqual([
       ['"S"', '32,10'],
       ['"H"', '238,00'],
