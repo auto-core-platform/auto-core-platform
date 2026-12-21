@@ -488,15 +488,24 @@ export class LedgerService {
       };
     });
 
-    const created = await tx.inventoryTransaction.createManyAndReturn({
-      data: transactionsData,
-      select: { id: true, seq: true },
-    });
     const maxSeqByIndex = new Map<number, bigint>();
-    created.forEach((row, index) => {
-      maxSeqByIndex.set(index, row.seq);
-    });
-    return { maxSeqByIndex, ids: created.map((row) => row.id) };
+    const ids: string[] = [];
+    const batchSize = 1_500;
+    for (
+      let offset = 0;
+      offset < transactionsData.length;
+      offset += batchSize
+    ) {
+      const created = await tx.inventoryTransaction.createManyAndReturn({
+        data: transactionsData.slice(offset, offset + batchSize),
+        select: { id: true, seq: true },
+      });
+      created.forEach((row, idx) => {
+        maxSeqByIndex.set(offset + idx, row.seq);
+        ids.push(row.id);
+      });
+    }
+    return { maxSeqByIndex, ids };
   }
 
   /**

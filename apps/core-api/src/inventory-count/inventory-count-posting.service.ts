@@ -13,6 +13,7 @@ import {
   TransactionType,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
+import { chunkArray } from '../common/utils/promise.util.js';
 import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { InventoryCountCostService } from './inventory-count-cost.service.js';
@@ -100,7 +101,15 @@ const POSTING_TRANSACTION_OPTIONS = {
   timeout: 60_000,
 } as const;
 
-/** Row-locks the existing stock rows one by one in id order (deterministic, deadlock-free among lockers). */
+const STOCK_QUERY_CHUNK_SIZE = 1_000;
+const STOCK_LOCK_CHUNK_SIZE = 2_000;
+
+type BoundRawQuery = (
+  query: TemplateStringsArray,
+  ...values: unknown[]
+) => Promise<unknown>;
+
+/** Row-locks the existing stock rows in blocks in id order (deterministic, deadlock-free among lockers). */
 async function lockStockRowsInOrder(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -110,23 +119,37 @@ async function lockStockRowsInOrder(
   if (keys.length === 0) {
     return;
   }
-  const rows = await tx.inventoryStock.findMany({
-    where: { tenant_id: tenantId, site_id: siteId, OR: [...keys] },
-    select: { id: true },
-    orderBy: { id: 'asc' },
-  });
-  await rows.reduce(
-    (previous, row) =>
-      previous.then(() =>
-        tx.inventoryStock
-          .updateMany({
-            where: { id: row.id, tenant_id: tenantId },
-            data: { quantity_reserved: { increment: 0 } },
-          })
-          .then(() => undefined),
-      ),
-    Promise.resolve(),
-  );
+  const uniqueKeys = [
+    ...new Map(
+      keys.map((key) => [`${key.catalog_item_id}|${key.location_id}`, key]),
+    ).values(),
+  ];
+  const ids: string[] = [];
+  for (const chunk of chunkArray(uniqueKeys, STOCK_QUERY_CHUNK_SIZE)) {
+    const rows = await tx.inventoryStock.findMany({
+      where: { tenant_id: tenantId, site_id: siteId, OR: chunk },
+      select: { id: true },
+    });
+    for (const row of rows) {
+      ids.push(row.id);
+    }
+  }
+  const sortedIds = [...new Set(ids)].sort();
+  if (sortedIds.length === 0) {
+    return;
+  }
+  const queryRaw = tx['$queryRaw'].bind(tx) as BoundRawQuery;
+  for (const chunk of chunkArray(sortedIds, STOCK_LOCK_CHUNK_SIZE)) {
+    await queryRaw`
+      SELECT id
+      FROM inventory_stocks
+      WHERE tenant_id = ${tenantId}
+        AND site_id = ${siteId}
+        AND id IN (${Prisma.join(chunk)})
+      ORDER BY id
+      FOR UPDATE
+    `;
+  }
 }
 
 /** AUT-2122: with the tenant's four-eyes rule on, the user who completed a count may not post it. */
@@ -470,6 +493,82 @@ export class InventoryCountPostingService {
     );
   }
 
+  private async loadStocksInChunks(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    lines: readonly { catalog_item_id: string; location_id: string }[],
+  ) {
+    if (lines.length === 0) {
+      return [];
+    }
+    const keys = [
+      ...new Map(
+        lines.map((line) => [
+          `${line.catalog_item_id}|${line.location_id}`,
+          {
+            catalog_item_id: line.catalog_item_id,
+            location_id: line.location_id,
+          },
+        ]),
+      ).values(),
+    ];
+    const stocks: Awaited<ReturnType<typeof tx.inventoryStock.findMany>> = [];
+    for (const chunk of chunkArray(keys, STOCK_QUERY_CHUNK_SIZE)) {
+      const batch = await tx.inventoryStock.findMany({
+        where: { tenant_id: tenantId, site_id: siteId, OR: chunk },
+      });
+      stocks.push(...batch);
+    }
+    return stocks;
+  }
+
+  private async loadLaterMovesInChunks(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    lines: readonly { catalog_item_id: string }[],
+    minSeq: bigint,
+  ) {
+    if (lines.length === 0) {
+      return [];
+    }
+    const itemIds = [...new Set(lines.map((line) => line.catalog_item_id))];
+    const chunks = chunkArray(itemIds, STOCK_LOCK_CHUNK_SIZE);
+    const moves: Array<{
+      item_id: string;
+      location_id: string;
+      seq: bigint;
+      quantity: Decimal;
+      reason: StockAdjustmentReason | null;
+      reference_id: string | null;
+    }> = [];
+    for (const chunk of chunks) {
+      const batch = await tx.inventoryTransaction.findMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          item_id: { in: chunk },
+          seq: { gt: minSeq },
+        },
+        orderBy: { seq: 'asc' },
+        select: {
+          item_id: true,
+          location_id: true,
+          seq: true,
+          quantity: true,
+          reason: true,
+          reference_id: true,
+        },
+      });
+      moves.push(...batch);
+    }
+    if (chunks.length > 1) {
+      moves.sort((a, b) => (a.seq < b.seq ? -1 : a.seq > b.seq ? 1 : 0));
+    }
+    return moves;
+  }
+
   private async loadPostingInputs(
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -499,16 +598,14 @@ export class InventoryCountPostingService {
     if (lock) {
       await this.lockLines(tx, tenantId, siteId, lines);
     }
-    const stocks = await tx.inventoryStock.findMany({
-      where: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        catalog_item_id: { in: lines.map((line) => line.catalog_item_id) },
-        location_id: { in: lines.map((line) => line.location_id) },
-      },
-    });
+    const stockRows = await this.loadStocksInChunks(
+      tx,
+      tenantId,
+      siteId,
+      lines,
+    );
     const stockByKey = new Map(
-      stocks.map((stock) => [
+      stockRows.map((stock) => [
         `${stock.catalog_item_id}|${stock.location_id}`,
         stock,
       ]),
@@ -520,29 +617,15 @@ export class InventoryCountPostingService {
           : min,
       lines[0]?.entries[0].ledger_seq_at_count ?? 0n,
     );
-    // One set-based read of the moves after the earliest entry; on-hand at an
+    // Chunked set-based read of the moves after the earliest entry; on-hand at an
     // entry is the current on-hand minus the moves booked after its position.
-    const laterMoves =
-      lines.length === 0
-        ? []
-        : await tx.inventoryTransaction.findMany({
-            where: {
-              tenant_id: tenantId,
-              site_id: siteId,
-              item_id: { in: lines.map((line) => line.catalog_item_id) },
-              location_id: { in: lines.map((line) => line.location_id) },
-              seq: { gt: minSeq },
-            },
-            orderBy: { seq: 'asc' },
-            select: {
-              item_id: true,
-              location_id: true,
-              seq: true,
-              quantity: true,
-              reason: true,
-              reference_id: true,
-            },
-          });
+    const laterMoves = await this.loadLaterMovesInChunks(
+      tx,
+      tenantId,
+      siteId,
+      lines,
+      minSeq,
+    );
     const otherCountNumbers = await this.otherCountNumbers(
       tx,
       tenantId,

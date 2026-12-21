@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma, TransactionType } from '@prisma/client';
-import { chunkedPromiseAll } from '../common/utils/promise.util.js';
+import { chunkArray, chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   applyValuationStep,
@@ -158,6 +158,8 @@ async function acquireValuationExclusiveLock(
   await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockMaterial}::text, 0))`;
 }
 
+const VALUATION_BATCH_SIZE = 2_000;
+
 async function lockValuationRows(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -167,14 +169,16 @@ async function lockValuationRows(
     return;
   }
   const queryRaw = tx['$queryRaw'].bind(tx) as BoundRawQuery;
-  await queryRaw`
-    SELECT id
-    FROM inventory_valuations
-    WHERE tenant_id = ${tenantId}
-      AND id IN (${Prisma.join(sortedValuationIds)})
-    ORDER BY id
-    FOR UPDATE
-  `;
+  for (const chunk of chunkArray(sortedValuationIds, VALUATION_BATCH_SIZE)) {
+    await queryRaw`
+      SELECT id
+      FROM inventory_valuations
+      WHERE tenant_id = ${tenantId}
+        AND id IN (${Prisma.join(chunk)})
+      ORDER BY id
+      FOR UPDATE
+    `;
+  }
 }
 
 async function lockAndLoadValuations(
@@ -182,27 +186,33 @@ async function lockAndLoadValuations(
   tenantId: string,
   sortedKeys: readonly ValuationKey[],
 ): Promise<ValuationRowSnapshot[]> {
-  await tx.inventoryValuation.createMany({
-    data: sortedKeys.map((k) => ({
-      tenant_id: tenantId,
-      legal_entity_id: k.legalEntityId,
-      catalog_item_id: k.catalogItemId,
-      average_unit_cost: null,
-      valued_quantity: ZERO,
-    })),
-    skipDuplicates: true,
-  });
-
-  const existingIdRows = await tx.inventoryValuation.findMany({
-    where: {
-      tenant_id: tenantId,
-      OR: sortedKeys.map((k) => ({
+  for (const chunk of chunkArray(sortedKeys, VALUATION_BATCH_SIZE)) {
+    await tx.inventoryValuation.createMany({
+      data: chunk.map((k) => ({
+        tenant_id: tenantId,
         legal_entity_id: k.legalEntityId,
         catalog_item_id: k.catalogItemId,
+        average_unit_cost: null,
+        valued_quantity: ZERO,
       })),
-    },
-    select: { id: true },
-  });
+      skipDuplicates: true,
+    });
+  }
+
+  const existingIdRows: Array<{ id: string }> = [];
+  for (const chunk of chunkArray(sortedKeys, VALUATION_BATCH_SIZE)) {
+    const batch = await tx.inventoryValuation.findMany({
+      where: {
+        tenant_id: tenantId,
+        OR: chunk.map((k) => ({
+          legal_entity_id: k.legalEntityId,
+          catalog_item_id: k.catalogItemId,
+        })),
+      },
+      select: { id: true },
+    });
+    existingIdRows.push(...batch);
+  }
   const valuationIds = [...new Set(existingIdRows.map((row) => row.id))].sort();
   if (valuationIds.length === 0) {
     return [];
@@ -210,9 +220,14 @@ async function lockAndLoadValuations(
 
   await lockValuationRows(tx, tenantId, valuationIds);
 
-  return tx.inventoryValuation.findMany({
-    where: { tenant_id: tenantId, id: { in: valuationIds } },
-  });
+  const snapshots: ValuationRowSnapshot[] = [];
+  for (const chunk of chunkArray(valuationIds, VALUATION_BATCH_SIZE)) {
+    const batch = await tx.inventoryValuation.findMany({
+      where: { tenant_id: tenantId, id: { in: chunk } },
+    });
+    snapshots.push(...batch);
+  }
+  return snapshots;
 }
 
 function maxBookingSeq(

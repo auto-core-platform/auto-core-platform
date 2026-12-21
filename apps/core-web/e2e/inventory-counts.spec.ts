@@ -2116,3 +2116,68 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await attach(page, testInfo, 'inventory-count-export-forbidden-tech-de-1280')
   })
 })
+
+test.describe('AUT-3154: post dialog progress and abort recovery', () => {
+  for (const width of [375, 1280]) {
+    test(`${width}px: dialog shows posting progress while request is in flight and completes cleanly`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      const flow = collectFlowErrors(page)
+      const mock = await mockCounts(page, countIn('COMPLETED'), {
+        preview: { positionCount: 1, totalValue: '-5', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
+      })
+      let releasePost: (() => void) | undefined
+      const postGate = new Promise<void>((resolve) => {
+        releasePost = resolve
+      })
+      await page.route(`**/api/inventory-counts/${COUNT_ID}/post`, async (route) => {
+        await postGate
+        mock.count = countIn('POSTED', { postedAt: '2026-12-07T10:15:00.000Z', postedByName: 'Cora Chefin' })
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mock.count) })
+      })
+
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('inventory-count-post-summary')).toBeVisible()
+
+      await dialog.getByRole('button', { name: T.actions.post, exact: true }).click()
+      await expect(dialog.getByTestId('inventory-count-post-progress')).toContainText(T.post.postingProgress)
+      await expect(dialog.getByRole('button', { name: T.post.postingAction })).toBeDisabled()
+      await expect(dialog.getByRole('button', { name: DE_COMMON_ACTIONS.cancel, exact: true })).toBeDisabled()
+      if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await attach(page, testInfo, `inventory-count-post-progress-de-${width}`)
+
+      releasePost?.()
+      await expect(page.getByText('1 Korrektur gebucht.')).toBeVisible()
+      await expect(page.getByTestId('inventory-count-history-posted')).toBeVisible()
+      expect(flow.errors).toEqual([])
+    })
+
+    test(`${width}px: aborted post books nothing and tells the user what to do`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      const flow = collectFlowErrors(page)
+      const mock = await mockCounts(page, countIn('COMPLETED'), {
+        preview: { positionCount: 1, totalValue: '-5', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
+      })
+      await page.route(`**/api/inventory-counts/${COUNT_ID}/post`, (route) =>
+        route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Transaction timeout' }) }),
+      )
+
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('inventory-count-post-summary')).toBeVisible()
+
+      await dialog.getByRole('button', { name: T.actions.post, exact: true }).click()
+      const errorAlert = dialog.getByTestId('inventory-count-post-error')
+      await expect(errorAlert).toBeVisible()
+      await expect(errorAlert).toHaveText(T.errors.postFailed)
+      await expect(dialog.getByRole('button', { name: T.actions.post, exact: true })).toBeEnabled()
+      expect(mock.count.status).toBe('COMPLETED')
+      if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await attach(page, testInfo, `inventory-count-post-abort-error-de-${width}`)
+      expect(flow.errors.filter((e) => !e.startsWith('500'))).toEqual([])
+    })
+  }
+})
+

@@ -42,7 +42,13 @@ function buildHarness(
       { quantity: new Decimal(state.counted ?? 8), ledger_seq_at_count: 5n },
     ],
   };
+  const rawQueries: Array<{ sql: string; values: unknown[] }> = [];
   const tx = {
+    $queryRaw: (strings: TemplateStringsArray, ...values: unknown[]) => {
+      calls.push('stock-lock');
+      rawQueries.push({ sql: strings.join('?'), values });
+      return Promise.resolve([]);
+    },
     financeSettings: {
       findFirst: record('settings', {
         inventory_count_four_eyes: state.fourEyes ?? false,
@@ -76,7 +82,7 @@ function buildHarness(
               ],
         );
       },
-      updateMany: record('stock-lock', { count: 1 }),
+      updateMany: record('stock-update-lock', { count: 1 }),
     },
     inventoryTransaction: { findMany: record('moves') },
     storageLocation: {
@@ -129,7 +135,7 @@ function buildHarness(
     { lockForCostDecision: record('valuation-lock') } as never,
     { resolve: record('cost', costs) } as never,
   );
-  return { service, calls, ledgerRows, countArgs };
+  return { service, calls, ledgerRows, countArgs, rawQueries };
 }
 
 describe('InventoryCountPostingService', () => {
@@ -253,4 +259,92 @@ describe('InventoryCountPostingService', () => {
       });
     },
   );
+
+  it('AUT-3154: locks stock rows via tenant-scoped SELECT ... ORDER BY id FOR UPDATE without updateMany', async () => {
+    const { service, calls, rawQueries } = buildHarness(
+      new Map([['item-1', COST]]),
+    );
+
+    await service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1');
+
+    expect(calls).not.toContain('stock-update-lock');
+    expect(rawQueries).toHaveLength(1);
+    expect(rawQueries[0].sql).toContain('FROM inventory_stocks');
+    expect(rawQueries[0].sql).toContain('tenant_id =');
+    expect(rawQueries[0].sql).toContain('site_id =');
+    expect(rawQueries[0].sql).toContain('ORDER BY id');
+    expect(rawQueries[0].sql).toContain('FOR UPDATE');
+    expect(rawQueries[0].values[0]).toBe('t-1');
+    expect(rawQueries[0].values[1]).toBe('site-1');
+  });
+
+  it('AUT-3154: chunks stock queries and locks ids in ascending order across chunks for >2,000 lines', async () => {
+    const lineCount = 2_500;
+    const manyLines = Array.from({ length: lineCount }, (_, index) => ({
+      id: `line-${index}`,
+      catalog_item_id: `item-${index}`,
+      location_id: 'bin-1',
+      catalog_item: { sku: `SKU-${index}` },
+      location: { code: 'BIN-1' },
+      entries: [{ quantity: new Decimal(10), ledger_seq_at_count: 5n }],
+    }));
+    const stockFindCalls: number[] = [];
+    const rawQueries: Array<{ sql: string; values: unknown[] }> = [];
+    const tx = {
+      $queryRaw: (strings: TemplateStringsArray, ...values: unknown[]) => {
+        rawQueries.push({ sql: strings.join('?'), values });
+        return Promise.resolve([]);
+      },
+      financeSettings: {
+        findFirst: () => Promise.resolve({ inventory_count_four_eyes: false }),
+      },
+      inventoryCount: {
+        findFirst: () => Promise.resolve(null),
+        updateMany: () => Promise.resolve({ count: 1 }),
+        findFirstOrThrow: () =>
+          Promise.resolve({ count_number: 'IV-BIG', site_id: 'site-1' }),
+      },
+      inventoryCountLine: { findMany: () => Promise.resolve(manyLines) },
+      inventoryStock: {
+        findMany: (args: {
+          where: { OR: Array<{ catalog_item_id: string }> };
+          select?: unknown;
+        }) => {
+          stockFindCalls.push(args.where.OR.length);
+          if (args.select) {
+            return Promise.resolve(
+              args.where.OR.map((k) => ({
+                id: `stock-${k.catalog_item_id.replace('item-', '').padStart(4, '0')}`,
+              })).reverse(),
+            );
+          }
+          return Promise.resolve(
+            args.where.OR.map((k) => ({
+              catalog_item_id: k.catalog_item_id,
+              location_id: 'bin-1',
+              quantity_on_hand: new Decimal(10),
+              quantity_reserved: new Decimal(0),
+            })),
+          );
+        },
+      },
+      inventoryTransaction: { findMany: () => Promise.resolve([]) },
+    };
+    const service = new InventoryCountPostingService(
+      { $transaction: (fn: (client: unknown) => Promise<void>) => fn(tx) } as never,
+      { recordTransactions: () => Promise.resolve([]) } as never,
+      { recordTenantMutation: () => Promise.resolve() } as never,
+      { lockForCostDecision: () => Promise.resolve() } as never,
+      { resolve: () => Promise.resolve(new Map()) } as never,
+    );
+
+    await service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-big', 'u-1');
+
+    // 2,500 lines => 3 chunks of <=1,000 for lock-id lookup + 3 chunks for stock read
+    expect(stockFindCalls).toEqual([1000, 1000, 500, 1000, 1000, 500]);
+    // 2,500 stock ids => 2 FOR UPDATE chunks (2,000 + 500) in ascending id order
+    expect(rawQueries).toHaveLength(2);
+    expect(rawQueries[0].values[0]).toBe('t-1');
+    expect(rawQueries[0].values[1]).toBe('site-1');
+  });
 });
