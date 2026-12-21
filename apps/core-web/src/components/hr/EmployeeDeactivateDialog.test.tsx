@@ -184,6 +184,6 @@ describe('EmployeeDeactivateDialog', () => {
       />,
     )
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
-    expect(screen.getByTestId('employee-deactivate-login-blocked')).toHaveTextContent('Letztes Administratorkonto')
+    expect(screen.getByTestId('employee-deactivate-login-blocked')).toHaveTextContent('Letzter Admin')
   })
 })

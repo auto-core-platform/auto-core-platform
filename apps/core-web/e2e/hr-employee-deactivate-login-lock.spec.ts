@@ -177,7 +177,7 @@ test.describe('Employee deactivate login lock guards (de-1280)', () => {
     await openRowMenu(page, 'Laura Verkauf')
     await menuItem(page, 'Deaktivieren').click()
     const dialog = page.getByTestId('employee-deactivate-dialog')
-    await expect(dialog.getByTestId('employee-deactivate-login-hint')).toContainText('Nur Inhaber oder Administratoren können den Zugang sperren.')
+    await expect(dialog.getByTestId('employee-deactivate-login-hint')).toContainText('Sperren nur durch Inhaber/Admin')
     await expect(dialog.getByRole('checkbox')).toHaveCount(0)
     await testInfo.attach('employee-deactivate-login-no-permission-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -210,7 +210,7 @@ test.describe('Employee deactivate login lock guards (de-1280)', () => {
 
     await openRowMenu(page, 'Letzter Admin')
     await menuItem(page, 'Deaktivieren').click()
-    await expect(dialog.getByTestId('employee-deactivate-login-blocked')).toContainText('Letztes Administratorkonto')
+    await expect(dialog.getByTestId('employee-deactivate-login-blocked')).toContainText('Letzter Admin')
     await expect(dialog.getByRole('checkbox')).toHaveCount(0)
     await testInfo.attach('employee-deactivate-login-last-admin-blocked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 

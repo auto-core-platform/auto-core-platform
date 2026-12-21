@@ -54,21 +54,21 @@ function LoginLockSection({
   if (lockState.kind === 'none') return null
   if (lockState.kind === 'already_locked') {
     return (
-      <p className='break-all text-sm text-muted-foreground' data-testid='employee-deactivate-login-already-locked'>
+      <p className='[overflow-wrap:anywhere] text-sm text-muted-foreground' data-testid='employee-deactivate-login-already-locked'>
         {t('employees.deactivateDialog.loginAlreadyLocked', { email: lockState.email ?? '' })}
       </p>
     )
   }
   if (lockState.kind === 'no_permission') {
     return (
-      <p className='break-all text-sm text-muted-foreground' data-testid='employee-deactivate-login-hint'>
+      <p className='[overflow-wrap:anywhere] text-sm text-muted-foreground' data-testid='employee-deactivate-login-hint'>
         {t('employees.deactivateDialog.loginLockAdminOnly', { email: lockState.email ?? '' })}
       </p>
     )
   }
   if (lockState.kind === 'blocked') {
     return (
-      <p className='break-all text-sm text-muted-foreground' data-testid='employee-deactivate-login-blocked'>
+      <p className='[overflow-wrap:anywhere] text-sm text-muted-foreground' data-testid='employee-deactivate-login-blocked'>
         {t(BLOCKED_REASON_KEYS[lockState.reason], { email: lockState.email ?? '' })}
       </p>
     )
@@ -85,7 +85,7 @@ function LoginLockSection({
       />
       <Label
         htmlFor='employee-deactivate-lock-login'
-        className='min-w-0 cursor-pointer break-all text-sm font-normal leading-snug'
+        className='min-w-0 cursor-pointer [overflow-wrap:anywhere] text-sm font-normal leading-snug'
       >
         {lockState.email
           ? t('employees.deactivateDialog.lockLogin', { email: lockState.email })

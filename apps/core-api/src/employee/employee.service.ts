@@ -200,31 +200,50 @@ export class EmployeeService {
 
     const targetUserId =
       dto.userId !== undefined ? dto.userId : existing.user_id;
-    if (targetUserId && this.tenantMemberService) {
-      if (dto.lockLogin) {
-        await this.tenantMemberService.setActiveByUserId(
-          tenantId,
-          targetUserId,
-          false,
-        );
-      } else if (dto.unlockLogin) {
-        await this.tenantMemberService.setActiveByUserId(
-          tenantId,
-          targetUserId,
-          true,
-        );
-      }
-    }
+    const desiredLoginActive = dto.lockLogin
+      ? false
+      : dto.unlockLogin
+        ? true
+        : undefined;
 
     try {
       const updateData = buildEmployeeUpdateData(dto);
-      const { employee, ...orderChanges } = await this.saveEmployeeUpdate(
-        id,
-        tenantId,
-        updateData,
-        dto,
-      );
+      let saved: Awaited<ReturnType<typeof this.saveEmployeeUpdate>>;
+      let afterCommit: (() => Promise<void>) | undefined;
 
+      if (
+        desiredLoginActive !== undefined &&
+        targetUserId &&
+        this.tenantMemberService
+      ) {
+        const memberService = this.tenantMemberService;
+        const result = await this.prisma.$transaction(async (transaction) => {
+          const postCommit = await memberService.setActiveByUserId(
+            tenantId,
+            targetUserId,
+            desiredLoginActive,
+            transaction,
+          );
+          const employeeResult = await this.saveEmployeeUpdate(
+            id,
+            tenantId,
+            updateData,
+            dto,
+            transaction,
+          );
+          return { employeeResult, postCommit };
+        });
+        saved = result.employeeResult;
+        afterCommit = result.postCommit;
+      } else {
+        saved = await this.saveEmployeeUpdate(id, tenantId, updateData, dto);
+      }
+
+      if (afterCommit) {
+        await afterCommit();
+      }
+
+      const { employee, ...orderChanges } = saved;
       const [mapped] = await this.leaveService.attachRemaining(tenantId, [
         employee,
       ]);
@@ -244,6 +263,7 @@ export class EmployeeService {
     tenantId: string,
     updateData: Prisma.EmployeeUncheckedUpdateManyInput,
     dto: UpdateEmployeeDto,
+    existingTx?: Prisma.TransactionClient,
   ): Promise<{
     employee: Employee;
     reassignedOrderIds?: string[];
@@ -255,10 +275,17 @@ export class EmployeeService {
       reassignOpenOrdersTo === undefined &&
       !restoreOrderIds?.length
     ) {
-      return { employee: await this.updateEmployee(id, tenantId, updateData) };
+      return {
+        employee: await this.updateEmployee(
+          id,
+          tenantId,
+          updateData,
+          existingTx,
+        ),
+      };
     }
 
-    return this.prisma.$transaction(async (transaction) => {
+    const run = async (transaction: Prisma.TransactionClient) => {
       const updated = await this.updateEmployee(
         id,
         tenantId,
@@ -311,7 +338,8 @@ export class EmployeeService {
         result.restoredOrderCount = restored.count;
       }
       return result;
-    });
+    };
+    return existingTx ? run(existingTx) : this.prisma.$transaction(run);
   }
 
   private async updateEmployee(

@@ -156,11 +156,11 @@
       "confirm": "Deaktivieren",
       "lockLogin": "Zugang von {{email}} auch sperren",
       "lockLoginNoEmail": "Verknüpften Zugang auch sperren",
-      "loginAlreadyLocked": "Zugang ({{email}}) ist bereits gesperrt.",
-      "loginLockAdminOnly": "Verknüpftes Konto: {{email}}. Nur Inhaber oder Administratoren können den Zugang sperren.",
-      "loginLockSelf": "Eigenes Konto ({{email}}) kann nicht gesperrt werden.",
-      "loginLockOwnerOnly": "Nur Inhaber können das Konto {{email}} sperren.",
-      "loginLockLastAdmin": "Letztes Administratorkonto ({{email}}) kann nicht gesperrt werden.",
+      "loginAlreadyLocked": "Zugang ({{email}}) bereits gesperrt.",
+      "loginLockAdminOnly": "Sperren nur durch Inhaber/Admin ({{email}})",
+      "loginLockSelf": "Eigenes Konto ({{email}}) nicht sperrbar",
+      "loginLockOwnerOnly": "Sperren nur durch Inhaber ({{email}})",
+      "loginLockLastAdmin": "Letzter Admin ({{email}}) nicht sperrbar",
       "status": {
         "SCHEDULED": "Geplant",
         "INTAKE": "Annahme",
@@ -169,10 +169,11 @@
     },
     "activateDialog": {
       "title": "{{name}} aktivieren?",
-      "loginLockedNotice": "Der Zugang von {{email}} ist derzeit gesperrt.",
+      "loginLockedNotice": "Der verknüpfte Zugang ist derzeit gesperrt.",
       "unlockLogin": "Zugang von {{email}} auch entsperren",
       "unlockLoginNoEmail": "Verknüpften Zugang auch entsperren",
-      "unlockLoginAdminOnly": "Nur Inhaber oder Administratoren können den Zugang entsperren.",
+      "unlockLoginAdminOnly": "Entsperren nur durch Inhaber/Admin ({{email}})",
+      "unlockLoginAdminOnlyNoEmail": "Entsperren nur durch Inhaber/Admin.",
       "confirm": "Aktivieren"
     },
     "duplicate": {

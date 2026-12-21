@@ -49,8 +49,8 @@ function ActivateDialogContent({
       <AlertDialogContent data-testid='employee-activate-dialog'>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('employees.activateDialog.title', { name: employee.name })}</AlertDialogTitle>
-          <AlertDialogDescription className='break-all'>
-            {t('employees.activateDialog.loginLockedNotice', { email: employee.userEmail ?? '' })}
+          <AlertDialogDescription className='[overflow-wrap:anywhere]'>
+            {t('employees.activateDialog.loginLockedNotice')}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -66,7 +66,7 @@ function ActivateDialogContent({
             />
             <Label
               htmlFor='employee-activate-unlock-login'
-              className='min-w-0 cursor-pointer break-all text-sm font-normal leading-snug'
+              className='min-w-0 cursor-pointer [overflow-wrap:anywhere] text-sm font-normal leading-snug'
             >
               {unlockState.email
                 ? t('employees.activateDialog.unlockLogin', { email: unlockState.email })
@@ -76,8 +76,10 @@ function ActivateDialogContent({
         )}
 
         {unlockState.kind === 'no_permission' && (
-          <p className='text-sm text-muted-foreground' data-testid='employee-activate-login-hint'>
-            {t('employees.activateDialog.unlockLoginAdminOnly')}
+          <p className='[overflow-wrap:anywhere] text-sm text-muted-foreground' data-testid='employee-activate-login-hint'>
+            {unlockState.email
+              ? t('employees.activateDialog.unlockLoginAdminOnly', { email: unlockState.email })
+              : t('employees.activateDialog.unlockLoginAdminOnlyNoEmail')}
           </p>
         )}
 
