@@ -167,4 +167,8 @@ Extend backend definition, record, issuance and credit suites for the named case
 |---|---|
 | Project | Unassigned |
 | Milestone | Unassigned |
-| Issues | None linked |
+| Phase 1 | [AUT-4279](https://linear.app/auto-core-platform/issue/AUT-4279) |
+| Migration and lifecycle | [AUT-4280](https://linear.app/auto-core-platform/issue/AUT-4280), [AUT-4281](https://linear.app/auto-core-platform/issue/AUT-4281) |
+| Concurrent writes and API | [AUT-4282](https://linear.app/auto-core-platform/issue/AUT-4282), [AUT-4283](https://linear.app/auto-core-platform/issue/AUT-4283) |
+| Settings and record UI | [AUT-4284](https://linear.app/auto-core-platform/issue/AUT-4284) |
+| Snapshots, PDFs and credits | [AUT-4285](https://linear.app/auto-core-platform/issue/AUT-4285), [AUT-4286](https://linear.app/auto-core-platform/issue/AUT-4286), [AUT-4287](https://linear.app/auto-core-platform/issue/AUT-4287) |

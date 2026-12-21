@@ -129,4 +129,4 @@ See the linked ADRs above and the [extension deferrals](../.architecture/deferra
 |---|---|
 | Project | Unassigned |
 | Milestone | Unassigned |
-| Issues | None linked |
+| Phase 1 | [AUT-4279](https://linear.app/auto-core-platform/issue/AUT-4279) |
