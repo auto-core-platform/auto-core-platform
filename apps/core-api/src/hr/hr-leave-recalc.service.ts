@@ -20,8 +20,8 @@ export interface LeaveRecalcResult {
 
 /**
  * Re-charges active vacation bookings after holidays changed (AUT-2393).
- * Leave has no site column: all tenant bookings are charged with the holidays
- * of the importing user's authorized sites, like the booking path does.
+ * Each booking is charged with the opening hours and holidays of the site
+ * on the employee's work schedule for each date (AUT-3081).
  * Handlers register through WorkshopHolidayChangeHooks on module init; in
  * contexts without HrModule the hook is simply absent.
  */
@@ -79,11 +79,13 @@ export class HrLeaveRecalcService implements OnModuleInit {
       [...new Set(leaves.map((leave) => leave.employee_id))],
       lastEnd,
     );
-    const openingHoursBySite =
-      await this.workdayService.loadOpeningHoursForSchedules(
-        tenantId,
-        [...schedules.values()].flat(),
-      );
+    const siteCalendars = await this.workdayService.loadSiteCalendars(
+      tenantId,
+      [...schedules.values()]
+        .flat()
+        .map((schedule) => schedule.site_id)
+        .filter((siteId): siteId is string => Boolean(siteId)),
+    );
 
     for (const leave of leaves) {
       let next: number;
@@ -97,7 +99,7 @@ export class HrLeaveRecalcService implements OnModuleInit {
             schedules.get(leave.employee_id) ?? [],
             calendar.openingHours,
             calendar.holidays,
-            openingHoursBySite,
+            siteCalendars,
           ).minutes,
           leave.day_part,
         );

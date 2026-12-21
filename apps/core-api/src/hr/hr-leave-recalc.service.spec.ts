@@ -29,7 +29,7 @@ describe('HrLeaveRecalcService', () => {
   const workday = {
     loadTenantCalendar: jest.fn(),
     loadSchedulesByEmployee: jest.fn(),
-    loadOpeningHoursForSchedules: jest.fn(),
+    loadSiteCalendars: jest.fn(),
     sumChargeable: jest.fn(),
   };
   const hooks = { register: jest.fn() };
@@ -40,6 +40,7 @@ describe('HrLeaveRecalcService', () => {
     tenantContext.getTenantId.mockResolvedValue(TENANT_ID);
     workday.loadTenantCalendar.mockResolvedValue(calendar);
     workday.loadSchedulesByEmployee.mockResolvedValue(new Map());
+    workday.loadSiteCalendars.mockResolvedValue(new Map());
     service = new HrLeaveRecalcService(
       prisma as never,
       tenantContext as never,
@@ -162,24 +163,45 @@ describe('HrLeaveRecalcService', () => {
     expect(result.refundedMinutes).toBe(15);
   });
 
-  it('forwards openingHoursBySite from loadOpeningHoursForSchedules to sumChargeable', async () => {
-    const openingHoursBySite = new Map([['site-graz', []]]);
-    workday.loadOpeningHoursForSchedules.mockResolvedValue(openingHoursBySite);
-    prisma.leaveRequest.findMany.mockResolvedValue([
-      leave('s', '2027-04-12', '2027-04-16', 2160),
+  it('loads site calendars from employee schedules and passes them to sumChargeable', async () => {
+    const schedulesMap = new Map([
+      [
+        'emp-s',
+        [
+          { effective_from: new Date('2027-01-01T00:00:00.000Z'), site_id: 'site-wien', days: [] },
+          { effective_from: new Date('2027-04-07T00:00:00.000Z'), site_id: 'site-graz', days: [] },
+        ],
+      ],
     ]);
-    workday.sumChargeable.mockReturnValue({ minutes: 2700, workdays: 5 });
+    const siteCalendars = new Map([
+      ['site-wien', { openingHours: [], holidays: [] }],
+      ['site-graz', { openingHours: [], holidays: [] }],
+    ]);
+    prisma.leaveRequest.findMany.mockResolvedValue([
+      leave('s', '2027-04-05', '2027-04-09', 2040),
+    ]);
+    workday.loadSchedulesByEmployee.mockResolvedValue(schedulesMap);
+    workday.loadSiteCalendars.mockResolvedValue(siteCalendars);
+    workday.sumChargeable.mockReturnValue({ minutes: 1530, workdays: 3 });
 
     const result = await service.recalculateActiveLeaves();
 
+    expect(workday.loadSiteCalendars).toHaveBeenCalledWith(TENANT_ID, [
+      'site-wien',
+      'site-graz',
+    ]);
     expect(workday.sumChargeable).toHaveBeenCalledWith(
       expect.any(Array),
-      [],
+      schedulesMap.get('emp-s'),
       calendar.openingHours,
       calendar.holidays,
-      openingHoursBySite,
+      siteCalendars,
     );
-    expect(result.refundedMinutes).toBe(-540);
+    expect(result).toEqual({
+      recalculatedLeaves: 1,
+      refundedMinutes: 510,
+      skippedLeaves: 0,
+    });
   });
 
   it('keeps Graz 5-day leave unchanged when a Wien-only manager triggers recalculation and Wien is closed on Wednesday', async () => {
@@ -243,9 +265,6 @@ describe('HrLeaveRecalcService', () => {
         }),
       } as never,
       {} as never,
-      {
-        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-wien']),
-      } as never,
     );
     const realRecalc = new HrLeaveRecalcService(
       realPrisma as never,
@@ -285,6 +304,7 @@ describe('HrLeaveRecalcService', () => {
     expect(realPrisma.leaveRequest.updateMany).not.toHaveBeenCalled();
     expect(realPrisma.workshopOpeningHour.findMany).toHaveBeenCalledWith({
       where: { tenant_id: TENANT_ID, site_id: { in: ['site-graz'] } },
+      orderBy: { weekday: 'asc' },
     });
   });
 });

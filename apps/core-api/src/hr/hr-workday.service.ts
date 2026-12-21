@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { WorkshopHoliday, WorkshopOpeningHour } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isShopFullyClosed } from '../common/calendar/working-days.js';
@@ -11,10 +11,14 @@ import { WorkshopSettingsService } from '../workshop/workshop-settings.service.j
 import { expectedMinutesForScheduleDay } from './hr-work-schedule.time.js';
 import { HrWorkScheduleService } from './hr-work-schedule.service.js';
 import { LEAVE_ERROR_CODES } from './hr-leave.helpers.js';
-import { SiteContextService } from '../site/site-context.service.js';
 
 export interface TenantCalendarData {
   timezone: string;
+  openingHours: WorkshopOpeningHour[];
+  holidays: WorkshopHoliday[];
+}
+
+export interface SiteCalendarData {
   openingHours: WorkshopOpeningHour[];
   holidays: WorkshopHoliday[];
 }
@@ -30,21 +34,6 @@ export type WorkScheduleRow = {
     break_minutes: number;
   }>;
 };
-
-export function groupOpeningHoursBySite(
-  rows: WorkshopOpeningHour[],
-): Map<string, WorkshopOpeningHour[]> {
-  const bySite = new Map<string, WorkshopOpeningHour[]>();
-  for (const row of rows) {
-    const list = bySite.get(row.site_id);
-    if (list) {
-      list.push(row);
-    } else {
-      bySite.set(row.site_id, [row]);
-    }
-  }
-  return bySite;
-}
 
 export function enumerateIsoDates(from: string, to: string): string[] {
   const dates: string[] = [];
@@ -62,28 +51,56 @@ export class HrWorkdayService {
     private readonly prisma: PrismaService,
     private readonly settingsService: WorkshopSettingsService,
     private readonly scheduleService: HrWorkScheduleService,
-    @Optional() private readonly siteContext?: SiteContextService,
   ) {}
 
   async loadTenantCalendar(tenantId: string): Promise<TenantCalendarData> {
-    const authorizedSiteIds = this.siteContext
-      ? await this.siteContext.listAuthorizedSiteIds()
+    const settings = await this.settingsService.getOrCreateSettings(tenantId);
+    const holidays = settings.id
+      ? await this.prisma.workshopHoliday.findMany({
+          where: {
+            tenant_id: tenantId,
+            site_id: settings.id,
+          },
+        })
       : [];
-    const [settings, holidays] = await Promise.all([
-      this.settingsService.getOrCreateSettings(tenantId),
-      this.prisma.workshopHoliday.findMany({
-        where: {
-          tenant_id: tenantId,
-          site_id: { in: authorizedSiteIds },
-        },
-      }),
-    ]);
 
     return {
       timezone: settings.timezone,
       openingHours: settings.openingHours,
       holidays,
     };
+  }
+
+  async loadSiteCalendars(
+    tenantId: string,
+    siteIds: string[],
+  ): Promise<Map<string, SiteCalendarData>> {
+    const uniqueSiteIds = [...new Set(siteIds.filter(Boolean))];
+    const calendars = new Map<string, SiteCalendarData>();
+    if (uniqueSiteIds.length === 0) {
+      return calendars;
+    }
+
+    const [openingHours, holidays] = await Promise.all([
+      this.prisma.workshopOpeningHour.findMany({
+        where: { tenant_id: tenantId, site_id: { in: uniqueSiteIds } },
+        orderBy: { weekday: 'asc' },
+      }),
+      this.prisma.workshopHoliday.findMany({
+        where: { tenant_id: tenantId, site_id: { in: uniqueSiteIds } },
+      }),
+    ]);
+
+    for (const siteId of uniqueSiteIds) {
+      calendars.set(siteId, { openingHours: [], holidays: [] });
+    }
+    for (const hour of openingHours) {
+      calendars.get(hour.site_id)?.openingHours.push(hour);
+    }
+    for (const holiday of holidays) {
+      calendars.get(holiday.site_id)?.holidays.push(holiday);
+    }
+    return calendars;
   }
 
   async countChargeableMinutesForTenant(
@@ -113,7 +130,6 @@ export class HrWorkdayService {
     timezone: string,
     hours: WorkshopOpeningHour[],
     holidays: WorkshopHoliday[],
-    openingHoursBySite?: Map<string, WorkshopOpeningHour[]>,
   ): Promise<number> {
     const { minutes } = await this.countChargeable(
       tenantId,
@@ -123,7 +139,6 @@ export class HrWorkdayService {
       timezone,
       hours,
       holidays,
-      openingHoursBySite,
     );
     return minutes;
   }
@@ -137,7 +152,6 @@ export class HrWorkdayService {
     timezone: string,
     hours: WorkshopOpeningHour[],
     holidays: WorkshopHoliday[],
-    openingHoursBySite?: Map<string, WorkshopOpeningHour[]>,
   ): Promise<{ minutes: number; workdays: number }> {
     const dates = enumerateIsoDates(from, to);
     if (dates.length === 0) {
@@ -154,37 +168,14 @@ export class HrWorkdayService {
       orderBy: { effective_from: 'asc' },
     })) as WorkScheduleRow[];
 
-    const resolvedHoursBySite =
-      openingHoursBySite ??
-      (await this.loadOpeningHoursForSchedules(tenantId, schedules));
-
-    return this.sumChargeable(
-      dates,
-      schedules,
-      hours,
-      holidays,
-      resolvedHoursBySite,
+    const siteCalendars = await this.loadSiteCalendars(
+      tenantId,
+      schedules
+        .map((schedule) => schedule.site_id)
+        .filter((siteId): siteId is string => Boolean(siteId)),
     );
-  }
 
-  async loadOpeningHoursForSchedules(
-    tenantId: string,
-    schedules: WorkScheduleRow[],
-  ): Promise<Map<string, WorkshopOpeningHour[]> | undefined> {
-    const siteIds = [
-      ...new Set(
-        schedules
-          .map((s) => s.site_id)
-          .filter((id): id is string => Boolean(id)),
-      ),
-    ];
-    if (siteIds.length === 0) {
-      return undefined;
-    }
-    const rows = await this.prisma.workshopOpeningHour.findMany({
-      where: { tenant_id: tenantId, site_id: { in: siteIds } },
-    });
-    return groupOpeningHoursBySite(rows);
+    return this.sumChargeable(dates, schedules, hours, holidays, siteCalendars);
   }
 
   /** One query for the schedules of several employees (no N+1). */
@@ -218,7 +209,7 @@ export class HrWorkdayService {
     schedules: WorkScheduleRow[],
     hours: WorkshopOpeningHour[],
     holidays: WorkshopHoliday[],
-    openingHoursBySite?: Map<string, WorkshopOpeningHour[]>,
+    siteCalendars?: ReadonlyMap<string, SiteCalendarData>,
   ): { minutes: number; workdays: number } {
     let minutes = 0;
     let workdays = 0;
@@ -228,7 +219,7 @@ export class HrWorkdayService {
         schedules,
         hours,
         holidays,
-        openingHoursBySite,
+        siteCalendars,
       );
       minutes += dayMinutes;
       if (dayMinutes > 0) workdays += 1;
@@ -241,7 +232,7 @@ export class HrWorkdayService {
     schedules: WorkScheduleRow[],
     hours: WorkshopOpeningHour[],
     holidays: WorkshopHoliday[],
-    openingHoursBySite?: Map<string, WorkshopOpeningHour[]>,
+    siteCalendars?: ReadonlyMap<string, SiteCalendarData>,
   ): number {
     const schedule = this.resolveScheduleForDate(dateStr, schedules);
     if (!schedule) {
@@ -266,13 +257,14 @@ export class HrWorkdayService {
       return 0;
     }
 
-    const siteHours = schedule.site_id
-      ? openingHoursBySite?.get(schedule.site_id)
+    const siteCalendar = schedule.site_id
+      ? siteCalendars?.get(schedule.site_id)
       : undefined;
-    const effectiveHours =
-      siteHours && siteHours.length > 0 ? siteHours : hours;
     if (
-      isShopFullyClosed(dateStr, { openingHours: effectiveHours, holidays })
+      isShopFullyClosed(dateStr, {
+        openingHours: siteCalendar ? siteCalendar.openingHours : hours,
+        holidays: siteCalendar ? siteCalendar.holidays : holidays,
+      })
     ) {
       return 0;
     }

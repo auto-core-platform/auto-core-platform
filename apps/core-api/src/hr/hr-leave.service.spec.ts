@@ -1797,9 +1797,6 @@ describe('HrLeaveService', () => {
             }),
           } as never,
           {} as never,
-          {
-            listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-wien']),
-          } as never,
         );
 
         const realLeaveService = new HrLeaveService(
