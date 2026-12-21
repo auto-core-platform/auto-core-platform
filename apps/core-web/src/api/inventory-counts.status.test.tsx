@@ -18,7 +18,9 @@ function setup() {
 }
 
 describe('useReadInventoryCountStatus', () => {
-  beforeEach(() => vi.mocked(fetchWithAuth).mockReset())
+  beforeEach(() => {
+    vi.mocked(fetchWithAuth).mockReset()
+  })
   afterEach(() => onlineManager.setOnline(true))
 
   it('WHEN the read succeeds THEN returns the status and writes the count into the detail cache', async () => {
