@@ -159,4 +159,27 @@ describe('HrLeaveRecalcService', () => {
     });
     expect(result.refundedMinutes).toBe(15);
   });
+
+  it('forwards openingHoursBySite from tenant calendar to sumChargeable', async () => {
+    const openingHoursBySite = new Map([['site-graz', []]]);
+    workday.loadTenantCalendar.mockResolvedValue({
+      ...calendar,
+      openingHoursBySite,
+    });
+    prisma.leaveRequest.findMany.mockResolvedValue([
+      leave('s', '2027-04-12', '2027-04-16', 2160),
+    ]);
+    workday.sumChargeable.mockReturnValue({ minutes: 2700, workdays: 5 });
+
+    const result = await service.recalculateActiveLeaves();
+
+    expect(workday.sumChargeable).toHaveBeenCalledWith(
+      expect.any(Array),
+      [],
+      calendar.openingHours,
+      calendar.holidays,
+      openingHoursBySite,
+    );
+    expect(result.refundedMinutes).toBe(-540);
+  });
 });

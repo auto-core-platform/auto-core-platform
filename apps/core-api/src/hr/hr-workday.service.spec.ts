@@ -133,6 +133,7 @@ describe('HrWorkdayService', () => {
   const mockPrisma = {
     site: { findFirst: jest.fn() },
     workshopHoliday: { findMany: jest.fn() },
+    workshopOpeningHour: { findMany: jest.fn() },
     employeeWorkSchedule: { findMany: jest.fn() },
   };
   const mockSettingsService = {
@@ -142,6 +143,7 @@ describe('HrWorkdayService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPrisma.workshopOpeningHour.findMany.mockResolvedValue([]);
     mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue(
       createEmployeeSchedule(),
     );
@@ -430,19 +432,147 @@ describe('HrWorkdayService', () => {
   });
 
   describe('loadTenantCalendar', () => {
-    it('loads settings and holidays from DB', async () => {
+    it('loads settings, site opening hours, and holidays from DB', async () => {
+      const wienHours = createOpeningHours();
       mockSettingsService.getOrCreateSettings.mockResolvedValue({
         timezone: 'Europe/Vienna',
-        openingHours: createOpeningHours(),
+        openingHours: wienHours,
       });
+      mockPrisma.workshopOpeningHour.findMany.mockResolvedValue(wienHours);
       mockPrisma.workshopHoliday.findMany.mockResolvedValue([]);
 
       const result = await service.loadTenantCalendar('t1');
       expect(result.timezone).toBe('Europe/Vienna');
       expect(result.openingHours).toHaveLength(7);
+      expect(result.openingHoursBySite?.get('s1')).toHaveLength(7);
+      expect(mockPrisma.workshopOpeningHour.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: 't1', site_id: { in: [] } },
+      });
       expect(mockPrisma.workshopHoliday.findMany).toHaveBeenCalledWith({
         where: { tenant_id: 't1', site_id: { in: [] } },
       });
+    });
+  });
+
+  describe('per-site opening hours (AUT-3082)', () => {
+    function hoursForSite(siteId: string, closedWeekdays: number[]) {
+      return createOpeningHours().map((row) => ({
+        ...row,
+        id: `${siteId}-${row.weekday}`,
+        site_id: siteId,
+        is_closed: closedWeekdays.includes(row.weekday),
+      }));
+    }
+
+    it('does not shorten Graz leave when Wien (MAIN) is closed on Wednesday', async () => {
+      const wienHours = hoursForSite('site-wien', [3, 6, 7]);
+      const grazHours = hoursForSite('site-graz', [6, 7]);
+      const openingHoursBySite = new Map([
+        ['site-wien', wienHours],
+        ['site-graz', grazHours],
+      ]);
+
+      mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([
+        { ...createEmployeeSchedule()[0], site_id: 'site-graz' },
+      ]);
+
+      // Mon 2027-04-12 to Fri 2027-04-16: 5 workdays in Graz despite Wien closed on Wed
+      const grazResult = await service.countChargeable(
+        't1',
+        'emp-graz',
+        '2027-04-12',
+        '2027-04-16',
+        'Europe/Vienna',
+        wienHours,
+        [],
+        openingHoursBySite,
+      );
+      expect(grazResult).toEqual({ minutes: 5 * 540, workdays: 5 });
+
+      mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([
+        { ...createEmployeeSchedule()[0], site_id: 'site-wien' },
+      ]);
+      const wienResult = await service.countChargeable(
+        't1',
+        'emp-wien',
+        '2027-04-12',
+        '2027-04-16',
+        'Europe/Vienna',
+        wienHours,
+        [],
+        openingHoursBySite,
+      );
+      expect(wienResult).toEqual({ minutes: 4 * 540, workdays: 4 });
+    });
+
+    it('respects a closed Wednesday in Graz even when Wien (MAIN) is open on Wednesday', async () => {
+      const wienHours = hoursForSite('site-wien', [6, 7]);
+      const grazHours = hoursForSite('site-graz', [3, 6, 7]);
+      const openingHoursBySite = new Map([
+        ['site-wien', wienHours],
+        ['site-graz', grazHours],
+      ]);
+
+      mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([
+        { ...createEmployeeSchedule()[0], site_id: 'site-graz' },
+      ]);
+
+      const grazResult = await service.countChargeable(
+        't1',
+        'emp-graz',
+        '2027-04-12',
+        '2027-04-16',
+        'Europe/Vienna',
+        wienHours,
+        [],
+        openingHoursBySite,
+      );
+      expect(grazResult).toEqual({ minutes: 4 * 540, workdays: 4 });
+    });
+
+    it('loads site opening hours in countChargeable when openingHoursBySite is omitted', async () => {
+      const wienHours = hoursForSite('site-wien', [3, 6, 7]);
+      const grazHours = hoursForSite('site-graz', [6, 7]);
+
+      mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([
+        { ...createEmployeeSchedule()[0], site_id: 'site-graz' },
+      ]);
+      mockPrisma.workshopOpeningHour.findMany.mockResolvedValue(grazHours);
+
+      const result = await service.countChargeable(
+        't1',
+        'emp-graz',
+        '2027-04-12',
+        '2027-04-16',
+        'Europe/Vienna',
+        wienHours,
+        [],
+      );
+
+      expect(result).toEqual({ minutes: 5 * 540, workdays: 5 });
+      expect(mockPrisma.workshopOpeningHour.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: 't1', site_id: { in: ['site-graz'] } },
+      });
+    });
+
+    it('falls back to MAIN opening hours when schedule has no site_id', async () => {
+      const wienHours = hoursForSite('site-wien', [3, 6, 7]);
+      mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([
+        { ...createEmployeeSchedule()[0], site_id: null },
+      ]);
+
+      const result = await service.countChargeable(
+        't1',
+        'emp-legacy',
+        '2027-04-12',
+        '2027-04-16',
+        'Europe/Vienna',
+        wienHours,
+        [],
+      );
+
+      expect(result).toEqual({ minutes: 4 * 540, workdays: 4 });
+      expect(mockPrisma.workshopOpeningHour.findMany).not.toHaveBeenCalled();
     });
   });
 });

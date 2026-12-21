@@ -92,6 +92,7 @@ export class HrLeaveRecalcService implements OnModuleInit {
             schedules.get(leave.employee_id) ?? [],
             calendar.openingHours,
             calendar.holidays,
+            calendar.openingHoursBySite,
           ).minutes,
           leave.day_part,
         );

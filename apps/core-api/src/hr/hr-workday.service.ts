@@ -16,10 +16,12 @@ import { SiteContextService } from '../site/site-context.service.js';
 export interface TenantCalendarData {
   timezone: string;
   openingHours: WorkshopOpeningHour[];
+  openingHoursBySite?: Map<string, WorkshopOpeningHour[]>;
   holidays: WorkshopHoliday[];
 }
 
 export type WorkScheduleRow = {
+  site_id?: string | null;
   effective_from: Date;
   days: Array<{
     weekday: number;
@@ -29,6 +31,21 @@ export type WorkScheduleRow = {
     break_minutes: number;
   }>;
 };
+
+export function groupOpeningHoursBySite(
+  rows: WorkshopOpeningHour[],
+): Map<string, WorkshopOpeningHour[]> {
+  const bySite = new Map<string, WorkshopOpeningHour[]>();
+  for (const row of rows) {
+    const list = bySite.get(row.site_id);
+    if (list) {
+      list.push(row);
+    } else {
+      bySite.set(row.site_id, [row]);
+    }
+  }
+  return bySite;
+}
 
 export function enumerateIsoDates(from: string, to: string): string[] {
   const dates: string[] = [];
@@ -53,8 +70,16 @@ export class HrWorkdayService {
     const authorizedSiteIds = this.siteContext
       ? await this.siteContext.listAuthorizedSiteIds()
       : [];
-    const [settings, holidays] = await Promise.all([
+    const [settings, siteOpeningHours, holidays] = await Promise.all([
       this.settingsService.getOrCreateSettings(tenantId),
+      this.prisma.workshopOpeningHour?.findMany
+        ? this.prisma.workshopOpeningHour.findMany({
+            where: {
+              tenant_id: tenantId,
+              site_id: { in: authorizedSiteIds },
+            },
+          })
+        : Promise.resolve([]),
       this.prisma.workshopHoliday.findMany({
         where: {
           tenant_id: tenantId,
@@ -66,6 +91,7 @@ export class HrWorkdayService {
     return {
       timezone: settings.timezone,
       openingHours: settings.openingHours,
+      openingHoursBySite: groupOpeningHoursBySite(siteOpeningHours),
       holidays,
     };
   }
@@ -85,6 +111,7 @@ export class HrWorkdayService {
       calendar.timezone,
       calendar.openingHours,
       calendar.holidays,
+      calendar.openingHoursBySite,
     );
     return { minutesCharged, timezone: calendar.timezone };
   }
@@ -97,6 +124,7 @@ export class HrWorkdayService {
     timezone: string,
     hours: WorkshopOpeningHour[],
     holidays: WorkshopHoliday[],
+    openingHoursBySite?: Map<string, WorkshopOpeningHour[]>,
   ): Promise<number> {
     const { minutes } = await this.countChargeable(
       tenantId,
@@ -106,6 +134,7 @@ export class HrWorkdayService {
       timezone,
       hours,
       holidays,
+      openingHoursBySite,
     );
     return minutes;
   }
@@ -119,6 +148,7 @@ export class HrWorkdayService {
     timezone: string,
     hours: WorkshopOpeningHour[],
     holidays: WorkshopHoliday[],
+    openingHoursBySite?: Map<string, WorkshopOpeningHour[]>,
   ): Promise<{ minutes: number; workdays: number }> {
     const dates = enumerateIsoDates(from, to);
     if (dates.length === 0) {
@@ -135,7 +165,37 @@ export class HrWorkdayService {
       orderBy: { effective_from: 'asc' },
     })) as WorkScheduleRow[];
 
-    return this.sumChargeable(dates, schedules, hours, holidays);
+    const resolvedHoursBySite =
+      openingHoursBySite ??
+      (await this.loadOpeningHoursForSchedules(tenantId, schedules));
+
+    return this.sumChargeable(
+      dates,
+      schedules,
+      hours,
+      holidays,
+      resolvedHoursBySite,
+    );
+  }
+
+  private async loadOpeningHoursForSchedules(
+    tenantId: string,
+    schedules: WorkScheduleRow[],
+  ): Promise<Map<string, WorkshopOpeningHour[]> | undefined> {
+    const siteIds = [
+      ...new Set(
+        schedules
+          .map((s) => s.site_id)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    if (siteIds.length === 0 || !this.prisma.workshopOpeningHour?.findMany) {
+      return undefined;
+    }
+    const rows = await this.prisma.workshopOpeningHour.findMany({
+      where: { tenant_id: tenantId, site_id: { in: siteIds } },
+    });
+    return groupOpeningHoursBySite(rows);
   }
 
   /** One query for the schedules of several employees (no N+1). */
@@ -169,6 +229,7 @@ export class HrWorkdayService {
     schedules: WorkScheduleRow[],
     hours: WorkshopOpeningHour[],
     holidays: WorkshopHoliday[],
+    openingHoursBySite?: Map<string, WorkshopOpeningHour[]>,
   ): { minutes: number; workdays: number } {
     let minutes = 0;
     let workdays = 0;
@@ -178,6 +239,7 @@ export class HrWorkdayService {
         schedules,
         hours,
         holidays,
+        openingHoursBySite,
       );
       minutes += dayMinutes;
       if (dayMinutes > 0) workdays += 1;
@@ -187,18 +249,10 @@ export class HrWorkdayService {
 
   private chargeableMinutesForDate(
     dateStr: string,
-    schedules: Array<{
-      effective_from: Date;
-      days: Array<{
-        weekday: number;
-        is_working: boolean;
-        start_time: string | null;
-        end_time: string | null;
-        break_minutes: number;
-      }>;
-    }>,
+    schedules: WorkScheduleRow[],
     hours: WorkshopOpeningHour[],
     holidays: WorkshopHoliday[],
+    openingHoursBySite?: Map<string, WorkshopOpeningHour[]>,
   ): number {
     const schedule = this.resolveScheduleForDate(dateStr, schedules);
     if (!schedule) {
@@ -223,7 +277,14 @@ export class HrWorkdayService {
       return 0;
     }
 
-    if (isShopFullyClosed(dateStr, { openingHours: hours, holidays })) {
+    const siteHours = schedule.site_id
+      ? openingHoursBySite?.get(schedule.site_id)
+      : undefined;
+    const effectiveHours =
+      siteHours && siteHours.length > 0 ? siteHours : hours;
+    if (
+      isShopFullyClosed(dateStr, { openingHours: effectiveHours, holidays })
+    ) {
       return 0;
     }
 
@@ -232,19 +293,10 @@ export class HrWorkdayService {
 
   private resolveScheduleForDate(
     dateStr: string,
-    schedules: Array<{
-      effective_from: Date;
-      days: Array<{
-        weekday: number;
-        is_working: boolean;
-        start_time: string | null;
-        end_time: string | null;
-        break_minutes: number;
-      }>;
-    }>,
+    schedules: WorkScheduleRow[],
   ) {
     const target = this.toDateOnly(dateStr).getTime();
-    let resolved: (typeof schedules)[number] | undefined;
+    let resolved: WorkScheduleRow | undefined;
     for (const schedule of schedules) {
       if (schedule.effective_from.getTime() <= target) {
         resolved = schedule;
