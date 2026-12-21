@@ -12064,6 +12064,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/cancel-preview": {
+      "get": {
+        "operationId": "WorkshopController_getCancelPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelWorkshopOrderPreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview staged parts and their return bins before cancelling a workshop order (AUT-3124)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/cancel": {
       "post": {
         "operationId": "WorkshopController_cancelOrder",
@@ -12095,6 +12126,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelWorkshopOrderDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -52761,6 +52802,145 @@
         "required": [
           "expectedUpdatedAt"
         ]
+      },
+      "CancelWorkshopOrderPreviewLocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ]
+      },
+      "CancelWorkshopOrderPreviewItemDto": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string"
+          },
+          "lineItemId": {
+            "type": "string"
+          },
+          "itemNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "originLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "defaultLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "resolvedLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "resolutionSource": {
+            "type": "string",
+            "enum": [
+              "origin",
+              "default",
+              "none"
+            ]
+          }
+        },
+        "required": [
+          "reservationId",
+          "lineItemId",
+          "itemNo",
+          "description",
+          "quantity",
+          "unit",
+          "originLocation",
+          "defaultLocation",
+          "resolvedLocation",
+          "resolutionSource"
+        ]
+      },
+      "CancelWorkshopOrderPreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "stagedParts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderPreviewItemDto"
+            }
+          }
+        },
+        "required": [
+          "stagedParts"
+        ]
+      },
+      "CancelWorkshopOrderReturnLocationDto": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "reservationId",
+          "locationId"
+        ]
+      },
+      "CancelWorkshopOrderDto": {
+        "type": "object",
+        "properties": {
+          "returnLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Fallback return bin ID for staged parts when no per-reservation override is given."
+          },
+          "returnLocations": {
+            "description": "Per-reservation return bin overrides for staged parts.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderReturnLocationDto"
+            }
+          }
+        }
       },
       "CreateWorkshopTaskDto": {
         "type": "object",

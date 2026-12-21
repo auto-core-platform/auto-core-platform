@@ -3660,6 +3660,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/cancel-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview staged parts and their return bins before cancelling a workshop order (AUT-3124) */
+        get: operations["WorkshopController_getCancelPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/cancel": {
         parameters: {
             query?: never;
@@ -16294,6 +16311,42 @@ export interface components {
             previousNotes?: string | null;
             /** @description ISO timestamp of updatedAt immediately after the committed notes edit. */
             expectedUpdatedAt: string;
+        };
+        CancelWorkshopOrderPreviewLocationDto: {
+            id: string;
+            code: string;
+            name: string;
+        };
+        CancelWorkshopOrderPreviewItemDto: {
+            reservationId: string;
+            lineItemId: string;
+            itemNo: string | null;
+            description: string;
+            quantity: number;
+            unit: string | null;
+            originLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            defaultLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            resolvedLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            /** @enum {string} */
+            resolutionSource: "origin" | "default" | "none";
+        };
+        CancelWorkshopOrderPreviewResponseDto: {
+            stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
+        };
+        CancelWorkshopOrderReturnLocationDto: {
+            /** Format: uuid */
+            reservationId: string;
+            /** Format: uuid */
+            locationId: string;
+        };
+        CancelWorkshopOrderDto: {
+            /**
+             * Format: uuid
+             * @description Fallback return bin ID for staged parts when no per-reservation override is given.
+             */
+            returnLocationId?: string;
+            /** @description Per-reservation return bin overrides for staged parts. */
+            returnLocations?: components["schemas"]["CancelWorkshopOrderReturnLocationDto"][];
         };
         CreateWorkshopTaskDto: {
             title: string;
@@ -31712,6 +31765,27 @@ export interface operations {
             };
         };
     };
+    WorkshopController_getCancelPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelWorkshopOrderPreviewResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_cancelOrder: {
         parameters: {
             query?: {
@@ -31727,7 +31801,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelWorkshopOrderDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

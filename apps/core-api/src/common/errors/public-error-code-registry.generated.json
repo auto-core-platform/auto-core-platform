@@ -3141,6 +3141,10 @@
       "public": false,
       "params": []
     },
+    "PARTS_RETURN_LOCATION_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "PART_NOT_AVAILABLE": {
       "public": false,
       "params": []
@@ -5239,6 +5243,10 @@
       "params": []
     },
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED": {
       "public": true,
       "params": []
     },

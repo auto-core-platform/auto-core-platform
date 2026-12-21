@@ -1,7 +1,9 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
+import { CatalogItemDefaultLocationService } from '../inventory/catalog-item-default-location.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
+import type { CancelWorkshopOrderDto } from './dto/cancel-workshop-order.dto.js';
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
 import { assertVehicleYear } from '../vehicle/vehicle-year.validation.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
@@ -25,6 +27,7 @@ import {
   executeCreateWorkshopOrder,
   executeFindAllWorkshopOrders,
   executeFindOneWorkshopOrder,
+  executeGetCancelPreview,
   executeRegisterIntake,
   executeSearchWorkshop,
   executeUpdateOrder,
@@ -50,6 +53,7 @@ export class WorkshopIntakeService {
   private readonly readyEmail: WorkshopOrderReadyEmailService;
   private readonly positionPlan: WorkshopPositionPlanService;
   private readonly auditService?: AuditService;
+  private readonly defaultLocations?: CatalogItemDefaultLocationService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -62,6 +66,7 @@ export class WorkshopIntakeService {
     readyEmail: WorkshopOrderReadyEmailService,
     positionPlan: WorkshopPositionPlanService,
     @Optional() auditService?: AuditService,
+    @Optional() defaultLocations?: CatalogItemDefaultLocationService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
@@ -73,6 +78,7 @@ export class WorkshopIntakeService {
     this.readyEmail = readyEmail;
     this.positionPlan = positionPlan;
     this.auditService = auditService;
+    this.defaultLocations = defaultLocations;
   }
 
   private getServices(): WorkshopIntakeServices {
@@ -86,6 +92,7 @@ export class WorkshopIntakeService {
       requestContext: this.requestContext,
       positionPlan: this.positionPlan,
       auditService: this.auditService,
+      defaultLocations: this.defaultLocations,
     };
   }
 
@@ -253,9 +260,17 @@ export class WorkshopIntakeService {
     return this.withTrackedHours(normalizeWorkshopOrder(updated));
   }
 
+  async getCancelPreview(id: string) {
+    return executeGetCancelPreview(this.getServices(), id);
+  }
+
   /** AUT-1159: SCHEDULED or INTAKE order without started work; writes `workshop_order.cancelled.v1`. */
-  async cancelOrder(id: string) {
-    const cancelled = await executeCancelWorkshopOrder(this.getServices(), id);
+  async cancelOrder(id: string, dto?: CancelWorkshopOrderDto) {
+    const cancelled = await executeCancelWorkshopOrder(
+      this.getServices(),
+      id,
+      dto,
+    );
     return this.withTrackedHours(normalizeWorkshopOrder(cancelled));
   }
 
