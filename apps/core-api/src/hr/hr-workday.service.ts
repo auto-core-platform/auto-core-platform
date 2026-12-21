@@ -16,7 +16,6 @@ import { SiteContextService } from '../site/site-context.service.js';
 export interface TenantCalendarData {
   timezone: string;
   openingHours: WorkshopOpeningHour[];
-  openingHoursBySite?: Map<string, WorkshopOpeningHour[]>;
   holidays: WorkshopHoliday[];
 }
 
@@ -70,16 +69,8 @@ export class HrWorkdayService {
     const authorizedSiteIds = this.siteContext
       ? await this.siteContext.listAuthorizedSiteIds()
       : [];
-    const [settings, siteOpeningHours, holidays] = await Promise.all([
+    const [settings, holidays] = await Promise.all([
       this.settingsService.getOrCreateSettings(tenantId),
-      this.prisma.workshopOpeningHour?.findMany
-        ? this.prisma.workshopOpeningHour.findMany({
-            where: {
-              tenant_id: tenantId,
-              site_id: { in: authorizedSiteIds },
-            },
-          })
-        : Promise.resolve([]),
       this.prisma.workshopHoliday.findMany({
         where: {
           tenant_id: tenantId,
@@ -91,7 +82,6 @@ export class HrWorkdayService {
     return {
       timezone: settings.timezone,
       openingHours: settings.openingHours,
-      openingHoursBySite: groupOpeningHoursBySite(siteOpeningHours),
       holidays,
     };
   }
@@ -111,7 +101,6 @@ export class HrWorkdayService {
       calendar.timezone,
       calendar.openingHours,
       calendar.holidays,
-      calendar.openingHoursBySite,
     );
     return { minutesCharged, timezone: calendar.timezone };
   }
@@ -178,7 +167,7 @@ export class HrWorkdayService {
     );
   }
 
-  private async loadOpeningHoursForSchedules(
+  async loadOpeningHoursForSchedules(
     tenantId: string,
     schedules: WorkScheduleRow[],
   ): Promise<Map<string, WorkshopOpeningHour[]> | undefined> {
@@ -189,7 +178,7 @@ export class HrWorkdayService {
           .filter((id): id is string => Boolean(id)),
       ),
     ];
-    if (siteIds.length === 0 || !this.prisma.workshopOpeningHour?.findMany) {
+    if (siteIds.length === 0) {
       return undefined;
     }
     const rows = await this.prisma.workshopOpeningHour.findMany({

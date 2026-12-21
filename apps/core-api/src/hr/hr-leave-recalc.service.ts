@@ -79,6 +79,11 @@ export class HrLeaveRecalcService implements OnModuleInit {
       [...new Set(leaves.map((leave) => leave.employee_id))],
       lastEnd,
     );
+    const openingHoursBySite =
+      await this.workdayService.loadOpeningHoursForSchedules(
+        tenantId,
+        [...schedules.values()].flat(),
+      );
 
     for (const leave of leaves) {
       let next: number;
@@ -92,7 +97,7 @@ export class HrLeaveRecalcService implements OnModuleInit {
             schedules.get(leave.employee_id) ?? [],
             calendar.openingHours,
             calendar.holidays,
-            calendar.openingHoursBySite,
+            openingHoursBySite,
           ).minutes,
           leave.day_part,
         );
