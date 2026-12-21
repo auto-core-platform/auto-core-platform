@@ -46,6 +46,8 @@ interface FourEyesState {
   stocks?: FakeStock[];
   /** Runs when the later moves are read, to play a concurrent commit. */
   onMovesRead?: (stocks: FakeStock[]) => void;
+  /** Thrown by the ledger, one per attempt, before it records anything. */
+  ledgerErrors?: Error[];
   /** Staged reservations returned inside the posting transaction. */
   stagedQuantity?: number;
   /** Ledger moves returned by inventoryTransaction.findMany. */
@@ -201,6 +203,10 @@ function buildHarness(
       : {
           recordTransactions: (rows: unknown[]) => {
             calls.push('ledger');
+            const error = state.ledgerErrors?.shift();
+            if (error) {
+              return Promise.reject(error);
+            }
             ledgerRows.push(rows);
             return Promise.resolve([]);
           },
@@ -212,7 +218,39 @@ function buildHarness(
   return { service, calls, ledgerRows, countArgs, rawQueries, stockQueries };
 }
 
+function uniqueConflict(modelName: string) {
+  return new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+    code: 'P2002',
+    clientVersion: 'test',
+    meta: { modelName },
+  });
+}
+
 describe('InventoryCountPostingService', () => {
+  it('AUT-3154: restarts when a concurrent move inserted the stock row the ledger was about to create', async () => {
+    const { service, calls, ledgerRows } = buildHarness(
+      new Map([['item-1', COST]]),
+      { ledgerErrors: [uniqueConflict('InventoryStock')] },
+    );
+
+    await service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1');
+
+    expect(calls.filter((name) => name === 'ledger')).toHaveLength(2);
+    expect(ledgerRows).toHaveLength(1);
+  });
+
+  it('AUT-3154: does not restart on a unique conflict of another table', async () => {
+    const conflict = uniqueConflict('InventoryTransaction');
+    const { service, calls } = buildHarness(new Map([['item-1', COST]]), {
+      ledgerErrors: [conflict],
+    });
+
+    await expect(
+      service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1'),
+    ).rejects.toBe(conflict);
+    expect(calls.filter((name) => name === 'ledger')).toHaveLength(1);
+  });
+
   it('locks valuation rows before stock rows, and reads only after both', async () => {
     const { service, calls } = buildHarness(new Map([['item-1', COST]]));
 

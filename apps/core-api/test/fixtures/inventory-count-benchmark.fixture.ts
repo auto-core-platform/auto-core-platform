@@ -6,7 +6,7 @@ import { PrismaService } from '../../src/prisma/prisma.service.js';
 export const BENCHMARK_TOTAL_LINES = 10_000;
 export const BENCHMARK_DIFFERENCE_LINES = 1_000;
 const SEED_CHUNK_SIZE = 2_000;
-/** More than 50 bins, so posting takes the OR stock lookup like a site count. */
+/** Lines spread over many bins, like a site count. */
 const BENCHMARK_BINS = 100;
 
 export async function seedInventoryCountBenchmark(

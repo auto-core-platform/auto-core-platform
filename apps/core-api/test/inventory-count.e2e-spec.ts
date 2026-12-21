@@ -1577,7 +1577,8 @@ describe('Inventory count (e2e)', () => {
         ),
       { userId: testTenant.firebaseUid, activeSiteId: siteId },
     );
-    await holding;
+    // A failing move rejects here with its own error instead of never signalling.
+    await Promise.race([holding, inFlight]);
 
     let postDone = false;
     const posting = act(created.id, 'post', 200).then((body) => {

@@ -7,6 +7,7 @@ import { useAccess } from '@/access/use-access'
 import {
   useInventoryCount,
   useInventoryCountAction,
+  useReadInventoryCountStatus,
   useRequestInventoryRecount,
   useWriteInventoryCountEntry,
   type InventoryCount,
@@ -199,7 +200,8 @@ export default function InventoryCountDetail() {
     void ensureNamespaceLoaded('inventory')
   }, [])
   const { id = '' } = useParams<{ id: string }>()
-  const { data: count, isLoading, error, refetch } = useInventoryCount(id)
+  const { data: count, isLoading } = useInventoryCount(id)
+  const readStatus = useReadInventoryCountStatus(id)
   useDocumentTitle(count?.countNumber)
   const dialogs = useDetailDialogs()
   const [chosenFilter, setLineFilter] = useState<LineFilter | null>(null)
@@ -211,7 +213,8 @@ export default function InventoryCountDetail() {
   const lineFilter = chosenFilter ?? (count ? defaultLineFilter(count) : 'all')
 
   if (isLoading) return <DetailSkeleton label={t('inventoryCounts.detail.loading')} />
-  if (error || !count) {
+  // A failed background refetch keeps the loaded count on screen.
+  if (!count) {
     return (
       <Empty>
         <EmptyDescription>{t('inventoryCounts.detail.notFound')}</EmptyDescription>
@@ -237,7 +240,7 @@ export default function InventoryCountDetail() {
         onComplete={() => actionMutation.mutateAsync('complete')}
       />
       <InventoryCountCancelDialog open={dialogs.cancelOpen} onOpenChange={dialogs.setCancelOpen} countedLines={count.lines.length - uncountedLineCount(count.lines)} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
-      <InventoryCountPostDialog count={count} open={dialogs.postOpen} onOpenChange={dialogs.setPostOpen} onPost={() => actionMutation.mutateAsync('post')} onRefetchStatus={() => refetch().then((result) => (result.isError ? undefined : result.data?.status))} onRequestRecount={recount.mutateAsync} />
+      <InventoryCountPostDialog count={count} open={dialogs.postOpen} onOpenChange={dialogs.setPostOpen} onPost={() => actionMutation.mutateAsync('post')} onRefetchStatus={readStatus} onRequestRecount={recount.mutateAsync} />
       <InventoryCountPrintSheet count={count} />
     </div>
   )

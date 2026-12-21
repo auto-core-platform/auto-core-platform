@@ -114,6 +114,18 @@ const MAX_POSTING_ATTEMPTS = 3;
 /** A counted bin got a stock row that posting had not locked: the transaction starts over. */
 class StockRowsAppearedError extends Error {}
 
+/**
+ * The same race one step later: the move committed the row after the check, so the
+ * ledger's insert hits the only unique key of inventory_stocks.
+ */
+function isStockRowInsertConflict(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002' &&
+    error.meta?.modelName === 'InventoryStock'
+  );
+}
+
 type StockKey = { catalog_item_id: string; location_id: string };
 
 interface LockedStockRow {
@@ -291,7 +303,9 @@ export class InventoryCountPostingService {
         await this.postInTransaction(access, countId, userId);
         return;
       } catch (error) {
-        const retry = error instanceof StockRowsAppearedError;
+        const retry =
+          error instanceof StockRowsAppearedError ||
+          isStockRowInsertConflict(error);
         if (!retry || attempt >= MAX_POSTING_ATTEMPTS) {
           throw error;
         }

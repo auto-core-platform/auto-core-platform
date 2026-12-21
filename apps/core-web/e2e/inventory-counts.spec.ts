@@ -2283,6 +2283,46 @@ test.describe('AUT-3154: post dialog progress and abort recovery', () => {
       await attach(page, testInfo, `inventory-count-post-abort-error-de-${width}`)
       expect(flow.errors.filter((e) => !e.startsWith('500'))).toEqual([])
     })
+
+    test(`${width}px: lost connection while posting keeps page and dialog and says the status is unknown`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.clock.install()
+      const flow = collectFlowErrors(page)
+      await mockCounts(page, countIn('COMPLETED'), {
+        preview: { positionCount: 1, totalValue: '-5', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
+      })
+      let offline = false
+      let abortedReads = 0
+      await page.route(new RegExp(`/api/inventory-counts/${COUNT_ID}(/post)?$`), (route) => {
+        const isPost = route.request().url().endsWith('/post')
+        if (!offline && !isPost) return route.fallback()
+        if (!isPost) abortedReads += 1
+        return route.abort()
+      })
+
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      const postButton = page.getByRole('button', { name: T.actions.post, exact: true })
+      await expect(postButton).toBeVisible()
+
+      // A background refetch of the stale count fails (first try and retry): the loaded page stays.
+      offline = true
+      await page.clock.fastForward('01:00')
+      await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+      await expect.poll(() => abortedReads).toBeGreaterThanOrEqual(2)
+
+      await postButton.click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('inventory-count-post-summary')).toBeVisible()
+      const readsBeforePost = abortedReads
+      await dialog.getByRole('button', { name: T.actions.post, exact: true }).click()
+
+      await expect(dialog.getByTestId('inventory-count-post-error')).toHaveText(T.errors.postOutcomeUnknown)
+      expect(abortedReads).toBeGreaterThan(readsBeforePost)
+      await expect(page.getByText(T.detail.notFound)).toHaveCount(0)
+      if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await attach(page, testInfo, `inventory-count-post-unknown-outcome-de-${width}`)
+      expect(flow.errors).toEqual([])
+    })
   }
 })
 
