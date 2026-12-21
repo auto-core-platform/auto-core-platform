@@ -69577,6 +69577,16 @@
           "itemName": {
             "type": "string"
           },
+          "ean": {
+            "type": "string",
+            "nullable": true
+          },
+          "oemNormalized": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "locationId": {
             "type": "string"
           },
@@ -69667,6 +69677,7 @@
           "catalogItemId",
           "sku",
           "itemName",
+          "oemNormalized",
           "locationId",
           "locationCode",
           "addedOnScanner",

@@ -467,7 +467,7 @@
       "counterLines_other": "{{count}} Positionen",
       "counterEntries_one": "{{count}} Eintrag",
       "counterEntries_other": "{{count}} Einträge",
-      "searchPlaceholder": "SKU, Artikel oder Lagerplatz suchen…",
+      "searchPlaceholder": "SKU, EAN, OE, Artikel oder Platz…",
       "filter": "Filter",
       "filters": {
         "all": "Alle",
@@ -477,6 +477,8 @@
         "implausible": "Nur Auffällige"
       },
       "noMatches": "Keine passenden Positionen.",
+      "notInCount": "Nicht in dieser Inventur. Nachtragen?",
+      "addMissingLine": "Nachtragen",
       "previous": "Zurück",
       "next": "Weiter",
       "pageOf": "Seite {{page}} von {{total}}",

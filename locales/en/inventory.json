@@ -467,7 +467,7 @@
       "counterLines_other": "{{count}} lines",
       "counterEntries_one": "{{count}} entry",
       "counterEntries_other": "{{count}} entries",
-      "searchPlaceholder": "Search SKU, item or location…",
+      "searchPlaceholder": "Search SKU, EAN, OE, item or bin…",
       "filter": "Filter",
       "filters": {
         "all": "All",
@@ -477,6 +477,8 @@
         "implausible": "Conspicuous only"
       },
       "noMatches": "No matching lines.",
+      "notInCount": "Not in this stocktake. Add line?",
+      "addMissingLine": "Add line",
       "previous": "Previous",
       "next": "Next",
       "pageOf": "Page {{page}} of {{total}}",
