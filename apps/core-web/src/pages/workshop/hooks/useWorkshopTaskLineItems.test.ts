@@ -550,7 +550,7 @@ describe('useWorkshopTaskLineItems', () => {
     })
 
     it('uses the refetched version when it moved past the one of the last save (AUT-3125)', async () => {
-      mockMutateAsync.mockResolvedValue(createUpdatedOrder(2))
+      mockMutateAsync.mockResolvedValueOnce(createUpdatedOrder(2)).mockResolvedValueOnce(createUpdatedOrder(4))
       let serverVersion = 1
 
       const { result } = renderHook(() =>
