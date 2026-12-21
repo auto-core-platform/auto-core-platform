@@ -2109,6 +2109,7 @@
         "dismissHint": "Hinweis schließen",
         "suggestedBadge": "Vorschlag",
         "automaticAccountWarning": "Warnung: Konto {{account}} ist ein Automatikkonto. Ein zusätzlicher Steuerschlüssel kann in DATEV zu Fehlbuchungen führen.",
+        "automaticThirdCountryWarning": "Warnung: Konto {{account}} ist ein Automatikkonto. Für Drittland ein Konto ohne Automatik verwenden (z. B. SKR03 3551, SKR04 5551).",
         "keys": {
           "intraCommunity19": "IG 19 %",
           "intraCommunity7": "IG 7 %",
@@ -2307,6 +2308,7 @@
       "title": "Vorschauergebnisse",
       "summary": "Profil v{{version}} · {{documents}} Belege · {{rows}} Buchungszeilen",
       "blockers": "Blockierende Probleme",
+      "assumedTaxRate": "Für {{count}} IG-/§ 13b-Rechnung(en) ist kein Export-Steuersatz gespeichert, 19 % wurde angenommen: {{numbers}}. Steuerschlüssel mit der Kanzlei abstimmen.",
       "blockersNote": "Behebbare Probleme sperren den Export. Belege, die das Profil nicht buchen kann, fehlen in der Datei und stehen im Block „Belege fehlen in der Datei“.",
       "blockersInfoAria": "Hinweis zu blockierenden Belegen anzeigen",
       "emptyPeriod": "Keine exportierbaren Belege im Zeitraum.",

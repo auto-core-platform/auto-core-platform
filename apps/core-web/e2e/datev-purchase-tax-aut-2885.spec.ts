@@ -34,7 +34,7 @@ async function mockDatevProfileSettings(
     format_version: 'EXTF-700-Buchungsstapel-13',
     chart: 'SKR03',
     serializer_params: {
-      purchaseExpenseAccount: overrides.purchaseExpenseAccount ?? '3400',
+      purchaseExpenseAccount: overrides.purchaseExpenseAccount ?? '3200',
       datev: {
         purchaseTaxKeys: {
           intraCommunity19: '19',
@@ -173,7 +173,7 @@ test.describe('AUT-2885: DATEV IG/RC/Drittland purchase tax keys', () => {
           grossTotal: '-40.00',
           href: '/purchase-bills/pi-ig-blocked',
           status: 'BLOCKED',
-          blockerCode: 'ACCOUNTING_MAPPING_INCOMPLETE',
+          blockerCode: 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING',
         },
       ],
       { session: { role: 'ADMIN' } },
@@ -183,7 +183,7 @@ test.describe('AUT-2885: DATEV IG/RC/Drittland purchase tax keys', () => {
     await page.waitForLoadState('networkidle')
 
     const row = page.getByRole('row', { name: /ER-2885-IG/ })
-    await expect(row.getByText(deFinance.accountingExportReadiness.blockers.ACCOUNTING_MAPPING_INCOMPLETE)).toBeVisible()
+    await expect(row.getByText(deFinance.accountingExportReadiness.blockers.PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING)).toBeVisible()
     await testInfo.attach('datev-readiness-empty-key-blocked-de-1280', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',

@@ -52,7 +52,7 @@ describe('PurchaseBillTaxCells (AUT-2570)', () => {
           <tbody>
             <tr aria-label="Zeile">
               <PurchaseBillTaxCells
-                line={{ ...line, taxCode }}
+                line={{ ...line, taxCode, exportTaxRate: 19 }}
                 allowedRates={[19, 7, 0]}
                 onChange={vi.fn()}
               />
@@ -67,6 +67,13 @@ describe('PurchaseBillTaxCells (AUT-2570)', () => {
       expect(combos[2]).toHaveValue('19')
       unmount()
     }
+  })
+
+  it('shows an old draft without a stored rate as not chosen, not as 19 %% (AUT-2885)', () => {
+    renderCells({ taxCode: 'INTRA_COMMUNITY' }, [19, 7, 0])
+    const select = screen.getAllByRole('combobox')[2]
+    expect(select).toHaveValue('')
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['nicht gewählt (19 %)', '19 %', '7 %'])
   })
 
   it('does not show export tax rate selector for AT entities or THIRD_COUNTRY lines (AUT-2885)', () => {

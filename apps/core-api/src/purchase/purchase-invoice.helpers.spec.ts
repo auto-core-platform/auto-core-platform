@@ -9,6 +9,7 @@ import {
   aggregatePoItemTotals,
   assertPurchaseInvoiceInput,
   calculateLineAmounts as calculateLineAmountsWithPolicy,
+  carryOverExportTaxRates,
   purchaseTaxPolicyForCountry,
   resolvePurchaseTaxPolicy,
   sumLineTotals,
@@ -707,5 +708,31 @@ describe('purchase-invoice.helpers', () => {
       expect(source).not.toMatch(/totalAmount\s*\+=/);
       expect(source).not.toMatch(/lineNet\s*\*\s*\(/);
     });
+  });
+});
+
+describe('carryOverExportTaxRates (AUT-2885)', () => {
+  const stored = [
+    {
+      purchase_order_item_id: null,
+      description: 'EU part',
+      export_tax_rate: new Prisma.Decimal(7),
+    },
+  ];
+  const item = { description: 'EU part', quantity: 2, unitPrice: 10 };
+
+  it('keeps the stored 7 when the update omits exportTaxRate', () => {
+    expect(carryOverExportTaxRates([item], stored)[0].exportTaxRate).toBe(7);
+  });
+
+  it('lets a sent rate win and leaves unknown lines alone', () => {
+    expect(
+      carryOverExportTaxRates([{ ...item, exportTaxRate: 19 }], stored)[0]
+        .exportTaxRate,
+    ).toBe(19);
+    expect(
+      carryOverExportTaxRates([{ ...item, description: 'Other' }], stored)[0]
+        .exportTaxRate,
+    ).toBeUndefined();
   });
 });

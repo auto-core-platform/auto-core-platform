@@ -34,6 +34,7 @@ import {
   aggregatePoItemTotals,
   assertPurchaseInvoiceInput,
   calculateLineAmounts,
+  carryOverExportTaxRates,
   resolvePurchaseTaxPolicy,
   validatePoItemsAvailability,
   normalizeVendorInvoiceNumber,
@@ -476,7 +477,7 @@ export class PurchaseInvoiceService {
 
       // 4. Update invoice header and create new lines
       const { linesData, totalAmount } = calculateLineAmounts(
-        items,
+        carryOverExportTaxRates(items, existingInvoice.lines),
         tenantId,
         taxPolicy,
       );

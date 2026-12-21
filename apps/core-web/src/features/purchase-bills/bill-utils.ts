@@ -58,9 +58,13 @@ export function taxRateOptions(
 }
 
 /** Non-domestic codes carry no domestic VAT on the bill: the rate follows. */
-export function taxCodeUpdates(taxCode: PurchaseTaxCode): Pick<BillLine, 'taxCode'> & Partial<BillLine> {
+export function taxCodeUpdates(
+  taxCode: PurchaseTaxCode,
+  exportTaxRate?: BillLine['exportTaxRate'],
+): Pick<BillLine, 'taxCode'> & Partial<BillLine> {
   if (taxCode === 'INTRA_COMMUNITY' || taxCode === 'REVERSE_CHARGE') {
-    return { taxCode, taxRate: 0, exportTaxRate: 19 }
+    // A chosen 7 % survives a switch between IG and § 13b.
+    return { taxCode, taxRate: 0, exportTaxRate: exportTaxRate ?? 19 }
   }
   return taxCode === 'DOMESTIC' ? { taxCode, exportTaxRate: null } : { taxCode, taxRate: 0, exportTaxRate: null }
 }

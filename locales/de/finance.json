@@ -102,6 +102,7 @@
     "creditQty": "Gutschriftmenge",
     "taxCode": "Steuerkennz.",
     "exportTaxRate": "Export-Steuersatz",
+    "exportTaxRateUnset": "nicht gewählt (19 %)",
     "deliveryDate": "Liefertermin",
     "openAmount": "Offen",
     "overdueAmount": "Überfällig"
@@ -157,7 +158,10 @@
       "EXPORT_AMOUNT_UNWRITABLE": "Betrag nicht exportierbar",
       "PURCHASE_NUMBER_UNWRITABLE": "Rechnungsnummer nicht exportierbar",
       "PURCHASE_PROFILE_UNSUPPORTED": "Profil ohne Eingangsrechnungen",
-      "PURCHASE_TAX_RATE_UNSUPPORTED": "Steuersatz ohne Vorsteuerschlüssel"
+      "PURCHASE_TAX_RATE_UNSUPPORTED": "Steuersatz ohne Vorsteuerschlüssel",
+      "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Ältere Rechnung mit Umsatzsteuer",
+      "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Aufwandskonto Drittland fehlt",
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Steuerschlüssel IG/§ 13b fehlt"
     },
     "documentKind": {
       "INVOICE": "Rechnung",
@@ -183,7 +187,10 @@
       "EXPORT_AMOUNT_UNWRITABLE": "Negative Position: in diesem Profil manuell buchen.",
       "PURCHASE_NUMBER_UNWRITABLE": "Gebuchte Rechnung stornieren und mit gültiger Nummer neu erfassen (kein „;“, „\"“ oder führendes „-“, „+“, „=“, „@“).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Im Exportprofil ein Aufwandskonto für Eingangsrechnungen hinterlegen. BMD unterstützt keine Eingangsrechnungen: manuell buchen.",
-      "PURCHASE_TAX_RATE_UNSUPPORTED": "Im Exportprofil Steuercode für den Satz hinterlegen. Sonst manuell buchen."
+      "PURCHASE_TAX_RATE_UNSUPPORTED": "Im Exportprofil Steuercode für den Satz hinterlegen. Sonst manuell buchen.",
+      "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Manuell buchen.",
+      "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Im Exportprofil das Feld „Aufwandskonto Drittland“ ausfüllen.",
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Im Exportprofil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für den Satz ausfüllen."
     },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",

@@ -43,7 +43,7 @@ export function PurchaseBillTaxCells({ line, allowedRates, onChange }: Props) {
             className={`${mobileNativeSelectClass} min-h-11`}
             aria-label={t('columns.taxCode')}
             value={line.taxCode}
-            onChange={(event) => onChange(taxCodeUpdates(event.target.value as PurchaseTaxCode))}
+            onChange={(event) => onChange(taxCodeUpdates(event.target.value as PurchaseTaxCode, line.exportTaxRate))}
           >
             {TAX_CODES.map((code) => (
               <option key={code} value={code}>
@@ -55,9 +55,14 @@ export function PurchaseBillTaxCells({ line, allowedRates, onChange }: Props) {
             <select
               className={`${mobileNativeSelectClass} min-h-11`}
               aria-label={t('columns.exportTaxRate')}
-              value={line.exportTaxRate ?? 19}
+              value={line.exportTaxRate ?? ''}
               onChange={(event) => onChange({ exportTaxRate: Number(event.target.value) as 19 | 7 })}
             >
+              {line.exportTaxRate == null ? (
+                <option value="" disabled>
+                  {t('columns.exportTaxRateUnset')}
+                </option>
+              ) : null}
               {[19, 7].map((rate) => (
                 <option key={rate} value={rate}>
                   {rate} %

@@ -187,8 +187,8 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
 
   it('writes the tax code marker and configured DATEV keys/accounts into the serialized DATEV file (AUT-2570, AUT-2885)', () => {
     const datevRules = allocationRulesForProfile(null, {
-      purchaseExpenseAccount: '3400',
-      datev: { thirdCountryExpenseAccount: '3550' },
+      purchaseExpenseAccount: '3200',
+      datev: { thirdCountryExpenseAccount: '3551' },
     });
     const candidate = buildPurchaseInvoiceCandidate(
       {
@@ -230,10 +230,10 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       .slice(2)
       .map((row) => row.split(';'));
     expect(dataRows.map((fields) => [fields[7], fields[8], fields[13]])).toEqual([
-      ['3400', '19', '"ER LR-2026-001 IG"'],
-      ['3400', '94', '"ER LR-2026-001 RC"'],
-      ['3550', '', '"ER LR-2026-001 DL"'],
-      ['3400', '', '"ER LR-2026-001"'],
+      ['3200', '19', '"ER LR-2026-001 IG"'],
+      ['3200', '94', '"ER LR-2026-001 RC"'],
+      ['3551', '', '"ER LR-2026-001 DL"'],
+      ['3200', '', '"ER LR-2026-001"'],
     ]);
   });
 
@@ -250,8 +250,8 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
 
     it('uses default keys 19/18 (IG) and 94/91 (RC) by line export_tax_rate and thirdCountryExpenseAccount for Drittland', () => {
       const rules = allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
-        purchaseExpenseAccount: '3400',
-        datev: { thirdCountryExpenseAccount: '3550' },
+        purchaseExpenseAccount: '3200',
+        datev: { thirdCountryExpenseAccount: '3551' },
       });
       const candidate = buildPurchaseInvoiceCandidate(
         {
@@ -273,17 +273,17 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       expect(
         candidate.rows.map((row) => [row.taxCode, row.revenueAccount, row.buKey, row.net]),
       ).toEqual([
-        ['INTRA_COMMUNITY', '3400', '19', '100.00'],
-        ['INTRA_COMMUNITY', '3400', '18', '50.00'],
-        ['REVERSE_CHARGE', '3400', '94', '80.00'],
-        ['REVERSE_CHARGE', '3400', '91', '30.00'],
-        ['THIRD_COUNTRY', '3550', null, '40.00'],
+        ['INTRA_COMMUNITY', '3200', '19', '100.00'],
+        ['INTRA_COMMUNITY', '3200', '18', '50.00'],
+        ['REVERSE_CHARGE', '3200', '94', '80.00'],
+        ['REVERSE_CHARGE', '3200', '91', '30.00'],
+        ['THIRD_COUNTRY', '3551', null, '40.00'],
       ]);
     });
 
     it('uses custom keys configured in the DATEV profile', () => {
       const rules = allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
-        purchaseExpenseAccount: '3400',
+        purchaseExpenseAccount: '3200',
         datev: {
           purchaseTaxKeys: {
             intraCommunity19: '119',
@@ -310,7 +310,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
 
     it('blocks the bill in readiness and export preview (not left out) when a DATEV key is cleared or Drittland account is empty', () => {
       const rulesWithClearedIg = allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
-        purchaseExpenseAccount: '3400',
+        purchaseExpenseAccount: '3200',
         datev: { purchaseTaxKeys: { intraCommunity19: null } },
       });
       const igCandidate = buildPurchaseInvoiceCandidate(
@@ -325,7 +325,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       );
       expect(igCandidate.blockers).toEqual([
         expect.objectContaining({
-          code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+          code: 'PURCHASE_EXPORT_TAX_KEY_MISSING',
           message: expect.stringContaining('intra-community'),
         }),
       ]);
@@ -343,7 +343,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       );
       expect(drittlandCandidate.blockers).toEqual([
         expect.objectContaining({
-          code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+          code: 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING',
           message: expect.stringContaining('Third-country'),
         }),
       ]);
@@ -377,17 +377,43 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
             siteId: null,
           },
           allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
-            purchaseExpenseAccount: '3400',
-            datev: { thirdCountryExpenseAccount: '3550' },
+            purchaseExpenseAccount: '3200',
+            datev: { thirdCountryExpenseAccount: '3551' },
           }),
         );
         expect(candidate.blockers.map((b) => b.code)).toEqual([
-          'PURCHASE_TAX_RATE_UNSUPPORTED',
+          'PURCHASE_RATED_LINE_NOT_EXPORTABLE',
         ]);
         expect(candidate.rows).toEqual([]);
         expect(isLeftOutOfExport(candidate)).toBe(true);
       },
     );
+
+    it('flags a bill whose IG line has no stored rate, and only that one', () => {
+      const rules = allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+        purchaseExpenseAccount: '3200',
+      });
+      const candidateFor = (exportTaxRate: number | null) =>
+        buildPurchaseInvoiceCandidate(
+          {
+            invoice: bill({
+              lines: [
+                lineWithExportRate(
+                  'l-1',
+                  '100.00',
+                  PurchaseTaxCode.INTRA_COMMUNITY,
+                  exportTaxRate,
+                ),
+              ],
+            }),
+            legalEntityId: 'le-1',
+            siteId: null,
+          },
+          rules,
+        );
+      expect(candidateFor(null).exportTaxRateAssumed).toBe(true);
+      expect(candidateFor(19).exportTaxRateAssumed).toBeUndefined();
+    });
 
     it('keeps AT (RZL) without prefill so 0% IG/RC bills stay blocked as before', () => {
       const rzlCandidate = buildPurchaseInvoiceCandidate(

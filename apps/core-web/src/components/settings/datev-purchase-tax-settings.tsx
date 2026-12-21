@@ -24,31 +24,41 @@ export type DatevPurchaseTaxFormValues = {
 }
 
 /**
- * Common DATEV SKR03/SKR04 automatic tax accounts for intra-community acquisitions
- * and § 13b reverse charge. Setting a BU key on an automatic account causes double
- * or invalid tax postings in DATEV.
+ * Accounts with automatic input tax (AV) that could be picked as an expense
+ * account; DATEV allows a tax key only on accounts without that function.
+ * Source: DATEV SKR03 2020 (Art.-Nr. 11174) for 1xxx/3xxx, DATEV SKR04 2023
+ * (Art.-Nr. 11175) for 1xxx/5xxx. Newer chart years and accounts the firm set
+ * up itself are not covered.
  */
-const DATEV_AUTOMATIC_PURCHASE_ACCOUNTS = new Set([
-  '3120',
-  '3122',
-  '3123',
-  '3125',
-  '3420',
-  '3425',
-  '3433',
-  '3435',
-  '5420',
-  '5425',
-  '5433',
-  '5435',
-  '5920',
-  '5922',
-  '5923',
-  '5925',
-])
+const DATEV_AUTOMATIC_PURCHASE_RANGES: ReadonlyArray<readonly [number, number]> = [
+  // SKR04: advance payments
+  [1181, 1182], [1184, 1184], [1186, 1186],
+  // SKR03: advance payments, goods, outside services, discounts and bonuses
+  [1511, 1511], [1518, 1518],
+  [3010, 3019], [3030, 3039], [3060, 3060], [3062, 3063], [3066, 3067], [3070, 3071], [3075, 3076],
+  [3089, 3089], [3091, 3092], [3106, 3106], [3108, 3108], [3110, 3110], [3113, 3113], [3115, 3115],
+  [3120, 3121], [3123, 3123], [3125, 3126], [3130, 3130], [3133, 3133], [3135, 3135], [3140, 3141],
+  [3143, 3143], [3145, 3146], [3150, 3151], [3153, 3154], [3300, 3309], [3400, 3409], [3420, 3430],
+  [3435, 3435], [3440, 3440], [3505, 3509], [3540, 3550], [3553, 3553], [3560, 3560], [3565, 3565],
+  [3710, 3711], [3714, 3715], [3717, 3718], [3720, 3721], [3724, 3725], [3730, 3731], [3733, 3734],
+  [3736, 3736], [3738, 3738], [3741, 3741], [3743, 3746], [3748, 3748], [3750, 3751], [3754, 3755],
+  [3760, 3761], [3780, 3781], [3784, 3785], [3788, 3788], [3790, 3794], [3796, 3796], [3798, 3798],
+  // SKR04: goods, outside services, discounts and bonuses
+  [5110, 5119], [5130, 5139], [5160, 5160], [5162, 5163], [5166, 5167], [5170, 5171], [5175, 5176],
+  [5189, 5189], [5191, 5192], [5300, 5309], [5347, 5348], [5400, 5409], [5418, 5430], [5435, 5435],
+  [5440, 5440], [5505, 5509], [5540, 5550], [5553, 5553], [5560, 5560], [5565, 5565], [5710, 5711],
+  [5714, 5715], [5717, 5718], [5720, 5721], [5724, 5725], [5730, 5751], [5754, 5755], [5760, 5761],
+  [5780, 5781], [5784, 5785], [5787, 5798], [5906, 5906], [5908, 5908], [5910, 5910], [5913, 5913],
+  [5915, 5915], [5920, 5921], [5923, 5923], [5925, 5926], [5930, 5930], [5933, 5933], [5935, 5935],
+  [5940, 5941], [5943, 5943], [5945, 5946], [5950, 5955],
+]
 
+/** Longer account numbers extend the 4-digit chart account by trailing digits. */
 export function isDatevAutomaticPurchaseAccount(account: string): boolean {
-  return DATEV_AUTOMATIC_PURCHASE_ACCOUNTS.has(account.trim())
+  const trimmed = account.trim()
+  if (!/^\d{4,9}$/.test(trimmed)) return false
+  const base = Number(trimmed.slice(0, 4))
+  return DATEV_AUTOMATIC_PURCHASE_RANGES.some(([from, to]) => base >= from && base <= to)
 }
 
 export function hasAnyDatevPurchaseTaxKey(values: DatevPurchaseTaxFormValues): boolean {
@@ -197,6 +207,9 @@ export function DatevPurchaseTaxSettings({
   const showAutomaticWarning =
     isDatevAutomaticPurchaseAccount(purchaseExpenseAccount) &&
     hasAnyDatevPurchaseTaxKey(values)
+  const showThirdCountryWarning = isDatevAutomaticPurchaseAccount(
+    values.thirdCountryExpenseAccount,
+  )
 
   const handleDismissHint = () => {
     persistHintDismissed(legalEntityId)
@@ -243,6 +256,17 @@ export function DatevPurchaseTaxSettings({
           <AlertDescription>
             {t('legalEntities.profile.datev.automaticAccountWarning', {
               account: purchaseExpenseAccount.trim(),
+            })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {showThirdCountryWarning ? (
+        <Alert variant="destructive" data-testid="datev-third-country-account-warning">
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          <AlertDescription>
+            {t('legalEntities.profile.datev.automaticThirdCountryWarning', {
+              account: values.thirdCountryExpenseAccount.trim(),
             })}
           </AlertDescription>
         </Alert>

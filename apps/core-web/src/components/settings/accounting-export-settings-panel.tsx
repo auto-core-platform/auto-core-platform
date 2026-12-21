@@ -50,6 +50,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DateField } from '@/components/ui/date-field'
@@ -105,6 +106,8 @@ function getBlockerSettingsTab(blocker: AccountingExportBlockerDto): string | nu
     case 'EXPORT_PERIOD_NOT_CLOSED':
       return 'finance'
     case 'ACCOUNTING_MAPPING_INCOMPLETE':
+    case 'PURCHASE_EXPORT_TAX_KEY_MISSING':
+    case 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING':
     case 'EXPORT_PROFILE_NOT_READY':
     case 'EXPORT_PROFILE_DISABLED':
       return 'legal-entities'
@@ -774,7 +777,7 @@ export function AccountingExportSettingsPanel({
                   const settingsTab = getBlockerSettingsTab(blocker)
                   return (
                     <li
-                      key={`${blocker.code}-${blocker.documentId ?? index}`}
+                      key={`${blocker.code}-${blocker.documentId ?? 'period'}-${index}`}
                       className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
                     >
                       <p>{getErrorMessage({ data: blocker })}</p>
@@ -796,6 +799,17 @@ export function AccountingExportSettingsPanel({
                 })}
               </ul>
             </div>
+          ) : null}
+
+          {preview.assumedTaxRateBillNumbers?.length ? (
+            <Alert data-testid="accounting-export-assumed-tax-rate">
+              <AlertDescription>
+                {t('accountingExport.preview.assumedTaxRate', {
+                  count: preview.assumedTaxRateBillNumbers.length,
+                  numbers: preview.assumedTaxRateBillNumbers.join(', '),
+                })}
+              </AlertDescription>
+            </Alert>
           ) : null}
 
           <LeftOutNotice

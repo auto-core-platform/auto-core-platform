@@ -219,7 +219,7 @@ function resolveDatevKeyedLineTarget(
       buKey: null,
       groupRate: exportRate,
       blocker: {
-        code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+        code: 'PURCHASE_EXPORT_TAX_KEY_MISSING',
         message: `DATEV input tax key for ${label} (${pct}%) is missing in the export profile.`,
       },
     };
@@ -240,7 +240,7 @@ function resolveLegacyRatedNonDomesticTarget(
     buKey: null,
     groupRate: rate,
     blocker: {
-      code: 'PURCHASE_TAX_RATE_UNSUPPORTED',
+      code: 'PURCHASE_RATED_LINE_NOT_EXPORTABLE',
       message: `VAT rate ${rate}% on an intra-community, reverse charge or third-country line cannot be exported. Book this bill manually.`,
     },
   };
@@ -257,7 +257,7 @@ function resolveDatevThirdCountryTarget(
       buKey: null,
       groupRate: rate,
       blocker: {
-        code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+        code: 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING',
         message:
           'Third-country expense account is missing in the export profile.',
       },
@@ -308,6 +308,27 @@ function resolveDatevPurchaseLineTarget(
 }
 
 /**
+ * IG/§ 13b lines saved without a reference rate export with the 19 % key. The
+ * preview names these bills so the assumption can be checked.
+ */
+function assumesExportTaxRate(
+  invoice: ExportPurchaseInvoice,
+  rules: AccountingExportAllocationRules,
+): boolean {
+  return (
+    rules.countryIso === 'DE' &&
+    Boolean(rules.supportsPurchaseInvoices) &&
+    invoice.lines.some(
+      (line) =>
+        (line.tax_code === PurchaseTaxCode.INTRA_COMMUNITY ||
+          line.tax_code === PurchaseTaxCode.REVERSE_CHARGE) &&
+        line.tax_rate.isZero() &&
+        line.export_tax_rate == null,
+    )
+  );
+}
+
+/**
  * Blockers of one incoming bill. A bill the profile cannot carry is shown as
  * blocked with its reason, never left out silently (AUT-2430).
  */
@@ -329,9 +350,8 @@ export function collectBlockersForPurchaseInvoice(
     for (const line of invoice.lines) {
       const target = resolveDatevPurchaseLineTarget(line, rules);
       if (!target.blocker) continue;
-      const dedupeKey = `${target.blocker.code}:${target.blocker.message}`;
-      if (seen.has(dedupeKey)) continue;
-      seen.add(dedupeKey);
+      if (seen.has(target.blocker.code)) continue;
+      seen.add(target.blocker.code);
       blockers.push(
         blocker(invoice, target.blocker.code, target.blocker.message),
       );
@@ -499,6 +519,9 @@ export function buildPurchaseInvoiceCandidate(
     rows:
       blockers.length > 0 ? [] : buildPurchaseInvoiceRows(invoice, date, rules),
     blockers,
+    ...(assumesExportTaxRate(invoice, rules)
+      ? { exportTaxRateAssumed: true }
+      : {}),
     partyName: invoice.vendor.name,
     // Incoming bills reduce what the company earns; shown as a credit like credit notes.
     grossTotal: invoice.total_amount.neg().toFixed(2),

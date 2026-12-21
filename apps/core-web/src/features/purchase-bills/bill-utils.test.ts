@@ -247,6 +247,11 @@ describe('mapInvoiceLinesToBillLines', () => {
     expect(mapped[0]?.taxRate).toBe(20)
   })
 
+  it('keeps a chosen 7% when the line switches between IG and § 13b (AUT-2885)', () => {
+    expect(taxCodeUpdates('REVERSE_CHARGE', 7).exportTaxRate).toBe(7)
+    expect(taxCodeUpdates('INTRA_COMMUNITY').exportTaxRate).toBe(19)
+  })
+
   it('keeps a stored 7% export rate that the API sends as a string (AUT-2885)', () => {
     const mapped = mapInvoiceLinesToBillLines([
       {

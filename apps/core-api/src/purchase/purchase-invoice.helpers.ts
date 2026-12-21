@@ -299,6 +299,37 @@ export function calculateLineAmounts(
   return { linesData, totalAmount };
 }
 
+type ExistingLineRate = {
+  purchase_order_item_id: string | null;
+  description: string;
+  export_tax_rate: Prisma.Decimal | null;
+};
+
+/**
+ * An update replaces all lines. An item that omits `exportTaxRate` keeps the
+ * rate stored on the line it replaces (same order item, else same description).
+ */
+export function carryOverExportTaxRates(
+  items: LineInput[],
+  existing: readonly ExistingLineRate[],
+): LineInput[] {
+  const unused = [...existing];
+  const keyOf = (orderItemId: string | null | undefined, text: string) =>
+    orderItemId ?? `text:${text.trim()}`;
+  return items.map((item) => {
+    const key = keyOf(item.purchaseOrderItemId, item.description);
+    const index = unused.findIndex(
+      (line) => keyOf(line.purchase_order_item_id, line.description) === key,
+    );
+    if (index < 0) return item;
+    const [match] = unused.splice(index, 1);
+    if (item.exportTaxRate !== undefined || match.export_tax_rate === null) {
+      return item;
+    }
+    return { ...item, exportTaxRate: Number(match.export_tax_rate) };
+  });
+}
+
 function resolveExportTaxRate(
   taxCode: PurchaseTaxCode,
   exportTaxRate: number | null | undefined,

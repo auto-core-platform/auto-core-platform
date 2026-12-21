@@ -8931,7 +8931,10 @@
                 "PURCHASE_NUMBER_UNWRITABLE",
                 "EXPORT_AMOUNT_UNWRITABLE",
                 "PURCHASE_PROFILE_UNSUPPORTED",
-                "PURCHASE_TAX_RATE_UNSUPPORTED"
+                "PURCHASE_TAX_RATE_UNSUPPORTED",
+                "PURCHASE_EXPORT_TAX_KEY_MISSING",
+                "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+                "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
               ]
             }
           },
@@ -46140,6 +46143,13 @@
               }
             ]
           },
+          "assumedTaxRateBillNumbers": {
+            "description": "Incoming IG/§ 13b bills without a stored export tax rate; 19 % is assumed.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "rowCount": {
             "type": "number"
           },
@@ -46508,7 +46518,10 @@
               "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
-              "PURCHASE_TAX_RATE_UNSUPPORTED"
+              "PURCHASE_TAX_RATE_UNSUPPORTED",
+              "PURCHASE_EXPORT_TAX_KEY_MISSING",
+              "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+              "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
           "documentCount": {
@@ -46605,7 +46618,10 @@
               "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
-              "PURCHASE_TAX_RATE_UNSUPPORTED"
+              "PURCHASE_TAX_RATE_UNSUPPORTED",
+              "PURCHASE_EXPORT_TAX_KEY_MISSING",
+              "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+              "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
           "message": {

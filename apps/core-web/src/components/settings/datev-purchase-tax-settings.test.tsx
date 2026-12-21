@@ -25,7 +25,7 @@ describe('DatevPurchaseTaxSettings (AUT-2885)', () => {
     const { rerender } = render(
       <DatevPurchaseTaxSettings
         legalEntityId="le-de-1"
-        purchaseExpenseAccount="3400"
+        purchaseExpenseAccount="3200"
         values={DEFAULT_VALUES}
         onChange={onChange}
       />,
@@ -46,7 +46,7 @@ describe('DatevPurchaseTaxSettings (AUT-2885)', () => {
     rerender(
       <DatevPurchaseTaxSettings
         legalEntityId="le-de-1"
-        purchaseExpenseAccount="3400"
+        purchaseExpenseAccount="3200"
         values={{ ...DEFAULT_VALUES, intraCommunity19: '29' }}
         onChange={onChange}
       />,
@@ -58,7 +58,7 @@ describe('DatevPurchaseTaxSettings (AUT-2885)', () => {
     const { unmount } = render(
       <DatevPurchaseTaxSettings
         legalEntityId="le-de-1"
-        purchaseExpenseAccount="3400"
+        purchaseExpenseAccount="3200"
         values={DEFAULT_VALUES}
         onChange={vi.fn()}
       />,
@@ -76,7 +76,7 @@ describe('DatevPurchaseTaxSettings (AUT-2885)', () => {
     render(
       <DatevPurchaseTaxSettings
         legalEntityId="le-de-1"
-        purchaseExpenseAccount="3400"
+        purchaseExpenseAccount="3200"
         values={DEFAULT_VALUES}
         onChange={vi.fn()}
       />,
@@ -89,7 +89,14 @@ describe('DatevPurchaseTaxSettings (AUT-2885)', () => {
     expect(isDatevAutomaticPurchaseAccount('3123')).toBe(true)
     expect(isDatevAutomaticPurchaseAccount('5425')).toBe(true)
     expect(isDatevAutomaticPurchaseAccount('5923')).toBe(true)
-    expect(isDatevAutomaticPurchaseAccount('3400')).toBe(false)
+    // Ranges and longer account numbers (DATEV SKR03 2020 / SKR04 2023).
+    for (const account of ['3300', '3400', '3409', '3550', '34000', '54001', '5300', '5409']) {
+      expect(isDatevAutomaticPurchaseAccount(account), account).toBe(true)
+    }
+    // 3122 is reserved; 3200/5200 and 3551/5551 carry no automatic function.
+    for (const account of ['3122', '3200', '5200', '3551', '5551', '340', '']) {
+      expect(isDatevAutomaticPurchaseAccount(account), account).toBe(false)
+    }
 
     const { rerender } = render(
       <DatevPurchaseTaxSettings
@@ -104,11 +111,33 @@ describe('DatevPurchaseTaxSettings (AUT-2885)', () => {
     rerender(
       <DatevPurchaseTaxSettings
         legalEntityId="le-de-1"
-        purchaseExpenseAccount="3400"
+        purchaseExpenseAccount="3200"
         values={DEFAULT_VALUES}
         onChange={vi.fn()}
       />,
     )
     expect(screen.queryByTestId('datev-automatic-account-warning')).toBeNull()
+  })
+
+  it('warns when the third-country account is an automatic account', () => {
+    const { rerender } = render(
+      <DatevPurchaseTaxSettings
+        legalEntityId="le-de-1"
+        purchaseExpenseAccount="3200"
+        values={{ ...DEFAULT_VALUES, thirdCountryExpenseAccount: '3550' }}
+        onChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByTestId('datev-third-country-account-warning')).toHaveTextContent('3550')
+
+    rerender(
+      <DatevPurchaseTaxSettings
+        legalEntityId="le-de-1"
+        purchaseExpenseAccount="3200"
+        values={{ ...DEFAULT_VALUES, thirdCountryExpenseAccount: '3551' }}
+        onChange={vi.fn()}
+      />,
+    )
+    expect(screen.queryByTestId('datev-third-country-account-warning')).toBeNull()
   })
 })
