@@ -928,6 +928,21 @@ describe('HrClockPage page states and side effects', () => {
     expect(screen.getByRole('button', { name: deHr.punchBar.pause })).toBeDisabled()
   })
 
+  it.each([
+    ['still loading', { isLoading: true }],
+    ['failed to load', { isError: true, error: new Error('employees down') }],
+  ])('AUT-2998: WHEN the employee list is %s THEN a requested employee never falls back to another person', (_label, overrides) => {
+    setupMocks('ADMIN')
+    apiMocks.useEmployees.mockReturnValue(createQueryResult(undefined, overrides))
+    renderPage(`/hr/clock?employee=${secondEmployee.id}`)
+
+    expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue('')
+    expect(screen.queryByTestId('attendance-employee-heading')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('clock-employee-not-found')).not.toBeInTheDocument()
+    expect(screen.queryByText(deHr.clock.todayTimeline)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deHr.punchBar.pause })).toBeDisabled()
+  })
+
   it('AUT-2998: WHEN the URL carries an inactive employee THEN exactly that employee opens, clock-in is blocked with a reason', () => {
     setupMocks('ADMIN')
     apiMocks.useEmployees.mockReturnValue(

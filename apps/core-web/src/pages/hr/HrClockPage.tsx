@@ -438,14 +438,23 @@ function resolveClockView(
 }
 
 function useClockEmployeeOptions(me: HrMeResponse | undefined) {
-  const { data: employeeResponse, isLoading: isEmployeesLoading, isError } = useEmployees({
+  const { data: employeeResponse, isLoading: isEmployeesLoading, isError, error: employeesError } = useEmployees({
     includeInactive: true,
     fetchAll: true,
   })
   const employees = employeeResponse?.data
   const employeeOptions = useMemo(() => buildEmployeeOptions(employees ?? [], me), [employees, me])
 
-  return { employeeOptions, isEmployeesLoading, optionsReady: !isEmployeesLoading && !isError }
+  return { employeeOptions, isEmployeesLoading, employeesError, optionsReady: !isEmployeesLoading && !isError }
+}
+
+/** Why the employee from the URL cannot be shown (yet); `null` when a person is selected or no id was given. */
+type SelectionBlock = 'unknown' | 'loading' | 'error' | null
+
+function resolveSelectionBlock(isMissing: boolean, isUnknown: boolean, isLoading: boolean): SelectionBlock {
+  if (!isMissing) return null
+  if (isUnknown) return 'unknown'
+  return isLoading ? 'loading' : 'error'
 }
 
 function useSelectedEmployeeId(meEmployeeId: string, employeeOptions: readonly EmployeeOption[], optionsReady: boolean) {
@@ -457,7 +466,9 @@ function useSelectedEmployeeId(meEmployeeId: string, employeeOptions: readonly E
     optionsReady,
   )
 
-  return { selectedEmployeeId, isEmployeeUnknown, setSelectedEmployeeId }
+  const isRequestedMissing = Boolean(employeeParam) && !selectedEmployeeId
+
+  return { selectedEmployeeId, isEmployeeUnknown, isRequestedMissing, setSelectedEmployeeId }
 }
 
 function useSelectedEmployeeClock(
@@ -482,8 +493,8 @@ function useSelectedEmployeeClock(
 
 function useEmployeeSelection(me: HrMeResponse | undefined, ownClockQuery: ClockQuery) {
   const meEmployeeId = me?.employee.id ?? ''
-  const { employeeOptions, isEmployeesLoading, optionsReady } = useClockEmployeeOptions(me)
-  const { selectedEmployeeId, isEmployeeUnknown, setSelectedEmployeeId } = useSelectedEmployeeId(meEmployeeId, employeeOptions, optionsReady)
+  const { employeeOptions, isEmployeesLoading, employeesError, optionsReady } = useClockEmployeeOptions(me)
+  const { selectedEmployeeId, isEmployeeUnknown, isRequestedMissing, setSelectedEmployeeId } = useSelectedEmployeeId(meEmployeeId, employeeOptions, optionsReady)
   const selectedClock = useSelectedEmployeeClock(selectedEmployeeId, meEmployeeId, ownClockQuery)
 
   const selectedOption = employeeOptions.find((employee) => employee.id === selectedEmployeeId)
@@ -491,7 +502,8 @@ function useEmployeeSelection(me: HrMeResponse | undefined, ownClockQuery: Clock
   return {
     employeeOptions,
     isEmployeesLoading,
-    isEmployeeUnknown,
+    selectionBlock: resolveSelectionBlock(isRequestedMissing, isEmployeeUnknown, isEmployeesLoading),
+    employeesError,
     selectedEmployeeId,
     selectedEmployeeName: selectedOption?.name,
     isSelectedInactive: selectedOption?.isActive === false,
@@ -607,7 +619,7 @@ function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps
           onChange={(event) => selection.setSelectedEmployeeId(event.target.value)}
           className='flex h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base max-lg:min-h-11 pointer-coarse:min-h-11 sm:w-auto sm:min-w-48 md:text-sm'
         >
-          {selection.isEmployeeUnknown ? <option value='' disabled>{t('clock.employeeNotFound.placeholder')}</option> : null}
+          {selection.selectionBlock ? <option value='' disabled>{t('clock.employeeNotFound.placeholder')}</option> : null}
           {selection.employeeOptions.map((employee) => (
             <option key={employee.id} value={employee.id}>
               {employee.isActive ? employee.name : `${employee.name} (${t('clock.inactiveSuffix')})`}
@@ -675,12 +687,23 @@ type ClockPageBodyProps = {
   todaySummary: HrClockResponse['summary'] | undefined
   timezone: string
   managerEmployeeId: string
-  employeeNotFound: boolean
+  selectionBlock: SelectionBlock
+  employeesError: unknown
   employeeNames: ReadonlyMap<string, string>
   onSelectEmployee: (employeeId: string) => void
 }
 
-function EmployeeNotFoundAlert({ t }: { t: TFunction<'hr'> }) {
+function SelectionBlockNotice({ t, block, error }: { t: TFunction<'hr'>; block: NonNullable<SelectionBlock>; error: unknown }) {
+  if (block === 'loading') return <ClockPageSkeleton />
+  if (block === 'error') {
+    return (
+      <Alert variant='destructive'>
+        <AlertTitle>{t('clock.attendanceUnavailable')}</AlertTitle>
+        <AlertDescription>{getErrorMessage(error, t('clock.toast.loadTimeClockFailed'))}</AlertDescription>
+      </Alert>
+    )
+  }
+
   return (
     <Alert data-testid='clock-employee-not-found'>
       <AlertTitle>{t('clock.employeeNotFound.title')}</AlertTitle>
@@ -697,7 +720,8 @@ function ClockPageBody({
   todaySummary,
   timezone,
   managerEmployeeId,
-  employeeNotFound,
+  selectionBlock,
+  employeesError,
   employeeNames,
   onSelectEmployee,
 }: ClockPageBodyProps) {
@@ -714,7 +738,7 @@ function ClockPageBody({
     )
   }
 
-  if (employeeNotFound) return <EmployeeNotFoundAlert t={t} />
+  if (selectionBlock) return <SelectionBlockNotice t={t} block={selectionBlock} error={employeesError} />
 
   return (
     <>
@@ -771,7 +795,8 @@ export default function HrClockPage() {
         todaySummary={own.todaySummary}
         timezone={resolveClockTimezone(selection.response, own.me)}
         managerEmployeeId={own.canManageAttendance ? selection.selectedEmployeeId : ''}
-        employeeNotFound={own.canManageAttendance && selection.isEmployeeUnknown}
+        selectionBlock={own.canManageAttendance ? selection.selectionBlock : null}
+        employeesError={selection.employeesError}
         employeeNames={employeeNames}
         onSelectEmployee={selection.setSelectedEmployeeId}
       />
