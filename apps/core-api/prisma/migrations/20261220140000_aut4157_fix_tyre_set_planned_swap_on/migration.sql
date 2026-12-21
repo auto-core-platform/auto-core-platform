@@ -3,7 +3,8 @@
 -- opposite season's swap day. Fix active sets (NEW, IN_STORAGE, ON_VEHICLE) whose future
 -- planned_swap_on matches their tenant's opposite season swap month/day.
 -- Rows that can hold a user-entered date are left alone:
---   * imported sets (CSV date) that were never checked out, so the app never re-derived the date
+--   * imported sets (CSV date) that were never checked out. The old edit dialog could also have
+--     re-derived their date; those cannot be told apart from imported dates and stay unchanged
 --   * dates more than one year after the last write, which the derivation cannot produce
 -- Scoped per tenant via tenant_id. Data only, no schema change.
 

@@ -74,6 +74,27 @@ describe('TyreSetFormDialog', () => {
     })
   })
 
+  it.each([
+    ['types the stored date back in', '2027-11-05', '05.11.2027', '2027-11-05'],
+    ['clears the date on a set without one', null, '', null],
+  ])('sends the shown date when the user changes the season and %s', async (_label, stored, typed, sent) => {
+    mutateAsync.mockClear()
+    render(<TyreSetFormDialog open onOpenChange={() => {}} existing={{ ...existingSet, plannedSwapOn: stored }} />)
+    const swapInput = screen.getByLabelText(deInventory.tyreStorage.form.plannedSwapOn) as HTMLInputElement
+
+    fireEvent.keyDown(screen.getByLabelText(deInventory.tyreStorage.form.season), { key: 'ArrowDown' })
+    fireEvent.click(await screen.findByRole('option', { name: deInventory.tyreStorage.list.filters.summer }))
+    fireEvent.change(swapInput, { target: { value: typed } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith({
+        id: 'set-1',
+        body: { label: 'Winter', season: 'SUMMER', plannedSwapOn: sent },
+      })
+    })
+  })
+
   it('omits plannedSwapOn when unchanged so existing dates are preserved', async () => {
     mutateAsync.mockClear()
     render(<TyreSetFormDialog open onOpenChange={() => {}} existing={existingSet} />)

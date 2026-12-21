@@ -84,7 +84,9 @@ export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
       if (dimension !== (existing.dimension ?? '')) {
         body.dimension = dimension || null
       }
-      if (plannedSwapOn !== (existing.plannedSwapOn ?? '')) {
+      // With a season change the backend derives a date unless one is sent, so also send a hand-edited stored value.
+      const keepsEditedDate = plannedSwapEdited && season !== existing.season
+      if (keepsEditedDate || plannedSwapOn !== (existing.plannedSwapOn ?? '')) {
         body.plannedSwapOn = plannedSwapOn || null
       }
       await updateTyreSet.mutateAsync({
