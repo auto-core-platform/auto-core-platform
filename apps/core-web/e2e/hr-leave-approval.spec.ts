@@ -44,6 +44,7 @@ async function setup(page: Page, kind: 'own' | 'team', overrides: Partial<Approv
   await mockEmptyPlanner(page)
   await mockBookablePreview(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/pending'), (route) => route.fulfill(json(state.pending)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/notices'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
       state.settingPatch = route.request().postDataJSON() as { requiresApproval: boolean }

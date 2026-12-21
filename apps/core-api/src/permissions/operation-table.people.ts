@@ -70,6 +70,18 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'employee_identity',
     'own_record',
   ]),
+  'HrController.listMyLeaveNotices': op(
+    'hr.self.leave.read',
+    EVERY_ROLE,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
+  'HrController.markMyLeaveNoticeRead': op(
+    'hr.self.leave.read',
+    EVERY_ROLE,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
   'HrController.createMyLeave': op(
     'hr.self.leave.create',
     BACK_OFFICE_TECH,
@@ -106,6 +118,16 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'HrController.listPendingLeave': op('hr.leave.decide', ADMINS, 'tenant'),
+  'HrController.listManagerLeaveNotices': op(
+    'hr.leave.decide',
+    ADMINS,
+    'tenant',
+  ),
+  'HrController.markManagerLeaveNoticeRead': op(
+    'hr.leave.decide',
+    ADMINS,
+    'tenant',
+  ),
   'HrController.approveLeave': op('hr.leave.decide', ADMINS, 'tenant', [
     'business_state',
   ]),

@@ -9,6 +9,8 @@ import {
 } from '@nestjs/common';
 import {
   LeaveDayPart,
+  LeaveNoticeKind,
+  LeaveNoticeScope,
   LeaveRequestStatus,
   LeaveType,
   type Prisma,
@@ -22,6 +24,7 @@ import type {
   CancelLeaveDto,
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
+  LeaveNoticeResponseDto,
   LeaveSettingsDto,
   LeaveBalanceResponseDto,
   LeavePreviewPartDto,
@@ -35,6 +38,11 @@ import type {
   UpdateLeaveRequestDto,
 } from './dto/hr-leave.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import {
+  recordLeaveNoticeInTx,
+  recordLeaveRequestedOutboxInTx,
+  toLeaveNoticeDto,
+} from './hr-leave-notices.helper.js';
 import type {
   CreateLeaveBookingInput,
   LeaveBalanceAdjustmentInput,
@@ -360,18 +368,50 @@ export class HrLeaveService {
       }
     }
 
-    const updated = await this.prisma.leaveRequest.update({
-      where: {
-        tenant_id_id: {
-          tenant_id: tenantId,
-          id: booking.id,
+    const actorUserId = me ? null : await this.resolvePostgresUserId();
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const saved = await tx.leaveRequest.update({
+        where: {
+          tenant_id_id: {
+            tenant_id: tenantId,
+            id: booking.id,
+          },
         },
-      },
-      data: {
-        status: LeaveRequestStatus.CANCELLED,
-        cancel_reason: normalizeCancelReason(dto),
-      },
-      include: { employee: true },
+        data: {
+          status: LeaveRequestStatus.CANCELLED,
+          cancel_reason: normalizeCancelReason(dto),
+        },
+        include: { employee: true },
+      });
+
+      if (me && booking.status === LeaveRequestStatus.BOOKED) {
+        await recordLeaveNoticeInTx(tx, {
+          tenantId,
+          leaveRequestId: saved.id,
+          employeeId: saved.employee_id,
+          scope: LeaveNoticeScope.MANAGER,
+          kind: LeaveNoticeKind.CANCELLED_BY_EMPLOYEE,
+          startOn: saved.start_on,
+          endOn: saved.end_on,
+          reason: saved.cancel_reason,
+        });
+      } else if (
+        !me &&
+        (!booking.employee?.user_id || actorUserId !== booking.employee.user_id)
+      ) {
+        await recordLeaveNoticeInTx(tx, {
+          tenantId,
+          leaveRequestId: saved.id,
+          employeeId: saved.employee_id,
+          scope: LeaveNoticeScope.EMPLOYEE,
+          kind: LeaveNoticeKind.CANCELLED_BY_OFFICE,
+          startOn: saved.start_on,
+          endOn: saved.end_on,
+          reason: saved.cancel_reason,
+        });
+      }
+
+      return saved;
     });
 
     return toLeaveRequestDto(updated);
@@ -451,6 +491,7 @@ export class HrLeaveService {
       dayPart,
     );
 
+    const actorUserId = await this.resolvePostgresUserId();
     const updated = await this.prisma.$transaction(async (tx) => {
       await this.lockEmployeeForLeave(tx, tenantId, existing.employee_id);
 
@@ -492,7 +533,7 @@ export class HrLeaveService {
         );
       }
 
-      return this.executeLeaveUpdate(
+      const saved = await this.executeLeaveUpdate(
         tx,
         tenantId,
         existing.id,
@@ -501,6 +542,23 @@ export class HrLeaveService {
         dayPart,
         dto.note,
       );
+
+      if (
+        !existing.employee.user_id ||
+        actorUserId !== existing.employee.user_id
+      ) {
+        await recordLeaveNoticeInTx(tx, {
+          tenantId,
+          leaveRequestId: saved.id,
+          employeeId: saved.employee_id,
+          scope: LeaveNoticeScope.EMPLOYEE,
+          kind: LeaveNoticeKind.UPDATED,
+          startOn: saved.start_on,
+          endOn: saved.end_on,
+        });
+      }
+
+      return saved;
     });
 
     return toLeaveRequestDto(updated);
@@ -610,29 +668,135 @@ export class HrLeaveService {
     const tenantId = await this.tenantContext.getTenantId();
     const decidedByUserId = await this.resolvePostgresUserId();
 
-    // Compare-and-set: only an open request can be decided, exactly once.
-    const result = await this.prisma.leaveRequest.updateMany({
-      where: { id, tenant_id: tenantId, status: LeaveRequestStatus.REQUESTED },
-      data: {
-        ...data,
-        decided_by_user_id: decidedByUserId,
-        decided_at: new Date(),
-      },
-    });
-    const row = await this.prisma.leaveRequest.findFirst({
-      where: { id, tenant_id: tenantId },
-      include: { employee: { select: { id: true, name: true, role: true } } },
-    });
-    if (!row) {
-      throw new NotFoundException(`Leave request ${id} not found`);
-    }
-    if (result.count === 0) {
-      throw new ConflictException({
-        code: LEAVE_ERROR_CODES.NOT_PENDING,
-        message: 'Leave request is not awaiting a decision',
+    const row = await this.prisma.$transaction(async (tx) => {
+      // Compare-and-set: only an open request can be decided, exactly once.
+      const result = await tx.leaveRequest.updateMany({
+        where: {
+          id,
+          tenant_id: tenantId,
+          status: LeaveRequestStatus.REQUESTED,
+        },
+        data: {
+          ...data,
+          decided_by_user_id: decidedByUserId,
+          decided_at: new Date(),
+        },
       });
-    }
+      const found = await tx.leaveRequest.findFirst({
+        where: { id, tenant_id: tenantId },
+        include: { employee: { select: { id: true, name: true, role: true } } },
+      });
+      if (!found) {
+        throw new NotFoundException(`Leave request ${id} not found`);
+      }
+      if (result.count === 0) {
+        throw new ConflictException({
+          code: LEAVE_ERROR_CODES.NOT_PENDING,
+          message: 'Leave request is not awaiting a decision',
+        });
+      }
+      await recordLeaveNoticeInTx(tx, {
+        tenantId,
+        leaveRequestId: found.id,
+        employeeId: found.employee_id,
+        scope: LeaveNoticeScope.EMPLOYEE,
+        kind:
+          data.status === LeaveRequestStatus.BOOKED
+            ? LeaveNoticeKind.APPROVED
+            : LeaveNoticeKind.REJECTED,
+        startOn: found.start_on,
+        endOn: found.end_on,
+        reason: data.reject_reason,
+      });
+      return found;
+    });
     return toLeaveRequestDto(row);
+  }
+
+  async listMyLeaveNotices(): Promise<LeaveNoticeResponseDto[]> {
+    const me = await this.identityService.resolveMe();
+    const tenantId = await this.tenantContext.getTenantId();
+    const rows = await this.prisma.leaveNotice.findMany({
+      where: {
+        tenant_id: tenantId,
+        employee_id: me.id,
+        scope: LeaveNoticeScope.EMPLOYEE,
+        read_at: null,
+      },
+      orderBy: [{ createdAt: 'desc' }],
+    });
+    return rows.map((row) => toLeaveNoticeDto(row));
+  }
+
+  async markMyLeaveNoticeRead(id: string): Promise<void> {
+    const me = await this.identityService.resolveMe();
+    const tenantId = await this.tenantContext.getTenantId();
+    const result = await this.prisma.leaveNotice.updateMany({
+      where: {
+        id,
+        tenant_id: tenantId,
+        employee_id: me.id,
+        scope: LeaveNoticeScope.EMPLOYEE,
+        read_at: null,
+      },
+      data: { read_at: new Date() },
+    });
+    if (result.count === 0) {
+      const exists = await this.prisma.leaveNotice.findFirst({
+        where: {
+          id,
+          tenant_id: tenantId,
+          employee_id: me.id,
+          scope: LeaveNoticeScope.EMPLOYEE,
+        },
+        select: { id: true },
+      });
+      if (!exists) {
+        throw new NotFoundException(`Leave notice ${id} not found`);
+      }
+    }
+  }
+
+  async listManagerLeaveNotices(): Promise<LeaveNoticeResponseDto[]> {
+    this.identityService.assertOwnerAdmin();
+    const tenantId = await this.tenantContext.getTenantId();
+    const rows = await this.prisma.leaveNotice.findMany({
+      where: {
+        tenant_id: tenantId,
+        scope: LeaveNoticeScope.MANAGER,
+        read_at: null,
+      },
+      orderBy: [{ createdAt: 'desc' }],
+      include: { employee: { select: { name: true } } },
+    });
+    return rows.map((row) => toLeaveNoticeDto(row));
+  }
+
+  async markManagerLeaveNoticeRead(id: string): Promise<void> {
+    this.identityService.assertOwnerAdmin();
+    const tenantId = await this.tenantContext.getTenantId();
+    const result = await this.prisma.leaveNotice.updateMany({
+      where: {
+        id,
+        tenant_id: tenantId,
+        scope: LeaveNoticeScope.MANAGER,
+        read_at: null,
+      },
+      data: { read_at: new Date() },
+    });
+    if (result.count === 0) {
+      const exists = await this.prisma.leaveNotice.findFirst({
+        where: {
+          id,
+          tenant_id: tenantId,
+          scope: LeaveNoticeScope.MANAGER,
+        },
+        select: { id: true },
+      });
+      if (!exists) {
+        throw new NotFoundException(`Leave notice ${id} not found`);
+      }
+    }
   }
 
   private async requiresApproval(tenantId: string): Promise<boolean> {
@@ -973,27 +1137,35 @@ export class HrLeaveService {
           );
         }
 
-        rows.push(
-          await tx.leaveRequest.create({
-            data: {
-              tenant_id: tenantId,
-              employee_id: employeeId,
-              start_on: range.startOnDate,
-              end_on: range.endOnDate,
-              status,
-              leave_type: leaveType,
-              minutes_charged: minutesCharged,
-              day_part: dayPart,
-              note: note?.trim() || null,
-              created_by_user_id: createdByUserId,
+        const createdRow = await tx.leaveRequest.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: employeeId,
+            start_on: range.startOnDate,
+            end_on: range.endOnDate,
+            status,
+            leave_type: leaveType,
+            minutes_charged: minutesCharged,
+            day_part: dayPart,
+            note: note?.trim() || null,
+            created_by_user_id: createdByUserId,
+          },
+          include: {
+            employee: {
+              select: { id: true, name: true, role: true },
             },
-            include: {
-              employee: {
-                select: { id: true, name: true, role: true },
-              },
-            },
-          }),
-        );
+          },
+        });
+        if (status === LeaveRequestStatus.REQUESTED) {
+          await recordLeaveRequestedOutboxInTx(tx, {
+            tenantId,
+            leaveRequestId: createdRow.id,
+            employeeId,
+            startOn: range.startOnDate,
+            endOn: range.endOnDate,
+          });
+        }
+        rows.push(createdRow);
       }
       return rows[0];
     });

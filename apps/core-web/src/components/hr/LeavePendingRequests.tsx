@@ -4,15 +4,20 @@ import { toast } from 'sonner'
 
 import { useAccess } from '@/access/use-access'
 import {
+  type LeaveNotice,
   type LeaveRequest,
   useDecideLeave,
   useLeaveSettings,
+  useManagerLeaveNotices,
+  useMarkManagerLeaveNoticeRead,
   usePendingLeave,
   useUpdateLeaveSettings,
 } from '@/api/hr'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
+import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { canManageHr } from '@/features/actions/action-role-predicates'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
@@ -95,19 +100,62 @@ function useDecisionActions() {
   return useMemo(() => ({ approve: createHrLeaveApproveAction(t), reject: createHrLeaveRejectAction(t) }), [t])
 }
 
+function ManagerCancelledRow({
+  notice,
+  isPending,
+  onMarkRead,
+}: {
+  notice: LeaveNotice
+  isPending: boolean
+  onMarkRead: (id: string) => void
+}) {
+  const { t } = useTranslation('hr')
+  return (
+    <li
+      data-testid={`leave-manager-notice-${notice.id}`}
+      className='flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3'
+    >
+      <div className='min-w-0 space-y-0.5'>
+        <p className='truncate text-sm font-medium'>{notice.employeeName}</p>
+        <p className='text-sm text-muted-foreground'>
+          {formatIsoDateOnly(notice.startOn)}–{formatIsoDateOnly(notice.endOn)}
+        </p>
+        {notice.reason ? (
+          <p className='truncate text-sm text-muted-foreground'>
+            {t('leave.notices.reason', { reason: notice.reason })}
+          </p>
+        ) : null}
+      </div>
+      <Button
+        variant='outline'
+        size='sm'
+        className='max-sm:min-h-11 max-sm:w-full'
+        disabled={isPending}
+        data-action-id={ENTITY_ACTION_IDS.hrLeaveNoticeDismiss}
+        onClick={() => onMarkRead(notice.id)}
+      >
+        {t('leave.notices.markRead')}
+      </Button>
+    </li>
+  )
+}
+
 /**
  * Manager section: the tenant setting "Urlaub braucht Freigabe" and, only while requests are open, "N offene Anträge"
- * with approve/reject (registry actions, also in Cmd+K).
+ * with approve/reject (registry actions, also in Cmd+K), plus unread employee cancellations of approved leave.
  */
 export function LeavePendingRequests({ averageWorkdayMinutes }: LeavePendingRequestsProps) {
   const { t } = useTranslation('hr')
   const access = useAccess()
   const pendingQuery = usePendingLeave(true)
+  const noticesQuery = useManagerLeaveNotices(true)
+  const markNoticeRead = useMarkManagerLeaveNoticeRead()
   const settingsQuery = useLeaveSettings(true)
   const updateSettings = useUpdateLeaveSettings()
   const decide = useDecideLeave()
   const actions = useDecisionActions()
   const pending = useMemo(() => pendingQuery.data ?? [], [pendingQuery.data])
+  const notices = useMemo(() => noticesQuery.data ?? [], [noticesQuery.data])
 
   const run = useCallback(async (input: Parameters<typeof decide.mutateAsync>[0], success: string) => {
     try {
@@ -135,6 +183,14 @@ export function LeavePendingRequests({ averageWorkdayMinutes }: LeavePendingRequ
     }
   }
 
+  const dismissNotice = (id: string) => {
+    markNoticeRead.mutate(id, {
+      onError: (error) => {
+        toast.error(getErrorMessage(error, t('leave.notices.markReadFailed')))
+      },
+    })
+  }
+
   return (
     <section className='space-y-4' aria-label={t('leave.pending.sectionLabel')} data-testid='leave-pending-section'>
       <div className='flex min-h-11 items-center gap-2'>
@@ -157,6 +213,23 @@ export function LeavePendingRequests({ averageWorkdayMinutes }: LeavePendingRequ
                 avgMinutes={averageWorkdayMinutes(request.employeeId)}
                 context={context}
                 actions={actions}
+              />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {notices.length > 0 ? (
+        <div className='space-y-3' data-testid='leave-manager-notices'>
+          <h3 className='text-lg font-semibold'>
+            {t('leave.notices.cancelledByEmployeeTitle', { count: notices.length })}
+          </h3>
+          <ul className='space-y-2'>
+            {notices.map((notice) => (
+              <ManagerCancelledRow
+                key={notice.id}
+                notice={notice}
+                isPending={markNoticeRead.isPending}
+                onMarkRead={dismissNotice}
               />
             ))}
           </ul>

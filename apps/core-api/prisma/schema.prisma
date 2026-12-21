@@ -177,6 +177,7 @@ model Tenant {
   workshopHolidays                 WorkshopHoliday[]
   employeeLeaveBalances            EmployeeLeaveBalance[]
   leaveRequests                    LeaveRequest[]
+  leaveNotices                     LeaveNotice[]
   attendanceEvents                 AttendanceEvent[]
   employeeWorkSchedules            EmployeeWorkSchedule[]
   employeeWorkScheduleDays         EmployeeWorkScheduleDay[]
@@ -5030,6 +5031,7 @@ model Employee {
   workSchedules              EmployeeWorkSchedule[]
   leaveBalances              EmployeeLeaveBalance[]
   leaveRequests              LeaveRequest[]
+  leaveNotices               LeaveNotice[]
   attendanceEvents           AttendanceEvent[]
   loaner_licence_checks      LoanerBooking[]             @relation("LoanerLicenceCheckedBy")
   inspectorEvidenceRevisions InspectorEvidenceRevision[]
@@ -5149,12 +5151,49 @@ model LeaveRequest {
   created_by_user_id String?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
+  notices            LeaveNotice[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([tenant_id, employee_id, start_on])
   @@index([tenant_id, status])
   @@map("leave_requests")
+}
+
+enum LeaveNoticeScope {
+  EMPLOYEE
+  MANAGER
+}
+
+enum LeaveNoticeKind {
+  APPROVED
+  REJECTED
+  UPDATED
+  CANCELLED_BY_OFFICE
+  CANCELLED_BY_EMPLOYEE
+}
+
+/// AUT-3086: unread in-app leave decision, change, and cancellation notices for employees and managers.
+model LeaveNotice {
+  id               String           @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant           @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  leave_request_id String
+  leave_request    LeaveRequest     @relation(fields: [tenant_id, leave_request_id], references: [tenant_id, id], onDelete: Cascade)
+  employee_id      String
+  employee         Employee         @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onDelete: Cascade)
+  scope            LeaveNoticeScope
+  kind             LeaveNoticeKind
+  start_on         DateTime         @db.Date
+  end_on           DateTime         @db.Date
+  reason           String?
+  read_at          DateTime?
+  createdAt        DateTime         @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, scope, read_at])
+  @@index([tenant_id, employee_id, scope, read_at])
+  @@map("leave_notices")
 }
 
 enum AttendanceEventType {
@@ -5683,6 +5722,14 @@ enum NotificationEventType {
   CUSTOMER_PRIVACY_DECLARATION_SIGNATURE_LINK
   /// AUT-2733: the autosign signing link of an estimate, mailed to the customer (and its reminders).
   CUSTOMER_ESTIMATE_SIGNATURE_LINK
+  /// AUT-3086: employee requested leave; in-app notice to managers.
+  LEAVE_REQUEST_CREATED
+  /// AUT-3086: manager approved or rejected a leave request; in-app notice to the employee.
+  LEAVE_REQUEST_DECIDED
+  /// AUT-3086: office updated an employee's leave booking; in-app notice to the employee.
+  LEAVE_REQUEST_UPDATED
+  /// AUT-3086: leave booking cancelled (by office to employee, or approved leave by employee to managers).
+  LEAVE_REQUEST_CANCELLED
 }
 
 enum NotificationChannel {

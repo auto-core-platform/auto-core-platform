@@ -22,6 +22,15 @@ describe('HrLeaveService approval (AUT-1425)', () => {
       updateMany: jest.fn(),
       aggregate: jest.fn(),
     },
+    leaveNotice: {
+      create: jest.fn().mockResolvedValue({ id: 'notice-1' }),
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    notificationOutbox: {
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     user: { findFirst: jest.fn() },
     tenant: { findUnique: jest.fn(), update: jest.fn() },
     $transaction: jest.fn((cb: (tx: unknown) => unknown): unknown =>
@@ -64,6 +73,8 @@ describe('HrLeaveService approval (AUT-1425)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.leaveNotice.create.mockResolvedValue({ id: 'notice-1' });
+    mockPrisma.notificationOutbox.createMany.mockResolvedValue({ count: 1 });
     mockPrisma.employeeLeaveBalance.upsert.mockResolvedValue({
       allowance_minutes: 12000,
       carryover_minutes: 0,

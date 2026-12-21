@@ -7331,6 +7331,40 @@ export interface paths {
         patch: operations["HrController_updateLeaveSettings"];
         trace?: never;
     };
+    "/api/hr/me/leave/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get unread leave decision/change notices for current employee */
+        get: operations["HrController_listMyLeaveNotices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/me/leave/notices/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark an employee leave notice as read */
+        post: operations["HrController_markMyLeaveNoticeRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/leave/pending": {
         parameters: {
             query?: never;
@@ -7342,6 +7376,40 @@ export interface paths {
         get: operations["HrController_listPendingLeave"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unread employee leave cancellation notices (OWNER/ADMIN only) */
+        get: operations["HrController_listManagerLeaveNotices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/notices/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a manager leave notice as read (OWNER/ADMIN only) */
+        post: operations["HrController_markManagerLeaveNoticeRead"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20715,6 +20783,32 @@ export interface components {
         LeaveSettingsDto: {
             /** @description Self-booked leave needs OWNER/ADMIN approval */
             requiresApproval: boolean;
+        };
+        LeaveNoticeResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            leaveRequestId: string;
+            /** Format: uuid */
+            employeeId: string;
+            employeeName?: string;
+            /** @enum {string} */
+            scope: "EMPLOYEE" | "MANAGER";
+            /** @enum {string} */
+            kind: "APPROVED" | "REJECTED" | "UPDATED" | "CANCELLED_BY_OFFICE" | "CANCELLED_BY_EMPLOYEE";
+            /**
+             * Format: date
+             * @example 2026-09-01
+             */
+            startOn: string;
+            /**
+             * Format: date
+             * @example 2026-09-05
+             */
+            endOn: string;
+            reason?: string | null;
+            /** Format: date-time */
+            createdAt: string;
         };
         RejectLeaveDto: {
             reason: string;
@@ -38791,6 +38885,44 @@ export interface operations {
             };
         };
     };
+    HrController_listMyLeaveNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveNoticeResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_markMyLeaveNoticeRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     HrController_listPendingLeave: {
         parameters: {
             query?: never;
@@ -38807,6 +38939,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LeaveRequestResponseDto"][];
                 };
+            };
+        };
+    };
+    HrController_listManagerLeaveNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveNoticeResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_markManagerLeaveNoticeRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
