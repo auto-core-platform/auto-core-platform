@@ -341,11 +341,15 @@ describe('Vehicle sale trade-in (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(201);
 
+    const committed = await prisma.invoice.findFirstOrThrow({
+      where: { id: finalized.body.invoice.id },
+      select: { date: true },
+    });
     const credit = await request(app.getHttpServer())
       .post(`/api/invoices/${finalized.body.invoice.id}/credit-notes`)
       .set('Authorization', `Bearer ${authToken}`)
       .send({
-        date: new Date().toISOString().slice(0, 10),
+        date: committed.date.toISOString().slice(0, 10),
         reason: 'Customer return',
         mode: 'FULL',
       })
