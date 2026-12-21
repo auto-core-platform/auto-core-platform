@@ -50,7 +50,7 @@ type Mock = {
   calls: string[]
   created: unknown[]
   completeBodies: unknown[]
-  blockPost: boolean
+  blockPost: boolean | string
   forceUncounted: boolean
   preview: { positionCount: number; totalValue: string; effectiveDate: string; movementsSinceEffectiveDate: number; surplusCount?: number; surplusValue?: string; shortageCount?: number; shortageValue?: string; topDeviations?: { lineId: string; difference: string; value: string }[]; alreadyBooked?: { lineId: string; sku: string; locationCode: string; bookedByCountNumber: string }[] } | 'fail'
   recounts: string[][]
@@ -88,7 +88,7 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 /** Stateful stub of the stocktake API: every action moves the stored count like the server does. */
-async function mockCounts(page: Page, initial: MockCount | null, options: { createdOverrides?: Partial<MockCount>; blockPost?: boolean; rejectDate?: { minDate: string; maxDate: string }; fail?: boolean; failRecount?: boolean; failFinish?: boolean; preview?: Mock['preview'] } = {}): Promise<Mock> {
+async function mockCounts(page: Page, initial: MockCount | null, options: { createdOverrides?: Partial<MockCount>; blockPost?: boolean | string; rejectDate?: { minDate: string; maxDate: string }; fail?: boolean; failRecount?: boolean; failFinish?: boolean; preview?: Mock['preview'] } = {}): Promise<Mock> {
   const mock: Mock = {
     count: initial ?? countIn('DRAFT'),
     calls: [],
@@ -133,8 +133,8 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
       if (mock.forceUncounted || (uncounted > 0 && !body?.uncountedAsZero)) {
         return route.fulfill(json({ code: 'INVENTORY_COUNT_UNCOUNTED_LINES', uncountedCount: String(Math.max(uncounted, 1)) }, 409))
       }
-      const lines = mock.count.lines.map((l) => (l.countedQty == null ? { ...l, countedQty: '0', entries: [{ ...ENTRIES[0], id: 'e-zero', quantity: '0', assumedZero: true }] } : l))
-      mock.count = countIn('COMPLETED', { lines, countedLineCount: lines.length })
+      const lines = mock.count.lines.map((l) => (l.countedQty == null && !l.hasStagedParts ? { ...l, countedQty: '0', entries: [{ ...ENTRIES[0], id: 'e-zero', quantity: '0', assumedZero: true }] } : l))
+      mock.count = countIn('COMPLETED', { lines, countedLineCount: lines.filter((l) => l.countedQty != null).length })
     } else if (key === `POST /${COUNT_ID}/recount`) {
       const ids = (request.postDataJSON() as { lineIds: string[] }).lineIds
       mock.recounts.push(ids)
@@ -147,7 +147,8 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
     }
     else if (key === `POST /${COUNT_ID}/post`) {
       if (mock.blockPost) {
-        return route.fulfill(json({ code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED', sku: 'FILTER-01', locationCode: 'BIN-A1', blockedLines: BLOCKED_LINES }, 422))
+        const blockedLines = typeof mock.blockPost === 'string' ? mock.blockPost : BLOCKED_LINES
+        return route.fulfill(json({ code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED', sku: 'FILTER-01', locationCode: 'BIN-A1', blockedLines }, 422))
       }
       mock.count = countIn('POSTED', { postedAt: '2026-12-07T10:15:00.000Z', postedByName: 'Cora Chefin' })
     } else if (key === `POST /${COUNT_ID}/cancel`) {
@@ -2114,5 +2115,109 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: T.actions.export, exact: true })).toHaveCount(0)
     await attach(page, testInfo, 'inventory-count-export-forbidden-tech-de-1280')
+  })
+
+  test('AUT-3153: staging tote line shows workshop order link at 375px and navigates to the order', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const flow = collectFlowErrors(page)
+    const toteLine = createMockInventoryCountLine({
+      id: 'tote-line-1',
+      sku: 'FILTER-01',
+      itemName: 'Oil Filter',
+      locationId: 'tote-1',
+      locationCode: 'VIE-TOTE-01',
+      expectedQtySnapshot: '2',
+      countedQty: null,
+      stagingOrderId: 'wo-70',
+      stagingOrderNumber: 'WO-2026-0070',
+      hasStagedParts: true,
+    })
+    await mockCounts(page, countIn('COUNTING', { lines: [toteLine], lineCount: 1, countedLineCount: 0 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const orderNotice = page.getByTestId('inventory-count-staging-order')
+    await expect(orderNotice).toBeVisible()
+    await expect(orderNotice).toContainText(`${T.detail.stagingToteForOrderPrefix} WO-2026-0070`)
+    const link = page.getByTestId('inventory-count-staging-order-link')
+    await expect(link).toHaveAttribute('href', '/workshop/orders/wo-70')
+    expect(await pageOverflow(page)).toBe(0)
+    expect(await controlsShorterThan44(page.getByTestId('inventory-count-line').first())).toEqual([])
+    await orderNotice.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'inventory-count-staging-tote-link-de-375')
+
+    await link.click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/wo-70$/)
+    expect(flow.errors).toEqual([])
+  })
+
+  test('AUT-3153: completing with "Als 0 zählen" names and skips uncounted staging totes with staged parts', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const flow = collectFlowErrors(page)
+    const binLine = createMockInventoryCountLine({
+      id: 'bin-line-1',
+      sku: 'FILTER-01',
+      locationCode: 'BIN-A1',
+      expectedQtySnapshot: '5',
+      countedQty: null,
+    })
+    const toteLine = createMockInventoryCountLine({
+      id: 'tote-line-1',
+      sku: 'BRAKE-02',
+      itemName: 'Brake Pad',
+      locationId: 'tote-1',
+      locationCode: 'VIE-TOTE-01',
+      expectedQtySnapshot: '2',
+      countedQty: null,
+      stagingOrderId: 'wo-70',
+      stagingOrderNumber: 'WO-2026-0070',
+      hasStagedParts: true,
+    })
+    const mock = await mockCounts(page, countIn('COUNTING', { lines: [binLine, toteLine], lineCount: 2, countedLineCount: 0 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    const skipped = dialog.getByTestId('inventory-count-complete-skipped-staged')
+    await expect(skipped).toBeVisible()
+    await expect(skipped).toContainText(T.complete.skippedStaged)
+    await expect(skipped).toContainText('BRAKE-02 @ VIE-TOTE-01 (WO-2026-0070)')
+    await expect(dialog.getByTestId('inventory-count-complete-uncounted')).toContainText('1 von 2 ungezählt')
+    await attach(page, testInfo, 'inventory-count-complete-skips-staged-de-375')
+
+    await dialog.getByRole('button', { name: T.complete.asZero, exact: true }).click()
+    await expect(page.getByText(DE_STATUS.COMPLETED, { exact: true })).toBeVisible()
+    expect(mock.completeBodies).toEqual([{ uncountedAsZero: true }])
+    expect(mock.count.lines.find((l) => l.id === 'tote-line-1')?.countedQty).toBeNull()
+    expect(mock.count.lines.find((l) => l.id === 'bin-line-1')?.countedQty).toBe('0')
+    expect(flow.errors).toEqual([])
+  })
+
+  test('AUT-3153: posting below staged quantity in a tote is blocked and names the tote line', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const toteLine = createMockInventoryCountLine({
+      id: 'tote-line-1',
+      sku: 'FILTER-01',
+      locationId: 'tote-1',
+      locationCode: 'VIE-TOTE-01',
+      expectedQtySnapshot: '2',
+      countedQty: '0',
+      onHandAtCount: '2',
+      bookingDifference: '-2',
+      stagingOrderId: 'wo-70',
+      stagingOrderNumber: 'WO-2026-0070',
+      hasStagedParts: true,
+    })
+    const mock = await mockCounts(page, countIn('COMPLETED', { lines: [toteLine], lineCount: 1, countedLineCount: 1 }), { blockPost: 'FILTER-01 @ VIE-TOTE-01' })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
+
+    const blocked = page.getByTestId('inventory-count-blocked')
+    await expect(blocked).toBeVisible()
+    await expect(blocked).toContainText(T.post.blocked)
+    await expect(blocked).toContainText('FILTER-01 @ VIE-TOTE-01')
+    expect(mock.count.status).toBe('COMPLETED')
+    await attach(page, testInfo, 'inventory-count-post-blocked-staged-de-375')
   })
 })
