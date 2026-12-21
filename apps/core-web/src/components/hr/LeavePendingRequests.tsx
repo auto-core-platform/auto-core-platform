@@ -14,14 +14,13 @@ import {
   useUpdateLeaveSettings,
 } from '@/api/hr'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { canManageHr } from '@/features/actions/action-role-predicates'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createHrLeaveApproveAction,
+  createHrLeaveNoticeDismissAction,
   createHrLeaveRejectAction,
   type HrLeaveDecisionContext,
   type HrLeaveDecisionRecord,
@@ -110,6 +109,8 @@ function ManagerCancelledRow({
   onMarkRead: (id: string) => void
 }) {
   const { t } = useTranslation('hr')
+  const access = useAccess()
+  const dismissAction = useMemo(() => createHrLeaveNoticeDismissAction(t), [t])
   return (
     <li
       data-testid={`leave-manager-notice-${notice.id}`}
@@ -126,16 +127,17 @@ function ManagerCancelledRow({
           </p>
         ) : null}
       </div>
-      <Button
+      <RegistryActionButton
+        action={dismissAction}
+        record={{ id: notice.id }}
+        runContext={{ onDismiss: onMarkRead }}
+        access={access}
         variant='outline'
         size='sm'
         className='max-sm:min-h-11 max-sm:w-full'
         disabled={isPending}
-        data-action-id={ENTITY_ACTION_IDS.hrLeaveNoticeDismiss}
-        onClick={() => onMarkRead(notice.id)}
-      >
-        {t('leave.notices.markRead')}
-      </Button>
+        showIcon={false}
+      />
     </li>
   )
 }

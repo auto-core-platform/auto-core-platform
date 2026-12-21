@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   useLeaveSettings: vi.fn(),
   useUpdateLeaveSettings: vi.fn(),
   useDecideLeave: vi.fn(),
+  useManagerLeaveNotices: vi.fn(),
+  useMarkManagerLeaveNoticeRead: vi.fn(),
 }))
 
 vi.mock('@/api/hr', () => mocks)
@@ -34,6 +36,7 @@ const request = {
 describe('LeavePendingRequests', () => {
   const decide = vi.fn()
   const updateSettings = vi.fn()
+  const markNoticeRead = vi.fn()
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -43,6 +46,8 @@ describe('LeavePendingRequests', () => {
     mocks.useLeaveSettings.mockReturnValue({ data: { requiresApproval: true }, isLoading: false })
     mocks.useUpdateLeaveSettings.mockReturnValue({ mutateAsync: updateSettings, isPending: false })
     mocks.useDecideLeave.mockReturnValue({ mutateAsync: decide, isPending: false })
+    mocks.useManagerLeaveNotices.mockReturnValue({ data: [] })
+    mocks.useMarkManagerLeaveNoticeRead.mockReturnValue({ mutate: markNoticeRead, isPending: false })
   })
   afterEach(cleanup)
 
