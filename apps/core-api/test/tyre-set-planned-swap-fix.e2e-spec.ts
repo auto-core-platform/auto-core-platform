@@ -36,81 +36,68 @@ function nextOccurrence(month: number, day: number): Date {
   );
 }
 
+type Owner = { tenantId: string; db: PrismaService; siteId: string; customerId: string };
+
+type Seed = {
+  plannedSwapOn: Date;
+  season?: 'SUMMER' | 'WINTER';
+  status?: 'NEW' | 'IN_STORAGE';
+  events?: Array<'IMPORT_BASELINE' | 'CHECK_OUT'>;
+};
+
+const summerDay = nextOccurrence(3, 1);
+const winterDay = nextOccurrence(10, 1);
+const customSummerDay = nextOccurrence(4, 15);
+const customWinterDay = nextOccurrence(11, 15);
+const farAhead = new Date(winterDay);
+farAhead.setUTCFullYear(farAhead.getUTCFullYear() + 2);
+
+/** SUMMER sets on the winter day are wrong for a tenant with the default swap days (01.03. / 01.10.). */
+const DEFAULT_SEEDS = {
+  stored: { plannedSwapOn: winterDay },
+  fresh: { plannedSwapOn: winterDay, status: 'NEW' },
+  importedCheckedOut: { plannedSwapOn: winterDay, events: ['IMPORT_BASELINE', 'CHECK_OUT'] },
+  imported: { plannedSwapOn: winterDay, events: ['IMPORT_BASELINE'] },
+  farAhead: { plannedSwapOn: farAhead },
+  otherTenantsDay: { plannedSwapOn: customWinterDay },
+} satisfies Record<string, Seed>;
+
+/** The second tenant swaps on 15.04. / 15.11. */
+const CUSTOM_SEEDS = {
+  winter: { plannedSwapOn: customSummerDay, season: 'WINTER' },
+  otherTenantsDay: { plannedSwapOn: winterDay },
+} satisfies Record<string, Seed>;
+
 describe('AUT-4157 tyre set planned swap data migration (e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
-  let tenant: TestTenantResult;
-  type Owner = {
-    tenantId: string;
-    db: PrismaService;
-    siteId: string;
-    customerId: string;
-  };
-  let owner: Owner;
-  let other: TestTenantResult;
-  let otherOwner: Owner;
+  const tenants: TestTenantResult[] = [];
+  let defaults: Record<keyof typeof DEFAULT_SEEDS, () => Promise<Date | null>>;
+  let custom: Record<keyof typeof CUSTOM_SEEDS, () => Promise<Date | null>>;
 
-  const summerDay = nextOccurrence(3, 1);
-  const winterDay = nextOccurrence(10, 1);
-
-  async function createOwner(result: TestTenantResult): Promise<Owner> {
-    const { tenantId } = result;
+  async function createOwner(slug: string): Promise<Owner> {
+    const tenant = await createTestTenant(basePrisma, slug);
+    tenants.push(tenant);
+    const { tenantId } = tenant;
     const db = createTenantAwarePrisma(basePrisma, tenantId);
     const site = await db.site.findFirstOrThrow({
       where: { tenant_id: tenantId, code: 'MAIN' },
     });
     const customer = await db.customer.create({
-      data: {
-        tenant_id: tenantId,
-        first_name: 'Customer',
-        last_name: 'Swap',
-        type: 'PRIVATE',
-      },
+      data: { tenant_id: tenantId, first_name: 'Customer', last_name: 'Swap', type: 'PRIVATE' },
     });
     return { tenantId, db, siteId: site.id, customerId: customer.id };
   }
 
-  beforeAll(async () => {
-    app = await createE2eApp();
-    basePrisma = app.get(PrismaService);
-    tenant = await createTestTenant(basePrisma, 'tyre-swap-fix');
-    owner = await createOwner(tenant);
-    other = await createTestTenant(basePrisma, 'tyre-swap-fix-custom');
-    otherOwner = await createOwner(other);
-    await otherOwner.db.tyreStorageSettings.create({
-      data: {
-        tenant_id: other.tenantId,
-        summer_swap_month: 4,
-        summer_swap_day: 15,
-        winter_swap_month: 11,
-        winter_swap_day: 15,
-      },
-    });
-  });
-
-  afterAll(async () => {
-    if (!app) return;
-    try {
-      if (tenant) await cleanupTestTenantGraph(basePrisma, tenant.tenantId);
-      if (other) await cleanupTestTenantGraph(basePrisma, other.tenantId);
-    } finally {
-      await teardownTestApp(app, basePrisma);
-    }
-  });
-
-  async function createSet(
-    status: 'NEW' | 'IN_STORAGE',
-    plannedSwapOn: Date,
-    events: Array<'IMPORT_BASELINE' | 'CHECK_OUT'> = [],
-    season: 'SUMMER' | 'WINTER' = 'SUMMER',
-    by: Owner = owner,
-  ): Promise<string> {
-    const set = await by.db.tyreSet.create({
+  /** Creates the set and returns a reader for its current planned swap date. */
+  async function seed(owner: Owner, { plannedSwapOn, season = 'SUMMER', status = 'IN_STORAGE', events = [] }: Seed) {
+    const { tenantId, db, siteId, customerId } = owner;
+    const set = await db.tyreSet.create({
       data: {
         number: testTyreSetNumber(),
-        tenant_id: by.tenantId,
-        site_id: by.siteId,
-        customer_id: by.customerId,
+        tenant_id: tenantId,
+        site_id: siteId,
+        customer_id: customerId,
         label: 'Swap fix',
         season,
         status,
@@ -118,85 +105,93 @@ describe('AUT-4157 tyre set planned swap data migration (e2e)', () => {
       },
     });
     for (const eventType of events) {
-      await by.db.tyreSetEvent.create({
-        data: {
-          tenant_id: by.tenantId,
-          tyre_set_id: set.id,
-          event_type: eventType,
-          occurred_at: new Date(),
-        },
+      await db.tyreSetEvent.create({
+        data: { tenant_id: tenantId, tyre_set_id: set.id, event_type: eventType, occurred_at: new Date() },
       });
     }
-    return set.id;
+    return async () => {
+      const row = await db.tyreSet.findFirstOrThrow({ where: { tenant_id: tenantId, id: set.id } });
+      return row.planned_swap_on;
+    };
   }
 
-  async function plannedOf(
-    id: string,
-    by: Owner = owner,
-  ): Promise<Date | null | undefined> {
-    const set = await by.db.tyreSet.findFirst({
-      where: { tenant_id: by.tenantId, id },
-    });
-    return set?.planned_swap_on;
+  async function seedAll<K extends string>(owner: Owner, seeds: Record<K, Seed>) {
+    const readers = {} as Record<K, () => Promise<Date | null>>;
+    for (const key of Object.keys(seeds) as K[]) {
+      readers[key] = await seed(owner, seeds[key]);
+    }
+    return readers;
   }
 
-  it('fixes derived opposite-season dates and leaves possibly user-entered dates alone', async () => {
+  async function runMigration(): Promise<void> {
     if (!updateStatement) {
       throw new Error('Could not parse UPDATE statement from migration.sql');
     }
-    const farFuture = new Date(winterDay);
-    farFuture.setUTCFullYear(farFuture.getUTCFullYear() + 2);
-
-    const stored = await createSet('IN_STORAGE', winterDay);
-    const fresh = await createSet('NEW', winterDay);
-    const importedCheckedOut = await createSet('IN_STORAGE', winterDay, [
-      'IMPORT_BASELINE',
-      'CHECK_OUT',
-    ]);
-    const imported = await createSet('IN_STORAGE', winterDay, [
-      'IMPORT_BASELINE',
-    ]);
-    const chosenFarAhead = await createSet('IN_STORAGE', farFuture);
-
     await basePrisma.$executeRawUnsafe(updateStatement);
-    await basePrisma.$executeRawUnsafe(updateStatement);
+  }
 
-    expect(await plannedOf(stored)).toEqual(summerDay);
-    expect(await plannedOf(fresh)).toEqual(summerDay);
-    expect(await plannedOf(importedCheckedOut)).toEqual(summerDay);
-    expect(await plannedOf(imported)).toEqual(winterDay);
-    expect(await plannedOf(chosenFarAhead)).toEqual(farFuture);
+  const readAll = () =>
+    Promise.all([...Object.values(defaults), ...Object.values(custom)].map((read) => read()));
+
+  beforeAll(async () => {
+    app = await createE2eApp();
+    basePrisma = app.get(PrismaService);
+    const defaultOwner = await createOwner('tyre-swap-fix');
+    const customOwner = await createOwner('tyre-swap-fix-custom');
+    await customOwner.db.tyreStorageSettings.create({
+      data: {
+        tenant_id: customOwner.tenantId,
+        summer_swap_month: 4,
+        summer_swap_day: 15,
+        winter_swap_month: 11,
+        winter_swap_day: 15,
+      },
+    });
+    defaults = await seedAll(defaultOwner, DEFAULT_SEEDS);
+    custom = await seedAll(customOwner, CUSTOM_SEEDS);
+    await runMigration();
   });
 
-  it("applies each tenant's own swap days to both seasons", async () => {
-    if (!updateStatement) {
-      throw new Error('Could not parse UPDATE statement from migration.sql');
+  afterAll(async () => {
+    if (!app) return;
+    try {
+      for (const tenant of tenants) {
+        await cleanupTestTenantGraph(basePrisma, tenant.tenantId);
+      }
+    } finally {
+      await teardownTestApp(app, basePrisma);
     }
-    const customSummerDay = nextOccurrence(4, 15);
-    const customWinterDay = nextOccurrence(11, 15);
+  });
 
-    const winter = await createSet(
-      'IN_STORAGE',
-      customSummerDay,
-      [],
-      'WINTER',
-      otherOwner,
-    );
-    // The default tenant's winter day is not an opposite day for this tenant.
-    const otherDay = await createSet(
-      'IN_STORAGE',
-      winterDay,
-      [],
-      'SUMMER',
-      otherOwner,
-    );
-    // ...and the custom winter day is not one for the default tenant.
-    const defaultTenant = await createSet('IN_STORAGE', customWinterDay);
+  it.each(['stored', 'fresh', 'importedCheckedOut'] as const)(
+    'corrects the derived opposite-season date of the %s set',
+    async (name) => {
+      expect(await defaults[name]()).toEqual(summerDay);
+    },
+  );
 
-    await basePrisma.$executeRawUnsafe(updateStatement);
+  it('keeps the CSV date of an imported set that was never checked out', async () => {
+    expect(await defaults.imported()).toEqual(winterDay);
+  });
 
-    expect(await plannedOf(winter, otherOwner)).toEqual(customWinterDay);
-    expect(await plannedOf(otherDay, otherOwner)).toEqual(winterDay);
-    expect(await plannedOf(defaultTenant)).toEqual(customWinterDay);
+  it('keeps a date more than a year ahead', async () => {
+    expect(await defaults.farAhead()).toEqual(farAhead);
+  });
+
+  it("corrects a WINTER set with the tenant's own swap days", async () => {
+    expect(await custom.winter()).toEqual(customWinterDay);
+  });
+
+  it("keeps dates that are opposite only under another tenant's swap days", async () => {
+    expect(await defaults.otherTenantsDay()).toEqual(customWinterDay);
+    expect(await custom.otherTenantsDay()).toEqual(winterDay);
+  });
+
+  it('changes nothing on a second run', async () => {
+    const afterFirstRun = await readAll();
+
+    await runMigration();
+
+    expect(await readAll()).toEqual(afterFirstRun);
   });
 });
