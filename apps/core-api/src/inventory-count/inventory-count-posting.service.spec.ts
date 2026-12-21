@@ -19,6 +19,8 @@ interface FourEyesState {
   realLedgerBin?: { is_active: boolean; deletedAt: Date | null };
   /** Staged reservations returned inside the posting transaction. */
   stagedQuantity?: number;
+  /** Ledger moves returned by inventoryTransaction.findMany. */
+  moves?: unknown[];
 }
 
 function buildHarness(
@@ -41,7 +43,11 @@ function buildHarness(
     catalog_item: { sku: 'SKU-1' },
     location: { code: 'BIN-1' },
     entries: [
-      { quantity: new Decimal(state.counted ?? 8), ledger_seq_at_count: 5n },
+      {
+        quantity: new Decimal(state.counted ?? 8),
+        ledger_seq_at_count: 5n,
+        createdAt: new Date('2026-01-01T10:00:00Z'),
+      },
     ],
   };
   const tx = {
@@ -80,7 +86,7 @@ function buildHarness(
       },
       updateMany: record('stock-lock', { count: 1 }),
     },
-    inventoryTransaction: { findMany: record('moves') },
+    inventoryTransaction: { findMany: record('moves', state.moves ?? []) },
     partsReservation: {
       findMany: () => {
         calls.push('staged');
@@ -294,5 +300,33 @@ describe('InventoryCountPostingService', () => {
     });
     expect(calls).toContain('staged');
     expect(calls).not.toContain('ledger');
+  });
+
+  it('AUT-3156: lineStates returns onHandAtCount, difference, and movedBetweenCountAndEntry during COUNTING', async () => {
+    const { service } = buildHarness(new Map([['item-1', COST]]), {
+      counted: 11,
+      moves: [
+        {
+          item_id: 'item-1',
+          location_id: 'bin-1',
+          seq: 6n,
+          quantity: new Decimal(-1),
+          reason: 'SHRINKAGE',
+          reference_id: null,
+          createdAt: new Date('2026-01-01T09:30:00Z'),
+        },
+      ],
+    });
+
+    const states = await service.lineStates(
+      { tenantId: 't-1', siteId: 'site-1' },
+      'count-1',
+      'COUNTING',
+      'IV-1',
+    );
+    const state = states.get('line-1');
+    expect(state?.onHandAtCount.toString()).toBe('11');
+    expect(state?.difference.toString()).toBe('0');
+    expect(state?.movedBetweenCountAndEntry?.toString()).toBe('-1');
   });
 });

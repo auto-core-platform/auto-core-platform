@@ -36,6 +36,7 @@ type CountBody = {
   status: string;
   blindCount: boolean;
   finishedCounterIds: string[];
+  openedAt: string | null;
   description: string | null;
   createdByName: string | null;
   openedByName: string | null;
@@ -51,6 +52,7 @@ type CountBody = {
     expectedQtySnapshot: string | null;
     onHandAtCount: string | null;
     bookingDifference: string | null;
+    movedBetweenCountAndEntry?: string | null;
     alreadyBookedByCountNumber?: string | null;
     countedQty: string | null;
     addedOnScanner: boolean;
@@ -59,7 +61,12 @@ type CountBody = {
     stagingOrderId?: string | null;
     stagingOrderNumber?: string | null;
     hasStagedParts?: boolean;
-    entries: { quantity: string; assumedZero: boolean }[];
+    entries: {
+      quantity: string;
+      assumedZero: boolean;
+      countedAt?: string;
+      createdAt?: string;
+    }[];
   }[];
 };
 
@@ -1731,6 +1738,82 @@ describe('Inventory count (e2e)', () => {
     const completed = await countedAndCompleted(8);
 
     expect(completed.status).toBe('COMPLETED');
+  });
+
+  it('AUT-3156: backdated countedAt diffs against on-hand at count time (48 counted, 1 issued, entered later -> diff 0)', async () => {
+    await receive(48);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    // Paper count happens after opening, before the subsequent issue.
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    const countedAt = new Date().toISOString();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    await http()
+      .post(`/api/inventory/${itemId}/adjust`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ locationId: binId, quantity: -1, reason: 'SHRINKAGE' })
+      .expect(204);
+
+    const enteredRes = await http()
+      .post(`/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ quantity: 48, countedAt })
+      .expect(201);
+
+    const entered = enteredRes.body as CountBody;
+    expect(entered.lines[0]).toMatchObject({
+      expectedQtySnapshot: '48',
+      onHandAtCount: '48',
+      bookingDifference: '0',
+      movedBetweenCountAndEntry: '-1',
+      countedQty: '48',
+    });
+    expect(entered.lines[0].entries[0].countedAt).toBe(countedAt);
+    expect(
+      new Date(entered.lines[0].entries[0].createdAt ?? 0).getTime(),
+    ).toBeGreaterThan(new Date(countedAt).getTime());
+
+    const completed = await act(created.id, 'complete', 200);
+    expect(completed.lines[0].bookingDifference).toBe('0');
+
+    await act(created.id, 'post', 200);
+    const postedCountAdjustments = (await countAdjustments()).filter(
+      (row) => row.reason === 'INVENTORY_COUNT',
+    );
+    expect(postedCountAdjustments).toHaveLength(0);
+    expect((await stockRow()).quantity_on_hand.toString()).toBe('47');
+  });
+
+  it('AUT-3156: rejects countedAt before openedAt or in the future with INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const openedAtMs = new Date(opened.openedAt!).getTime();
+
+    const beforeOpen = await http()
+      .post(`/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        quantity: 10,
+        countedAt: new Date(openedAtMs - 60_000).toISOString(),
+      })
+      .expect(400);
+    expect(beforeOpen.body).toMatchObject({
+      code: 'INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE',
+    });
+
+    const inFuture = await http()
+      .post(`/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        quantity: 10,
+        countedAt: new Date(Date.now() + 3_600_000).toISOString(),
+      })
+      .expect(400);
+    expect(inFuture.body).toMatchObject({
+      code: 'INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE',
+    });
   });
 
   async function seedStagedOrderInTote(

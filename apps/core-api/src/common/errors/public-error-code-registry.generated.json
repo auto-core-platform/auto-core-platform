@@ -2110,6 +2110,10 @@
       "public": true,
       "params": []
     },
+    "INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE": {
       "public": true,
       "params": [

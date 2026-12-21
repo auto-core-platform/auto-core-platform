@@ -18,8 +18,8 @@ const BLOCKED_LINES = 'FILTER-01 @ BIN-A1; BRAKE-02 @ BIN-B2'
 type MockCount = ReturnType<typeof createMockInventoryCount>
 
 const ENTRIES = [
-  { id: 'e1', quantity: '8', countedAt: '2026-12-05T08:15:00.000Z', countedByUserId: 'u1', countedByUserName: 'Ana Admin', installationId: null, assumedZero: false, ledgerSeqAtCount: '5' },
-  { id: 'e2', quantity: '9', countedAt: '2026-12-05T09:40:00.000Z', countedByUserId: 'u2', countedByUserName: 'Ben Berger', installationId: 'scanner-1', assumedZero: false, ledgerSeqAtCount: '6' },
+  { id: 'e1', quantity: '8', countedAt: '2026-12-05T08:15:00.000Z', createdAt: '2026-12-05T08:15:00.000Z', countedByUserId: 'u1', countedByUserName: 'Ana Admin', installationId: null, assumedZero: false, ledgerSeqAtCount: '5' },
+  { id: 'e2', quantity: '9', countedAt: '2026-12-05T09:40:00.000Z', createdAt: '2026-12-05T09:40:00.000Z', countedByUserId: 'u2', countedByUserName: 'Ben Berger', installationId: 'scanner-1', assumedZero: false, ledgerSeqAtCount: '6' },
 ]
 
 function linesFor(status: MockCount['status'], blind = false) {
@@ -2309,6 +2309,9 @@ test.describe('Inventory counts: EAN & OEM scan search (AUT-3157)', () => {
     await expect(prompt).toContainText('Luftfilter Mann')
     expect(await pageOverflow(page), 'page overflows at 375px').toBeLessThanOrEqual(0)
     expect(await controlsShorterThan44(prompt)).toEqual([])
+    // The attachment is viewport-only: bring the prompt on screen first.
+    await prompt.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await expect(prompt.getByRole('button')).toBeInViewport({ ratio: 1 })
     await attach(page, testInfo, 'inventory-count-not-in-count-de-375')
 
     await prompt.getByRole('button').click()
@@ -2319,3 +2322,181 @@ test.describe('Inventory counts: EAN & OEM scan search (AUT-3157)', () => {
   })
 })
 
+test.describe('Inventory counts: paper count timestamp (AUT-3156)', () => {
+  test('AUT-3156: setting counted-at once applies to following entries, shows diff 0, movement notice, and trail times (1280px)', async ({ page }, testInfo) => {
+    const flow = trackErrors(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const openedAt = new Date(Date.now() - 4 * 3_600_000).toISOString()
+    const countedDate = new Date(Date.now() - 2 * 3_600_000)
+    countedDate.setSeconds(0, 0)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const localInput = `${countedDate.getFullYear()}-${pad(countedDate.getMonth() + 1)}-${pad(countedDate.getDate())}T${pad(countedDate.getHours())}:${pad(countedDate.getMinutes())}`
+    const expectedIso = new Date(localInput).toISOString()
+    const entryCreatedAt = new Date(Date.now() - 60_000).toISOString()
+
+    const line1 = createMockInventoryCountLine({
+      id: 'count-line-1',
+      sku: 'FILTER-01',
+      itemName: 'Oil Filter',
+      locationCode: 'BIN-A1',
+      expectedQtySnapshot: '48',
+    })
+    const line2 = createMockInventoryCountLine({
+      id: 'count-line-2',
+      sku: 'BRAKE-02',
+      itemName: 'Brake Pad',
+      locationCode: 'BIN-B2',
+      expectedQtySnapshot: '10',
+    })
+    let current = countIn('OPEN', {
+      openedAt,
+      lines: [line1, line2],
+      lineCount: 2,
+      countedLineCount: 0,
+    })
+    const postedBodies: Array<{ lineId: string; quantity: number; countedAt?: string }> = []
+
+    await ensureDefaultScopeContextHandshake(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'wh-1', code: 'WH-1', name: 'Hauptlager', type: 'warehouse' }]) }),
+    )
+    await page.route(/\/api\/inventory-counts(\/.*)?(\?.*)?$/, async (route) => {
+      const request = route.request()
+      const path = new URL(request.url()).pathname.replace('/api/inventory-counts', '')
+      if (request.method() === 'GET' && path === `/${COUNT_ID}`) {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(current) })
+      }
+      if (request.method() === 'POST' && path.startsWith(`/${COUNT_ID}/lines/`)) {
+        const lineId = path.split('/')[3]
+        const body = request.postDataJSON() as { quantity: number; countedAt?: string }
+        postedBodies.push({ lineId, ...body })
+        const qty = String(body.quantity)
+        current = countIn('COUNTING', {
+          openedAt,
+          lines: current.lines.map((l) =>
+            l.id === lineId
+              ? {
+                  ...l,
+                  countedQty: qty,
+                  onHandAtCount: l.expectedQtySnapshot,
+                  bookingDifference: '0',
+                  movedBetweenCountAndEntry: l.id === 'count-line-1' ? '-1' : null,
+                  entries: [
+                    {
+                      id: `e-${lineId}`,
+                      quantity: qty,
+                      countedAt: body.countedAt ?? entryCreatedAt,
+                      createdAt: entryCreatedAt,
+                      countedByUserId: 'u1',
+                      countedByUserName: 'Ana Admin',
+                      installationId: null,
+                      assumedZero: false,
+                      ledgerSeqAtCount: '10',
+                    },
+                  ],
+                }
+              : l,
+          ),
+          countedLineCount: postedBodies.length,
+        })
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(current) })
+      }
+      return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'NOT_FOUND' }) })
+    })
+
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    const countedAtField = page.getByTestId('inventory-count-counted-at')
+    await expect(countedAtField).toBeVisible()
+    await countedAtField.fill(localInput)
+
+    const lines = page.getByTestId('inventory-count-line')
+    await lines.nth(0).locator('input[type="number"]').fill('48')
+    await lines.nth(0).getByRole('button', { name: T.detail.enter, exact: true }).click()
+
+    await expect(lines.nth(0).getByTestId('inventory-count-difference')).toHaveText('0')
+    await expect(lines.nth(0).getByTestId('inventory-count-on-hand')).toHaveText('48')
+    await expect(lines.nth(0).getByTestId('inventory-count-moved-between')).toContainText('-1')
+
+    // Second line uses the same session counted-at without re-entering it.
+    await lines.nth(1).locator('input[type="number"]').fill('10')
+    await lines.nth(1).getByRole('button', { name: T.detail.enter, exact: true }).click()
+    await expect(lines.nth(1).getByTestId('inventory-count-difference')).toHaveText('0')
+
+    expect(postedBodies).toEqual([
+      { lineId: 'count-line-1', quantity: 48, countedAt: expectedIso },
+      { lineId: 'count-line-2', quantity: 10, countedAt: expectedIso },
+    ])
+
+    await lines.nth(0).getByRole('button', { name: /Zählverlauf/ }).click()
+    await expect(lines.nth(0).getByTestId('inventory-count-entry-counted-at')).toContainText('Gezählt:')
+    await expect(lines.nth(0).getByTestId('inventory-count-entry-created-at')).toContainText('Erfasst:')
+    await attach(page, testInfo, 'inventory-count-paper-time-de-1280')
+    expect(flow).toEqual([])
+  })
+
+  test('AUT-3156: paper count timestamp control is usable at 375px with 44px touch targets', async ({ page }, testInfo) => {
+    const flow = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const openedAt = new Date(Date.now() - 4 * 3_600_000).toISOString()
+    await mockCounts(page, countIn('OPEN', { openedAt }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const countedAtField = page.getByTestId('inventory-count-counted-at')
+    await expect(countedAtField).toBeVisible()
+    const d = new Date(Date.now() - 3_600_000)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    await countedAtField.fill(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`)
+    const resetBtn = page.getByTestId('inventory-count-counted-at-reset')
+    await expect(resetBtn).toBeVisible()
+
+    expect(await controlsShorterThan44(countedAtField.locator('..'))).toEqual([])
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(2)
+    await countedAtField.locator('../..').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await attach(page, testInfo, 'inventory-count-paper-time-de-375')
+    expect(flow).toEqual([])
+  })
+
+  test('AUT-3156: rejects future counted-at with error message in UI and API', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const openedAt = new Date(Date.now() - 4 * 3_600_000).toISOString()
+    const current = countIn('OPEN', { openedAt })
+
+    await ensureDefaultScopeContextHandshake(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'wh-1', code: 'WH-1', name: 'Hauptlager', type: 'warehouse' }]) }),
+    )
+    await page.route(/\/api\/inventory-counts(\/.*)?(\?.*)?$/, async (route) => {
+      const request = route.request()
+      const path = new URL(request.url()).pathname.replace('/api/inventory-counts', '')
+      if (request.method() === 'GET' && path === `/${COUNT_ID}`) {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(current) })
+      }
+      if (request.method() === 'POST' && path.startsWith(`/${COUNT_ID}/lines/`)) {
+        return route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE', message: 'countedAt must not be in the future.' }),
+        })
+      }
+      return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'NOT_FOUND' }) })
+    })
+
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    const future = new Date(Date.now() + 86_400_000)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    await page.getByTestId('inventory-count-counted-at').fill(
+      `${future.getFullYear()}-${pad(future.getMonth() + 1)}-${pad(future.getDate())}T${pad(future.getHours())}:${pad(future.getMinutes())}`,
+    )
+    await expect(page.getByTestId('inventory-count-counted-at-error')).toBeVisible()
+
+    const firstLine = page.getByTestId('inventory-count-line').first()
+    await firstLine.locator('input[type="number"]').fill('10')
+    await firstLine.getByRole('button', { name: T.detail.enter, exact: true }).click()
+    await expect(page.getByText('Der Zählzeitpunkt muss zwischen dem Öffnen der Inventur und jetzt liegen.')).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-counted-at-error-de-1280')
+  })
+})
