@@ -2,7 +2,15 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { LocationType, Prisma, TenantMemberRole } from '@prisma/client';
+import {
+  LocationType,
+  PartsReservationKind,
+  PartsReservationStatus,
+  Prisma,
+  TenantMemberRole,
+  WorkshopLineItemType,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import { AuthService } from '../src/auth/auth.service.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -36,6 +44,7 @@ type CountBody = {
   lines: {
     id: string;
     sku: string;
+    locationCode: string;
     unitCost: string | null;
     unitCostSource: string | null;
     expectedQtySnapshot: string | null;
@@ -46,6 +55,9 @@ type CountBody = {
     addedOnScanner: boolean;
     addedOnWeb: boolean;
     recountRequested: boolean;
+    stagingOrderId?: string | null;
+    stagingOrderNumber?: string | null;
+    hasStagedParts?: boolean;
     entries: { quantity: string; assumedZero: boolean }[];
   }[];
 };
@@ -1718,5 +1730,174 @@ describe('Inventory count (e2e)', () => {
     const completed = await countedAndCompleted(8);
 
     expect(completed.status).toBe('COMPLETED');
+  });
+
+  async function seedStagedOrderInTote(
+    orderNumber = 'WO-2026-0070',
+    toteCode = 'VIE-TOTE-01',
+    qty = 2,
+  ) {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    const bin = await tenantPrisma.storageLocation.findFirstOrThrow({
+      where: { id: binId },
+    });
+    const tote = await tenantPrisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        parent_id: bin.parent_id,
+        code: toteCode,
+        name: `Kiste ${toteCode}`,
+        type: LocationType.staging_tote,
+      },
+    });
+    await http()
+      .post(`/api/inventory/${itemId}/receive`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ locationId: tote.id, quantity: qty })
+      .expect(204);
+    const vehicle = await tenantPrisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'VW',
+        model: 'Golf',
+        year: 2022,
+        plate: `W-${orderNumber.slice(-4)}`,
+        vin: `WVWZZZ1KZ${orderNumber.replace(/[^A-Z0-9]/g, '').slice(-8)}`,
+        inventory_role: 'CUSTOMER',
+      },
+    });
+    const order = await tenantPrisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        vehicle_id: vehicle.id,
+        order_number: orderNumber,
+        status: WorkshopOrderStatus.IN_PROGRESS,
+        staging_location_id: tote.id,
+      },
+    });
+    const task = await tenantPrisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: order.id,
+        title: 'Filter tauschen',
+      },
+    });
+    const lineItem = await tenantPrisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: task.id,
+        type: WorkshopLineItemType.PART,
+        item_no: 'COUNT-PART-001',
+        description: 'Oil Filter',
+        quantity: new Prisma.Decimal(qty),
+        unit_price: new Prisma.Decimal(10),
+        catalog_item_id: itemId,
+      },
+    });
+    await tenantPrisma.partsReservation.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: lineItem.id,
+        kind: PartsReservationKind.ON_HAND,
+        status: PartsReservationStatus.STAGED,
+        quantity: new Prisma.Decimal(qty),
+        quantity_staged: new Prisma.Decimal(qty),
+        tote_cost_basis: new Prisma.Decimal(5),
+      },
+    });
+    return { tote, order, task, lineItem };
+  }
+
+  it('AUT-3153: staging tote lines expose the order link, uncountedAsZero skips them, and issuing succeeds after posting', async () => {
+    await receive(5);
+    const { tote, order, task, lineItem } = await seedStagedOrderInTote(
+      'WO-2026-0070',
+      'VIE-TOTE-01',
+      2,
+    );
+
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const binLine = opened.lines.find((l) => l.locationCode === 'BIN-COUNT-1')!;
+    const toteLine = opened.lines.find((l) => l.locationCode === 'VIE-TOTE-01')!;
+
+    expect(toteLine.stagingOrderId).toBe(order.id);
+    expect(toteLine.stagingOrderNumber).toBe('WO-2026-0070');
+    expect(toteLine.hasStagedParts).toBe(true);
+    expect(binLine.stagingOrderId).toBeNull();
+    expect(binLine.stagingOrderNumber).toBeNull();
+    expect(binLine.hasStagedParts).toBe(false);
+
+    // Count the regular bin as 4 (diff -1), leave the staging tote uncounted.
+    await enter(created.id, binLine.id, 4);
+
+    // Complete with uncountedAsZero: the staging tote is NOT set to 0.
+    const completedRes = await http()
+      .post(`/api/inventory-counts/${created.id}/complete`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ uncountedAsZero: true })
+      .expect(200);
+    const completed = completedRes.body as CountBody;
+    const completedTote = completed.lines.find((l) => l.id === toteLine.id)!;
+    expect(completedTote.countedQty).toBeNull();
+    expect(completedTote.entries).toEqual([]);
+
+    await act(created.id, 'post', 200);
+
+    const toteStock = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).inventoryStock.findFirstOrThrow({
+      where: { catalog_item_id: itemId, location_id: tote.id },
+    });
+    expect(toteStock.quantity_on_hand.toString()).toBe('2');
+
+    // Issuing the staged part to the workshop order succeeds.
+    await http()
+      .post(
+        `/api/workshop/orders/${order.id}/tasks/${task.id}/line-items/${lineItem.id}/issue`,
+      )
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+  });
+
+  it('AUT-3153: posting below staged quantity in a tote is rejected with 422 and issuing still succeeds', async () => {
+    const { tote, order, task, lineItem } = await seedStagedOrderInTote(
+      'WO-2026-0071',
+      'VIE-TOTE-02',
+      2,
+    );
+
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const toteLine = opened.lines.find((l) => l.locationCode === 'VIE-TOTE-02')!;
+
+    await enter(created.id, toteLine.id, 0);
+    await act(created.id, 'complete', 200);
+
+    const res = await http()
+      .post(`/api/inventory-counts/${created.id}/post`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(422);
+
+    expect(res.body.code).toBe('INVENTORY_COUNT_POSTING_BELOW_RESERVED');
+    expect(res.body.blockedLines).toContain('VIE-TOTE-02');
+
+    const toteStock = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).inventoryStock.findFirstOrThrow({
+      where: { catalog_item_id: itemId, location_id: tote.id },
+    });
+    expect(toteStock.quantity_on_hand.toString()).toBe('2');
+
+    await http()
+      .post(
+        `/api/workshop/orders/${order.id}/tasks/${task.id}/line-items/${lineItem.id}/issue`,
+      )
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
   });
 });

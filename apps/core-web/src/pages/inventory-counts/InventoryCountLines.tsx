@@ -267,6 +267,24 @@ function TrailToggle({ entries }: { entries: InventoryCountEntry[] }) {
   )
 }
 
+/** Lines in staging totes name the workshop order holding the tote, with a direct link. */
+function StagingOrderMark({ line }: { line: Pick<InventoryCountLine, 'stagingOrderId' | 'stagingOrderNumber'> }) {
+  const { t } = useTranslation('inventory')
+  if (!line.stagingOrderId || !line.stagingOrderNumber) return null
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="inventory-count-staging-order">
+      {t('inventoryCounts.detail.stagingToteForOrderPrefix')}{' '}
+      <Link
+        to={generatePath(APP_ROUTE_PATHS.workshopOrderDetail, { id: line.stagingOrderId })}
+        className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
+        data-testid="inventory-count-staging-order-link"
+      >
+        {line.stagingOrderNumber}
+      </Link>
+    </p>
+  )
+}
+
 const lineCardClass = (active: boolean) => `space-y-3 rounded-md border p-3 ${active ? 'border-primary ring-2 ring-primary/40' : 'border-border'}`
 const activeAttr = (active: boolean) => (active ? 'true' : undefined)
 
@@ -286,6 +304,7 @@ function LineCard({ line, actions, valued, active, onEntered, selection }: { lin
         </p>
         <p className="text-sm text-muted-foreground">{line.locationCode}</p>
       </div>
+      <StagingOrderMark line={line} />
       <AddedMark line={line} />
       <AlreadyBookedMark line={line} />
       <AssumedZeroMark line={line} />

@@ -24,6 +24,10 @@ import {
   type CountPostingLineInput,
 } from './inventory-count-posting.plan.js';
 import {
+  loadStagedQuantitiesByLineKey,
+  stagingLineKey,
+} from './inventory-count-staging.helpers.js';
+import {
   summarizePostingValues,
   type PostingValueSummary,
 } from './inventory-count-posting-summary.js';
@@ -499,14 +503,23 @@ export class InventoryCountPostingService {
     if (lock) {
       await this.lockLines(tx, tenantId, siteId, lines);
     }
-    const stocks = await tx.inventoryStock.findMany({
-      where: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        catalog_item_id: { in: lines.map((line) => line.catalog_item_id) },
-        location_id: { in: lines.map((line) => line.location_id) },
-      },
-    });
+    const [stocks, stagedByKey] = await Promise.all([
+      tx.inventoryStock.findMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          catalog_item_id: { in: lines.map((line) => line.catalog_item_id) },
+          location_id: { in: lines.map((line) => line.location_id) },
+        },
+      }),
+      loadStagedQuantitiesByLineKey(
+        tx,
+        tenantId,
+        siteId,
+        lines.map((line) => line.catalog_item_id),
+        lines.map((line) => line.location_id),
+      ),
+    ]);
     const stockByKey = new Map(
       stocks.map((stock) => [
         `${stock.catalog_item_id}|${stock.location_id}`,
@@ -589,6 +602,10 @@ export class InventoryCountPostingService {
           )?.reference_id ?? null,
         currentOnHand,
         currentReserved: stock?.quantity_reserved ?? new Decimal(0),
+        currentStaged:
+          stagedByKey.get(
+            stagingLineKey(line.catalog_item_id, line.location_id),
+          ) ?? new Decimal(0),
       };
     });
   }

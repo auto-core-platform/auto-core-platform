@@ -12,6 +12,10 @@ import { resolveActorLabel } from '../common/utils/actor-label.js';
 import { compareCountLineOrder } from './inventory-count-line-order.js';
 import type { CountLineState } from './inventory-count-posting.service.js';
 import { isCountImplausible } from './inventory-count-plausibility.js';
+import {
+  stagingLineKey,
+  type LineStagingContext,
+} from './inventory-count-staging.helpers.js';
 
 /** AUT-2131: `employees` is filtered by tenant in `resolveActorLabel`, name resolution: employee name → first/last name, never the email (AUT-2558). */
 const USER_LABEL_SELECT = {
@@ -37,7 +41,7 @@ export const INVENTORY_COUNT_INCLUDE = {
   lines: {
     include: {
       catalog_item: { select: { sku: true, name: true } },
-      location: { select: { code: true } },
+      location: { select: { code: true, type: true } },
       entries: {
         orderBy: [{ counted_at: 'asc' }, { createdAt: 'asc' }],
         include: {
@@ -109,6 +113,7 @@ function serializeLine(
   hideExpected: boolean,
   state: CountLineState | undefined,
   costs: LineCostByKey | undefined,
+  staging: LineStagingContext | undefined,
   tenantId: string,
 ): InventoryCountLineResponseDto {
   const cost = costs?.get(lineCostKey(line.catalog_item_id, line.location_id));
@@ -130,6 +135,9 @@ function serializeLine(
     implausible: isCountImplausible(line.expected_qty_snapshot, line.entries),
     countedQty: line.counted_qty?.toString() ?? null,
     ...serializeLineState(state),
+    stagingOrderId: staging?.stagingOrderId ?? null,
+    stagingOrderNumber: staging?.stagingOrderNumber ?? null,
+    hasStagedParts: staging?.hasStagedParts ?? false,
     entries: line.entries.map((entry) => serializeEntry(entry, tenantId)),
   };
 }
@@ -145,6 +153,7 @@ export function serializeInventoryCount(
   progress?: InventoryCountProgress,
   states?: ReadonlyMap<string, CountLineState>,
   costs?: LineCostByKey,
+  stagingContext?: ReadonlyMap<string, LineStagingContext>,
 ): InventoryCountResponseDto {
   const hideExpected = isExpectedHidden(count);
   return {
@@ -197,6 +206,9 @@ export function serializeInventoryCount(
           hideExpected,
           states?.get(line.id),
           costs,
+          stagingContext?.get(
+            stagingLineKey(line.catalog_item_id, line.location_id),
+          ),
           count.tenant_id,
         ),
       ),
