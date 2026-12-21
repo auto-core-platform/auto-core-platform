@@ -186,6 +186,18 @@ Activation gate, open per legal entity:
   - BMD: what is the mapped column in the firm's import schema, what cost-center length does its cost accounting define, and is a cost-object import wanted at all?
   - All: cost codes only on revenue bookings (default above), or also on other rows?
 
+**First DATEV entity, answers received 2026-12-21 through the Product Owner.** They are not yet release evidence: ADR-0023 requires a named reviewer, and the test import is outstanding. The client's cost-center list belongs in the entity's configuration, not in this record.
+
+- `KOST1` and `KOST2` are set up, both with length 8. `KOST1` is numeric with four digits, `KOST2` alphanumeric. This fits the default `datev.costCenterMaxLength = 8`.
+- Cost objects: `KD` (customer), `GAR` (warranty), `KUL` (goodwill). Vehicle and counter sales use `KD`, which is what `Invoice.cost_bearer = CUSTOMER` already yields.
+- Cost centers follow site × revenue group, with a brand split in the workshop of one site and one fallback per site. The three rule levels in §2 cover this without a change.
+- Revenue bookings only, credit notes repeat the codes of the original invoice: confirmed for phase 1. The firm asks for cost centers on purchase invoices and stock corrections in phase 2.
+- Prerequisites found while checking the answers:
+  - The client uses chart **SKR 51**; ACP allows only `SKR03` and `SKR04` for DATEV profiles (`accounting-chart-catalog.ts`). SKR 51 support is a separate change and blocks the activation of this entity.
+  - New-vehicle sales are deferred (vehicle stock phase C), so new-vehicle cost centers stay unused for now.
+  - Used vehicles sold under the margin scheme export only with the entity's margin switch on (AUT-369). The cost center belongs on the revenue row, not on the margin VAT row.
+- Test batch: one workshop invoice with a brand cost center, one warranty and one goodwill invoice, one credit note, one purchase invoice and one stock correction, the last two with empty codes.
+
 ---
 
 ## Linear Tracking
