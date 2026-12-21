@@ -791,8 +791,17 @@ describe('TenantMemberService', () => {
       updatedAt: new Date('2026-04-23T10:00:00.000Z'),
       user: { id: 'user-1', email: 'a@autocore.com', firebaseUid: 'uid-1' },
     });
-    mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(
-      member(TenantMemberRole.ADMIN),
+    mockSystemPrisma.tenantMember.findFirst.mockImplementation(
+      async (args?: { select?: { roleAssignments?: unknown } }) =>
+        args?.select?.roleAssignments
+          ? {
+              id: 'membership-1',
+              role: TenantMemberRole.TECH,
+              is_owner: false,
+              is_demo: false,
+              roleAssignments: [{ role_id: 'role-ADMIN' }],
+            }
+          : member(TenantMemberRole.ADMIN),
     );
     mockSystemPrisma.tenantMember.update.mockImplementation(
       async ({ data }: { data: Record<string, unknown> }) => {
@@ -803,13 +812,6 @@ describe('TenantMemberService', () => {
     mockSystemPrisma.$executeRaw.mockImplementation(async () => {
       calls.push('advisory-lock');
       return 1;
-    });
-    mockSystemPrisma.tenantMember.findUnique.mockResolvedValue({
-      id: 'membership-1',
-      role: TenantMemberRole.TECH,
-      is_owner: false,
-      is_demo: false,
-      roleAssignments: [{ role_id: 'role-ADMIN' }],
     });
     mockSystemPrisma.tenantRole.create.mockImplementation(
       async ({ data }: { data: { system_key: string } }) => ({
@@ -881,21 +883,26 @@ describe('TenantMemberService', () => {
   });
 
   it('updates a membership, revokes refresh tokens for security-sensitive changes, and emits claims refresh', async () => {
-    mockSystemPrisma.tenantMember.findFirst.mockResolvedValue({
-      id: 'membership-1',
-      tenant_id: 'tenant-a',
-      user_id: 'user-1',
-      role: TenantMemberRole.ADMIN,
-      is_active: true,
-      createdAt: new Date('2026-04-23T10:00:00.000Z'),
-      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
-      user: {
-        id: 'user-1',
-        email: 'admin@autocore.com',
-        firstName: 'Auto',
-        lastName: 'Admin',
-      },
-    });
+    mockSystemPrisma.tenantMember.findFirst.mockImplementation(
+      async (args?: { select?: { roleAssignments?: unknown } }) =>
+        args?.select?.roleAssignments
+          ? null
+          : {
+              id: 'membership-1',
+              tenant_id: 'tenant-a',
+              user_id: 'user-1',
+              role: TenantMemberRole.ADMIN,
+              is_active: true,
+              createdAt: new Date('2026-04-23T10:00:00.000Z'),
+              updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+              user: {
+                id: 'user-1',
+                email: 'admin@autocore.com',
+                firstName: 'Auto',
+                lastName: 'Admin',
+              },
+            },
+    );
     mockSystemPrisma.tenantMember.update.mockResolvedValue({
       id: 'membership-1',
       tenant_id: 'tenant-a',

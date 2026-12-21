@@ -4,6 +4,8 @@ import type { TenantMemberRole } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
+import { grantDemoSignIn } from './helpers/demo-sign-in-grant.js';
 import {
   cleanupTestTenantGraph,
   createTestTenant,
@@ -16,12 +18,14 @@ import { teardownTestApp } from './test-lifecycle.js';
 describe('Employee deactivation vs. attendance (AUT-2590, e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
+  let systemPrisma: SystemPrismaService;
   let authService: AuthService;
   let tenantId: string;
   let fixtureTenant: Awaited<ReturnType<typeof createTestTenant>>;
   let ownerToken: string;
   let techToken: string;
   let techEmployeeId: string;
+  const demoCleanups: Array<() => Promise<void>> = [];
 
   async function newEmployee(name: string): Promise<string> {
     return runWithTenantContext(tenantId, async () => {
@@ -61,6 +65,7 @@ describe('Employee deactivation vs. attendance (AUT-2590, e2e)', () => {
   beforeAll(async () => {
     app = await createE2eApp();
     basePrisma = app.get<PrismaService>(PrismaService);
+    systemPrisma = app.get<SystemPrismaService>(SystemPrismaService);
     authService = app.get<AuthService>(AuthService);
     fixtureTenant = await createTestTenant(basePrisma, 'hr-deact');
     tenantId = fixtureTenant.tenantId;
@@ -114,6 +119,9 @@ describe('Employee deactivation vs. attendance (AUT-2590, e2e)', () => {
   });
 
   afterAll(async () => {
+    for (const cleanup of demoCleanups) {
+      await cleanup();
+    }
     if (fixtureTenant) {
       await cleanupTestTenantGraph(basePrisma, tenantId);
     }
@@ -264,6 +272,11 @@ describe('Employee deactivation vs. attendance (AUT-2590, e2e)', () => {
           userId: user.id,
           role,
         });
+        if (role === 'DEMO') {
+          demoCleanups.push(
+            await grantDemoSignIn(systemPrisma, basePrisma, firebaseUid),
+          );
+        }
         const token = authService.createTestToken({
           sub: firebaseUid,
           email,
