@@ -132,7 +132,7 @@ describe('i18n interpolation escaping (AUT-838)', () => {
     expect(nameSpan?.textContent).not.toContain('&quot;')
   })
 
-  it('renders plain text when passing shouldUnescape and escapeValue:true directly to Trans', () => {
+  it('renders plain text when passing escapeValue:true directly to Trans', () => {
     const injection = '<strong>allowed tag</strong> <br /> <1>slot</1>'
 
     function DirectTransComponent() {
@@ -144,7 +144,6 @@ describe('i18n interpolation escaping (AUT-838)', () => {
             i18nKey="labor.categories.editDialog.description"
             values={{ name: injection }}
             components={{ strong: <strong /> }}
-            shouldUnescape
             tOptions={{ interpolation: { escapeValue: true } }}
           />
         </div>

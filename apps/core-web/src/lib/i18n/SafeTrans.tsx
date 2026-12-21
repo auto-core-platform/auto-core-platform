@@ -9,15 +9,11 @@ import { Trans } from 'react-i18next'
  * allowed tags (e.g. <strong>, <br>, <p>, numbered slots), the AST parser would create real
  * elements or corrupt markup nesting.
  *
- * SafeTrans enforces `shouldUnescape={true}` and `interpolation.escapeValue = true` during
- * value interpolation so user values are parsed as plain text nodes, while special characters
- * (like ampersands, slashes, quotes) still render correctly without HTML entities.
+ * SafeTrans enforces `interpolation.escapeValue = true` during value interpolation so user
+ * values are parsed as plain text nodes; <Trans> decodes the entities again after parsing, so
+ * special characters (like ampersands, slashes, quotes) still render as written.
  */
-export function SafeTrans({
-  shouldUnescape = true,
-  tOptions,
-  ...props
-}: ComponentProps<typeof Trans>): ReactElement {
+export function SafeTrans({ tOptions, ...props }: ComponentProps<typeof Trans>): ReactElement {
   const safeTOptions = {
     ...tOptions,
     interpolation: {
@@ -26,5 +22,5 @@ export function SafeTrans({
     },
   }
 
-  return <Trans shouldUnescape={shouldUnescape} tOptions={safeTOptions} {...props} />
+  return <Trans tOptions={safeTOptions} {...props} />
 }

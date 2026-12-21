@@ -5,5 +5,5 @@
     "noEmit": true,
     "types": ["multer", "node", "jest"]
   },
-  "include": ["src/**/*.spec.ts", "test/**/*"]
+  "include": ["src/**/*.spec.ts", "src/**/*.d.ts", "test/**/*"]
 }
