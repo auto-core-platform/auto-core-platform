@@ -28,6 +28,7 @@ const apiMocks = vi.hoisted(() => ({
   useTeamLeave: vi.fn(),
   useHrEmployeeClock: vi.fn(),
   useEmployees: vi.fn(),
+  downloadCsv: vi.fn(),
 }))
 
 vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
@@ -47,15 +48,20 @@ vi.mock('@/api/employees', () => ({
   useEmployees: apiMocks.useEmployees,
 }))
 
+vi.mock('@/lib/csv', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/csv')>()),
+  downloadCsv: apiMocks.downloadCsv,
+}))
+
 vi.mock('sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }))
 
 vi.mock('@/components/data-table/DataTable', () => ({
-  DataTable: ({ searchPlaceholder, data, csvFileName }: { searchPlaceholder?: string; csvFileName?: string; data?: Array<{ time?: string; employee?: string; day?: string }> }) => (
+  DataTable: ({ searchPlaceholder, data, csvFileName }: { searchPlaceholder?: string; csvFileName?: string; data?: Array<{ time?: string; employee?: string; day?: string; name?: string }> }) => (
     <div data-testid='attendance-table' data-csv-file-name={csvFileName}>
       <input placeholder={searchPlaceholder} />
-      {data?.map((row, index) => <span key={index} data-employee={row.employee} data-day={row.day}>{row.time}</span>)}
+      {data?.map((row, index) => <span key={index} data-employee={row.employee} data-day={row.day}>{row.time}{row.name}</span>)}
       <span>Attendance rows</span>
     </div>
   ),
@@ -957,6 +963,73 @@ describe('HrClockPage page states and side effects', () => {
     expect(screen.getByRole('button', { name: deHr.punchBar.clockIn })).toBeDisabled()
     expect(screen.getByText(deHr.punchBar.clockInInactive)).toBeInTheDocument()
     expect(apiMocks.useEmployees).toHaveBeenCalledWith(expect.objectContaining({ includeInactive: true, fetchAll: true }))
+  })
+
+  it.each([
+    ['without an entry', false],
+    ['with an entry', true],
+  ])('AUT-2998: WHEN an inactive employee is %s THEN day overview, month table and CSV follow', (_label, hasEntry) => {
+    setupMocks('ADMIN')
+    apiMocks.useEmployees.mockReturnValue(
+      createQueryResult({ data: [linkedEmployee, inactiveEmployee], meta: { total: 2 } }),
+    )
+    const events = hasEntry
+      ? [...todayEvents, { ...todayEvents[0], id: 'event-former', employeeId: inactiveEmployee.id }]
+      : todayEvents
+    apiMocks.useHrAttendance.mockReturnValue(createQueryResult(events))
+    const times = hasEntry ? 1 : 0
+
+    renderPage()
+
+    const overview = screen.getByTestId('team-attendance-overview')
+    expect(within(overview).getByRole('button', { name: linkedEmployee.name })).toBeInTheDocument()
+    expect(
+      within(overview).queryAllByRole('button', { name: `${inactiveEmployee.name} (${deHr.clock.inactiveSuffix})` }),
+    ).toHaveLength(times)
+
+    cleanup()
+    renderPage('/hr/clock?view=month&month=2026-08')
+
+    const table = screen.getByTestId('attendance-table')
+    expect(within(table).getByText(linkedEmployee.name)).toBeInTheDocument()
+    expect(within(table).queryAllByText(inactiveEmployee.name)).toHaveLength(times)
+
+    fireEvent.click(screen.getByTestId('month-attendance-export'))
+
+    const [csv] = apiMocks.downloadCsv.mock.calls[0] as [string]
+    expect(csv).toContain(linkedEmployee.name)
+    expect(csv.includes(inactiveEmployee.name)).toBe(hasEntry)
+  })
+
+  it.each([
+    ['is still loading', { isLoading: true }],
+    ['failed with a 500', { error: Object.assign(new Error('Server exploded'), { status: 500 }) }],
+  ])('AUT-2998: WHEN the own profile %s THEN nobody is preselected and a punch reaches no one', (_label, overrides) => {
+    const { punchEmployeeClock, punchClock } = setupMocks('ADMIN')
+    apiMocks.useHrMe.mockReturnValue(createQueryResult(undefined, overrides))
+    apiMocks.useEmployees.mockReturnValue(createQueryResult({ data: [secondEmployee], meta: { total: 1 } }))
+
+    renderPage()
+
+    expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue('')
+    const clockIn = screen.getByRole('button', { name: deHr.punchBar.clockIn })
+    expect(clockIn).toBeDisabled()
+    fireEvent.click(clockIn)
+    expect(punchEmployeeClock).not.toHaveBeenCalled()
+    expect(punchClock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['the employee id is unknown', {}],
+    ['the employee list failed', { isError: true, error: new Error('employees down') }],
+  ])('AUT-2998: WHEN %s THEN the month view still shows', (_label, overrides) => {
+    setupMocks('ADMIN')
+    apiMocks.useEmployees.mockReturnValue(createQueryResult({ data: [linkedEmployee], meta: { total: 1 } }, overrides))
+
+    renderPage('/hr/clock?view=month&employee=does-not-exist')
+
+    expect(screen.getByTestId('month-attendance-label')).toBeInTheDocument()
+    expect(screen.queryByTestId('clock-employee-not-found')).not.toBeInTheDocument()
   })
 
   it('AUT-1385: WHEN employee and day are changed THEN both are written to the URL', () => {

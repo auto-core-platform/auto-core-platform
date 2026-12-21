@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { buildActiveStaff, buildDayStaff } from './clock-staff'
 import { resolveEmployeeParam, useSearchParamValue, useDaySelection, useAttendanceView } from './clock-url-state'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
@@ -153,7 +154,9 @@ type ManagerAttendanceSectionProps = {
   selectedEmployeeId: string
   today: string
   timezone: string
+  /** Names of everyone who can be shown, former employees included. */
   employeeNames: ReadonlyMap<string, string>
+  inactiveIds: ReadonlySet<string>
   onSelectEmployee: (employeeId: string) => void
 }
 
@@ -199,6 +202,7 @@ function ManagerAttendanceSection({
   today,
   timezone,
   employeeNames,
+  inactiveIds,
   onSelectEmployee,
 }: ManagerAttendanceSectionProps & { t: TFunction<'hr'> }) {
   const { selectedDay, setSelectedDay, selectEmployeeAndDay } = useDaySelection(today)
@@ -211,6 +215,12 @@ function ManagerAttendanceSection({
     if (!attendanceError) return
     toast.error(getErrorMessage(attendanceError, t('clock.toast.loadAttendanceFailed')))
   }, [attendanceError, t])
+
+  const inactiveSuffix = t('clock.inactiveSuffix')
+  const dayStaff = useMemo(
+    () => buildDayStaff(employeeNames, inactiveIds, attendanceEvents, selectedEmployeeId, inactiveSuffix),
+    [employeeNames, inactiveIds, attendanceEvents, selectedEmployeeId, inactiveSuffix],
+  )
 
   const selectedEmployeeEvents = useMemo(
     () => attendanceEvents.filter((event) => event.employeeId === selectedEmployeeId),
@@ -326,7 +336,7 @@ function ManagerAttendanceSection({
             <InfoHint label={t('clock.correctionsHintLabel')}>{t('clock.correctionsHint')}</InfoHint>
           </div>
         </div>
-        <AddEntryButton t={t} employeeId={selectedEmployeeId} day={selectedDay} onAction={setEntryTarget} />
+        {selectedEmployeeId ? <AddEntryButton t={t} employeeId={selectedEmployeeId} day={selectedDay} onAction={setEntryTarget} /> : null}
       </div>
 
       <AutoClosedReviewPanel
@@ -360,7 +370,7 @@ function ManagerAttendanceSection({
         day={selectedDay}
         today={today}
         timezone={timezone}
-        employeeNames={employeeNames}
+        employeeNames={dayStaff}
         events={attendanceEvents}
         isLoading={isAttendanceLoading}
         hasError={Boolean(attendanceError)}
@@ -386,16 +396,23 @@ function ManagerAttendanceSection({
   )
 }
 
-function ManagerAttendanceView(props: ManagerAttendanceSectionProps & { t: TFunction<'hr'> }) {
+type ManagerAttendanceViewProps = ManagerAttendanceSectionProps & {
+  t: TFunction<'hr'>
+  /** Shown instead of the day view while the requested person cannot be shown; the month view does not depend on it. */
+  dayNotice: ReactNode
+}
+
+function ManagerAttendanceView({ dayNotice, ...props }: ManagerAttendanceViewProps) {
   const { view, setView, openDay } = useAttendanceView()
+  const activeStaff = useMemo(() => buildActiveStaff(props.employeeNames, props.inactiveIds), [props.employeeNames, props.inactiveIds])
+  const hasDayView = Boolean(props.selectedEmployeeId) || props.employeeNames.size > 0
+  const dayView = dayNotice ?? (hasDayView ? <ManagerAttendanceSection {...props} /> : null)
   return (
     <div className='space-y-4'>
       <AttendanceViewSwitch view={view} onChange={setView} t={props.t} />
       {view === 'month' ? (
-        <MonthAttendanceSection today={props.today} timezone={props.timezone} employeeNames={props.employeeNames} onOpenDay={openDay} />
-      ) : (
-        <ManagerAttendanceSection {...props} />
-      )}
+        <MonthAttendanceSection today={props.today} timezone={props.timezone} employeeNames={activeStaff} onOpenDay={openDay} />
+      ) : dayView}
     </div>
   )
 }
@@ -457,12 +474,12 @@ function resolveSelectionBlock(isMissing: boolean, isUnknown: boolean, isLoading
   return isLoading ? 'loading' : 'error'
 }
 
-function useSelectedEmployeeId(meEmployeeId: string, employeeOptions: readonly EmployeeOption[], optionsReady: boolean) {
+function useSelectedEmployeeId(fallbackId: string, employeeOptions: readonly EmployeeOption[], optionsReady: boolean) {
   const [employeeParam, setSelectedEmployeeId] = useSearchParamValue('employee')
   const { id: selectedEmployeeId, unknown: isEmployeeUnknown } = resolveEmployeeParam(
     employeeParam,
     employeeOptions,
-    meEmployeeId || employeeOptions[0]?.id || '',
+    fallbackId,
     optionsReady,
   )
 
@@ -491,10 +508,15 @@ function useSelectedEmployeeClock(
   }
 }
 
-function useEmployeeSelection(me: HrMeResponse | undefined, ownClockQuery: ClockQuery) {
+function useEmployeeSelection(me: HrMeResponse | undefined, ownClockQuery: ClockQuery, hasNoOwnEmployee: boolean) {
   const meEmployeeId = me?.employee.id ?? ''
   const { employeeOptions, isEmployeesLoading, employeesError, optionsReady } = useClockEmployeeOptions(me)
-  const { selectedEmployeeId, isEmployeeUnknown, isRequestedMissing, setSelectedEmployeeId } = useSelectedEmployeeId(meEmployeeId, employeeOptions, optionsReady)
+  const { selectedEmployeeId, isEmployeeUnknown, isRequestedMissing, setSelectedEmployeeId } = useSelectedEmployeeId(
+    // Another person is preselected only when the account is known to have no employee, never while or after /hr/me failed.
+    meEmployeeId || (hasNoOwnEmployee ? employeeOptions[0]?.id ?? '' : ''),
+    employeeOptions,
+    optionsReady,
+  )
   const selectedClock = useSelectedEmployeeClock(selectedEmployeeId, meEmployeeId, ownClockQuery)
 
   const selectedOption = employeeOptions.find((employee) => employee.id === selectedEmployeeId)
@@ -505,6 +527,7 @@ function useEmployeeSelection(me: HrMeResponse | undefined, ownClockQuery: Clock
     selectionBlock: resolveSelectionBlock(isRequestedMissing, isEmployeeUnknown, isEmployeesLoading),
     employeesError,
     selectedEmployeeId,
+    inactiveIds: useMemo(() => new Set(employeeOptions.filter((employee) => !employee.isActive).map((employee) => employee.id)), [employeeOptions]),
     selectedEmployeeName: selectedOption?.name,
     isSelectedInactive: selectedOption?.isActive === false,
     setSelectedEmployeeId,
@@ -535,6 +558,7 @@ function useOwnClock(t: TFunction<'hr'>) {
 
   return {
     me: meQuery.data,
+    hasNoOwnEmployee: getErrorStatus(meQuery.error) === 403,
     clockQuery,
     canManageAttendance,
     view: resolveClockView(canManageAttendance, isMissingEmployee, meQuery, clockQuery),
@@ -619,7 +643,7 @@ function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps
           onChange={(event) => selection.setSelectedEmployeeId(event.target.value)}
           className='flex h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base max-lg:min-h-11 pointer-coarse:min-h-11 sm:w-auto sm:min-w-48 md:text-sm'
         >
-          {selection.selectionBlock ? <option value='' disabled>{t('clock.employeeNotFound.placeholder')}</option> : null}
+          {!selection.selectedEmployeeId ? <option value='' disabled>{t('clock.employeeNotFound.placeholder')}</option> : null}
           {selection.employeeOptions.map((employee) => (
             <option key={employee.id} value={employee.id}>
               {employee.isActive ? employee.name : `${employee.name} (${t('clock.inactiveSuffix')})`}
@@ -686,7 +710,9 @@ type ClockPageBodyProps = {
   todayEvents: readonly AttendanceEvent[]
   todaySummary: HrClockResponse['summary'] | undefined
   timezone: string
+  isManager: boolean
   managerEmployeeId: string
+  inactiveIds: ReadonlySet<string>
   selectionBlock: SelectionBlock
   employeesError: unknown
   employeeNames: ReadonlyMap<string, string>
@@ -719,7 +745,9 @@ function ClockPageBody({
   todayEvents,
   todaySummary,
   timezone,
+  isManager,
   managerEmployeeId,
+  inactiveIds,
   selectionBlock,
   employeesError,
   employeeNames,
@@ -738,15 +766,17 @@ function ClockPageBody({
     )
   }
 
-  if (selectionBlock) return <SelectionBlockNotice t={t} block={selectionBlock} error={employeesError} />
+  const dayNotice = selectionBlock ? <SelectionBlockNotice t={t} block={selectionBlock} error={employeesError} /> : null
 
   return (
     <>
-      {hasOwnClock && !managerEmployeeId ? <TodayTimelineSection events={todayEvents} summary={todaySummary} timezone={timezone} t={t} /> : null}
+      {hasOwnClock && !isManager ? <TodayTimelineSection events={todayEvents} summary={todaySummary} timezone={timezone} t={t} /> : null}
 
-      {managerEmployeeId ? (
+      {isManager ? (
         <ManagerAttendanceView
           t={t}
+          dayNotice={dayNotice}
+          inactiveIds={inactiveIds}
           selectedEmployeeId={managerEmployeeId}
           today={getTenantLocalToday(todayEvents, timezone)}
           timezone={timezone}
@@ -763,7 +793,7 @@ export default function HrClockPage() {
   useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
 
   const own = useOwnClock(t)
-  const selection = useEmployeeSelection(own.me, own.clockQuery)
+  const selection = useEmployeeSelection(own.me, own.clockQuery, own.hasNoOwnEmployee)
   const punch = useClockPunchHandlers(t, selection)
   const employeeNames = useMemo(
     () => new Map(selection.employeeOptions.map((employee) => [employee.id, employee.name])),
@@ -794,7 +824,9 @@ export default function HrClockPage() {
         todayEvents={own.todayEvents}
         todaySummary={own.todaySummary}
         timezone={resolveClockTimezone(selection.response, own.me)}
+        isManager={own.canManageAttendance}
         managerEmployeeId={own.canManageAttendance ? selection.selectedEmployeeId : ''}
+        inactiveIds={selection.inactiveIds}
         selectionBlock={own.canManageAttendance ? selection.selectionBlock : null}
         employeesError={selection.employeesError}
         employeeNames={employeeNames}
