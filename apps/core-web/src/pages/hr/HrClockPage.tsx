@@ -238,40 +238,49 @@ function useAttendanceTablePage(
   return { pagedRows, pageCount }
 }
 
-function ManagerAttendanceSection({
+function ManagerAttendanceHeader({ t, employeeId, day, onAction }: {
+  t: TFunction<'hr'>
+  employeeId: string
+  day: string
+  onAction: (target: AttendanceEntryTarget) => void
+}) {
+  return (
+    <div className='flex flex-col justify-between gap-4 rounded-lg border bg-card p-4 lg:flex-row lg:items-end'>
+      <div>
+        <div className='flex items-center gap-2'>
+          <h2 id='team-attendance-heading' className='text-lg font-semibold'>{t('clock.teamAttendance')}</h2>
+          <InfoHint label={t('clock.correctionsHintLabel')}>{t('clock.correctionsHint')}</InfoHint>
+        </div>
+      </div>
+      {employeeId ? <AddEntryButton t={t} employeeId={employeeId} day={day} onAction={onAction} /> : null}
+    </div>
+  )
+}
+
+/** Entry list of the selected person for the selected day, with its own search, sort and pagination. */
+function AttendanceDetailSection({
   t,
-
-  selectedEmployeeId,
-  today,
-  timezone,
   employeeNames,
-  inactiveIds,
-  onSelectEmployee,
-}: ManagerAttendanceSectionProps & { t: TFunction<'hr'> }) {
-  const { selectedDay, setSelectedDay, selectEmployeeAndDay } = useDaySelection(today)
-  const [entryTarget, setEntryTarget] = useState<AttendanceEntryTarget | null>(null)
+  selectedEmployeeId,
+  selectedDay,
+  timezone,
+  dayEvents,
+  isLoading,
+  onAction,
+}: {
+  t: TFunction<'hr'>
+  employeeNames: ReadonlyMap<string, string>
+  selectedEmployeeId: string
+  selectedDay: string
+  timezone: string
+  dayEvents: AttendanceEvent[]
+  isLoading: boolean
+  onAction: (target: AttendanceEntryTarget) => void
+}) {
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
-  const { data: attendanceEvents = [], isLoading: isAttendanceLoading, error: attendanceError } =
-    useHrAttendance(selectedDay, selectedDay)
-
-  useEffect(() => {
-    if (!attendanceError) return
-    toast.error(getErrorMessage(attendanceError, t('clock.toast.loadAttendanceFailed')))
-  }, [attendanceError, t])
-
-  const inactiveSuffix = t('clock.inactiveSuffix')
-  const dayStaff = useMemo(
-    () => buildDayStaff(employeeNames, inactiveIds, attendanceEvents, selectedEmployeeId, inactiveSuffix),
-    [employeeNames, inactiveIds, attendanceEvents, selectedEmployeeId, inactiveSuffix],
-  )
-
-  const selectedEmployeeEvents = useMemo(
-    () => attendanceEvents.filter((event) => event.employeeId === selectedEmployeeId),
-    [attendanceEvents, selectedEmployeeId],
-  )
 
   const attendanceRows = useMemo<AttendanceTableRow[]>(
-    () => selectedEmployeeEvents.map((event) => ({
+    () => dayEvents.map((event) => ({
       id: event.id,
       employee: employeeNames.get(event.employeeId) ?? '',
       day: getEventDay(event.occurredAt, timezone) ?? selectedDay,
@@ -281,7 +290,7 @@ function ManagerAttendanceSection({
       note: event.note ?? '',
       record: event,
     })),
-    [selectedEmployeeEvents, timezone, employeeNames, selectedDay],
+    [dayEvents, timezone, employeeNames, selectedDay],
   )
 
   const { pagedRows, pageCount } = useAttendanceTablePage(attendanceRows, queryParams, setPagination)
@@ -335,23 +344,64 @@ function ManagerAttendanceSection({
       {
         id: 'actions',
         header: () => <span className='sr-only'>{t('clock.actions')}</span>,
-        cell: ({ row }) => <EntryRowActions t={t} record={row.original.record} dayEvents={selectedEmployeeEvents} onAction={setEntryTarget} />,
+        cell: ({ row }) => <EntryRowActions t={t} record={row.original.record} dayEvents={dayEvents} onAction={onAction} />,
       },
     ],
-    [t, selectedEmployeeEvents],
+    [t, dayEvents, onAction],
+  )
+
+  return (
+    <>
+      <AttendanceDetailHeading t={t} name={employeeNames.get(selectedEmployeeId)} />
+
+      <DataTable
+        columns={columns}
+        data={pagedRows}
+        pageCount={pageCount}
+        isLoading={isLoading}
+        searchPlaceholder={t('clock.searchPlaceholder')}
+        csvFileName={getAttendanceCsvFileName(employeeNames.get(selectedEmployeeId), selectedDay)}
+        setPagination={setPagination}
+        {...tableState}
+      />
+    </>
+  )
+}
+
+function ManagerAttendanceSection({
+  t,
+
+  selectedEmployeeId,
+  today,
+  timezone,
+  employeeNames,
+  inactiveIds,
+  onSelectEmployee,
+}: ManagerAttendanceSectionProps & { t: TFunction<'hr'> }) {
+  const { selectedDay, setSelectedDay, selectEmployeeAndDay } = useDaySelection(today)
+  const [entryTarget, setEntryTarget] = useState<AttendanceEntryTarget | null>(null)
+  const { data: attendanceEvents = [], isLoading: isAttendanceLoading, error: attendanceError } =
+    useHrAttendance(selectedDay, selectedDay)
+
+  useEffect(() => {
+    if (!attendanceError) return
+    toast.error(getErrorMessage(attendanceError, t('clock.toast.loadAttendanceFailed')))
+  }, [attendanceError, t])
+
+  const inactiveSuffix = t('clock.inactiveSuffix')
+  const dayStaff = useMemo(
+    () => buildDayStaff(employeeNames, inactiveIds, attendanceEvents, selectedEmployeeId, inactiveSuffix),
+    [employeeNames, inactiveIds, attendanceEvents, selectedEmployeeId, inactiveSuffix],
+  )
+
+  const selectedEmployeeEvents = useMemo(
+    () => attendanceEvents.filter((event) => event.employeeId === selectedEmployeeId),
+    [attendanceEvents, selectedEmployeeId],
   )
 
   return (
     <section className='space-y-4' aria-labelledby='team-attendance-heading'>
-      <div className='flex flex-col justify-between gap-4 rounded-lg border bg-card p-4 lg:flex-row lg:items-end'>
-        <div>
-          <div className='flex items-center gap-2'>
-            <h2 id='team-attendance-heading' className='text-lg font-semibold'>{t('clock.teamAttendance')}</h2>
-            <InfoHint label={t('clock.correctionsHintLabel')}>{t('clock.correctionsHint')}</InfoHint>
-          </div>
-        </div>
-        {selectedEmployeeId ? <AddEntryButton t={t} employeeId={selectedEmployeeId} day={selectedDay} onAction={setEntryTarget} /> : null}
-      </div>
+      <ManagerAttendanceHeader t={t} employeeId={selectedEmployeeId} day={selectedDay} onAction={setEntryTarget} />
 
       <AutoClosedReviewPanel
         today={today}
@@ -392,17 +442,15 @@ function ManagerAttendanceSection({
         onSelectEmployee={onSelectEmployee}
       />
 
-      <AttendanceDetailHeading t={t} name={employeeNames.get(selectedEmployeeId)} />
-
-      <DataTable
-        columns={columns}
-        data={pagedRows}
-        pageCount={pageCount}
+      <AttendanceDetailSection
+        t={t}
+        employeeNames={employeeNames}
+        selectedEmployeeId={selectedEmployeeId}
+        selectedDay={selectedDay}
+        timezone={timezone}
+        dayEvents={selectedEmployeeEvents}
         isLoading={isAttendanceLoading}
-        searchPlaceholder={t('clock.searchPlaceholder')}
-        csvFileName={getAttendanceCsvFileName(employeeNames.get(selectedEmployeeId), selectedDay)}
-        setPagination={setPagination}
-        {...tableState}
+        onAction={setEntryTarget}
       />
 
       <AttendanceEntryDialog target={entryTarget} timezone={timezone} dayEvents={selectedEmployeeEvents} employeeNames={employeeNames} onRetarget={setEntryTarget} onClose={() => setEntryTarget(null)} />
