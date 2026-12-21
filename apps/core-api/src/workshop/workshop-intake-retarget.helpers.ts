@@ -74,6 +74,39 @@ export interface ReleaseActiveOrderReservationsParams {
   partsRequisitionService: Pick<PartsRequisitionService, 'releaseReservation'>;
 }
 
+async function resolveSiteFallbackReturnBin(
+  params: ReleaseActiveOrderReservationsParams,
+  reservation: {
+    location_id?: string | null;
+    workshop_task_line_item?: { catalog_item_id: string | null } | null;
+  },
+): Promise<string | null> {
+  const siteId = params.siteId;
+  if (!siteId) {
+    return null;
+  }
+  if (reservation.location_id) {
+    const originBin = await findActiveSiteBin(
+      params.tx,
+      params.tenantId,
+      siteId,
+      reservation.location_id,
+    );
+    if (originBin) {
+      return originBin.id;
+    }
+  }
+  const defaultBin = await resolveDefaultSiteBin({
+    db: params.tx,
+    tenantId: params.tenantId,
+    siteId,
+    catalogItemId: reservation.workshop_task_line_item?.catalog_item_id ?? null,
+    originLocationId: reservation.location_id ?? null,
+    defaultLocations: params.defaultLocations,
+  });
+  return defaultBin?.id ?? null;
+}
+
 async function resolveReturnLocationForStagedReservation(
   params: ReleaseActiveOrderReservationsParams,
   reservation: {
@@ -88,31 +121,9 @@ async function resolveReturnLocationForStagedReservation(
   if (explicitOverride) {
     return explicitOverride;
   }
-  const siteId = params.siteId;
-  if (siteId && reservation.location_id) {
-    const originBin = await findActiveSiteBin(
-      params.tx,
-      params.tenantId,
-      siteId,
-      reservation.location_id,
-    );
-    if (originBin) {
-      return originBin.id;
-    }
-  }
-  if (siteId) {
-    const defaultBin = await resolveDefaultSiteBin({
-      db: params.tx,
-      tenantId: params.tenantId,
-      siteId,
-      catalogItemId:
-        reservation.workshop_task_line_item?.catalog_item_id ?? null,
-      originLocationId: reservation.location_id ?? null,
-      defaultLocations: params.defaultLocations,
-    });
-    if (defaultBin) {
-      return defaultBin.id;
-    }
+  const fallbackBinId = await resolveSiteFallbackReturnBin(params, reservation);
+  if (fallbackBinId) {
+    return fallbackBinId;
   }
   throw new UnprocessableEntityException({
     code: 'WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED',

@@ -35,6 +35,92 @@ function formatBinLabel(bin: { code: string; name: string }): string {
   return bin.name && bin.code && bin.name !== bin.code ? `${bin.name} (${bin.code})` : bin.name || bin.code
 }
 
+interface StagedPartReturnRowProps {
+  part: CancelWorkshopOrderPreviewItem
+  bins: StorageLocation[]
+  selectedId: string
+  isCancelling: boolean
+  onReturnLocationChange?: (reservationId: string, locationId: string) => void
+}
+
+function resolveStagedPartDisplay(
+  part: CancelWorkshopOrderPreviewItem,
+  bins: StorageLocation[],
+  selectedId: string,
+) {
+  const selectedBin =
+    bins.find((bin) => bin.id === selectedId) ??
+    (part.resolvedLocation?.id === selectedId ? part.resolvedLocation : undefined)
+  const availableBins =
+    selectedBin && !bins.some((b) => b.id === selectedBin.id) ? [selectedBin, ...bins] : bins
+  return {
+    selectedBin,
+    availableBins,
+    partLabel: part.itemNo || part.description,
+    showDefaultHint: part.resolutionSource === 'default' && selectedId === part.resolvedLocation?.id,
+  }
+}
+
+function StagedPartReturnRow({
+  part,
+  bins,
+  selectedId,
+  isCancelling,
+  onReturnLocationChange,
+}: StagedPartReturnRowProps) {
+  const { t } = useTranslation('workshop')
+  const formatQty = useQuantityWithUnit()
+  const { selectedBin, availableBins, partLabel, showDefaultHint } = resolveStagedPartDisplay(
+    part,
+    bins,
+    selectedId,
+  )
+  const qtyWithUnit = formatQty(part.quantity, part.unit)
+  const summaryText = selectedBin
+    ? t('statusMenu.dialog.returnLine', {
+        quantity: qtyWithUnit,
+        part: partLabel,
+        location: selectedBin.name || selectedBin.code,
+      })
+    : t('statusMenu.dialog.returnLineMissing', {
+        quantity: qtyWithUnit,
+        part: partLabel,
+      })
+
+  return (
+    <li className="rounded-md border bg-muted/30 p-3 space-y-2" data-testid={`cancel-staged-part-${part.reservationId}`}>
+      <div className="space-y-0.5">
+        <p className="text-sm font-medium leading-snug">{summaryText}</p>
+        {part.itemNo && part.description ? <p className="text-xs text-muted-foreground">{part.description}</p> : null}
+        {showDefaultHint ? (
+          <p className="text-xs text-muted-foreground">{t('statusMenu.dialog.defaultBinHint')}</p>
+        ) : null}
+      </div>
+
+      <Select
+        value={selectedId}
+        onValueChange={(value) => onReturnLocationChange?.(part.reservationId, value)}
+        disabled={isCancelling}
+      >
+        <SelectTrigger
+          className="min-h-11 w-full"
+          aria-label={`${t('statusMenu.dialog.returnLocationLabel')}: ${partLabel}`}
+          data-testid={`cancel-return-bin-${part.reservationId}`}
+        >
+          <SelectValue placeholder={t('statusMenu.dialog.returnLocationPlaceholder')} />
+        </SelectTrigger>
+        <SelectContent>
+          {availableBins.map((bin) => (
+            <SelectItem key={bin.id} value={bin.id}>
+              {formatBinLabel(bin)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </li>
+  )
+}
+
 /** Confirmation before an order is cancelled (AUT-2499, AUT-3124); the server re-checks every rule. */
 export function CancelOrderDialog({
   open,
@@ -50,7 +136,6 @@ export function CancelOrderDialog({
   onConfirm,
 }: CancelOrderDialogProps) {
   const { t } = useTranslation('workshop')
-  const formatQty = useQuantityWithUnit()
   const reasonId = useId()
 
   const hasMissingBin = stagedParts.some((part) => !selectedLocations[part.reservationId])
@@ -82,68 +167,16 @@ export function CancelOrderDialog({
                   {t('statusMenu.dialog.returnHeading')}
                 </p>
                 <ul className="space-y-2.5">
-                  {stagedParts.map((part) => {
-                    const selectedId = selectedLocations[part.reservationId] ?? ''
-                    const selectedBin =
-                      bins.find((bin) => bin.id === selectedId) ??
-                      (part.resolvedLocation?.id === selectedId ? part.resolvedLocation : undefined)
-                    const partLabel = part.itemNo || part.description
-                    const qtyWithUnit = formatQty(part.quantity, part.unit)
-                    const summaryText = selectedBin
-                      ? t('statusMenu.dialog.returnLine', {
-                          quantity: qtyWithUnit,
-                          part: partLabel,
-                          location: selectedBin.name || selectedBin.code,
-                        })
-                      : t('statusMenu.dialog.returnLineMissing', {
-                          quantity: qtyWithUnit,
-                          part: partLabel,
-                        })
-
-                    const availableBins =
-                      selectedBin && !bins.some((b) => b.id === selectedBin.id)
-                        ? [selectedBin, ...bins]
-                        : bins
-
-                    return (
-                      <li
-                        key={part.reservationId}
-                        className="rounded-md border bg-muted/30 p-3 space-y-2"
-                        data-testid={`cancel-staged-part-${part.reservationId}`}
-                      >
-                        <div className="space-y-0.5">
-                          <p className="text-sm font-medium leading-snug">{summaryText}</p>
-                          {part.itemNo && part.description ? (
-                            <p className="text-xs text-muted-foreground">{part.description}</p>
-                          ) : null}
-                          {part.resolutionSource === 'default' && selectedId === part.resolvedLocation?.id ? (
-                            <p className="text-xs text-muted-foreground">{t('statusMenu.dialog.defaultBinHint')}</p>
-                          ) : null}
-                        </div>
-
-                        <Select
-                          value={selectedId}
-                          onValueChange={(value) => onReturnLocationChange?.(part.reservationId, value)}
-                          disabled={isCancelling}
-                        >
-                          <SelectTrigger
-                            className="min-h-11 w-full"
-                            aria-label={`${t('statusMenu.dialog.returnLocationLabel')}: ${partLabel}`}
-                            data-testid={`cancel-return-bin-${part.reservationId}`}
-                          >
-                            <SelectValue placeholder={t('statusMenu.dialog.returnLocationPlaceholder')} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {availableBins.map((bin) => (
-                              <SelectItem key={bin.id} value={bin.id}>
-                                {formatBinLabel(bin)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </li>
-                    )
-                  })}
+                  {stagedParts.map((part) => (
+                    <StagedPartReturnRow
+                      key={part.reservationId}
+                      part={part}
+                      bins={bins}
+                      selectedId={selectedLocations[part.reservationId] ?? ''}
+                      isCancelling={isCancelling}
+                      onReturnLocationChange={onReturnLocationChange}
+                    />
+                  ))}
                 </ul>
               </div>
             ) : null}

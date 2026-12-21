@@ -75,6 +75,7 @@ export const workshopKeys = {
   taskChecklist: (orderId: string, taskId: string) =>
     [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
   order: (id: string) => workshopKeys.detail(id),
+  cancelPreview: (id: string) => [...workshopKeys.order(id), 'cancel-preview'] as const,
   taskLineItemsSave: () => [...workshopKeys.all, 'task-line-items'] as const,
   search: (query: string) => [...workshopKeys.all, 'search', query] as const,
   planner: (from?: string, to?: string, bayId?: string) =>
@@ -736,7 +737,7 @@ export type CancelWorkshopOrderInput =
 
 export const useWorkshopOrderCancelPreview = (orderId: string, enabled: boolean) =>
   useQuery<CancelWorkshopOrderPreviewResponse>({
-    queryKey: [...workshopKeys.order(orderId), 'cancel-preview'] as const,
+    queryKey: workshopKeys.cancelPreview(orderId),
     queryFn: async () => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/cancel-preview`)
       if (!response.ok) throw await parseErrorResponse(response, 'Failed to load staged parts for cancellation')

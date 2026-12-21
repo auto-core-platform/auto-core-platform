@@ -85,10 +85,19 @@ async function assertNothingStarted(
   }
 }
 
-export async function executeGetCancelPreview(
+async function loadActiveSiteOrderForCancel(
   services: WorkshopIntakeServices,
   id: string,
-): Promise<CancelWorkshopOrderPreviewResponseDto> {
+): Promise<{
+  tenantId: string;
+  persistedSiteId: string;
+  existing: {
+    status: WorkshopOrderStatus;
+    site_id: string | null;
+    purpose: WorkshopOrderPurpose;
+    staging_location_id: string | null;
+  };
+}> {
   assertWorkshopTaskWriteRole(
     services.tenantContext,
     'Cancelling a workshop order',
@@ -100,7 +109,12 @@ export async function executeGetCancelPreview(
 
   const existing = await services.prisma.workshopOrder.findFirst({
     where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
-    select: { site_id: true },
+    select: {
+      status: true,
+      site_id: true,
+      purpose: true,
+      staging_location_id: true,
+    },
   });
   if (!existing) {
     throw new NotFoundException(`Workshop order ${id} not found`);
@@ -110,6 +124,17 @@ export async function executeGetCancelPreview(
     'Workshop order site ownership is required',
   );
   assertActiveSiteMatch(false, persistedSiteId, activeSiteId, id);
+  return { tenantId, persistedSiteId, existing };
+}
+
+export async function executeGetCancelPreview(
+  services: WorkshopIntakeServices,
+  id: string,
+): Promise<CancelWorkshopOrderPreviewResponseDto> {
+  const { tenantId, persistedSiteId } = await loadActiveSiteOrderForCancel(
+    services,
+    id,
+  );
 
   const reservations = await services.prisma.partsReservation.findMany({
     where: {
@@ -179,32 +204,8 @@ export async function executeCancelWorkshopOrder(
   id: string,
   dto?: CancelWorkshopOrderDto,
 ): Promise<WorkshopOrderWithRelations> {
-  assertWorkshopTaskWriteRole(
-    services.tenantContext,
-    'Cancelling a workshop order',
-  );
-
-  const tenantId = await services.tenantContext.getTenantId();
-  const activeSiteId = await services.siteContext.getSiteId();
-  const authorizedSiteIds = await services.siteContext.listAuthorizedSiteIds();
-
-  const existing = await services.prisma.workshopOrder.findFirst({
-    where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
-    select: {
-      status: true,
-      site_id: true,
-      purpose: true,
-      staging_location_id: true,
-    },
-  });
-  if (!existing) {
-    throw new NotFoundException(`Workshop order ${id} not found`);
-  }
-  const persistedSiteId = assertPersistedSiteId(
-    existing.site_id,
-    'Workshop order site ownership is required',
-  );
-  assertActiveSiteMatch(false, persistedSiteId, activeSiteId, id);
+  const { tenantId, persistedSiteId, existing } =
+    await loadActiveSiteOrderForCancel(services, id);
   if (!CANCELLABLE_ORDER_STATUSES.includes(existing.status)) {
     throw notCancellable(
       'Only a scheduled or checked-in order can be cancelled.',
