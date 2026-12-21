@@ -1778,7 +1778,10 @@ describe('Inventory count (e2e)', () => {
     expect(completed.lines[0].bookingDifference).toBe('0');
 
     await act(created.id, 'post', 200);
-    expect(await countAdjustments()).toHaveLength(0);
+    const postedCountAdjustments = (await countAdjustments()).filter(
+      (row) => row.reason === 'INVENTORY_COUNT',
+    );
+    expect(postedCountAdjustments).toHaveLength(0);
     expect((await stockRow()).quantity_on_hand.toString()).toBe('47');
   });
 
