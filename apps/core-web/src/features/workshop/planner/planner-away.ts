@@ -8,7 +8,8 @@ export type LeaveDayPart = PlannerEmployeeAway['dayPart']
 export type PlannerAwayEntry = { name: string; dayPart: LeaveDayPart }
 export type PlannerAwayDay = { date: string; names: string[]; entries: PlannerAwayEntry[] }
 
-function combineDayParts(parts: LeaveDayPart[]): LeaveDayPart {
+/** One effective day part of all leaves of a day (MORNING + AFTERNOON make a full day). */
+export function combineDayParts(parts: LeaveDayPart[]): LeaveDayPart {
   if (parts.includes('FULL') || (parts.includes('MORNING') && parts.includes('AFTERNOON'))) return 'FULL'
   return parts[0] ?? 'FULL'
 }

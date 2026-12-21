@@ -1,5 +1,5 @@
 import type { PlannerBooking } from '@/api/workshop'
-import type { LeaveDayPart, PlannerEmployeeAway } from './planner-away'
+import { combineDayParts, type LeaveDayPart, type PlannerEmployeeAway } from './planner-away'
 
 export const NO_MECHANIC_ROW_ID = 'none'
 
@@ -35,9 +35,7 @@ export function mechanicAwayDayPartOn(
   const parts = employeesAway
     .filter((away) => away.employeeId === mechanicId && away.startOn <= date && away.endOn >= date)
     .map((away): LeaveDayPart => away.dayPart ?? 'FULL')
-  if (parts.length === 0) return null
-  if (parts.includes('FULL') || (parts.includes('MORNING') && parts.includes('AFTERNOON'))) return 'FULL'
-  return parts[0]
+  return parts.length === 0 ? null : combineDayParts(parts)
 }
 
 export function isMechanicAwayOn(mechanicId: string, date: string, employeesAway: PlannerEmployeeAway[]): boolean {
