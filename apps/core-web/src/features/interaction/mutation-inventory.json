@@ -641,6 +641,13 @@
       "serverConfirmedReason": "Editing a purchase invoice writes prices and tax. The server recalculates the totals."
     },
     {
+      "operationId": "purchase-invoice.assign-legal-entity",
+      "owningHook": "useAssignPurchaseInvoiceLegalEntity",
+      "sourceFile": "api/usePurchaseInvoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The legal entity decides at which entity the bill is exported. The server checks the tenant and export state."
+    },
+    {
       "operationId": "purchase-invoice.document.upload",
       "owningHook": "useUploadPurchaseInvoiceDocument",
       "sourceFile": "api/purchase-invoice-document.ts",

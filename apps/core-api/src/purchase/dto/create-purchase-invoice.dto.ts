@@ -77,6 +77,15 @@ export class CreatePurchaseInvoiceDto {
   @IsNotEmpty()
   vendorId!: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Legal entity of the bill. Omit to use the active site (AUT-2882).',
+  })
+  @IsUUID()
+  @IsOptional()
+  legalEntityId?: string;
+
   @ApiProperty()
   // Blank after trim is rejected in the service with a dedicated error code.
   @TrimText()
@@ -137,4 +146,11 @@ export class PostPurchaseInvoiceDto {
   @IsOptional()
   @IsBoolean()
   acknowledgeTotalDifference?: boolean;
+}
+
+export class AssignPurchaseInvoiceLegalEntityDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  @IsNotEmpty()
+  legalEntityId!: string;
 }

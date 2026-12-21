@@ -2966,6 +2966,46 @@
         ]
       }
     },
+    "/api/purchase-invoices/{id}/legal-entity": {
+      "patch": {
+        "operationId": "PurchaseInvoiceController_assignLegalEntity",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignPurchaseInvoiceLegalEntityDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/{id}/document": {
       "post": {
         "operationId": "PurchaseInvoiceController_uploadDocument",
@@ -8887,6 +8927,7 @@
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
                 "MISSING_CREDITOR_ACCOUNT",
+                "MISSING_LEGAL_ENTITY",
                 "PURCHASE_NUMBER_UNWRITABLE",
                 "EXPORT_AMOUNT_UNWRITABLE",
                 "PURCHASE_PROFILE_UNSUPPORTED",
@@ -12023,6 +12064,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/cancel-preview": {
+      "get": {
+        "operationId": "WorkshopController_getCancelPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelWorkshopOrderPreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview staged parts and their return bins before cancelling a workshop order (AUT-3124)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/cancel": {
       "post": {
         "operationId": "WorkshopController_cancelOrder",
@@ -12054,6 +12126,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelWorkshopOrderDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -23637,6 +23719,61 @@
         ]
       }
     },
+    "/api/hr/attendance/day-totals": {
+      "get": {
+        "operationId": "HrController_attendanceDayTotals",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-22",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceDayTotalsDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN only, max 31 days)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/attendance/summary": {
       "get": {
         "operationId": "HrController_attendanceSummary",
@@ -24644,6 +24781,256 @@
         "summary": "Human review of inspector evidence document",
         "tags": [
           "employees"
+        ]
+      }
+    },
+    "/api/tenant-members": {
+      "get": {
+        "operationId": "TenantMemberController_findAll",
+        "parameters": [
+          {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "description": "Include inactive memberships when true",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-based)",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search by email or user name",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMembersListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/invite": {
+      "post": {
+        "operationId": "TenantMemberController_invite",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteTenantMemberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}/resend-invite": {
+      "post": {
+        "operationId": "TenantMemberController_resendInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}/sites": {
+      "get": {
+        "operationId": "TenantMemberController_getSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberSitesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      },
+      "put": {
+        "operationId": "TenantMemberController_setSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantMemberSitesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberSitesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}": {
+      "patch": {
+        "operationId": "TenantMemberController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantMemberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      },
+      "delete": {
+        "operationId": "TenantMemberController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "tenant-members"
         ]
       }
     },
@@ -26372,256 +26759,6 @@
         "summary": "Update runtime operational log level with optional expiration duration",
         "tags": [
           "admin-settings"
-        ]
-      }
-    },
-    "/api/tenant-members": {
-      "get": {
-        "operationId": "TenantMemberController_findAll",
-        "parameters": [
-          {
-            "name": "includeInactive",
-            "required": false,
-            "in": "query",
-            "description": "Include inactive memberships when true",
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "type": "number"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "Page number (1-based)",
-            "schema": {
-              "minimum": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "search",
-            "required": false,
-            "in": "query",
-            "description": "Search by email or user name",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantMembersListResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "tenant-members"
-        ]
-      }
-    },
-    "/api/tenant-members/invite": {
-      "post": {
-        "operationId": "TenantMemberController_invite",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InviteTenantMemberDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "tenant-members"
-        ]
-      }
-    },
-    "/api/tenant-members/{id}/resend-invite": {
-      "post": {
-        "operationId": "TenantMemberController_resendInvite",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "tenant-members"
-        ]
-      }
-    },
-    "/api/tenant-members/{id}/sites": {
-      "get": {
-        "operationId": "TenantMemberController_getSites",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantMemberSitesDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "tenant-members"
-        ]
-      },
-      "put": {
-        "operationId": "TenantMemberController_setSites",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TenantMemberSitesDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantMemberSitesDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "tenant-members"
-        ]
-      }
-    },
-    "/api/tenant-members/{id}": {
-      "patch": {
-        "operationId": "TenantMemberController_update",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateTenantMemberDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantMemberResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "tenant-members"
-        ]
-      },
-      "delete": {
-        "operationId": "TenantMemberController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "tenant-members"
         ]
       }
     },
@@ -37046,6 +37183,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Legal entity of the bill. Omit to use the active site (AUT-2882)."
+          },
           "vendorInvoiceNumber": {
             "type": "string"
           },
@@ -37322,6 +37464,11 @@
           "vendor": {
             "$ref": "#/components/schemas/VendorResponseDto"
           },
+          "legal_entity_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
           "invoice_number": {
             "type": "string",
             "nullable": true,
@@ -37530,6 +37677,18 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "AssignPurchaseInvoiceLegalEntityDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "legalEntityId"
         ]
       },
       "PostPurchaseInvoiceDto": {
@@ -46345,6 +46504,7 @@
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
+              "MISSING_LEGAL_ENTITY",
               "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
@@ -46441,6 +46601,7 @@
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
+              "MISSING_LEGAL_ENTITY",
               "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
@@ -52689,6 +52850,145 @@
         "required": [
           "expectedUpdatedAt"
         ]
+      },
+      "CancelWorkshopOrderPreviewLocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ]
+      },
+      "CancelWorkshopOrderPreviewItemDto": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string"
+          },
+          "lineItemId": {
+            "type": "string"
+          },
+          "itemNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "originLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "defaultLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "resolvedLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "resolutionSource": {
+            "type": "string",
+            "enum": [
+              "origin",
+              "default",
+              "none"
+            ]
+          }
+        },
+        "required": [
+          "reservationId",
+          "lineItemId",
+          "itemNo",
+          "description",
+          "quantity",
+          "unit",
+          "originLocation",
+          "defaultLocation",
+          "resolvedLocation",
+          "resolutionSource"
+        ]
+      },
+      "CancelWorkshopOrderPreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "stagedParts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderPreviewItemDto"
+            }
+          }
+        },
+        "required": [
+          "stagedParts"
+        ]
+      },
+      "CancelWorkshopOrderReturnLocationDto": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "reservationId",
+          "locationId"
+        ]
+      },
+      "CancelWorkshopOrderDto": {
+        "type": "object",
+        "properties": {
+          "returnLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Fallback return bin ID for staged parts when no per-reservation override is given."
+          },
+          "returnLocations": {
+            "description": "Per-reservation return bin overrides for staged parts.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderReturnLocationDto"
+            }
+          }
+        }
       },
       "CreateWorkshopTaskDto": {
         "type": "object",
@@ -66528,6 +66828,11 @@
             "nullable": true,
             "description": "Display name of the linked login, or null when it has none."
           },
+          "loginActive": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Whether the linked tenant member login is active, or null if no login is linked."
+          },
           "motherLanguageCode": {
             "type": "string",
             "nullable": true,
@@ -66793,6 +67098,14 @@
           "annualLeaveMinutes": {
             "type": "number",
             "minimum": 0
+          },
+          "lockLogin": {
+            "type": "boolean",
+            "description": "Only with isActive=false: also deactivate the linked tenant member login."
+          },
+          "unlockLogin": {
+            "type": "boolean",
+            "description": "Only with isActive=true: also reactivate the linked tenant member login."
           }
         }
       },
@@ -67124,6 +67437,44 @@
         "required": [
           "state",
           "event"
+        ]
+      },
+      "AttendanceDayTotalsDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-08"
+          },
+          "workMinutes": {
+            "type": "number",
+            "description": "Minutes worked on this local day"
+          },
+          "pauseMinutes": {
+            "type": "number",
+            "description": "Minutes on break on this local day"
+          },
+          "doctorMinutes": {
+            "type": "number",
+            "description": "Minutes at the doctor on this local day"
+          },
+          "incomplete": {
+            "type": "boolean",
+            "description": "Past day whose last interval is never closed (a shift over midnight closed later is complete)"
+          }
+        },
+        "required": [
+          "employeeId",
+          "day",
+          "workMinutes",
+          "pauseMinutes",
+          "doctorMinutes",
+          "incomplete"
         ]
       },
       "CreateHrAttendanceDto": {
@@ -68170,6 +68521,245 @@
           "review_valid_until"
         ]
       },
+      "TenantMemberResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantMemberRole"
+              }
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "invitationStatus": {
+            "type": "string",
+            "enum": [
+              "INVITED",
+              "ACCEPTED"
+            ],
+            "nullable": true,
+            "description": "INVITED until the first sign-in; null when the status is unknown."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "userId",
+          "email",
+          "role",
+          "isActive",
+          "invitationStatus",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "TenantMembersListMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
+        ]
+      },
+      "TenantMembersListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantMemberResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/TenantMembersListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "InviteTenantMemberDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantMemberRole"
+              }
+            ]
+          },
+          "siteIds": {
+            "description": "Sites the member gets access to; the first one becomes the active site of a new account.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "email",
+          "role"
+        ]
+      },
+      "TenantMemberInviteResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantMemberRole"
+              }
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "invitationStatus": {
+            "type": "string",
+            "enum": [
+              "INVITED",
+              "ACCEPTED"
+            ],
+            "nullable": true,
+            "description": "INVITED until the first sign-in; null when the status is unknown."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "inviteLink": {
+            "type": "string",
+            "nullable": true,
+            "description": "Link to set the password; null when none could be created."
+          },
+          "emailSent": {
+            "type": "boolean",
+            "description": "True when the invitation e-mail was sent."
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "userId",
+          "email",
+          "role",
+          "isActive",
+          "invitationStatus",
+          "createdAt",
+          "updatedAt",
+          "inviteLink",
+          "emailSent"
+        ]
+      },
+      "TenantMemberSitesDto": {
+        "type": "object",
+        "properties": {
+          "siteIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "siteIds"
+        ]
+      },
+      "UpdateTenantMemberDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantMemberRole"
+              }
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
       "BayResponseDto": {
         "type": "object",
         "properties": {
@@ -68989,6 +69579,9 @@
           "countedAt": {
             "type": "string"
           },
+          "createdAt": {
+            "type": "string"
+          },
           "countedByUserId": {
             "type": "string",
             "nullable": true
@@ -69012,6 +69605,7 @@
           "id",
           "quantity",
           "countedAt",
+          "createdAt",
           "assumedZero",
           "ledgerSeqAtCount"
         ]
@@ -69078,17 +69672,36 @@
           "onHandAtCount": {
             "type": "string",
             "nullable": true,
-            "description": "On-hand when the latest entry was counted (completed or posted counts)."
+            "description": "On-hand when the latest entry was counted (counting, completed or posted counts; hidden on blind counts while counting)."
           },
           "bookingDifference": {
             "type": "string",
             "nullable": true,
-            "description": "Difference posting books (completed) or booked (posted): counted minus on-hand at count."
+            "description": "Difference posting books (counting/completed) or booked (posted): counted minus on-hand at count."
+          },
+          "movedBetweenCountAndEntry": {
+            "type": "string",
+            "nullable": true,
+            "description": "Net stock movement on this bin between countedAt and when the entry was recorded (createdAt); null when zero or hidden."
           },
           "alreadyBookedByCountNumber": {
             "type": "string",
             "nullable": true,
             "description": "Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again."
+          },
+          "stagingOrderId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order ID when this line sits in a staging tote assigned to an order."
+          },
+          "stagingOrderNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order number (e.g. WO-2026-0070) when this line sits in a staging tote assigned to an order."
+          },
+          "hasStagedParts": {
+            "type": "boolean",
+            "description": "True when parts are currently staged for a workshop order on this item and bin (skipped by \"Count as 0\")."
           },
           "entries": {
             "type": "array",
@@ -69108,6 +69721,7 @@
           "addedOnWeb",
           "recountRequested",
           "implausible",
+          "hasStagedParts",
           "entries"
         ]
       },
@@ -69359,6 +69973,10 @@
           "installationId": {
             "type": "string",
             "description": "autoscan InstallationId for scanner entries."
+          },
+          "countedAt": {
+            "type": "string",
+            "description": "Optional count timestamp (ISO 8601). Defaults to now; must lie between openedAt and now."
           }
         },
         "required": [
@@ -69747,83 +70365,6 @@
           "role"
         ]
       },
-      "TenantMemberInviteResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "tenantId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "userId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "email": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastName": {
-            "type": "string",
-            "nullable": true
-          },
-          "role": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TenantMemberRole"
-              }
-            ]
-          },
-          "isActive": {
-            "type": "boolean"
-          },
-          "invitationStatus": {
-            "type": "string",
-            "enum": [
-              "INVITED",
-              "ACCEPTED"
-            ],
-            "nullable": true,
-            "description": "INVITED until the first sign-in; null when the status is unknown."
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "inviteLink": {
-            "type": "string",
-            "nullable": true,
-            "description": "Link to set the password; null when none could be created."
-          },
-          "emailSent": {
-            "type": "boolean",
-            "description": "True when the invitation e-mail was sent."
-          }
-        },
-        "required": [
-          "id",
-          "tenantId",
-          "userId",
-          "email",
-          "role",
-          "isActive",
-          "invitationStatus",
-          "createdAt",
-          "updatedAt",
-          "inviteLink",
-          "emailSent"
-        ]
-      },
       "UpdatePlatformTenantDto": {
         "type": "object",
         "properties": {
@@ -70037,168 +70578,6 @@
         "required": [
           "level"
         ]
-      },
-      "TenantMemberResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "tenantId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "userId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "email": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastName": {
-            "type": "string",
-            "nullable": true
-          },
-          "role": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TenantMemberRole"
-              }
-            ]
-          },
-          "isActive": {
-            "type": "boolean"
-          },
-          "invitationStatus": {
-            "type": "string",
-            "enum": [
-              "INVITED",
-              "ACCEPTED"
-            ],
-            "nullable": true,
-            "description": "INVITED until the first sign-in; null when the status is unknown."
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "tenantId",
-          "userId",
-          "email",
-          "role",
-          "isActive",
-          "invitationStatus",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "TenantMembersListMetaDto": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "number"
-          },
-          "page": {
-            "type": "number"
-          },
-          "limit": {
-            "type": "number"
-          },
-          "totalPages": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "total",
-          "page",
-          "limit",
-          "totalPages"
-        ]
-      },
-      "TenantMembersListResponseDto": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TenantMemberResponseDto"
-            }
-          },
-          "meta": {
-            "$ref": "#/components/schemas/TenantMembersListMetaDto"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
-        ]
-      },
-      "InviteTenantMemberDto": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string"
-          },
-          "role": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TenantMemberRole"
-              }
-            ]
-          },
-          "siteIds": {
-            "description": "Sites the member gets access to; the first one becomes the active site of a new account.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "email",
-          "role"
-        ]
-      },
-      "TenantMemberSitesDto": {
-        "type": "object",
-        "properties": {
-          "siteIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "siteIds"
-        ]
-      },
-      "UpdateTenantMemberDto": {
-        "type": "object",
-        "properties": {
-          "role": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TenantMemberRole"
-              }
-            ]
-          },
-          "isActive": {
-            "type": "boolean"
-          }
-        }
       },
       "TenantLocaleSettingsResponseDto": {
         "type": "object",

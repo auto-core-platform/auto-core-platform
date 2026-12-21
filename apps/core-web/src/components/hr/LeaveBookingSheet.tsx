@@ -514,12 +514,16 @@ function LeaveBookingForm({
         <Textarea
           id='leave-note'
           value={formState.note}
+          aria-describedby='leave-note-hint'
           onChange={(event) => {
             setFormState((current) => ({ ...current, note: event.target.value }))
           }}
           className='min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring'
           placeholder={t('leave.bookingSheet.notePlaceholder')}
         />
+        <p id='leave-note-hint' className='text-sm text-muted-foreground'>
+          {t('leave.bookingSheet.noteVisibilityHint')}
+        </p>
       </div>
 
       {errorMessage ? (

@@ -41,3 +41,27 @@ export function getDisplayName(member: Pick<TenantMember, 'firstName' | 'lastNam
 export function isMechanicAccountRole(role: string): boolean {
   return role === 'TECH'
 }
+
+/** True when deactivating/locking this active member would leave no active OWNER or no active OWNER/ADMIN. */
+export function isLastPrivilegedMember(
+  linkedMember: Pick<TenantMember, 'userId' | 'role' | 'isActive'>,
+  members: readonly Pick<TenantMember, 'userId' | 'role' | 'isActive'>[],
+): boolean {
+  if (!linkedMember.isActive) return false
+  if (linkedMember.role === 'OWNER') {
+    const otherOwners = members.filter(
+      (member) => member.isActive && member.role === 'OWNER' && member.userId !== linkedMember.userId,
+    )
+    if (otherOwners.length === 0) return true
+  }
+  if (linkedMember.role === 'OWNER' || linkedMember.role === 'ADMIN') {
+    const otherPrivileged = members.filter(
+      (member) =>
+        member.isActive &&
+        (member.role === 'OWNER' || member.role === 'ADMIN') &&
+        member.userId !== linkedMember.userId,
+    )
+    if (otherPrivileged.length === 0) return true
+  }
+  return false
+}

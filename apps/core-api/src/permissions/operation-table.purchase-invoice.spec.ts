@@ -18,6 +18,7 @@ describe('purchase invoice role matrix (AUT-1521)', () => {
     'cancel',
     'pay',
     'cancelPayment',
+    'assignLegalEntity',
   ])('admits ACCOUNTING on %s', (handler) => {
     expect(legacyRoles(handler)).toContain('ACCOUNTING');
   });
@@ -33,7 +34,7 @@ describe('purchase invoice role matrix (AUT-1521)', () => {
     expect(legacyRoles(handler)).not.toContain('ACCOUNTING');
   });
 
-  it.each(['post', 'pay'])('keeps DEMO out of %s', (handler) => {
+  it.each(['post', 'pay', 'assignLegalEntity'])('keeps DEMO out of %s', (handler) => {
     expect(legacyRoles(handler)).not.toContain('DEMO');
   });
 

@@ -12,6 +12,7 @@ type LineOverrides = {
   onHandAtCount?: number;
   currentOnHand?: number;
   currentReserved?: number;
+  currentStaged?: number;
   countPostedSinceEntry?: string | null;
 };
 
@@ -26,6 +27,10 @@ function line(overrides: LineOverrides): CountPostingLineInput {
     onHandAtCount: new Decimal(overrides.onHandAtCount ?? 10),
     currentOnHand: new Decimal(overrides.currentOnHand ?? 10),
     currentReserved: new Decimal(overrides.currentReserved ?? 0),
+    currentStaged:
+      overrides.currentStaged !== undefined
+        ? new Decimal(overrides.currentStaged)
+        : undefined,
     countPostedSinceEntry: overrides.countPostedSinceEntry,
   };
 }
@@ -92,6 +97,38 @@ describe('planInventoryCountPosting', () => {
     ]);
 
     expect(plan.rows[0].difference.toString()).toBe('4');
+  });
+
+  it('AUT-3153: blocks a line whose result falls below staged quantity in a tote', () => {
+    const plan = planInventoryCountPosting([
+      line({
+        countedQty: 0,
+        onHandAtCount: 2,
+        currentOnHand: 2,
+        currentReserved: 0,
+        currentStaged: 2,
+      }),
+    ]);
+
+    expect(plan.rows).toEqual([]);
+    expect(plan.blocked).toEqual([
+      { lineId: 'line-1', sku: 'SKU-1', locationCode: 'BIN-1' },
+    ]);
+  });
+
+  it('AUT-3153: allows posting when result stays at or above staged quantity', () => {
+    const plan = planInventoryCountPosting([
+      line({
+        countedQty: 2,
+        onHandAtCount: 3,
+        currentOnHand: 3,
+        currentReserved: 0,
+        currentStaged: 2,
+      }),
+    ]);
+
+    expect(plan.blocked).toEqual([]);
+    expect(plan.rows[0].difference.toString()).toBe('-1');
   });
 });
 

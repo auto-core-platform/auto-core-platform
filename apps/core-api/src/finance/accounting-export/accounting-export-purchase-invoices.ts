@@ -38,6 +38,7 @@ export type ExportPurchaseInvoice = {
   vendor_invoice_number: string;
   invoice_date: Date;
   total_amount: Prisma.Decimal;
+  legal_entity_id: string | null;
   vendor: { name: string; account_number: string | null };
   lines: PurchaseInvoiceLineFacts[];
 };
@@ -50,14 +51,18 @@ export type OwnedPurchaseInvoice = {
 };
 
 /**
- * Incoming bills carry no legal entity of their own. The owner is the entity of
- * the sites of their purchase orders; a bill without order lines belongs to the
- * only legal entity of the tenant, if there is exactly one.
+ * The owner is the legal entity stored on the bill (AUT-2882). Older bills
+ * without one fall back to the entity of the sites of their purchase orders; a
+ * bill without order lines belongs to the only legal entity of the tenant, if
+ * there is exactly one. Otherwise the owner stays null ("legal entity missing").
  */
 export function resolvePurchaseInvoiceOwner(
   invoice: ExportPurchaseInvoice,
   tenantLegalEntityIds: string[],
 ): { legalEntityId: string | null; siteId: string | null } {
+  if (invoice.legal_entity_id) {
+    return { legalEntityId: invoice.legal_entity_id, siteId: null };
+  }
   const orders = invoice.lines.flatMap((line) =>
     line.purchase_order_item ? [line.purchase_order_item.purchase_order] : [],
   );
@@ -99,6 +104,7 @@ export async function loadOwnedPurchaseInvoices(
         vendor_invoice_number: true,
         invoice_date: true,
         total_amount: true,
+        legal_entity_id: true,
         vendor: { select: { name: true, account_number: true } },
         lines: {
           select: {
@@ -126,7 +132,7 @@ export async function loadOwnedPurchaseInvoices(
       orderBy: [{ invoice_date: 'asc' }, { id: 'asc' }],
     }),
     prisma.legalEntity.findMany({
-      where: { tenant_id: tenantId },
+      where: { tenant_id: tenantId, is_active: true },
       select: { id: true },
     }),
   ]);
@@ -438,6 +444,15 @@ export function buildPurchaseInvoiceCandidate(
 ): AccountingExportCandidate {
   const { invoice } = owned;
   const blockers = collectBlockersForPurchaseInvoice(invoice, rules);
+  if (owned.legalEntityId === null) {
+    blockers.unshift(
+      blocker(
+        invoice,
+        'MISSING_LEGAL_ENTITY',
+        'The bill is not assigned to a legal entity.',
+      ),
+    );
+  }
   const date = invoice.invoice_date.toISOString().slice(0, 10);
   return {
     id: invoice.id,
@@ -470,7 +485,7 @@ export function buildPurchaseInvoiceCandidate(
   };
 }
 
-/** Bills of one legal entity. A bill that no single legal entity owns cannot be assigned and is left out. */
+/** Bills of one legal entity, plus bills without a legal entity: those are listed as blocked, never dropped (AUT-2882). */
 async function loadEntityPurchaseInvoices(
   prisma: PrismaService,
   tenantId: string,
@@ -484,7 +499,10 @@ async function loadEntityPurchaseInvoices(
     dateFrom,
     dateTo,
   );
-  return owned.filter((entry) => entry.legalEntityId === legalEntityId);
+  return owned.filter(
+    (entry) =>
+      entry.legalEntityId === legalEntityId || entry.legalEntityId === null,
+  );
 }
 
 /** Candidates of one legal entity; profiles without incoming-bill support get them as blocked. */

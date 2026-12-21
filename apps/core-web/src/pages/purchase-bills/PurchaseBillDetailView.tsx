@@ -9,6 +9,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createPurchaseInvoicePaymentActions } from '@/features/actions/purchase-invoice-payment-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { PurchaseBillCancelControls, PurchaseBillCancelledNotice } from './PurchaseBillCancelSection'
+import { PurchaseBillLegalEntityAssign } from '@/features/purchase-bills/components/PurchaseBillLegalEntityField'
 import { PurchaseBillDocumentPanel } from '@/features/purchase-bills/components/PurchaseBillDocumentPanel'
 import { PurchaseBillPostDraftButton } from './PurchaseBillPostDraftButton'
 import { PurchaseBillPaymentDialog } from './PurchaseBillPaymentDialog'
@@ -59,6 +60,9 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
             </div>
 
             <PurchaseBillSummaryCard invoice={invoice} />
+            {invoice.status !== 'CANCELLED' && (
+                <PurchaseBillLegalEntityAssign invoiceId={invoice.id} legalEntityId={invoice.legal_entity_id ?? null} />
+            )}
             <PurchaseBillCancelledNotice invoice={invoice} />
             <PurchaseBillDocumentPanel invoice={invoice} editable={false} />
             <PurchaseBillPaymentsSection invoice={invoice} />

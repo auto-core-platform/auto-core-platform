@@ -73,6 +73,7 @@ function bill(
     vendor_invoice_number: 'LR-2026-001',
     invoice_date: new Date('2026-03-10T00:00:00.000Z'),
     total_amount: D('119.00'),
+    legal_entity_id: null,
     vendor: { name: 'Teile GmbH', account_number: '70001' },
     lines: [line('l-1', '19', '100.00')],
     ...overrides,
@@ -522,6 +523,18 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       });
     });
 
+    it('is the stored legal entity, whatever the order lines say', () => {
+      expect(
+        resolvePurchaseInvoiceOwner(
+          bill({
+            legal_entity_id: 'le-2',
+            lines: [line('l-1', '19', '10.00', order('le-1', 's-1'))],
+          }),
+          ['le-1', 'le-2'],
+        ),
+      ).toEqual({ legalEntityId: 'le-2', siteId: null });
+    });
+
     it('is unassigned when several entities could own it', () => {
       expect(resolvePurchaseInvoiceOwner(bill(), ['le-1', 'le-2'])).toEqual({
         legalEntityId: null,
@@ -628,6 +641,70 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       ).toHaveLength(1);
     });
 
+    it('AUT-2882: a stored legal entity puts a bill without order at exactly one entity', async () => {
+      const { prisma } = prismaWith(
+        [bill({ legal_entity_id: 'le-2' })],
+        ['le-1', 'le-2'],
+      );
+      const load = (legalEntityId: string) =>
+        loadAccountingExportCandidates(
+          prisma,
+          't',
+          legalEntityId,
+          from,
+          to,
+          RULES,
+        );
+
+      expect(await load('le-1')).toEqual([]);
+      const [candidate] = await load('le-2');
+      expect(candidate.blockers).toEqual([]);
+      expect(candidate.rows).toHaveLength(1);
+    });
+
+    it('AUT-2882: a bill without order and without legal entity is blocked "legal entity missing" at every entity, not dropped', async () => {
+      const { prisma } = prismaWith([bill()], ['le-1', 'le-2']);
+      for (const legalEntityId of ['le-1', 'le-2']) {
+        const candidates = await loadAccountingExportCandidates(
+          prisma,
+          't',
+          legalEntityId,
+          from,
+          to,
+          RULES,
+        );
+        expect(candidates).toHaveLength(1);
+        expect(candidates[0].rows).toEqual([]);
+        expect(candidates[0].blockers).toEqual([
+          expect.objectContaining({
+            code: 'MISSING_LEGAL_ENTITY',
+            documentId: 'pi-1',
+          }),
+        ]);
+      }
+    });
+
+    it("AUT-2882: reads the stored legal entity of the tenant's bills only", async () => {
+      const { prisma, purchaseInvoiceFindMany } = prismaWith(
+        [bill()],
+        ['le-1'],
+      );
+      await loadAccountingExportCandidates(
+        prisma,
+        'tenant-1',
+        'le-1',
+        from,
+        to,
+        RULES,
+      );
+      expect(purchaseInvoiceFindMany.mock.calls[0][0].where.tenant_id).toBe(
+        'tenant-1',
+      );
+      expect(
+        purchaseInvoiceFindMany.mock.calls[0][0].select.legal_entity_id,
+      ).toBe(true);
+    });
+
     it('books a 20 % bill for an RZL profile with an expense account: Steuercode from the rate, no DATEV key', async () => {
       const { prisma } = prismaWith(
         [bill({ lines: [line('l-1', '20', '100.00')] })],
@@ -727,19 +804,24 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       ]);
     });
 
-    it('leaves out a bill without purchase order in a multi-entity tenant and raises no blocker', async () => {
+    it('AUT-2882: an unassigned bill belongs to the only active legal entity, inactive ones do not count', async () => {
+      const { prisma } = prismaWith([bill()], ['le-1']);
+      const candidates = await loadAccountingExportCandidates(
+        prisma,
+        't',
+        'le-1',
+        from,
+        to,
+        RULES,
+      );
+      expect(candidates[0].blockers).toEqual([]);
+      expect(
+        (prisma.legalEntity.findMany as jest.Mock).mock.calls[0][0].where,
+      ).toEqual({ tenant_id: 't', is_active: true });
+    });
+
+    it('AUT-2882: raises no tenant-wide ownership blocker for a bill without legal entity', async () => {
       const { prisma } = prismaWith([bill()], ['le-1', 'le-2']);
-      for (const entity of ['le-1', 'le-2']) {
-        const candidates = await loadAccountingExportCandidates(
-          prisma,
-          't',
-          entity,
-          from,
-          to,
-          RULES,
-        );
-        expect(candidates).toEqual([]);
-      }
       expect(
         await loadTenantOwnershipBlockers(prisma, 't', from, to, new Set()),
       ).toEqual([]);

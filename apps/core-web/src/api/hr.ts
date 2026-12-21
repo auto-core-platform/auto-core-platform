@@ -24,6 +24,7 @@ export type HrClockResponse = components['schemas']['ClockResponseDto']
 export type PunchClockPayload = components['schemas']['PunchClockDto']
 export type PunchResponse = components['schemas']['PunchResponseDto']
 export type AttendanceDaySummary = components['schemas']['AttendanceDaySummaryDto']
+export type AttendanceDayTotals = components['schemas']['AttendanceDayTotalsDto']
 export type AttendanceEvent = components['schemas']['AttendanceEventResponseDto']
 export type CreateHrAttendancePayload = components['schemas']['CreateHrAttendanceDto']
 export type CreateAttendanceShiftPayload = components['schemas']['CreateHrAttendanceShiftDto']
@@ -57,6 +58,7 @@ export const hrKeys = {
   clock: () => [...hrKeys.all, 'clock'] as const,
   attendance: (from: string, to: string, employeeId?: string) =>
     [...hrKeys.all, 'attendance', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
+  attendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'attendance-day-totals', from, to] as const,
   attendanceSummary: (day: string, employeeId: string) =>
     [...hrKeys.all, 'attendance-summary', day, employeeId] as const,
   employeeClock: (employeeId: string | null) =>
@@ -173,6 +175,19 @@ export function useHrAttendance(from: string, to: string, employeeId?: string) {
       const response = await fetchWithAuth(withQuery(`${HR_API}/attendance`, params))
       return parseHrResponse<AttendanceEvent[]>(response)
     },
+  })
+}
+
+/** Day totals per employee and local day, computed by the server (one rule for month, CSV and team rows). */
+export function useHrAttendanceDayTotals(from: string, to: string, options: { live?: boolean } = {}) {
+  return useQuery<AttendanceDayTotals[], HrApiError>({
+    queryKey: hrKeys.attendanceDayTotals(from, to),
+    queryFn: async () => {
+      const params = new URLSearchParams({ from, to })
+      const response = await fetchWithAuth(withQuery(`${HR_API}/attendance/day-totals`, params))
+      return parseHrResponse<AttendanceDayTotals[]>(response)
+    },
+    refetchInterval: options.live ? RUNNING_REFETCH_MS : false,
   })
 }
 
