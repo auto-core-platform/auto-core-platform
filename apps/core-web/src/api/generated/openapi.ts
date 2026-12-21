@@ -3827,6 +3827,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/return-staged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return full or partial staged quantity of a part line back to a storage bin */
+        post: operations["WorkshopController_returnStagedPartLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/pick-shortages": {
         parameters: {
             query?: never;
@@ -16083,6 +16100,14 @@ export interface components {
             qty: number;
             /** @description Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty. */
             pickedQty?: number;
+            /** @description Quantity currently staged in the job tote (order detail only). */
+            stagedQty?: number;
+            /** @description Quantity already consumed/issued from the job tote (order detail only). */
+            consumedQty?: number;
+            /** @description Origin storage bin ID of the staged reservation (order detail only). */
+            returnLocationId?: string | null;
+            /** @description Display label of the origin storage bin of the staged reservation (order detail only). */
+            returnLocationLabel?: string | null;
             /** @description EAN of the linked catalog item (order detail only); used to match scanner input. */
             ean?: string | null;
             unitPrice: number;
@@ -16364,6 +16389,12 @@ export interface components {
         AssignWorkshopPartRequestDto: {
             /** Format: uuid */
             catalogItemId: string;
+        };
+        ReturnStagedPartLineDto: {
+            /** Format: uuid */
+            returnLocationId: string;
+            /** @description Quantity to return to stock. Omit to return all staged parts on this line. */
+            quantity?: number;
         };
         WorkshopPickShortagesResponseDto: {
             /** @description Subset of the requested orders with at least one line in Fehlmenge at the active site. */
@@ -31959,6 +31990,32 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The issued quantity is staged again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopController_returnStagedPartLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnStagedPartLineDto"];
+            };
+        };
+        responses: {
+            /** @description The staged quantity was returned to stock. */
             200: {
                 headers: {
                     [name: string]: unknown;

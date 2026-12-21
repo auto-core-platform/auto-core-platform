@@ -523,6 +523,57 @@ describe('useWorkshopTaskLineItems', () => {
       expect(result.current.taskLineItemOverrides['task-1']).toBeUndefined()
     })
 
+    it('shows the domain error instead of conflictStale when 409 has a specific domain code (AUT-3125)', async () => {
+      const domainError = Object.assign(new Error('Entnahme zuerst zurücknehmen'), {
+        status: 409,
+        data: { code: 'WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE' },
+      })
+      mockMutateAsync.mockRejectedValueOnce(domainError)
+
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({
+          orderId: 'order-1',
+          isLocked: false,
+          getTasks: () => mockTasks,
+        }),
+      )
+
+      await act(async () => {
+        await result.current.handleTaskLineItemsChange('task-1', [])
+      })
+
+      expect(toast.error).not.toHaveBeenCalledWith(taskLineItemsToast.conflictStale)
+      expect(toast.error).toHaveBeenCalledWith(
+        'Entnahme zuerst zurücknehmen, bevor die Menge gesenkt oder die Position entfernt wird.',
+      )
+      expect(result.current.taskLineItemOverrides['task-1']).toEqual(mockTasks[0].lineItems)
+    })
+
+    it('forwards returnLocationId when removing a staged line in one step (AUT-3125)', async () => {
+      mockMutateAsync.mockResolvedValueOnce({ id: 'order-1', tasks: [{ id: 'task-1', lineItemsVersion: 2 }] })
+
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({
+          orderId: 'order-1',
+          isLocked: false,
+          getTasks: () => mockTasks,
+        }),
+      )
+
+      await act(async () => {
+        await result.current.handleTaskLineItemsChange('task-1', [], { returnLocationId: 'bin-1' })
+      })
+
+      expect(mockMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderId: 'order-1',
+          taskId: 'task-1',
+          returnLocationId: 'bin-1',
+          items: [],
+        }),
+      )
+    })
+
     it('puts a refused order total (422) at the field and keeps the saved lines in the totals (AUT-2495)', async () => {
       const tooLarge = Object.assign(new Error('Total too large'), {
         status: 422,

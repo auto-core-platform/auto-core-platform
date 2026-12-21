@@ -154,6 +154,7 @@ export function useWorkshopTaskLineItems({
   const handleTaskLineItemsChange = async (
     taskId: string,
     items: TaskLineItemInput[],
+    options?: { returnLocationId?: string },
   ) => {
     if (isLocked || !orderId) return
 
@@ -185,6 +186,7 @@ export function useWorkshopTaskLineItems({
           taskId,
           expectedLineItemsVersion,
           items: buildApiLineItemsPayload(items),
+          returnLocationId: options?.returnLocationId,
         })
 
         const nextVersion = readTaskLineItemsVersion(updatedOrder, taskId)
@@ -197,8 +199,14 @@ export function useWorkshopTaskLineItems({
         removeTaskLineItemOverride(taskId)
       } catch (error: unknown) {
         const status = getErrorStatus(error)
+        const errorCode = getErrorBody(error)?.code
+        const isVersionConflict =
+          status === 409 &&
+          (!errorCode ||
+            errorCode === 'HTTP_409' ||
+            errorCode === 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT')
 
-        if (status === 409) {
+        if (isVersionConflict) {
           delete lineItemsVersionByTaskRef.current[taskId]
           delete saveChainByTaskRef.current[taskId]
           removeTaskLineItemOverride(taskId)

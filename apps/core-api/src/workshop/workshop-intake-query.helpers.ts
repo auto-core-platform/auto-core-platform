@@ -142,6 +142,8 @@ export function buildOrderDetailInclude(tenantId: string) {
                 quantity_staged: true,
                 quantity_consumed: true,
                 quantity_returned: true,
+                location_id: true,
+                location: { select: { id: true, name: true, code: true } },
               },
             },
           },

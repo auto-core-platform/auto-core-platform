@@ -133,6 +133,8 @@ export function assertOrderEditable(order: {
 type LineWithReservations = {
   parts_reservations?: (BlockingPartReservationInput & {
     quantity_consumed: Prisma.Decimal;
+    location_id?: string | null;
+    location?: { id: string; name: string; code: string | null } | null;
   })[];
 };
 
@@ -170,15 +172,41 @@ function blocksCompletionField(
   };
 }
 
-/** AUT-2041: quantity already staged or consumed on a line, only when its reservations were loaded. */
+function formatOriginLocationLabel(
+  location: { name: string; code: string | null } | null | undefined,
+): string | null {
+  if (!location) return null;
+  return location.code ? `${location.code} — ${location.name}` : location.name;
+}
+
+/** AUT-2041 / AUT-3125: picked, staged, consumed quantities and origin bin when reservations were loaded. */
 function pickedQuantityField(line: LineWithReservations) {
   if (!line.parts_reservations) return {};
-  const picked = line.parts_reservations.reduce(
-    (sum, reservation) =>
-      sum.add(reservation.quantity_staged).add(reservation.quantity_consumed),
-    new Prisma.Decimal(0),
-  );
-  return { pickedQty: picked.toNumber() };
+  let picked = new Prisma.Decimal(0);
+  let staged = new Prisma.Decimal(0);
+  let consumed = new Prisma.Decimal(0);
+  let returnLocationId: string | null = null;
+  let returnLocationLabel: string | null = null;
+
+  for (const reservation of line.parts_reservations) {
+    const resStaged = new Prisma.Decimal(reservation.quantity_staged);
+    const resConsumed = new Prisma.Decimal(reservation.quantity_consumed);
+    picked = picked.add(resStaged).add(resConsumed);
+    staged = staged.add(resStaged);
+    consumed = consumed.add(resConsumed);
+    if (!returnLocationId && resStaged.gt(0) && reservation.location_id) {
+      returnLocationId = reservation.location_id;
+      returnLocationLabel = formatOriginLocationLabel(reservation.location);
+    }
+  }
+
+  return {
+    pickedQty: picked.toNumber(),
+    stagedQty: staged.toNumber(),
+    consumedQty: consumed.toNumber(),
+    returnLocationId,
+    returnLocationLabel,
+  };
 }
 
 export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {

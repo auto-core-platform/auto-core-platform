@@ -11,6 +11,8 @@ import { LedgerService } from '../inventory/ledger.service.js';
 import { issueStagedLineQuantity } from '../parts-requisition/parts-requisition-issue-staged.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { undoIssuedLineQuantity } from './workshop-part-issue-undo.js';
+import { returnStagedLineQuantity } from './workshop-part-return-staged.js';
+import type { ReturnStagedPartLineDto } from './dto/return-staged-part-line.dto.js';
 import { assertOrderEditable } from './workshop-order.helpers.js';
 import { writePartLineAudit } from './workshop-part-line-audit.js';
 import { cancelOpenPartRequest } from './workshop-part-request-cancel.js';
@@ -133,6 +135,93 @@ export class WorkshopPartLineActionsService {
           quantity_staged: total.toNumber(),
         },
       });
+    });
+  }
+
+  async returnStaged(
+    orderId: string,
+    taskId: string,
+    lineItemId: string,
+    dto: ReturnStagedPartLineDto,
+  ) {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Returning staged parts');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+
+    return this.prisma.$transaction(async (tx) => {
+      const line = await tx.workshopTaskLineItem.findFirst({
+        where: {
+          id: lineItemId,
+          tenant_id: tenantId,
+          type: WorkshopLineItemType.PART,
+          workshop_task_id: taskId,
+          workshop_task: {
+            workshop_order_id: orderId,
+            workshop_order: { site_id: siteId },
+          },
+        },
+        select: {
+          id: true,
+          description: true,
+          quantity: true,
+          catalog_item_id: true,
+          part_execution_status: true,
+          workshop_task: {
+            select: {
+              workshop_order: {
+                select: {
+                  status: true,
+                  purpose: true,
+                  staging_location_id: true,
+                },
+              },
+            },
+          },
+        },
+      });
+      if (!line) {
+        throw new NotFoundException(`Part line ${lineItemId} was not found`);
+      }
+      const order = line.workshop_task.workshop_order;
+      assertOrderEditable(order);
+      if (order.status === WorkshopOrderStatus.COMPLETED) {
+        throw new BadRequestException('Workshop order is already completed');
+      }
+
+      const result = await returnStagedLineQuantity(tx, {
+        tenantId,
+        siteId,
+        taskId,
+        lineItemId: line.id,
+        catalogItemId: line.catalog_item_id,
+        stagingLocationId: order.staging_location_id,
+        lineQuantity: line.quantity,
+        returnLocationId: dto.returnLocationId,
+        quantity: dto.quantity,
+        ledger: this.ledger,
+      });
+
+      await writePartLineAudit(tx, {
+        tenantId,
+        lineId: line.id,
+        label: line.description,
+        source: 'workshop-part-return-staged',
+        before: {
+          part_execution_status: line.part_execution_status,
+          quantity: line.quantity.toNumber(),
+        },
+        after: {
+          returned: result.returned.toNumber(),
+          remaining_staged: result.remainingStaged.toNumber(),
+          return_location_id: dto.returnLocationId,
+        },
+      });
+
+      return {
+        id: line.id,
+        returned: result.returned.toNumber(),
+        remainingStaged: result.remainingStaged.toNumber(),
+      };
     });
   }
 

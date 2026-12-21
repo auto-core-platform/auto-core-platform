@@ -12458,6 +12458,56 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/return-staged": {
+      "post": {
+        "operationId": "WorkshopController_returnStagedPartLine",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnStagedPartLineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The staged quantity was returned to stock."
+          }
+        },
+        "summary": "Return full or partial staged quantity of a part line back to a storage bin",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/pick-shortages": {
       "get": {
         "operationId": "WorkshopController_getPickShortages",
@@ -51985,6 +52035,24 @@
             "type": "number",
             "description": "Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty."
           },
+          "stagedQty": {
+            "type": "number",
+            "description": "Quantity currently staged in the job tote (order detail only)."
+          },
+          "consumedQty": {
+            "type": "number",
+            "description": "Quantity already consumed/issued from the job tote (order detail only)."
+          },
+          "returnLocationId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Origin storage bin ID of the staged reservation (order detail only)."
+          },
+          "returnLocationLabel": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display label of the origin storage bin of the staged reservation (order detail only)."
+          },
           "ean": {
             "type": "string",
             "nullable": true,
@@ -53006,6 +53074,22 @@
         },
         "required": [
           "catalogItemId"
+        ]
+      },
+      "ReturnStagedPartLineDto": {
+        "type": "object",
+        "properties": {
+          "returnLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Quantity to return to stock. Omit to return all staged parts on this line."
+          }
+        },
+        "required": [
+          "returnLocationId"
         ]
       },
       "WorkshopPickShortagesResponseDto": {

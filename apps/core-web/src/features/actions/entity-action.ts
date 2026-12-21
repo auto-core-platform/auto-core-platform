@@ -76,6 +76,8 @@ export const ENTITY_ACTION_IDS = {
   workshopPartRequestAssign: 'workshopPartRequest.assign',
   workshopPartRequestCancel: 'workshopPartRequest.cancel',
   workshopPartLineIssue: 'workshopPartLine.issue',
+  workshopPartLineReturnStaged: 'workshopPartLine.returnStaged',
+  workshopPartLineUndoIssue: 'workshopPartLine.undoIssue',
   workshopPartLineTakeFromStock: 'workshopPartLine.takeFromStock',
   partsShortageReserve: 'partsShortage.reserve',
   workOrderReschedule: 'workOrder.reschedule',

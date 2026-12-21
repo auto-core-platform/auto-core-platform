@@ -905,6 +905,7 @@ export const useReplaceWorkshopTaskLineItems = () => {
       taskId: string
       expectedLineItemsVersion: number
       items: ReplaceWorkshopTaskLineItemPayload[]
+      returnLocationId?: string
     }
   >({
     mutationKey: workshopKeys.taskLineItemsSave(),
@@ -913,11 +914,16 @@ export const useReplaceWorkshopTaskLineItems = () => {
       taskId,
       expectedLineItemsVersion,
       items,
+      returnLocationId,
     }) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}/line-items`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expectedLineItemsVersion, items }),
+        body: JSON.stringify({
+          expectedLineItemsVersion,
+          items,
+          ...(returnLocationId ? { returnLocationId } : {}),
+        }),
       })
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update task line items')

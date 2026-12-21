@@ -440,13 +440,43 @@ export async function executeTaskDeletion(params: ExecuteTaskDeletionParams) {
         tenant_id: tenantId,
         workshop_task_line_item: { workshop_task_id: taskId },
       },
-      select: { id: true },
-      take: 1,
+      select: {
+        id: true,
+        status: true,
+        quantity_consumed: true,
+        quantity_staged: true,
+      },
     })) ?? [];
   if (reservationHistory.length > 0) {
-    throw new ConflictException(
-      'Tasks with reservation or inventory activity cannot be hard-deleted.',
+    const hasConsumed = reservationHistory.some((r) =>
+      new Prisma.Decimal(r.quantity_consumed).gt(0),
     );
+    if (hasConsumed) {
+      throw new ConflictException({
+        code: 'WORKSHOP_TASK_HAS_CONSUMED_PARTS',
+        message:
+          'Task has consumed parts; undo the part issue before deleting the task.',
+      });
+    }
+    const hasStagedOrActive = reservationHistory.some(
+      (r) =>
+        new Prisma.Decimal(r.quantity_staged).gt(0) ||
+        r.status === 'OPEN' ||
+        r.status === 'ORDERED' ||
+        r.status === 'STAGED',
+    );
+    if (hasStagedOrActive) {
+      throw new ConflictException({
+        code: 'WORKSHOP_TASK_HAS_STAGED_PARTS',
+        message:
+          'Task has staged or reserved parts; return them to stock before deleting the task.',
+      });
+    }
+    throw new ConflictException({
+      code: 'WORKSHOP_TASK_HAS_PARTS_HISTORY',
+      message:
+        'Tasks with reservation or inventory activity cannot be hard-deleted.',
+    });
   }
 
   const deleteResult = await tx.workshopTask.deleteMany({

@@ -788,6 +788,22 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
+  WORKSHOP_LINE_ITEMS_VERSION_CONFLICT:
+    'This order was updated by another user. Data was refreshed — please review and try again.',
+  WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE:
+    'Undo the part issue first before reducing the quantity or removing the line.',
+  WORKSHOP_LINE_HAS_STAGED_PARTS:
+    'Return staged parts to stock first before reducing the quantity or removing the line.',
+  WORKSHOP_TASK_HAS_CONSUMED_PARTS:
+    'Undo the part issue first before deleting the task.',
+  WORKSHOP_TASK_HAS_STAGED_PARTS:
+    'Return staged or reserved parts to stock first before deleting the task.',
+  WORKSHOP_TASK_HAS_PARTS_HISTORY:
+    'Task has parts booking history and cannot be deleted.',
+  WORKSHOP_PART_RETURN_QUANTITY_INVALID:
+    'Return quantity must be positive and at most the staged quantity.',
+  WORKSHOP_PART_RETURN_LOCATION_UNAVAILABLE:
+    'The selected storage bin is not available at the active site.',
   CREDIT_NOTE_REQUIRES_ISSUED_INVOICE:
     'Credit notes are only possible for issued invoices.',
   CREDIT_DATE_BEFORE_INVOICE:
