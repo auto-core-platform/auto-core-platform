@@ -446,6 +446,7 @@
       "chargedDays": "Charged (days)",
       "note": "Note",
       "notePlaceholder": "Optional note",
+      "noteVisibilityHint": "Visible to you and HR management.",
       "cancelReason": "Cancellation reason",
       "employeeFallback": "Employee",
       "createFailed": "Failed to create leave booking",
