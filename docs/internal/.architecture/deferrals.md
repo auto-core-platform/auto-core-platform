@@ -271,6 +271,18 @@ Then update status, or cancel the phase if the product dropped it.
 
 **Deferred on 2026-12-11.** Supplier-first receiving (`GetVendorSummaries`), generic parts picking lists and packing wait until a pilot needs one of those workflows and confirms its ACP source documents and permissions. The [autoscan task spec](../02-Feature-Specs/Inventory/scanner-task-lists.md) covers the existing warehouse modules and tyre hotel picking. Branch supply follows its [existing implementation issue](https://linear.app/auto-core-platform/issue/AUT-1207/as-6b-branch-supply-on-the-scanner-implementation-to-be-cut-after).
 
+### Controlling dimension follow-ons (ADR-0052)
+
+**Status:** Proposed deferrals — 2026-12-21, with [ADR-0052](../01-ADR/2026-12-21-controlling-dimensions.md) (Proposed). Owner: Product Owner with accountant input.
+
+| Deferred capability | Reason / cost of waiting | Re-entry trigger |
+|---|---|---|
+| Cost-center code on `InventoryTransaction` | No export reads stock movements; a ledger column without a consumer adds write-path risk | A consumer exists (internal consumption or stock valuation by cost center); then a nullable write-once code on consumption rows only |
+| Manual cost-center override per order or line | Deterministic rules cover the standard case; an override needs audit and permission design | Product owner confirms advisors must rebook lines before issuance |
+| Cost centers on purchase invoices | Purchase-invoice export has its own allocation path | Accountant asks for expense cost centers in the export |
+| Individual cost object per order (for example used-car reconditioning) | Cost bearer mapping covers customer, warranty, goodwill and internal | A customer needs per-vehicle or per-order cost objects in the FiBu |
+| Further dimensions (business line, project) and an accounting brand code | Three axes cover DACH dealer controlling today; brand is frozen for reporting only | A concrete report or export column needs the axis; decided in a new ADR |
+
 ## Metrics
 
 Reset 2026-08-18. Counts below are **product deferrals only**. Twenty-two framework-meta items were archived that day and are not in these numbers.
