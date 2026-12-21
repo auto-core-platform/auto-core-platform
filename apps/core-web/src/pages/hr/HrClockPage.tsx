@@ -196,6 +196,48 @@ function AttendanceDetailHeading({ t, name }: { t: TFunction<'hr'>; name: string
   return <h3 className='text-base font-semibold'>{name ? `${t('clock.team.detailTitle')}: ${name}` : t('clock.team.detailTitle')}</h3>
 }
 
+type TableQuery = ReturnType<typeof useDataTableQuery>
+
+/** Search, sort and pagination of the loaded rows; steps back when the current page no longer exists. */
+function useAttendanceTablePage(
+  rows: readonly AttendanceTableRow[],
+  queryParams: TableQuery['queryParams'],
+  setPagination: TableQuery['setPagination'],
+) {
+  const filteredRows = useMemo(() => {
+    const search = queryParams.search?.trim().toLowerCase() ?? ''
+    if (!search) return rows
+
+    return rows.filter((row) =>
+      [row.employee, row.day, row.time, formatAttendanceEventType(row.event), row.event, formatAttendanceSource(row.source), row.note]
+        .some((value) => value.toLowerCase().includes(search)),
+    )
+  }, [rows, queryParams.search])
+
+  const sortedRows = useMemo(() => {
+    if (!queryParams.sortField) return filteredRows
+    const direction = queryParams.sortDirection === 'desc' ? -1 : 1
+
+    return [...filteredRows].sort((left, right) => {
+      const leftValue = String(left[queryParams.sortField as keyof AttendanceTableRow] ?? '')
+      const rightValue = String(right[queryParams.sortField as keyof AttendanceTableRow] ?? '')
+      return direction * leftValue.localeCompare(rightValue, undefined, { numeric: true })
+    })
+  }, [filteredRows, queryParams.sortDirection, queryParams.sortField])
+
+  const pageCount = Math.max(1, Math.ceil(sortedRows.length / queryParams.pageSize))
+  const currentPage = Math.min(queryParams.page, pageCount)
+  const pageStart = (currentPage - 1) * queryParams.pageSize
+  const pagedRows = sortedRows.slice(pageStart, pageStart + queryParams.pageSize)
+
+  useEffect(() => {
+    if (queryParams.page <= pageCount) return
+    setPagination((previous) => ({ ...previous, pageIndex: pageCount - 1 }))
+  }, [pageCount, queryParams.page, setPagination])
+
+  return { pagedRows, pageCount }
+}
+
 function ManagerAttendanceSection({
   t,
 
@@ -242,36 +284,7 @@ function ManagerAttendanceSection({
     [selectedEmployeeEvents, timezone, employeeNames, selectedDay],
   )
 
-  const filteredRows = useMemo(() => {
-    const search = queryParams.search?.trim().toLowerCase() ?? ''
-    if (!search) return attendanceRows
-
-    return attendanceRows.filter((row) =>
-      [row.employee, row.day, row.time, formatAttendanceEventType(row.event), row.event, formatAttendanceSource(row.source), row.note]
-        .some((value) => value.toLowerCase().includes(search)),
-    )
-  }, [attendanceRows, queryParams.search])
-
-  const sortedRows = useMemo(() => {
-    if (!queryParams.sortField) return filteredRows
-    const direction = queryParams.sortDirection === 'desc' ? -1 : 1
-
-    return [...filteredRows].sort((left, right) => {
-      const leftValue = String(left[queryParams.sortField as keyof AttendanceTableRow] ?? '')
-      const rightValue = String(right[queryParams.sortField as keyof AttendanceTableRow] ?? '')
-      return direction * leftValue.localeCompare(rightValue, undefined, { numeric: true })
-    })
-  }, [filteredRows, queryParams.sortDirection, queryParams.sortField])
-
-  const pageCount = Math.max(1, Math.ceil(sortedRows.length / queryParams.pageSize))
-  const currentPage = Math.min(queryParams.page, pageCount)
-  const pageStart = (currentPage - 1) * queryParams.pageSize
-  const pagedRows = sortedRows.slice(pageStart, pageStart + queryParams.pageSize)
-
-  useEffect(() => {
-    if (queryParams.page <= pageCount) return
-    setPagination((previous) => ({ ...previous, pageIndex: pageCount - 1 }))
-  }, [pageCount, queryParams.page, setPagination])
+  const { pagedRows, pageCount } = useAttendanceTablePage(attendanceRows, queryParams, setPagination)
 
   const columns = useMemo<ColumnDef<AttendanceTableRow>[]>(
     () => [
@@ -703,10 +716,8 @@ function TodayTimelineSection({ events, summary, timezone, t }: { events: readon
   )
 }
 
-type ClockPageBodyProps = {
+type ClockPageContentProps = {
   t: TFunction<'hr'>
-  view: ClockView
-  loadError: unknown
   hasOwnClock: boolean
   todayEvents: readonly AttendanceEvent[]
   todaySummary: HrClockResponse['summary'] | undefined
@@ -738,10 +749,8 @@ function SelectionBlockNotice({ t, block, error }: { t: TFunction<'hr'>; block: 
   )
 }
 
-function ClockPageBody({
+function ClockPageContent({
   t,
-  view,
-  loadError,
   hasOwnClock,
   todayEvents,
   todaySummary,
@@ -753,20 +762,7 @@ function ClockPageBody({
   employeesError,
   employeeNames,
   onSelectEmployee,
-}: ClockPageBodyProps) {
-  if (view === 'missing') return <MissingEmployeeState t={t} />
-  if (view === 'loading') return <ClockPageSkeleton />
-  if (view === 'error') {
-    return (
-      <Alert variant='destructive'>
-        <AlertTitle>{t('clock.attendanceUnavailable')}</AlertTitle>
-        <AlertDescription>
-          {getErrorMessage(loadError, t('clock.toast.loadTimeClockFailed'))}
-        </AlertDescription>
-      </Alert>
-    )
-  }
-
+}: ClockPageContentProps) {
   const dayNotice = selectionBlock ? <SelectionBlockNotice t={t} block={selectionBlock} error={employeesError} /> : null
 
   return (
@@ -787,6 +783,29 @@ function ClockPageBody({
       ) : null}
     </>
   )
+}
+
+type ClockPageBodyProps = ClockPageContentProps & {
+  view: ClockView
+  loadError: unknown
+}
+
+function ClockPageBody({ view, loadError, ...content }: ClockPageBodyProps) {
+  const { t } = content
+  if (view === 'missing') return <MissingEmployeeState t={t} />
+  if (view === 'loading') return <ClockPageSkeleton />
+  if (view === 'error') {
+    return (
+      <Alert variant='destructive'>
+        <AlertTitle>{t('clock.attendanceUnavailable')}</AlertTitle>
+        <AlertDescription>
+          {getErrorMessage(loadError, t('clock.toast.loadTimeClockFailed'))}
+        </AlertDescription>
+      </Alert>
+    )
+  }
+
+  return <ClockPageContent {...content} />
 }
 
 export default function HrClockPage() {
