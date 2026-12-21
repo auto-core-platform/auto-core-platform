@@ -384,6 +384,63 @@ describe('InventoryCountPostingService', () => {
     expect(chunk1Ids[chunk1Ids.length - 1] < chunk2Ids[0]).toBe(true);
   });
 
+  it('AUT-3154: projects only catalog_item_id and location_id in OR fallback when count spans >50 locations', async () => {
+    const locationCount = 60;
+    const manyLocationLines = Array.from(
+      { length: locationCount },
+      (_, index) => ({
+        id: `line-${index}`,
+        tenant_id: 't-1',
+        count_id: 'count-multi-bin',
+        site_id: 'site-1',
+        catalog_item_id: `item-${index}`,
+        location_id: `bin-${index}`,
+        catalog_item: { sku: `SKU-${index}` },
+        location: { code: `BIN-${index}` },
+        entries: [{ quantity: new Decimal(10), ledger_seq_at_count: 5n }],
+      }),
+    );
+    const observedOrClauses: Array<Record<string, unknown>> = [];
+    const { service } = buildHarness(new Map(), {
+      lines: manyLocationLines,
+      stockFindMany: (args) => {
+        if (args.where.OR) {
+          observedOrClauses.push(
+            ...(args.where.OR as Array<Record<string, unknown>>),
+          );
+        }
+        const keys = args.where.OR ?? [];
+        if (args.select) {
+          return Promise.resolve(
+            keys.map((k) => ({ id: `stock-${k.location_id}` })),
+          );
+        }
+        return Promise.resolve(
+          keys.map((k) => ({
+            catalog_item_id: k.catalog_item_id,
+            location_id: k.location_id,
+            quantity_on_hand: new Decimal(10),
+            quantity_reserved: new Decimal(0),
+          })),
+        );
+      },
+    });
+
+    await service.post(
+      { tenantId: 't-1', siteId: 'site-1' },
+      'count-multi-bin',
+      'u-1',
+    );
+
+    expect(observedOrClauses.length).toBeGreaterThan(0);
+    for (const clause of observedOrClauses) {
+      expect(Object.keys(clause).sort()).toEqual([
+        'catalog_item_id',
+        'location_id',
+      ]);
+    }
+  });
+
   it('AUT-3153: refuses with INVENTORY_COUNT_POSTING_BELOW_RESERVED when posting would drop below staged quantity', async () => {
     const { service, calls } = buildHarness(new Map([['item-1', COST]]), {
       counted: 8,

@@ -123,7 +123,13 @@ interface LockedStockRow {
 function uniqueStockKeys(keys: readonly StockKey[]): StockKey[] {
   return [
     ...new Map(
-      keys.map((key) => [`${key.catalog_item_id}|${key.location_id}`, key]),
+      keys.map((key) => [
+        `${key.catalog_item_id}|${key.location_id}`,
+        {
+          catalog_item_id: key.catalog_item_id,
+          location_id: key.location_id,
+        },
+      ]),
     ).values(),
   ];
 }
@@ -178,7 +184,14 @@ async function findStocksByOrChunks(
   const rows: Array<Partial<LockedStockRow> & { id: string }> = [];
   for (const chunk of chunkArray(uniqueKeys, STOCK_QUERY_CHUNK_SIZE)) {
     const batch = await tx.inventoryStock.findMany({
-      where: { tenant_id: tenantId, site_id: siteId, OR: chunk },
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        OR: chunk.map(({ catalog_item_id, location_id }) => ({
+          catalog_item_id,
+          location_id,
+        })),
+      },
       ...(select ? { select } : {}),
     });
     rows.push(...batch);
