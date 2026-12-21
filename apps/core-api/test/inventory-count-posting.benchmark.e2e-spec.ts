@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { enableLegacyMigrationPurgeFlag } from '../src/prisma/fixtures/legacy-migration-purge-flag.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
@@ -57,6 +58,7 @@ describe('Inventory count posting benchmark (e2e)', () => {
       await runWithTenantContext(testTenant.tenantId, () =>
         prisma.$transaction(
           async (tx) => {
+            await enableLegacyMigrationPurgeFlag(tx);
             await tx.inventoryCountEntry.deleteMany({
               where: { tenant_id: testTenant.tenantId },
             });
@@ -64,6 +66,24 @@ describe('Inventory count posting benchmark (e2e)', () => {
               where: { tenant_id: testTenant.tenantId },
             });
             await tx.inventoryCount.deleteMany({
+              where: { tenant_id: testTenant.tenantId },
+            });
+            await tx.inventoryTransaction.deleteMany({
+              where: {
+                tenant_id: testTenant.tenantId,
+                reversal_of_transaction_id: { not: null },
+              },
+            });
+            await tx.inventoryTransaction.deleteMany({
+              where: { tenant_id: testTenant.tenantId },
+            });
+            await tx.inventoryStock.deleteMany({
+              where: { tenant_id: testTenant.tenantId },
+            });
+            await tx.inventoryValuation.deleteMany({
+              where: { tenant_id: testTenant.tenantId },
+            });
+            await tx.catalogItem.deleteMany({
               where: { tenant_id: testTenant.tenantId },
             });
           },
