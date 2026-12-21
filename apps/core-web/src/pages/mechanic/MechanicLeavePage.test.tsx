@@ -120,31 +120,22 @@ describe('MechanicLeavePage', () => {
     expect(screen.getByTestId('leave-booking-sheet').getAttribute('data-average')).toBe('480')
   })
 
-  it('offers cancel only for future booked leave and cancels after confirmation', async () => {
+  it.each(['BOOKED', 'REQUESTED'] as const)('offers cancel only for future %s leave and cancels after confirmation', async (status) => {
     apiMocks.cancel.mockImplementation((_id: string, options: { onSuccess: () => void }) => options.onSuccess())
+    mockLeaveByYear({
+      current: [booking('past', tenantDay(-10), status), booking('future', tenantDay(10), status), booking('gone', tenantDay(20), 'CANCELLED')],
+      next: [],
+    })
     renderPage()
     const cancelButtons = await screen.findAllByRole('button', { name: 'Stornieren' })
     expect(cancelButtons).toHaveLength(1)
+    expect(findSmallTouchTargets(document.body)).toEqual([])
     fireEvent.click(cancelButtons[0]!)
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent(/Urlaub von Lukas Hofer, .+–.+ \(.+\) stornieren\? Die Tage werden dem Resturlaub gutgeschrieben\./)
     expect(dialog.textContent).not.toContain('{{')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Stornieren' }))
     await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith({ id: 'future' }, expect.any(Object)))
-    expect(toast.success).toHaveBeenCalledWith('Urlaub storniert')
-  })
-
-  it('AUT-3084: offers cancel for future requested leave and cancels after confirmation', async () => {
-    apiMocks.cancel.mockImplementation((_id: string, options: { onSuccess: () => void }) => options.onSuccess())
-    mockLeaveByYear({ current: [booking('req-1', tenantDay(10), 'REQUESTED')], next: [] })
-    renderPage()
-    expect(await screen.findByText('Angefragt')).toBeVisible()
-    const cancelButton = screen.getByRole('button', { name: 'Stornieren' })
-    expect(findSmallTouchTargets(document.body)).toEqual([])
-    fireEvent.click(cancelButton)
-    const dialog = await screen.findByRole('alertdialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Stornieren' }))
-    await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith({ id: 'req-1' }, expect.any(Object)))
     expect(toast.success).toHaveBeenCalledWith('Urlaub storniert')
   })
 

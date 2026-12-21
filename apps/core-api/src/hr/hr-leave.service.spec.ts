@@ -969,34 +969,45 @@ describe('HrLeaveService', () => {
       jest.useRealTimers();
     });
 
-    it('allows an employee to cancel own future leave', async () => {
-      mockTenantContext.getAuthenticatedUser.mockReturnValue({
-        role: 'SALES',
-      });
-      mockIdentityService.resolveMe.mockResolvedValue({ id: 'emp-1' });
-      mockPrisma.leaveRequest.findFirst.mockResolvedValue({
-        id: 'leave-1',
-        employee_id: 'emp-1',
-        start_on: new Date('2026-12-01T00:00:00.000Z'),
-        status: LeaveRequestStatus.BOOKED,
-      });
-      mockPrisma.leaveRequest.update.mockResolvedValue({
-        id: 'leave-1',
-        employee_id: 'emp-1',
-        start_on: new Date('2026-12-01T00:00:00.000Z'),
-        end_on: new Date('2026-12-05T00:00:00.000Z'),
-        status: LeaveRequestStatus.CANCELLED,
-        leave_type: 'VACATION',
-        minutes_charged: 2850,
-        note: null,
-        created_by_user_id: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+    it.each([LeaveRequestStatus.BOOKED, LeaveRequestStatus.REQUESTED])(
+      'allows an employee to cancel own future %s leave',
+      async (status) => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          role: 'SALES',
+        });
+        mockIdentityService.resolveMe.mockResolvedValue({ id: 'emp-1' });
+        mockPrisma.leaveRequest.findFirst.mockResolvedValue({
+          id: 'leave-1',
+          employee_id: 'emp-1',
+          start_on: new Date('2026-12-01T00:00:00.000Z'),
+          status,
+        });
+        mockPrisma.leaveRequest.update.mockResolvedValue({
+          id: 'leave-1',
+          employee_id: 'emp-1',
+          start_on: new Date('2026-12-01T00:00:00.000Z'),
+          end_on: new Date('2026-12-05T00:00:00.000Z'),
+          status: LeaveRequestStatus.CANCELLED,
+          leave_type: 'VACATION',
+          minutes_charged: 2850,
+          note: null,
+          created_by_user_id: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
 
-      const result = await service.cancelLeave('leave-1');
-      expect(result.status).toBe('CANCELLED');
-    });
+        const result = await service.cancelLeave('leave-1');
+        expect(mockPrisma.leaveRequest.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: {
+              status: LeaveRequestStatus.CANCELLED,
+              cancel_reason: null,
+            },
+          }),
+        );
+        expect(result.status).toBe('CANCELLED');
+      },
+    );
 
     it.each([
       ['a trimmed reason', { reason: '  Krankheit ' }, 'Krankheit'],
