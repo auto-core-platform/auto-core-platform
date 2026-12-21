@@ -121,6 +121,71 @@ function StagedPartReturnRow({
   )
 }
 
+interface StagedPartsReturnSectionProps {
+  hasStagedParts: boolean
+  isLoadingPreview: boolean
+  previewError: boolean
+  stagedParts: CancelWorkshopOrderPreviewItem[]
+  bins: StorageLocation[]
+  selectedLocations: Record<string, string>
+  isCancelling: boolean
+  onReturnLocationChange?: (reservationId: string, locationId: string) => void
+}
+
+function StagedPartsReturnSection({
+  hasStagedParts,
+  isLoadingPreview,
+  previewError,
+  stagedParts,
+  bins,
+  selectedLocations,
+  isCancelling,
+  onReturnLocationChange,
+}: StagedPartsReturnSectionProps) {
+  const { t } = useTranslation('workshop')
+
+  if (!hasStagedParts) return null
+  if (isLoadingPreview) {
+    return (
+      <div className="space-y-3" data-testid="cancel-order-staged-parts">
+        <p className="text-sm text-muted-foreground">{t('statusMenu.dialog.loadingParts')}</p>
+      </div>
+    )
+  }
+  if (previewError) {
+    return (
+      <div className="space-y-3" data-testid="cancel-order-staged-parts">
+        <p className="text-sm text-destructive" role="alert">
+          {t('statusMenu.dialog.previewError')}
+        </p>
+      </div>
+    )
+  }
+  if (stagedParts.length === 0) return null
+
+  return (
+    <div className="space-y-3" data-testid="cancel-order-staged-parts">
+      <div className="space-y-2.5">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          {t('statusMenu.dialog.returnHeading')}
+        </p>
+        <ul className="space-y-2.5">
+          {stagedParts.map((part) => (
+            <StagedPartReturnRow
+              key={part.reservationId}
+              part={part}
+              bins={bins}
+              selectedId={selectedLocations[part.reservationId] ?? ''}
+              isCancelling={isCancelling}
+              onReturnLocationChange={onReturnLocationChange}
+            />
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
 /** Confirmation before an order is cancelled (AUT-2499, AUT-3124); the server re-checks every rule. */
 export function CancelOrderDialog({
   open,
@@ -138,50 +203,37 @@ export function CancelOrderDialog({
   const { t } = useTranslation('workshop')
   const reasonId = useId()
 
+  const previewReady = hasStagedParts && !isLoadingPreview && !previewError
   const hasMissingBin = stagedParts.some((part) => !selectedLocations[part.reservationId])
   const disabledReason =
-    hasStagedParts && !isLoadingPreview && !previewError && hasMissingBin
-      ? t('statusMenu.dialog.missingBinReason')
-      : null
+    previewReady && hasMissingBin ? t('statusMenu.dialog.missingBinReason') : null
   const confirmDisabled = isCancelling || isLoadingPreview || previewError || Boolean(disabledReason)
+  const confirmLabel = isCancelling
+    ? t('statusMenu.dialog.cancelling')
+    : t('statusMenu.dialog.confirm')
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next) onClose()
+  }
 
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !next && onClose()}>
+    <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-lg">
         <AlertDialogHeader>
           <AlertDialogTitle>{t('statusMenu.dialog.title')}</AlertDialogTitle>
           <AlertDialogDescription>{t('statusMenu.dialog.body')}</AlertDialogDescription>
         </AlertDialogHeader>
 
-        {hasStagedParts ? (
-          <div className="space-y-3" data-testid="cancel-order-staged-parts">
-            {isLoadingPreview ? (
-              <p className="text-sm text-muted-foreground">{t('statusMenu.dialog.loadingParts')}</p>
-            ) : previewError ? (
-              <p className="text-sm text-destructive" role="alert">
-                {t('statusMenu.dialog.previewError')}
-              </p>
-            ) : stagedParts.length > 0 ? (
-              <div className="space-y-2.5">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {t('statusMenu.dialog.returnHeading')}
-                </p>
-                <ul className="space-y-2.5">
-                  {stagedParts.map((part) => (
-                    <StagedPartReturnRow
-                      key={part.reservationId}
-                      part={part}
-                      bins={bins}
-                      selectedId={selectedLocations[part.reservationId] ?? ''}
-                      isCancelling={isCancelling}
-                      onReturnLocationChange={onReturnLocationChange}
-                    />
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
+        <StagedPartsReturnSection
+          hasStagedParts={hasStagedParts}
+          isLoadingPreview={isLoadingPreview}
+          previewError={previewError}
+          stagedParts={stagedParts}
+          bins={bins}
+          selectedLocations={selectedLocations}
+          isCancelling={isCancelling}
+          onReturnLocationChange={onReturnLocationChange}
+        />
 
         <AlertDialogFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-start sm:justify-end">
           <AlertDialogCancel className="min-h-11" disabled={isCancelling}>
@@ -197,7 +249,7 @@ export function CancelOrderDialog({
                 onConfirm()
               }}
             >
-              {isCancelling ? t('statusMenu.dialog.cancelling') : t('statusMenu.dialog.confirm')}
+              {confirmLabel}
             </AlertDialogAction>
             <DisabledReason id={reasonId} reason={disabledReason} />
           </div>

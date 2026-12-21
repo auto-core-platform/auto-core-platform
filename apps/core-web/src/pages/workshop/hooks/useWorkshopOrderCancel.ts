@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useLocations, type StorageLocation } from '@/api/locations'
 import {
   useCancelWorkshopOrder,
   useWorkshopOrderCancelPreview,
+  type CancelWorkshopOrderInput,
   type CancelWorkshopOrderPreviewItem,
 } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
@@ -22,6 +23,44 @@ export function hasOrderStagedParts(order: Pick<WorkshopOrder, 'tasks'>): boolea
   )
 }
 
+const EMPTY_STAGED_PARTS: CancelWorkshopOrderPreviewItem[] = []
+
+function isActiveBin(location: StorageLocation): boolean {
+  return location.type === 'bin' && location.is_active !== false
+}
+
+function getActiveBins(locations: StorageLocation[] | undefined): StorageLocation[] {
+  if (!locations) return []
+  return locations.filter(isActiveBin).sort((a, b) => a.code.localeCompare(b.code))
+}
+
+function mergeSelectedLocations(
+  stagedParts: CancelWorkshopOrderPreviewItem[],
+  selectedLocations: Record<string, string>,
+): Record<string, string> {
+  const merged: Record<string, string> = {}
+  for (const part of stagedParts) {
+    const chosen = selectedLocations[part.reservationId] ?? part.resolvedLocation?.id
+    if (chosen) {
+      merged[part.reservationId] = chosen
+    }
+  }
+  return merged
+}
+
+function buildCancelPayload(
+  orderId: string,
+  stagedParts: CancelWorkshopOrderPreviewItem[],
+  selectedLocations: Record<string, string>,
+): CancelWorkshopOrderInput {
+  if (stagedParts.length === 0) return orderId
+  const returnLocations = stagedParts.flatMap((part) => {
+    const locationId = selectedLocations[part.reservationId]
+    return locationId ? [{ reservationId: part.reservationId, locationId }] : []
+  })
+  return { id: orderId, returnLocations }
+}
+
 /** Confirm-then-cancel state of the order page (AUT-2499, AUT-3124). A refusal of the server is shown as its message. */
 export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false) {
   const { t } = useTranslation('workshop')
@@ -33,64 +72,35 @@ export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false) 
   const previewQuery = useWorkshopOrderCancelPreview(orderId, previewEnabled)
   const locationsQuery = useLocations({ enabled: previewEnabled })
 
-  const stagedParts: CancelWorkshopOrderPreviewItem[] = useMemo(
-    () => previewQuery.data?.stagedParts ?? [],
-    [previewQuery.data?.stagedParts],
-  )
+  const stagedParts = previewQuery.data?.stagedParts ?? EMPTY_STAGED_PARTS
+  const bins = useMemo(() => getActiveBins(locationsQuery.data), [locationsQuery.data])
+  const resolvedSelectedLocations = mergeSelectedLocations(stagedParts, selectedLocations)
 
-  const bins: StorageLocation[] = useMemo(
-    () =>
-      (locationsQuery.data ?? [])
-        .filter((location) => location.type === 'bin' && location.is_active !== false)
-        .sort((a, b) => a.code.localeCompare(b.code)),
-    [locationsQuery.data],
-  )
-
-  const resolvedSelectedLocations = useMemo(() => {
-    const merged: Record<string, string> = {}
-    for (const part of stagedParts) {
-      const chosen = selectedLocations[part.reservationId] ?? part.resolvedLocation?.id
-      if (chosen) {
-        merged[part.reservationId] = chosen
-      }
-    }
-    return merged
-  }, [selectedLocations, stagedParts])
-
-  const request = useCallback(() => {
+  const request = () => {
     setSelectedLocations({})
     setOpen(true)
-  }, [])
+  }
 
-  const close = useCallback(() => {
+  const close = () => {
     setSelectedLocations({})
     setOpen(false)
-  }, [])
+  }
 
-  const setReturnLocation = useCallback((reservationId: string, locationId: string) => {
+  const setReturnLocation = (reservationId: string, locationId: string) => {
     setSelectedLocations((prev) => ({ ...prev, [reservationId]: locationId }))
-  }, [])
+  }
 
-  const confirm = useCallback(async () => {
+  const confirm = async () => {
     try {
-      if (stagedParts.length > 0) {
-        const returnLocations = stagedParts
-          .map((part) => ({
-            reservationId: part.reservationId,
-            locationId: resolvedSelectedLocations[part.reservationId] ?? '',
-          }))
-          .filter((entry) => entry.locationId.length > 0)
-        await mutateAsync({ id: orderId, returnLocations })
-      } else {
-        await mutateAsync(orderId)
-      }
+      const payload = buildCancelPayload(orderId, stagedParts, resolvedSelectedLocations)
+      await mutateAsync(payload)
       toast.success(t('statusMenu.toast.cancelled'))
       setOpen(false)
       setSelectedLocations({})
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('statusMenu.toast.failed')))
     }
-  }, [mutateAsync, orderId, resolvedSelectedLocations, stagedParts, t])
+  }
 
   return {
     open,
