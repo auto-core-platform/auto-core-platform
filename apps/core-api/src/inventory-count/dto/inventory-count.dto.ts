@@ -113,6 +113,14 @@ export class WriteInventoryCountEntryDto {
   @IsString()
   @MaxLength(100)
   installationId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Optional count timestamp (ISO 8601). Defaults to now; must lie between openedAt and now.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  countedAt?: string;
 }
 
 export class RequestInventoryRecountDto {

@@ -123,8 +123,8 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
   const { mutateAsync: requestRecount } = recount
   const onRequestRecount = useCallback((lineIds: string[]) => requestRecount(lineIds), [requestRecount])
   const stableCount = useMemo(
-    () => ({ id: count.id, status: count.status, countNumber: count.countNumber }),
-    [count.id, count.status, count.countNumber],
+    () => ({ id: count.id, status: count.status, countNumber: count.countNumber, openedAt: count.openedAt }),
+    [count.id, count.status, count.countNumber, count.openedAt],
   )
   return (
     <InventoryCountAddLineProvider count={count}>
@@ -152,7 +152,7 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
               onRequestRecount,
               canEnter,
               isWriting: write.isPending || recount.isPending,
-              onEnter: (lineId, quantity) => write.mutateAsync({ lineId, quantity }),
+              onEnter: (lineId, quantity, countedAt) => write.mutateAsync({ lineId, quantity, countedAt }),
             }}
           />
         ) : null}

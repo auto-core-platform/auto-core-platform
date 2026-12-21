@@ -10,6 +10,7 @@ export class InventoryCountEntryResponseDto {
   @ApiProperty() id!: string;
   @ApiProperty() quantity!: string;
   @ApiProperty() countedAt!: string;
+  @ApiProperty() createdAt!: string;
   @ApiPropertyOptional({ type: String, nullable: true }) countedByUserId!:
     string | null;
   @ApiPropertyOptional({ type: String, nullable: true }) countedByUserName!:
@@ -63,16 +64,23 @@ export class InventoryCountLineResponseDto {
     type: String,
     nullable: true,
     description:
-      'On-hand when the latest entry was counted (completed or posted counts).',
+      'On-hand when the latest entry was counted (counting, completed or posted counts; hidden on blind counts while counting).',
   })
   onHandAtCount!: string | null;
   @ApiPropertyOptional({
     type: String,
     nullable: true,
     description:
-      'Difference posting books (completed) or booked (posted): counted minus on-hand at count.',
+      'Difference posting books (counting/completed) or booked (posted): counted minus on-hand at count.',
   })
   bookingDifference!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Net stock movement on this bin between countedAt and when the entry was recorded (createdAt); null when zero or hidden.',
+  })
+  movedBetweenCountAndEntry!: string | null;
   @ApiPropertyOptional({
     type: String,
     nullable: true,
