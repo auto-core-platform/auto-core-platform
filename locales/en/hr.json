@@ -397,13 +397,11 @@
       "rejected": "Leave rejected",
       "updated": "Leave updated",
       "cancelledByOffice": "Leave cancelled",
-      "cancelledByEmployee": "Approved leave cancelled",
       "cancelledByEmployeeTitle_one": "{{count}} approved leave cancellation",
       "cancelledByEmployeeTitle_other": "{{count}} approved leave cancellations",
       "reason": "Reason: {{reason}}",
       "markRead": "Mark as read",
       "markReadFailed": "Could not dismiss notice",
-      "openMyLeave": "My leave",
       "sectionAria": "Leave notices"
     },
     "bookLeave": "+ Leave",

@@ -12,6 +12,7 @@ import {
   trackErrors,
   type HrLeaveMockState,
 } from './fixtures/hr-leave'
+import { mockCursorList } from './utils/cursor-list-mock'
 
 /** AUT-3086: leave request counters (sidebar + dashboard), mechanic decision/change notices, and manager cancel notices. */
 
@@ -20,10 +21,27 @@ const requested = () => {
   return { ...leaveBooking('team', startOn, 'REQUESTED'), id: BOOKING_ID, endOn: isoDaysFromNow(15) }
 }
 
+async function mockDashboardKpis(page: Page) {
+  await mockCursorList(page, { path: '/api/vehicle-stock/gewaehrleistung-due', rows: [] })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) =>
+    route.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 1 } })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
+    route.fulfill(json({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' }, meta: { total: 0 } })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: 'null' }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
+    route.fulfill(json({ data: [] })),
+  )
+}
+
 async function setupDashboardAndHr(page: Page, options: { pendingCount?: number; managerNotices?: unknown[] } = {}) {
   let pending = options.pendingCount === 0 ? [] : [requested()]
   let managerNotices = [...(options.managerNotices ?? [])]
 
+  await mockDashboardKpis(page)
   await mockHrLeave(page, { cancelled: false, cancelStatus: 200, from: '' } satisfies HrLeaveMockState, 'team')
   await mockEmptyPlanner(page)
   await mockBookablePreview(page)
@@ -60,12 +78,16 @@ for (const width of [1280, 375]) {
 
       if (width === 1280) {
         const sidebarBadge = page.getByTestId('hr-leave-pending-count').first()
+        await sidebarBadge.scrollIntoViewIfNeeded()
         await expect(sidebarBadge).toHaveText('1')
+        await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
         await testInfo.attach('leave-pending-dashboard-and-sidebar-de-1280', {
           body: await page.screenshot(),
           contentType: 'image/png',
         })
       } else {
+        await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        await expect(card).toBeInViewport({ ratio: 1 })
         await testInfo.attach('leave-pending-dashboard-and-sidebar-de-375', {
           body: await page.screenshot(),
           contentType: 'image/png',
@@ -98,6 +120,10 @@ test('WHEN role without decision right opens dashboard THEN no leave counter or 
   )
 
   await new AutoCorePage(page, '').navigate('/dashboard')
+  await page.waitForLoadState('networkidle')
+  const hrNav = page.locator('aside').getByText('Personal', { exact: true }).first()
+  await hrNav.scrollIntoViewIfNeeded()
+  await expect(hrNav).toBeVisible()
   await expect(page.getByRole('link', { name: 'Urlaubsanträge' })).toHaveCount(0)
   await expect(page.getByTestId('hr-leave-pending-count')).toHaveCount(0)
   await testInfo.attach('leave-no-counter-sales-de-1280', {
@@ -244,6 +270,7 @@ test('WHEN employee cancels approved leave THEN manager sees it on dashboard and
   await new AutoCorePage(page, '').navigate('/dashboard')
   const cancelHint = page.getByTestId('leave-cancelled-dashboard-notice')
   await expect(cancelHint).toHaveText('1 genehmigter Urlaub storniert')
+  await cancelHint.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await testInfo.attach('leave-manager-cancelled-notice-dashboard-de-1280', {
     body: await page.screenshot(),
     contentType: 'image/png',

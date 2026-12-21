@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 
 import { accessForRole } from '@/access/test-access'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { LeavePendingRequests } from './LeavePendingRequests'
 
 registerGermanUiForTests()
@@ -94,5 +95,31 @@ describe('LeavePendingRequests', () => {
     render(<><LeavePendingRequests averageWorkdayMinutes={() => 480} /><EntityActionConfirmHost /></>)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Urlaub braucht Freigabe' }))
     await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ requiresApproval: false }))
+  })
+
+  it('publishes hrLeave.noticeDismiss to Cmd+K for mounted manager notices', () => {
+    mocks.usePendingLeave.mockReturnValue({ data: [] })
+    mocks.useManagerLeaveNotices.mockReturnValue({
+      data: [
+        {
+          id: 'notice-1',
+          leaveRequestId: 'leave-1',
+          employeeId: 'emp-1',
+          employeeName: 'Lukas Hofer',
+          scope: 'MANAGER',
+          kind: 'CANCELLED_BY_EMPLOYEE',
+          startOn: '2099-12-09',
+          endOn: '2099-12-11',
+          reason: 'Plan geändert',
+          createdAt: '2099-12-01T10:00:00.000Z',
+        },
+      ],
+    })
+
+    render(<LeavePendingRequests averageWorkdayMinutes={() => 480} />)
+    const palette = renderHook(() => useCurrentRecordActions({ entity: 'hr_leave', id: 'notice-1' }))
+    expect(palette.result.current.map((item) => item.id)).toContain('hrLeave.noticeDismiss')
+    palette.result.current.find((item) => item.id === 'hrLeave.noticeDismiss')?.onSelect()
+    expect(markNoticeRead).toHaveBeenCalledWith('notice-1', expect.any(Object))
   })
 })

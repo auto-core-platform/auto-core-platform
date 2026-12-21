@@ -397,13 +397,11 @@
       "rejected": "Urlaub abgelehnt",
       "updated": "Urlaub geändert",
       "cancelledByOffice": "Urlaub storniert",
-      "cancelledByEmployee": "Genehmigter Urlaub storniert",
       "cancelledByEmployeeTitle_one": "{{count}} Storno eines genehmigten Urlaubs",
       "cancelledByEmployeeTitle_other": "{{count}} Stornos genehmigter Urlaube",
       "reason": "Grund: {{reason}}",
       "markRead": "Gelesen",
       "markReadFailed": "Hinweis konnte nicht bestätigt werden",
-      "openMyLeave": "Mein Urlaub",
       "sectionAria": "Urlaubshinweise"
     },
     "bookLeave": "+ Urlaub",

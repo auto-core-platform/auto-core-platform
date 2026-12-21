@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -6,7 +5,6 @@ import { type LeaveNotice, useMarkMyLeaveNoticeRead, useMyLeaveNotices } from '@
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnly } from '@/lib/format'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
@@ -53,20 +51,15 @@ function MechanicLeaveNoticeCard({
             {notice.reason ? <p>{t('leave.notices.reason', { reason: notice.reason })}</p> : null}
           </AlertDescription>
         </div>
-        <div className='flex shrink-0 flex-wrap gap-2 max-sm:w-full'>
-          <Button asChild variant='outline' className='min-h-11 max-sm:flex-1'>
-            <Link to={MECHANIC_ROUTE_PATHS.leave}>{t('leave.notices.openMyLeave')}</Link>
-          </Button>
-          <Button
-            variant={isNegative ? 'outline' : 'secondary'}
-            className='min-h-11 max-sm:flex-1'
-            disabled={isPending}
-            data-action-id={ENTITY_ACTION_IDS.hrLeaveNoticeDismiss}
-            onClick={() => onMarkRead(notice.id)}
-          >
-            {t('leave.notices.markRead')}
-          </Button>
-        </div>
+        <Button
+          variant={isNegative ? 'outline' : 'secondary'}
+          className='min-h-11 shrink-0 max-sm:w-full'
+          disabled={isPending}
+          data-action-id={ENTITY_ACTION_IDS.hrLeaveNoticeDismiss}
+          onClick={() => onMarkRead(notice.id)}
+        >
+          {t('leave.notices.markRead')}
+        </Button>
       </div>
     </Alert>
   )

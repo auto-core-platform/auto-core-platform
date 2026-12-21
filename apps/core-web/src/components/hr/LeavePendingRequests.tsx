@@ -102,15 +102,17 @@ function useDecisionActions() {
 function ManagerCancelledRow({
   notice,
   isPending,
-  onMarkRead,
+  dismissAction,
+  runContext,
+  access,
 }: {
   notice: LeaveNotice
   isPending: boolean
-  onMarkRead: (id: string) => void
+  dismissAction: ReturnType<typeof createHrLeaveNoticeDismissAction>
+  runContext: { onDismiss: (id: string) => void }
+  access: ReturnType<typeof useAccess>
 }) {
   const { t } = useTranslation('hr')
-  const access = useAccess()
-  const dismissAction = useMemo(() => createHrLeaveNoticeDismissAction(t), [t])
   return (
     <li
       data-testid={`leave-manager-notice-${notice.id}`}
@@ -130,7 +132,7 @@ function ManagerCancelledRow({
       <RegistryActionButton
         action={dismissAction}
         record={{ id: notice.id }}
-        runContext={{ onDismiss: onMarkRead }}
+        runContext={runContext}
         access={access}
         variant='outline'
         size='sm'
@@ -202,18 +204,34 @@ function LeavePendingList({
 
 function LeaveManagerNoticesList() {
   const { t } = useTranslation('hr')
+  const access = useAccess()
   const noticesQuery = useManagerLeaveNotices(true)
   const markNoticeRead = useMarkManagerLeaveNoticeRead()
-  const notices = noticesQuery.data ?? []
-  if (notices.length === 0) return null
+  const notices = useMemo(() => noticesQuery.data ?? [], [noticesQuery.data])
+  const dismissAction = useMemo(() => createHrLeaveNoticeDismissAction(t), [t])
+  const dismissDefinitions = useMemo(() => [dismissAction], [dismissAction])
+  const dismissNotice = useCallback(
+    (id: string) => {
+      markNoticeRead.mutate(id, {
+        onError: (error) => {
+          toast.error(getErrorMessage(error, t('leave.notices.markReadFailed')))
+        },
+      })
+    },
+    [markNoticeRead, t],
+  )
+  const runContext = useMemo(() => ({ onDismiss: dismissNotice }), [dismissNotice])
+  const noticeRecords = useMemo(() => notices.map((notice) => ({ id: notice.id })), [notices])
+  usePublishMountedRecordActions(
+    'hr_leave',
+    noticeRecords,
+    dismissDefinitions,
+    runContext,
+    access,
+    t('leave.notices.sectionAria'),
+  )
 
-  const dismissNotice = (id: string) => {
-    markNoticeRead.mutate(id, {
-      onError: (error) => {
-        toast.error(getErrorMessage(error, t('leave.notices.markReadFailed')))
-      },
-    })
-  }
+  if (notices.length === 0) return null
 
   return (
     <div className='space-y-3' data-testid='leave-manager-notices'>
@@ -226,7 +244,9 @@ function LeaveManagerNoticesList() {
             key={notice.id}
             notice={notice}
             isPending={markNoticeRead.isPending}
-            onMarkRead={dismissNotice}
+            dismissAction={dismissAction}
+            runContext={runContext}
+            access={access}
           />
         ))}
       </ul>
