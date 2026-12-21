@@ -446,6 +446,7 @@
       "chargedDays": "Verrechnet (Tage)",
       "note": "Notiz",
       "notePlaceholder": "Optionale Notiz",
+      "noteVisibilityHint": "Sichtbar für Sie und die Personalverwaltung.",
       "cancelReason": "Stornogrund",
       "employeeFallback": "Mitarbeiter",
       "createFailed": "Urlaubsbuchung konnte nicht erstellt werden",
