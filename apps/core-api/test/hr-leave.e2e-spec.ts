@@ -1198,6 +1198,24 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         });
         wienEmployeeId = wienEmployee.id;
 
+        const switchingEmployee = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name: 'Standortwechsel Mitarbeiter',
+          role: 'MECHANIC',
+          annualLeaveMinutes: 30000,
+          hiredOn: new Date(Date.UTC(currentYear, 0, 1)),
+        });
+        switchingEmployeeId = switchingEmployee.id;
+
+        // seedTestEmployee creates a default schedule with site_id = null on hiredOn;
+        // replace those defaults with the site-specific schedules for this suite.
+        await basePrisma.employeeWorkSchedule.deleteMany({
+          where: {
+            tenant_id: tenantId,
+            employee_id: { in: [wienEmployeeId, switchingEmployeeId] },
+          },
+        });
+
         await basePrisma.employeeWorkSchedule.create({
           data: {
             tenant_id: tenantId,
@@ -1207,15 +1225,6 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
             days: { create: scheduleDays510() },
           },
         });
-
-        const switchingEmployee = await seedTestEmployee(basePrisma, {
-          tenantId,
-          name: 'Standortwechsel Mitarbeiter',
-          role: 'MECHANIC',
-          annualLeaveMinutes: 30000,
-          hiredOn: new Date(Date.UTC(currentYear, 0, 1)),
-        });
-        switchingEmployeeId = switchingEmployee.id;
 
         await basePrisma.employeeWorkSchedule.create({
           data: {
