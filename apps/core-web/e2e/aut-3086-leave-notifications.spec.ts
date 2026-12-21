@@ -121,7 +121,7 @@ test('WHEN role without decision right opens dashboard THEN no leave counter or 
 
   await new AutoCorePage(page, '').navigate('/dashboard')
   await page.waitForLoadState('networkidle')
-  const hrNav = page.locator('aside').getByText('Personal', { exact: true }).first()
+  const hrNav = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Personal', exact: true })
   await hrNav.scrollIntoViewIfNeeded()
   await expect(hrNav).toBeVisible()
   await expect(page.getByRole('link', { name: 'Urlaubsanträge' })).toHaveCount(0)
