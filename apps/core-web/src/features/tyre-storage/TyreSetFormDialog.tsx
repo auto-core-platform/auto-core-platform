@@ -60,6 +60,11 @@ export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
   const handleSeasonChange = (nextSeason: components['schemas']['TyreSeason']) => {
     setSeason(nextSeason)
     if (plannedSwapEdited) return
+    // Back on the stored season: keep the stored date (it may have been chosen by hand).
+    if (nextSeason === existing?.season) {
+      setPlannedSwapOn(existing.plannedSwapOn ?? '')
+      return
+    }
     if (nextSeason === 'ALL_SEASON') {
       setPlannedSwapOn('')
       return

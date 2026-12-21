@@ -53,6 +53,27 @@ describe('TyreSetFormDialog', () => {
     })
   })
 
+  it('restores the stored date when the season is switched away and back', async () => {
+    mutateAsync.mockClear()
+    const manual = { ...existingSet, plannedSwapOn: '2027-11-05' }
+    render(<TyreSetFormDialog open onOpenChange={() => {}} existing={manual} />)
+    const swapInput = screen.getByLabelText(deInventory.tyreStorage.form.plannedSwapOn) as HTMLInputElement
+    const pickSeason = async (name: string) => {
+      fireEvent.keyDown(screen.getByLabelText(deInventory.tyreStorage.form.season), { key: 'ArrowDown' })
+      fireEvent.click(await screen.findByRole('option', { name }))
+    }
+
+    await pickSeason(deInventory.tyreStorage.list.filters.summer)
+    expect(swapInput.value).not.toBe('05.11.2027')
+    await pickSeason(deInventory.tyreStorage.list.filters.winter)
+    expect(swapInput.value).toBe('05.11.2027')
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith({ id: 'set-1', body: { label: 'Winter', season: 'WINTER' } })
+    })
+  })
+
   it('omits plannedSwapOn when unchanged so existing dates are preserved', async () => {
     mutateAsync.mockClear()
     render(<TyreSetFormDialog open onOpenChange={() => {}} existing={existingSet} />)

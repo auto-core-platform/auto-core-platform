@@ -1,7 +1,10 @@
 -- AUT-4157: derivePlannedSwapOn had WINTER and SUMMER swapped, so sets created without an explicit
 -- plannedSwapOn (e.g. Räderwechsel), re-checked-in, checked-out, or season-updated received the
--- opposite season's swap day. Fix active sets whose planned_swap_on matches their tenant's opposite
--- season swap month/day (automatically derived), leaving manually chosen dates untouched.
+-- opposite season's swap day. Fix active sets (NEW, IN_STORAGE, ON_VEHICLE) whose future
+-- planned_swap_on matches their tenant's opposite season swap month/day.
+-- Rows that can hold a user-entered date are left alone:
+--   * imported sets (CSV date) that were never checked out, so the app never re-derived the date
+--   * dates more than one year after the last write, which the derivation cannot produce
 -- Scoped per tenant via tenant_id. Data only, no schema change.
 
 UPDATE "tyre_sets" ts
@@ -65,9 +68,20 @@ SET "planned_swap_on" = CASE
 FROM "tenants" t
 LEFT JOIN "tyre_storage_settings" s ON s."tenant_id" = t."id"
 WHERE ts."tenant_id" = t."id"
-  AND ts."status" IN ('IN_STORAGE', 'ON_VEHICLE')
+  AND ts."status" IN ('NEW', 'IN_STORAGE', 'ON_VEHICLE')
   AND ts."planned_swap_on" IS NOT NULL
   AND ts."planned_swap_on" >= CURRENT_DATE
+  AND ts."planned_swap_on" <= (ts."updatedAt" + INTERVAL '1 year')::date
+  AND (
+    NOT EXISTS (
+      SELECT 1 FROM "tyre_set_events" e
+      WHERE e."tenant_id" = ts."tenant_id" AND e."tyre_set_id" = ts."id" AND e."event_type" = 'IMPORT_BASELINE'
+    )
+    OR EXISTS (
+      SELECT 1 FROM "tyre_set_events" e
+      WHERE e."tenant_id" = ts."tenant_id" AND e."tyre_set_id" = ts."id" AND e."event_type" = 'CHECK_OUT'
+    )
+  )
   AND (
     COALESCE(s."summer_swap_month", 3) <> COALESCE(s."winter_swap_month", 10)
     OR COALESCE(s."summer_swap_day", 1) <> COALESCE(s."winter_swap_day", 1)
