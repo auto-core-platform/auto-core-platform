@@ -10,6 +10,7 @@ import {
   TenantMemberRole,
   WorkshopLineItemType,
   WorkshopOrderStatus,
+  WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import { AuthService } from '../src/auth/auth.service.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
@@ -1794,6 +1795,7 @@ describe('Inventory count (e2e)', () => {
         quantity: new Prisma.Decimal(qty),
         unit_price: new Prisma.Decimal(10),
         catalog_item_id: itemId,
+        part_execution_status: WorkshopPartLineExecutionStatus.STAGED,
       },
     });
     await tenantPrisma.partsReservation.create({
