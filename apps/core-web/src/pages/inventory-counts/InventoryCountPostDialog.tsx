@@ -7,7 +7,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
-import { getErrorBody, getErrorMessage, getErrorCode } from '@/lib/error-utils'
+import { getErrorBody, getErrorMessage, getErrorCode, getErrorStatus } from '@/lib/error-utils'
 import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
 import { viennaToday } from '@/lib/remaining-days'
 import { formatSignedCurrency } from './InventoryCountDifferenceSummary'
@@ -164,9 +164,22 @@ function parsePostingBlock(error: unknown): { code: BlockedCode; lines: string[]
   return lines.length > 0 ? { code, lines } : null
 }
 
-function resolvePostingErrorMessage(error: unknown, fallback: string): string {
-  const hasDomainCode = typeof getErrorBody(error)?.code === 'string'
-  return hasDomainCode ? getErrorMessage(error, fallback) : fallback
+export function resolvePostingErrorMessage(
+  error: unknown,
+  messages: { aborted: string; unknownOutcome: string },
+): string {
+  const bodyCode = getErrorBody(error)?.code
+  const status = getErrorStatus(error)
+  if (bodyCode === 'HTTP_500' || (!bodyCode && status === 500)) {
+    return messages.aborted
+  }
+  if (typeof bodyCode === 'string' && bodyCode.length > 0) {
+    return getErrorMessage(error, messages.aborted)
+  }
+  if (status !== null && status >= 400 && status < 500) {
+    return getErrorMessage(error, messages.aborted)
+  }
+  return messages.unknownOutcome
 }
 
 /** Posts the count; when the server names blocked lines they replace the summary and nothing is posted. */
@@ -202,9 +215,12 @@ function usePostCount(preview: UseQueryResult<InventoryCountPostingPreview>, onP
         setBlocked(block.lines)
         return
       }
-      const message = resolvePostingErrorMessage(error, t('inventoryCounts.errors.postFailed'))
-      setPostError(message)
-      toast.error(message)
+      setPostError(
+        resolvePostingErrorMessage(error, {
+          aborted: t('inventoryCounts.errors.postFailed'),
+          unknownOutcome: t('inventoryCounts.errors.postOutcomeUnknown'),
+        }),
+      )
     } finally {
       setPending(false)
     }

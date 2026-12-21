@@ -563,6 +563,7 @@
       "completeFailed": "Could not complete the stocktake.",
       "finishFailed": "Could not report as done.",
       "postFailed": "Posting aborted; nothing was posted. Please try again.",
+      "postOutcomeUnknown": "Connection lost – posting status unknown. Please reload the stocktake and check.",
       "postPreviewFailed": "Preview unavailable.",
       "cancelFailed": "Could not void the count.",
       "entryFailed": "Could not save the count.",

@@ -17,6 +17,13 @@ interface FourEyesState {
   counted?: number;
   /** Books through the real ledger over a bin in this state. */
   realLedgerBin?: { is_active: boolean; deletedAt: Date | null };
+  /** Overrides the default single counted line. */
+  lines?: unknown[];
+  /** Custom inventoryStock.findMany handler for multi-chunk tests. */
+  stockFindMany?: (args: {
+    where: { OR: Array<{ catalog_item_id: string; location_id: string }> };
+    select?: unknown;
+  }) => Promise<unknown[]>;
 }
 
 function buildHarness(
@@ -65,10 +72,16 @@ function buildHarness(
         site_id: 'site-1',
       }),
     },
-    inventoryCountLine: { findMany: record('lines', [line]) },
+    inventoryCountLine: { findMany: record('lines', state.lines ?? [line]) },
     inventoryStock: {
-      findMany: (args: { select?: unknown }) => {
+      findMany: (args: {
+        where: { OR: Array<{ catalog_item_id: string; location_id: string }> };
+        select?: unknown;
+      }) => {
         calls.push(args.select ? 'stock-lock-ids' : 'stock-read');
+        if (state.stockFindMany) {
+          return state.stockFindMany(args);
+        }
         return Promise.resolve(
           args.select
             ? [{ id: 'stock-1' }]
@@ -289,56 +302,33 @@ describe('InventoryCountPostingService', () => {
       entries: [{ quantity: new Decimal(10), ledger_seq_at_count: 5n }],
     }));
     const stockFindCalls: number[] = [];
-    const rawQueries: Array<{ sql: string; values: unknown[] }> = [];
-    const tx = {
-      $queryRaw: (strings: TemplateStringsArray, ...values: unknown[]) => {
-        rawQueries.push({ sql: strings.join('?'), values });
-        return Promise.resolve([]);
-      },
-      financeSettings: {
-        findFirst: () => Promise.resolve({ inventory_count_four_eyes: false }),
-      },
-      inventoryCount: {
-        findFirst: () => Promise.resolve(null),
-        updateMany: () => Promise.resolve({ count: 1 }),
-        findFirstOrThrow: () =>
-          Promise.resolve({ count_number: 'IV-BIG', site_id: 'site-1' }),
-      },
-      inventoryCountLine: { findMany: () => Promise.resolve(manyLines) },
-      inventoryStock: {
-        findMany: (args: {
-          where: { OR: Array<{ catalog_item_id: string }> };
-          select?: unknown;
-        }) => {
-          stockFindCalls.push(args.where.OR.length);
-          if (args.select) {
-            return Promise.resolve(
-              args.where.OR.map((k) => ({
-                id: `stock-${k.catalog_item_id.replace('item-', '').padStart(4, '0')}`,
-              })).reverse(),
-            );
-          }
+    const { service, rawQueries } = buildHarness(new Map(), {
+      lines: manyLines,
+      stockFindMany: (args) => {
+        stockFindCalls.push(args.where.OR.length);
+        if (args.select) {
           return Promise.resolve(
             args.where.OR.map((k) => ({
-              catalog_item_id: k.catalog_item_id,
-              location_id: 'bin-1',
-              quantity_on_hand: new Decimal(10),
-              quantity_reserved: new Decimal(0),
-            })),
+              id: `stock-${k.catalog_item_id.replace('item-', '').padStart(4, '0')}`,
+            })).reverse(),
           );
-        },
+        }
+        return Promise.resolve(
+          args.where.OR.map((k) => ({
+            catalog_item_id: k.catalog_item_id,
+            location_id: 'bin-1',
+            quantity_on_hand: new Decimal(10),
+            quantity_reserved: new Decimal(0),
+          })),
+        );
       },
-      inventoryTransaction: { findMany: () => Promise.resolve([]) },
-    };
-    const service = new InventoryCountPostingService(
-      { $transaction: (fn: (client: unknown) => Promise<void>) => fn(tx) } as never,
-      { recordTransactions: () => Promise.resolve([]) } as never,
-      { recordTenantMutation: () => Promise.resolve() } as never,
-      { lockForCostDecision: () => Promise.resolve() } as never,
-      { resolve: () => Promise.resolve(new Map()) } as never,
-    );
+    });
 
-    await service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-big', 'u-1');
+    await service.post(
+      { tenantId: 't-1', siteId: 'site-1' },
+      'count-big',
+      'u-1',
+    );
 
     // 2,500 lines => 3 chunks of <=1,000 for lock-id lookup + 3 chunks for stock read
     expect(stockFindCalls).toEqual([1000, 1000, 500, 1000, 1000, 500]);
@@ -346,5 +336,15 @@ describe('InventoryCountPostingService', () => {
     expect(rawQueries).toHaveLength(2);
     expect(rawQueries[0].values[0]).toBe('t-1');
     expect(rawQueries[0].values[1]).toBe('site-1');
+
+    const chunk1Ids = (rawQueries[0].values[2] as Prisma.Sql)
+      .values as string[];
+    const chunk2Ids = (rawQueries[1].values[2] as Prisma.Sql)
+      .values as string[];
+    expect(chunk1Ids).toHaveLength(2_000);
+    expect(chunk2Ids).toHaveLength(500);
+    expect(chunk1Ids).toEqual([...chunk1Ids].sort());
+    expect(chunk2Ids).toEqual([...chunk2Ids].sort());
+    expect(chunk1Ids[chunk1Ids.length - 1] < chunk2Ids[0]).toBe(true);
   });
 });

@@ -2160,7 +2160,7 @@ test.describe('AUT-3154: post dialog progress and abort recovery', () => {
         preview: { positionCount: 1, totalValue: '-5', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
       })
       await page.route(`**/api/inventory-counts/${COUNT_ID}/post`, (route) =>
-        route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Transaction timeout' }) }),
+        route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'HTTP_500', message: 'Transaction timeout' }) }),
       )
 
       await page.goto(`/inventory-counts/${COUNT_ID}`)

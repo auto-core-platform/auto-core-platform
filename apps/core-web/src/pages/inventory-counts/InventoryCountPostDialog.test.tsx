@@ -1,20 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import deErrors from '../../../../../locales/de/errors.json'
 import deInventory from '../../../../../locales/de/inventory.json'
 import type { InventoryCount, InventoryCountPostingPreview } from '@/api/inventory-counts'
-import { InventoryCountPostDialog } from './InventoryCountPostDialog'
+import { InventoryCountPostDialog, resolvePostingErrorMessage } from './InventoryCountPostDialog'
 
-const { toastSuccess, toastError, mockUsePreview } = vi.hoisted(() => ({
-  toastSuccess: vi.fn(),
-  toastError: vi.fn(),
+const { mockUsePreview } = vi.hoisted(() => ({
   mockUsePreview: vi.fn(),
-}))
-
-vi.mock('sonner', () => ({
-  toast: {
-    success: toastSuccess,
-    error: toastError,
-  },
 }))
 
 vi.mock('@/api/inventory-counts', () => ({
@@ -72,43 +64,45 @@ function renderDialog(overrides?: { onPost?: () => Promise<unknown>; onOpenChang
   return { onPost, onOpenChange }
 }
 
+const messages = {
+  aborted: deInventory.inventoryCounts.errors.postFailed,
+  unknownOutcome: deInventory.inventoryCounts.errors.postOutcomeUnknown,
+}
+
 describe('InventoryCountPostDialog', () => {
-  it('WHEN posting is in flight THEN progress indicator is shown and actions are disabled', async () => {
-    let resolvePost!: () => void
-    const onPost = vi.fn(
-      () =>
-        new Promise<void>((resolve) => {
-          resolvePost = resolve
-        }),
-    )
-    const { onOpenChange } = renderDialog({ onPost })
-
-    fireEvent.click(screen.getByRole('button', { name: deInventory.inventoryCounts.actions.post }))
-
-    expect(screen.getByTestId('inventory-count-post-progress')).toBeInTheDocument()
-    const busyButton = screen.getByRole('button', { name: new RegExp(deInventory.inventoryCounts.post.postingAction) })
-    expect(busyButton).toBeDisabled()
-    expect(busyButton).toHaveAttribute('aria-busy', 'true')
-    expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeDisabled()
-
-    resolvePost()
-    await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
-    })
-    expect(toastSuccess).toHaveBeenCalled()
-  })
-
-  it('WHEN posting fails without domain code THEN fallback error is shown inline', async () => {
-    const onPost = vi.fn().mockRejectedValue(new Error('504 Gateway Timeout'))
-    const { onOpenChange } = renderDialog({ onPost })
-
-    fireEvent.click(screen.getByRole('button', { name: deInventory.inventoryCounts.actions.post }))
-
-    await waitFor(() => {
-      expect(screen.getByTestId('inventory-count-post-error')).toHaveTextContent(deInventory.inventoryCounts.errors.postFailed)
-    })
-    expect(toastError).toHaveBeenCalledWith(deInventory.inventoryCounts.errors.postFailed)
-    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+  it.each([
+    {
+      label: 'API 500 with HTTP_500 wire code',
+      error: { status: 500, data: { code: 'HTTP_500', message: 'Transaction timeout' } },
+      expected: messages.aborted,
+    },
+    {
+      label: 'API 500 without body code',
+      error: { status: 500 },
+      expected: messages.aborted,
+    },
+    {
+      label: 'domain error code (409)',
+      error: { status: 409, data: { code: 'INVENTORY_COUNT_FOUR_EYES_REQUIRED' } },
+      expected: deErrors.codes.INVENTORY_COUNT_FOUR_EYES_REQUIRED,
+    },
+    {
+      label: 'proxy 502 Bad Gateway',
+      error: { status: 502 },
+      expected: messages.unknownOutcome,
+    },
+    {
+      label: 'proxy 504 Gateway Timeout',
+      error: { status: 504 },
+      expected: messages.unknownOutcome,
+    },
+    {
+      label: 'network drop without HTTP status',
+      error: new Error('Failed to fetch'),
+      expected: messages.unknownOutcome,
+    },
+  ])('WHEN posting fails with $label THEN resolves the expected outcome message', ({ error, expected }) => {
+    expect(resolvePostingErrorMessage(error, messages)).toBe(expected)
   })
 
   it('WHEN server rejects with blocked lines THEN blocked lines replace the summary', async () => {

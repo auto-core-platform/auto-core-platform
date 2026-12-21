@@ -563,6 +563,7 @@
       "completeFailed": "Inventur konnte nicht abgeschlossen werden.",
       "finishFailed": "Fertigmeldung fehlgeschlagen.",
       "postFailed": "Buchung abgebrochen, nichts wurde gebucht. Bitte erneut versuchen.",
+      "postOutcomeUnknown": "Verbindung unterbrochen – Buchungsstatus unklar. Bitte Inventur neu laden und prüfen.",
       "postPreviewFailed": "Vorschau nicht verfügbar.",
       "cancelFailed": "Inventur konnte nicht storniert werden.",
       "entryFailed": "Zählung konnte nicht gespeichert werden.",
