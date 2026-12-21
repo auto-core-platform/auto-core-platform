@@ -175,6 +175,8 @@ Decided:
 - [x] DATEV `KOST1`/`KOST2` length and characters are evidenced from the DATEV Wissensplattform (§4). Their column positions (37 and 38) match the official field list.
 - [x] `INTERNAL` has no cost-object code in phase 1; internal costs come with the stock movements in phase 2 (Product Owner, 2026-12-21).
 - [x] Cost objects require split invoicing, guarded in both directions (Product Owner, 2026-12-21).
+- [x] Valued stock corrections get a cost center in phase 2, not in phase 1 (Product Owner, 2026-12-21).
+- [x] DATEV is the first format to use cost centers. The RZL export is rebuilt to the official Euro-Version as a separate change; cost objects for RZL follow with it (Product Owner, 2026-12-21).
 
 Activation gate, open per legal entity:
 
