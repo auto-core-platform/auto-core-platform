@@ -1739,7 +1739,7 @@ describe('Inventory count (e2e)', () => {
     await http()
       .post(`/api/inventory/${itemId}/adjust`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ locationId: binId, quantity: -1, reason: 'CORRECTION' })
+      .send({ locationId: binId, quantity: -1, reason: 'SHRINKAGE' })
       .expect(204);
 
     const enteredRes = await http()

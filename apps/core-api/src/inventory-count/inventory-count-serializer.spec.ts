@@ -87,4 +87,39 @@ describe('serializeInventoryCount user labels (AUT-2131)', () => {
       names({ firstName: null, lastName: null, employees: [] }).entry,
     ).toBeNull();
   });
+
+  it('serializes movedBetweenCountAndEntry when non-zero and hides state on blind counts (AUT-3156)', () => {
+    const count = build({ firstName: 'Max', lastName: 'Muster', employees: [] });
+    const state = new Map([
+      [
+        'line-1',
+        {
+          onHandAtCount: new Prisma.Decimal(48),
+          difference: new Prisma.Decimal(0),
+          movedBetweenCountAndEntry: new Prisma.Decimal(-1),
+          alreadyBookedBy: null,
+        },
+      ],
+    ]);
+
+    const openDto = serializeInventoryCount(count, undefined, state);
+    expect(openDto.lines[0]).toMatchObject({
+      onHandAtCount: '48',
+      bookingDifference: '0',
+      movedBetweenCountAndEntry: '-1',
+      alreadyBookedByCountNumber: null,
+    });
+
+    const blindDto = serializeInventoryCount(
+      { ...count, blind_count: true },
+      undefined,
+      state,
+    );
+    expect(blindDto.lines[0]).toMatchObject({
+      onHandAtCount: null,
+      bookingDifference: null,
+      movedBetweenCountAndEntry: null,
+      alreadyBookedByCountNumber: null,
+    });
+  });
 });

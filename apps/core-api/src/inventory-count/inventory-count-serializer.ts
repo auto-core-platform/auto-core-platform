@@ -101,19 +101,21 @@ function serializeLineState(
   state: CountLineState | undefined,
   hideExpected: boolean,
 ) {
-  const movedBetween = state?.movedBetweenCountAndEntry;
+  if (hideExpected || !state) {
+    return {
+      onHandAtCount: null,
+      bookingDifference: null,
+      movedBetweenCountAndEntry: null,
+      alreadyBookedByCountNumber: state?.alreadyBookedBy ?? null,
+    };
+  }
+  const moved = state.movedBetweenCountAndEntry;
   return {
-    onHandAtCount: hideExpected
-      ? null
-      : (state?.onHandAtCount.toString() ?? null),
-    bookingDifference: hideExpected
-      ? null
-      : (state?.difference.toString() ?? null),
+    onHandAtCount: state.onHandAtCount.toString(),
+    bookingDifference: state.difference.toString(),
     movedBetweenCountAndEntry:
-      hideExpected || !movedBetween || movedBetween.isZero()
-        ? null
-        : movedBetween.toString(),
-    alreadyBookedByCountNumber: state?.alreadyBookedBy ?? null,
+      moved && !moved.isZero() ? moved.toString() : null,
+    alreadyBookedByCountNumber: state.alreadyBookedBy ?? null,
   };
 }
 
