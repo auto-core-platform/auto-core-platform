@@ -17,6 +17,16 @@ Framework-meta items from 2025 (Phase 2B / 3B / 4B examples, README documentatio
 
 Existing active items: single-tenant restore (ADR-0013 / AUT-154) plus vehicle stock B/C/D (ADR-0016). Accepted Legal Invoicing follow-on deferrals are tracked separately below. Phase A (used buy → VIN stock → workshop prep → sell with margin VAT) is the only vehicle-stock work in scope until a B/C/D trigger below is met. Schema already reserves enums and FKs for B/C/D; unused hooks are **not** a reason to start those flows.
 
+### Extension architecture (ADR-0053)
+
+**Status:** Deferred under proposed [ADR-0053](../01-ADR/2026-12-22-extension-architecture.md), 2026-12-22.
+
+| Deferred capability | Reason / cost of waiting | Re-entry trigger |
+|---|---|---|
+| Site-specific field activation and stricter local policies | Tenant-wide defaults keep access and precedence clear. | A multi-site rollout requires different visibility or stricter thresholds. Specify inheritance and test that sites cannot weaken mandatory rules. |
+| Embedded external views | Declarative slots limit app UI to ACP controls. | A private integration needs an interactive view that slots cannot express. Review iframe isolation and the message protocol first. |
+| Public app marketplace | Private installations avoid operating public review, distribution and support. | Repeated partner demand across tenants justifies an app review, support and revocation process. |
+
 ### Legal invoicing follow-ons (AUT-296 / ADR-0023)
 
 **Status:** Deferred follow-ons — 2026-09-20; ADR-0023 accepted by Product Owner. Updated 2026-10-13 (AUT-369): margin-scheme export can be lifted per legal entity by an explicit, default-off switch; AT export stays on the RZL release gate. Accountant gates below are still open.
