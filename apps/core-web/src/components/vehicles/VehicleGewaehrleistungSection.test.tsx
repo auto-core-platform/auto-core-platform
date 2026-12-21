@@ -20,6 +20,16 @@ const render = (ui: ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>
 afterEach(cleanup)
 
 describe('VehicleGewaehrleistungSection', () => {
+  it('AUT-2946: WHEN the only sale was reversed THEN no running warranty is shown', () => {
+    const { container } = render(<VehicleGewaehrleistungSection sales={[sale({
+      status: 'REVERSED',
+      buyer_is_consumer: true,
+      gewaehrleistung_ends_on: '2028-10-08',
+      presumption_ends_on: '2027-10-08',
+    })]} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
   it('renders the B2B contract label in German without consumer deadlines', () => {
     render(<VehicleGewaehrleistungSection sales={[sale({ buyer_is_consumer: false })]} />)
     expect(screen.getByText('B2B – Gewährleistung laut Vertrag')).toBeInTheDocument()

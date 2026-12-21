@@ -101,6 +101,7 @@ describe('employee.helpers', () => {
         userId: 'user-1',
         userEmail: null,
         userDisplayName: null,
+        loginActive: null,
         motherLanguageCode: 'en',
         hiredOn: '2024-05-10',
         annualLeaveMinutes: 12000,
@@ -112,6 +113,13 @@ describe('employee.helpers', () => {
         createdAt: raw.createdAt,
         updatedAt: raw.updatedAt,
       });
+
+      const withAccount = mapEmployee(raw, leaveSummary, {
+        email: 'alice@example.com',
+        displayName: 'Alice',
+        isActive: false,
+      });
+      expect(withAccount.loginActive).toBe(false);
     });
   });
 });

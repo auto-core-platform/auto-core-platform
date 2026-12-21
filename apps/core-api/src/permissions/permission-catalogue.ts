@@ -809,6 +809,11 @@ const DEFINITIONS = [
   ],
   ['vehicle_sale.read', 'Fahrzeugverkäufe ansehen', 'View vehicle sales'],
   [
+    'vehicle_sale.reverse',
+    'Fahrzeugverkauf rückabwickeln',
+    'Reverse vehicle sale',
+  ],
+  [
     'vehicle_sale.trade_in.remove',
     'Inzahlungnahme entfernen',
     'Remove trade-in',
@@ -1045,6 +1050,11 @@ const DEFINITIONS = [
     'Edit task lines',
   ],
   ['workshop.task.update', 'Aufgabe ändern', 'Edit task'],
+  [
+    'workshop.labor_entry.correct',
+    'Auftragszeit korrigieren',
+    'Correct clocked task time',
+  ],
   [
     'workshop.waiting_tasks.resume',
     'Wartende Aufgaben fortsetzen',

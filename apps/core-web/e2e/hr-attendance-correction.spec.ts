@@ -70,6 +70,7 @@ async function mockHr(page: Page, events: Row[], handlers: { onPunch?: (body: Re
     route.fulfill(json({ data: [{ id: EMPLOYEE_ID, name: 'Werkstattleiter', role: 'MECHANIC', isActive: true }], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } })),
   )
   await page.route(/\/api\/hr\/leave(\?.*)?$/, (route) => route.fulfill(json([])))
+  await page.route(/\/api\/hr\/attendance\/day-totals/, (route) => route.fulfill(json([])))
   await page.route(/\/api\/hr\/attendance(\?.*)?$/, async (route) => {
     const request = route.request()
     if (request.method() === 'POST') {
@@ -495,6 +496,8 @@ for (const viewport of [
         const dialog = page.getByTestId('attendance-entry-dialog')
         await expect(dialog.getByLabel('Uhrzeit')).toHaveValue('23:59')
         await dialog.getByLabel('Uhrzeit').fill('16:30')
+        await expect(dialog.getByTestId('attendance-entry-auto-close-labor')).toHaveText('Auftragszeit, die automatisch mit beendet wurde, endet dann auch um 16:30.')
+        await attach(page, testInfo, `attendance-auto-close-labor-hint-de-${w}`)
         await dialog.getByLabel('Grund').fill('Gegangen um 16:30')
         await dialog.getByRole('button', { name: 'Korrigieren' }).click()
   

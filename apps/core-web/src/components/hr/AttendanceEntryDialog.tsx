@@ -31,6 +31,13 @@ import { type EntryBlockReason, entryBlockReason, expectedNextType, isDraftCompl
 
 type AttendanceEventType = components['schemas']['AttendanceEventType']
 
+/** The 23:59 job ended this leave, so it also ended the open task time (AUT-3001). */
+function AutoCloseLaborNote({ target, time }: { target: EntryFormTarget; time: string }) {
+  const { t } = useTranslation('hr')
+  if (target.mode !== 'correct' || target.event.source !== 'AUTO_SHIFT_CLOSE' || target.event.type !== 'CLOCK_OUT') return null
+  return <p className='text-sm text-muted-foreground' data-testid='attendance-entry-auto-close-labor'>{t('clock.entry.correct.autoCloseLabor', { time: time || '—' })}</p>
+}
+
 const EVENT_TYPES: readonly AttendanceEventType[] = ['CLOCK_IN', 'PAUSE', 'DOCTOR', 'CLOCK_OUT']
 
 export type AttendanceEntryTarget =
@@ -208,6 +215,8 @@ function EntryForm({ target, timezone, dayEvents, employeeName, onRetarget, onCl
         </label>
         <Input id='entry-reason' className='min-h-11' aria-required='true' value={draft.reason} onChange={(event) => patch({ reason: event.target.value })} />
       </div>
+
+      <AutoCloseLaborNote target={target} time={draft.time} />
 
       <EntryNotices {...notices.noticeProps} timezone={timezone} onRetarget={onRetarget} />
 

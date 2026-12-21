@@ -38,7 +38,7 @@ import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
-import { useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
+import { hasOrderStagedParts, useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
 import { useWorkshopOrderActions } from "./hooks/useWorkshopOrderActions";
 import { useWorkshopPickerlPrompt } from "./hooks/useWorkshopPickerlPrompt";
 import { useWorkshopTaskActions } from "./hooks/useWorkshopTaskActions";
@@ -124,7 +124,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   });
   const pickerl = useWorkshopPickerlPrompt(order, checkout.tasks);
   const orderActions = useWorkshopOrderActions(order, isLocked);
-  const cancel = useWorkshopOrderCancel(order.id);
+  const cancel = useWorkshopOrderCancel(order.id, hasOrderStagedParts(order));
   const tech = useWorkshopTechAssignment(order);
   const schedule = useWorkshopOrderSchedule(order);
   const fitment = useWorkshopFitmentSearch(order);
@@ -297,7 +297,19 @@ function OrderDialogs({
 
         <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} />
 
-        <CancelOrderDialog open={cancel.open} isCancelling={cancel.isCancelling} onClose={cancel.close} onConfirm={() => void cancel.confirm()} />
+        <CancelOrderDialog
+          open={cancel.open}
+          isCancelling={cancel.isCancelling}
+          hasStagedParts={cancel.hasStagedParts}
+          stagedParts={cancel.stagedParts}
+          bins={cancel.bins}
+          selectedLocations={cancel.selectedLocations}
+          onReturnLocationChange={cancel.setReturnLocation}
+          isLoadingPreview={cancel.isLoadingPreview}
+          previewError={cancel.previewError}
+          onClose={cancel.close}
+          onConfirm={() => void cancel.confirm()}
+        />
 
         <DeleteTaskDialog
           task={taskActions.taskPendingDelete}

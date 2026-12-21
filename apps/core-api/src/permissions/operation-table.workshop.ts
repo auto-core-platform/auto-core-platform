@@ -144,6 +144,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrdersController.cancelPreview': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrdersController.cancelOrder': op(
     'workshop.order.update',
     BACK_OFFICE_DEMO,
@@ -245,6 +251,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
     ['document_site'],
+  ),
+  'WorkshopOrderTasksController.listTaskLaborEntries': op(
+    'workshop.labor_entry.correct',
+    ADMINS,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.correctTaskLaborEntry': op(
+    'workshop.labor_entry.correct',
+    ADMINS,
+    'site',
+    ['document_site', 'business_state'],
   ),
   'WorkshopOrderTasksController.getTaskChecklist': op(
     'workshop.task.checklist.read',

@@ -164,4 +164,11 @@ describe('LeaveBookingEditForm', () => {
     renderForm()
     expect(screen.getByText(/keine Feiertage hinterlegt/)).toBeInTheDocument()
   })
+
+  it('AUT-3097: shows the note visibility audience hint under the edit note field', () => {
+    renderForm()
+    const noteField = screen.getByLabelText(sheet.note)
+    expect(noteField).toHaveAccessibleDescription(sheet.noteVisibilityHint)
+    expect(screen.getByText(sheet.noteVisibilityHint)).toBeInTheDocument()
+  })
 })

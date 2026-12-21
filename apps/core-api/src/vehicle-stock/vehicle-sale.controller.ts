@@ -20,12 +20,14 @@ import { PdfWorker } from '../common/pdf/index.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 import { VehicleSaleTransitionService } from './vehicle-sale-transition.service.js';
 import { VehicleSaleFinalizeService } from './vehicle-sale-finalize.service.js';
+import { VehicleSaleReversalService } from './vehicle-sale-reversal.service.js';
 import { VehicleSaleTradeInService } from './vehicle-sale-trade-in.service.js';
 import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.service.js';
 import { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
 import { PatchVehicleSaleDto } from './dto/patch-vehicle-sale.dto.js';
 import { CorrectGewaehrleistungSnapshotDto } from './dto/correct-gewaehrleistung-snapshot.dto.js';
 import { UpsertVehicleSaleTradeInDto } from './dto/upsert-vehicle-sale-trade-in.dto.js';
+import { VehicleSaleReversalStatusDto } from './dto/vehicle-sale-reversal-status.dto.js';
 import { VehicleCostVisibility } from './vehicle-cost-visibility.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 
@@ -62,6 +64,7 @@ export class VehicleSaleController {
     private readonly transitions: VehicleSaleTransitionService,
     private readonly finalizer: VehicleSaleFinalizeService,
     private readonly tradeIn: VehicleSaleTradeInService,
+    private readonly reversal: VehicleSaleReversalService,
     private readonly kaufvertragPdf: VehicleSaleKaufvertragPdfService,
     private readonly costVisibility: VehicleCostVisibility,
   ) {}
@@ -84,6 +87,18 @@ export class VehicleSaleController {
   @Post(':id/finalize')
   finalize(@Param('id') id: string) {
     return this.costVisibility.project(this.finalizer.finalize(id));
+  }
+
+  @Get(':id/reversal')
+  @ApiOkResponse({ type: VehicleSaleReversalStatusDto })
+  getReversalStatus(@Param('id') id: string) {
+    return this.reversal.getStatus(id);
+  }
+
+  @Post(':id/reverse')
+  @ApiOkResponse({ type: VehicleSaleReversalStatusDto })
+  reverse(@Param('id') id: string) {
+    return this.reversal.reverse(id);
   }
 
   @Put(':id/trade-in')

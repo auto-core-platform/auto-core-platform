@@ -1180,6 +1180,7 @@
       "InvoiceItem": "Rechnungsposition",
       "LaborCategory": "Arbeitskategorie",
       "LaborEntry": "Arbeitszeit",
+      "LaborEntryCorrection": "Korrektur Arbeitszeit",
       "LaborOperation": "Arbeitsposition",
       "LaborPackageItem": "Arbeitspaketposition",
       "LaborPackageVersion": "Arbeitspaket",

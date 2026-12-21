@@ -5,10 +5,19 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorMessage } from '@/lib/error-utils'
 
+type SkippedStagedLine = {
+  id: string
+  sku: string
+  locationCode: string
+  stagingOrderNumber?: string | null
+}
+
 type CompleteDialogProps = {
   uncounted: number
   /** All lines of the count ("N von M ungezählt"). */
   total: number
+  /** Uncounted lines in staging totes with staged parts (skipped by "Count as 0"). */
+  skippedStaged?: readonly SkippedStagedLine[]
   /** Counters who have not reported finished yet (display names). */
   unfinished: readonly string[]
   open: boolean
@@ -18,10 +27,11 @@ type CompleteDialogProps = {
   onComplete: () => Promise<unknown>
 }
 
-/** Asks before completing with uncounted lines: count them as 0, look at them, or go back to counting. */
-export function InventoryCountCompleteDialog({ uncounted, total, unfinished, open, onOpenChange, onShowUncounted, onCompleteAsZero, onComplete }: CompleteDialogProps) {
+/** Asks before completing with uncounted lines: count them as 0 (skipping staged totes), look at them, or go back to counting. */
+export function InventoryCountCompleteDialog({ uncounted, total, skippedStaged = [], unfinished, open, onOpenChange, onShowUncounted, onCompleteAsZero, onComplete }: CompleteDialogProps) {
   const { t } = useTranslation('inventory')
   const [pending, setPending] = useState(false)
+  const zeroCount = Math.max(0, uncounted - skippedStaged.length)
 
   const completeAsZero = async () => {
     setPending(true)
@@ -41,10 +51,23 @@ export function InventoryCountCompleteDialog({ uncounted, total, unfinished, ope
         <DialogHeader>
           <DialogTitle>{t('inventoryCounts.complete.title')}</DialogTitle>
         </DialogHeader>
-        {uncounted > 0 ? (
+        {zeroCount > 0 ? (
           <p className="text-sm" data-testid="inventory-count-complete-uncounted">
-            {t('inventoryCounts.complete.uncounted', { count: uncounted, total })}
+            {t('inventoryCounts.complete.uncounted', { count: zeroCount, total })}
           </p>
+        ) : null}
+        {skippedStaged.length > 0 ? (
+          <div className="space-y-1 text-sm" data-testid="inventory-count-complete-skipped-staged">
+            <p className="font-medium">{t('inventoryCounts.complete.skippedStaged')}</p>
+            <ul className="list-disc pl-5">
+              {skippedStaged.map((line) => (
+                <li key={line.id}>
+                  {line.sku} @ {line.locationCode}
+                  {line.stagingOrderNumber ? ` (${line.stagingOrderNumber})` : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
         {unfinished.length > 0 ? (
           <div className="text-sm" data-testid="inventory-count-complete-unfinished">
@@ -74,7 +97,7 @@ export function InventoryCountCompleteDialog({ uncounted, total, unfinished, ope
             {t('inventoryCounts.complete.back')}
           </Button>
           <Button className="max-sm:min-h-11" disabled={pending} onClick={() => void completeAsZero()}>
-            {uncounted > 0 ? t('inventoryCounts.complete.asZero') : t('inventoryCounts.complete.confirmAnyway')}
+            {zeroCount > 0 ? t('inventoryCounts.complete.asZero') : t('inventoryCounts.complete.confirmAnyway')}
           </Button>
         </DialogFooter>
       </DialogContent>

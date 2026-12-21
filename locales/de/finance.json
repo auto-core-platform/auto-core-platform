@@ -152,6 +152,7 @@
       "CANCELLED_DOCUMENT": "Storniert",
       "INACTIVE_SITE_BLOCKED": "Inaktiver Standort",
       "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto fehlt",
+      "MISSING_LEGAL_ENTITY": "Rechtsträger fehlt",
       "EXPORT_AMOUNT_UNWRITABLE": "Betrag nicht exportierbar",
       "PURCHASE_NUMBER_UNWRITABLE": "Rechnungsnummer nicht exportierbar",
       "PURCHASE_PROFILE_UNSUPPORTED": "Profil ohne Eingangsrechnungen",
@@ -177,6 +178,7 @@
       "CANCELLED_DOCUMENT": "Stornierte Rechnung: fehlt in der Datei. Nur bei Bedarf manuell buchen.",
       "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen.",
       "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto beim Lieferanten hinterlegen (nur Ziffern).",
+      "MISSING_LEGAL_ENTITY": "Beleg einem Rechtsträger zuordnen.",
       "EXPORT_AMOUNT_UNWRITABLE": "Negative Position: in diesem Profil manuell buchen.",
       "PURCHASE_NUMBER_UNWRITABLE": "Gebuchte Rechnung stornieren und mit gültiger Nummer neu erfassen (kein „;“, „\"“ oder führendes „-“, „+“, „=“, „@“).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Im Exportprofil ein Aufwandskonto für Eingangsrechnungen hinterlegen. BMD unterstützt keine Eingangsrechnungen: manuell buchen.",
@@ -240,6 +242,25 @@
         "title": "Artikel zurück ins Lager buchen?",
         "action": "Ins Lager buchen",
         "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen"
+      },
+      "vehicleReturn": {
+        "title": "Fahrzeug zurück in den Bestand nehmen? ({{sale}})",
+        "action": "Zurück in den Bestand",
+        "confirmTitle": "Fahrzeug zurück in den Bestand nehmen?",
+        "confirmDescription": "Der Verkauf gilt als rückabgewickelt, die Gewährleistung endet. Das Fahrzeug steht mit dem ursprünglichen Einstandswert wieder im Bestand.",
+        "confirm": "Zurücknehmen",
+        "openVehicle": "Fahrzeug öffnen",
+        "doneTitle": "Verkauf {{sale}} rückabgewickelt, Fahrzeug im Bestand.",
+        "readOnly": "Das erledigt der Verkauf.",
+        "toast": {
+          "done": "Fahrzeug ist wieder im Bestand.",
+          "failed": "Rücknahme fehlgeschlagen."
+        },
+        "blocked": {
+          "VEHICLE_SALE_REVERSAL_TRADE_IN": "Mit Inzahlungnahme nicht automatisch möglich. Inzahlungnahme zuerst klären.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Kein Bestand mit Differenzbesteuerung oder Einstandswert fehlt.",
+          "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer."
+        }
       },
       "pdfNotGeneratedHint": "PDF noch nicht verfügbar – Admin kann es erzeugen.",
       "pdfFailedHint": "PDF-Erzeugung fehlgeschlagen – erneut versuchen.",
@@ -715,6 +736,10 @@
       "summaryItems": "Netto",
       "summaryTax": "USt",
       "summaryTotal": "Gesamt",
+      "legalEntity": "Rechtsträger",
+      "legalEntityNone": "Nicht zugeordnet",
+      "legalEntityChoose": "Rechtsträger wählen",
+      "legalEntitySaved": "Rechtsträger gespeichert",
       "documentTotal": "Betrag laut Beleg (brutto)",
       "summaryDifference": "Differenz",
       "postDifferenceDescription": "Die Summe weicht um {{difference}} vom Beleg ab. Trotzdem buchen?",

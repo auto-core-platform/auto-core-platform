@@ -152,6 +152,7 @@
       "CANCELLED_DOCUMENT": "Cancelled",
       "INACTIVE_SITE_BLOCKED": "Inactive site",
       "MISSING_CREDITOR_ACCOUNT": "Creditor account missing",
+      "MISSING_LEGAL_ENTITY": "Legal entity missing",
       "EXPORT_AMOUNT_UNWRITABLE": "Amount not exportable",
       "PURCHASE_NUMBER_UNWRITABLE": "Invoice number not exportable",
       "PURCHASE_PROFILE_UNSUPPORTED": "Profile has no purchase bills",
@@ -177,6 +178,7 @@
       "CANCELLED_DOCUMENT": "Cancelled invoice: missing from the file. Book manually only if needed.",
       "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
       "MISSING_CREDITOR_ACCOUNT": "Enter the creditor account on the vendor (digits only).",
+      "MISSING_LEGAL_ENTITY": "Assign the bill to a legal entity.",
       "EXPORT_AMOUNT_UNWRITABLE": "Negative line: book manually in this profile.",
       "PURCHASE_NUMBER_UNWRITABLE": "Cancel the posted bill and enter it again with a valid number (no “;”, quotes or leading “-”, “+”, “=”, “@”).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Set a purchase expense account in the export profile. BMD has no purchase bills: post manually.",
@@ -240,6 +242,25 @@
         "title": "Book items back into stock?",
         "action": "Book into stock",
         "readOnlyTitle": "Parts team must restock"
+      },
+      "vehicleReturn": {
+        "title": "Take the vehicle back into stock? ({{sale}})",
+        "action": "Back into stock",
+        "confirmTitle": "Take the vehicle back into stock?",
+        "confirmDescription": "The sale counts as reversed and the warranty ends. The vehicle returns to stock at its original cost basis.",
+        "confirm": "Take back",
+        "openVehicle": "Open vehicle",
+        "doneTitle": "Sale {{sale}} reversed, vehicle back in stock.",
+        "readOnly": "Sales handles this.",
+        "toast": {
+          "done": "Vehicle is back in stock.",
+          "failed": "Taking the vehicle back failed."
+        },
+        "blocked": {
+          "VEHICLE_SALE_REVERSAL_TRADE_IN": "Not automatic with a trade-in. Settle the trade-in first.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Not margin-scheme stock, or the cost basis is missing.",
+          "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "The vehicle no longer belongs to the buyer."
+        }
       },
       "pdfNotGeneratedHint": "PDF not available yet – an admin can generate it.",
       "pdfFailedHint": "PDF generation failed – try again.",
@@ -715,6 +736,10 @@
       "summaryItems": "Net",
       "summaryTax": "Tax",
       "summaryTotal": "Total",
+      "legalEntity": "Legal entity",
+      "legalEntityNone": "Not assigned",
+      "legalEntityChoose": "Choose legal entity",
+      "legalEntitySaved": "Legal entity saved",
       "documentTotal": "Document total (gross)",
       "summaryDifference": "Difference",
       "postDifferenceDescription": "The total differs from the document by {{difference}}. Post anyway?",

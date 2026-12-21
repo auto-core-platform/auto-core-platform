@@ -396,4 +396,15 @@ describe('AttendanceEntryDialog', () => {
     open([{ ...event, id: 'in', type: 'CLOCK_IN', source: 'SELF' }])
     expect(screen.getByLabelText(deHr.clock.entry.type)).toHaveValue('CLOCK_OUT')
   })
+  it('AUT-3001 tells that the automatically ended task time ends at the corrected time too', () => {
+    render(<AttendanceEntryDialog target={{ mode: 'correct', event }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+    expect(screen.getByTestId('attendance-entry-auto-close-labor')).toHaveTextContent('endet dann auch um 23:59')
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.time), { target: { value: '16:00' } })
+    expect(screen.getByTestId('attendance-entry-auto-close-labor')).toHaveTextContent('endet dann auch um 16:00')
+  })
+
+  it('AUT-3001 shows no task-time note for a leave the person punched themselves', () => {
+    render(<AttendanceEntryDialog target={{ mode: 'correct', event: { ...event, source: 'SELF', needsReview: false } }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+    expect(screen.queryByTestId('attendance-entry-auto-close-labor')).toBeNull()
+  })
 })

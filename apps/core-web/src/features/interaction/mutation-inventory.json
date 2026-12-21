@@ -469,6 +469,12 @@
       "serverConfirmedReason": "Finalizing a sale is a fiscal posting: document numbers, ledger entries, stock status and lock date are authoritative on the server."
     },
     {
+      "operationId": "vehicle-stock.sale.reverse",
+      "owningHook": "useReverseVehicleSale",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Taking a vehicle back changes sale status, stock status, cost basis and the ledger; authoritative on the server."
+    },
+    {
       "operationId": "vehicle-stock.sale.trade-in.upsert",
       "owningHook": "useUpsertVehicleSaleTradeIn",
       "classification": "server-confirmed",
@@ -633,6 +639,13 @@
       "sourceFile": "api/usePurchaseInvoices.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Editing a purchase invoice writes prices and tax. The server recalculates the totals."
+    },
+    {
+      "operationId": "purchase-invoice.assign-legal-entity",
+      "owningHook": "useAssignPurchaseInvoiceLegalEntity",
+      "sourceFile": "api/usePurchaseInvoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The legal entity decides at which entity the bill is exported. The server checks the tenant and export state."
     },
     {
       "operationId": "purchase-invoice.document.upload",
@@ -1023,6 +1036,13 @@
       "sourceFile": "api/hr.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A correction or cancel is appended after the server checks the whole attendance sequence; the dialog waits for the result and shows its error."
+    },
+    {
+      "operationId": "workshop.labor_entry.correct",
+      "owningHook": "useCorrectWorkshopTaskLaborEntry",
+      "sourceFile": "api/workshop-labor-entries.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A correction of clocked task time is logged with old value, new value and reason after the server checks the entry and the range; the dialog waits for the result and shows its error."
     },
     {
       "operationId": "hr.attendance.createShift",

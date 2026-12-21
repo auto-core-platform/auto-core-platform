@@ -142,6 +142,9 @@ describe('LandingDemoAccessService account isolation', () => {
           create: grantCreate,
         },
         tenantMember: {
+          findFirst: jest
+            .fn<(...args: unknown[]) => Promise<unknown>>()
+            .mockResolvedValue(null),
           findUnique: jest
             .fn<(...args: unknown[]) => Promise<unknown>>()
             .mockResolvedValue(null),
