@@ -1,7 +1,7 @@
 ---
 title: "ADR-0052: Controlling Dimensions Are Frozen Codes in the Accounting Snapshot"
 date: "2026-12-21"
-status: proposed
+status: accepted
 deciders: "Product Owner, Engineering Team; accountant review required for export fixtures"
 linear-project: ""
 linear-milestone: ""
@@ -17,7 +17,7 @@ tags:
 
 ## Status
 
-**Proposed** — 2026-12-21
+**Accepted** — 2026-12-21 (Product Owner, Dejan Dosenovic). Acceptance covers the design, not activation: each legal entity stays `DISABLED` until its accountant questions are answered and a test import has succeeded (see Activation gate).
 
 Builds on [ADR-0023](2026-09-20-legal-invoicing-and-accounting-export.md) (frozen accounting allocation, export reads only frozen facts), [ADR-0022](2026-08-31-site-operational-scope.md) (site and legal entity scope) and [ADR-0051](2026-12-14-invoice-series-per-legal-entity.md) (finance settings per legal entity). It supersedes nothing. No schema or runtime change ships with this record.
 
@@ -30,7 +30,7 @@ Dealer groups book revenue by cost center (Kostenstelle, KSt) and cost object (K
 | Every export serializer writes the cost-center columns empty: DATEV `KOST1`/`KOST2`, BMD `Kostenstelle`, RZL draft `KOSTENSTELLE`. BMD and the RZL draft have no cost-object column. The BMD and RZL feature specs say "Cost centers are not modeled". | The accountant re-keys cost centers by hand after every import. |
 | `serializer_params.rzl.costCenterLength` (1–16) is stored and validated but not emitted. | A length rule exists without data. |
 | Each invoice line freezes `accounting_allocation` in snapshot v2 (`revenueAccount`, `debtorAccount`, `taxMode`, `taxRate`, `countryIso`, …) and mirrors it into `InvoiceItem.accounting_snapshot`. Credit notes copy the original line's allocation. | This is the existing frozen-facts carrier. A new axis belongs there. |
-| `Invoice.cost_bearer` (`CUSTOMER`, `WARRANTY`, `GOODWILL`, `INTERNAL`) exists since AUT-640, one invoice per cost bearer and payer. | The cost-object signal already exists per document. |
+| `Invoice.cost_bearer` (`CUSTOMER`, `WARRANTY`, `GOODWILL`, `INTERNAL`) exists since AUT-640, one invoice per cost bearer and payer. | The cost-object signal already exists per document, but only while the tenant-wide `FinanceSettings.split_invoicing_enabled` (default off) is on. With it off, one invoice per order carries `CUSTOMER` even for warranty work. `INTERNAL` lines never get an invoice. |
 | `InvoiceItem.revenue_group_id` and `Invoice.site_id` / `legal_entity_id` are persisted for v2 documents. | Site and revenue category are known for every line at issuance. |
 | `Brand` is tenant-wide master data with `name` / `normalized_name` and an `Int` id, no accounting code. | A brand can be recorded for reporting, but no export column takes it. |
 
@@ -47,8 +47,9 @@ A generic dimension-set engine (dimension, value, immutable set, canonical hash)
 - `CostCenterRule` — `tenant_id`, `legal_entity_id`, `site_id`, nullable `revenue_group_id`, nullable `brand_id` (`Int`), `cost_center_id`. Composite FKs: `(tenant_id, legal_entity_id, site_id) → Site (tenant_id, legal_entity_id, id)`, `(tenant_id, legal_entity_id, cost_center_id) → CostCenter (tenant_id, legal_entity_id, id)`, `(tenant_id, revenue_group_id) → RevenueGroup`, `(tenant_id, brand_id) → Brand`. The database, not the service, guarantees that site, cost center and rule share one legal entity.
   - Check constraint `NOT (revenue_group_id IS NULL AND brand_id IS NOT NULL)`: a brand rule always names a revenue group, so the three levels in §2 are the only possible shapes and their order is unambiguous.
   - One unique index `UNIQUE NULLS NOT DISTINCT (tenant_id, site_id, revenue_group_id, brand_id)` in migration SQL (Postgres ≥ 15; the repository already uses this form).
-- `LegalEntityCostObjectCode` — `tenant_id`, `legal_entity_id`, `cost_bearer` (`CostBearer`), `code`. Unique `(tenant_id, legal_entity_id, cost_bearer)`. Maps each cost bearer to the accounting system's cost-object code. The allowed shape depends on the exporter (§4): RZL accepts numbers only (for example `100`, `200`, `300`, `400`); letter codes such as `GAR` are only possible where the target format allows them.
+- `LegalEntityCostObjectCode` — `tenant_id`, `legal_entity_id`, `cost_bearer` (`CostBearer`), `code`. Unique `(tenant_id, legal_entity_id, cost_bearer)`. Only the invoiced bearers `CUSTOMER`, `WARRANTY` and `GOODWILL` are allowed (check constraint `cost_bearer <> 'INTERNAL'`, `422 COST_BEARER_NOT_INVOICED` in the API): internal work gets no invoice (ADR-0023), so a code for it would never be exported. Internal costs follow in phase 2 with the stock movements (§5). Maps each allowed cost bearer to the accounting system's cost-object code. The allowed shape depends on the exporter (§4): RZL accepts numbers only (for example `100`, `200`, `300`); letter codes such as `GAR` are only possible where the target format allows them.
 - `LegalEntityAccountingProfile` gains `cost_center_mode` and `cost_object_mode`, enum `DISABLED | OPTIONAL | REQUIRED`, default `DISABLED`. Existing tenants and tests see no change. A profile whose **ACP serializer** emits no cost-object column (today BMD and RZL, §4) refuses `cost_object_mode` other than `DISABLED` with `422 COST_OBJECT_NOT_SUPPORTED_BY_EXPORTER`, so nobody expects cost objects in a file that cannot carry them.
+- `cost_object_mode` other than `DISABLED` requires `FinanceSettings.split_invoicing_enabled = true`, otherwise `422 COST_OBJECT_REQUIRES_SPLIT_INVOICING`; without split invoices, warranty and goodwill work would be booked on the customer cost object. The reverse is guarded too: turning `split_invoicing_enabled` off is refused with `422 SPLIT_INVOICING_REQUIRED_BY_COST_OBJECT` while **any** legal entity of the tenant has `cost_object_mode` other than `DISABLED`, because the flag is tenant-wide and the mode is per entity. The response lists those entities. Both writes take the existing finance-settings lock, so they cannot pass each other's check.
 - A profile change that alters the format rules (enabling a profile, exporter switch, `datev.costCenterMaxLength`, `rzl.costCenterLength`) is refused with `422 CONTROLLING_CODES_INVALID_FOR_PROFILE` while any active cost center or cost-object code would break the new rules; the response lists the offending codes. Fix the codes first, then change the profile.
 
 Deactivating a cost center is allowed; frozen documents keep its code. A rule that points at an inactive cost center is a readiness blocker and blocks issuance of the lines it matches (§3). Reactivating a cost center (`is_active` from `false` to `true`) runs the same format check against the enabled export profile as creating one, because profile changes only check active codes. Hard delete of a cost center that a rule references is refused; the deletion-policy entry is added with the implementation.
@@ -97,7 +98,7 @@ Credit notes copy the original line's allocation including `controlling` (ADR-00
 No separate rule engine.
 
 - **Master-data save:** a cost-center or cost-object code that violates the length or character rules of the legal entity's enabled export profile (§4) is rejected on create, on code change and on reactivation.
-- **Readiness (`accounting-export-readiness.service.ts`):** with `cost_center_mode = REQUIRED`, a blocker is reported for every active site × active revenue group of the entity for which `resolve(site, revenueGroup, brand = null)` yields no active cost center. A site default covers every combination of its site; a missing pair rule alone is not a gap. Further blockers: rules pointing at inactive cost centers (in `OPTIONAL` and `REQUIRED`, including brand rules), cost bearers without a code (when `cost_object_mode = REQUIRED`), and codes that break the format rules. These show before anyone issues a document.
+- **Readiness (`accounting-export-readiness.service.ts`):** with `cost_center_mode = REQUIRED`, a blocker is reported for every active site × active revenue group of the entity for which `resolve(site, revenueGroup, brand = null)` yields no active cost center. A site default covers every combination of its site; a missing pair rule alone is not a gap. Further blockers: rules pointing at inactive cost centers (in `OPTIONAL` and `REQUIRED`, including brand rules), any of `CUSTOMER`, `WARRANTY`, `GOODWILL` without a code (when `cost_object_mode = REQUIRED`; `INTERNAL` is never checked), and codes that break the format rules. These show before anyone issues a document.
 - **Issuance (ADR-0023 §2):** every resolved code is checked against the format rules of the entity's **current** export profile before it is frozen, so a legally final invoice never carries a code its export cannot accept. With `REQUIRED`, a line that resolves no code blocks issuance with a reason naming the line position and the missing axis, for example *"Kostenstelle fehlt für Position 3 (Standort WIEN, Erlösgruppe Teile)"*. A resolved code that breaks the format, or a matching rule whose cost center is inactive, blocks issuance in every mode other than `DISABLED`, for example *"Kostenstelle 4100 ist inaktiv (Position 3)"*. With `OPTIONAL`, a line that no rule matches is frozen with `null` and issues.
 - **Export:** a document whose frozen mode was `REQUIRED` but whose snapshot lacks the code is blocked with a reason, like any other evidence gap. Documents issued without a `controlling` block (all history) export with empty columns as today; no backfill.
 
@@ -111,15 +112,15 @@ No separate rule engine.
 
 **Only on revenue bookings.** Cost center and cost object are written only on the booking row that posts to the revenue (Erfolgs-) account, never on separate tax, debtor or payment rows. The RZL handbook states this for cost centers explicitly; DATEV and BMD follow the same rule unless the accountant asks otherwise.
 
-Every mapping needs an accountant-approved fixture before it is enabled for an entity, the same gate ADR-0023 sets for the revenue mapping. Until then the serializer keeps writing empty columns even when codes are frozen.
+Every mapping needs an accountant-approved fixture before it is enabled for an entity, the same gate ADR-0023 sets for the revenue mapping. Until then the entity's modes stay `DISABLED`, no codes are frozen and the columns stay empty.
 
 ### 5. Inventory ledger stays out of phase 1
 
-`InventoryTransaction` (ADR-0002) gets no cost-center column in phase 1. Accounting exports today book revenue from invoices; no export reads stock movements. Phase 2, when a consumer exists (internal consumption or stock valuation by cost center), adds a nullable, write-once `cost_center_code` stamped when the row is created for consumption-type movements only. It never joins live `CostCenter` rows. Recorded in the deferrals log.
+`InventoryTransaction` (ADR-0002) gets no cost-center column in phase 1. Accounting exports today book revenue from invoices; no export reads stock movements. Phase 2, when a consumer exists (internal consumption or stock valuation by cost center), covers the cost of `INTERNAL` work as well and adds a nullable, write-once `cost_center_code` stamped when the row is created for consumption-type movements only. It never joins live `CostCenter` rows. Recorded in the deferrals log.
 
 ### 6. Out of scope
 
-Manual cost-center override on a workshop order or invoice line, purchase invoices (`PurchaseInvoice` export), individual cost objects per order (for example used-car reconditioning), further dimensions such as business line or project, and an accounting brand code. Each is listed in the deferrals log with a trigger.
+Cost objects for `INTERNAL` work (phase 2, §5), manual cost-center override on a workshop order or invoice line, purchase invoices (`PurchaseInvoice` export), individual cost objects per order (for example used-car reconditioning), further dimensions such as business line or project, and an accounting brand code. Each is listed in the deferrals log with a trigger.
 
 ## Consequences
 
@@ -134,8 +135,9 @@ Manual cost-center override on a workshop order or invoice line, purchase invoic
 
 - With `REQUIRED`, a missing rule blocks invoicing at the counter; with `OPTIONAL` too, a rule on a deactivated cost center does. Readiness must surface gaps before activation, and activation needs a checklist.
 - Three new tables, one `NULLS NOT DISTINCT` index, a check constraint and new composite unique keys on `Site` and `CostCenter`.
+- Cost objects are only available to tenants with split invoicing, and split invoicing cannot be turned off while an entity uses them.
 - Changing the export profile can be refused until codes are fixed; this is deliberate, so no invoice freezes a code its export rejects.
-- Each exporter mapping waits for accountant fixtures, so data may be frozen long before it appears in a file.
+- Each entity waits for its accountant's answers and fixtures. Documents issued before activation carry no codes and are not backfilled.
 
 ### Neutral
 
@@ -162,13 +164,20 @@ Manual cost-center override on a workshop order or invoice line, purchase invoic
 - Code: `apps/core-api/src/invoices/invoice-snapshot-v2.ts` (`accounting_allocation`), `src/invoices/invoice-snapshot-commit.service.ts`, `src/credit-notes/credit-note-snapshot.ts`, `src/finance/accounting-export/accounting-export-readiness.service.ts`, `src/finance/accounting-profile/accounting-profile.serializer-params.ts`
 - Related spec: [Site brands and OEM dealer codes](../02-Feature-Specs/Platform/site-brands.md)
 
-## Open Points (decide before acceptance)
+## Decided Points and Activation Gate
+
+Decided:
 
 - [x] Phase 1 has no manual override; a later line-level `override_cost_center_id` is additive (review 2026-12-21, deferred with trigger).
 - [x] Individual cost object per order (for example used-car reconditioning) is phase 2; it brings its own numbering and lifecycle (review 2026-12-21, deferred with trigger).
 - [x] DATEV `KOST2` carries the cost object; entities that only use `KOST1` keep `cost_object_mode = DISABLED` (review 2026-12-21).
 - [x] DATEV `KOST1`/`KOST2` length and characters are evidenced from the DATEV Wissensplattform (§4). AUT-307 still pins the EXTF column position of both fields.
-- [ ] Accountant, per legal entity before activation (plus one test import):
+- [x] `INTERNAL` has no cost-object code in phase 1; internal costs come with the stock movements in phase 2 (Product Owner, 2026-12-21).
+- [x] Cost objects require split invoicing, guarded in both directions (Product Owner, 2026-12-21).
+
+Activation gate, open per legal entity:
+
+- [ ] Accountant answers, plus one successful test import, before a mode leaves `DISABLED`:
   - DATEV: are `KOST1` (and `KOST2`) set up in the client's data, with which exact length, numeric or alphanumeric?
   - RZL: does the firm import through the native RZL FIBU interface (numeric, at most 7/9 digits) or through RZL's DATEV import?
   - BMD: what is the mapped column in the firm's import schema, what cost-center length does its cost accounting define, and is a cost-object import wanted at all?

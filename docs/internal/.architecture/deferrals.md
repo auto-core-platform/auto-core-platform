@@ -273,14 +273,15 @@ Then update status, or cancel the phase if the product dropped it.
 
 ### Controlling dimension follow-ons (ADR-0052)
 
-**Status:** Proposed deferrals — 2026-12-21, with [ADR-0052](../01-ADR/2026-12-21-controlling-dimensions.md) (Proposed). Owner: Product Owner with accountant input.
+**Status:** Deferred follow-ons — 2026-12-21; [ADR-0052](../01-ADR/2026-12-21-controlling-dimensions.md) accepted by the Product Owner. Owner: Product Owner with accountant input.
 
 | Deferred capability | Reason / cost of waiting | Re-entry trigger |
 |---|---|---|
 | Cost-center code on `InventoryTransaction` | No export reads stock movements; a ledger column without a consumer adds write-path risk | A consumer exists (internal consumption or stock valuation by cost center); then a nullable write-once code on consumption rows only |
+| Cost object for `INTERNAL` work | Internal work gets no invoice, so an invoice-based export never carries it; allowing a code would be dead configuration | Same trigger as the stock-movement cost center; internal consumption gets a booking path |
 | Manual cost-center override per order or line | Deterministic rules cover the standard case; an override needs audit and permission design | Product owner confirms advisors must rebook lines before issuance |
 | Cost centers on purchase invoices | Purchase-invoice export has its own allocation path | Accountant asks for expense cost centers in the export |
-| Individual cost object per order (for example used-car reconditioning) | Cost bearer mapping covers customer, warranty, goodwill and internal | A customer needs per-vehicle or per-order cost objects in the FiBu |
+| Individual cost object per order (for example used-car reconditioning) | Cost bearer mapping covers customer, warranty and goodwill | A customer needs per-vehicle or per-order cost objects in the FiBu |
 | Further dimensions (business line, project) and an accounting brand code | Three axes cover DACH dealer controlling today; brand is frozen for reporting only | A concrete report or export column needs the axis; decided in a new ADR |
 
 ## Metrics

@@ -61,6 +61,6 @@ One-page index of ADRs in this folder. Filename is the stable link; the number i
 | ADR-0049 | Electronic Signatures via autosign for Estimates and Privacy Declarations | Proposed | 2026-12-18 | [2026-12-18-autosign-e-signature-integration.md](2026-12-18-autosign-e-signature-integration.md) |
 | ADR-0050 | SALES Issues Invoices but Does Not Record Payments | Accepted | 2026-12-14 | [2026-12-14-sales-no-settlement-record.md](2026-12-14-sales-no-settlement-record.md) |
 | ADR-0051 | Invoice Number Series and Fiscal Lock Date per Legal Entity | Accepted | 2026-12-14 | [2026-12-14-invoice-series-per-legal-entity.md](2026-12-14-invoice-series-per-legal-entity.md) |
-| ADR-0052 | Controlling Dimensions Are Frozen Codes in the Accounting Snapshot | Proposed | 2026-12-21 | [2026-12-21-controlling-dimensions.md](2026-12-21-controlling-dimensions.md) |
+| ADR-0052 | Controlling Dimensions Are Frozen Codes in the Accounting Snapshot | Accepted | 2026-12-21 | [2026-12-21-controlling-dimensions.md](2026-12-21-controlling-dimensions.md) |
 
 Next free number: **ADR-0053**.
