@@ -53085,6 +53085,8 @@
           },
           "quantity": {
             "type": "number",
+            "minimum": 0.001,
+            "maximum": 9999999.999,
             "description": "Quantity to return to stock. Omit to return all staged parts on this line."
           }
         },

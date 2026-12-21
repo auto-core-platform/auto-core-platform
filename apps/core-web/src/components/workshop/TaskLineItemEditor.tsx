@@ -533,6 +533,15 @@ function TaskLineItemRow({
   )
 }
 
+function resolveAddDisabledReason(
+  isStagedLaborMetadataLoading: boolean,
+  stagedLineItem: StagedLineItemDraft | null,
+  tw: TFunction<'workshop'>,
+): string | null {
+  if (isStagedLaborMetadataLoading) return tw('taskLineEditor.loadingLaborMeta')
+  return stagedLineItem ? null : tw('taskLineEditor.addNeedsItem')
+}
+
 export function TaskLineItemEditor({
   workshopOrderId,
   laborContext,
@@ -736,15 +745,8 @@ export function TaskLineItemEditor({
     debouncedSearchQuery === normalizedSearchQuery &&
     !isSearchingCatalog &&
     hasResults
-  const isStagedLaborMetadataLoading = isStagedLaborLoading(
-    stagedLineItem,
-    isFetchingStagedLaborOperation,
-  )
-  const addDisabledReason = isStagedLaborMetadataLoading
-    ? tw('taskLineEditor.loadingLaborMeta')
-    : stagedLineItem
-      ? null
-      : tw('taskLineEditor.addNeedsItem')
+  const isStagedLaborMetadataLoading = isStagedLaborLoading(stagedLineItem, isFetchingStagedLaborOperation)
+  const addDisabledReason = resolveAddDisabledReason(isStagedLaborMetadataLoading, stagedLineItem, tw)
   const visibleLineItems = withoutCancelledLineItems(lineItems)
   const partsSubtotal = sumLineItems(visibleLineItems, 'PART')
   const feesSubtotal = sumLineItems(visibleLineItems, 'FEE')
@@ -893,11 +895,7 @@ export function TaskLineItemEditor({
         </div>
       </div>
 
-      <StagedLineRemoveDialog
-        line={linePendingReturnRemove}
-        onClose={closeReturnRemove}
-        onConfirm={confirmReturnRemove}
-      />
+      <StagedLineRemoveDialog line={linePendingReturnRemove} onClose={closeReturnRemove} onConfirm={confirmReturnRemove} />
     </div>
   )
 }

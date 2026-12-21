@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useLocations } from '@/api/locations'
 import { BinPicker } from '@/components/inventory/BinPicker'
@@ -35,7 +36,7 @@ function resolveDisabledReason(
   isLocationValid: boolean,
   isQtyValid: boolean,
   maxQty: number,
-  t: (key: string, opts?: Record<string, unknown>) => string,
+  t: TFunction<'workshop'>,
 ): string | null {
   if (!isLocationValid) return t('partBlockers.returnDialog.locationRequired')
   if (!isQtyValid) return t('partBlockers.returnDialog.quantityInvalid', { max: maxQty })
@@ -45,12 +46,41 @@ function resolveDisabledReason(
 function confirmButtonLabel(
   mode: ReturnStagedPartDialogMode,
   isPending: boolean,
-  t: (key: string) => string,
+  t: TFunction<'workshop'>,
 ): string {
   if (isPending) return t('partBlockers.returnDialog.returning')
   return mode === 'remove'
     ? t('partBlockers.returnDialog.confirmRemove')
     : t('partBlockers.returnDialog.confirmReturn')
+}
+
+function resolveLocationLabel(
+  locationId: string,
+  locations: ReadonlyArray<{ id: string; code: string; name: string }>,
+  line: PartBlockerLine | null,
+): string | null {
+  if (!locationId) return null
+  const match = locations.find((loc) => loc.id === locationId)
+  if (match) return formatLocationLabel(match.code, match.name)
+  if (line?.returnLocationId !== locationId) return null
+  return line.returnLocationLabel ?? null
+}
+
+function resolveDialogDescription(
+  mode: ReturnStagedPartDialogMode,
+  selectedLocationLabel: string | null,
+  maxQty: number,
+  line: PartBlockerLine | null,
+  t: TFunction<'workshop'>,
+): string {
+  if (mode === 'return') return line ? partBlockerLabel(line) : ''
+  if (selectedLocationLabel) {
+    return t('partBlockers.returnDialog.removeDescriptionWithLocation', {
+      qty: maxQty,
+      location: selectedLocationLabel,
+    })
+  }
+  return t('partBlockers.returnDialog.removeDescriptionGeneric', { qty: maxQty })
 }
 
 export function ReturnStagedPartDialog({
@@ -80,15 +110,10 @@ export function ReturnStagedPartDialog({
     (Number.isFinite(parsedQty) && parsedQty >= 0.001 && parsedQty <= maxQty + 1e-6)
   const isLocationValid = locationId.trim().length > 0
 
-  const selectedLocationLabel = useMemo(() => {
-    if (!locationId) return null
-    const match = locations.find((loc) => loc.id === locationId)
-    if (match) return formatLocationLabel(match.code, match.name)
-    return line?.returnLocationId === locationId ? (line.returnLocationLabel ?? null) : null
-  }, [locationId, locations, line])
-
+  const selectedLocationLabel = resolveLocationLabel(locationId, locations, line)
   const disabledReason = resolveDisabledReason(isLocationValid, isQtyValid, maxQty, t)
   const canSubmit = !isPending && isLocationValid && isQtyValid
+  const description = resolveDialogDescription(mode, selectedLocationLabel, maxQty, line, t)
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -98,18 +123,6 @@ export function ReturnStagedPartDialog({
       ...(mode === 'return' ? { quantity: parsedQty } : {}),
     })
   }
-
-  const description =
-    mode === 'remove'
-      ? selectedLocationLabel
-        ? t('partBlockers.returnDialog.removeDescriptionWithLocation', {
-            qty: maxQty,
-            location: selectedLocationLabel,
-          })
-        : t('partBlockers.returnDialog.removeDescriptionGeneric', { qty: maxQty })
-      : line
-        ? partBlockerLabel(line)
-        : ''
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && !isPending && onClose()}>
