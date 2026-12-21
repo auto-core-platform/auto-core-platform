@@ -9,6 +9,29 @@ const COST = {
   valueSource: 'AVG',
 } as const;
 
+interface FakeStock {
+  id: string;
+  catalog_item_id: string;
+  location_id: string;
+  quantity_on_hand: Decimal;
+  quantity_reserved: Decimal;
+}
+
+function fakeStock(
+  id: string,
+  catalogItemId: string,
+  locationId: string,
+  onHand = 10,
+): FakeStock {
+  return {
+    id,
+    catalog_item_id: catalogItemId,
+    location_id: locationId,
+    quantity_on_hand: new Decimal(onHand),
+    quantity_reserved: new Decimal(0),
+  };
+}
+
 interface FourEyesState {
   /** Completer of the count; null when the caller did not complete it. */
   completedByCaller?: boolean;
@@ -19,15 +42,10 @@ interface FourEyesState {
   realLedgerBin?: { is_active: boolean; deletedAt: Date | null };
   /** Overrides the default single counted line. */
   lines?: unknown[];
-  /** Custom inventoryStock.findMany handler for multi-chunk tests. */
-  stockFindMany?: (args: {
-    where: {
-      location_id?: string;
-      catalog_item_id?: { in: string[] };
-      OR?: Array<{ catalog_item_id: string; location_id: string }>;
-    };
-    select?: unknown;
-  }) => Promise<unknown[]>;
+  /** Stock table behind inventoryStock.findMany and the FOR UPDATE query. */
+  stocks?: FakeStock[];
+  /** Runs when the later moves are read, to play a concurrent commit. */
+  onMovesRead?: (stocks: FakeStock[]) => void;
   /** Staged reservations returned inside the posting transaction. */
   stagedQuantity?: number;
   /** Ledger moves returned by inventoryTransaction.findMany. */
@@ -64,11 +82,14 @@ function buildHarness(
     ],
   };
   const rawQueries: Array<{ sql: string; values: unknown[] }> = [];
+  const stocks = state.stocks ?? [fakeStock('stock-1', 'item-1', 'bin-1')];
+  const stockQueries: string[][] = [];
   const tx = {
     $queryRaw: (strings: TemplateStringsArray, ...values: unknown[]) => {
       calls.push('stock-lock');
       rawQueries.push({ sql: strings.join('?'), values });
-      return Promise.resolve([]);
+      const ids = new Set((values[2] as Prisma.Sql).values as string[]);
+      return Promise.resolve(stocks.filter((row) => ids.has(row.id)));
     },
     financeSettings: {
       findFirst: record('settings', {
@@ -88,35 +109,35 @@ function buildHarness(
     },
     inventoryCountLine: { findMany: record('lines', state.lines ?? [line]) },
     inventoryStock: {
-      findMany: (args: {
+      findMany: ({
+        where,
+      }: {
         where: {
-          location_id?: string;
-          catalog_item_id?: { in: string[] };
-          OR?: Array<{ catalog_item_id: string; location_id: string }>;
+          catalog_item_id: { in: string[] };
+          location_id: { in: string[] };
         };
-        select?: unknown;
       }) => {
-        calls.push(args.select ? 'stock-lock-ids' : 'stock-read');
-        if (state.stockFindMany) {
-          return state.stockFindMany(args);
-        }
+        calls.push('stock-find');
+        const items = new Set(where.catalog_item_id.in);
+        const bins = new Set(where.location_id.in);
+        stockQueries.push(where.catalog_item_id.in);
         return Promise.resolve(
-          args.select
-            ? [{ id: 'stock-1' }]
-            : [
-                {
-                  catalog_item_id: 'item-1',
-                  location_id: 'bin-1',
-                  quantity_on_hand: new Decimal(10),
-                  quantity_reserved: new Decimal(0),
-                },
-              ],
+          stocks.filter(
+            (row) =>
+              items.has(row.catalog_item_id) && bins.has(row.location_id),
+          ),
         );
       },
       updateMany: record('stock-update-lock', { count: 1 }),
     },
     inventoryTransaction: {
-      findMany: state.movesFindMany ?? record('moves', state.moves ?? []),
+      findMany:
+        state.movesFindMany ??
+        (() => {
+          calls.push('moves');
+          state.onMovesRead?.(stocks);
+          return Promise.resolve(state.moves ?? []);
+        }),
     },
     partsReservation: {
       findMany: () => {
@@ -188,7 +209,7 @@ function buildHarness(
     { lockForCostDecision: record('valuation-lock') } as never,
     { resolve: record('cost', costs) } as never,
   );
-  return { service, calls, ledgerRows, countArgs, rawQueries };
+  return { service, calls, ledgerRows, countArgs, rawQueries, stockQueries };
 }
 
 describe('InventoryCountPostingService', () => {
@@ -200,8 +221,9 @@ describe('InventoryCountPostingService', () => {
     const order = (name: string) => calls.indexOf(name);
     expect(order('valuation-lock')).toBeGreaterThan(-1);
     expect(order('valuation-lock')).toBeLessThan(order('stock-lock'));
-    expect(order('stock-lock')).toBeLessThan(order('stock-read'));
-    expect(order('stock-read')).toBeLessThan(order('moves'));
+    expect(order('stock-lock')).toBeLessThan(order('moves'));
+    // The locked rows are the on-hand: no second, unlocked read.
+    expect(calls.filter((name) => name === 'stock-find')).toHaveLength(1);
     expect(order('moves')).toBeLessThan(order('ledger'));
   });
 
@@ -341,33 +363,17 @@ describe('InventoryCountPostingService', () => {
       location: { code: 'BIN-1' },
       entries: [{ quantity: new Decimal(10), ledger_seq_at_count: 5n }],
     }));
-    const stockFindCalls: number[] = [];
-    const { service, rawQueries } = buildHarness(new Map(), {
+    const { service, rawQueries, stockQueries } = buildHarness(new Map(), {
       lines: manyLines,
-      stockFindMany: (args) => {
-        const itemIds =
-          args.where.catalog_item_id?.in ??
-          args.where.OR?.map((k) => k.catalog_item_id) ??
-          [];
-        stockFindCalls.push(itemIds.length);
-        if (args.select) {
-          return Promise.resolve(
-            itemIds
-              .map((itemId) => ({
-                id: `stock-${itemId.replace('item-', '').padStart(4, '0')}`,
-              }))
-              .reverse(),
-          );
-        }
-        return Promise.resolve(
-          itemIds.map((itemId) => ({
-            catalog_item_id: itemId,
-            location_id: 'bin-1',
-            quantity_on_hand: new Decimal(10),
-            quantity_reserved: new Decimal(0),
-          })),
-        );
-      },
+      stocks: manyLines
+        .map((line, index) =>
+          fakeStock(
+            `stock-${String(index).padStart(4, '0')}`,
+            line.catalog_item_id,
+            'bin-1',
+          ),
+        )
+        .reverse(),
     });
 
     await service.post(
@@ -376,8 +382,8 @@ describe('InventoryCountPostingService', () => {
       'u-1',
     );
 
-    // 2,500 lines in 1 bin => 2 IN chunks of <=2,000 for lock-id lookup + 2 chunks for stock read (when $queryRaw mock returns [])
-    expect(stockFindCalls).toEqual([2000, 500, 2000, 500]);
+    // 2,500 items => 2 IN chunks for the lock-id lookup, no unlocked re-read
+    expect(stockQueries.map((ids) => ids.length)).toEqual([2000, 500]);
     // 2,500 stock ids => 2 FOR UPDATE chunks (2,000 + 500) in ascending id order
     expect(rawQueries).toHaveLength(2);
     expect(rawQueries[0].values[0]).toBe('t-1');
@@ -394,46 +400,22 @@ describe('InventoryCountPostingService', () => {
     expect(chunk1Ids[chunk1Ids.length - 1] < chunk2Ids[0]).toBe(true);
   });
 
-  it('AUT-3154: projects only catalog_item_id and location_id in OR fallback when count spans >50 locations', async () => {
-    const locationCount = 60;
-    const manyLocationLines = Array.from(
-      { length: locationCount },
-      (_, index) => ({
-        id: `line-${index}`,
-        tenant_id: 't-1',
-        count_id: 'count-multi-bin',
-        site_id: 'site-1',
-        catalog_item_id: `item-${index}`,
-        location_id: `bin-${index}`,
-        catalog_item: { sku: `SKU-${index}` },
-        location: { code: `BIN-${index}` },
-        entries: [{ quantity: new Decimal(10), ledger_seq_at_count: 5n }],
-      }),
-    );
-    const observedOrClauses: Array<Record<string, unknown>> = [];
-    const { service } = buildHarness(new Map(), {
-      lines: manyLocationLines,
-      stockFindMany: (args) => {
-        if (args.where.OR) {
-          observedOrClauses.push(
-            ...(args.where.OR as Array<Record<string, unknown>>),
-          );
-        }
-        const keys = args.where.OR ?? [];
-        if (args.select) {
-          return Promise.resolve(
-            keys.map((k) => ({ id: `stock-${k.location_id}` })),
-          );
-        }
-        return Promise.resolve(
-          keys.map((k) => ({
-            catalog_item_id: k.catalog_item_id,
-            location_id: k.location_id,
-            quantity_on_hand: new Decimal(10),
-            quantity_reserved: new Decimal(0),
-          })),
-        );
-      },
+  it('AUT-3154: locks only the counted item/bin pairs, not the whole items x bins product', async () => {
+    const lines = [0, 1].map((index) => ({
+      id: `line-${index}`,
+      catalog_item_id: `item-${index}`,
+      location_id: `bin-${index}`,
+      catalog_item: { sku: `SKU-${index}` },
+      location: { code: `BIN-${index}` },
+      entries: [{ quantity: new Decimal(10), ledger_seq_at_count: 5n }],
+    }));
+    const { service, rawQueries } = buildHarness(new Map(), {
+      lines,
+      stocks: [
+        fakeStock('stock-a', 'item-0', 'bin-0'),
+        fakeStock('stock-b', 'item-0', 'bin-1'),
+        fakeStock('stock-c', 'item-1', 'bin-1'),
+      ],
     });
 
     await service.post(
@@ -442,13 +424,59 @@ describe('InventoryCountPostingService', () => {
       'u-1',
     );
 
-    expect(observedOrClauses.length).toBeGreaterThan(0);
-    for (const clause of observedOrClauses) {
-      expect(Object.keys(clause).sort()).toEqual([
-        'catalog_item_id',
-        'location_id',
-      ]);
-    }
+    expect((rawQueries[0].values[2] as Prisma.Sql).values).toEqual([
+      'stock-a',
+      'stock-c',
+    ]);
+  });
+
+  it('AUT-3154: starts over when a counted bin gets a stock row posting had not locked', async () => {
+    const lines = ['bin-1', 'bin-2'].map((bin, index) => ({
+      id: `line-${index}`,
+      catalog_item_id: 'item-1',
+      location_id: bin,
+      catalog_item: { sku: 'SKU-1' },
+      location: { code: bin },
+      entries: [
+        {
+          quantity: new Decimal(index === 0 ? 10 : 0),
+          ledger_seq_at_count: 5n,
+          createdAt: new Date('2026-01-01T10:00:00Z'),
+        },
+      ],
+    }));
+    let arrived = false;
+    const moves: unknown[] = [];
+    const { service, rawQueries, ledgerRows } = buildHarness(
+      new Map([['item-1', COST]]),
+      {
+        lines,
+        moves,
+        onMovesRead: (stocks) => {
+          if (arrived) return;
+          arrived = true;
+          stocks.push(fakeStock('stock-2', 'item-1', 'bin-2', 5));
+          moves.push({
+            item_id: 'item-1',
+            location_id: 'bin-2',
+            seq: 6n,
+            quantity: new Decimal(5),
+            reason: null,
+            reference_id: null,
+            createdAt: new Date('2026-01-01T11:00:00Z'),
+          });
+        },
+      },
+    );
+
+    await service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1');
+
+    expect((rawQueries[1].values[2] as Prisma.Sql).values).toEqual([
+      'stock-1',
+      'stock-2',
+    ]);
+    // The moved quantity is not booked again.
+    expect(ledgerRows).toEqual([[]]);
   });
 
   it('AUT-3153: refuses with INVENTORY_COUNT_POSTING_BELOW_RESERVED when posting would drop below staged quantity', async () => {

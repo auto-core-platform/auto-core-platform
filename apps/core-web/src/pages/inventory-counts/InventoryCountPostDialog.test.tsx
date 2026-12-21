@@ -48,7 +48,11 @@ const baseCount: InventoryCount = {
   lines: [],
 }
 
-function renderDialog(overrides?: { onPost?: () => Promise<unknown>; onOpenChange?: (open: boolean) => void }) {
+function renderDialog(overrides?: {
+  onPost?: () => Promise<unknown>
+  onOpenChange?: (open: boolean) => void
+  onRefetchStatus?: () => Promise<InventoryCount['status'] | undefined>
+}) {
   mockUsePreview.mockReturnValue({ data: previewData, isError: false })
   const onPost = overrides?.onPost ?? vi.fn().mockResolvedValue(undefined)
   const onOpenChange = overrides?.onOpenChange ?? vi.fn()
@@ -58,6 +62,7 @@ function renderDialog(overrides?: { onPost?: () => Promise<unknown>; onOpenChang
       open
       onOpenChange={onOpenChange}
       onPost={onPost}
+      onRefetchStatus={overrides?.onRefetchStatus ?? vi.fn().mockResolvedValue('COMPLETED')}
       onRequestRecount={vi.fn().mockResolvedValue(undefined)}
     />,
   )
@@ -120,5 +125,36 @@ describe('InventoryCountPostDialog', () => {
     await waitFor(() => {
       expect(screen.getByTestId('inventory-count-blocked')).toHaveTextContent('SKU-1 @ A1')
     })
+  })
+  it.each([
+    { label: 'still COMPLETED', status: 'COMPLETED' as const, expected: messages.aborted },
+    { label: 'unreadable', status: undefined, expected: messages.unknownOutcome },
+  ])('WHEN posting fails with 500 and the count is $label THEN shows the matching message', async ({ status, expected }) => {
+    renderDialog({
+      onPost: vi.fn().mockRejectedValue({ status: 500 }),
+      onRefetchStatus: vi.fn().mockResolvedValue(status),
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: deInventory.inventoryCounts.actions.post }))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('inventory-count-post-error')).toHaveTextContent(expected)
+    })
+  })
+
+  it('WHEN posting fails with 500 after the commit THEN closes the dialog without claiming nothing was posted', async () => {
+    const onOpenChange = vi.fn()
+    renderDialog({
+      onPost: vi.fn().mockRejectedValue({ status: 500 }),
+      onRefetchStatus: vi.fn().mockResolvedValue('POSTED'),
+      onOpenChange,
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: deInventory.inventoryCounts.actions.post }))
+
+    await waitFor(() => {
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+    expect(screen.queryByTestId('inventory-count-post-error')).not.toBeInTheDocument()
   })
 })

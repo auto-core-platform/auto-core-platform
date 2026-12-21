@@ -107,10 +107,12 @@ const POSTING_TRANSACTION_OPTIONS = {
   timeout: 60_000,
 } as const;
 
-const STOCK_QUERY_CHUNK_SIZE = 1_000;
 const STOCK_LOCK_CHUNK_SIZE = 2_000;
 
-const MAX_LOCATIONS_FOR_IN_QUERY = 50;
+const MAX_POSTING_ATTEMPTS = 3;
+
+/** A counted bin got a stock row that posting had not locked: the transaction starts over. */
+class StockRowsAppearedError extends Error {}
 
 type StockKey = { catalog_item_id: string; location_id: string };
 
@@ -122,104 +124,69 @@ interface LockedStockRow {
   quantity_reserved: Decimal;
 }
 
-function uniqueStockKeys(keys: readonly StockKey[]): StockKey[] {
-  return [
-    ...new Map(
-      keys.map((key) => [
-        `${key.catalog_item_id}|${key.location_id}`,
-        {
-          catalog_item_id: key.catalog_item_id,
-          location_id: key.location_id,
-        },
-      ]),
-    ).values(),
-  ];
-}
-
-function groupKeysByLocation(
-  uniqueKeys: readonly StockKey[],
-): Map<string, string[]> {
-  const byLocation = new Map<string, string[]>();
-  for (const key of uniqueKeys) {
-    const list = byLocation.get(key.location_id);
-    if (list) {
-      list.push(key.catalog_item_id);
-    } else {
-      byLocation.set(key.location_id, [key.catalog_item_id]);
-    }
-  }
-  return byLocation;
-}
-
-async function findStocksByLocationInChunks(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  siteId: string,
-  byLocation: ReadonlyMap<string, readonly string[]>,
-  select: { id: true } | undefined,
-): Promise<Array<Partial<LockedStockRow> & { id: string }>> {
-  const rows: Array<Partial<LockedStockRow> & { id: string }> = [];
-  for (const [locationId, itemIds] of byLocation) {
-    for (const chunk of chunkArray(itemIds, STOCK_LOCK_CHUNK_SIZE)) {
-      const batch = await tx.inventoryStock.findMany({
-        where: {
-          tenant_id: tenantId,
-          site_id: siteId,
-          location_id: locationId,
-          catalog_item_id: { in: chunk },
-        },
-        ...(select ? { select } : {}),
-      });
-      rows.push(...batch);
-    }
-  }
-  return rows;
-}
-
-async function findStocksByOrChunks(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  siteId: string,
-  uniqueKeys: readonly StockKey[],
-  select: { id: true } | undefined,
-): Promise<Array<Partial<LockedStockRow> & { id: string }>> {
-  const rows: Array<Partial<LockedStockRow> & { id: string }> = [];
-  for (const chunk of chunkArray(uniqueKeys, STOCK_QUERY_CHUNK_SIZE)) {
-    const batch = await tx.inventoryStock.findMany({
-      where: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        OR: chunk.map(({ catalog_item_id, location_id }) => ({
-          catalog_item_id,
-          location_id,
-        })),
-      },
-      ...(select ? { select } : {}),
-    });
-    rows.push(...batch);
-  }
-  return rows;
-}
-
+/**
+ * Stock rows of exactly these item/bin pairs. Queried as items IN and bins IN
+ * (one OR branch per pair is slow for large counts), then filtered to the pairs.
+ */
 async function findStocksByKeys(
   tx: Prisma.TransactionClient,
   tenantId: string,
   siteId: string,
-  uniqueKeys: readonly StockKey[],
-  selectIdOnly: boolean,
-): Promise<Array<Partial<LockedStockRow> & { id: string }>> {
-  const byLocation = groupKeysByLocation(uniqueKeys);
-  const select = selectIdOnly ? ({ id: true } as const) : undefined;
-  if (byLocation.size <= MAX_LOCATIONS_FOR_IN_QUERY) {
-    return findStocksByLocationInChunks(
-      tx,
-      tenantId,
-      siteId,
-      byLocation,
-      select,
+  keys: readonly StockKey[],
+) {
+  const binsByItem = new Map<string, Set<string>>();
+  for (const key of keys) {
+    const bins = binsByItem.get(key.catalog_item_id) ?? new Set<string>();
+    binsByItem.set(key.catalog_item_id, bins.add(key.location_id));
+  }
+  const rows = [];
+  for (const itemIds of chunkArray(
+    [...binsByItem.keys()],
+    STOCK_LOCK_CHUNK_SIZE,
+  )) {
+    const binIds = itemIds.flatMap((itemId) => [...binsByItem.get(itemId)!]);
+    const batch = await tx.inventoryStock.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        catalog_item_id: { in: itemIds },
+        location_id: { in: [...new Set(binIds)] },
+      },
+    });
+    rows.push(
+      ...batch.filter((row) =>
+        binsByItem.get(row.catalog_item_id)?.has(row.location_id),
+      ),
     );
   }
-  return findStocksByOrChunks(tx, tenantId, siteId, uniqueKeys, select);
+  return rows;
+}
+
+/**
+ * Must run after the moves read. A pair without a locked row has to be still
+ * without a row: otherwise a move committed meanwhile is in the moves but not in
+ * the on-hand, and posting would book it a second time. Locking the new row here
+ * would break the id lock order, so the caller restarts instead.
+ */
+async function assertNoUnlockedStockRow(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  keys: readonly StockKey[],
+  locked: ReadonlyMap<string, unknown>,
+): Promise<void> {
+  const missing = keys.filter(
+    (key) => !locked.has(`${key.catalog_item_id}|${key.location_id}`),
+  );
+  if (missing.length === 0) {
+    return;
+  }
+  const appeared = await findStocksByKeys(tx, tenantId, siteId, missing);
+  if (appeared.length > 0) {
+    throw new StockRowsAppearedError(
+      'Stock rows of counted bins changed during posting.',
+    );
+  }
 }
 
 /** Row-locks the existing stock rows in blocks in id order (deterministic, deadlock-free among lockers). */
@@ -232,8 +199,7 @@ async function lockStockRowsInOrder(
   if (keys.length === 0) {
     return [];
   }
-  const uniqueKeys = uniqueStockKeys(keys);
-  const idRows = await findStocksByKeys(tx, tenantId, siteId, uniqueKeys, true);
+  const idRows = await findStocksByKeys(tx, tenantId, siteId, keys);
   // Code-unit order equals Postgres ORDER BY id for lowercase UUIDs, so the
   // order also holds across chunks.
   const sortedIds = [...new Set(idRows.map((row) => row.id))].sort();
@@ -316,6 +282,24 @@ export class InventoryCountPostingService {
    * first, so a concurrent second post fails before touching the ledger.
    */
   async post(
+    access: CountAccess,
+    countId: string,
+    userId: string | null,
+  ): Promise<void> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await this.postInTransaction(access, countId, userId);
+        return;
+      } catch (error) {
+        const retry = error instanceof StockRowsAppearedError;
+        if (!retry || attempt >= MAX_POSTING_ATTEMPTS) {
+          throw error;
+        }
+      }
+    }
+  }
+
+  private async postInTransaction(
     access: CountAccess,
     countId: string,
     userId: string | null,
@@ -607,24 +591,6 @@ export class InventoryCountPostingService {
     );
   }
 
-  private async loadStocksInChunks(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    siteId: string,
-    lines: readonly { catalog_item_id: string; location_id: string }[],
-  ) {
-    if (lines.length === 0) {
-      return [];
-    }
-    return findStocksByKeys(
-      tx,
-      tenantId,
-      siteId,
-      uniqueStockKeys(lines),
-      false,
-    );
-  }
-
   private async loadLaterMovesInChunks(
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -705,9 +671,9 @@ export class InventoryCountPostingService {
       ? await this.lockLines(tx, tenantId, siteId, lines)
       : [];
     const [stockRows, stagedByKey] = await Promise.all([
-      lockedStocks.length > 0
+      lock
         ? Promise.resolve(lockedStocks)
-        : this.loadStocksInChunks(tx, tenantId, siteId, lines),
+        : findStocksByKeys(tx, tenantId, siteId, lines),
       loadStagedQuantitiesByLineKey(
         tx,
         tenantId,
@@ -738,6 +704,9 @@ export class InventoryCountPostingService {
       lines,
       minSeq,
     );
+    if (lock) {
+      await assertNoUnlockedStockRow(tx, tenantId, siteId, lines, stockByKey);
+    }
     const otherCountNumbers = await this.otherCountNumbers(
       tx,
       tenantId,

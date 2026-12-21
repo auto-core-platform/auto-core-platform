@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { UseQueryResult } from '@tanstack/react-query'
-import { useInventoryCountPostingPreview, type InventoryCount, type InventoryCountPostingPreview } from '@/api/inventory-counts'
+import { useInventoryCountPostingPreview, type InventoryCount, type InventoryCountPostingPreview, type InventoryCountStatus } from '@/api/inventory-counts'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -18,6 +18,8 @@ type PostDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onPost: () => Promise<unknown>
+  /** Reads the count again; undefined when that fails. */
+  onRefetchStatus: () => Promise<InventoryCountStatus | undefined>
   onRequestRecount: (lineIds: string[]) => Promise<unknown>
 }
 
@@ -182,8 +184,28 @@ export function resolvePostingErrorMessage(
   return messages.unknownOutcome
 }
 
+/**
+ * What to show after a failed post, or null when the count is posted after all. A server error can
+ * arrive after the commit, so "nothing was posted" is only said while the count is still COMPLETED.
+ */
+async function resolvePostFailure(
+  error: unknown,
+  onRefetchStatus: PostDialogProps['onRefetchStatus'],
+  messages: { aborted: string; unknownOutcome: string },
+): Promise<string | null> {
+  const message = resolvePostingErrorMessage(error, messages)
+  const httpStatus = getErrorStatus(error)
+  if (httpStatus !== null && httpStatus < 500) return message
+  const countStatus = await onRefetchStatus().catch(() => undefined)
+  if (countStatus === 'POSTED') return null
+  return message === messages.aborted && countStatus !== 'COMPLETED' ? messages.unknownOutcome : message
+}
+
 /** Posts the count; when the server names blocked lines they replace the summary and nothing is posted. */
-function usePostCount(preview: UseQueryResult<InventoryCountPostingPreview>, onPost: () => Promise<unknown>, onOpenChange: (open: boolean) => void) {
+function usePostCount(
+  preview: UseQueryResult<InventoryCountPostingPreview>,
+  { onPost, onRefetchStatus, onOpenChange }: Pick<PostDialogProps, 'onPost' | 'onRefetchStatus' | 'onOpenChange'>,
+) {
   const { t } = useTranslation('inventory')
   const [blocked, setBlocked] = useState<string[]>([])
   const [blockedCode, setBlockedCode] = useState<BlockedCode>('INVENTORY_COUNT_POSTING_BELOW_RESERVED')
@@ -202,12 +224,15 @@ function usePostCount(preview: UseQueryResult<InventoryCountPostingPreview>, onP
   const post = async () => {
     setPending(true)
     setPostError(null)
-    try {
-      const booked = preview.data?.positionCount ?? 0
-      await onPost()
+    const booked = preview.data?.positionCount ?? 0
+    const finish = () => {
       setBlocked([])
       onOpenChange(false)
       toast.success(t('inventoryCounts.post.success', { count: booked }))
+    }
+    try {
+      await onPost()
+      finish()
     } catch (error: unknown) {
       const block = parsePostingBlock(error)
       if (block) {
@@ -215,12 +240,12 @@ function usePostCount(preview: UseQueryResult<InventoryCountPostingPreview>, onP
         setBlocked(block.lines)
         return
       }
-      setPostError(
-        resolvePostingErrorMessage(error, {
-          aborted: t('inventoryCounts.errors.postFailed'),
-          unknownOutcome: t('inventoryCounts.errors.postOutcomeUnknown'),
-        }),
-      )
+      const message = await resolvePostFailure(error, onRefetchStatus, {
+        aborted: t('inventoryCounts.errors.postFailed'),
+        unknownOutcome: t('inventoryCounts.errors.postOutcomeUnknown'),
+      })
+      if (message === null) finish()
+      else setPostError(message)
     } finally {
       setPending(false)
     }
@@ -298,11 +323,11 @@ function PostDialogFooter({
 }
 
 /** Confirms posting; when the server refuses because stock would fall below reserved, names the blocked lines. Nothing is posted then. */
-export function InventoryCountPostDialog({ count, open, onOpenChange, onPost, onRequestRecount }: PostDialogProps) {
+export function InventoryCountPostDialog({ count, open, onOpenChange, onPost, onRefetchStatus, onRequestRecount }: PostDialogProps) {
   const { t } = useTranslation('inventory')
   const unvalued = unvaluedDifferingLines(count.lines).map((line) => `${line.sku} @ ${line.locationCode}`)
   const preview = useInventoryCountPostingPreview(count.id, open)
-  const { blocked, blockedCode, postError, pending, post, close } = usePostCount(preview, onPost, onOpenChange)
+  const { blocked, blockedCode, postError, pending, post, close } = usePostCount(preview, { onPost, onRefetchStatus, onOpenChange })
 
   const alreadyBooked = preview.data?.alreadyBooked ?? []
   const recount = useRecountAlreadyBooked(alreadyBooked, onRequestRecount, () => close(false))

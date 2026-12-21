@@ -199,7 +199,7 @@ export default function InventoryCountDetail() {
     void ensureNamespaceLoaded('inventory')
   }, [])
   const { id = '' } = useParams<{ id: string }>()
-  const { data: count, isLoading, error } = useInventoryCount(id)
+  const { data: count, isLoading, error, refetch } = useInventoryCount(id)
   useDocumentTitle(count?.countNumber)
   const dialogs = useDetailDialogs()
   const [chosenFilter, setLineFilter] = useState<LineFilter | null>(null)
@@ -237,7 +237,7 @@ export default function InventoryCountDetail() {
         onComplete={() => actionMutation.mutateAsync('complete')}
       />
       <InventoryCountCancelDialog open={dialogs.cancelOpen} onOpenChange={dialogs.setCancelOpen} countedLines={count.lines.length - uncountedLineCount(count.lines)} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
-      <InventoryCountPostDialog count={count} open={dialogs.postOpen} onOpenChange={dialogs.setPostOpen} onPost={() => actionMutation.mutateAsync('post')} onRequestRecount={recount.mutateAsync} />
+      <InventoryCountPostDialog count={count} open={dialogs.postOpen} onOpenChange={dialogs.setPostOpen} onPost={() => actionMutation.mutateAsync('post')} onRefetchStatus={() => refetch().then((result) => (result.isError ? undefined : result.data?.status))} onRequestRecount={recount.mutateAsync} />
       <InventoryCountPrintSheet count={count} />
     </div>
   )
