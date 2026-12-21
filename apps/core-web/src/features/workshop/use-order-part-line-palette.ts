@@ -1,10 +1,9 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
 import {
   useCancelWorkshopPartRequest,
   useIssueWorkshopPartLine,
-  useReturnStagedWorkshopPartLine,
   useUndoIssueWorkshopPartLine,
 } from '@/api/workshop-part-lines'
 import type { WorkshopOrder } from '@/api/types'
@@ -20,12 +19,13 @@ import {
 import { runPartLineAction } from './run-part-line-action'
 import { blockingPartLines, partBlockerAction, partBlockerLabel, type PartBlockerLine } from './part-blockers'
 
-type PaletteEntry = { lineItemId: string; taskId: string; label: string; returnLocationId?: string | null }
+type PaletteEntry = { lineItemId: string; taskId: string; label: string }
+type StagedEntry = PaletteEntry & { line: PartBlockerLine }
 
 function blockerEntries(
   order: Pick<WorkshopOrder, 'tasks'>,
   matches: (line: PartBlockerLine) => boolean,
-): PaletteEntry[] {
+): StagedEntry[] {
   return (order.tasks ?? []).flatMap((task) =>
     blockingPartLines(order, task.id)
       .filter(matches)
@@ -33,7 +33,7 @@ function blockerEntries(
         lineItemId: line.id,
         taskId: task.id,
         label: partBlockerLabel(line),
-        returnLocationId: line.returnLocationId ?? null,
+        line,
       })),
   )
 }
@@ -55,22 +55,18 @@ export function useOrderPartLinePalette(order: Pick<WorkshopOrder, 'id' | 'tasks
   const allowed = canManageWorkshopTasks(access) && !isLocked
   const issueMutation = useIssueWorkshopPartLine()
   const undoMutation = useUndoIssueWorkshopPartLine()
-  const returnStagedMutation = useReturnStagedWorkshopPartLine()
+  const [returnTarget, setReturnTarget] = useState<StagedEntry | null>(null)
   const cancelMutation = useCancelWorkshopPartRequest()
   const { mutateAsync: undoMutate } = undoMutation
   const { mutateAsync: issueMutate } = issueMutation
-  const { mutateAsync: returnStagedMutate } = returnStagedMutation
   const { mutateAsync: cancelMutate } = cancelMutation
   const issueEntries = useMemo(
     () => (allowed ? blockerEntries(order, (line) => partBlockerAction(line) === 'ISSUE') : []),
     [allowed, order],
   )
-  // Also partly staged lines (still in picking); without a usable bin the row button opens the dialog instead.
+  // Also partly staged lines (still in picking); the dialog asks for quantity and bin.
   const returnEntries = useMemo(
-    () =>
-      allowed
-        ? blockerEntries(order, (line) => (line.stagedQty ?? 0) > 0 && Boolean(line.returnLocationId))
-        : [],
+    () => (allowed ? blockerEntries(order, (line) => (line.stagedQty ?? 0) > 0) : []),
     [allowed, order],
   )
   const undoEntries = useMemo(() => (allowed ? consumedEntries(order) : []), [allowed, order])
@@ -120,21 +116,8 @@ export function useOrderPartLinePalette(order: Pick<WorkshopOrder, 'id' | 'tasks
             },
           )
         },
-        returnStaged: (lineItemId: string) => {
-          const entry = returnEntries.find((candidate) => candidate.lineItemId === lineItemId)
-          if (!entry?.returnLocationId) return
-          void runPartLineAction(
-            () =>
-              returnStagedMutate({
-                orderId,
-                taskId: entry.taskId,
-                lineItemId,
-                returnLocationId: entry.returnLocationId as string,
-              }),
-            t('partBlockers.returned'),
-            t('partBlockers.returnFailed'),
-          )
-        },
+        returnStaged: (lineItemId: string) =>
+          setReturnTarget(returnEntries.find((candidate) => candidate.lineItemId === lineItemId) ?? null),
         undoIssue: (lineItemId: string) => {
           const entry = undoEntries.find((candidate) => candidate.lineItemId === lineItemId)
           if (!entry) return
@@ -155,5 +138,7 @@ export function useOrderPartLinePalette(order: Pick<WorkshopOrder, 'id' | 'tasks
     )
     publishSelectionPaletteSection(items.length > 0 ? { heading: t('partBlockers.paletteHeading'), items } : null)
     return () => publishSelectionPaletteSection(null)
-  }, [access, cancelEntries, cancelMutate, issueEntries, issueMutate, orderId, returnEntries, returnStagedMutate, t, undoEntries, undoMutate])
+  }, [access, cancelEntries, cancelMutate, issueEntries, issueMutate, orderId, returnEntries, t, undoEntries, undoMutate])
+
+  return { returnTarget, closeReturn: () => setReturnTarget(null) }
 }

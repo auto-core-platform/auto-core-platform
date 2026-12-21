@@ -354,4 +354,59 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       },
     });
   });
+
+  it('leaves a raised line to be picked when the issued part does not cover it', async () => {
+    const issued = {
+      id: 'res-issued',
+      status: PartsReservationStatus.FULFILLED,
+      quantity: new Prisma.Decimal(1),
+      quantity_staged: new Prisma.Decimal(0),
+      quantity_consumed: new Prisma.Decimal(1),
+      quantity_returned: new Prisma.Decimal(0),
+    };
+    const staged = {
+      id: 'res-staged',
+      status: PartsReservationStatus.STAGED,
+      quantity: new Prisma.Decimal(2),
+      quantity_staged: new Prisma.Decimal(2),
+      quantity_consumed: new Prisma.Decimal(0),
+      quantity_returned: new Prisma.Decimal(0),
+      tote_cost_basis: null,
+      purchase_order_item_id: null,
+      detached_at: null,
+      requisition_line: null,
+    };
+    tx.partsReservation.findMany
+      .mockResolvedValueOnce([staged])
+      .mockResolvedValueOnce([
+        issued,
+        {
+          ...staged,
+          status: PartsReservationStatus.CANCELLED,
+          quantity_staged: new Prisma.Decimal(0),
+          quantity_returned: new Prisma.Decimal(2),
+        },
+      ]);
+
+    await returnStagedLineQuantity(tx as never, {
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      taskId: 'task-1',
+      lineItemId: 'line-1',
+      catalogItemId: 'cat-1',
+      stagingLocationId: 'tote-1',
+      lineQuantity: new Prisma.Decimal(5),
+      lineStatus: WorkshopPartLineExecutionStatus.PENDING_PICK,
+      returnLocationId: 'bin-1',
+      ledger: ledger as never,
+    });
+
+    expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', id: 'line-1' },
+      data: {
+        quantity: new Prisma.Decimal(3),
+        part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+      },
+    });
+  });
 });

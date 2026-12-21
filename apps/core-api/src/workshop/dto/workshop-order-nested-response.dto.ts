@@ -144,10 +144,17 @@ export class WorkshopTaskLineItemResponseDto {
     type: String,
     required: false,
     nullable: true,
-    description:
-      'Display label of the return storage bin (order detail only).',
+    description: 'Display label of the return storage bin (order detail only).',
   })
   returnLocationLabel?: string | null;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description:
+      'Quantity still on order for this line, only when above zero (order detail only).',
+  })
+  onOrderQty?: number;
 
   @ApiProperty({
     type: String,

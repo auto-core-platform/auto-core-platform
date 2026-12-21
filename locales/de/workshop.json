@@ -3466,6 +3466,7 @@
       "returnTitle": "Zurück ins Lager",
       "removeTitle": "Position entfernen?",
       "removeDescriptionWithLocation": "{{qty}} Stk. zurück nach {{location}} und Position entfernen?",
+      "removeOnOrder": "{{qty}} Stk. sind noch bestellt und werden von der Bestellung gelöst.",
       "removeDescriptionGeneric": "Bereitgelegte Teile ({{qty}} Stk.) ins Lager zurückbuchen und Position entfernen?",
       "quantityLabel": "Rückgabemenge",
       "locationLabel": "Lagerplatz",

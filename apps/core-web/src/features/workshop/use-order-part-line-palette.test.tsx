@@ -1,4 +1,4 @@
-import { cleanup, renderHook, waitFor } from '@testing-library/react'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useOrderPartLinePalette } from './use-order-part-line-palette'
 import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
@@ -70,7 +70,7 @@ describe('useOrderPartLinePalette', () => {
   })
   afterEach(cleanup)
 
-  it('offers Zurück ins Lager for a partly staged line that is still in picking', async () => {
+  it('opens the dialog for a partly staged line without a usable bin and returns nothing yet', async () => {
     const partly = {
       id: 'order-1',
       tasks: [
@@ -82,7 +82,6 @@ describe('useOrderPartLinePalette', () => {
               type: 'PART',
               qty: 5,
               stagedQty: 2,
-              returnLocationId: 'bin-1',
               itemNo: 'OF-1',
               description: 'Ölfilter',
               catalogItemId: 'c2',
@@ -93,10 +92,16 @@ describe('useOrderPartLinePalette', () => {
         },
       ],
     } as never
-    renderHook(() => useOrderPartLinePalette(partly, false))
+    const { result } = renderHook(() => useOrderPartLinePalette(partly, false))
 
     await waitFor(() => expect(getSelectionPaletteSection()).not.toBeNull())
-    expect(getSelectionPaletteSection()!.items.map((item) => item.label)).toEqual(['Zurück ins Lager'])
+    const items = getSelectionPaletteSection()!.items
+    expect(items.map((item) => item.label)).toEqual(['Zurück ins Lager'])
+
+    act(() => items[0]!.children![0]!.onSelect())
+
+    expect(result.current.returnTarget?.line.id).toBe('partly')
+    expect(partLinesApi.useReturnStagedWorkshopPartLine).not.toHaveBeenCalled()
   })
 
   it('offers one Entnehmen entry per staged part and one cancel entry per open request', async () => {

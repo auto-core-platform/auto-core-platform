@@ -9,6 +9,7 @@ export type PartBlockerLine = {
   consumedQty?: number
   returnLocationId?: string | null
   returnLocationLabel?: string | null
+  onOrderQty?: number
   catalogItemId?: string | null
   partExecutionStatus?: string | null
   blocksCompletion?: boolean

@@ -79,6 +79,7 @@ export interface TaskLineItem {
   consumedQty?: number
   returnLocationId?: string | null
   returnLocationLabel?: string | null
+  onOrderQty?: number
 }
 
 export interface TaskLineItemEditorProps {

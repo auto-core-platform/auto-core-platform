@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import {
   CostBearer,
   InvoiceStatus,
+  PartsReservationStatus,
   Prisma,
   WorkshopLineItemType,
   WorkshopOrderPurpose,
@@ -135,8 +136,32 @@ type LineWithReservations = {
     quantity_consumed: Prisma.Decimal;
     location_id?: string | null;
     location?: { id: string; name: string; code: string | null } | null;
+    quantity_received?: Prisma.Decimal;
+    purchase_order_item_id?: string | null;
+    detached_at?: Date | null;
   })[];
 };
+
+/** AUT-3125: still on order for this line; removing the line detaches it from the purchase order. */
+function onOrderQuantityField(line: LineWithReservations) {
+  const onOrder = (line.parts_reservations ?? []).reduce(
+    (sum, reservation) =>
+      reservation.purchase_order_item_id &&
+      !reservation.detached_at &&
+      reservation.status !== PartsReservationStatus.FULFILLED
+        ? sum.add(
+            Prisma.Decimal.max(
+              new Prisma.Decimal(reservation.quantity).sub(
+                reservation.quantity_received ?? 0,
+              ),
+              0,
+            ),
+          )
+        : sum,
+    new Prisma.Decimal(0),
+  );
+  return onOrder.gt(0) ? { onOrderQty: onOrder.toNumber() } : {};
+}
 
 type LineWithCatalogItem = {
   catalog_item?: { ean: string | null; unit: string } | null;
@@ -244,6 +269,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             requestedText: line.requested_text ?? null,
             qty: Number(line.quantity),
             ...pickedQuantityField(line as LineWithReservations),
+            ...onOrderQuantityField(line as LineWithReservations),
             ...blocksCompletionField(
               line as Parameters<typeof blocksCompletionField>[0],
             ),

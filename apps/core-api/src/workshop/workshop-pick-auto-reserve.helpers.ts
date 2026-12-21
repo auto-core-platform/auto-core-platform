@@ -477,8 +477,15 @@ export async function calculatePickAvailability(
         (reservation) => reservation.kind === PartsReservationKind.REQUISITION,
       ),
     );
+    // Returned parts left the tote again but stay counted in quantity_received (AUT-3125).
     const received = onHand.reduce(
-      (sum, reservation) => sum.add(reservation.quantity_received),
+      (sum, reservation) =>
+        sum.add(
+          Decimal.max(
+            reservation.quantity_received.sub(reservation.quantity_returned),
+            0,
+          ),
+        ),
       new Decimal(0),
     );
     const remaining = Decimal.max(line.quantity.sub(received), new Decimal(0));

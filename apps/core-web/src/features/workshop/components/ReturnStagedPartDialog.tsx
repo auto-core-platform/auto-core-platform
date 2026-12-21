@@ -136,9 +136,12 @@ export function ReturnStagedPartDialog({
             </DialogTitle>
           </DialogHeader>
           {/* The part (return) or the confirmation question (remove) is dialog content, not a subtitle. */}
-          <p id={RETURN_SUMMARY_ID} className='text-sm'>
-            {description}
-          </p>
+          <div id={RETURN_SUMMARY_ID} className='space-y-1 text-sm'>
+            <p>{description}</p>
+            {mode === 'remove' && (line?.onOrderQty ?? 0) > 0 && (
+              <p>{t('partBlockers.returnDialog.removeOnOrder', { qty: line?.onOrderQty })}</p>
+            )}
+          </div>
 
           {mode === 'return' && (
             <div className='space-y-1.5'>

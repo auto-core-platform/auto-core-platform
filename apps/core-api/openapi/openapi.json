@@ -52094,6 +52094,10 @@
             "nullable": true,
             "description": "Display label of the return storage bin (order detail only)."
           },
+          "onOrderQty": {
+            "type": "number",
+            "description": "Quantity still on order for this line, only when above zero (order detail only)."
+          },
           "ean": {
             "type": "string",
             "nullable": true,

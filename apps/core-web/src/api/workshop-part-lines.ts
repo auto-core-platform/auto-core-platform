@@ -72,7 +72,8 @@ export function useReturnStagedWorkshopPartLine() {
       if (!response.ok) throw await parseHttpError(response, i18n.t('workshop:partBlockers.returnFailed'))
       return response.json()
     },
-    onSuccess: refresh,
+    // Also after a refusal: the staged quantity on screen is then likely stale.
+    onSettled: refresh,
   })
 }
 

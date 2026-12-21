@@ -16125,6 +16125,8 @@ export interface components {
             returnLocationId?: string | null;
             /** @description Display label of the return storage bin (order detail only). */
             returnLocationLabel?: string | null;
+            /** @description Quantity still on order for this line, only when above zero (order detail only). */
+            onOrderQty?: number;
             /** @description EAN of the linked catalog item (order detail only); used to match scanner input. */
             ean?: string | null;
             unitPrice: number;

@@ -549,6 +549,31 @@ describe('useWorkshopTaskLineItems', () => {
       expect(result.current.taskLineItemOverrides['task-1']).toEqual(mockTasks[0].lineItems)
     })
 
+    it('uses the refetched version when it moved past the one of the last save (AUT-3125)', async () => {
+      mockMutateAsync.mockResolvedValue(createUpdatedOrder(2))
+      let serverVersion = 1
+
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({
+          orderId: 'order-1',
+          isLocked: false,
+          getTasks: () => [{ ...mockTasks[0], lineItemsVersion: serverVersion }],
+        }),
+      )
+
+      await act(async () => {
+        await result.current.handleTaskLineItemsChange('task-1', [])
+      })
+      serverVersion = 3
+      await act(async () => {
+        await result.current.handleTaskLineItemsChange('task-1', [])
+      })
+
+      expect(mockMutateAsync).toHaveBeenLastCalledWith(
+        expect.objectContaining({ expectedLineItemsVersion: 3 }),
+      )
+    })
+
     it('forwards returnLocationId when removing a staged line in one step (AUT-3125)', async () => {
       mockMutateAsync.mockResolvedValueOnce({ id: 'order-1', tasks: [{ id: 'task-1', lineItemsVersion: 2 }] })
 

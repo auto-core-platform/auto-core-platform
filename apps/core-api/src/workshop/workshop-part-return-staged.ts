@@ -8,12 +8,8 @@ import {
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import type { LedgerService } from '../inventory/ledger.service.js';
-import {
-  lockRequisitionReservations,
-} from '../parts-requisition/parts-requisition-lifecycle.locking.js';
-import {
-  releaseStagedReservationStock,
-} from '../parts-requisition/parts-requisition-lifecycle.release.js';
+import { lockRequisitionReservations } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
+import { releaseStagedReservationStock } from '../parts-requisition/parts-requisition-lifecycle.release.js';
 import {
   isActiveSlice,
   recomputeRequisitionStatus,
@@ -210,7 +206,12 @@ async function updateLineItemAfterReturn(
     WorkshopPartLineExecutionStatus.PENDING_PICK;
   if (!hasActiveSlices && newLineQuantity.lte(ZERO)) {
     nextLineStatus = WorkshopPartLineExecutionStatus.CANCELLED;
-  } else if (!hasActiveSlices && consumed.gt(ZERO)) {
+  } else if (
+    !hasActiveSlices &&
+    consumed.gt(ZERO) &&
+    consumed.gte(newLineQuantity)
+  ) {
+    // Only when the issued quantity covers the line: a raised line still has parts to pick.
     nextLineStatus = WorkshopPartLineExecutionStatus.CONSUMED;
   } else if (hasStaged) {
     // Only staged quantity left the line, so a fully staged line stays STAGED and a partial one stays to be picked.

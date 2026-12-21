@@ -16,11 +16,11 @@ describe('applyStagedReturnBins (AUT-3125)', () => {
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ id: 'bin-default', code: 'B-1', name: 'Fach' });
-    const reservation = {
-      quantity_staged: 2,
-      location_id: 'bin-deleted',
-      location: null as { id: string; code: string; name: string } | null,
-    };
+    const reservation: {
+      quantity_staged: number;
+      location_id: string | null;
+      location: { id: string; code: string; name: string } | null;
+    } = { quantity_staged: 2, location_id: 'bin-deleted', location: null };
 
     await applyStagedReturnBins({
       db: { storageLocation: { findFirst } } as never,

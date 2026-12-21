@@ -175,10 +175,11 @@ export function useWorkshopTaskLineItems({
     setTaskLineItemError(taskId, null)
 
     const saveOperation = async () => {
-      const expectedLineItemsVersion =
-        lineItemsVersionByTaskRef.current[taskId] ??
-        currentTask?.lineItemsVersion ??
-        0
+      // Returns and issues raise the version outside this hook, so the refetched task can be ahead of the ref.
+      const expectedLineItemsVersion = Math.max(
+        lineItemsVersionByTaskRef.current[taskId] ?? 0,
+        currentTask?.lineItemsVersion ?? 0,
+      )
 
       try {
         const updatedOrder = await replaceTaskLineItems.mutateAsync({

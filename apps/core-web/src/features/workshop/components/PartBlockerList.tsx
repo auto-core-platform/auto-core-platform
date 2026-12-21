@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import {
   useCancelWorkshopPartRequest,
   useIssueWorkshopPartLine,
-  useReturnStagedWorkshopPartLine,
   useUndoIssueWorkshopPartLine,
 } from '@/api/workshop-part-lines'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -12,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { runPartLineAction } from '../run-part-line-action'
 import { partBlockerAction, partBlockerLabel, type PartBlockerLine } from '../part-blockers'
-import { ReturnStagedPartDialog } from './ReturnStagedPartDialog'
+import { ReturnStagedLineDialog } from './ReturnStagedLineDialog'
 
 interface PartBlockerListProps {
   orderId: string
@@ -27,10 +26,9 @@ export function PartBlockerList({ orderId, taskId, lines, onNavigate }: PartBloc
   const { t } = useTranslation('workshop')
   const issue = useIssueWorkshopPartLine()
   const undoIssue = useUndoIssueWorkshopPartLine()
-  const returnStaged = useReturnStagedWorkshopPartLine()
   const cancel = useCancelWorkshopPartRequest()
   const [returnTarget, setReturnTarget] = useState<PartBlockerLine | null>(null)
-  const busy = issue.isPending || undoIssue.isPending || returnStaged.isPending || cancel.isPending
+  const busy = issue.isPending || undoIssue.isPending || cancel.isPending
 
   return (
     <>
@@ -107,27 +105,11 @@ export function PartBlockerList({ orderId, taskId, lines, onNavigate }: PartBloc
         })}
       </ul>
       {returnTarget !== null && (
-        <ReturnStagedPartDialog
-          open
-          mode='return'
+        <ReturnStagedLineDialog
+          orderId={orderId}
+          taskId={taskId}
           line={returnTarget}
-          isPending={returnStaged.isPending}
           onClose={() => setReturnTarget(null)}
-          onConfirm={async ({ returnLocationId, quantity }) => {
-            await runPartLineAction(
-              () =>
-                returnStaged.mutateAsync({
-                  orderId,
-                  taskId,
-                  lineItemId: returnTarget.id,
-                  returnLocationId,
-                  quantity,
-                }),
-              t('partBlockers.returned'),
-              t('partBlockers.returnFailed'),
-            )
-            setReturnTarget(null)
-          }}
         />
       )}
     </>
