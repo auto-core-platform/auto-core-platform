@@ -33,7 +33,7 @@ import type {
   SearchResult,
 } from '../search.types.js';
 
-const NAME_OR_SKU_KINDS = new Set(['number', 'plate', 'name']);
+const NAME_OR_SKU_KINDS = new Set(['number', 'plate', 'name', 'phone']);
 const SELECT = {
   id: true,
   sku: true,
