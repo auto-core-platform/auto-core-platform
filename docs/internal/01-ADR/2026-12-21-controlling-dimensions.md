@@ -110,7 +110,12 @@ No separate rule engine.
 | BMD NTCS | `Kostenstelle` | none: ACP's current eleven-column MTF set has no cost-object column. BMD itself can import cost objects through an import schema; adding a column is a serializer change. Until then `cost_object_mode` stays `DISABLED` (§1). | Length per the Kanzlei's BMD import schema; empty when not set. | **Unverified.** No BMD-published MTF specification was found (see BMD feature spec). |
 | RZL FIBU | `KOSTENSTELLE` (ACP draft) / `Kostenstelle` (Euro-Version column 14) | none in ACP's K/C/B draft. The Euro-Version has `Kostenträger` (column 31); it becomes available when the serializer emits it. Until then `cost_object_mode` stays `DISABLED` (§1). | Cost center: digits only, `1`–`9999999`, regex `^[1-9][0-9]{0,6}$`. Cost object (later): `1`–`999999999`, regex `^[1-9][0-9]{0,8}$`. No leading zeros, no `0` (empty instead). `rzl.costCenterLength`, when set, further fixes the exact length and its allowed range shrinks from 1–16 to 1–7. | **Evidenced:** RZL handbook *Datenimport Buchungen (Euro-Version)*, August 2026, column table (Kostenstelle `7n`, Kostenträger `9n`) and field notes. |
 
-**Only on revenue bookings.** Cost center and cost object are written only on invoice and credit-note rows that post to a revenue account, including ACP's one-line rows that carry debtor and revenue account together, never on separate tax, debtor or payment rows. The RZL handbook states this for cost centers explicitly; DATEV and BMD follow the same rule unless the accountant asks otherwise.
+**Only on rows with a revenue account.** The test is the row, not the document type:
+
+- An invoice or credit-note row that posts to a revenue account carries the codes. This includes ACP's one-line DATEV rows with the debtor in `Konto` and the revenue account in `Gegenkonto`: the row carries `KOST1`/`KOST2` although a personal account is on it. In DATEV Kostenrechnung classic the accounts are checked against the BAB row structure ([Dok.-Nr. 1071226](https://apps.datev.de/help-center/documents/1071226)), so the codes take effect through the revenue account.
+- Rows without a revenue account stay empty: payments, bank, cash, transfers, and separate tax rows such as the margin VAT row.
+
+The RZL handbook states the restriction for cost centers explicitly; DATEV and BMD follow the same rule unless the accountant asks otherwise. The one-line DATEV rule is a Product Owner decision (2026-12-21), to be confirmed by the test import.
 
 Every mapping needs an accountant-approved fixture before it is enabled for an entity, the same gate ADR-0023 sets for the revenue mapping. Until then the entity's modes stay `DISABLED`, no codes are frozen and the columns stay empty.
 
@@ -182,21 +187,10 @@ Activation gate, open per legal entity:
 
 - [ ] Accountant answers, plus one successful test import, before a mode leaves `DISABLED`:
   - DATEV: are `KOST1` (and `KOST2`) set up in the client's data, with which exact length, numeric or alphanumeric?
+  - DATEV: does the client use SKR 03/04 or SKR 51? If SKR 51: the official Kfz cost-center template (8, 10 or 12 digits) or its own scheme? SKR 51 is not supported yet and is deferred separately (see the deferrals log).
   - RZL: does the firm import through the native RZL FIBU interface (numeric, at most 7/9 digits) or through RZL's DATEV import?
   - BMD: what is the mapped column in the firm's import schema, what cost-center length does its cost accounting define, and is a cost-object import wanted at all?
   - All: cost codes only on revenue bookings (default above), or also on other rows?
-
-**First DATEV entity, answers received 2026-12-21 through the Product Owner.** They are not yet release evidence: ADR-0023 requires a named reviewer, and the test import is outstanding. The client's cost-center list belongs in the entity's configuration, not in this record.
-
-- `KOST1` and `KOST2` are set up, both with length 8. `KOST1` is numeric with four digits, `KOST2` alphanumeric. This fits the default `datev.costCenterMaxLength = 8`.
-- Cost objects: `KD` (customer), `GAR` (warranty), `KUL` (goodwill). Vehicle and counter sales use `KD`, which is what `Invoice.cost_bearer = CUSTOMER` already yields.
-- Cost centers follow site × revenue group, with a brand split in the workshop of one site and one fallback per site. The three rule levels in §2 cover this without a change.
-- Revenue bookings only, credit notes repeat the codes of the original invoice: confirmed for phase 1. The firm asks for cost centers on purchase invoices and stock corrections in phase 2.
-- Prerequisites found while checking the answers:
-  - The client uses chart **SKR 51**; ACP allows only `SKR03` and `SKR04` for DATEV profiles (`accounting-chart-catalog.ts`). SKR 51 support is a separate change and blocks the activation of this entity.
-  - New-vehicle sales are deferred (vehicle stock phase C), so new-vehicle cost centers stay unused for now.
-  - Used vehicles sold under the margin scheme export only with the entity's margin switch on (AUT-369). The cost center belongs on the revenue row, not on the margin VAT row.
-- Test batch: one workshop invoice with a brand cost center, one warranty and one goodwill invoice, one credit note, one purchase invoice and one stock correction, the last two with empty codes.
 
 ---
 
@@ -204,6 +198,6 @@ Activation gate, open per legal entity:
 
 | Field | Value |
 |-------|-------|
-| Project | None yet |
-| Milestone | — |
-| Issues | — |
+| Project | Legal Invoicing & Accounting Export |
+| Milestone | 4 — Accounting export (DATEV) |
+| Issues | AUT-4270 (parent): AUT-4276, AUT-4271, AUT-4277, AUT-4272, AUT-4278, AUT-4275, AUT-4273 |
