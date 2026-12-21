@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import {
   ACTIVE_LEAVE_STATUSES,
   entitledAllowanceMinutes,
+  lockEmployeeForLeave,
 } from './hr-leave.helpers.js';
 import {
   averageExpectedMinutesPerWorkday,
@@ -21,6 +22,8 @@ export interface LeaveConversion {
   applies: boolean;
   /** True for a future-dated version that changes the weekly minutes: it cannot be saved yet. */
   blocked: boolean;
+  /** True when saving is refused because a neighbouring version has other weekly minutes. */
+  neighbourConflict: boolean;
   remainingBeforeMinutes: number;
   remainingAfterMinutes: number;
   averageBeforeMinutes: number;
@@ -33,6 +36,39 @@ export interface LeaveConversion {
 /** Minutes worked in a week: the entitlement is kept in weeks, so this is the conversion base. */
 export function weeklyScheduleMinutes(days: ScheduleDayInput[]): number {
   return days.reduce((sum, day) => sum + expectedMinutesForScheduleDay(day), 0);
+}
+
+type ComputedConversion = Omit<LeaveConversion, 'neighbourConflict'>;
+
+interface NeighbourCheck {
+  tenantId: string;
+  employeeId: string;
+  effectiveFrom: Date;
+  days: ScheduleDayInput[];
+  excludeScheduleId?: string;
+  checkPredecessor: boolean;
+}
+
+const SCHEDULE_DAYS_SELECT = {
+  days: {
+    select: {
+      weekday: true,
+      is_working: true,
+      start_time: true,
+      end_time: true,
+      break_minutes: true,
+    },
+  },
+} as const;
+
+/**
+ * The nearest version with working time. A week without any (ruling 20) says nothing about the entitlement in
+ * weeks, so it is skipped: converting to or from 0 minutes would wipe the open leave.
+ */
+function firstWorkingVersion<T extends { days: ScheduleDayInput[] }>(
+  versions: T[],
+): T | undefined {
+  return versions.find((version) => weeklyScheduleMinutes(version.days) > 0);
 }
 
 /** Stored allowance that yields `entitled` after the hire-year proration of `entitledAllowanceMinutes`. */
@@ -79,8 +115,11 @@ export function convertLeaveMinutes(input: {
     input.carryoverMinutes -
     input.bookedBeforeMinutes -
     input.bookedAfterMinutes;
+  // Nothing to convert to or from a week without working time.
   const factor =
-    input.weeklyBefore > 0 ? input.weeklyAfter / input.weeklyBefore : 1;
+    input.weeklyBefore > 0 && input.weeklyAfter > 0
+      ? input.weeklyAfter / input.weeklyBefore
+      : 1;
   const remainingAfter = Math.round(remainingBefore * factor);
   const newCarryover = Math.round(input.carryoverMinutes * factor);
   const newEntitled =
@@ -105,37 +144,68 @@ export function convertLeaveMinutes(input: {
 export class HrWorkScheduleLeaveConversion {
   constructor(private readonly prisma: PrismaService) {}
 
-  preview(
+  /**
+   * What saving would do, including its refusals. `plannedScheduleId` names a version that has not started and is
+   * being corrected: that never converts, it only has to fit its neighbours.
+   */
+  async preview(
     tenantId: string,
     employeeId: string,
     effectiveFrom: Date,
     days: ScheduleDayInput[],
+    plannedScheduleId?: string,
   ): Promise<LeaveConversion> {
-    return this.compute(
-      this.prisma,
-      tenantId,
-      employeeId,
-      effectiveFrom,
-      days,
-    ).then((result) => result.conversion);
+    const [{ conversion }, neighbourConflict] = await Promise.all([
+      this.compute(
+        this.prisma,
+        tenantId,
+        employeeId,
+        effectiveFrom,
+        days,
+        plannedScheduleId,
+      ),
+      this.hasNeighbourConflict(this.prisma, {
+        tenantId,
+        employeeId,
+        effectiveFrom,
+        days,
+        excludeScheduleId: plannedScheduleId,
+        checkPredecessor: plannedScheduleId !== undefined,
+      }),
+    ]);
+    if (plannedScheduleId === undefined) {
+      return { ...conversion, neighbourConflict };
+    }
+    return {
+      ...conversion,
+      applies: false,
+      blocked: false,
+      neighbourConflict,
+      remainingAfterMinutes: conversion.remainingBeforeMinutes,
+    };
   }
 
   /**
    * A version that is planned for later cannot be converted on its date, so its weekly minutes must equal its
-   * neighbours': the version before it (when `checkPredecessor`) and the one after it.
+   * neighbours': the version before it (when `checkPredecessor`) and the one after it. Weeks without working
+   * time are neither checked nor counted as neighbours.
    */
-  async assertWeekStable(
+  async assertWeekStable(db: DbClient, params: NeighbourCheck): Promise<void> {
+    if (await this.hasNeighbourConflict(db, params)) {
+      throw new BadRequestException(
+        'This work schedule version cannot change the weekly minutes before a neighbouring version; the leave cannot be converted on its date.',
+      );
+    }
+  }
+
+  private async hasNeighbourConflict(
     db: DbClient,
-    params: {
-      tenantId: string;
-      employeeId: string;
-      effectiveFrom: Date;
-      days: ScheduleDayInput[];
-      excludeScheduleId?: string;
-      checkPredecessor: boolean;
-    },
-  ): Promise<void> {
+    params: NeighbourCheck,
+  ): Promise<boolean> {
     const weekly = weeklyScheduleMinutes(params.days);
+    if (weekly === 0) {
+      return false;
+    }
     const scope = {
       tenant_id: params.tenantId,
       employee_id: params.employeeId,
@@ -143,38 +213,27 @@ export class HrWorkScheduleLeaveConversion {
         ? { id: { not: params.excludeScheduleId } }
         : {}),
     };
-    const select = {
-      days: {
-        select: {
-          weekday: true,
-          is_working: true,
-          start_time: true,
-          end_time: true,
-          break_minutes: true,
-        },
-      },
-    };
-    const [predecessor, successor] = await Promise.all([
+    const [earlier, later] = await Promise.all([
       params.checkPredecessor
-        ? db.employeeWorkSchedule.findFirst({
+        ? db.employeeWorkSchedule.findMany({
             where: { ...scope, effective_from: { lt: params.effectiveFrom } },
             orderBy: { effective_from: 'desc' },
-            select,
+            select: SCHEDULE_DAYS_SELECT,
           })
-        : Promise.resolve(null),
-      db.employeeWorkSchedule.findFirst({
+        : Promise.resolve([]),
+      db.employeeWorkSchedule.findMany({
         where: { ...scope, effective_from: { gt: params.effectiveFrom } },
         orderBy: { effective_from: 'asc' },
-        select,
+        select: SCHEDULE_DAYS_SELECT,
       }),
     ]);
-    for (const neighbour of [predecessor, successor]) {
-      if (neighbour && weeklyScheduleMinutes(neighbour.days) !== weekly) {
-        throw new BadRequestException(
-          'This work schedule version cannot change the weekly minutes before a neighbouring version; the leave cannot be converted on its date.',
-        );
-      }
-    }
+    return [earlier, later].some((versions) => {
+      const neighbour = firstWorkingVersion(versions);
+      return (
+        neighbour !== undefined &&
+        weeklyScheduleMinutes(neighbour.days) !== weekly
+      );
+    });
   }
 
   /** Applies the conversion inside the schedule transaction. */
@@ -185,6 +244,8 @@ export class HrWorkScheduleLeaveConversion {
     effectiveFrom: Date,
     days: ScheduleDayInput[],
   ): Promise<void> {
+    // Before any read below, so bookings and balance edits cannot slip in between read and write.
+    await lockEmployeeForLeave(transaction, tenantId, employeeId);
     await this.assertWeekStable(transaction, {
       tenantId,
       employeeId,
@@ -205,7 +266,8 @@ export class HrWorkScheduleLeaveConversion {
         'A future work schedule version cannot change the weekly minutes yet; create it on its effective date.',
       );
     }
-    if (!conversion.applies) {
+    // An unchanged week is left alone: rewriting it would only add rounding drift (hire-year proration).
+    if (!conversion.applies || factor === 1) {
       return;
     }
     // Bookings running into the new version were charged with the old workday: rescale them with the balance.
@@ -253,7 +315,7 @@ export class HrWorkScheduleLeaveConversion {
     transaction: Prisma.TransactionClient,
     tenantId: string,
     employeeId: string,
-    conversion: LeaveConversion,
+    conversion: ComputedConversion,
     factor: number,
     employeeAnnualMinutes: number,
   ): Promise<void> {
@@ -308,8 +370,9 @@ export class HrWorkScheduleLeaveConversion {
     employeeId: string,
     effectiveFrom: Date,
     days: ScheduleDayInput[],
+    excludeScheduleId?: string,
   ): Promise<{
-    conversion: LeaveConversion;
+    conversion: ComputedConversion;
     bookingsAfter: { id: string; minutes_charged: number }[];
     factor: number;
     employeeAnnualMinutes: number;
@@ -323,25 +386,18 @@ export class HrWorkScheduleLeaveConversion {
       site?.timezone ?? DEFAULT_TIME_ZONE,
     );
     const year = Number(today.slice(0, 4));
-    const previous = await db.employeeWorkSchedule.findFirst({
+    const earlier = await db.employeeWorkSchedule.findMany({
       where: {
         tenant_id: tenantId,
         employee_id: employeeId,
         effective_from: { lt: effectiveFrom },
+        ...(excludeScheduleId ? { id: { not: excludeScheduleId } } : {}),
       },
       orderBy: { effective_from: 'desc' },
-      select: {
-        days: {
-          select: {
-            weekday: true,
-            is_working: true,
-            start_time: true,
-            end_time: true,
-            break_minutes: true,
-          },
-        },
-      },
+      select: SCHEDULE_DAYS_SELECT,
     });
+    // After a week without working time, compare with the last week that had some.
+    const previous = firstWorkingVersion(earlier);
     const inEffect = effectiveFrom.toISOString().slice(0, 10) <= today;
     const weeklyBefore = previous ? weeklyScheduleMinutes(previous.days) : 0;
     const weeklyAfter = weeklyScheduleMinutes(days);
@@ -389,7 +445,7 @@ export class HrWorkScheduleLeaveConversion {
       weeklyBefore,
       weeklyAfter,
     });
-    const comparable = Boolean(previous) && weeklyBefore > 0;
+    const comparable = previous !== undefined && weeklyAfter > 0;
     const applies = comparable && inEffect;
     const blocked = comparable && !inEffect && weeklyBefore !== weeklyAfter;
     return {

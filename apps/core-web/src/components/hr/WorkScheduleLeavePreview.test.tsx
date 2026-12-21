@@ -63,6 +63,25 @@ describe('WorkScheduleLeavePreview', () => {
     expect(screen.queryByText(/Resturlaub bisher/)).not.toBeInTheDocument()
   })
 
+  it('WHEN a planned version would not fit its neighbours THEN the preview names that refusal', () => {
+    previewMock.mockReturnValue({
+      isError: false,
+      data: {
+        applies: false,
+        blocked: false,
+        neighbourConflict: true,
+        remainingBeforeMinutes: 12000,
+        remainingAfterMinutes: 12000,
+        averageBeforeMinutes: 510,
+        averageAfterMinutes: 240,
+      },
+    })
+    render(<WorkScheduleLeavePreview {...props} scheduleId='schedule-1' />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(deHr.workSchedule.leavePreview.neighbourConflict)
+    expect(previewMock).toHaveBeenCalledWith('employee-1', expect.anything(), 'schedule-1')
+  })
+
   it('WHEN the preview fails THEN a short unavailable note is shown', () => {
     previewMock.mockReturnValue({ isError: true, data: undefined })
     render(<WorkScheduleLeavePreview {...props} />)
@@ -73,7 +92,7 @@ describe('WorkScheduleLeavePreview', () => {
     previewMock.mockReturnValue({ isError: false, data: undefined })
     const { container } = render(<WorkScheduleLeavePreview {...props} effectiveFrom='' />)
     expect(container).toBeEmptyDOMElement()
-    expect(previewMock).toHaveBeenCalledWith('employee-1', null)
+    expect(previewMock).toHaveBeenCalledWith('employee-1', null, undefined)
   })
 
   it('WHEN the preview is loading THEN a loading note is shown', () => {

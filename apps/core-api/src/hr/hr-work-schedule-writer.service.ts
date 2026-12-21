@@ -83,6 +83,7 @@ export class HrWorkScheduleWriter {
   async previewLeaveConversion(
     employeeId: string,
     dto: CreateEmployeeWorkScheduleDto,
+    scheduleId?: string,
   ): Promise<LeaveConversion> {
     this.identityService.assertOwnerAdmin();
     assertValidScheduleDays(dto.days);
@@ -93,7 +94,27 @@ export class HrWorkScheduleWriter {
       employeeId,
       toScheduleDateOnly(dto.effectiveFrom),
       dto.days.map(toScheduleDayRow),
+      scheduleId
+        ? await this.plannedEditId(tenantId, employeeId, scheduleId, dto)
+        : undefined,
     );
+  }
+
+  /** Mirrors `assertPlannedWeekStable`: the id when the PATCH would be checked as a planned version. */
+  private async plannedEditId(
+    tenantId: string,
+    employeeId: string,
+    scheduleId: string,
+    dto: CreateEmployeeWorkScheduleDto,
+  ): Promise<string | undefined> {
+    const existing = await this.findScheduleOrThrow(
+      employeeId,
+      scheduleId,
+      tenantId,
+    );
+    const move = await this.planMove(tenantId, existing, dto.effectiveFrom);
+    const today = move?.today ?? (await this.today(tenantId));
+    return existing.effective_from <= today && !move ? undefined : existing.id;
   }
 
   async updateForEmployee(

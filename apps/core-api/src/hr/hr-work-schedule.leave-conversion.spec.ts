@@ -107,12 +107,12 @@ describe('HrWorkScheduleLeaveConversion', () => {
         findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
       employeeWorkSchedule: {
-        findFirst: jest
+        findMany: jest
           .fn()
           .mockImplementation(
             (args: { where: { effective_from: { gt?: Date } } }) =>
               Promise.resolve(
-                args.where.effective_from.gt ? null : { days: FULL },
+                args.where.effective_from.gt ? [] : [{ days: FULL }],
               ),
           ),
       },
@@ -121,7 +121,7 @@ describe('HrWorkScheduleLeaveConversion', () => {
           annual_leave_minutes: 12000,
           hired_on: null,
         }),
-        updateMany: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       employeeLeaveBalance: {
         findFirst: jest.fn().mockResolvedValue({
@@ -328,9 +328,9 @@ describe('HrWorkScheduleLeaveConversion', () => {
 
   it('refuses a version whose weekly minutes differ from a neighbour', async () => {
     const { prisma, service } = build();
-    prisma.employeeWorkSchedule.findFirst.mockImplementation(
+    prisma.employeeWorkSchedule.findMany.mockImplementation(
       (args: { where: { effective_from: { gt?: Date } } }) =>
-        Promise.resolve({ days: args.where.effective_from.gt ? FULL : HALF }),
+        Promise.resolve([{ days: args.where.effective_from.gt ? FULL : HALF }]),
     );
     await expect(
       service.assertWeekStable(prisma as never, {
@@ -355,14 +355,7 @@ describe('HrWorkScheduleLeaveConversion', () => {
   it('refuses creating a version before a planned successor with other weekly minutes', async () => {
     const { prisma, service } = build({
       employeeWorkSchedule: {
-        findFirst: jest
-          .fn()
-          .mockImplementation(
-            (args: { where: { effective_from: { gt?: Date } } }) =>
-              Promise.resolve({
-                days: FULL,
-              }),
-          ),
+        findMany: jest.fn().mockResolvedValue([{ days: FULL }]),
       },
     });
     await expect(
@@ -379,7 +372,7 @@ describe('HrWorkScheduleLeaveConversion', () => {
 
   it('writes nothing without a previous version', async () => {
     const first = build({
-      employeeWorkSchedule: { findFirst: jest.fn().mockResolvedValue(null) },
+      employeeWorkSchedule: { findMany: jest.fn().mockResolvedValue([]) },
     });
     await first.service.applyOnCreate(
       first.prisma as never,
@@ -389,5 +382,136 @@ describe('HrWorkScheduleLeaveConversion', () => {
       HALF,
     );
     expect(first.prisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
+  });
+
+  const NONE = week(0, '07:00', '16:30');
+  const JUNE = new Date('2026-06-01T00:00:00.000Z');
+
+  /** Earlier versions, newest first; no successors. */
+  function buildAfter(earlier: ReturnType<typeof week>[]) {
+    return build({
+      employeeWorkSchedule: {
+        findMany: jest
+          .fn()
+          .mockImplementation(
+            (args: { where: { effective_from: { gt?: Date } } }) =>
+              Promise.resolve(
+                args.where.effective_from.gt
+                  ? []
+                  : earlier.map((days) => ({ days })),
+              ),
+          ),
+      },
+    });
+  }
+
+  it.each([
+    ['switching to a week without working time', [FULL], NONE],
+    ['returning from it to the old week', [NONE, FULL], FULL],
+  ])('keeps the days when %s', async (_name, earlier, next) => {
+    const { prisma, service } = buildAfter(earlier);
+    const result = await service.preview('tenant-1', 'employee-1', JUNE, next);
+    expect(result.remainingAfterMinutes).toBe(12000);
+    expect(result.blocked).toBe(false);
+    expect(result.neighbourConflict).toBe(false);
+
+    await service.applyOnCreate(
+      prisma as never,
+      'tenant-1',
+      'employee-1',
+      JUNE,
+      next,
+    );
+    expect(prisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
+    expect(prisma.employeeLeaveBalance.updateMany).not.toHaveBeenCalled();
+    expect(prisma.leaveRequest.updateMany).not.toHaveBeenCalled();
+    // Only the row lock touches the employee, never the yearly entitlement.
+    expect(prisma.employee.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('converts exactly once from the last working week: full, zero, half', async () => {
+    const { prisma, service } = buildAfter([NONE, FULL]);
+    const expected = Math.round(12000 * (1200 / 2550));
+    const result = await service.preview('tenant-1', 'employee-1', JUNE, HALF);
+    expect(result.remainingAfterMinutes).toBe(expected);
+    expect(result.averageBeforeMinutes).toBe(510);
+
+    await service.applyOnCreate(
+      prisma as never,
+      'tenant-1',
+      'employee-1',
+      JUNE,
+      HALF,
+    );
+    expect(prisma.employeeLeaveBalance.upsert).toHaveBeenCalledTimes(1);
+    expect(
+      prisma.employeeLeaveBalance.upsert.mock.calls[0][0].update
+        .allowance_minutes,
+    ).toBe(expected);
+  });
+
+  it('allows a planned week without working time', async () => {
+    const { service } = buildAfter([FULL]);
+    const result = await service.preview(
+      'tenant-1',
+      'employee-1',
+      new Date('2026-09-01T00:00:00.000Z'),
+      NONE,
+    );
+    expect(result.blocked).toBe(false);
+    expect(result.neighbourConflict).toBe(false);
+  });
+
+  it('locks the employee before reading anything the conversion depends on', async () => {
+    const { prisma, service } = build();
+    await service.applyOnCreate(
+      prisma as never,
+      'tenant-1',
+      'employee-1',
+      JUNE,
+      HALF,
+    );
+    expect(prisma.employee.updateMany.mock.calls[0][0]).toEqual({
+      where: { id: 'employee-1', tenant_id: 'tenant-1' },
+      data: { updatedAt: expect.any(Date) },
+    });
+    const locked = prisma.employee.updateMany.mock.invocationCallOrder[0];
+    for (const read of [
+      prisma.employeeWorkSchedule.findMany,
+      prisma.employee.findFirst,
+      prisma.employeeLeaveBalance.findFirst,
+      prisma.leaveRequest.findMany,
+    ]) {
+      expect(locked).toBeLessThan(
+        (read as jest.Mock).mock.invocationCallOrder[0],
+      );
+    }
+  });
+
+  it('previews the refusal of a planned successor with other weekly minutes', async () => {
+    const { service } = build({
+      employeeWorkSchedule: {
+        findMany: jest.fn().mockResolvedValue([{ days: FULL }]),
+      },
+    });
+    const result = await service.preview('tenant-1', 'employee-1', JUNE, HALF);
+    expect(result.neighbourConflict).toBe(true);
+  });
+
+  it('previews the refusal of a planned version moved to today', async () => {
+    const { prisma, service } = build();
+    const result = await service.preview(
+      'tenant-1',
+      'employee-1',
+      new Date('2026-06-15T00:00:00.000Z'),
+      HALF,
+      'planned-1',
+    );
+    expect(result.neighbourConflict).toBe(true);
+    expect(result.applies).toBe(false);
+    expect(result.remainingAfterMinutes).toBe(result.remainingBeforeMinutes);
+    for (const [args] of prisma.employeeWorkSchedule.findMany.mock.calls) {
+      expect(args.where.id).toEqual({ not: 'planned-1' });
+    }
   });
 });

@@ -49,8 +49,9 @@ export class HrWorkScheduleService {
   previewLeaveConversion(
     employeeId: string,
     dto: CreateEmployeeWorkScheduleDto,
+    scheduleId?: string,
   ): Promise<LeaveConversion> {
-    return this.writer.previewLeaveConversion(employeeId, dto);
+    return this.writer.previewLeaveConversion(employeeId, dto, scheduleId);
   }
 
   updateForEmployee(

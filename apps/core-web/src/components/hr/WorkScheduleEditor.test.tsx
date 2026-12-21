@@ -213,7 +213,7 @@ describe('WorkScheduleEditor', () => {
     render(<WorkScheduleEditor employeeId='employee-1' canEdit />)
 
     fireEvent.click(screen.getByRole('button', { name: deHr.workSchedule.newVersion }))
-    expect(apiMocks.useWorkScheduleLeavePreview).toHaveBeenLastCalledWith('employee-1', null)
+    expect(apiMocks.useWorkScheduleLeavePreview).toHaveBeenLastCalledWith('employee-1', null, undefined)
     fireEvent.change(screen.getByLabelText(deHr.workSchedule.effectiveFrom), {
       target: { value: '2026-09-01' },
     })
@@ -221,7 +221,7 @@ describe('WorkScheduleEditor', () => {
       siteId: 'site-1',
       effectiveFrom: '2026-09-01',
       days: expectedDaysPayload,
-    })
+    }, undefined)
   })
 
   it('posts a new schedule version with its selected site assignment', async () => {

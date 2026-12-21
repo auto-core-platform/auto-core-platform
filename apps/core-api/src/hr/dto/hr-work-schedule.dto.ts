@@ -168,6 +168,12 @@ export class WorkScheduleLeavePreviewResponseDto {
   })
   blocked!: boolean;
 
+  @ApiProperty({
+    description:
+      'True when saving is refused because a neighbouring version has other weekly minutes.',
+  })
+  neighbourConflict!: boolean;
+
   @ApiProperty({ description: 'Open leave before the change, in minutes.' })
   remainingBeforeMinutes!: number;
 

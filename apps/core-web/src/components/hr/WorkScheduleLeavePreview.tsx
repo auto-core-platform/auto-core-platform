@@ -12,10 +12,12 @@ type WorkScheduleLeavePreviewProps = {
   effectiveFrom: string
   siteId: string
   days: ScheduleDayFormState[]
+  /** Set while a planned version is edited: saving then patches it instead of creating one. */
+  scheduleId?: string
 }
 
 /** Open leave in days before and after a new version, shown before it is saved. */
-export function WorkScheduleLeavePreview({ employeeId, effectiveFrom, siteId, days }: WorkScheduleLeavePreviewProps) {
+export function WorkScheduleLeavePreview({ employeeId, effectiveFrom, siteId, days, scheduleId }: WorkScheduleLeavePreviewProps) {
   const { t } = useTranslation('hr')
   // Incomplete input (no date, no site, invalid week) requests nothing.
   const payload = useMemo(
@@ -25,7 +27,7 @@ export function WorkScheduleLeavePreview({ employeeId, effectiveFrom, siteId, da
         : null,
     [effectiveFrom, siteId, days],
   )
-  const preview = useWorkScheduleLeavePreview(employeeId, payload)
+  const preview = useWorkScheduleLeavePreview(employeeId, payload, scheduleId)
 
   if (payload === null) return null
   if (preview.isError) {
@@ -35,7 +37,7 @@ export function WorkScheduleLeavePreview({ employeeId, effectiveFrom, siteId, da
     return <p role='status' className='text-sm text-muted-foreground'>{t('workSchedule.leavePreview.loading')}</p>
   }
 
-  const { blocked, remainingBeforeMinutes, remainingAfterMinutes, averageBeforeMinutes, averageAfterMinutes } =
+  const { blocked, neighbourConflict, remainingBeforeMinutes, remainingAfterMinutes, averageBeforeMinutes, averageAfterMinutes } =
     preview.data
   const toDays = (minutes: number, average: number) =>
     t('leaveMinutes.days', {
@@ -43,10 +45,10 @@ export function WorkScheduleLeavePreview({ employeeId, effectiveFrom, siteId, da
       days: formatNumber(approxLeaveDays(minutes, average) ?? 0, { maximumFractionDigits: 1 }),
     })
 
-  if (blocked) {
+  if (blocked || neighbourConflict) {
     return (
       <p role='alert' data-testid='schedule-leave-preview' className='text-sm text-destructive'>
-        {t('workSchedule.leavePreview.blocked')}
+        {t(neighbourConflict ? 'workSchedule.leavePreview.neighbourConflict' : 'workSchedule.leavePreview.blocked')}
       </p>
     )
   }

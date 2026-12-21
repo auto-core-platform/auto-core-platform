@@ -132,7 +132,26 @@ describe('HrWorkScheduleWriter', () => {
         expect.arrayContaining([
           expect.objectContaining({ weekday: 7, is_working: false }),
         ]),
+        undefined,
       );
+    });
+
+    it.each([
+      ['a planned version', '2999-01-01', 'schedule-1'],
+      ['a started version that keeps its date', '2020-01-01', undefined],
+    ])('previews %s like PATCH', async (_name, from, expected) => {
+      leaveConversion.preview.mockResolvedValue({ applies: false });
+      prisma.employeeWorkSchedule.findFirst.mockResolvedValue(
+        createSchedule('schedule-1', from),
+      );
+
+      await writer.previewLeaveConversion(
+        'employee-1',
+        { ...createPayload(), effectiveFrom: from },
+        'schedule-1',
+      );
+
+      expect(leaveConversion.preview.mock.calls[0][4]).toBe(expected);
     });
   });
 

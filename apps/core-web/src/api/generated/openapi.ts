@@ -20946,6 +20946,8 @@ export interface components {
             applies: boolean;
             /** @description True for a future-dated version that changes the weekly minutes; it cannot be saved yet. */
             blocked: boolean;
+            /** @description True when saving is refused because a neighbouring version has other weekly minutes. */
+            neighbourConflict: boolean;
             /** @description Open leave before the change, in minutes. */
             remainingBeforeMinutes: number;
             /** @description Open leave after the change, in minutes. */
@@ -39125,7 +39127,9 @@ export interface operations {
     };
     HrController_previewWorkScheduleLeave: {
         parameters: {
-            query?: never;
+            query?: {
+                scheduleId?: string;
+            };
             header?: never;
             path: {
                 id: string;

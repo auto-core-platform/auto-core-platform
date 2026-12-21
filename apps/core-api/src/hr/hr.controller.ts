@@ -12,7 +12,13 @@ import {
   Query,
 } from '@nestjs/common';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
-import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiOperation,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import {
   CancelHrAttendanceDto,
@@ -381,12 +387,18 @@ export class HrController {
     summary:
       'Preview the open leave before and after a new work schedule version (OWNER/ADMIN only)',
   })
+  @ApiQuery({ name: 'scheduleId', required: false })
   @ApiResponse({ status: 200, type: WorkScheduleLeavePreviewResponseDto })
   async previewWorkScheduleLeave(
     @Param('id') employeeId: string,
     @Body() dto: CreateEmployeeWorkScheduleDto,
+    @Query('scheduleId') scheduleId?: string,
   ): Promise<WorkScheduleLeavePreviewResponseDto> {
-    return this.workSchedule.previewLeaveConversion(employeeId, dto);
+    return this.workSchedule.previewLeaveConversion(
+      employeeId,
+      dto,
+      scheduleId,
+    );
   }
 
   @Patch('employees/:id/work-schedule/:scheduleId')

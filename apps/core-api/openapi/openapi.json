@@ -24534,6 +24534,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "scheduleId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -68238,6 +68246,10 @@
             "type": "boolean",
             "description": "True for a future-dated version that changes the weekly minutes; it cannot be saved yet."
           },
+          "neighbourConflict": {
+            "type": "boolean",
+            "description": "True when saving is refused because a neighbouring version has other weekly minutes."
+          },
           "remainingBeforeMinutes": {
             "type": "number",
             "description": "Open leave before the change, in minutes."
@@ -68258,6 +68270,7 @@
         "required": [
           "applies",
           "blocked",
+          "neighbourConflict",
           "remainingBeforeMinutes",
           "remainingAfterMinutes",
           "averageBeforeMinutes",
