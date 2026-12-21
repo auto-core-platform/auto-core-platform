@@ -2353,6 +2353,7 @@ test.describe('Inventory counts: paper count timestamp (AUT-3156)', () => {
 
     expect(await controlsShorterThan44(countedAtField.locator('..'))).toEqual([])
     expect(await pageOverflow(page)).toBeLessThanOrEqual(2)
+    await countedAtField.locator('../..').evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await attach(page, testInfo, 'inventory-count-paper-time-de-375')
     expect(flow).toEqual([])
   })

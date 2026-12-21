@@ -19,6 +19,8 @@ interface FourEyesState {
   realLedgerBin?: { is_active: boolean; deletedAt: Date | null };
   /** Staged reservations returned inside the posting transaction. */
   stagedQuantity?: number;
+  /** Ledger moves returned by inventoryTransaction.findMany. */
+  moves?: unknown[];
 }
 
 function buildHarness(
@@ -84,7 +86,7 @@ function buildHarness(
       },
       updateMany: record('stock-lock', { count: 1 }),
     },
-    inventoryTransaction: { findMany: record('moves') },
+    inventoryTransaction: { findMany: record('moves', state.moves ?? []) },
     partsReservation: {
       findMany: () => {
         calls.push('staged');
@@ -303,16 +305,7 @@ describe('InventoryCountPostingService', () => {
   it('AUT-3156: lineStates returns onHandAtCount, difference, and movedBetweenCountAndEntry during COUNTING', async () => {
     const { service } = buildHarness(new Map([['item-1', COST]]), {
       counted: 11,
-    });
-    const prisma = (service as unknown as {
-      prisma: {
-        inventoryTransaction: {
-          findMany: () => Promise<unknown[]>;
-        };
-      };
-    }).prisma;
-    prisma.inventoryTransaction.findMany = () =>
-      Promise.resolve([
+      moves: [
         {
           item_id: 'item-1',
           location_id: 'bin-1',
@@ -322,7 +315,8 @@ describe('InventoryCountPostingService', () => {
           reference_id: null,
           createdAt: new Date('2026-01-01T09:30:00Z'),
         },
-      ]);
+      ],
+    });
 
     const states = await service.lineStates(
       { tenantId: 't-1', siteId: 'site-1' },
