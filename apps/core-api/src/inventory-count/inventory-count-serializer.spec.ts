@@ -97,7 +97,6 @@ describe('serializeInventoryCount user labels (AUT-2131)', () => {
           onHandAtCount: new Prisma.Decimal(48),
           difference: new Prisma.Decimal(0),
           movedBetweenCountAndEntry: new Prisma.Decimal(-1),
-          alreadyBookedBy: null,
         },
       ],
     ]);

@@ -21,6 +21,7 @@ import {
   parseBlockedLines,
   movedSinceOpen,
   uncountedLineCount,
+  uncountedStagedLines,
   itemListItemsWithoutLines,
   capListedItems,
   groupLinesByLocation,
@@ -43,6 +44,9 @@ function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
     addedOnWeb: false,
     recountRequested: false,
     implausible: false,
+    stagingOrderId: null,
+    stagingOrderNumber: null,
+    hasStagedParts: false,
     countedQty: '8',
     entries: [],
     ...overrides,
@@ -310,5 +314,16 @@ describe('isAssumedZero (AUT-2368)', () => {
     expect(isAssumedZero({ entries: [entry(false)] })).toBe(false)
     expect(isAssumedZero({ entries: [entry(true), entry(false)] })).toBe(false)
     expect(isAssumedZero({ entries: [] })).toBe(false)
+  })
+})
+
+describe('uncountedStagedLines (AUT-3153)', () => {
+  it('returns only uncounted lines with staged parts', () => {
+    const lines = [
+      line({ id: 'bin-open', countedQty: null, hasStagedParts: false }),
+      line({ id: 'tote-open', countedQty: null, hasStagedParts: true }),
+      line({ id: 'tote-counted', countedQty: '2', hasStagedParts: true }),
+    ]
+    expect(uncountedStagedLines(lines).map((l) => l.id)).toEqual(['tote-open'])
   })
 })

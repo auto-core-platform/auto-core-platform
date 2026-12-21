@@ -26,7 +26,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { can } from '@/access/access'
-import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, unfinishedCounters, type LineFilter } from './inventory-count-logic'
+import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, uncountedStagedLines, unfinishedCounters, type LineFilter } from './inventory-count-logic'
 import { exportInventoryProtocol } from './inventory-count-export'
 import { InventoryCountAddLineButton, InventoryCountAddLineProvider, InventoryCountItemsWithoutStock } from './InventoryCountAddLineControl'
 import { InventoryCountCompleteDialog } from './InventoryCountCompleteDialog'
@@ -228,6 +228,7 @@ export default function InventoryCountDetail() {
       <InventoryCountCompleteDialog
         uncounted={uncountedLineCount(count.lines)}
         total={count.lines.length}
+        skippedStaged={uncountedStagedLines(count.lines)}
         unfinished={unfinishedCounters(count).map((counter) => counter.name ?? t('inventoryCounts.detail.unknownCounter'))}
         open={dialogs.completeOpen}
         onOpenChange={dialogs.setCompleteOpen}

@@ -76,6 +76,11 @@ export function uncountedLineCount(lines: readonly Pick<InventoryCountLine, 'cou
   return lines.filter((line) => line.countedQty == null).length
 }
 
+/** Uncounted lines in staging totes with staged parts: "Count as 0" skips them so staged workshop parts are never zeroed. */
+export function uncountedStagedLines<T extends Pick<InventoryCountLine, 'countedQty' | 'hasStagedParts'>>(lines: readonly T[]): T[] {
+  return lines.filter((line) => line.countedQty == null && line.hasStagedParts)
+}
+
 export type CounterProgress = {
   key: string
   name: string | null

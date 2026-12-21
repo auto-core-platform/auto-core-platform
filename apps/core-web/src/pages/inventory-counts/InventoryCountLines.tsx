@@ -282,6 +282,24 @@ function TrailToggle({ entries }: { entries: InventoryCountEntry[] }) {
   )
 }
 
+/** Lines in staging totes name the workshop order holding the tote, with a direct link. */
+function StagingOrderMark({ line }: { line: Pick<InventoryCountLine, 'stagingOrderId' | 'stagingOrderNumber'> }) {
+  const { t } = useTranslation('inventory')
+  if (!line.stagingOrderId || !line.stagingOrderNumber) return null
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="inventory-count-staging-order">
+      {t('inventoryCounts.detail.stagingToteForOrderPrefix')}{' '}
+      <Link
+        to={generatePath(APP_ROUTE_PATHS.workshopOrderDetail, { id: line.stagingOrderId })}
+        className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
+        data-testid="inventory-count-staging-order-link"
+      >
+        {line.stagingOrderNumber}
+      </Link>
+    </p>
+  )
+}
+
 const lineCardClass = (active: boolean) => `space-y-3 rounded-md border p-3 ${active ? 'border-primary ring-2 ring-primary/40' : 'border-border'}`
 const activeAttr = (active: boolean) => (active ? 'true' : undefined)
 
@@ -301,6 +319,7 @@ function LineCard({ line, actions, valued, active, onEntered, selection }: { lin
         </p>
         <p className="text-sm text-muted-foreground">{line.locationCode}</p>
       </div>
+      <StagingOrderMark line={line} />
       <AddedMark line={line} />
       <AlreadyBookedMark line={line} />
       <AssumedZeroMark line={line} />
@@ -477,6 +496,17 @@ function LinesList({
   )
 }
 
+function useSessionLineActions(actions: LineActions, countedAtInput: string): LineActions {
+  const countedAt = parseSessionCountedAt(countedAtInput)
+  return useMemo<LineActions>(
+    () => ({
+      ...actions,
+      onEnter: (lineId, quantity) => actions.onEnter(lineId, quantity, countedAt),
+    }),
+    [actions, countedAt],
+  )
+}
+
 /** One page of lines at a time, with search and a differences / uncounted filter, so a site-wide count stays usable. */
 export function InventoryCountLines({
   lines,
@@ -495,14 +525,7 @@ export function InventoryCountLines({
   const [page, setPage] = useState(0)
   const [sort, setSort] = useState<LineSort>('default')
   const [countedAtInput, setCountedAtInput] = useState('')
-  const countedAt = parseSessionCountedAt(countedAtInput)
-  const sessionActions = useMemo<LineActions>(
-    () => ({
-      ...actions,
-      onEnter: (lineId, quantity) => actions.onEnter(lineId, quantity, countedAt),
-    }),
-    [actions, countedAt],
-  )
+  const sessionActions = useSessionLineActions(actions, countedAtInput)
   const valued = valuationApplies(status)
   const matching = useMemo(() => sortLines(filterLines(lines, search, filter), sort), [lines, search, filter, sort])
   const view = useMemo(() => pageOfLines(matching, page), [matching, page])
@@ -520,10 +543,8 @@ export function InventoryCountLines({
   }
   return (
     <div className="space-y-3">
-      {valued ? <InventoryCountDifferenceSummary lines={lines} /> : null}
-      {actions.canEnter ? (
-        <InventoryCountSessionTime value={countedAtInput} onChange={setCountedAtInput} openedAt={actions.count.openedAt} />
-      ) : null}
+      {valued && <InventoryCountDifferenceSummary lines={lines} />}
+      {actions.canEnter && <InventoryCountSessionTime value={countedAtInput} onChange={setCountedAtInput} openedAt={actions.count.openedAt} />}
       <RecountSelectionBar lines={lines} count={actions.count} selection={selection} visible={actions.canRequestRecount} onRequestRecount={actions.onRequestRecount} disabled={actions.isWriting} />
       <LinesToolbar
         search={search}
@@ -546,7 +567,7 @@ export function InventoryCountLines({
         }}
         valued={valued}
       />
-      <LinesList rows={matching.length === 0 ? [] : view.rows} listRef={listRef} actions={sessionActions} valued={valued} activeId={scan.activeId} onEntered={backToSearch} selection={selection} />
+      <LinesList rows={view.rows} listRef={listRef} actions={sessionActions} valued={valued} activeId={scan.activeId} onEntered={backToSearch} selection={selection} />
       <PageNav view={view} onPage={setPage} />
     </div>
   )

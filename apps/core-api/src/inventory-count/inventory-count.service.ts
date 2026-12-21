@@ -48,6 +48,10 @@ import {
 } from './inventory-count-posting.service.js';
 import { snapshotCountScope } from './inventory-count-scope.helpers.js';
 import {
+  filterZeroableUncountedLineIds,
+  loadStagingContextForLines,
+} from './inventory-count-staging.helpers.js';
+import {
   INVENTORY_COUNT_ACTOR_INCLUDE,
   INVENTORY_COUNT_INCLUDE,
   lineCostKey,
@@ -315,7 +319,12 @@ export class InventoryCountService {
           count_id: id,
           counted_qty: null,
         },
-        select: { id: true },
+        select: {
+          id: true,
+          catalog_item_id: true,
+          location_id: true,
+          location: { select: { type: true } },
+        },
         orderBy: { id: 'asc' },
       });
       if (uncounted.length > 0 && !dto.uncountedAsZero) {
@@ -325,8 +334,11 @@ export class InventoryCountService {
           uncountedCount: String(uncounted.length),
         });
       }
+      const zeroLineIds = dto.uncountedAsZero
+        ? await filterZeroableUncountedLineIds(tx, access, uncounted)
+        : [];
       await recordZeroEntries(tx, access, {
-        lineIds: uncounted.map((line) => line.id),
+        lineIds: zeroLineIds,
         userId: dto.uncountedAsZero ? userId : null,
       });
       await transitionInventoryCount(tx, access, id, [COUNTING], COMPLETED, {
@@ -344,7 +356,8 @@ export class InventoryCountService {
         data: { recount_requested: false },
       });
       await this.auditCount(tx, id, 'inventory_count.complete', {
-        uncountedAsZeroCount: uncounted.length,
+        uncountedAsZeroCount: zeroLineIds.length,
+        skippedStagedCount: uncounted.length - zeroLineIds.length,
       });
     });
     return this.load(this.prisma, access, id);
@@ -473,17 +486,16 @@ export class InventoryCountService {
     if (!count) {
       throw new NotFoundException(`Inventory count ${id} not found`);
     }
-    const states = await this.posting.lineStates(
-      access,
-      id,
-      count.status,
-      count.count_number,
-    );
+    const [states, stagingContext] = await Promise.all([
+      this.posting.lineStates(access, id, count.status, count.count_number),
+      loadStagingContextForLines(client, access, count.lines),
+    ]);
     return serializeInventoryCount(
       count,
       undefined,
       states,
       await this.lineCosts(client, access, count, states),
+      stagingContext,
     );
   }
 

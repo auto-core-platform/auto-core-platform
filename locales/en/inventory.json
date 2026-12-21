@@ -432,6 +432,7 @@
       "emptyOpen": "No bin stock in this selection. Add found goods here.",
       "addedWeb": "Added (web)",
       "addedScanner": "Added (scanner)",
+      "stagingToteForOrderPrefix": "Tote for",
       "itemsWithoutStock_one": "{{count}} item without bin stock. Pick a bin.",
       "itemsWithoutStockMore_one": "+{{count}} more item",
       "itemsWithoutStockMore_other": "+{{count}} more items",
@@ -551,7 +552,8 @@
       "asZero": "Count as 0",
       "confirmAnyway": "Complete anyway",
       "unfinished_one": "Not done yet: {{count}} counter",
-      "unfinished_other": "Not done yet: {{count}} counters"
+      "unfinished_other": "Not done yet: {{count}} counters",
+      "skippedStaged": "Staged totes stay uncounted (not set to 0):"
     },
     "print": {
       "title": "Count sheet {{number}}",

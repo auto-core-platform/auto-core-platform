@@ -1202,6 +1202,9 @@ export const createMockInventoryCountLine = (
   bookingDifference: null,
   movedBetweenCountAndEntry: null,
   alreadyBookedByCountNumber: null,
+  stagingOrderId: null,
+  stagingOrderNumber: null,
+  hasStagedParts: false,
   entries: [],
   ...overrides,
 });

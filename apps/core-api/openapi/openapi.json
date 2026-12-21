@@ -69641,6 +69641,20 @@
             "nullable": true,
             "description": "Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again."
           },
+          "stagingOrderId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order ID when this line sits in a staging tote assigned to an order."
+          },
+          "stagingOrderNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order number (e.g. WO-2026-0070) when this line sits in a staging tote assigned to an order."
+          },
+          "hasStagedParts": {
+            "type": "boolean",
+            "description": "True when parts are currently staged for a workshop order on this item and bin (skipped by \"Count as 0\")."
+          },
           "entries": {
             "type": "array",
             "items": {
@@ -69659,6 +69673,7 @@
           "addedOnWeb",
           "recountRequested",
           "implausible",
+          "hasStagedParts",
           "entries"
         ]
       },

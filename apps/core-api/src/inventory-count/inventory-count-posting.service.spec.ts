@@ -17,6 +17,8 @@ interface FourEyesState {
   counted?: number;
   /** Books through the real ledger over a bin in this state. */
   realLedgerBin?: { is_active: boolean; deletedAt: Date | null };
+  /** Staged reservations returned inside the posting transaction. */
+  stagedQuantity?: number;
 }
 
 function buildHarness(
@@ -83,6 +85,26 @@ function buildHarness(
       updateMany: record('stock-lock', { count: 1 }),
     },
     inventoryTransaction: { findMany: record('moves') },
+    partsReservation: {
+      findMany: () => {
+        calls.push('staged');
+        return Promise.resolve(
+          state.stagedQuantity
+            ? [
+                {
+                  quantity_staged: new Decimal(state.stagedQuantity),
+                  workshop_task_line_item: {
+                    catalog_item_id: 'item-1',
+                    workshop_task: {
+                      workshop_order: { staging_location_id: 'bin-1' },
+                    },
+                  },
+                },
+              ]
+            : [],
+        );
+      },
+    },
     storageLocation: {
       findMany: () =>
         Promise.resolve([
@@ -257,4 +279,60 @@ describe('InventoryCountPostingService', () => {
       });
     },
   );
+
+  it('AUT-3153: refuses with INVENTORY_COUNT_POSTING_BELOW_RESERVED when posting would drop below staged quantity', async () => {
+    const { service, calls } = buildHarness(new Map([['item-1', COST]]), {
+      counted: 8,
+      stagedQuantity: 9,
+    });
+
+    await expect(
+      service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1'),
+    ).rejects.toMatchObject({
+      status: 422,
+      response: expect.objectContaining({
+        code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
+        sku: 'SKU-1',
+        locationCode: 'BIN-1',
+      }),
+    });
+    expect(calls).toContain('staged');
+    expect(calls).not.toContain('ledger');
+  });
+
+  it('AUT-3156: lineStates returns onHandAtCount, difference, and movedBetweenCountAndEntry during COUNTING', async () => {
+    const { service } = buildHarness(new Map([['item-1', COST]]), {
+      counted: 11,
+    });
+    const prisma = (service as unknown as {
+      prisma: {
+        inventoryTransaction: {
+          findMany: () => Promise<unknown[]>;
+        };
+      };
+    }).prisma;
+    prisma.inventoryTransaction.findMany = () =>
+      Promise.resolve([
+        {
+          item_id: 'item-1',
+          location_id: 'bin-1',
+          seq: 6n,
+          quantity: new Decimal(-1),
+          reason: 'SHRINKAGE',
+          reference_id: null,
+          createdAt: new Date('2026-01-01T09:30:00Z'),
+        },
+      ]);
+
+    const states = await service.lineStates(
+      { tenantId: 't-1', siteId: 'site-1' },
+      'count-1',
+      'COUNTING',
+      'IV-1',
+    );
+    const state = states.get('line-1');
+    expect(state?.onHandAtCount.toString()).toBe('11');
+    expect(state?.difference.toString()).toBe('0');
+    expect(state?.movedBetweenCountAndEntry?.toString()).toBe('-1');
+  });
 });

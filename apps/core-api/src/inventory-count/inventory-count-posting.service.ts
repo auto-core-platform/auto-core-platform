@@ -24,6 +24,10 @@ import {
   type CountPostingLineInput,
 } from './inventory-count-posting.plan.js';
 import {
+  loadStagedQuantitiesByLineKey,
+  stagingLineKey,
+} from './inventory-count-staging.helpers.js';
+import {
   summarizePostingValues,
   type PostingValueSummary,
 } from './inventory-count-posting-summary.js';
@@ -347,12 +351,15 @@ export class InventoryCountPostingService {
       return this.postedLineStates(access, countId, countNumber);
     }
     const states = new Map<string, CountLineState>();
-    if (status !== InventoryCountStatus.COMPLETED) {
+    if (
+      status !== InventoryCountStatus.COUNTING &&
+      status !== InventoryCountStatus.COMPLETED
+    ) {
       return states;
     }
-    // Completed counts are short-lived (posted or cancelled soon), so the
-    // movement window since the entries stays bounded. Read-only and not in
-    // one transaction: `post` recomputes under lock, this is display only.
+    // Counting and completed counts are short-lived, so the movement window
+    // since the entries stays bounded. Read-only and not in one transaction:
+    // `post` recomputes under lock, this is display only.
     const inputs = await this.loadPostingInputs(
       this.prisma,
       access.tenantId,
@@ -365,6 +372,7 @@ export class InventoryCountPostingService {
         onHandAtCount: input.onHandAtCount,
         difference: input.countedQty.sub(input.onHandAtCount),
         alreadyBookedBy: input.countPostedSinceEntry ?? undefined,
+        movedBetweenCountAndEntry: input.movedBetweenCountAndEntry,
       });
     }
     return states;
@@ -501,14 +509,23 @@ export class InventoryCountPostingService {
     if (lock) {
       await this.lockLines(tx, tenantId, siteId, lines);
     }
-    const stocks = await tx.inventoryStock.findMany({
-      where: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        catalog_item_id: { in: lines.map((line) => line.catalog_item_id) },
-        location_id: { in: lines.map((line) => line.location_id) },
-      },
-    });
+    const [stocks, stagedByKey] = await Promise.all([
+      tx.inventoryStock.findMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          catalog_item_id: { in: lines.map((line) => line.catalog_item_id) },
+          location_id: { in: lines.map((line) => line.location_id) },
+        },
+      }),
+      loadStagedQuantitiesByLineKey(
+        tx,
+        tenantId,
+        siteId,
+        lines.map((line) => line.catalog_item_id),
+        lines.map((line) => line.location_id),
+      ),
+    ]);
     const stockByKey = new Map(
       stocks.map((stock) => [
         `${stock.catalog_item_id}|${stock.location_id}`,
@@ -600,6 +617,10 @@ export class InventoryCountPostingService {
         movedBetweenCountAndEntry,
         currentOnHand,
         currentReserved: stock?.quantity_reserved ?? new Decimal(0),
+        currentStaged:
+          stagedByKey.get(
+            stagingLineKey(line.catalog_item_id, line.location_id),
+          ) ?? new Decimal(0),
       };
     });
   }
