@@ -33,9 +33,13 @@ export async function mockScopeContextHandshake(
   await mockEmptyPurchaseOrderHistory(page);
   await mockDefaultPurchaseTaxPolicy(page);
   await mockDefaultLegalEntities(page);
-  for (const hrPath of ['/api/hr/leave/pending', '/api/hr/leave/notices', '/api/hr/me/leave/notices']) {
+  for (const hrRoute of [
+    /\/api\/hr\/leave\/pending(\?.*)?$/,
+    /\/api\/hr\/leave\/notices(\?.*)?$/,
+    /\/api\/hr\/me\/leave\/notices(\?.*)?$/,
+  ]) {
     await page.context().route(
-      new RegExp(`${hrPath.replace(/\//g, '\\/')}(\\?.*)?$`),
+      hrRoute,
       (route) =>
         route.request().method() === 'GET'
           ? route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
