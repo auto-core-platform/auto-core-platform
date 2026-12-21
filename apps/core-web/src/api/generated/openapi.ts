@@ -3660,6 +3660,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/cancel-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview staged parts and their return bins before cancelling a workshop order (AUT-3124) */
+        get: operations["WorkshopController_getCancelPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/cancel": {
         parameters: {
             query?: never;
@@ -16320,6 +16337,42 @@ export interface components {
             /** @description ISO timestamp of updatedAt immediately after the committed notes edit. */
             expectedUpdatedAt: string;
         };
+        CancelWorkshopOrderPreviewLocationDto: {
+            id: string;
+            code: string;
+            name: string;
+        };
+        CancelWorkshopOrderPreviewItemDto: {
+            reservationId: string;
+            lineItemId: string;
+            itemNo: string | null;
+            description: string;
+            quantity: number;
+            unit: string | null;
+            originLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            defaultLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            resolvedLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            /** @enum {string} */
+            resolutionSource: "origin" | "default" | "none";
+        };
+        CancelWorkshopOrderPreviewResponseDto: {
+            stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
+        };
+        CancelWorkshopOrderReturnLocationDto: {
+            /** Format: uuid */
+            reservationId: string;
+            /** Format: uuid */
+            locationId: string;
+        };
+        CancelWorkshopOrderDto: {
+            /**
+             * Format: uuid
+             * @description Fallback return bin ID for staged parts when no per-reservation override is given.
+             */
+            returnLocationId?: string;
+            /** @description Per-reservation return bin overrides for staged parts. */
+            returnLocations?: components["schemas"]["CancelWorkshopOrderReturnLocationDto"][];
+        };
         CreateWorkshopTaskDto: {
             title: string;
         };
@@ -21300,6 +21353,7 @@ export interface components {
             id: string;
             quantity: string;
             countedAt: string;
+            createdAt: string;
             countedByUserId?: string | null;
             countedByUserName?: string | null;
             installationId?: string | null;
@@ -21329,12 +21383,20 @@ export interface components {
             /** @description The latest count is far off the quantity at opening (tolerance 50 %); entering the same quantity twice confirms it. Also set on blind counts, which hide the quantity itself. */
             implausible: boolean;
             countedQty?: string | null;
-            /** @description On-hand when the latest entry was counted (completed or posted counts). */
+            /** @description On-hand when the latest entry was counted (counting, completed or posted counts; hidden on blind counts while counting). */
             onHandAtCount?: string | null;
-            /** @description Difference posting books (completed) or booked (posted): counted minus on-hand at count. */
+            /** @description Difference posting books (counting/completed) or booked (posted): counted minus on-hand at count. */
             bookingDifference?: string | null;
+            /** @description Net stock movement on this bin between countedAt and when the entry was recorded (createdAt); null when zero or hidden. */
+            movedBetweenCountAndEntry?: string | null;
             /** @description Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again. */
             alreadyBookedByCountNumber?: string | null;
+            /** @description Workshop order ID when this line sits in a staging tote assigned to an order. */
+            stagingOrderId?: string | null;
+            /** @description Workshop order number (e.g. WO-2026-0070) when this line sits in a staging tote assigned to an order. */
+            stagingOrderNumber?: string | null;
+            /** @description True when parts are currently staged for a workshop order on this item and bin (skipped by "Count as 0"). */
+            hasStagedParts: boolean;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
         InventoryCountResponseDto: {
@@ -21407,6 +21469,8 @@ export interface components {
             quantity: number;
             /** @description autoscan InstallationId for scanner entries. */
             installationId?: string;
+            /** @description Optional count timestamp (ISO 8601). Defaults to now; must lie between openedAt and now. */
+            countedAt?: string;
         };
         CompleteInventoryCountDto: {
             /**
@@ -31743,6 +31807,27 @@ export interface operations {
             };
         };
     };
+    WorkshopController_getCancelPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelWorkshopOrderPreviewResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_cancelOrder: {
         parameters: {
             query?: {
@@ -31758,7 +31843,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelWorkshopOrderDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

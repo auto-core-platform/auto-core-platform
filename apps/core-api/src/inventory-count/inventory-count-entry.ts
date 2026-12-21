@@ -1,12 +1,44 @@
+import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import type { CountAccess } from './inventory-count-transitions.js';
 
+/** Rejects a backdated count timestamp that lies before the count opened or in the future. */
+export function parseAndAssertCountedAt(
+  countedAt: string | undefined,
+  openedAt: Date | null,
+  now: Date = new Date(),
+): Date | undefined {
+  if (countedAt === undefined) {
+    return undefined;
+  }
+  const parsed = new Date(countedAt);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new BadRequestException({
+      code: 'INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE',
+      message: 'countedAt must be a valid ISO 8601 timestamp.',
+    });
+  }
+  if (parsed.getTime() > now.getTime()) {
+    throw new BadRequestException({
+      code: 'INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE',
+      message: 'countedAt must not be in the future.',
+    });
+  }
+  if (openedAt && parsed.getTime() < openedAt.getTime()) {
+    throw new BadRequestException({
+      code: 'INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE',
+      message: 'countedAt must not be before the stocktake was opened.',
+    });
+  }
+  return parsed;
+}
+
 /**
  * Appends one count entry for a line and sets the line's current count (ADR-0044 section 8). Entries are never
  * overwritten: a recount adds a row and the line shows the latest. The ledger position is the tenant's highest
- * `seq` of the count's site at this moment, so posting can diff against on-hand at the time of the count. The
- * caller has checked the count's status and that the line belongs to it.
+ * `seq` of the count's site at `countedAt` (or now when omitted), so posting can diff against on-hand at the
+ * time of the count. The caller has checked the count's status and that the line belongs to it.
  */
 export async function recordCountEntry(
   tx: Prisma.TransactionClient,
@@ -16,6 +48,7 @@ export async function recordCountEntry(
     quantity: Prisma.Decimal;
     userId: string | null;
     installationId: string | null;
+    countedAt?: Date;
   },
 ): Promise<void> {
   const line = await tx.inventoryCountLine.findFirstOrThrow({
@@ -28,13 +61,18 @@ export async function recordCountEntry(
   });
   const ledgerHead = await tx.inventoryTransaction.aggregate({
     _max: { seq: true },
-    where: { tenant_id: access.tenantId, site_id: access.siteId },
+    where: {
+      tenant_id: access.tenantId,
+      site_id: access.siteId,
+      ...(entry.countedAt ? { createdAt: { lte: entry.countedAt } } : {}),
+    },
   });
   await tx.inventoryCountEntry.create({
     data: {
       tenant_id: access.tenantId,
       line_id: entry.lineId,
       quantity: entry.quantity,
+      ...(entry.countedAt ? { counted_at: entry.countedAt } : {}),
       counted_by_user_id: entry.userId,
       installation_id: entry.installationId,
       ledger_seq_at_count: ledgerHead._max.seq ?? 0n,

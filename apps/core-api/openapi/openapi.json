@@ -12064,6 +12064,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/cancel-preview": {
+      "get": {
+        "operationId": "WorkshopController_getCancelPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelWorkshopOrderPreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview staged parts and their return bins before cancelling a workshop order (AUT-3124)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/cancel": {
       "post": {
         "operationId": "WorkshopController_cancelOrder",
@@ -12095,6 +12126,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelWorkshopOrderDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -52830,6 +52871,145 @@
           "expectedUpdatedAt"
         ]
       },
+      "CancelWorkshopOrderPreviewLocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ]
+      },
+      "CancelWorkshopOrderPreviewItemDto": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string"
+          },
+          "lineItemId": {
+            "type": "string"
+          },
+          "itemNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "originLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "defaultLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "resolvedLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "resolutionSource": {
+            "type": "string",
+            "enum": [
+              "origin",
+              "default",
+              "none"
+            ]
+          }
+        },
+        "required": [
+          "reservationId",
+          "lineItemId",
+          "itemNo",
+          "description",
+          "quantity",
+          "unit",
+          "originLocation",
+          "defaultLocation",
+          "resolvedLocation",
+          "resolutionSource"
+        ]
+      },
+      "CancelWorkshopOrderPreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "stagedParts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderPreviewItemDto"
+            }
+          }
+        },
+        "required": [
+          "stagedParts"
+        ]
+      },
+      "CancelWorkshopOrderReturnLocationDto": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "reservationId",
+          "locationId"
+        ]
+      },
+      "CancelWorkshopOrderDto": {
+        "type": "object",
+        "properties": {
+          "returnLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Fallback return bin ID for staged parts when no per-reservation override is given."
+          },
+          "returnLocations": {
+            "description": "Per-reservation return bin overrides for staged parts.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderReturnLocationDto"
+            }
+          }
+        }
+      },
       "CreateWorkshopTaskDto": {
         "type": "object",
         "properties": {
@@ -69437,6 +69617,9 @@
           "countedAt": {
             "type": "string"
           },
+          "createdAt": {
+            "type": "string"
+          },
           "countedByUserId": {
             "type": "string",
             "nullable": true
@@ -69460,6 +69643,7 @@
           "id",
           "quantity",
           "countedAt",
+          "createdAt",
           "assumedZero",
           "ledgerSeqAtCount"
         ]
@@ -69526,17 +69710,36 @@
           "onHandAtCount": {
             "type": "string",
             "nullable": true,
-            "description": "On-hand when the latest entry was counted (completed or posted counts)."
+            "description": "On-hand when the latest entry was counted (counting, completed or posted counts; hidden on blind counts while counting)."
           },
           "bookingDifference": {
             "type": "string",
             "nullable": true,
-            "description": "Difference posting books (completed) or booked (posted): counted minus on-hand at count."
+            "description": "Difference posting books (counting/completed) or booked (posted): counted minus on-hand at count."
+          },
+          "movedBetweenCountAndEntry": {
+            "type": "string",
+            "nullable": true,
+            "description": "Net stock movement on this bin between countedAt and when the entry was recorded (createdAt); null when zero or hidden."
           },
           "alreadyBookedByCountNumber": {
             "type": "string",
             "nullable": true,
             "description": "Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again."
+          },
+          "stagingOrderId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order ID when this line sits in a staging tote assigned to an order."
+          },
+          "stagingOrderNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order number (e.g. WO-2026-0070) when this line sits in a staging tote assigned to an order."
+          },
+          "hasStagedParts": {
+            "type": "boolean",
+            "description": "True when parts are currently staged for a workshop order on this item and bin (skipped by \"Count as 0\")."
           },
           "entries": {
             "type": "array",
@@ -69556,6 +69759,7 @@
           "addedOnWeb",
           "recountRequested",
           "implausible",
+          "hasStagedParts",
           "entries"
         ]
       },
@@ -69807,6 +70011,10 @@
           "installationId": {
             "type": "string",
             "description": "autoscan InstallationId for scanner entries."
+          },
+          "countedAt": {
+            "type": "string",
+            "description": "Optional count timestamp (ISO 8601). Defaults to now; must lie between openedAt and now."
           }
         },
         "required": [

@@ -432,6 +432,7 @@
       "emptyOpen": "Kein Fachbestand in dieser Auswahl. Gefundene Ware hier nachtragen.",
       "addedWeb": "Nachgetragen (Web)",
       "addedScanner": "Nachgetragen (Scanner)",
+      "stagingToteForOrderPrefix": "Kiste für",
       "itemsWithoutStock_one": "{{count}} Artikel ohne Fachbestand. Platz wählen.",
       "itemsWithoutStockMore_one": "+{{count}} weiterer Artikel",
       "itemsWithoutStockMore_other": "+{{count}} weitere Artikel",
@@ -439,6 +440,14 @@
       "expected": "Soll",
       "onHandAtCount": "Bestand beim Zählen",
       "movedSinceOpen": "{{delta}} seit Öffnen",
+      "movedBetweenCountAndEntry": "{{delta}} zwischen Zählung und Erfassung",
+      "countedAtLabel": "Gezählt um",
+      "countedAtHintLabel": "Hinweis zum Zählzeitpunkt",
+      "countedAtHint": "Optional für Papierlisten: gilt für alle folgenden Erfassungen.",
+      "countedAtReset": "Zurücksetzen",
+      "countedAtInvalid": "Zeitpunkt zwischen Öffnen und jetzt wählen.",
+      "countedAtTime": "Gezählt: {{date}}",
+      "enteredAtTime": "Erfasst: {{date}}",
       "hidden": "Verborgen",
       "counted": "Gezählt",
       "difference": "Differenz",
@@ -543,7 +552,8 @@
       "asZero": "Als 0 zählen",
       "confirmAnyway": "Trotzdem abschließen",
       "unfinished_one": "Noch nicht fertig: {{count}} Zähler",
-      "unfinished_other": "Noch nicht fertig: {{count}} Zähler"
+      "unfinished_other": "Noch nicht fertig: {{count}} Zähler",
+      "skippedStaged": "Bereitgelegte Kisten bleiben ungezählt (nicht als 0 gebucht):"
     },
     "print": {
       "title": "Zählliste {{number}}",

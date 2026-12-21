@@ -131,12 +131,15 @@ export function useWriteInventoryCountEntry(countId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...inventoryCountKeys.all, 'entry'],
-    mutationFn: async (input: { lineId: string; quantity: number }) =>
+    mutationFn: async (input: { lineId: string; quantity: number; countedAt?: string }) =>
       readCount(
         await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/lines/${input.lineId}/entries`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ quantity: input.quantity }),
+          body: JSON.stringify({
+            quantity: input.quantity,
+            ...(input.countedAt ? { countedAt: input.countedAt } : {}),
+          }),
         }),
         i18n.t('inventory:inventoryCounts.errors.entryFailed'),
       ),
