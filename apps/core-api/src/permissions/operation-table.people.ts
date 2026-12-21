@@ -78,7 +78,7 @@ export const PEOPLE_OPERATIONS: OperationTable = {
   ),
   'HrController.markMyLeaveNoticeRead': op(
     'hr.self.leave.read',
-    EVERY_ROLE,
+    BACK_OFFICE_TECH,
     'self',
     ['employee_identity', 'own_record'],
   ),

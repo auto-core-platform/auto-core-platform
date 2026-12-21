@@ -384,37 +384,68 @@ export class HrLeaveService {
         include: { employee: true },
       });
 
-      if (me && booking.status === LeaveRequestStatus.BOOKED) {
-        await recordLeaveNoticeInTx(tx, {
-          tenantId,
-          leaveRequestId: saved.id,
-          employeeId: saved.employee_id,
-          scope: LeaveNoticeScope.MANAGER,
-          kind: LeaveNoticeKind.CANCELLED_BY_EMPLOYEE,
-          startOn: saved.start_on,
-          endOn: saved.end_on,
-          reason: saved.cancel_reason,
-        });
-      } else if (
-        !me &&
-        (!booking.employee?.user_id || actorUserId !== booking.employee.user_id)
-      ) {
-        await recordLeaveNoticeInTx(tx, {
-          tenantId,
-          leaveRequestId: saved.id,
-          employeeId: saved.employee_id,
-          scope: LeaveNoticeScope.EMPLOYEE,
-          kind: LeaveNoticeKind.CANCELLED_BY_OFFICE,
-          startOn: saved.start_on,
-          endOn: saved.end_on,
-          reason: saved.cancel_reason,
-        });
-      }
+      await this.recordCancellationNoticeInTx(tx, {
+        tenantId,
+        me,
+        actorUserId,
+        booking,
+        saved,
+      });
 
       return saved;
     });
 
     return toLeaveRequestDto(updated);
+  }
+
+  private async recordCancellationNoticeInTx(
+    tx: Prisma.TransactionClient,
+    params: {
+      tenantId: string;
+      me: { id: string } | null;
+      actorUserId: string | null;
+      booking: {
+        status: LeaveRequestStatus;
+        employee?: { user_id: string | null } | null;
+      };
+      saved: {
+        id: string;
+        employee_id: string;
+        start_on: Date;
+        end_on: Date;
+        cancel_reason: string | null;
+      };
+    },
+  ): Promise<void> {
+    const { tenantId, me, actorUserId, booking, saved } = params;
+    if (me && booking.status === LeaveRequestStatus.BOOKED) {
+      await recordLeaveNoticeInTx(tx, {
+        tenantId,
+        leaveRequestId: saved.id,
+        employeeId: saved.employee_id,
+        scope: LeaveNoticeScope.MANAGER,
+        kind: LeaveNoticeKind.CANCELLED_BY_EMPLOYEE,
+        startOn: saved.start_on,
+        endOn: saved.end_on,
+        reason: saved.cancel_reason,
+      });
+      return;
+    }
+    const isSelfManagedByOffice =
+      !me &&
+      (!booking.employee?.user_id || actorUserId !== booking.employee.user_id);
+    if (isSelfManagedByOffice) {
+      await recordLeaveNoticeInTx(tx, {
+        tenantId,
+        leaveRequestId: saved.id,
+        employeeId: saved.employee_id,
+        scope: LeaveNoticeScope.EMPLOYEE,
+        kind: LeaveNoticeKind.CANCELLED_BY_OFFICE,
+        startOn: saved.start_on,
+        endOn: saved.end_on,
+        reason: saved.cancel_reason,
+      });
+    }
   }
 
   async listTeamLeave(
