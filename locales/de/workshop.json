@@ -1,4 +1,8 @@
 {
+  "dayPart": {
+    "MORNING": "Vormittag",
+    "AFTERNOON": "Nachmittag"
+  },
   "command": {
     "openAction": "Werkstatt-Befehl (Text oder Sprache)",
     "openActionHint": "Vorschlag prüfen und anwenden",
@@ -196,6 +200,7 @@
       "paused": "Pause",
       "atDoctor": "Beim Arzt",
       "onLeave": "Urlaub bis {{date}}",
+      "onLeaveHalfDay": "Urlaub bis {{date}} ({{part}})",
       "notPresent": "noch nicht da",
       "absentAssigned": "{{name}} ist abwesend ({{status}}). Zugewiesen."
     },
@@ -668,6 +673,7 @@
       "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen",
       "inactiveBay": "inaktiv",
       "awayLabel": "Abwesend",
+      "awayHalfDay": "Abwesend ({{part}})",
       "mechanicAway": "Abwesend",
       "affected_one": "{{count}} Auftrag betroffen",
       "affected_other": "{{count}} Aufträge betroffen",
@@ -1526,6 +1532,7 @@
       "absence": {
         "LEAVE": "Urlaub"
       },
+      "absenceHalfDay": "Urlaub ({{part}})",
       "absenceWithOrders": "Urlaub, Aufträge geplant"
     },
     "chip": {

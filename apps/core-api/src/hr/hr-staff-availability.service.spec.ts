@@ -92,8 +92,25 @@ describe('HrStaffAvailabilityService', () => {
           present_now: false,
           scheduled_hours: '0.00',
           on_leave: false,
+          leave_day_part: null,
         },
       ],
+    });
+  });
+
+  it('reports leave_day_part for half-day leave', async () => {
+    const { service, prisma } = createService('ADMIN');
+    prisma.leaveRequest.findMany.mockResolvedValue([
+      { employee_id: EMPLOYEE_ID, day_part: 'MORNING' },
+    ]);
+
+    const result = await service.getStaffAvailability({
+      date: AVAILABILITY_DATE,
+    });
+
+    expect(result.employees[0]).toMatchObject({
+      on_leave: true,
+      leave_day_part: 'MORNING',
     });
   });
 

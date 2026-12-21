@@ -15227,6 +15227,8 @@ export interface components {
             openTime?: string | null;
             closeTime?: string | null;
         };
+        /** @enum {string} */
+        LeaveDayPart: "FULL" | "MORNING" | "AFTERNOON";
         PlannerEmployeeAwayDto: {
             employeeId: string;
             name: string;
@@ -15241,6 +15243,7 @@ export interface components {
              */
             endOn: string;
             leaveId: string;
+            dayPart?: components["schemas"]["LeaveDayPart"];
         };
         PlannerCustomerDto: {
             id: string;
@@ -15352,6 +15355,10 @@ export interface components {
             durationMinutes: number;
             slots: components["schemas"]["PlannerFreeSlotDto"][];
         };
+        WorkshopCapacityAbsentMechanicDto: {
+            name: string;
+            dayPart: components["schemas"]["LeaveDayPart"];
+        };
         WorkshopCapacityDayDto: {
             /**
              * Format: date
@@ -15400,6 +15407,8 @@ export interface components {
             presentMechanicCount: number | null;
             /** @description Mechanics on booked leave that day. */
             absentMechanicNames: string[];
+            /** @description Mechanics on booked leave that day with their day part. */
+            absentMechanics?: components["schemas"]["WorkshopCapacityAbsentMechanicDto"][];
         };
         WorkshopCapacityTotalsDto: {
             /** @example 171 */
@@ -15502,6 +15511,8 @@ export interface components {
              * @enum {string|null}
              */
             absence: "LEAVE" | null;
+            /** @description Part of the day the mechanic is on leave (FULL, MORNING, AFTERNOON); null when present. */
+            absenceDayPart?: components["schemas"]["LeaveDayPart"] | null;
         };
         WorkshopCapacityMechanicDto: {
             id: string;
@@ -15850,6 +15861,7 @@ export interface components {
             presentSince: string | null;
             /** @description YYYY-MM-DD */
             leaveUntil: string | null;
+            leaveDayPart?: components["schemas"]["LeaveDayPart"] | null;
             /**
              * @description Net working hours of the board day (default today) from the mechanic's schedule; 0 on a day off, null without a usable schedule.
              * @example 7.7

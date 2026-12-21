@@ -49193,6 +49193,14 @@
           "isClosed"
         ]
       },
+      "LeaveDayPart": {
+        "type": "string",
+        "enum": [
+          "FULL",
+          "MORNING",
+          "AFTERNOON"
+        ]
+      },
       "PlannerEmployeeAwayDto": {
         "type": "object",
         "properties": {
@@ -49214,6 +49222,13 @@
           },
           "leaveId": {
             "type": "string"
+          },
+          "dayPart": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaveDayPart"
+              }
+            ]
           }
         },
         "required": [
@@ -49651,6 +49666,25 @@
           "slots"
         ]
       },
+      "WorkshopCapacityAbsentMechanicDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "dayPart": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaveDayPart"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "dayPart"
+        ]
+      },
       "WorkshopCapacityDayDto": {
         "type": "object",
         "properties": {
@@ -49722,6 +49756,13 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "absentMechanics": {
+            "description": "Mechanics on booked leave that day with their day part.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityAbsentMechanicDto"
             }
           }
         },
@@ -49986,6 +50027,15 @@
             ],
             "nullable": true,
             "description": "Why the mechanic is away that day (booked leave); null when present. capacityHours is 0 while away."
+          },
+          "absenceDayPart": {
+            "nullable": true,
+            "description": "Part of the day the mechanic is on leave (FULL, MORNING, AFTERNOON); null when present.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaveDayPart"
+              }
+            ]
           }
         },
         "required": [
@@ -51249,6 +51299,14 @@
             "type": "string",
             "nullable": true,
             "description": "YYYY-MM-DD"
+          },
+          "leaveDayPart": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaveDayPart"
+              }
+            ]
           },
           "targetHoursOnDay": {
             "type": "number",

@@ -10,10 +10,13 @@ export function CapacityDayStaffing({ day, showAbsent = false }: { day: Capacity
   const { mechanicCount, presentMechanicCount } = day
   if (day.isClosed || mechanicCount === null || presentMechanicCount === null) return null
 
-  const away =
-    day.absentMechanicNames.length > 0
-      ? t('capacity.weekGrid.staffingAway', { names: day.absentMechanicNames.join(', ') })
-      : undefined
+  const awayNames =
+    day.absentMechanics && day.absentMechanics.length > 0
+      ? day.absentMechanics.map((m) =>
+          m.dayPart === 'MORNING' || m.dayPart === 'AFTERNOON' ? `${m.name} (${t(`dayPart.${m.dayPart}`)})` : m.name,
+        )
+      : day.absentMechanicNames
+  const away = awayNames.length > 0 ? t('capacity.weekGrid.staffingAway', { names: awayNames.join(', ') }) : undefined
   const counts = { present: presentMechanicCount, count: mechanicCount }
   let label = t('capacity.weekGrid.staffingMany', counts)
   if (presentMechanicCount === 0) label = t('capacity.weekGrid.staffingNone')

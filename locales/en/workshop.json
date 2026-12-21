@@ -1,4 +1,8 @@
 {
+  "dayPart": {
+    "MORNING": "Morning",
+    "AFTERNOON": "Afternoon"
+  },
   "command": {
     "openAction": "Workshop command (text or voice)",
     "openActionHint": "Review and apply proposal",
@@ -196,6 +200,7 @@
       "paused": "On break",
       "atDoctor": "At doctor",
       "onLeave": "On leave until {{date}}",
+      "onLeaveHalfDay": "On leave until {{date}} ({{part}})",
       "notPresent": "not in yet",
       "absentAssigned": "{{name}} is absent ({{status}}). Assigned."
     },
@@ -668,6 +673,7 @@
       "moreOrders_other": "Show {{count}} more orders on {{date}}",
       "inactiveBay": "inactive",
       "awayLabel": "Away",
+      "awayHalfDay": "Away ({{part}})",
       "mechanicAway": "Away",
       "affected_one": "{{count}} order affected",
       "affected_other": "{{count}} orders affected",
@@ -1526,6 +1532,7 @@
       "absence": {
         "LEAVE": "Leave"
       },
+      "absenceHalfDay": "Leave ({{part}})",
       "absenceWithOrders": "Leave, orders planned"
     },
     "chip": {
