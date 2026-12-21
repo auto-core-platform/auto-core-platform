@@ -24,8 +24,8 @@ export interface SiteCalendarData {
 }
 
 export type WorkScheduleRow = {
-  effective_from: Date;
   site_id?: string | null;
+  effective_from: Date;
   days: Array<{
     weekday: number;
     is_working: boolean;

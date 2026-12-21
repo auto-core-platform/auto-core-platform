@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LeaveRequestStatus } from '@prisma/client';
 import { HrLeaveService } from './hr-leave.service.js';
+import { HrWorkdayService } from './hr-workday.service.js';
 
 describe('HrLeaveService', () => {
   let service: HrLeaveService;
@@ -1669,5 +1670,169 @@ describe('HrLeaveService', () => {
 
       expect(preview.minutesCharged).toBe(255);
     });
+  });
+
+  describe('per-site opening hours parity across preview, create, and update (AUT-3082)', () => {
+    it.each(['preview', 'create', 'update'] as const)(
+      '%s charges 5 workdays (2700 min) for Graz employee when Wien (MAIN) is closed on Wednesday',
+      async (operation) => {
+        const hoursForSite = (siteId: string, closedWeekdays: number[]) =>
+          [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+            id: `${siteId}-${weekday}`,
+            tenant_id: 'tenant-1',
+            site_id: siteId,
+            weekday,
+            is_closed: closedWeekdays.includes(weekday),
+            open_time: '08:00',
+            close_time: '17:00',
+            break_start: null,
+            break_end: null,
+          }));
+        const wienHours = hoursForSite('site-wien', [3, 6, 7]);
+        const grazHours = hoursForSite('site-graz', [6, 7]);
+        const grazSchedule = {
+          employee_id: 'emp-graz',
+          site_id: 'site-graz',
+          effective_from: new Date('2026-01-01T00:00:00.000Z'),
+          days: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+            weekday,
+            is_working: weekday <= 5,
+            start_time: '08:00',
+            end_time: '17:30',
+            break_minutes: 30,
+          })),
+        };
+
+        const existingLeave = {
+          id: 'leave-graz',
+          tenant_id: 'tenant-1',
+          employee_id: 'emp-graz',
+          leave_type: 'VACATION',
+          status: LeaveRequestStatus.BOOKED,
+          start_on: new Date('2027-04-12T00:00:00.000Z'),
+          end_on: new Date('2027-04-16T00:00:00.000Z'),
+          minutes_charged: 2700,
+          day_part: 'FULL',
+          note: null,
+          created_at: new Date('2026-12-01T00:00:00.000Z'),
+          employee: {
+            id: 'emp-graz',
+            name: 'Stefan Wallner',
+            hired_on: null,
+            annual_leave_minutes: 15000,
+          },
+        };
+
+        const realPrisma = {
+          employee: {
+            findFirst: jest.fn().mockResolvedValue(existingLeave.employee),
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          },
+          employeeLeaveBalance: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            upsert: jest.fn().mockResolvedValue({
+              id: 'bal-1',
+              allowance_minutes: 15000,
+              carryover_minutes: 0,
+            }),
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          },
+          employeeWorkSchedule: {
+            findMany: jest.fn().mockResolvedValue([grazSchedule]),
+          },
+          workshopOpeningHour: {
+            findMany: jest.fn().mockResolvedValue(grazHours),
+          },
+          workshopHoliday: {
+            findMany: jest.fn().mockResolvedValue([]),
+          },
+          leaveRequest: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValueOnce(
+                operation === 'update' ? existingLeave : null,
+              )
+              .mockResolvedValueOnce({ status: LeaveRequestStatus.BOOKED })
+              .mockResolvedValue(null),
+            findMany: jest.fn().mockResolvedValue([]),
+            aggregate: jest
+              .fn()
+              .mockResolvedValue({ _sum: { minutes_charged: 0 } }),
+            create: jest
+              .fn()
+              .mockImplementation(
+                ({ data }: { data: Record<string, unknown> }) => ({
+                  ...existingLeave,
+                  ...data,
+                }),
+              ),
+            update: jest
+              .fn()
+              .mockImplementation(
+                ({ data }: { data: Record<string, unknown> }) => ({
+                  ...existingLeave,
+                  ...data,
+                }),
+              ),
+          },
+          tenant: {
+            findUnique: jest
+              .fn()
+              .mockResolvedValue({ leave_requires_approval: false }),
+          },
+          user: {
+            findFirst: jest.fn().mockResolvedValue({ id: 'pg-user-1' }),
+          },
+          $transaction: jest.fn((cb: (tx: unknown) => unknown): unknown =>
+            cb(realPrisma),
+          ),
+        };
+
+        const realWorkday = new HrWorkdayService(
+          realPrisma as never,
+          {
+            getOrCreateSettings: jest.fn().mockResolvedValue({
+              timezone: 'Europe/Vienna',
+              openingHours: wienHours,
+            }),
+          } as never,
+          {} as never,
+        );
+
+        const realLeaveService = new HrLeaveService(
+          realPrisma as never,
+          mockTenantContext as never,
+          mockIdentityService as never,
+          realWorkday,
+        );
+
+        if (operation === 'preview') {
+          const preview = await realLeaveService.previewLeave({
+            employeeId: 'emp-graz',
+            startOn: '2027-04-12',
+            endOn: '2027-04-16',
+          });
+          expect(preview.workdays).toBe(5);
+          expect(preview.minutesCharged).toBe(5 * 540);
+          return;
+        }
+
+        if (operation === 'create') {
+          const created = await realLeaveService.createEmployeeLeave({
+            employeeId: 'emp-graz',
+            startOn: '2027-04-12',
+            endOn: '2027-04-16',
+          });
+          expect(created.minutesCharged).toBe(5 * 540);
+          return;
+        }
+
+        const updated = await realLeaveService.updateLeave('leave-graz', {
+          startOn: '2027-04-12',
+          endOn: '2027-04-16',
+        });
+        expect(updated.minutesCharged).toBe(5 * 540);
+      },
+    );
   });
 });
