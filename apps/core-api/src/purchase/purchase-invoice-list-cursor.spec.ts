@@ -35,9 +35,9 @@ describe('purchase invoice list cursor helpers', () => {
     expect(() => resolvePurchaseInvoiceCursorSort('total_amount')).toThrow();
   });
 
-  it('WHEN a limit is sent THEN it defaults to 50 and is clamped to 1..100', () => {
+  it('WHEN a limit is sent THEN it defaults to 50 and rejects invalid values and caps at 100', () => {
     expect(resolvePurchaseInvoiceCursorLimit(undefined)).toBe(50);
-    expect(resolvePurchaseInvoiceCursorLimit('0')).toBe(1);
+    expect(() => resolvePurchaseInvoiceCursorLimit('0')).toThrow();
     expect(resolvePurchaseInvoiceCursorLimit('500')).toBe(100);
   });
 
@@ -148,19 +148,16 @@ describe('purchase invoice list cursor helpers', () => {
     expect(parsePurchaseInvoiceSortDirection()).toBeUndefined();
   });
 
-  it('WHEN offset paging is sent THEN invalid values fall back and the page size is capped at 100', () => {
+  it('WHEN offset paging is sent THEN invalid values give 400 and the page size is capped at 100', () => {
     expect(resolvePurchaseInvoiceOffsetPaging()).toEqual({
       page: 1,
-      pageSize: 25,
+      pageSize: 50,
     });
     expect(resolvePurchaseInvoiceOffsetPaging('3', '40')).toEqual({
       page: 3,
       pageSize: 40,
     });
-    expect(resolvePurchaseInvoiceOffsetPaging('0', 'x')).toEqual({
-      page: 1,
-      pageSize: 25,
-    });
+    expect(() => resolvePurchaseInvoiceOffsetPaging('0', 'x')).toThrow();
     expect(resolvePurchaseInvoiceOffsetPaging('2', '500')).toEqual({
       page: 2,
       pageSize: 100,
@@ -204,6 +201,19 @@ describe('purchase invoice due filter (AUT-1531)', () => {
         lt: new Date('2026-12-22T00:00:00.000Z'),
       },
     });
+  });
+
+  it('WHEN due=skonto THEN the where spans the Skonto deadline from today to today + 7 days (AUT-2587)', () => {
+    const where = buildPurchaseInvoiceListWhere('t1', { due: 'skonto' }, now);
+    expect(where).toMatchObject({
+      status: 'POSTED',
+      skonto_deadline: {
+        gte: new Date('2026-12-14T00:00:00.000Z'),
+        lt: new Date('2026-12-22T00:00:00.000Z'),
+      },
+    });
+    expect(where).not.toHaveProperty('due_date');
+    expect(() => assertValidPurchaseInvoiceDue('skonto')).not.toThrow();
   });
 
   it('WHEN the due value is unknown THEN it is rejected', () => {

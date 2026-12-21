@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { plannerBooking } from '@/test/planner-booking.fixture'
-import { buildIntakeTodayRows, filterIntakeTodayRows } from './intake-today'
+import { buildIntakeTodayRows, buildOverdueIntakeRows, filterIntakeTodayRows } from './intake-today'
 
 const NOW = Date.parse('2026-12-10T07:30:00Z') // 08:30 in Vienna
 const RANGE = { fromMs: Date.parse('2026-12-09T23:00:00Z'), toMs: Date.parse('2026-12-10T23:00:00Z') }
@@ -94,5 +94,34 @@ describe('filterIntakeTodayRows', () => {
 
   it.each([['anna', 'a'], ['g-999', 'b'], ['golf', 'b'], ['wo-2', 'b']])('filters by %s', (term, id) => {
     expect(filterIntakeTodayRows(rows, term).map((row) => row.orderId)).toEqual([id])
+  })
+})
+
+describe('buildOverdueIntakeRows (AUT-2626)', () => {
+  it('lists open appointments of earlier days, oldest first, with their date', () => {
+    const rows = buildOverdueIntakeRows(
+      [at('yesterday', '2026-12-09T08:00:00Z'), at('older', '2026-12-07T08:00:00Z'), at('today', '2026-12-10T08:00:00Z')],
+      NOW,
+      TZ,
+      RANGE.fromMs,
+    )
+    expect(rows.map((row) => [row.orderId, row.date, row.state])).toEqual([
+      ['older', '07.12.2026', 'overdue'],
+      ['yesterday', '09.12.2026', 'overdue'],
+    ])
+  })
+
+  it('never lists an appointment that is already accepted or only occupies the floor', () => {
+    const rows = buildOverdueIntakeRows(
+      [
+        at('taken', '2026-12-09T08:00:00Z', { status: 'INTAKE' }),
+        at('running', '2026-12-09T08:00:00Z', { status: 'IN_PROGRESS' }),
+        at('floor', '2026-12-09T08:00:00Z', { occupancyKind: 'OVERDUE_ON_FLOOR' }),
+      ],
+      NOW,
+      TZ,
+      RANGE.fromMs,
+    )
+    expect(rows).toEqual([])
   })
 })

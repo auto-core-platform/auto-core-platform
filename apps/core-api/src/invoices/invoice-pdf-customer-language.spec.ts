@@ -320,3 +320,34 @@ describe('AUT-728 credit-note footer label matches the heading', () => {
     expect(footerText).not.toContain('Stornorechnung');
   });
 });
+
+describe('AUT-2628 invoice PDF lines of parts without a brand', () => {
+  const withLine = (description: string) =>
+    committedInvoice({
+      ...localeFields('de'),
+      items: [
+        {
+          ...(committedInvoice().items as Array<Record<string, unknown>>)[0],
+          description,
+        },
+      ],
+    });
+
+  it('renders a line stored without a brand prefix without any "N/A"', () => {
+    const { text } = renderCommittedInvoice(withLine('Dichtung'), 'RE-2026-0008');
+
+    expect(text).toContain('Dichtung');
+    expect(text).not.toContain('N/A');
+  });
+
+  it('keeps an issued snapshot with "N/A · " byte-identical and unchanged in the PDF text', () => {
+    const issued = withLine('N/A · Dichtung');
+    const before = JSON.stringify(issued);
+
+    const { text, renderable } = renderCommittedInvoice(issued, 'RE-2026-0009');
+
+    expect(JSON.stringify(issued)).toBe(before);
+    expect(renderable?.items[0]?.description).toBe('N/A · Dichtung');
+    expect(text).toContain('N/A · Dichtung');
+  });
+});

@@ -5,6 +5,7 @@ import {
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
+import { assertStockQuantityValid } from './stock-quantity-unit.js';
 import {
   LocationType,
   PartsReservationKind,
@@ -41,6 +42,8 @@ export interface AtpTotals {
   quantityOnHand: Prisma.Decimal;
   quantityReserved: Prisma.Decimal;
   quantityAvailable: Prisma.Decimal;
+  /** Set by `sumAtp` when a bin was reserved above on-hand and counted as available 0 (AUT-3123). */
+  availabilityClamped?: boolean;
 }
 
 interface AtpContext {
@@ -63,6 +66,7 @@ interface MutationStock {
   location_id: string;
   quantity_on_hand: Prisma.Decimal;
   quantity_reserved: Prisma.Decimal;
+  catalog_item: { unit: string | null };
 }
 
 interface ActiveReservation {
@@ -100,6 +104,7 @@ export class AtpService {
     const context = await this.getRequestContext(params.siteId);
     const tx = prismaVal ?? this.prisma;
     const stock = await this.findMutationStock(tx, params.stockId, context);
+    assertStockQuantityValid({ unit: stock.catalog_item.unit, quantity });
 
     this.calculateAtp(stock, {
       operation: 'reserve_on_hand',
@@ -176,6 +181,7 @@ export class AtpService {
       tenantId: params.tenantId,
       siteId: params.siteId,
     });
+    assertStockQuantityValid({ unit: stock.catalog_item.unit, quantity });
 
     this.calculateAtp(stock, {
       operation: 'deduct_on_hand_for_sale',
@@ -330,30 +336,43 @@ export class AtpService {
     };
   }
 
+  /**
+   * Read-side totals (list, detail, availability). A bin whose reserved quantity exceeds
+   * on-hand counts as available 0 and is logged, so one bad row never fails the whole read (AUT-3123).
+   */
   sumAtp(stocks: readonly AtpStockInput[], context: AtpContext): AtpTotals {
     return stocks.reduce(
       (totals, stock) => {
-        const stockTotals = this.calculateAtp(stock, {
+        const stockContext = {
           ...context,
           stockId: stock.id ?? context.stockId,
           locationId: stock.locationId ?? context.locationId,
-        });
+        };
+        const quantityOnHand = new Prisma.Decimal(stock.quantity_on_hand);
+        const quantityReserved = new Prisma.Decimal(stock.quantity_reserved);
+        const raw = quantityOnHand.sub(quantityReserved);
+        if (raw.lt(0)) {
+          this.logInvariantFailure({
+            ...stockContext,
+            actual: raw.toString(),
+          });
+        }
 
         return {
-          quantityOnHand: totals.quantityOnHand.add(stockTotals.quantityOnHand),
-          quantityReserved: totals.quantityReserved.add(
-            stockTotals.quantityReserved,
-          ),
+          quantityOnHand: totals.quantityOnHand.add(quantityOnHand),
+          quantityReserved: totals.quantityReserved.add(quantityReserved),
           quantityAvailable: totals.quantityAvailable.add(
-            stockTotals.quantityAvailable,
+            Prisma.Decimal.max(raw, 0),
           ),
+          availabilityClamped: totals.availabilityClamped || raw.lt(0),
         };
       },
       {
         quantityOnHand: new Prisma.Decimal(0),
         quantityReserved: new Prisma.Decimal(0),
         quantityAvailable: new Prisma.Decimal(0),
-      },
+        availabilityClamped: false,
+      } as AtpTotals,
     );
   }
 
@@ -372,7 +391,7 @@ export class AtpService {
   ): Promise<MutationStock> {
     const stock = await tx.inventoryStock.findFirst({
       where: this.buildStockWhere(stockId, context),
-      select: STOCK_SELECT,
+      select: { ...STOCK_SELECT, catalog_item: { select: { unit: true } } },
     });
 
     if (!stock) {

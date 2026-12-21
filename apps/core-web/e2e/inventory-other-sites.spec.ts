@@ -6,7 +6,7 @@ import { createMockInventoryItem, createMockStockTransfer } from './utils/mock-f
 import { pageOverflow } from './utils/phone-layout';
 import { trackErrors } from './utils/track-errors';
 
-const ITEM_ID = 'item-os-1';
+const ITEM_ID = 'ef7fd022-4a3b-5b79-85e1-d50a05e72063';
 const ACTIVE_SITE = 'e2e-site-id';
 const text = DE_INVENTORY.otherSites;
 const create = DE_INVENTORY.stockTransfers.create;
@@ -69,7 +69,7 @@ for (const viewport of [
       await expect(dialog.getByLabel(create.fromSite)).toContainText('Graz');
       await expect(dialog.getByLabel(create.toSite)).toContainText('Wien');
       await expect(dialog.getByText('AF-1012-HEL')).toBeVisible();
-      await expect(dialog.getByRole('spinbutton')).toHaveValue('1');
+      await expect(dialog.getByRole('textbox', { name: /AF-1012-HEL/ })).toHaveValue('1');
       await testInfo.attach(`other-sites-request-prefilled-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
 
       let posted: unknown = null;

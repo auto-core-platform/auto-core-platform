@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -216,13 +216,43 @@ describe('DashboardWidgetsGrid data fetching (AUT-776)', () => {
   })
 
   it('applies each widget\'s own filters to the shared rows', async () => {
-    mocks.widgets = [widget('all', '/vehicles'), widget('bmw', '/vehicles?search=bmw')]
+    mocks.widgets = [widget('all', '/vehicles'), widget('bmw', '/vehicles?filter_make=bmw')]
     mocks.fetchWithAuth.mockImplementation(async () => new Response(JSON.stringify({ data: VEHICLES })))
 
     renderGrid()
 
     await waitFor(() => expect(screen.getByText('1')).toBeInTheDocument())
     expect(screen.getByText('2')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['metric', { displayType: 'metric' as const }, () => expect(screen.getByText('3')).toBeInTheDocument()],
+    [
+      'list',
+      { displayType: 'list' as const },
+      () => {
+        for (const plate of ['W-1', 'W-2', 'W-3']) expect(screen.getAllByText(`Volkswagen · Golf · ${plate}`).length).toBeGreaterThan(0)
+      },
+    ],
+    [
+      'donut',
+      { displayType: 'donut' as const, groupByField: 'make' },
+      // The chart draws no text in jsdom: the donut shows a chart, not the empty state.
+      () => {
+        expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
+        expect(screen.queryByText('Widget wird geladen…')).not.toBeInTheDocument()
+        expect(document.querySelector('.recharts-responsive-container, svg.recharts-surface, [data-chart]')).not.toBeNull()
+      },
+    ],
+  ])('WHEN a %s widget has the search "VW Golf" THEN the rows the server returned are all kept (AUT-2845)', async (_name, overrides, expectResult) => {
+    mocks.widgets = [widget('vw', '/vehicles?search=VW%20Golf', overrides)]
+    const golfs = [1, 2, 3].map((index) => ({ id: `g${index}`, make: 'Volkswagen', model: 'Golf', plate: `W-${index}`, year: 2020 }))
+    mocks.fetchWithAuth.mockImplementation(async () => new Response(JSON.stringify({ data: golfs, meta: { total: 3 } })))
+
+    renderGrid()
+
+    await waitFor(() => { expectResult() })
+    expect(requestedUrls()[0]).toContain('search=VW+Golf')
   })
 
   it('keeps the source key as a cache prefix so realtime invalidation still reaches the widgets', async () => {
@@ -272,7 +302,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
   })
 
   it('marks a count as a lower bound when its own filter narrows a truncated page', async () => {
-    mocks.widgets = [widget('bmw', '/vehicles?search=bmw')]
+    mocks.widgets = [widget('bmw', '/vehicles?filter_make=bmw')]
     respondWithPage(manyVehicles(50), 75)
 
     renderGrid()
@@ -293,8 +323,19 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     expect(screen.queryByTestId('widget-partial-hint')).not.toBeInTheDocument()
   })
 
+  it('WHEN a customers widget carries filter_restricted THEN the API counts it and the widget shows that count (AUT-2844)', async () => {
+    mocks.widgets = [widget('restricted', '/customers?filter_restricted=true', { sourceKey: 'customers' })]
+    respondWithPage([{ id: 'c1', type: 'PRIVATE', last_name: 'A' }], 1)
+
+    renderGrid()
+
+    await waitFor(() => expect(screen.getByText('1')).toBeInTheDocument())
+    expect(requestedUrls()[0]).toContain('restricted=true')
+    expect(screen.queryByTestId('widget-unsupported-filter')).not.toBeInTheDocument()
+  })
+
   it('does not claim "no data" when the first page has no match but more entries exist', async () => {
-    mocks.widgets = [widget('none', '/vehicles?search=zzz')]
+    mocks.widgets = [widget('none', '/vehicles?filter_make=zzz')]
     respondWithPage(manyVehicles(50), 75)
 
     renderGrid()
@@ -310,7 +351,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     renderGrid()
 
     await waitFor(() => expect(screen.getByText('0')).toBeInTheDocument())
-    expect(screen.getByText('Vehicles')).toBeInTheDocument()
+    expect(screen.getByText('Fahrzeuge')).toBeInTheDocument()
     expect(screen.getAllByTitle('Liste öffnen').length).toBeGreaterThan(0)
     expect(document.body.textContent ?? '').not.toMatch(/Positionen|gespeicherte/i)
     expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
@@ -352,7 +393,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
   })
 
   it('says "no data" when the whole result was fetched and nothing matches', async () => {
-    mocks.widgets = [widget('none', '/vehicles?search=zzz', { displayType: 'list' })]
+    mocks.widgets = [widget('none', '/vehicles?filter_make=zzz', { displayType: 'list' })]
     respondWithPage(manyVehicles(30), 30)
 
     renderGrid()
@@ -438,9 +479,9 @@ describe('DashboardWidgetsGrid built-in widget titles (AUT-970)', () => {
     ]
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('Fahrzeuge Liste')).toBeInTheDocument())
-    expect(screen.getByText('Fahrzeuge Gesamt')).toBeInTheDocument()
-    expect(screen.getByText('Fahrzeuge Donut-Diagramm')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Zuletzt angelegte Fahrzeuge')).toBeInTheDocument())
+    expect(screen.getByText('Fahrzeuge gesamt')).toBeInTheDocument()
+    expect(screen.getByText('Fahrzeuge nach Marke')).toBeInTheDocument()
     expect(screen.queryByText('Vehicles List')).not.toBeInTheDocument()
   })
 })
@@ -480,14 +521,34 @@ describe('DashboardWidgetsGrid empty state', () => {
   })
 
   it('WHEN DashboardWidgetsGrid renders THEN source label is not repeated as a widget subtitle', async () => {
+    mocks.widgets = [widget('list', '/vehicles', { name: 'Vehicles List', displayType: 'list' })]
+    renderGrid()
+
+    await waitFor(() => expect(screen.getByText('Zuletzt angelegte Fahrzeuge')).toBeInTheDocument())
+    expect(screen.queryByText('Fahrzeuge')).not.toBeInTheDocument()
+  })
+
+  it('AUT-2449: WHEN the Fahrzeuge Gesamt widget stores an English source label THEN the DE dashboard shows the German label, never VEHICLES, and no caption repeats the title', async () => {
     mocks.widgets = [
-      widget('list', '/vehicles', { name: 'Vehicles List', displayType: 'list' }),
-      widget('total', '/vehicles', { name: 'Vehicles Total', displayType: 'metric', metricCalculation: 'count' }),
+      widget('total', '/vehicles', { name: 'Vehicles Total', sourceLabel: 'Vehicles', displayType: 'metric', metricCalculation: 'count' }),
     ]
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('Fahrzeuge Liste')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Fahrzeuge gesamt')).toBeInTheDocument())
+    // AUT-2691: the card title already names the source, so no caption repeats it under the number.
     expect(screen.queryByText('Fahrzeuge')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^vehicles$/i)).not.toBeInTheDocument()
+  })
+
+  it('AUT-2449: WHEN a custom-named count widget has an English stored label THEN its subtitle is the German source name', async () => {
+    mocks.widgets = [
+      widget('custom', '/vehicles', { name: 'Bestand heute', sourceLabel: 'Vehicles', displayType: 'metric', metricCalculation: 'count' }),
+    ]
+    renderGrid()
+
+    // AUT-2691: the card title already names the source, so no caption repeats it under the number.
+    expect(screen.queryByText('Fahrzeuge')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^vehicles$/i)).not.toBeInTheDocument()
   })
 })
 
@@ -575,6 +636,72 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     const url = new URL(requestedUrls()[0], 'http://localhost')
     expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
     expect(url.searchParams.get('scheduledFrom')).toMatch(/T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+  })
+})
+
+describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
+  const OPEN = 'SCHEDULED,INTAKE,IN_PROGRESS'
+  const TODAY_HREF = `/workshop/orders?filter_statuses=${OPEN}&filter_scheduled_from=today&filter_scheduled_before=tomorrow`
+  const OVERDUE_HREF = `/workshop/orders?filter_statuses=${OPEN}&filter_scheduled_before=today`
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function scheduledParams() {
+    return requestedUrls().map((url) => {
+      const params = new URL(url, 'http://localhost').searchParams
+      return `${params.get('scheduledFrom') ?? ''}|${params.get('scheduledBefore') ?? ''}`
+    })
+  }
+
+  it('WHEN the app stays open past Vienna midnight THEN "Heute geplant" and "Überfällig" ask again with the new day', async () => {
+    // 19.12. 22:30 Vienna (21:30 UTC), still the 19th.
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-12-19T21:30:00Z') })
+    mocks.widgets = [
+      widget('today', TODAY_HREF, { sourceKey: 'workshop-orders' }),
+      widget('overdue', OVERDUE_HREF, { sourceKey: 'workshop-orders' }),
+    ]
+    renderGrid()
+    await waitFor(() => expect(requestedUrls().length).toBe(2))
+    expect(scheduledParams()).toEqual(expect.arrayContaining(['2026-12-18T23:00:00.000Z|2026-12-19T23:00:00.000Z', '|2026-12-18T23:00:00.000Z']))
+
+    // 20.12. 07:45 Vienna (06:45 UTC): the interval tick finds the new site day.
+    await act(async () => {
+      vi.setSystemTime(new Date('2026-12-20T06:45:00Z'))
+      vi.advanceTimersByTime(60_000)
+    })
+    await waitFor(() => expect(requestedUrls().length).toBe(4))
+    expect(scheduledParams().slice(2)).toEqual(expect.arrayContaining(['2026-12-19T23:00:00.000Z|2026-12-20T23:00:00.000Z', '|2026-12-19T23:00:00.000Z']))
+  })
+
+  it.each([
+    ['the tab gets focus', 'focus'],
+    ['the page becomes visible', 'visibilitychange'],
+  ])('WHEN %s after midnight THEN the widgets ask with the new day without waiting for a timer', async (_label, eventName) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-19T21:30:00Z') })
+    mocks.widgets = [widget('overdue', OVERDUE_HREF, { sourceKey: 'workshop-orders' })]
+    renderGrid()
+    await waitFor(() => expect(requestedUrls().length).toBe(1))
+
+    vi.setSystemTime(new Date('2026-12-20T06:45:00Z'))
+    await act(async () => {
+      const target = eventName === 'focus' ? window : document
+      target.dispatchEvent(new Event(eventName))
+    })
+    await waitFor(() => expect(requestedUrls().length).toBe(2))
+    expect(scheduledParams()[1]).toBe('|2026-12-19T23:00:00.000Z')
+  })
+
+  it('WHEN the day stays the same THEN no further request goes out', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-19T21:30:00Z') })
+    mocks.widgets = [widget('overdue', OVERDUE_HREF, { sourceKey: 'workshop-orders' })]
+    renderGrid()
+    await waitFor(() => expect(requestedUrls().length).toBe(1))
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    expect(requestedUrls().length).toBe(1)
   })
 })
 

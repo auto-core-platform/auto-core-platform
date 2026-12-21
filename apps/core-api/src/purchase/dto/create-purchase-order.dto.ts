@@ -26,7 +26,6 @@ export class PurchaseOrderItemDto {
     multipleOf: 0.001,
     type: 'number',
   })
-  @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.001)
   quantity!: number;
@@ -55,7 +54,8 @@ export class CreatePurchaseOrderDto {
 
   @ApiProperty({
     type: [PurchaseOrderItemDto],
-    description: 'Items to include in the purchase order',
+    description:
+      'Items to include in the purchase order. May be empty: an empty DRAFT is filled in the detail; sending and receiving stay blocked until a line exists.',
   })
   @IsArray()
   @ValidateNested({ each: true })

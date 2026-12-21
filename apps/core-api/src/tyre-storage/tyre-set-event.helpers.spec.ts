@@ -31,7 +31,11 @@ describe('tyre-set-event.helpers', () => {
   it('rejects double check-in', () => {
     expect(() =>
       applyTyreSetEvent(
-        { status: 'IN_STORAGE', location_id: 'loc-a', stored_since: new Date() },
+        {
+          status: 'IN_STORAGE',
+          location_id: 'loc-a',
+          stored_since: new Date(),
+        },
         'CHECK_IN',
         'loc-b',
         new Date(),
@@ -102,6 +106,10 @@ describe('tyre-set-event.helpers', () => {
         'loc-b',
         new Date(),
       ),
-    ).toThrow('only allowed while the set is in storage');
+    ).toThrow(
+      expect.objectContaining({
+        response: { code: 'TYRE_MOVE_NOT_IN_STORAGE' },
+      }),
+    );
   });
 });

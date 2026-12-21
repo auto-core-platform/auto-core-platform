@@ -27,7 +27,7 @@ async function fillAndOpen(onCreate: (input: CreateInventoryItemInput) => void) 
     </MemoryRouter>,
   )
   fireEvent.click(screen.getByRole('button', { name: /Artikel/ }))
-  fireEvent.change(await screen.findByLabelText('SKU / MPN'), { target: { value: 'OIL-5W30' } })
+  fireEvent.change(await screen.findByLabelText('Artikelnr. / Herstellernr.'), { target: { value: 'OIL-5W30' } })
   fireEvent.change(screen.getByLabelText('Bezeichnung'), { target: { value: 'Motoröl 5W-30' } })
   fireEvent.change(screen.getByLabelText(/Einkaufspreis/), { target: { value: '4' } })
   fireEvent.change(screen.getByLabelText(/Verkaufspreis/), { target: { value: '9' } })

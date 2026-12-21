@@ -1,13 +1,14 @@
 import {
+  UseGuards,
   Controller,
   Get,
   Header,
   Param,
-  ParseUUIDPipe,
   Query,
   Res,
   StreamableFile,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import type { Response } from 'express';
 import {
   ApiOkResponse,
@@ -19,9 +20,11 @@ import {
 import { VehicleListingExportService } from './vehicle-listing-export.service.js';
 import { VehicleListingExportValidationResponseDto } from './dto/vehicle-listing-export-validation.dto.js';
 import { RequireCapability } from '../../common/country-pack/effective-capabilities.guard.js';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 
 @ApiTags('vehicle-stock')
 @Controller('vehicle-stock/:vehicleId/listing/export')
+@UseGuards(PermissionGuard)
 export class VehicleListingExportController {
   constructor(private readonly listingExports: VehicleListingExportService) {}
 
@@ -31,7 +34,7 @@ export class VehicleListingExportController {
       'Validate listing export readiness and serializer rules per portal channel',
   })
   @ApiOkResponse({ type: VehicleListingExportValidationResponseDto })
-  validate(@Param('vehicleId', ParseUUIDPipe) vehicleId: string) {
+  validate(@Param('vehicleId', ResourceIdPipe) vehicleId: string) {
     return this.listingExports.validateListingExport(vehicleId);
   }
 
@@ -50,7 +53,7 @@ export class VehicleListingExportController {
   @ApiProduces('application/zip')
   @Header('Cache-Control', 'no-store')
   async download(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
     @Query('profile') profile: string,
     @Res({ passthrough: true }) res: Response,
   ) {

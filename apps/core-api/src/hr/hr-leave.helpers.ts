@@ -37,6 +37,7 @@ export interface LeaveBalanceAdjustmentInput {
   allowanceMinutes?: number;
   carryoverMinutes?: number;
   defaultAllowanceMinutes: number;
+  hiredOn?: Date | null;
 }
 
 export function toUtcDateOnly(isoDate: string): Date {
@@ -50,6 +51,9 @@ export function toUtcDateOnly(isoDate: string): Date {
 export function formatUtcDateOnly(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
+
+/** Warning flag on a balance write that leaves a negative remainder. */
+export const LEAVE_BALANCE_NEGATIVE = 'LEAVE_BALANCE_NEGATIVE';
 
 /** Leave booking rule codes. The web app maps each to DE/EN copy in errors:codes. */
 export const LEAVE_ERROR_CODES = {
@@ -205,15 +209,19 @@ export function deductsFromBalance(leaveType: LeaveType): boolean {
 
 /**
  * Sick leave is health data: with `maskSick` (team list for everyone but
- * OWNER/ADMIN) it shows only "ABSENT" without the note.
+ * OWNER/ADMIN) it shows only "ABSENT" without the note. With `maskNotes`
+ * (foreign bookings in the team list for roles without leave-management
+ * rights) private note, cancelReason and rejectReason are also redacted on
+ * every leave type.
  */
 export function toLeaveRequestDto(
   booking: LeaveRequest & {
     employee?: { id: string; name: string; role: EmployeeRole };
   },
-  options: { maskSick?: boolean } = {},
+  options: { maskSick?: boolean; maskNotes?: boolean } = {},
 ): LeaveRequestResponseDto {
   const masked = options.maskSick === true && booking.leave_type === 'SICK';
+  const hideNotes = masked || options.maskNotes === true;
   return {
     id: booking.id,
     employeeId: booking.employee_id,
@@ -223,9 +231,9 @@ export function toLeaveRequestDto(
     leaveType: masked ? 'ABSENT' : booking.leave_type,
     minutesCharged: booking.minutes_charged,
     dayPart: booking.day_part,
-    note: masked ? null : booking.note,
-    cancelReason: masked ? null : booking.cancel_reason,
-    rejectReason: masked ? null : booking.reject_reason,
+    note: hideNotes ? null : booking.note,
+    cancelReason: hideNotes ? null : booking.cancel_reason,
+    rejectReason: hideNotes ? null : booking.reject_reason,
     createdByUserId: booking.created_by_user_id,
     ...(booking.employee && {
       employee: {

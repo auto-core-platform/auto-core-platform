@@ -16,6 +16,7 @@ import { NotificationCloudTasksService } from '../notifications/notification-clo
 import { wakeUpAfterCommit } from './workshop-estimate-email-queue.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
+import { assertOrderLineSumWithinCap } from './workshop-line-total-cap.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import {
   applyDerivedOrderStatusWithStockPrep,
@@ -52,7 +53,7 @@ async function applyDerivedOrderStatus(
     siteId: string;
     orderId: string;
     nextOrderStatus: import('@prisma/client').WorkshopOrderStatus;
-    /** False when the advisor opted out of the automatic ready email of this completion (AUT-2026). */
+    /** True only when the advisor explicitly chose the ready email for this completion (AUT-2624); never a default. */
     notifyCustomer?: boolean;
   },
 ): Promise<{ applied: boolean; queuedOutboxId: string | null }> {
@@ -61,12 +62,13 @@ async function applyDerivedOrderStatus(
     deps.vehicleLedger,
     { ...input, domainEventStore: deps.domainEventStore },
     async (tx, tenantId, siteId, orderId) => {
-      if (input.notifyCustomer === false) return;
+      if (input.notifyCustomer !== true) return;
       queuedOutboxId = await deps.readyEmail.onOrderCompletedInTx(tx, {
         tenantId,
         siteId,
         orderId,
         occurredAt: new Date(),
+        explicit: true,
       });
     },
   );
@@ -224,9 +226,15 @@ export async function runWorkshopTaskLineItemReplacement(
   });
   await validateLaborOperationIds(deps.prisma, tenantId, dto.items);
   await validateCatalogItemIds(deps.prisma, tenantId, dto.items);
-
   try {
     await deps.prisma.$transaction(async (tx) => {
+      await assertOrderLineSumWithinCap(tx, {
+        tenantId,
+        siteId,
+        orderId,
+        taskId,
+        items: dto.items,
+      });
       await executeLineItemReplacement({
         tx,
         tenantId,

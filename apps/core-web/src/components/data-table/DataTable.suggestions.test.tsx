@@ -92,7 +92,7 @@ describe('DataTable "Meinten Sie" (AUT-1249)', () => {
     mockHits('customer', [])
     renderEmptyList('customer')
 
-    expect(await screen.findByText('Keine Ergebnisse.')).toBeInTheDocument()
+    expect(await screen.findByText('Keine Treffer für „Musterman“')).toBeInTheDocument()
     await vi.waitFor(() => expect(fetchSearchGroups).toHaveBeenCalled())
     expect(screen.queryByTestId('list-suggestions')).toBeNull()
   })
@@ -104,7 +104,7 @@ describe('DataTable "Meinten Sie" (AUT-1249)', () => {
     })
     renderEmptyList('customer')
 
-    expect(await screen.findByText('Keine Ergebnisse.')).toBeInTheDocument()
+    expect(await screen.findByText('Keine Treffer für „Musterman“')).toBeInTheDocument()
     await vi.waitFor(() => expect(fetchSearchGroups).toHaveBeenCalled())
     expect(screen.queryByTestId('list-suggestions')).toBeNull()
   })

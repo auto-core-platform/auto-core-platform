@@ -22,7 +22,7 @@ function DataTableContent<TData extends object>({ props, url }: { props: DataTab
   const viewModel = useDataTableViewModel(props, url)
   const { suggestionType, searchColumn } = props
   const suggestionConfig = useMemo(
-    () => (suggestionType ? { type: suggestionType, searchColumn } : undefined),
+    () => ({ type: suggestionType, searchColumn }),
     [suggestionType, searchColumn],
   )
   return (

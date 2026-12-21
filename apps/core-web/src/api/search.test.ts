@@ -21,7 +21,7 @@ describe('fetchSearchGroups', () => {
     expect([url, init]).toEqual(['/api/search/stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ q: 'RE-2026 0012' }),
+      body: JSON.stringify({ q: 'RE-2026 0012', lang: 'de' }),
       signal: controller.signal,
     }])
   })
@@ -30,7 +30,7 @@ describe('fetchSearchGroups', () => {
     await fetchSearchGroups('golf', ['vehicle', 'stock_vehicle']).next()
 
     expect(vi.mocked(client.fetchWithAuth).mock.calls[0][1]?.body).toBe(
-      '{"q":"golf","types":"vehicle,stock_vehicle"}',
+      '{"q":"golf","types":"vehicle,stock_vehicle","lang":"de"}',
     )
   })
 

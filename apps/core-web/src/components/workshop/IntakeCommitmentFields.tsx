@@ -4,9 +4,11 @@ import { useCustomer } from '@/api/customers'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
+import { PickupDateTimeField } from './PickupDateTimeField'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import {
   eurosToCents,
+  buildCommitmentPayload,
   fromLocalDateTimeValue,
   pickupQuickValues,
 } from '@/features/workshop/intake-commitments'
@@ -15,34 +17,43 @@ export interface IntakeCommitmentPayload {
   pickupPromisedAt?: string
   callbackPhone?: string
   approvalLimitCents?: number
+  scheduledStartAt?: string
+  scheduledEndAt?: string
 }
 
-type CommitmentError = 'pickupPast' | 'limitInvalid'
+type CommitmentError = 'pickupPast' | 'pickupInvalid' | 'appointmentInvalid' | 'limitInvalid'
 
 /** Pickup promise, callback number (prefilled from the customer) and approval limit of the intake dialog. */
 export function useIntakeCommitments(customerId: string) {
   const customer = useCustomer<{ phone?: string | null }>(customerId)
   const [pickup, setPickup] = useState('')
+  const [appointment, setAppointment] = useState('')
   const [edited, setEdited] = useState<{ customerId: string; value: string } | null>(null)
   // An edited number belongs to the customer it was typed for: another customer gets their own number.
   const phoneInput = edited?.customerId === customerId ? edited.value : null
   const setPhoneInput = (value: string | null) => setEdited(value === null ? null : { customerId, value })
   const [limit, setLimit] = useState('')
   const [error, setError] = useState<CommitmentError | null>(null)
+  // The date or time text of the pickup is half typed or not real: the last valid pickup must not be sent instead.
+  const [pickupTextInvalid, setPickupTextInvalid] = useState(false)
+  const [appointmentTextInvalid, setAppointmentTextInvalid] = useState(false)
   const phone = phoneInput ?? customer.data?.phone ?? ''
 
   /** Validated payload, or null (and an error shown) when a field is invalid. */
   const build = (now = new Date()): IntakeCommitmentPayload | null => {
+    if (pickupTextInvalid) return fail('pickupInvalid')
+    if (appointmentTextInvalid) return fail('appointmentInvalid')
     const pickupIso = pickup ? fromLocalDateTimeValue(pickup, DEFAULT_TIME_ZONE) : null
     if (pickupIso && new Date(pickupIso) < now) return fail('pickupPast')
     const cents = eurosToCents(limit)
     if (cents !== null && Number.isNaN(cents)) return fail('limitInvalid')
     setError(null)
-    return {
-      ...(pickupIso ? { pickupPromisedAt: pickupIso } : {}),
-      ...(phone.trim() ? { callbackPhone: phone.trim() } : {}),
-      ...(cents !== null ? { approvalLimitCents: cents } : {}),
-    }
+    return buildCommitmentPayload({
+      pickupIso,
+      appointmentIso: appointment ? fromLocalDateTimeValue(appointment, DEFAULT_TIME_ZONE) : null,
+      phone,
+      cents,
+    })
   }
 
   const fail = (code: CommitmentError) => {
@@ -52,23 +63,44 @@ export function useIntakeCommitments(customerId: string) {
 
   const reset = () => {
     setPickup('')
+    setAppointment('')
     setPhoneInput(null)
     setLimit('')
     setError(null)
+    setPickupTextInvalid(false)
+    setAppointmentTextInvalid(false)
   }
 
-  return { pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, build, reset }
+  return { appointment, setAppointment, pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, build, reset, setPickupTextInvalid, setAppointmentTextInvalid }
 }
 
 export type IntakeCommitments = ReturnType<typeof useIntakeCommitments>
 
 export function IntakeCommitmentFields({ commitments }: { commitments: IntakeCommitments }) {
   const { t } = useTranslation('workshop')
-  const { pickup, setPickup, phone, setPhoneInput, limit, setLimit, error } = commitments
+  const { appointment, setAppointment, pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, setPickupTextInvalid, setAppointmentTextInvalid } = commitments
+  const pickupError = error === 'pickupPast' || error === 'pickupInvalid'
   const quick = pickupQuickValues(new Date(), DEFAULT_TIME_ZONE)
 
   return (
     <>
+      <div className="space-y-2">
+        <Label htmlFor="scheduledStartAt">{t('startService.appointment.label')}</Label>
+        <PickupDateTimeField
+          id="scheduledStartAt"
+          value={appointment}
+          onChange={setAppointment}
+          invalid={error === 'appointmentInvalid'}
+          describedBy={error === 'appointmentInvalid' ? 'scheduledStartAt-error' : undefined}
+          onTextInvalidChange={setAppointmentTextInvalid}
+          timeLabel={t('startService.appointment.timeLabel')}
+        />
+        {error === 'appointmentInvalid' && (
+          <span id="scheduledStartAt-error" className="text-destructive text-xs">
+            {t('startService.pickup.invalid')}
+          </span>
+        )}
+      </div>
       <div className="space-y-2">
         <Label htmlFor="pickupPromisedAt">{t('startService.pickup.label')}</Label>
         <div className="flex flex-wrap gap-2">
@@ -79,17 +111,18 @@ export function IntakeCommitmentFields({ commitments }: { commitments: IntakeCom
             {t('startService.pickup.tomorrow')}
           </Button>
         </div>
-        <Input
+        <PickupDateTimeField
           id="pickupPromisedAt"
-          type="datetime-local"
-          className="min-h-11"
           value={pickup}
-          aria-invalid={error === 'pickupPast'}
-          aria-describedby={error === 'pickupPast' ? 'pickupPromisedAt-error' : undefined}
-          onChange={(event) => setPickup(event.target.value)}
+          onChange={setPickup}
+          invalid={pickupError}
+          describedBy={pickupError ? 'pickupPromisedAt-error' : undefined}
+          onTextInvalidChange={setPickupTextInvalid}
         />
-        {error === 'pickupPast' && (
-          <span id="pickupPromisedAt-error" className="text-destructive text-xs">{t('startService.pickup.past')}</span>
+        {pickupError && (
+          <span id="pickupPromisedAt-error" className="text-destructive text-xs">
+            {t(error === 'pickupInvalid' ? 'startService.pickup.invalid' : 'startService.pickup.past')}
+          </span>
         )}
       </div>
       <div className="space-y-2">

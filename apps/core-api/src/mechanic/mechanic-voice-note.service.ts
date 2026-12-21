@@ -7,7 +7,6 @@ import {
   Inject,
   Injectable,
   Logger,
-  NotFoundException,
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -23,7 +22,8 @@ import {
   type VoiceNoteDraftResponseDto,
 } from './dto/voice-note.dto.js';
 import { readAudioDurationSeconds } from './audio-duration.js';
-import { assertTaskAssignedToMechanic } from './mechanic-task-access.js';
+import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
+import { assertTaskAccessible } from './mechanic-task-access.js';
 import { RateLimitStore } from './rate-limit/rate-limit.store.js';
 
 /**
@@ -82,6 +82,7 @@ export class MechanicVoiceNoteService {
     private readonly tenantContext: TenantContextService,
     private readonly voiceTranslationService: VoiceTranslationService,
     @Inject(RateLimitStore) private readonly rateLimitStore: RateLimitStore,
+    private readonly siteAccess: MechanicSiteAccessService,
   ) {}
 
   async uploadVoiceNote(
@@ -160,21 +161,24 @@ export class MechanicVoiceNoteService {
         status: true,
         mechanic_id: true,
         workshop_order_id: true,
-        workshop_order: { select: { mechanic_id: true, bay_id: true } },
+        workshop_order: {
+          select: { mechanic_id: true, bay_id: true, site_id: true },
+        },
       },
     });
 
-    if (!task) {
-      throw new NotFoundException(`Task ${taskId} not found.`);
-    }
+    assertTaskAccessible(
+      task,
+      taskId,
+      mechanicId,
+      await this.siteAccess.memberSiteIds(),
+    );
 
     if (task.status === WorkshopTaskStatus.DONE) {
       throw new ForbiddenException(
         'Cannot upload voice notes for a completed task.',
       );
     }
-
-    assertTaskAssignedToMechanic(task, mechanicId);
   }
 
   private validateAudioFile(file: Express.Multer.File): string {

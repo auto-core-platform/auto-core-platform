@@ -35,3 +35,28 @@ export function applyFollowUpToEstimateLists(queryClient: QueryClient, versionId
     queryClient.setQueryData(key, withFollowUp(cache, versionId, entry))
   }
 }
+
+/** Marks every cached row of this customer as blocked for follow-up calls (AUT-2539), like the API now reports it. */
+function withCallsBlocked(cache: unknown, customerId: string): unknown {
+  if (!isRow(cache)) return cache
+  if (Array.isArray(cache.data)) {
+    return {
+      ...cache,
+      data: cache.data.map((row) =>
+        isRow(row) && row.customer_id === customerId
+          ? { ...row, phone_contact: 'BLOCKED', phone_consent_allowed: false, follow_up_call_block_reason: 'CONTACT_BLOCKED' }
+          : row,
+      ),
+    }
+  }
+  if (Array.isArray(cache.pages)) {
+    return { ...cache, pages: cache.pages.map((page) => withCallsBlocked(page, customerId)) }
+  }
+  return cache
+}
+
+export function applyCallsBlockedToEstimateLists(queryClient: QueryClient, customerId: string): void {
+  for (const [key, cache] of queryClient.getQueriesData({ queryKey: workshopEstimateKeys.lists() })) {
+    queryClient.setQueryData(key, withCallsBlocked(cache, customerId))
+  }
+}

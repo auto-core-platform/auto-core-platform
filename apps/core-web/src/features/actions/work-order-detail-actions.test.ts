@@ -159,3 +159,34 @@ describe('add package registry action', () => {
     expect(visibleIds('ADMIN', order({ status: 'INVOICED' }))).not.toContain(ENTITY_ACTION_IDS.workOrderAddPackage)
   })
 })
+
+describe('work order cancel action (AUT-2499)', () => {
+  const cancel = ENTITY_ACTION_IDS.workOrderCancel
+
+  it('is offered before work starts, for roles that may update orders and tasks only', () => {
+    const early = order({ status: 'INTAKE', tasks: [{ ...task, status: 'NOT_STARTED' }] })
+    expect(visibleIds('ADMIN', early)).toContain(cancel)
+    expect(visibleIds('SALES', early)).toContain(cancel)
+    expect(visibleIds('ACCOUNTING', early)).not.toContain(cancel)
+    expect(visibleIds('TECH', early)).not.toContain(cancel)
+  })
+
+  it('is hidden once work started, after invoicing and for stock preparation', () => {
+    expect(visibleIds('ADMIN', order())).not.toContain(cancel)
+    expect(visibleIds('ADMIN', order({ status: 'INTAKE', tasks: [{ ...task, status: 'IN_PROGRESS' }] }))).not.toContain(cancel)
+    expect(visibleIds('ADMIN', order({ status: 'INVOICED' }))).not.toContain(cancel)
+    expect(visibleIds('ADMIN', order({ status: 'SCHEDULED', purpose: 'STOCK_PREP' }))).not.toContain(cancel)
+  })
+
+  it('runs the page handler, and opens the order page with its id from the palette', () => {
+    const record = order({ status: 'INTAKE' })
+    const requestCancel = vi.fn()
+    const navigate = vi.fn()
+    const pageContext = { navigate, page: { requestCancel } } as unknown as WorkOrderDetailActionContext
+    findEntityActionById(definitions, cancel, record, pageContext)?.run(record, pageContext)
+    expect(requestCancel).toHaveBeenCalledTimes(1)
+    const paletteContext = { navigate } as unknown as WorkOrderDetailActionContext
+    findEntityActionById(definitions, cancel, record, paletteContext)?.run(record, paletteContext)
+    expect(navigate).toHaveBeenCalledWith(expect.stringContaining(`action=${encodeURIComponent(cancel)}`))
+  })
+})

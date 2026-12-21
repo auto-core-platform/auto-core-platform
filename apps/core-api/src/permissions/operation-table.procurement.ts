@@ -36,6 +36,12 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'PurchaseController.cancel': op(
+    'purchase.order.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'PurchaseController.send': op('purchase.order.send', BACK_OFFICE, 'site', [
     'business_state',
   ]),
@@ -129,6 +135,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'PurchaseInvoiceController.taxPolicy': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'PurchaseInvoiceController.duplicateCheck': op(
     'purchase.invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -144,6 +155,12 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['business_state'],
+  ),
+  // AUT-2882: assigns the legal entity of a bill for the accounting export, also after posting.
+  'PurchaseInvoiceController.assignLegalEntity': op(
+    'purchase.invoice.post',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
   ),
   'PurchaseInvoiceController.uploadDocument': op(
     'purchase.invoice.update',

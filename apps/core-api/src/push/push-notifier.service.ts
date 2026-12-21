@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   NotificationChannel,
+  TenantMemberRole,
   NotificationRecipientKind,
   type NotificationEventType,
   type Prisma,
@@ -22,6 +23,16 @@ export interface OrderPushEvent {
   payload?: Prisma.InputJsonObject;
   sourceEntityType?: string;
   sourceEntityId?: string;
+}
+
+export interface AdminPushEvent {
+  tenantId: string;
+  eventType: NotificationEventType;
+  occurrenceId: string;
+  sourceEntityType: string;
+  sourceEntityId: string;
+  /** Becomes the outbox payload; ids and codes only, never customer data. */
+  payload?: Prisma.InputJsonObject;
 }
 
 /** Writes the PUSH rows of an order event and wakes the worker for them after the commit (ADR-0033 §2). */
@@ -53,6 +64,43 @@ export class PushNotifierService {
         recipientKey: `user:${userId}`,
         recipientUserId: userId,
         workshopOrderId: event.workshopOrderId,
+        sourceEntityType: event.sourceEntityType,
+        sourceEntityId: event.sourceEntityId,
+        payload: event.payload,
+      })),
+      now,
+    );
+    return written.filter((row) => row.created).map((row) => row.id);
+  }
+
+  /**
+   * An operational alert for the active OWNER and ADMIN users of the tenant (ADR-0049 §5.5, ADR-0033): one PUSH row
+   * per user, in the caller's transaction. Returns the new rows; pass them to `wakeUp` after the commit.
+   */
+  async enqueueTenantAdminsInTx(
+    tx: Prisma.TransactionClient,
+    event: AdminPushEvent,
+    now: Date = new Date(),
+  ): Promise<string[]> {
+    const members = await tx.tenantMember.findMany({
+      where: {
+        tenant_id: event.tenantId,
+        is_active: true,
+        role: { in: [TenantMemberRole.OWNER, TenantMemberRole.ADMIN] },
+      },
+      select: { user_id: true },
+    });
+    const userIds = [...new Set(members.map((member) => member.user_id))];
+    const written = await this.outbox.enqueueInternalManyInTx(
+      tx,
+      userIds.map((userId) => ({
+        tenantId: event.tenantId,
+        eventType: event.eventType,
+        occurrenceId: event.occurrenceId,
+        channel: NotificationChannel.PUSH,
+        recipientKind: NotificationRecipientKind.INTERNAL_TEAM,
+        recipientKey: `user:${userId}`,
+        recipientUserId: userId,
         sourceEntityType: event.sourceEntityType,
         sourceEntityId: event.sourceEntityId,
         payload: event.payload,

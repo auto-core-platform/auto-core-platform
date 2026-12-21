@@ -330,8 +330,12 @@ function legacyMcpDecision(tool: string, user: AuthenticatedUser): Outcome {
   const supervisorTool = (
     MCP_SUPERVISOR_READ_TOOL_NAMES as readonly string[]
   ).includes(tool);
+  // AUT-2510: TECH reaches exactly these two mechanic tools through MCP.
+  const techTool =
+    role === 'TECH' &&
+    ['propose_mechanic_finding', 'list_workshop_tasks'].includes(tool);
   return user.tenantId &&
-    (isSupervisor || (role === 'SALES' && !supervisorTool))
+    (isSupervisor || techTool || (role === 'SALES' && !supervisorTool))
     ? { decision: 'allow', error: null }
     : { decision: 'deny', error: 'ForbiddenException' };
 }

@@ -7,12 +7,12 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -31,6 +31,10 @@ import {
 } from '../custom-fields/custom-field-list-query.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
+import {
+  assertNoPageModeLimit,
+  parsePageModeParams,
+} from '../common/list-cursor/index.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { VehicleService } from './vehicle.service.js';
@@ -60,31 +64,20 @@ function findAllVehiclesOffset(
 ) {
   const { search, page, pageSize, sortField, sortDirection, vehicleKind } =
     query;
-  const integerPattern = /^\d+$/;
-  const isInvalidPage =
-    page !== undefined &&
-    (!integerPattern.test(page) || parseInt(page, 10) <= 0);
-  const isInvalidPageSize =
-    pageSize !== undefined &&
-    (!integerPattern.test(pageSize) || parseInt(pageSize, 10) <= 0);
+  const pageParams = parsePageModeParams(page, pageSize);
+  assertNoPageModeLimit(query.limit);
   const isInvalidSortDirection =
     sortDirection !== undefined &&
     sortDirection !== 'asc' &&
     sortDirection !== 'desc';
 
-  if (isInvalidPage || isInvalidPageSize) {
-    throw new BadRequestException(
-      'page and pageSize must be positive integers',
-    );
-  }
   if (isInvalidSortDirection) {
     throw new BadRequestException('sortDirection must be "asc" or "desc"');
   }
 
   return vehicleService.findAll({
     search,
-    page: page ? parseInt(page, 10) : undefined,
-    pageSize: pageSize ? parseInt(pageSize, 10) : undefined,
+    ...pageParams,
     sortField,
     sortDirection: sortDirection ? sortDirection : undefined,
     vehicleKind,
@@ -195,7 +188,7 @@ export class VehicleController {
   @Post(':id/resolve-identity')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: VehicleResponseDto })
-  resolveIdentity(@Param('id', ParseUUIDPipe) id: string) {
+  resolveIdentity(@Param('id', ResourceIdPipe) id: string) {
     return this.vehicleIdentityService.resolveIdentity(id);
   }
 
@@ -204,7 +197,7 @@ export class VehicleController {
     summary: 'List stored vehicle valuations (newest first)',
   })
   @ApiOkResponse({ type: [VehicleValuationResponseDto] })
-  listValuations(@Param('id', ParseUUIDPipe) id: string) {
+  listValuations(@Param('id', ResourceIdPipe) id: string) {
     return this.vehicleValuationService.listValuations(id);
   }
 
@@ -218,7 +211,7 @@ export class VehicleController {
   @ApiConflictResponse({ type: VehicleValuationErrorResponseDto })
   @ApiServiceUnavailableResponse({ type: VehicleValuationErrorResponseDto })
   createValuation(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: CreateVehicleValuationDto,
     @Req() request: Request,
   ) {

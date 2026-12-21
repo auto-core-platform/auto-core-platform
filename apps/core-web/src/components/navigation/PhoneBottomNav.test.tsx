@@ -9,7 +9,7 @@ import { MechanicPhoneNav } from './MechanicPhoneNav'
 
 registerGermanUiForTests()
 
-const accessMock = vi.hoisted(() => ({ role: 'OWNER' as 'OWNER' | 'SALES' }))
+const accessMock = vi.hoisted(() => ({ role: 'OWNER' as 'OWNER' | 'SALES' | 'ADMIN' | 'DEMO' | 'ACCOUNTING' | null }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole: forRole } = await import('@/access/test-access')
   return { useAccess: () => forRole(accessMock.role) }
@@ -26,7 +26,13 @@ vi.mock('@/api/hr', () => ({
 import { useHrMeClock, usePunchClock } from '@/api/hr'
 import { useMechanicQueue } from '@/api/mechanic'
 
-const queueItem = (taskId: string, taskStatus: string) => ({ taskId, taskStatus })
+const queueItem = (taskId: string, taskStatus: string) => ({
+  taskId,
+  taskStatus,
+  taskTitle: `Task ${taskId}`,
+  orderNumber: `WO-${taskId}`,
+  vehicle: { plate: 'W 123' },
+})
 
 function mockMechanicApis(tasks: ReturnType<typeof queueItem>[], punch = vi.fn()) {
   vi.mocked(useMechanicQueue).mockReturnValue({ data: { data: tasks } } as unknown as ReturnType<typeof useMechanicQueue>)
@@ -35,7 +41,8 @@ function mockMechanicApis(tasks: ReturnType<typeof queueItem>[], punch = vi.fn()
 }
 
 function LocationProbe() {
-  return <output aria-label="location">{useLocation().pathname}</output>
+  const { pathname, search } = useLocation()
+  return <output aria-label="location">{`${pathname}${search}`}</output>
 }
 
 function MobileSidebarProbe() {
@@ -43,7 +50,7 @@ function MobileSidebarProbe() {
   return <output aria-label="mobile-sidebar">{openMobile ? 'open' : 'closed'}</output>
 }
 
-function renderAdmin(role: 'OWNER' | 'SALES', onOpenSearch = vi.fn()) {
+function renderAdmin(role: typeof accessMock.role, onOpenSearch = vi.fn()) {
   accessMock.role = role
   render(
     <MemoryRouter initialEntries={['/workshop/orders']}>
@@ -87,15 +94,35 @@ describe('admin phone bottom navigation', () => {
   it('shows Orders, Appointments, + New, Search, More for a service advisor', () => {
     renderAdmin('SALES')
 
-    expect(barLabels()).toEqual(['Aufträge', 'Termine', 'Neu anlegen', 'Suche', 'Mehr'])
+    expect(barLabels()).toEqual(['Werkstatt', 'Termine', 'Neu anlegen', 'Suche', 'Mehr'])
   })
 
   it('shows Dashboard, Orders, + New, Search, More for other roles and marks the current page', () => {
     renderAdmin('OWNER')
 
-    expect(barLabels()).toEqual(['Dashboard', 'Aufträge', 'Neu anlegen', 'Suche', 'Mehr'])
-    expect(screen.getByRole('link', { name: 'Aufträge' })).toHaveAttribute('aria-current', 'page')
+    expect(barLabels()).toEqual(['Dashboard', 'Werkstatt', 'Neu anlegen', 'Suche', 'Mehr'])
+    expect(screen.getByRole('link', { name: 'Werkstatt' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('prints the short label "Neu" under the + and keeps the full accessible name', () => {
+    renderAdmin('OWNER')
+
+    const create = screen.getByRole('button', { name: 'Neu anlegen' })
+    expect(create).toHaveTextContent('Neu')
+  })
+
+  it.each(['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'] as const)('shows the + for %s, who has create entries', (role) => {
+    renderAdmin(role)
+
+    expect(screen.getByRole('button', { name: 'Neu anlegen' })).toBeInTheDocument()
+  })
+
+  it('never shows the + for a role without any create action', () => {
+    renderAdmin(null)
+
+    expect(screen.queryByRole('button', { name: 'Neu anlegen' })).not.toBeInTheDocument()
+    expect(barLabels()).not.toContain('Neu anlegen')
   })
 
   it('is hidden from md, fixed, safe-area aware, with 44px targets', () => {
@@ -126,7 +153,7 @@ describe('admin phone bottom navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Neu anlegen' }))
 
     const sheet = await screen.findByRole('dialog')
-    for (const label of ['Annahme: Werkstattauftrag anlegen', 'Termin anlegen', 'Kundenauftrag anlegen']) {
+    for (const label of ['Neuer Auftrag', 'Termin anlegen', 'Kundenauftrag anlegen']) {
       expect(within(sheet).getByRole('button', { name: new RegExp(label) })).toBeInTheDocument()
     }
   })
@@ -137,7 +164,9 @@ describe('mechanic phone bottom navigation', () => {
     mockMechanicApis([queueItem('t1', 'NOT_STARTED')])
     renderMechanic()
 
-    expect(barLabels()).toEqual(['Aufgaben', 'Stempeln', 'Befund erfassen', 'Suche'])
+    expect(within(screen.getByRole('navigation', { name: 'Schnellzugriff' })).getByRole('button', { name: 'Befund' })).toHaveTextContent('Befund')
+
+    expect(barLabels()).toEqual(['Aufgaben', 'Stempeln', 'Befund', 'Suche'])
     expect(screen.getByRole('link', { name: 'Aufgaben' })).toHaveAttribute('href', '/mechanic/queue')
   })
 
@@ -168,36 +197,41 @@ describe('mechanic phone bottom navigation', () => {
     expect(onOpenSearch).toHaveBeenCalledTimes(1)
   })
 
-  it('records a finding on the task in progress, else on the first queued task', () => {
+  it('WHEN one task is open THEN + Befund opens it with the finding focused (AUT-2612)', () => {
+    mockMechanicApis([queueItem('t1', 'DONE'), queueItem('t2', 'IN_PROGRESS')])
+    renderMechanic()
+    fireEvent.click(screen.getByRole('button', { name: 'Befund' }))
+    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t2?finding=1')
+  })
+
+  it('WHEN several tasks are open THEN + Befund asks which task first (AUT-2612)', () => {
     mockMechanicApis([queueItem('t1', 'NOT_STARTED'), queueItem('t2', 'IN_PROGRESS')])
     renderMechanic()
-    fireEvent.click(screen.getByRole('button', { name: 'Befund erfassen' }))
-    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t2')
-
-    cleanup()
-    mockMechanicApis([queueItem('t1', 'NOT_STARTED'), queueItem('t3', 'NOT_STARTED')])
-    renderMechanic()
-    fireEvent.click(screen.getByRole('button', { name: 'Befund erfassen' }))
-    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t1')
+    fireEvent.click(screen.getByRole('button', { name: 'Befund' }))
+    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/queue')
+    const sheet = screen.getByRole('dialog')
+    fireEvent.click(within(sheet).getByRole('link', { name: /Task t1/ }))
+    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t1?finding=1')
   })
 
   it('records the finding on the task being viewed, and never on a finished task', () => {
     mockMechanicApis([queueItem('t1', 'IN_PROGRESS'), queueItem('t2', 'NOT_STARTED')])
     renderMechanic(vi.fn(), '/mechanic/tasks/t2')
-    fireEvent.click(screen.getByRole('button', { name: 'Befund erfassen' }))
-    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t2')
+    fireEvent.click(screen.getByRole('button', { name: 'Befund' }))
+    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t2?finding=1')
 
     cleanup()
     mockMechanicApis([queueItem('t1', 'DONE'), queueItem('t2', 'NOT_STARTED')])
     renderMechanic()
-    fireEvent.click(screen.getByRole('button', { name: 'Befund erfassen' }))
-    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t2')
+    fireEvent.click(screen.getByRole('button', { name: 'Befund' }))
+    expect(screen.getByLabelText('location')).toHaveTextContent('/mechanic/tasks/t2?finding=1')
   })
 
   it('disables + Finding without a task', () => {
     mockMechanicApis([])
     renderMechanic()
 
+    expect(screen.getByRole('button', { name: 'Keine Aufgabe für einen Befund' })).toHaveTextContent(/^Befund$/)
     expect(screen.getByRole('button', { name: 'Keine Aufgabe für einen Befund' })).toBeDisabled()
   })
 
@@ -210,5 +244,20 @@ describe('mechanic phone bottom navigation', () => {
     const sheet = await screen.findByRole('dialog')
     fireEvent.click(within(sheet).getByRole('button', { name: /Kommen|Einstempeln/ }))
     expect(punch).toHaveBeenCalledWith({ type: 'CLOCK_IN' }, expect.objectContaining({ onError: expect.any(Function) }))
+  })
+
+  it('AUT-2685: on a booked leave day the sheet disables Kommen and shows the reason', async () => {
+    const punch = vi.fn()
+    mockMechanicApis([], punch)
+    vi.mocked(useHrMeClock).mockReturnValue({ data: { state: 'CLOCKED_OUT', leaveBlocksClockIn: true }, error: null } as unknown as ReturnType<typeof useHrMeClock>)
+    renderMechanic()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stempeln' }))
+    const sheet = await screen.findByRole('dialog')
+    const clockIn = within(sheet).getByRole('button', { name: /Kommen|Einstempeln/ })
+    expect(clockIn).toBeDisabled()
+    expect(within(sheet).getByTestId('disabled-reason')).toHaveTextContent('Urlaub gebucht: Kommen nicht möglich.')
+    fireEvent.click(clockIn)
+    expect(punch).not.toHaveBeenCalled()
   })
 })

@@ -22,6 +22,7 @@ export const WORKSHOP_COMMUNICATION_CHANNELS = [
   'ADVISOR_RECORDED',
   'PHONE',
   'IN_PERSON',
+  'AUTOSIGN',
 ] as const;
 export type WorkshopCommunicationChannel =
   (typeof WORKSHOP_COMMUNICATION_CHANNELS)[number];

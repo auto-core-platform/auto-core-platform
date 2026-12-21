@@ -60,7 +60,13 @@ function PriceOperationActions({
           variant="outline"
           size="sm"
           className="min-h-11 md:min-h-8"
-          onClick={() => onNewPreview({ id: operation.itemId, sku: operation.sku, name: operation.sku })}
+          onClick={() =>
+            onNewPreview({
+              id: operation.itemId,
+              sku: operation.sku,
+              name: operation.partName ?? t('bulk.adjustPrice.discovery.unknownPart'),
+            })
+          }
         >
           {t('bulk.adjustPrice.newPreview')}
         </Button>
@@ -151,6 +157,8 @@ function PriceOperationGroupRow({
 }: OperationGroupRowProps) {
   const { t } = useTranslation('inventory')
   const { primary, history, finalKeys } = group
+  const partName = primary.partName ?? t('bulk.adjustPrice.discovery.unknownPart')
+  const partDetail = [primary.brand, primary.partNumber].filter(Boolean).join(' · ')
   const status = statusOverrides[primary.key] ?? mapOperationDtoToStatus(primary)
   const transition = t('bulk.adjustPrice.discovery.priceTransition', {
     basis: formatCurrency(Number(primary.basis_retail_price)),
@@ -162,11 +170,8 @@ function PriceOperationGroupRow({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="max-w-[14ch] truncate font-medium text-foreground sm:max-w-[18ch]"
-              title={primary.sku}
-            >
-              {primary.sku}
+            <span className="min-w-0 max-w-[24ch] truncate font-medium text-foreground sm:max-w-[32ch]" title={partName}>
+              {partName}
             </span>
             <GuardedPriceStateBadge status={status} />
             {history.length > 0 ? (
@@ -183,6 +188,11 @@ function PriceOperationGroupRow({
               </Button>
             ) : null}
           </div>
+          {partDetail ? (
+            <p className="truncate text-xs text-muted-foreground" title={partDetail}>
+              {partDetail}
+            </p>
+          ) : null}
           <p className="text-xs text-muted-foreground tabular-nums">{transition}</p>
         </div>
         <PriceOperationActions

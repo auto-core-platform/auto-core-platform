@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { assertVendorPhones } from './vendor-phone.validation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Vendor, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -193,6 +194,7 @@ export class VendorService {
       }
     }
 
+    assertVendorPhones(data, {});
     assertValidPaymentTerms(data);
     const address = toAddressColumns(data);
     assertVendorTaxIdentity(
@@ -439,10 +441,18 @@ export class VendorService {
     return { ...rest, linked_records_count: sumLinkedRecords(_count) };
   }
 
-  /** Open (not completed) orders of the vendor at the caller's authorized sites, newest first, paged. */
+  /**
+   * Open (not completed, not cancelled) orders of the vendor at the caller's authorized sites,
+   * newest first, paged. `status: 'all'` also lists completed and cancelled ones.
+   */
   async getOpenOrders(
     id: string,
-    options?: { page?: number; limit?: number; siteId?: string },
+    options?: {
+      page?: number;
+      limit?: number;
+      siteId?: string;
+      status?: 'open' | 'all';
+    },
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const vendor = await this.prisma.vendor.findFirst({
@@ -457,7 +467,9 @@ export class VendorService {
     const where: Prisma.PurchaseOrderWhereInput = {
       tenant_id: tenantId,
       vendor_id: id,
-      status: { not: 'COMPLETED' },
+      ...(options?.status === 'all'
+        ? {}
+        : { status: { notIn: ['COMPLETED', 'CANCELLED'] } }),
       // A requested site only narrows the authorized ones, never widens them.
       site_id: {
         in: options?.siteId
@@ -512,6 +524,7 @@ export class VendorService {
       existing,
       data.accountNumber,
     );
+    assertVendorPhones(data, existing);
     const bank = normalizeVendorBank(data);
 
     assertValidPaymentTerms({

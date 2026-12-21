@@ -14,7 +14,10 @@ const RESULTS = [
     importedCount: 8,
     importedCreditCount: 7,
     importedDebitCount: 1,
+    importedReturnDebitCount: 0,
     duplicateCount: 0,
+    skippedZeroCount: 0,
+    rejectedFutureCount: 0,
     deduplicated: false,
   },
   {
@@ -24,7 +27,10 @@ const RESULTS = [
     importedCount: 0,
     importedCreditCount: 0,
     importedDebitCount: 0,
+    importedReturnDebitCount: 0,
     duplicateCount: 8,
+    skippedZeroCount: 0,
+    rejectedFutureCount: 0,
     deduplicated: true,
   },
 ];
@@ -72,7 +78,7 @@ test.describe("Bank statement upload result (AUT-1325)", () => {
     await input.setInputFiles(file);
     const success = page
       .locator("[data-sonner-toast]")
-      .filter({ hasText: "7 Gutschriften zum Abgleich, 1 Abbuchung übersprungen." });
+      .filter({ hasText: "7 Zahlungseingänge zum Abgleich, 1 Zahlungsausgang übersprungen." });
     await expect(success).toBeVisible();
     await expect(
       success.getByRole("button", {
@@ -103,4 +109,69 @@ test.describe("Bank statement upload result (AUT-1325)", () => {
       contentType: "image/png",
     });
   });
+
+  for (const viewport of [
+    { name: "375", width: 375, height: 812 },
+    { name: "1280", width: 1280, height: 800 },
+  ]) {
+    test(`skipped 0 € and future-dated entries share one summary line (AUT-2544, ${viewport.name})`, async ({
+      page,
+    }, testInfo) => {
+      await page.addInitScript(() => {
+        window.localStorage.setItem("e2e-bank-reconciliation-enabled", "true");
+      });
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await mockBankReconciliationApis(page, {
+        transaction: bankTransaction({ id: "tx-res-2", bank_ref: "REF-RES-2" }),
+        suggestions: [],
+      });
+      await page.route(
+        AutoCorePage.apiRouteMatcher("/api/bank-reconciliation/imports"),
+        (route) => {
+          if (route.request().method() !== "POST") return route.fallback();
+          return route.fulfill({
+            status: 201,
+            contentType: "application/json",
+            body: JSON.stringify({
+              importId: "11111111-1111-4111-8111-111111111111",
+              legalEntityId: "22222222-2222-4222-8222-222222222222",
+              receivingIban: "AT611904300234573201",
+              statementId: null,
+              format: "camt.053",
+              totalEntries: 5,
+              creditEntries: 5,
+              debitEntries: 0,
+              importedCount: 3,
+              importedCreditCount: 3,
+              importedDebitCount: 0,
+              duplicateCount: 0,
+              skippedZeroCount: 1,
+              rejectedFutureCount: 1,
+              warnings: [
+                { code: "future_date", entry: 4, bankRef: "REF-FUTURE", bookingDate: "2027-01-15" },
+              ],
+              deduplicated: false,
+            }),
+          });
+        },
+      );
+      await page.goto("/finance/bank-reconciliation");
+      await page.getByLabel(deFinance.bankReconciliation.aria.uploadInput).setInputFiles({
+        name: "statement.xml",
+        mimeType: "application/octet-stream",
+        buffer: Buffer.from("x"),
+      });
+      const toast = page.locator("[data-sonner-toast]").filter({
+        hasText:
+          "3 Zahlungseingänge zum Abgleich, 1 0-€-Buchung übersprungen, 1 Buchung mit Zukunftsdatum abgelehnt.",
+      });
+      await expect(toast).toBeVisible();
+      await expect(toast).toHaveAttribute("data-mounted", "true");
+      await expect(toast).toHaveCSS("opacity", "1");
+      await testInfo.attach(`upload-result-skipped-future-zero-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    });
+  }
 });

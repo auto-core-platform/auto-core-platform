@@ -24,7 +24,6 @@ function voiceNoteStatusMessage(
   t: TFunction<'workshop'>,
 ): string | null {
   if (state === 'unsupported') return t('mechanic.taskDetail.voiceNote.unsupported')
-  if (state === 'idle') return t('mechanic.taskDetail.voiceNote.idleHint')
   if (state === 'recording') return t('mechanic.taskDetail.voiceNote.recording')
   if (state === 'draft-ready') return t('mechanic.taskDetail.voiceNote.draftReady')
   if (state === 'accepted') return t('mechanic.taskDetail.voiceNote.accepted')

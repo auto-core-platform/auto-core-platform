@@ -274,19 +274,28 @@ test.describe('Blueprint: Vehicles Module', () => {
     await dialog.getByLabel(DE_VEHICLES.dialog.year).fill('2020');
 
     const vin = dialog.getByLabel(DE_VEHICLES.dialog.vin, { exact: true });
+    await expect(dialog.getByTestId('vehicle-dialog-vin-count')).toHaveCount(0);
     await vin.fill('123');
     await expect(dialog.getByTestId('vehicle-dialog-vin-count')).toHaveText('3/17 Zeichen');
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
-    await expect(dialog.getByText(DE_VEHICLES.dialog.vinInvalid)).toBeVisible();
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinLength)).toBeVisible();
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinCharset)).toHaveCount(0);
     await testInfo.attach('aut1746-vin-too-short-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
     expect(postBody).toBeUndefined();
 
+    await vin.fill('WVWZZZ1KZ8W12345');
+    await expect(dialog.getByTestId('vehicle-dialog-vin-count')).toHaveText('16/17 Zeichen');
+    await testInfo.attach('aut2629-vin-count-near-limit-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
     await vin.fill('WVWZZZ1KZIOQ12345');
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
-    await expect(dialog.getByText(DE_VEHICLES.dialog.vinInvalid)).toBeVisible();
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinCharset)).toBeVisible();
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinLength)).toHaveCount(0);
     await testInfo.attach('aut1746-vin-ioq-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -363,7 +372,7 @@ test.describe('Blueprint: Vehicles Module', () => {
     await dialog.getByRole('button', { name: /Änderungen speichern/ }).click();
 
     await expect.poll(() => patchBody?.plate).toBe('W-LEGACY-1');
-    await expect(dialog.getByText(DE_VEHICLES.dialog.vinInvalid)).toHaveCount(0);
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinLength)).toHaveCount(0);
     await testInfo.attach('aut1746-legacy-vin-edit-saved-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -400,8 +409,9 @@ test.describe('Blueprint: Vehicles Module', () => {
       await expect(async () => {
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         expect(requestedBlocks(requests).has('offset:50')).toBe(true);
+        // The list is windowed: the last row is only in the DOM once the scroll has reached the bottom of block two.
+        await expect(page.getByText('Skoda Octavia-1059')).toBeAttached({ timeout: 1000 });
       }).toPass();
-      await expect(page.getByText('Skoda Octavia-1059')).toBeAttached();
       await testInfo.attach('customer-vehicles-infinite-next-block-375', {
         body: await page.screenshot(),
         contentType: 'image/png',

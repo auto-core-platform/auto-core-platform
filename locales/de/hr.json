@@ -21,7 +21,7 @@
       "DETAILER": "Aufbereitung",
       "OTHER": "Sonstige"
     },
-    "languageDefault": "Standard (Zielsprache)",
+    "languageDefault": "Standardsprache des Betriebs",
     "notSet": "Nicht gesetzt",
     "notLinked": "Nicht verknüpft",
     "yes": "Ja",
@@ -50,7 +50,7 @@
       "role": "Rolle",
       "motherLanguage": "Muttersprache",
       "active": "Aktiv",
-      "sortOrder": "Reihenfolge im Planer",
+      "sortOrder": "Position im Planer",
       "hireDate": "Eintrittsdatum",
       "leaveDays": "Urlaub (Tage)",
       "remainingDays": "Rest (Tage)",
@@ -58,11 +58,10 @@
     },
     "createDialog": {
       "title": "Mitarbeiter anlegen",
-      "description": "Teammitglied der Werkstatt hinzufügen.",
       "name": "Name",
       "namePlaceholder": "Name des Mitarbeiters",
       "role": "Rolle",
-      "sortOrder": "Reihenfolge im Planer",
+      "sortOrder": "Position im Planer",
       "motherLanguage": "Muttersprache",
       "hireDate": "Eintrittsdatum",
       "leaveDays": "Urlaub (Tage)",
@@ -81,15 +80,8 @@
       "login": "Anmeldung",
       "allowanceDays": "Urlaubsanspruch (Tage)",
       "allowanceDaysPlaceholder": "z. B. 25",
-      "allowanceHint": "Umwandlung in Minuten anhand des aktuellen Durchschnitts ({{minutes}} Min./Tag).",
       "carryover": "Übertrag dieses Jahr (Tage)",
       "carryoverAria": "Übertrag dieses Jahr",
-      "setup": {
-        "title": "Nächste Schritte",
-        "schedule": "Arbeitszeit prüfen",
-        "site": "Standort festlegen",
-        "account": "Konto verknüpfen"
-      },
       "sections": {
         "master": "Stammdaten",
         "schedule": "Arbeitszeit",
@@ -101,12 +93,16 @@
       "saveLeave": "Urlaub speichern",
       "unsavedTitle": "Änderungen verwerfen?",
       "unsavedBody": "Ungespeicherte Eingaben gehen verloren.",
+      "negativeTitle": "Rest wird negativ",
+      "negativeBody": "Rest nach dem Speichern:",
+      "negativeCancel": "Abbrechen",
+      "negativeConfirm": "Trotzdem speichern",
       "keepEditing": "Weiter bearbeiten",
       "discard": "Verwerfen"
     },
     "validation": {
       "nameRequired": "Name des Mitarbeiters ist erforderlich",
-      "sortOrderNonNegative": "Reihenfolge im Planer muss eine nicht negative Ganzzahl sein",
+      "sortOrderNonNegative": "Position im Planer muss eine nicht negative Ganzzahl sein",
       "leaveDaysNonNegative": "Urlaubstage müssen eine nicht negative Zahl sein",
       "carryoverNonNegative": "Übertrag muss eine nicht negative Zahl (Tage) sein"
     },
@@ -145,8 +141,7 @@
       "linkedTo": "verknüpft mit {{name}}",
       "loadFailed": "Konten konnten nicht geladen werden.",
       "empty": "Keine aktiven Teammitglieder. Laden Sie zuerst jemanden ein.",
-      "mechanicWithoutAccount": "Ohne Konto: keine Warteschlange, kein Stempeln.",
-      "mechanicShort": "Ohne Konto: keine Warteschlange"
+      "mechanicWithoutAccount": "Ohne Konto: keine Warteschlange, kein Stempeln."
     },
     "activate": "Aktivieren",
     "deactivateDialog": {
@@ -159,11 +154,27 @@
       "handover": "Aufträge übergeben an",
       "unassign": "Zuordnung entfernen",
       "confirm": "Deaktivieren",
+      "lockLogin": "Zugang von {{email}} auch sperren",
+      "lockLoginNoEmail": "Verknüpften Zugang auch sperren",
+      "loginAlreadyLocked": "Zugang ({{email}}) bereits gesperrt.",
+      "loginLockAdminOnly": "Sperren nur durch Inhaber/Admin ({{email}})",
+      "loginLockSelf": "Eigenes Konto ({{email}}) nicht sperrbar",
+      "loginLockOwnerOnly": "Sperren nur durch Inhaber ({{email}})",
+      "loginLockLastAdmin": "Letzter Admin ({{email}}) nicht sperrbar",
       "status": {
         "SCHEDULED": "Geplant",
         "INTAKE": "Annahme",
         "IN_PROGRESS": "In Arbeit"
       }
+    },
+    "activateDialog": {
+      "title": "{{name}} aktivieren?",
+      "loginLockedNotice": "Der verknüpfte Zugang ist derzeit gesperrt.",
+      "unlockLogin": "Zugang von {{email}} auch entsperren",
+      "unlockLoginNoEmail": "Verknüpften Zugang auch entsperren",
+      "unlockLoginAdminOnly": "Entsperren nur durch Inhaber/Admin ({{email}})",
+      "unlockLoginAdminOnlyNoEmail": "Entsperren nur durch Inhaber/Admin.",
+      "confirm": "Aktivieren"
     },
     "duplicate": {
       "active": "Es gibt bereits einen aktiven Mitarbeiter „{{name}}“.",
@@ -174,7 +185,6 @@
   },
   "clock": {
     "pageTitle": "Zeiterfassung",
-    "pageDescription": "Anwesenheit für heute erfassen.",
     "employee": "Mitarbeiter",
     "unavailable": "Nicht verfügbar",
     "todayTimeline": "Heutiger Verlauf",
@@ -182,7 +192,6 @@
     "noEventsToday": "Heute wurden keine Anwesenheitsereignisse erfasst.",
     "attendanceOf": "Verlauf – {{name}}",
     "teamAttendance": "Team-Anwesenheit",
-    "teamAttendanceHint": "Wer ist da? Zeile wählen für Stempeln und Details.",
     "attendanceDay": "Anwesenheitstag",
     "attendanceUnavailable": "Anwesenheit nicht verfügbar",
     "searchPlaceholder": "Anwesenheit suchen…",
@@ -223,20 +232,24 @@
         "title": "Stempelung nachtragen",
         "submit": "Nachtragen",
         "success": "Stempelung nachgetragen",
-        "successFor": "{{name}}: {{entry}} am {{date}} nachgetragen"
+        "successFor": "{{name}}: {{entry}} am {{date}} nachgetragen",
+        "reasonMissing": "Notiz fehlt"
       },
       "correct": {
         "title": "Stempelung korrigieren",
         "submit": "Korrigieren",
         "success": "Stempelung korrigiert",
-        "successFor": "{{name}}: {{entry}} am {{date}} korrigiert"
+        "successFor": "{{name}}: {{entry}} am {{date}} korrigiert",
+        "reasonMissing": "Grund fehlt",
+        "autoCloseLabor": "Auftragszeit, die automatisch mit beendet wurde, endet dann auch um {{time}}."
       },
       "cancel": {
         "title": "Stempelung stornieren",
         "submit": "Stornieren",
         "success": "Stempelung storniert",
         "withPartner": "{{first}} + {{second}} zusammen stornieren",
-        "successFor": "{{name}}: {{entry}} am {{date}} storniert"
+        "successFor": "{{name}}: {{entry}} am {{date}} storniert",
+        "reasonMissing": "Grund fehlt"
       },
       "openReplacement": "Neuen Eintrag öffnen",
       "shift": {
@@ -252,7 +265,11 @@
         }
       },
       "titleFor": "{{title}} – {{name}}",
-      "original": "Original: {{entry}}, {{date}}, {{source}}"
+      "original": "Original: {{entry}}, {{date}}, {{source}}",
+      "blocked": {
+        "time": "Uhrzeit fehlt",
+        "future": "Zeitpunkt liegt in der Zukunft"
+      }
     },
     "addEntry": "Nachtragen",
     "correctEntry": "Korrigieren",
@@ -298,6 +315,7 @@
       "doctor": "Arzt",
       "running": "Läuft seit {{time}} ({{duration}})",
       "breakMissing": "Keine Pause nach 6 h erfasst.",
+      "leaveConflict": "Urlaub + Arbeit an diesem Tag.",
       "unavailable": "Tagessummen nicht verfügbar."
     },
     "view": {
@@ -327,6 +345,7 @@
   },
   "punchBar": {
     "clockIn": "Kommen",
+    "clockInOnLeave": "Urlaub gebucht: Kommen nicht möglich.",
     "pause": "Pause",
     "doctor": "Arzt",
     "clockOut": "Gehen",
@@ -334,6 +353,7 @@
     "resumeFromDoctor": "Zurück vom Arzt"
   },
   "punchConfirm": {
+    "offline": "Kein Netz. Nicht gestempelt, bitte erneut tippen.",
     "CLOCK_IN": "Eingestempelt um {{time}}",
     "PAUSE": "Pause ab {{time}}",
     "DOCTOR": "Arzt ab {{time}}",
@@ -344,11 +364,9 @@
   },
   "leave": {
     "pageTitle": "Urlaub",
-    "pageDescription": "Teamurlaub buchen und prüfen.",
     "remaining_one": "Rest {{year}}: ≈ {{days}} Tag",
     "remaining_other": "Rest {{year}}: ≈ {{days}} Tage",
     "remainingMinutes": "Rest {{year}}: {{minutes}} Min.",
-    "requestLeave": "+ Urlaub beantragen",
     "status": {
       "REQUESTED": "Beantragt"
     },
@@ -373,9 +391,7 @@
     "myLeave": "Mein Urlaub {{year}}",
     "previousYear": "Vorheriges Jahr",
     "nextYear": "Nächstes Jahr",
-    "myLeaveHint": "Ihre Urlaubsbuchungen für das gewählte Jahr.",
     "teamLeave": "Teamurlaub",
-    "teamLeaveHint": "Monatsansicht gebuchter Abwesenheiten (Mandantenzeit).",
     "previousMonth": "Vormonat",
     "nextMonth": "Folgemonat",
     "currentMonth": "Heute",
@@ -402,7 +418,9 @@
       "loadProfileFailed": "HR-Profil konnte nicht geladen werden",
       "cancelFailed": "Urlaubsbuchung konnte nicht storniert werden"
     },
-    "holidaysMissingOpenDays": "Für {{year}} sind keine Feiertage hinterlegt – Feiertage zählen als Öffnungstage.",
+    "holidaysMissingOpenDays": "Keine Feiertage für {{year}}",
+    "holidaysMissingOpenDaysHintLabel": "Was bedeutet das?",
+    "holidaysMissingOpenDaysHint": "Ohne hinterlegte Feiertage zählen sie als Öffnungstage.",
     "bookedToast": {
       "requested": "Urlaub beantragt: {{name}}, {{range}} ({{charged}})",
       "message": "Urlaub gebucht: {{name}}, {{range}} ({{charged}})",
@@ -414,9 +432,13 @@
     },
     "bookingSheet": {
       "viewTitle": "Urlaubsbuchung",
-      "bookTitle": "Urlaub buchen",
+      "bookTitle": "Abwesenheit buchen",
       "viewDescription": "Ausgewählte Urlaubsbuchung anzeigen.",
-      "bookDescription": "Urlaub für einen Mitarbeiter buchen.",
+      "bookDescription": "Abwesenheit für einen Mitarbeiter buchen.",
+      "bookOwnTitle": "Eigenen Urlaub eintragen",
+      "bookOwnDescription": "Ab heute, wird vom Resturlaub abgezogen.",
+      "submitOwn": "Eintragen",
+      "submitOwnRequest": "Beantragen",
       "rejectReason": "Ablehnungsgrund",
       "employee": "Mitarbeiter",
       "start": "Beginn",
@@ -424,6 +446,7 @@
       "chargedDays": "Verrechnet (Tage)",
       "note": "Notiz",
       "notePlaceholder": "Optionale Notiz",
+      "noteVisibilityHint": "Sichtbar für Sie und die Personalverwaltung.",
       "cancelReason": "Stornogrund",
       "employeeFallback": "Mitarbeiter",
       "createFailed": "Urlaubsbuchung konnte nicht erstellt werden",
@@ -451,7 +474,11 @@
         "toast_other": "Gebucht. {{count}} geplante Aufträge betroffen ({{orders}})."
       },
       "type": "Art",
-      "typeNoDeduction": "Zieht keinen Urlaub ab."
+      "typeNoDeduction": "Zieht keinen Urlaub ab.",
+      "submitBook": "Buchen",
+      "blocked": {
+        "range": "Zeitraum nicht buchbar"
+      }
     },
     "dayPart": {
       "label": "Tagesanteil",
@@ -470,6 +497,7 @@
       "insufficient": "Nicht genug Resturlaub",
       "days_one": "{{count}} Arbeitstag",
       "days_other": "{{count}} Arbeitstage",
+      "hoursMinutes": "{{hours}} h {{minutes}} min",
       "rest": "Rest {{year}}: {{before}} → {{after}} Tage"
     },
     "grid": {
@@ -555,6 +583,19 @@
     "saving": "Speichern…",
     "newVersion": "Neue Version",
     "hideNewVersion": "Abbrechen",
+    "upcomingVersions": "Geplante Versionen",
+    "editVersion": "Bearbeiten",
+    "editVersionAria": "Version ab {{date}} bearbeiten",
+    "deleteVersion": "Löschen",
+    "deleteVersionAria": "Version ab {{date}} löschen",
+    "deleteTitle": "Version löschen?",
+    "deleteDescription": "Die Version ab {{date}} wird entfernt.",
+    "cancel": "Abbrechen",
+    "saveVersion": "Änderung speichern",
+    "farFutureTitle": "Datum weit in der Zukunft",
+    "farFutureDescription": "Die Version gilt erst ab {{date}}, über 12 Monate. Stimmt das Jahr?",
+    "farFutureBack": "Datum ändern",
+    "farFutureConfirm": "Datum stimmt",
     "previousVersions": "Frühere Versionen",
     "fromDate": "Ab {{date}}",
     "loading": "Arbeitszeitmodell wird geladen…",
@@ -585,6 +626,9 @@
       "updateFailed": "Arbeitszeitmodell konnte nicht aktualisiert werden",
       "effectiveDateRequired": "Für eine neue Version ist ein Gültigkeitsdatum erforderlich",
       "siteRequired": "Für ein Arbeitszeitmodell ist ein Standort erforderlich",
+      "deleted": "Version gelöscht",
+      "deleteFailed": "Version konnte nicht gelöscht werden",
+      "versionUpdated": "Version aktualisiert",
       "versionCreated": "Arbeitszeitmodell-Version angelegt",
       "createFailed": "Arbeitszeitmodell-Version konnte nicht angelegt werden"
     },
@@ -594,7 +638,8 @@
       "noTimesWhenNotWorking": "{{day}} darf bei freiem Tag keine Zeiten haben",
       "requiresTimes": "{{day}} benötigt Beginn- und Endzeit",
       "endAfterStart": "{{day}}: Endzeit muss nach der Beginnzeit liegen",
-      "breakShorterThanDay": "{{day}}: Pause muss kürzer als der Arbeitstag sein"
+      "breakShorterThanDay": "{{day}}: Pause muss kürzer als der Arbeitstag sein",
+      "endAfterStartField": "Ende muss nach Beginn liegen"
     }
   },
   "leaveMinutes": {

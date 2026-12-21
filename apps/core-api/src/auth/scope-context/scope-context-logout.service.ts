@@ -1,9 +1,20 @@
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  Inject,
+  Optional,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { SystemPrismaService } from '../../prisma/system-prisma.service.js';
 import type { TenantAuthenticatedUser } from '../types/authenticated-user.js';
 import { buildContinuityDigest } from './scope-context-token.js';
 import { assertScopeContextConfigured } from './scope-context-secret.js';
 import { findValidatedActiveSiteIdForTenant } from './scope-context-active-site.js';
+import { SessionLineageGate } from './session-lineage-gate.service.js';
+import {
+  SESSION_ENDED_EVENT,
+  type SessionEndedEvent,
+} from './session-ended.event.js';
 import { EndedSessionLineageService } from './ended-session-lineage.service.js';
 import {
   SCOPE_CONTEXT_IDP_PORT,
@@ -15,6 +26,10 @@ export class ScopeContextLogoutService {
   constructor(
     private readonly endedLineages: EndedSessionLineageService,
     private readonly systemPrisma: SystemPrismaService,
+    private readonly lineageGate: SessionLineageGate,
+    @Optional()
+    @Inject(EventEmitter2)
+    private readonly events: EventEmitter2 | undefined,
     @Inject(SCOPE_CONTEXT_IDP_PORT)
     private readonly idpPort: ScopeContextIdpPort,
   ) {}
@@ -75,5 +90,16 @@ export class ScopeContextLogoutService {
       refreshTokensRevokedAt,
       memberships: membershipSites,
     });
+
+    this.lineageGate.markEnded(
+      membershipSites,
+      verified.sub,
+      verified.authTimeSeconds,
+    );
+    const ended: SessionEndedEvent = {
+      userId: verified.sub,
+      tenantIds: membershipSites.map((row) => row.tenantId),
+    };
+    await this.events?.emitAsync(SESSION_ENDED_EVENT, ended);
   }
 }

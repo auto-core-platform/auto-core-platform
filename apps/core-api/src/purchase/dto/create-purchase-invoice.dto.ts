@@ -2,7 +2,7 @@ import {
   IsString,
   IsNotEmpty,
   IsUUID,
-  IsDateString,
+  MaxLength,
   IsArray,
   ValidateNested,
   IsNumber,
@@ -14,6 +14,12 @@ import {
 } from 'class-validator';
 import { PurchaseTaxCode } from '@prisma/client';
 import { Type } from 'class-transformer';
+import { IsCalendarDate } from '../../common/validation/calendar-date.js';
+import {
+  PURCHASE_FIELD_TOO_LONG_CONTEXT,
+  PURCHASE_INVOICE_LINE_DESCRIPTION_MAX_LENGTH,
+  PURCHASE_INVOICE_NUMBER_MAX_LENGTH,
+} from './purchase-dto-limits.js';
 import { TrimText } from '../../common/validation/trimmed-text.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -27,14 +33,20 @@ export class CreatePurchaseInvoiceLineDto {
   // Blank after trim is rejected in the service with a dedicated error code.
   @TrimText()
   @IsString()
+  @MaxLength(
+    PURCHASE_INVOICE_LINE_DESCRIPTION_MAX_LENGTH,
+    PURCHASE_FIELD_TOO_LONG_CONTEXT,
+  )
   description!: string;
 
   @ApiProperty()
+  // Decimal places (max 3) are checked in calculateLineAmounts with PURCHASE_INVOICE_QUANTITY_TOO_MANY_DECIMALS.
   @IsNumber()
   @IsNotEmpty()
   quantity!: number;
 
   @ApiProperty()
+  // Decimal places (max 2) are checked in calculateLineAmounts with PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS.
   @IsNumber()
   @IsNotEmpty()
   unitPrice!: number;
@@ -58,26 +70,39 @@ export class CreatePurchaseInvoiceDto {
   @IsNotEmpty()
   vendorId!: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Legal entity of the bill. Omit to use the active site (AUT-2882).',
+  })
+  @IsUUID()
+  @IsOptional()
+  legalEntityId?: string;
+
   @ApiProperty()
   // Blank after trim is rejected in the service with a dedicated error code.
   @TrimText()
   @IsString()
+  @MaxLength(
+    PURCHASE_INVOICE_NUMBER_MAX_LENGTH,
+    PURCHASE_FIELD_TOO_LONG_CONTEXT,
+  )
   vendorInvoiceNumber!: string;
 
   @ApiProperty()
-  @IsDateString()
+  @IsCalendarDate('DATE_INVALID')
   @IsNotEmpty()
   invoiceDate!: string;
 
   @ApiProperty()
-  @IsDateString()
+  @IsCalendarDate('DATE_INVALID')
   @IsNotEmpty()
   dueDate!: string;
 
   /** AUT-1537: last Skonto day (yyyy-MM-dd) and percent, copied from the vendor terms in the form. */
   @ApiProperty({ required: false, nullable: true, type: String })
   @IsOptional()
-  @IsDateString()
+  @IsCalendarDate('DATE_INVALID')
   skontoDeadline?: string | null;
 
   @ApiProperty({ required: false, nullable: true, type: Number })
@@ -114,4 +139,11 @@ export class PostPurchaseInvoiceDto {
   @IsOptional()
   @IsBoolean()
   acknowledgeTotalDifference?: boolean;
+}
+
+export class AssignPurchaseInvoiceLegalEntityDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  @IsNotEmpty()
+  legalEntityId!: string;
 }

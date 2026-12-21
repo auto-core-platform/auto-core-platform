@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   CreditNoteStatus,
   DiscountType,
@@ -201,6 +202,73 @@ describe('derived payment block (AUT-2660)', () => {
       outstanding,
       customer_credit: '0.00',
     });
+  });
+
+  it('reports paid 80.00, credited 66.00 and open 292.18 of 438.18 for a partly paid and credited invoice (AUT-2545)', () => {
+    const row = toMcpInvoiceListRow({
+      ...base,
+      total_gross: new Prisma.Decimal('438.18'),
+      credit_notes: [finalized('66.00')],
+      payments: [settled('80.00')],
+    });
+
+    expect(row.status).toBe('ISSUED');
+    expect(row.payment).toEqual({
+      payment_state: 'PARTIAL',
+      paid: '80.00',
+      credited: '66.00',
+      outstanding: '292.18',
+      customer_credit: '0.00',
+    });
+  });
+
+  it('does not count reversed, rejected or pending payments (AUT-2545)', () => {
+    const row = toMcpInvoiceListRow({
+      ...base,
+      total_gross: new Prisma.Decimal('438.18'),
+      credit_notes: [],
+      payments: [
+        settled('60.00'),
+        {
+          status: PaymentStatus.REVERSED,
+          amount: new Prisma.Decimal('312.18'),
+        },
+        {
+          status: PaymentStatus.REJECTED,
+          amount: new Prisma.Decimal('10.00'),
+        },
+        {
+          status: PaymentStatus.PENDING,
+          amount: new Prisma.Decimal('5.00'),
+        },
+      ],
+    });
+
+    expect(row.payment).toMatchObject({
+      payment_state: 'PARTIAL',
+      paid: '60.00',
+      outstanding: '378.18',
+    });
+  });
+
+  it('adds no customer data beyond id and name to the list row (AUT-2545)', () => {
+    const row = toMcpInvoiceListRow({
+      ...base,
+      credit_notes: [],
+      payments: [],
+    });
+
+    expect(Object.keys(row.customer).sort()).toEqual(['id', 'name']);
+    expect(Object.keys(row).sort()).toEqual([
+      'currency',
+      'customer',
+      'id',
+      'issued_at',
+      'number',
+      'payment',
+      'status',
+      'total_gross',
+    ]);
   });
 
   it('ignores a draft credit note and reports no payment block for a draft or cancelled invoice', () => {
@@ -550,5 +618,56 @@ describe('toMcpInvoiceDetail source labelling', () => {
     );
 
     expect(detail.workshop_order).toEqual({ id: orderId, order_number: null });
+  });
+});
+
+describe('get_invoice payment block (AUT-2545)', () => {
+  it('reports paid 80.00, credited 66.00 and open 292.18 of 438.18', () => {
+    const detail = toMcpInvoiceDetail(
+      {
+        ...draftWithItems([]),
+        status: InvoiceStatus.ISSUED,
+        total_gross: new Prisma.Decimal('438.18'),
+        credit_notes: [
+          {
+            id: '00000000-0000-4000-8000-0000000000c1',
+            credit_number: 'GS-2026-0001',
+            status: CreditNoteStatus.FINALIZED,
+            total_gross: new Prisma.Decimal('66.00'),
+            finalized_at: new Date('2026-09-21T00:00:00.000Z'),
+          },
+        ],
+        payments: [
+          {
+            status: PaymentStatus.SETTLED,
+            amount: new Prisma.Decimal('80.00'),
+          },
+        ],
+      },
+      new Map(),
+    );
+
+    expect(detail.status).toBe('ISSUED');
+    expect(detail.payment).toEqual({
+      payment_state: 'PARTIAL',
+      paid: '80.00',
+      credited: '66.00',
+      outstanding: '292.18',
+      customer_credit: '0.00',
+    });
+  });
+});
+
+describe('single halfUpTax (AUT-2632)', () => {
+  it('MCP get_invoice and the draft proposal import halfUpTax instead of defining a copy', () => {
+    const read = (relative: string) =>
+      readFileSync(new URL(relative, import.meta.url), 'utf8');
+    for (const source of [
+      read('./mcp-invoice-read.mapper.ts'),
+      read('../invoices/invoice-workshop-draft-propose.service.ts'),
+    ]) {
+      expect(source).not.toMatch(/function halfUpTax\(/);
+      expect(source).toMatch(/halfUpTax[\s\S]*invoice-snapshot-v2\.js/);
+    }
   });
 });

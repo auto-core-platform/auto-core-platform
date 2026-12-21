@@ -3,7 +3,6 @@ import {
   IsBoolean,
   IsDate,
   IsInt,
-  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -12,7 +11,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { MaxVehiclePrice } from './vehicle-price-limit.js';
+import { MaxVehiclePrice, SalePriceNumber } from './vehicle-price-limit.js';
 import { Type } from 'class-transformer';
 
 export class CreateVehicleSaleDto {
@@ -38,7 +37,7 @@ export class CreateVehicleSaleDto {
 
   @ApiProperty()
   @Type(() => Number)
-  @IsNumber()
+  @SalePriceNumber()
   @Min(0.01)
   @MaxVehiclePrice()
   sale_price!: number;

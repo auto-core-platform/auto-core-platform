@@ -20,9 +20,11 @@ type Props = {
   orderId: string
   /** Called after a stale-revision (409) save, once the record has been refreshed. */
   onRevisionConflict?: () => void
+  /** Reveals the required error on every open item (after a blocked "Weiter"). */
+  showRequiredErrors?: boolean
 }
 
-export function WorkshopCheckInInspectionChecklist({ orderId, onRevisionConflict }: Props) {
+export function WorkshopCheckInInspectionChecklist({ orderId, onRevisionConflict, showRequiredErrors }: Props) {
   const { t } = useTranslation('workshop')
   const queryClient = useQueryClient()
   useEffect(() => {
@@ -88,6 +90,8 @@ export function WorkshopCheckInInspectionChecklist({ orderId, onRevisionConflict
       labels={checklistLabels}
       readOnly={readOnly}
       touchFriendly
+      autoFocusFirst
+      showRequiredErrors={showRequiredErrors}
       saving={updateInspection.isPending}
       onPassAll={(itemIds) => saveItems(itemIds.map((id) => ({ id, passed: true })))}
       onSave={(itemId, values) =>

@@ -4,6 +4,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import {
   createMemberBearer,
@@ -23,9 +24,13 @@ function buildCamt053Fixture(params: {
     cdtDbtInd: 'CRDT' | 'DBIT';
     bookingDate: string;
     bankRef: string;
+    /** NtryRef is only unique per statement; AcctSvcrRef is the default. */
+    refElement?: 'AcctSvcrRef' | 'NtryRef';
     remitterName?: string;
     remitterIban?: string;
     referenceText?: string;
+    /** camt.053 RvslInd: a debit the bank booked as a reversal (returned direct debit). */
+    reversal?: boolean;
   }>;
 }): Buffer {
   const entryXml = params.entries
@@ -34,9 +39,10 @@ function buildCamt053Fixture(params: {
       <Ntry>
         <Amt Ccy="${e.currency}">${e.amount}</Amt>
         <CdtDbtInd>${e.cdtDbtInd}</CdtDbtInd>
+        ${e.reversal ? '<RvslInd>true</RvslInd>' : ''}
         <Sts>BOOK</Sts>
         <BookgDt><Dt>${e.bookingDate}</Dt></BookgDt>
-        <AcctSvcrRef>${e.bankRef}</AcctSvcrRef>
+        <${e.refElement ?? 'AcctSvcrRef'}>${e.bankRef}</${e.refElement ?? 'AcctSvcrRef'}>
         <NtryDtls>
           <TxDtls>
             <RltdPties>
@@ -179,6 +185,9 @@ describe('Bank Reconciliation Import (e2e)', () => {
           where: { tenant_id: tenantAId },
         });
         await prismaA.bankStatementImport.deleteMany({
+          where: { tenant_id: tenantAId },
+        });
+        await prismaA.legalEntityBankAccount.deleteMany({
           where: { tenant_id: tenantAId },
         });
       });
@@ -496,6 +505,189 @@ describe('Bank Reconciliation Import (e2e)', () => {
     expect(countAfter).toBe(3);
   });
 
+  it('imports bookings of two statements that both number NtryRef 1, 2 and keeps re-imports free of duplicates (AUT-2908)', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/finance/settings')
+      .set('Authorization', ownerHeaderA)
+      .send({ bank_reconciliation_enabled: true })
+      .expect(200);
+
+    const today = viennaToday();
+    const dayOffset = (days: number) =>
+      new Date(Date.parse(`${today}T00:00:00.000Z`) + days * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    const ntry = (bankRef: string, amount: string, bookingDate: string) => ({
+      amount,
+      currency: 'EUR',
+      cdtDbtInd: 'CRDT' as const,
+      bookingDate,
+      bankRef,
+      refElement: 'NtryRef' as const,
+      referenceText: `AUT2908 ${amount}`,
+    });
+    const upload = (entries: ReturnType<typeof ntry>[], name: string) =>
+      request(app.getHttpServer())
+        .post('/api/bank-reconciliation/imports')
+        .set('Authorization', ownerHeaderA)
+        .attach(
+          'file',
+          buildCamt053Fixture({
+            receivingIban: receivingIbanA,
+            statementId: name,
+            entries,
+          }),
+          `${name}.xml`,
+        )
+        .expect(200);
+    const stored = () =>
+      runWithTenantContext(tenantAId, () =>
+        prismaA.bankTransaction.findMany({
+          where: {
+            tenant_id: tenantAId,
+            reference_text: { startsWith: 'AUT2908' },
+          },
+          select: { amount: true },
+        }),
+      );
+
+    const day1 = [
+      ntry('1', '111.00', dayOffset(-3)),
+      ntry('2', '222.00', dayOffset(-3)),
+    ];
+    const day2 = [
+      ntry('1', '913.80', dayOffset(-2)),
+      ntry('2', '204.00', dayOffset(-2)),
+    ];
+    expect((await upload(day1, 'AUT2908-D1')).body).toMatchObject({
+      importedCount: 2,
+      duplicateCount: 0,
+    });
+    expect((await upload(day2, 'AUT2908-D2')).body).toMatchObject({
+      importedCount: 2,
+      duplicateCount: 0,
+    });
+    expect(await stored()).toHaveLength(4);
+
+    // Same reference, different amounts inside one file: nothing is dropped.
+    expect(
+      (
+        await upload(
+          [
+            ntry('7', '10.00', dayOffset(-1)),
+            ntry('7', '20.00', dayOffset(-1)),
+          ],
+          'AUT2908-D3',
+        )
+      ).body,
+    ).toMatchObject({ importedCount: 2, duplicateCount: 0 });
+
+    // Overlapping statement (different file hash): only the new booking lands.
+    expect(
+      (await upload([...day2, ntry('3', '5.00', dayOffset(-1))], 'AUT2908-D4'))
+        .body,
+    ).toMatchObject({ importedCount: 1, duplicateCount: 2 });
+    expect(await stored()).toHaveLength(7);
+  });
+
+  it('skips future-dated and 0.00 EUR entries, imports the rest and logs counts (AUT-2544)', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/finance/settings')
+      .set('Authorization', ownerHeaderA)
+      .send({ bank_reconciliation_enabled: true })
+      .expect(200);
+
+    const today = viennaToday();
+    const dayOffset = (days: number) =>
+      new Date(Date.parse(`${today}T00:00:00.000Z`) + days * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    const credit = (
+      bankRef: string,
+      bookingDate: string,
+      amount = '20.00',
+    ) => ({
+      amount,
+      currency: 'EUR',
+      cdtDbtInd: 'CRDT' as const,
+      bookingDate,
+      bankRef,
+      referenceText: bankRef,
+    });
+    const fixture = buildCamt053Fixture({
+      receivingIban: receivingIbanA,
+      statementId: 'STMT-A-AUT2544',
+      entries: [
+        credit('AUT2544-YESTERDAY', dayOffset(-1)),
+        credit('AUT2544-TODAY', dayOffset(0)),
+        credit('AUT2544-TOMORROW', dayOffset(1)),
+        credit('AUT2544-FUTURE', dayOffset(2)),
+        credit('AUT2544-ZERO', dayOffset(0), '0.00'),
+      ],
+    });
+
+    const res = await request(app.getHttpServer())
+      .post('/api/bank-reconciliation/imports')
+      .set('Authorization', ownerHeaderA)
+      .attach('file', fixture, 'camt053-aut2544.xml')
+      .expect(200);
+
+    expect(res.body).toMatchObject({
+      totalEntries: 5,
+      importedCount: 3,
+      importedCreditCount: 3,
+      duplicateCount: 0,
+      skippedZeroCount: 1,
+      rejectedFutureCount: 1,
+      deduplicated: false,
+    });
+    expect(res.body.warnings).toEqual([
+      {
+        code: 'future_date',
+        entry: 4,
+        bankRef: 'AUT2544-FUTURE',
+        bookingDate: dayOffset(2),
+      },
+    ]);
+
+    const stored = await runWithTenantContext(tenantAId, () =>
+      prismaA.bankTransaction.findMany({
+        where: { tenant_id: tenantAId, import_id: res.body.importId },
+        select: { bank_ref: true, amount: true },
+      }),
+    );
+    expect(stored.map((t) => t.bank_ref).sort()).toEqual([
+      'AUT2544-TODAY',
+      'AUT2544-TOMORROW',
+      'AUT2544-YESTERDAY',
+    ]);
+    expect(stored.some((t) => Number(t.amount) === 0)).toBe(false);
+
+    const history = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/imports')
+      .set('Authorization', ownerHeaderA)
+      .expect(200);
+    expect(
+      history.body.data.find((i: { id: string }) => i.id === res.body.importId),
+    ).toMatchObject({
+      imported_count: 3,
+      skipped_zero_count: 1,
+      rejected_future_count: 1,
+      warnings: [{ code: 'future_date', bankRef: 'AUT2544-FUTURE' }],
+    });
+
+    const reupload = await request(app.getHttpServer())
+      .post('/api/bank-reconciliation/imports')
+      .set('Authorization', ownerHeaderA)
+      .attach('file', fixture, 'camt053-aut2544.xml')
+      .expect(200);
+    expect(reupload.body).toMatchObject({
+      deduplicated: true,
+      skippedZeroCount: 1,
+      rejectedFutureCount: 1,
+    });
+  });
+
   it('rejects statements whose receiving IBAN does not match any active legal entity in the tenant', async () => {
     await request(app.getHttpServer())
       .patch('/api/finance/settings')
@@ -526,6 +718,145 @@ describe('Bank Reconciliation Import (e2e)', () => {
         expect(res.body.code).toBe('BANK_STATEMENT_UNKNOWN_ACCOUNT');
         expect(JSON.stringify(res.body)).not.toContain('AT000000000000000000');
       });
+  });
+
+  describe('two receiving accounts of one legal entity (AUT-2922)', () => {
+    const secondIban = 'AT022050302101023600';
+    // Yesterday: never future-dated, whatever the UTC day.
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const credit = (bankRef: string, amount: string) => ({
+      amount,
+      currency: 'EUR',
+      cdtDbtInd: 'CRDT' as const,
+      bookingDate: yesterday,
+      bankRef,
+      remitterName: 'Muster GmbH',
+    });
+    const importStatement = (iban: string, id: string, ref: string) =>
+      request(app.getHttpServer())
+        .post('/api/bank-reconciliation/imports')
+        .set('Authorization', ownerHeaderA)
+        .attach(
+          'file',
+          buildCamt053Fixture({
+            receivingIban: iban,
+            statementId: id,
+            entries: [credit(ref, '10.00')],
+          }),
+          `${id}.xml`,
+        );
+
+    afterEach(async () => {
+      await runWithTenantContext(tenantAId, async () => {
+        await prismaA.legalEntityBankAccount.deleteMany({
+          where: { tenant_id: tenantAId },
+        });
+        await prismaA.legalEntity.update({
+          where: { id: legalEntityAId },
+          data: { iban: receivingIbanA },
+        });
+      });
+    });
+
+    it('imports both accounts, filters the list by account and keeps old rows after the main IBAN changes', async () => {
+      await request(app.getHttpServer())
+        .patch('/api/finance/settings')
+        .set('Authorization', ownerHeaderA)
+        .send({ bank_reconciliation_enabled: true })
+        .expect(200);
+
+      await importStatement(secondIban, 'S2-before', 'REF-2-1').expect(400);
+      await request(app.getHttpServer())
+        .post(`/api/legal-entities/${legalEntityAId}/bank-accounts`)
+        .set('Authorization', ownerHeaderA)
+        .send({ iban: 'at02 2050 3021 0102 3600', label: 'Sparkasse' })
+        .expect(201);
+      // The invoice IBAN stays the main account.
+      const entity = await request(app.getHttpServer())
+        .get(`/api/legal-entities/${legalEntityAId}`)
+        .set('Authorization', ownerHeaderA)
+        .expect(200);
+      expect(entity.body.iban).toBe(receivingIbanA);
+
+      await importStatement(receivingIbanA, 'S1', 'REF-1-1').expect(200);
+      await importStatement(secondIban, 'S2', 'REF-2-2').expect(200);
+
+      const listed = await request(app.getHttpServer())
+        .get('/api/bank-reconciliation/transactions')
+        .set('Authorization', ownerHeaderA)
+        .query({ status: 'UNMATCHED', receiving_iban: secondIban })
+        .expect(200);
+      expect(
+        listed.body.data.map(
+          (row: { receiving_iban: string }) => row.receiving_iban,
+        ),
+      ).toEqual([secondIban]);
+
+      // The main account (invoices) is replaced: earlier rows stay visible.
+      await request(app.getHttpServer())
+        .patch(`/api/legal-entities/${legalEntityAId}`)
+        .set('Authorization', ownerHeaderA)
+        .send({ iban: 'DE89370400440532013000' })
+        .expect(200);
+      const afterChange = await request(app.getHttpServer())
+        .get('/api/bank-reconciliation/transactions')
+        .set('Authorization', ownerHeaderA)
+        .query({ status: 'UNMATCHED' })
+        .expect(200);
+      expect(afterChange.body.data).toHaveLength(2);
+    });
+
+    it('reports an IBAN of another legal entity when saving, not at import', async () => {
+      const other = await runWithTenantContext(tenantAId, async () =>
+        prismaA.legalEntity.create({
+          data: {
+            tenant_id: tenantAId,
+            name: 'Other Entity GmbH',
+            country_iso: 'AT',
+            is_active: true,
+            iban: secondIban,
+          },
+        }),
+      );
+      try {
+        const attempts = [
+          () =>
+            request(app.getHttpServer()).post(
+              `/api/legal-entities/${legalEntityAId}/bank-accounts`,
+            ),
+          () =>
+            request(app.getHttpServer()).patch(
+              `/api/legal-entities/${legalEntityAId}`,
+            ),
+        ];
+        for (const attempt of attempts) {
+          const res = await attempt()
+            .set('Authorization', ownerHeaderA)
+            .send({ iban: secondIban })
+            .expect(409);
+          expect(res.body.code).toBe('LEGAL_ENTITY_IBAN_IN_USE');
+        }
+      } finally {
+        await runWithTenantContext(tenantAId, async () => {
+          await prismaA.legalEntity.delete({ where: { id: other.id } });
+        });
+      }
+    });
+
+    it('denies non-admin roles and other tenants', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/legal-entities/${legalEntityAId}/bank-accounts`)
+        .set('Authorization', accountingHeaderA)
+        .send({ iban: secondIban })
+        .expect(403);
+      await request(app.getHttpServer())
+        .post(`/api/legal-entities/${legalEntityAId}/bank-accounts`)
+        .set('Authorization', ownerHeaderB)
+        .send({ iban: secondIban })
+        .expect(404);
+    });
   });
 
   describe('rejects unusable files with a specific error code', () => {
@@ -605,6 +936,7 @@ describe('Bank Reconciliation Import (e2e)', () => {
         .expect((res) => {
           expect(res.body.code).toBe('BANK_STATEMENT_INVALID_ENTRY');
           expect(res.body.entry).toBe('1');
+          expect(res.body.field).toBe('REFERENCE');
         });
     });
 
@@ -745,5 +1077,71 @@ describe('Bank Reconciliation Import (e2e)', () => {
       receivingIban: receivingIbanA,
       importedCount: 1,
     });
+  });
+  it('imports a returned direct debit as open work and counts it (AUT-2912)', async () => {
+    await runWithTenantContext(tenantAId, async () => {
+      await prismaA.financeSettings.update({
+        where: { tenant_id: tenantAId },
+        data: { bank_reconciliation_enabled: true },
+      });
+    });
+    const yesterday = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const response = await request(app.getHttpServer())
+      .post('/api/bank-reconciliation/imports')
+      .set('Authorization', ownerHeaderA)
+      .attach(
+        'file',
+        buildCamt053Fixture({
+          receivingIban: receivingIbanA,
+          statementId: 'STMT-A-RETURN',
+          entries: [
+            {
+              amount: '2734.08',
+              currency: 'EUR',
+              cdtDbtInd: 'DBIT',
+              bookingDate: yesterday,
+              bankRef: 'BANK-REF-A-RETURN',
+              referenceText: 'RUECKLASTSCHRIFT RE-2026-0017 mangels Deckung',
+              reversal: true,
+            },
+            {
+              amount: '12.00',
+              currency: 'EUR',
+              cdtDbtInd: 'DBIT',
+              bookingDate: yesterday,
+              bankRef: 'BANK-REF-A-PLAIN-DEBIT',
+            },
+          ],
+        }),
+        'camt053-return.xml',
+      )
+      .expect(200);
+    expect(response.body).toMatchObject({
+      importedCount: 2,
+      importedDebitCount: 1,
+      importedReturnDebitCount: 1,
+    });
+
+    const open = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/transactions?status=UNMATCHED&limit=50')
+      .set('Authorization', ownerHeaderA)
+      .expect(200);
+    const returned = open.body.data.filter(
+      (tx: { is_return_debit: boolean }) => tx.is_return_debit,
+    );
+    expect(returned).toHaveLength(1);
+    expect(returned[0]).toMatchObject({
+      status: 'UNMATCHED',
+      is_credit: false,
+      amount: '2734.08',
+      unallocated_amount: '0.00',
+    });
+    expect(
+      open.body.data.some(
+        (tx: { bank_ref: string }) => tx.bank_ref === 'BANK-REF-A-PLAIN-DEBIT',
+      ),
+    ).toBe(false);
   });
 });

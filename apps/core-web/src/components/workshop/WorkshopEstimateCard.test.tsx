@@ -12,6 +12,7 @@ import type {
   WorkshopEstimateVersionSummary,
 } from '@/api/workshop-estimates'
 import * as estimateApi from '@/api/workshop-estimates'
+import type { WorkshopEstimateOverrunWarning } from '@/api/workshop-estimates'
 import * as customersApi from '@/api/customers'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { WorkshopEstimateCard, describeEstimateOverrun } from './WorkshopEstimateCard'
@@ -119,6 +120,9 @@ function estimate(versions: WorkshopEstimateVersionSummary[], extra: Partial<Wor
     overrun_warning: null,
     send_enabled: false,
     customer_send_blockers: [],
+    current_total_gross: null,
+    deviation_pct: null,
+    deviates: false,
     overrun_threshold_pct: '15.00',
     ...extra,
   }
@@ -440,8 +444,9 @@ describe('WorkshopEstimateCard', () => {
 
     const banner = screen.getByTestId('estimate-overrun-banner')
     expect(within(banner).getByText('Auftrag weicht vom Kostenvoranschlag ab')).toBeTruthy()
-    expect(within(banner).getByText(/€\s270,00/)).toBeTruthy()
-    expect(within(banner).getByText(/Grenzwert: 15 %/)).toBeTruthy()
+    // The amounts stand in the Kostenrahmen above the banner, not twice (AUT-2719).
+    expect(within(banner).queryByText(/€\s270,00/)).toBeNull()
+    expect(within(banner).getByText('Mehr als 15 % über dem freigegebenen Betrag.')).toBeTruthy()
     expect(within(banner).getByText('2 neue Positionen gegenüber dem freigegebenen Kostenvoranschlag.')).toBeTruthy()
   })
 
@@ -612,7 +617,7 @@ describe('WorkshopEstimateCard', () => {
     renderCard()
 
     const row = screen.getByTestId('estimate-version-1')
-    expect(within(row).getByRole('alert').textContent).toContain('PDF konnte nicht erstellt werden (PDF_GENERATION_FAILED).')
+    expect(within(row).getByRole('alert').textContent).toContain('Das PDF konnte nicht erstellt werden. Bitte erneut versuchen.')
     expect(within(row).queryByText(/PDF generation failed/)).toBeNull()
     expect(within(row).getByRole('button', { name: 'Erneut versuchen' })).toBeTruthy()
     expect(within(row).getByRole('button', { name: 'PDF herunterladen' })).toBeTruthy()
@@ -768,6 +773,28 @@ describe('WorkshopEstimateCard send dialog', () => {
     expect(within(dialog).queryByText(/konnte nicht gesendet werden/)).toBeNull()
   })
 
+  it('names the missing customer fields and links to the customer when the send is refused (AUT-2461)', async () => {
+    orderCustomer = CUSTOMER
+    customerRecord.contact_email_ok = true
+    sendMutateAsync.mockRejectedValueOnce(
+      Object.assign(new Error('x'), {
+        status: 422,
+        data: {
+          code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
+          message: 'Customer details are incomplete for the estimate.',
+          missingFields: ['address_street', 'address_zip', 'address_city'],
+        },
+      }),
+    )
+    const dialog = await openSendDialog()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
+    expect(await within(dialog).findByText('Kundendaten unvollständig: Straße, PLZ, Ort')).toBeTruthy()
+    expect(within(dialog).queryByText(/address_/)).toBeNull()
+    const link = within(dialog).getByRole('link', { name: 'Adresse ergänzen' })
+    expect(link.getAttribute('href')).toBe(`/customers/${CUSTOMER.id}`)
+  })
+
   it('maps a send to a completed order to German copy that says the order is closed', async () => {
     orderCustomer = CUSTOMER
     customerRecord.contact_email_ok = true
@@ -817,6 +844,68 @@ describe('WorkshopEstimateCard order refresh', () => {
   })
 })
 
+describe('overrun banner vs. settled line (AUT-2655)', () => {
+  const SETTLED: WorkshopEstimateOverrunWarning = {
+    ...OVERRUN_OVER_THRESHOLD,
+    current_total_gross: '790.08',
+    notified_at: '2026-12-14T10:00:00.000Z',
+    notified_channel: 'PHONE' as const,
+    notified_amount_gross: '790.08',
+    customer_reaction: 'AGREED' as const,
+    requires_customer_notice: false,
+  }
+
+  function renderWith(warning: WorkshopEstimateOverrunWarning) {
+    store.versions = [sentVersion('v1', 1)]
+    syncStore()
+    asMock(estimateApi.useWorkshopOrderEstimate).mockReturnValue({
+      data: estimate(store.versions, { overrun_warning: warning }),
+      isLoading: false,
+      isError: false,
+      error: null,
+    })
+    render(withClient(card()))
+  }
+
+  it('shows only a neutral line when the customer agreed to the current total', () => {
+    renderWith(SETTLED)
+
+    expect(screen.queryByTestId('estimate-overrun-banner')).toBeNull()
+    const line = screen.getByTestId('estimate-overrun-settled')
+    expect(line).toHaveTextContent(/790,08/)
+    expect(line).toHaveTextContent('Zugestimmt')
+    expect(line.className).toContain('text-muted-foreground')
+    expect(line.className).not.toMatch(/warning|destructive/)
+    expect(line.querySelector('svg')).toBeNull()
+  })
+
+  // Same states as "computeEstimateDeviation" in core-api (workshop-estimate-list-deviation.spec.ts): the card
+  // shows the banner exactly where the list says "Weicht ab", plus the declined exception.
+  it.each<[string, WorkshopEstimateOverrunWarning, boolean, 'banner' | 'settled' | 'none']>([
+    ['not notified', OVERRUN_OVER_THRESHOLD, true, 'banner'],
+    [
+      'total rose after the notice',
+      { ...SETTLED, current_total_gross: '850.00', requires_customer_notice: true },
+      true,
+      'banner',
+    ],
+    ['agreed to the current total', SETTLED, false, 'settled'],
+    ['declined', { ...SETTLED, customer_reaction: 'DECLINED' }, false, 'banner'],
+    [
+      'new lines only, not notified',
+      { ...OVERRUN_OVER_THRESHOLD, total_over_threshold: false, new_work_lines: true, new_line_count: 1 },
+      false,
+      'none',
+    ],
+  ])('list and card agree: %s', (_name, warning, listDeviates, shown) => {
+    renderWith(warning)
+
+    expect(screen.queryByTestId('estimate-overrun-banner') !== null).toBe(shown === 'banner')
+    expect(screen.queryByTestId('estimate-overrun-settled') !== null).toBe(shown === 'settled')
+    expect(shown === 'banner').toBe(listDeviates || warning.customer_reaction === 'DECLINED')
+  })
+})
+
 describe('describeEstimateOverrun', () => {
   it('describes only the parts that are flagged', () => {
     expect(
@@ -831,7 +920,7 @@ describe('describeEstimateOverrun', () => {
     ).toEqual(['1 neue Position gegenüber dem freigegebenen Kostenvoranschlag.'])
   })
 
-  it('omits the percentage when the approved total is zero', () => {
+  it('names only the threshold for the total, the amounts stand in the Kostenrahmen (AUT-2719)', () => {
     const [line] = describeEstimateOverrun({
       total_over_threshold: true,
       new_work_lines: false,
@@ -840,8 +929,8 @@ describe('describeEstimateOverrun', () => {
       threshold_pct: '15.00',
       new_line_count: 0,
     })
-    expect(line).not.toContain('%)')
-    expect(line).toContain('Grenzwert: 15 %')
+    expect(line).toBe('Mehr als 15 % über dem freigegebenen Betrag.')
+    expect(line).not.toContain('€')
   })
 })
 

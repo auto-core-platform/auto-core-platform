@@ -6,6 +6,9 @@ export const GewaehrleistungDueList = lazyWithRetry(() => import('@/pages/vehicl
 export const NotFoundPage = lazyWithRetry(() => import('@/pages/NotFoundPage'))
 export const loadInventoryList = () => import('@/pages/InventoryList')
 export const InventoryList = lazyWithRetry(loadInventoryList)
+export const InventoryItemIdGuard = lazyWithRetry(() =>
+  import('@/pages/inventory/InventoryItemIdGuard').then((m) => ({ default: m.InventoryItemIdGuard })),
+)
 export const InventoryLedgerPage = lazyWithRetry(() => import('@/pages/inventory/InventoryLedgerPage'))
 export const loadVendorList = () => import('@/pages/vendors/VendorList')
 export const VendorList = lazyWithRetry(loadVendorList)
@@ -31,6 +34,7 @@ export const PurchaseBillDetailPage = lazyWithRetry(() => import('@/pages/purcha
 export const PurchaseBillCreatePage = lazyWithRetry(() => import('@/pages/purchase-bills/PurchaseBillCreatePage'))
 export const CreditNotesPage = lazyWithRetry(() => import('@/pages/finance/CreditNotesPage'))
 export const CreditNoteDetailPage = lazyWithRetry(() => import('@/pages/finance/CreditNoteDetailPage'))
+export const PayablesPage = lazyWithRetry(() => import('@/pages/finance/PayablesPage'))
 export const ReceivablesPage = lazyWithRetry(() => import('@/pages/finance/ReceivablesPage'))
 export const LegacyOpenItemsPage = lazyWithRetry(() => import('@/pages/finance/LegacyOpenItemsPage'))
 export const AccountingExportReadinessPage = lazyWithRetry(() => import('@/pages/finance/AccountingExportReadinessPage'))

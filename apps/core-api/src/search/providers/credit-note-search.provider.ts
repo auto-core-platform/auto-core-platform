@@ -1,8 +1,12 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectSiteRanked,
-  tierFilter,
+  documentNumberFilters,
   tiersFor,
   type MatchTier,
   type ScoredRow,
@@ -55,8 +59,8 @@ function matchWhere(
 ): Prisma.CreditNoteWhereInput | null {
   const or: Prisma.CreditNoteWhereInput[] = [];
   if (query.kind === 'uuid') or.push({ id: query.text.toLowerCase() });
-  if (query.kind === 'number') {
-    or.push({ credit_number: tierFilter(tier, query.text) });
+  for (const filter of documentNumberFilters(tier, query)) {
+    or.push({ credit_number: filter });
   }
   const customer = customerMatchWhere(query, tier, false);
   if (customer) {
@@ -88,7 +92,7 @@ function toResult({ row, score }: ScoredRow<CreditNoteRow>): SearchResult {
 /** Only finalized credit notes (those with a number) are searchable; drafts have none. */
 export class CreditNoteSearchProvider implements SearchProvider {
   readonly type = 'credit_note';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
+  readonly allowedRoles = listReadRoles(SEARCH_READ_OPERATIONS.credit_note);
 
   constructor(private readonly prisma: PrismaService) {}
 

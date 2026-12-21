@@ -151,7 +151,9 @@ export async function createPipelineDryRunFixture(options?: {
       workshop_task_id: '00000000-0000-4000-8000-000000000006',
       workshop_order_id: '00000000-0000-4000-8000-000000000001',
     }),
-    buildProposalPayload: jest.fn(),
+    buildProposalPayload: jest
+      .fn()
+      .mockResolvedValue({ payload_json: {}, preview_json: {} }),
     buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
     applyAcknowledgment: jest.fn(),
   };
@@ -172,6 +174,7 @@ export async function createPipelineDryRunFixture(options?: {
       }),
     },
     workshopTask: {
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
       create: jest.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
@@ -185,7 +188,9 @@ export async function createPipelineDryRunFixture(options?: {
         return { count: 1 };
       }),
     },
+    $queryRaw: jest.fn().mockResolvedValue([]),
     workshopTaskLineItem: {
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn().mockResolvedValue({
         id: '00000000-0000-4000-8000-000000000004',
         catalog_item_id: '00000000-0000-4000-8000-000000000099',

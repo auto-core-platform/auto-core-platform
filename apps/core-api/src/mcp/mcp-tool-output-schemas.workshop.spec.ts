@@ -2,7 +2,6 @@ import { mcpWorkshopOutputSchemas } from './mcp-tool-output-schemas.workshop.js'
 
 const order = (odometer: number | null, fuel_level: number | null) => ({
   id: 'order-1',
-  tenant_id: 'tenant-1',
   site_id: 'site-1',
   order_number: 'WO-2026-0001',
   status: 'SCHEDULED',

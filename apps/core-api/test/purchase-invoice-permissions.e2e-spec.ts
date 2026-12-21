@@ -41,8 +41,8 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
     return {
       vendorId,
       vendorInvoiceNumber: `PERM-${n}`,
-      invoiceDate: now.toISOString(),
-      dueDate: now.toISOString(),
+      invoiceDate: now.toISOString().slice(0, 10),
+      dueDate: now.toISOString().slice(0, 10),
       items: [{ description: 'x', quantity: 1, unitPrice: 1 }],
     };
   };
@@ -135,6 +135,12 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
     ['detail', 'get', () => `${BILLS}/${invoiceId}`, false],
     ['create', 'post', () => BILLS, true],
     ['update', 'patch', () => `${BILLS}/${invoiceId}`, true],
+    [
+      'assign legal entity',
+      'patch',
+      () => `${BILLS}/${invoiceId}/legal-entity`,
+      true,
+    ],
     ['post', 'patch', () => `${BILLS}/${invoiceId}/post`, false],
     ['pay', 'patch', () => `${BILLS}/${invoiceId}/pay`, false],
     ['cancel', 'patch', () => `${BILLS}/${invoiceId}/cancel`, true],
@@ -159,6 +165,7 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
     'capped count',
     'summary',
     'detail',
+    'assign legal entity',
     'post',
     'pay',
     'cancel',
@@ -207,12 +214,14 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
         (await call('post', BILLS, bearers.OWNER, body(n)).expect(201)).body
           .id as string;
       const paidId = await create('acc-pay');
-      await call('patch', `${BILLS}/${paidId}/post`, bearers.ACCOUNTING).expect(
-        200,
-      );
-      await call('patch', `${BILLS}/${paidId}/pay`, bearers.ACCOUNTING).expect(
-        200,
-      );
+      const posted = await call(
+        'patch',
+        `${BILLS}/${paidId}/post`,
+        bearers.ACCOUNTING,
+      ).expect(200);
+      await call('patch', `${BILLS}/${paidId}/pay`, bearers.ACCOUNTING, {
+        amount: Number(posted.body.total_amount),
+      }).expect(200);
       const cancelId = await create('acc-cancel');
       await call(
         'patch',
@@ -254,8 +263,12 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
         body(`ok-${role}`),
       ).expect(201);
       const id = created.body.id as string;
-      await call('patch', `${BILLS}/${id}/post`, auth).expect(200);
-      await call('patch', `${BILLS}/${id}/pay`, auth).expect(200);
+      const posted = await call('patch', `${BILLS}/${id}/post`, auth).expect(
+        200,
+      );
+      await call('patch', `${BILLS}/${id}/pay`, auth, {
+        amount: Number(posted.body.total_amount),
+      }).expect(200);
     });
 
     it('cancels a posted bill and copies it as a draft (AUT-1539)', async () => {

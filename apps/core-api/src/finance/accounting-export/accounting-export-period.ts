@@ -1,8 +1,10 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 
+import { isCalendarDateString } from '../../common/validation/calendar-date.js';
+
 export function parseIsoDateOnly(value: string): Date {
   const parsed = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(parsed.getTime())) {
+  if (!isCalendarDateString(value)) {
     throw new UnprocessableEntityException({
       code: 'EXPORT_INVALID_RANGE',
       message: 'Invalid export date range.',
@@ -33,7 +35,10 @@ export function resolveFiscalYearStartMonth(
   return profileMonth ?? settingsMonth ?? 1;
 }
 
-function fiscalYearForDate(date: Date, fiscalYearStartMonth: number): number {
+export function fiscalYearForDate(
+  date: Date,
+  fiscalYearStartMonth: number,
+): number {
   const month = date.getUTCMonth() + 1;
   const year = date.getUTCFullYear();
   return month < fiscalYearStartMonth ? year - 1 : year;

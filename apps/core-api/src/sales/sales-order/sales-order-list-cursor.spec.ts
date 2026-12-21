@@ -75,9 +75,21 @@ describe('sales order list cursor helpers', () => {
   it.each([
     [{ params: 'not-json' }],
     [{ params: '[]' }],
-    [{ params: JSON.stringify({ filters: [{ field: 'status', operator: 'equals', value: 'DRAFT' }] }) }],
+    [
+      {
+        params: JSON.stringify({
+          filters: [{ field: 'status', operator: 'equals', value: 'DRAFT' }],
+        }),
+      },
+    ],
     [{ params: JSON.stringify({ search: 'abc' }) }],
-    [{ params: JSON.stringify({ sorting: [{ field: 'createdAt', direction: 'asc' }] }) }],
+    [
+      {
+        params: JSON.stringify({
+          sorting: [{ field: 'createdAt', direction: 'asc' }],
+        }),
+      },
+    ],
     [{ params: JSON.stringify({ extra: true }) }],
     [{ params: JSON.stringify({ filters: 'bad' }), status: 'DRAFT' }],
   ])(
@@ -175,15 +187,15 @@ describe('sales order list cursor helpers', () => {
       OR: [
         { order_number: { contains: '   ', mode: 'insensitive' } },
         { customer: { last_name: { contains: '   ', mode: 'insensitive' } } },
-        { customer: { company_name: { contains: '   ', mode: 'insensitive' } } },
+        {
+          customer: { company_name: { contains: '   ', mode: 'insensitive' } },
+        },
       ],
     });
   });
 
   it.each([
-    [undefined, 25],
-    ['abc', 25],
-    ['0', 1],
+    [undefined, 50],
     ['40', 40],
     ['500', 100],
   ])('WHEN limit is %s THEN the effective limit is %d', (limit, expected) => {

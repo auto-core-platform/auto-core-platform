@@ -55,6 +55,11 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'own_record',
   ]),
   'HrController.getAttendance': op('hr.attendance.read', ADMINS, 'tenant'),
+  'HrController.attendanceDayTotals': op(
+    'hr.attendance.read',
+    ADMINS,
+    'tenant',
+  ),
   'HrController.attendanceSummary': op('hr.attendance.read', ADMINS, 'tenant'),
   'HrController.employeeClock': op('hr.attendance.read', ADMINS, 'tenant'),
   'HrController.punchEmployee': op('hr.attendance.punch', ADMINS, 'tenant'),
@@ -118,6 +123,8 @@ export const PEOPLE_OPERATIONS: OperationTable = {
   'HrController.getWorkSchedule': op('hr.schedule.read', BACK_OFFICE, 'site'),
   'HrController.createWorkSchedule': op('hr.schedule.create', ADMINS, 'site'),
   'HrController.updateWorkSchedule': op('hr.schedule.update', ADMINS, 'site'),
+  // Deleting a planned version changes the schedule like an update does (AUT-3042).
+  'HrController.deleteWorkSchedule': op('hr.schedule.update', ADMINS, 'site'),
   // The employee detail lists accounts to link, so employee.update holders (SALES) may read the list too.
   'TenantMemberController.findAll': op(
     'employee.update',

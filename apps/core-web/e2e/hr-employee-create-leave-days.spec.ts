@@ -83,6 +83,8 @@ for (const width of [1280, 375]) {
 
     await page.getByRole('button', { name: '+ Mitarbeiter' }).click()
     const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: 'Mitarbeiter anlegen' })).toBeVisible()
+    await expect(dialog.getByText('Teammitglied der Werkstatt hinzufügen.')).toHaveCount(0)
     await dialog.getByLabel('Name', { exact: true }).fill('Test Tage')
     await dialog.getByLabel('Urlaub (Tage)').fill('25')
     await expect(dialog.getByLabel('Urlaub (Min.)')).toHaveCount(0)
@@ -95,10 +97,11 @@ for (const width of [1280, 375]) {
     await expect.poll(() => posted()).not.toBeNull()
     expect(posted()).toMatchObject({ name: 'Test Tage', annualLeaveDays: 25 })
     expect(posted()).not.toHaveProperty('annualLeaveMinutes')
-    // AUT-1408: the detail of the new employee is open right after creating, with the open setup steps.
+    // AUT-1408: the detail of the new employee is open right after creating; AUT-2449: without a "Nächste Schritte" box.
     const sheet = page.getByRole('dialog')
-    await expect(sheet.getByTestId('employee-setup-checklist').getByRole('listitem')).toHaveText(['Arbeitszeit prüfen', 'Standort festlegen', 'Konto verknüpfen'])
-    await testInfo.attach(`hr-employee-created-detail-setup-de-${width}`, {
+    await expect(sheet.getByTestId('employee-detail-sheet')).toBeVisible()
+    await expect(sheet.getByText('Nächste Schritte')).toHaveCount(0)
+    await testInfo.attach(`hr-employee-created-detail-no-next-steps-de-${width}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
@@ -132,7 +135,7 @@ for (const width of [1280, 375]) {
     await dialog.getByRole('button', { name: 'Anlegen' }).click()
     await expect.poll(() => posted()).not.toBeNull()
     expect(posted()).toMatchObject({ name: 'Anna Buero', role: 'ACCOUNTING' })
-    await expect(page.getByTestId('employee-setup-checklist')).toBeVisible()
+    await expect(page.getByTestId('employee-detail-sheet')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toBeHidden()
     // With the sheet closed, name and role can only come from the list.
@@ -172,7 +175,7 @@ for (const width of [1280, 375]) {
 }
 
 const INVALID_CREATE_CASES = [
-  { slug: 'sort-order', label: 'Reihenfolge im Planer', message: 'Reihenfolge im Planer muss eine nicht negative Ganzzahl sein' },
+  { slug: 'sort-order', label: 'Position im Planer', message: 'Position im Planer muss eine nicht negative Ganzzahl sein' },
   { slug: 'leave-days', label: 'Urlaub (Tage)', message: 'Urlaubstage müssen eine nicht negative Zahl sein' },
 ]
 for (const width of [1280, 375]) {
@@ -208,4 +211,24 @@ for (const width of [1280, 375]) {
       expect(problems).toEqual([])
     })
   }
+}
+
+for (const [lang, create, subtitle, oldPlanner, planner, defaultLanguage] of [
+  ['de', '+ Mitarbeiter', 'Teammitglied der Werkstatt hinzufügen.', 'Reihenfolge im Planer', 'Position im Planer', 'Standardsprache des Betriebs'],
+  ['en', '+ Employee', 'Add a team member to the workshop.', 'Planner order', 'Planner position', 'Workshop default language'],
+] as const) {
+  test(`AUT-2637: WHEN the create dialog opens THEN there is no subtitle and the fields are clearly named (${lang})`, async ({ page }, testInfo) => {
+    if (lang === 'en') await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { problems } = await setupEmployeeCreateRoutes(page, created)
+    await new AutoCorePage(page, '').navigate('/hr/employees')
+    await page.getByRole('button', { name: create }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText(subtitle)).toHaveCount(0)
+    await expect(dialog.getByText(oldPlanner)).toHaveCount(0)
+    await expect(dialog.getByText(planner)).toBeVisible()
+    await expect(dialog.getByRole('combobox', { name: lang === 'de' ? 'Muttersprache' : 'Mother Language' })).toContainText(defaultLanguage)
+    await testInfo.attach(`hr-employee-create-dialog-labels-${lang}-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
 }

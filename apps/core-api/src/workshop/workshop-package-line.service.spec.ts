@@ -77,6 +77,7 @@ function build(
       findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     },
     workshopTask: {
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn().mockResolvedValue({
         line_items_version: 3,
         workshop_order: {
@@ -123,6 +124,7 @@ function build(
     catalogItemDefaultLocation: { findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn().mockResolvedValue([]),
     workshopTaskLineItem: {
+      findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn(({ data }: { data: Record<string, unknown> }) => {
         const row = { id: `line-${created.length + 1}`, ...data };
         created.push(row);
@@ -171,6 +173,22 @@ describe('WorkshopPackageLineService', () => {
     expect(new Set(created.map((r) => r.package_group_id)).size).toBe(1);
     expect(result.lineItemsVersion).toBe(4);
     expect(tx.workshopTask.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers 422 ESTIMATE_TOTAL_TOO_LARGE and adds no line when the order is already near the cap (AUT-2495)', async () => {
+    const { service, tx, created } = build();
+    tx.workshopTaskLineItem.findMany.mockResolvedValue([
+      {
+        quantity: dec(1),
+        unit_price: dec('9999999.00'),
+        gross_unit_price: null,
+      },
+    ]);
+
+    await expect(
+      service.addPackage('order-1', 'task-1', 'pkg-1'),
+    ).rejects.toMatchObject({ response: { code: 'ESTIMATE_TOTAL_TOO_LARGE' } });
+    expect(created).toHaveLength(0);
   });
 
   it('reserves the package part line from free stock at the site (AUT-2038)', async () => {
@@ -280,7 +298,10 @@ describe('WorkshopPackageLineService', () => {
   it('refuses an invoiced order and a role without task write access', async () => {
     await expect(
       build({ status: 'INVOICED' }).service.addPackage('o', 't', 'p'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'WORKSHOP_ORDER_ALREADY_INVOICED' },
+    });
     await expect(
       build({ role: 'TECH' }).service.addPackage('o', 't', 'p'),
     ).rejects.toBeInstanceOf(ForbiddenException);

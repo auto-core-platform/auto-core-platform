@@ -1,8 +1,12 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectSiteRanked,
-  tierFilter,
+  documentNumberFilters,
   tiersFor,
   type MatchTier,
   type ScoredRow,
@@ -50,8 +54,8 @@ function matchWhere(
 ): Prisma.SalesOrderWhereInput | null {
   const or: Prisma.SalesOrderWhereInput[] = [];
   if (query.kind === 'uuid') or.push({ id: query.text.toLowerCase() });
-  if (query.kind === 'number') {
-    or.push({ order_number: tierFilter(tier, query.text) });
+  for (const filter of documentNumberFilters(tier, query)) {
+    or.push({ order_number: filter });
   }
   const vehicle = vehicleMatchWhere(query, tier);
   if (vehicle) or.push({ vehicle: { ...vehicle, tenant_id: tenantId } });
@@ -74,7 +78,7 @@ function toResult({ row, score }: ScoredRow<SalesOrderRow>): SearchResult {
 
 export class SalesOrderSearchProvider implements SearchProvider {
   readonly type = 'sales_order';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
+  readonly allowedRoles = listReadRoles(SEARCH_READ_OPERATIONS.sales_order);
 
   constructor(private readonly prisma: PrismaService) {}
 

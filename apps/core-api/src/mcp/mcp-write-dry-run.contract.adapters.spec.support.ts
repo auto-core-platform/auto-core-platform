@@ -94,16 +94,23 @@ export function buildRealAdapterServices(): RealAdapterServices {
     employee: {
       findFirst: jest.fn().mockResolvedValue({ id: 'employee-1' }),
     },
+    laborEntry: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     workshopTask: {
       findFirst: jest.fn().mockResolvedValue({
         id: TASK_ID,
         status: WorkshopTaskStatus.IN_PROGRESS,
         workshop_order_id: ORDER_ID,
+        mechanic_id: 'employee-1',
+        bay_id: null,
         workshop_order: {
           id: ORDER_ID,
           site_id: SITE_ID,
           status: WorkshopOrderStatus.IN_PROGRESS,
           purpose: 'CUSTOMER_REPAIR',
+          mechanic_id: null,
+          bay_id: null,
         },
       }),
       findMany: jest
@@ -190,7 +197,7 @@ export function buildRealAdapterServices(): RealAdapterServices {
   const workshopMediaUploadMcp = new WorkshopMediaUploadMcpService(
     sharedPrisma as never,
     tenantContext as never,
-    siteContext as never,
+    { memberSiteIds: () => Promise.resolve([SITE_ID]) } as never,
     mediaStorage,
   );
 
@@ -229,6 +236,7 @@ export function buildRealAdapterServices(): RealAdapterServices {
     { enqueueInTx: outboxEnqueueInTx } as never,
     new NotificationCloudTasksService(),
     { observe: jest.fn().mockResolvedValue(null) } as never,
+    { emitVersion: jest.fn().mockResolvedValue(undefined) } as never,
   );
   const estimateSendVersion = jest.spyOn(workshopEstimates, 'sendVersion');
   const estimateCreateForOrder = jest.spyOn(

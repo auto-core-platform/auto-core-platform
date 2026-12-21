@@ -1,0 +1,38 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { changeUiLanguage } from '@/lib/i18n'
+import { LineNumberInput } from './LineNumberInput'
+
+afterEach(cleanup)
+
+describe('LineNumberInput price display (AUT-2695)', () => {
+  beforeEach(async () => {
+    await changeUiLanguage('de')
+  })
+
+  it('shows a whole price with two decimals and a comma', () => {
+    render(<LineNumberInput kind='price' value={95} ariaLabel='Einzelpreis' onCommit={vi.fn()} />)
+    expect(screen.getByLabelText('Einzelpreis')).toHaveValue('95,00')
+  })
+
+  it('keeps quantity and hours as plain numbers', () => {
+    render(<LineNumberInput kind='qty' value={2} ariaLabel='Menge' onCommit={vi.fn()} />)
+    expect(screen.getByLabelText('Menge')).toHaveValue('2')
+  })
+
+  it('does not save again when the formatted text is left unchanged', () => {
+    const onCommit = vi.fn()
+    render(<LineNumberInput kind='price' value={95} ariaLabel='Einzelpreis' onCommit={onCommit} />)
+    fireEvent.blur(screen.getByLabelText('Einzelpreis'))
+    expect(onCommit).not.toHaveBeenCalled()
+  })
+
+  it('still parses a typed comma price', () => {
+    const onCommit = vi.fn()
+    render(<LineNumberInput kind='price' value={95} ariaLabel='Einzelpreis' onCommit={onCommit} />)
+    const input = screen.getByLabelText('Einzelpreis')
+    fireEvent.change(input, { target: { value: '12,5' } })
+    fireEvent.blur(input)
+    expect(onCommit).toHaveBeenCalledWith(12.5)
+  })
+})

@@ -541,7 +541,7 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       await waitFor(() => expect(confirmCalls()).toHaveLength(1))
       const body = JSON.parse(String((confirmCalls()[0][1] as RequestInit).body)) as Record<string, unknown>
       expect(body).toMatchObject({
-        transactionVersion: 1,
+        expectedVersion: 1,
         allocations: [
           { invoiceId: 'inv-6', amount: '204.00' },
           { invoiceId: 'inv-8', amount: '47.40' },
@@ -623,7 +623,7 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       await waitFor(() => {
         const call = mockFetchWithAuth.mock.calls.find(([url]) => String(url).endsWith('/tx-1/confirm'))
         expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({
-          transactionVersion: 1,
+          expectedVersion: 1,
           allocations: [{ invoiceId: 'inv-9', amount: '300.00' }],
           source: 'MANUAL',
         })
@@ -690,13 +690,13 @@ describe('BankReconciliationPage bank reference and compact reasons (AUT-1100)',
     })
   }
 
-  it('Scenario 1: list row shows reference_text and the stable bank_ref, not one instead of the other', async () => {
+  it('Scenario 1 (AUT-2599): list row shows reference_text once and no bank_ref chip', async () => {
     mockBankRows([TX_WITH_BOTH])
     renderPage()
 
     const row = await screen.findByRole('option', { name: /Max Mustermann/i })
     expect(within(row).getByText(TX_WITH_BOTH.reference_text)).toBeInTheDocument()
-    expect(within(row).getByText(/MREF-90042/)).toBeInTheDocument()
+    expect(within(row).queryByText(/MREF-90042/)).not.toBeInTheDocument()
   })
 
   it('Scenario 1: selected transaction panel shows bank_ref as its own labelled field next to reference_text', async () => {
@@ -715,8 +715,7 @@ describe('BankReconciliationPage bank reference and compact reasons (AUT-1100)',
     renderPage()
 
     const rows = await screen.findAllByRole('option')
-    expect(within(rows[0]).getByText(/MREF-90043/)).toBeInTheDocument()
-    expect(within(rows[1]).getByText(/MREF-90044/)).toBeInTheDocument()
+    expect(rows).toHaveLength(2)
     expect(screen.getByText('MREF-90043')).toBeInTheDocument()
     expect(screen.queryByText(new RegExp(deFinance.bankReconciliation.referenceLabel))).not.toBeInTheDocument()
   })
@@ -880,6 +879,29 @@ describe('BankReconciliationPage persistent undo (AUT-1098)', () => {
     fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.ignored.debits }))
     fireEvent.click(await screen.findByRole('option', { name: /Debit Lieferant/i }))
     expect(screen.queryByRole('button', { name: deFinance.bankReconciliation.actions.undo })).not.toBeInTheDocument()
+  })
+
+  it('offers undo on a debit that a person ignored (AUT-2914), unlike one skipped on import', async () => {
+    const ignoredByPerson = {
+      ...TX_IGNORED_DEBIT,
+      ignored_reason: 'Keine Rechnung in ACP',
+      ignored_by: 'buchhaltung@example.com',
+      ignored_at: '2026-11-12T09:30:00.000Z',
+    }
+    mockFetchWithAuth.mockImplementation(async (url: string) => {
+      if (url.includes('status=IGNORED')) {
+        const debits = url.includes('direction=DEBIT')
+        return jsonResponse({ data: debits ? [ignoredByPerson] : [], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
+    })
+
+    renderPage()
+    openTab('Ignoriert')
+    fireEvent.click(await screen.findByRole('button', { name: deFinance.bankReconciliation.ignored.debits }))
+    fireEvent.click(await screen.findByRole('option', { name: /Debit Lieferant/i }))
+    expect(await screen.findByTestId('bank-ignored-detail')).toHaveTextContent('Keine Rechnung in ACP')
+    expect(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.undo })).toBeEnabled()
   })
 
   it('Scenario 3: hides undo button and Cmd+K undo action for roles without bank-reconciliation access', async () => {
@@ -1117,7 +1139,12 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
     vi.restoreAllMocks()
   })
 
-  it('Scenario 1: undo refused with FISCAL_PERIOD_LOCKED toasts the fiscal-lock copy and keeps the row matched', async () => {
+  it.each([
+    ['FISCAL_PERIOD_LOCKED', 422],
+    ['BANK_PERIOD_LOCKED', 422],
+    ['BANK_UNDO_NOT_LATEST', 409],
+    ['BANK_UNDO_INVOICE_CHANGED', 409],
+  ] as const)('Scenario 1: undo refused with %s toasts the explaining copy and keeps the row matched', async (code, status) => {
     const errorSpy = vi.spyOn(toast, 'error')
     mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.includes('status=MATCHED')) {
@@ -1126,11 +1153,12 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
       if (url === '/api/bank-reconciliation/transactions/tx-1/undo' && init?.method === 'POST') {
         return jsonResponse(
           {
-            statusCode: 422,
-            code: 'FISCAL_PERIOD_LOCKED',
+            statusCode: status,
+            code,
             message: 'Transaction date 2026-11-10 is in a locked fiscal period.',
+            lockDay: '2026-11-30',
           },
-          422,
+          status,
         )
       }
       return jsonResponse(EMPTY_PAGE)
@@ -1144,7 +1172,11 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
     fireEvent.click(await screen.findByRole('button', { name: deFinance.bankReconciliation.undoDialog.confirm }))
 
     await waitFor(() => {
-      expect(errorSpy).toHaveBeenCalledWith(deErrors.codes.FISCAL_PERIOD_LOCKED)
+      expect(errorSpy).toHaveBeenCalledWith(
+        code in deErrors.lockedOn
+          ? deErrors.lockedOn[code as keyof typeof deErrors.lockedOn].replace('{{lockDay}}', '30.11.2026')
+          : deErrors.codes[code],
+      )
     })
     expect(errorSpy).not.toHaveBeenCalledWith(deFinance.bankReconciliation.toast.undoFailed)
     expect(screen.getByRole('option', { name: /Max Mustermann/i })).toBeInTheDocument()
@@ -1426,7 +1458,7 @@ describe('BankReconciliationPage upload errors (AUT-1323)', () => {
   it('shows the entry number for BANK_STATEMENT_INVALID_ENTRY', async () => {
     mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === '/api/bank-reconciliation/imports' && init?.method === 'POST') {
-        return jsonResponse({ statusCode: 400, code: 'BANK_STATEMENT_INVALID_ENTRY', entry: '3' }, 400)
+        return jsonResponse({ statusCode: 400, code: 'BANK_STATEMENT_INVALID_ENTRY', entry: '3', field: 'AMOUNT' }, 400)
       }
       return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
     })
@@ -1436,7 +1468,7 @@ describe('BankReconciliationPage upload errors (AUT-1323)', () => {
     fireEvent.change(input, { target: { files: [new File(['x'], 'no-ref.xml')] } })
     await waitFor(() =>
       expect(errorSpy).toHaveBeenCalledWith(
-        deErrors.codes.BANK_STATEMENT_INVALID_ENTRY.replace('{{entry}}', '3'),
+        'Buchung 3: Betrag fehlt oder ist ungültig. Bitte die Datei bei der Bank prüfen.',
       ),
     )
   })
@@ -1484,6 +1516,10 @@ describe('BankReconciliationPage ignore reason (AUT-1320)', () => {
       }
       if (url === '/api/bank-reconciliation/transactions/tx-2/suggestions') return jsonResponse({ data: [] })
       if (url === '/api/bank-reconciliation/transactions/tx-2/ignore' && init?.method === 'POST') {
+        if (ignoreStatus === 0) throw new TypeError('Failed to fetch')
+        if (ignoreStatus === 409) {
+          return jsonResponse({ statusCode: 409, code: 'BANK_RECONCILIATION_CONFLICT', message: 'nope' }, 409)
+        }
         if (ignoreStatus !== 200) return jsonResponse({ message: 'nope' }, ignoreStatus)
         return jsonResponse({ id: 'tx-2', status: 'IGNORED', version: 2, unallocatedAmount: '400.00', allocations: [] })
       }
@@ -1537,7 +1573,7 @@ describe('BankReconciliationPage ignore reason (AUT-1320)', () => {
 
   it('shows the ignoreFailed toast when the ignore request fails', async () => {
     const errorSpy = vi.spyOn(toast, 'error')
-    mockIgnoreApi(500)
+    mockIgnoreApi(0)
     renderPage()
     expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
 

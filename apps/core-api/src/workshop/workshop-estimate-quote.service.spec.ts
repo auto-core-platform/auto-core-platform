@@ -8,6 +8,7 @@ const VEHICLE = '22222222-2222-4222-8222-222222222222';
 function build(role: string | null = 'ADMIN') {
   const prisma = {
     workshopOrder: { findFirst: jest.fn(), findFirstOrThrow: jest.fn() },
+    vehicle: { findFirst: jest.fn().mockResolvedValue({ customer_id: CUSTOMER }) },
   };
   const tenantContext = {
     getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
@@ -23,7 +24,7 @@ function build(role: string | null = 'ADMIN') {
     createForOrder: jest.fn().mockResolvedValue({
       id: 'e1',
       estimate_number: 'KV-2026-0001',
-      versions: [{ version: 1 }],
+      versions: [{ id: 'v1', version: 1 }],
     }),
   };
   const service = new WorkshopEstimateQuoteService(
@@ -48,8 +49,10 @@ describe('WorkshopEstimateQuoteService', () => {
       orderNumber: 'WO-1',
       estimateId: 'e1',
       estimateNumber: 'KV-2026-0001',
+      versionId: 'v1',
       version: 1,
       reused: false,
+      warnings: [],
     });
     expect(intake.createForEstimate).toHaveBeenCalledWith(
       expect.not.objectContaining({ odometer: expect.anything() }),
@@ -59,7 +62,45 @@ describe('WorkshopEstimateQuoteService', () => {
         where: expect.objectContaining({ tenant_id: 't1', site_id: 's1' }),
       }),
     );
-    expect(estimates.createForOrder).toHaveBeenCalledWith('o1', dto);
+    expect(estimates.createForOrder).toHaveBeenCalledWith('o1', dto, undefined);
+  });
+
+  it('AUT-2539: passes "vom Kunden angefragt" on to the estimate create', async () => {
+    const { service, prisma, estimates } = build();
+    prisma.workshopOrder.findFirst.mockResolvedValue(null);
+    const unrequested = { ...dto, requested_by_customer: false };
+
+    await service.create(unrequested);
+
+    expect(estimates.createForOrder).toHaveBeenCalledWith(
+      'o1',
+      unrequested,
+      false,
+    );
+  });
+
+  it('AUT-2531: creates with a customer that is not the holder and warns (no block)', async () => {
+    const { service, prisma, intake } = build();
+    prisma.workshopOrder.findFirst.mockResolvedValue(null);
+    prisma.vehicle.findFirst.mockResolvedValue({
+      customer_id: '33333333-3333-4333-8333-333333333333',
+    });
+
+    await expect(service.create(dto)).resolves.toMatchObject({
+      orderId: 'o1',
+      warnings: ['CUSTOMER_NOT_VEHICLE_HOLDER'],
+    });
+    expect(intake.createForEstimate).toHaveBeenCalledWith(
+      expect.objectContaining({ customerId: CUSTOMER, vehicleId: VEHICLE }),
+    );
+  });
+
+  it('AUT-2531: no warning for a vehicle without holder', async () => {
+    const { service, prisma } = build();
+    prisma.workshopOrder.findFirst.mockResolvedValue(null);
+    prisma.vehicle.findFirst.mockResolvedValue({ customer_id: null });
+
+    await expect(service.create(dto)).resolves.toMatchObject({ warnings: [] });
   });
 
   it('reuses the open order and creates the missing estimate', async () => {
@@ -77,10 +118,11 @@ describe('WorkshopEstimateQuoteService', () => {
     await expect(service.create(dto)).resolves.toMatchObject({
       orderId: 'o9',
       estimateId: 'e1',
+      versionId: 'v1',
       reused: true,
     });
     expect(intake.createForEstimate).not.toHaveBeenCalled();
-    expect(estimates.createForOrder).toHaveBeenCalledWith('o9', dto);
+    expect(estimates.createForOrder).toHaveBeenCalledWith('o9', dto, undefined);
   });
 
   it('returns the existing estimate of a reused order without creating another', async () => {
@@ -96,7 +138,7 @@ describe('WorkshopEstimateQuoteService', () => {
         {
           id: 'e7',
           estimate_number: 'KV-2026-0007',
-          versions: [{ version: 3 }],
+          versions: [{ id: 'v3', version: 3 }],
         },
       ],
     });
@@ -104,8 +146,10 @@ describe('WorkshopEstimateQuoteService', () => {
     await expect(service.create(dto)).resolves.toMatchObject({
       estimateId: 'e7',
       estimateNumber: 'KV-2026-0007',
+      versionId: 'v3',
       version: 3,
       reused: true,
+      warnings: [],
     });
     expect(estimates.createForOrder).not.toHaveBeenCalled();
   });

@@ -1,17 +1,88 @@
-import type { AccountingExportBlocker } from './accounting-export.types.js';
+import { Prisma } from '@prisma/client';
+import type {
+  AccountingExportBlocker,
+  AccountingExportBlockerCode,
+  AccountingExportCandidate,
+  AccountingExportLeftOut,
+  AccountingExportLeftOutDocument,
+} from './accounting-export.types.js';
 
-const PROFILE_LIMIT_CODES: ReadonlySet<AccountingExportBlocker['code']> =
-  new Set(['PURCHASE_PROFILE_UNSUPPORTED', 'PURCHASE_TAX_RATE_UNSUPPORTED']);
+/** Incoming bills the profile cannot carry (AUT-2430). */
+const PURCHASE_LIMIT_CODES: ReadonlySet<AccountingExportBlockerCode> = new Set([
+  'PURCHASE_PROFILE_UNSUPPORTED',
+  'PURCHASE_TAX_RATE_UNSUPPORTED',
+]);
 
 /**
- * Bills the profile cannot carry stay visible in the readiness but must not
- * block the run: nobody can fix a posted bill, so they are left out of the
- * export (and its manifest) and sales documents stay exportable (AUT-2430).
+ * Sales documents the profile cannot book however it is configured: a tax mode
+ * the format has no key for (margin scheme with RZL, 0 % invoices) and cancelled
+ * invoices, which carry no posting (AUT-2876).
+ */
+const DOCUMENT_LIMIT_CODES: ReadonlySet<AccountingExportBlockerCode> = new Set([
+  'UNSUPPORTED_EXPORT_TAX_MODE',
+  'CANCELLED_DOCUMENT',
+]);
+
+function isLimitCode(code: AccountingExportBlockerCode): boolean {
+  return PURCHASE_LIMIT_CODES.has(code) || DOCUMENT_LIMIT_CODES.has(code);
+}
+
+function leftOutReason(candidate: {
+  blockers: readonly AccountingExportBlocker[];
+}): AccountingExportBlocker | null {
+  const purchase = candidate.blockers.find((entry) =>
+    PURCHASE_LIMIT_CODES.has(entry.code),
+  );
+  if (purchase) {
+    return purchase;
+  }
+  // A fixable problem (missing account, ownership) still blocks the run, so
+  // the document stays blocked until it is fixed.
+  if (!candidate.blockers.every((entry) => isLimitCode(entry.code))) {
+    return null;
+  }
+  return (
+    candidate.blockers.find((entry) => DOCUMENT_LIMIT_CODES.has(entry.code)) ??
+    null
+  );
+}
+
+/**
+ * Documents the profile cannot carry stay visible but must not block the run:
+ * nobody can fix a posted document, so they are left out of the export file
+ * and reported in the preview, the manifest and the run history.
  */
 export function isLeftOutOfExport(candidate: {
   blockers: readonly AccountingExportBlocker[];
 }): boolean {
-  return candidate.blockers.some((entry) =>
-    PROFILE_LIMIT_CODES.has(entry.code),
+  return leftOutReason(candidate) !== null;
+}
+
+export function summarizeLeftOut(
+  candidates: readonly AccountingExportCandidate[],
+): AccountingExportLeftOut {
+  const documents: AccountingExportLeftOutDocument[] = [];
+  for (const candidate of candidates) {
+    const reason = leftOutReason(candidate);
+    if (reason) {
+      documents.push({
+        id: candidate.id,
+        kind: candidate.kind,
+        number: candidate.number,
+        date: candidate.date,
+        grossTotal: candidate.grossTotal ?? null,
+        code: reason.code,
+        message: reason.message,
+      });
+    }
+  }
+  const gross = documents.reduce(
+    (sum, document) => sum.add(document.grossTotal ?? 0),
+    new Prisma.Decimal(0),
   );
+  return {
+    documentCount: documents.length,
+    grossTotal: gross.toFixed(2),
+    documents,
+  };
 }

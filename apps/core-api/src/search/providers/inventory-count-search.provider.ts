@@ -1,7 +1,12 @@
+import {
+  listReadRoles,
+  SEARCH_READ_OPERATIONS,
+} from '../provider-read-roles.js';
 import type { InventoryCountStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectSiteRanked,
+  documentNumberFilters,
   tierFilter,
   tiersFor,
   type MatchTier,
@@ -40,14 +45,15 @@ function matchWhere(
   tier: MatchTier,
 ): Prisma.InventoryCountWhereInput | null {
   if (query.kind === 'uuid') return { id: query.text.toLowerCase() };
-  if (query.kind === 'number') {
-    return { count_number: tierFilter(tier, query.text) };
-  }
+  const or: Prisma.InventoryCountWhereInput[] = documentNumberFilters(
+    tier,
+    query,
+  ).map((filter) => ({ count_number: filter }));
   if (query.kind === 'name') {
     // The free-text description on the count sheet, e.g. "Jahresinventur Reifenlager".
-    return { description: tierFilter(tier, query.text) };
+    or.push({ description: tierFilter(tier, query.text) });
   }
-  return null;
+  return or.length > 1 ? { OR: or } : (or[0] ?? null);
 }
 
 /** Subtitle is `STATUS · Site`; the web localizes the leading status value. */
@@ -67,7 +73,7 @@ function toResult({ row, score }: ScoredRow<InventoryCountRow>): SearchResult {
 export class InventoryCountSearchProvider implements SearchProvider {
   readonly type = 'inventory_count';
   /** Same roles as `stock.count.read` (InventoryCountController.list). */
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'] as const;
+  readonly allowedRoles = listReadRoles(SEARCH_READ_OPERATIONS.inventory_count);
 
   constructor(private readonly prisma: PrismaService) {}
 

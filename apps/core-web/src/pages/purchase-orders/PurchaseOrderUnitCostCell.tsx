@@ -6,7 +6,7 @@ import type { PurchaseOrderItem } from "@/api/types";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { getErrorMessage } from "@/lib/error-utils";
-import { parseDecimalInput } from "@/lib/decimal-input";
+import { parseEuroInput } from "@/lib/euro-input";
 import { formatCurrency } from "@/lib/utils";
 
 export function UnitCostCell({
@@ -56,7 +56,7 @@ export function UnitCostCell({
 
   const commit = (fromBlur = false) => {
     if (settled.current || draft === null) return;
-    const value = parseDecimalInput(draft);
+    const value = parseEuroInput(draft);
     if (value === null || value < 0) {
       if (fromBlur) {
         close();
@@ -86,7 +86,7 @@ export function UnitCostCell({
         inputMode="decimal"
         aria-label={t("purchaseOrders.detail.editCost")}
         value={draft}
-        aria-invalid={parseDecimalInput(draft) === null || undefined}
+        aria-invalid={parseEuroInput(draft) === null || undefined}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => commit(true)}
         onKeyDown={(e) => {

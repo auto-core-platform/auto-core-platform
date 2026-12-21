@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -16,11 +17,30 @@ import { useCustomer, useUpdateCustomer } from '@/api/customers'
 import type { components } from '@/api/generated/openapi'
 import type { WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
 import type { Customer } from '@/api/types'
+import type { SignatureInput } from '@/api/estimate-signature'
+import {
+  AutosignSendButtons,
+  AutosignTabletChoice,
+  useEstimateAutosignOptions,
+} from '@/components/workshop/EstimateSendAutosign'
+import {
+  EstimatePrivacyAlongsideHint,
+  useEstimatePrivacyAlongside,
+} from '@/components/workshop/EstimatePrivacyAlongside'
 import { getErrorBody } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
+import {
+  getMissingCustomerFields,
+  isAddressField,
+  missingCustomerFieldLabels,
+  type MissingCustomerField,
+} from '@/lib/customer-identity-error'
 
-/** How the version reaches the customer: an emailed link, or printed and handed over at the counter. */
-export type EstimateSendChannel = 'EMAIL' | 'IN_PERSON'
+/** How the version reaches the customer: an emailed link, printed and handed over at the counter, or with autosign. */
+export type EstimateSendChannel = 'EMAIL' | 'IN_PERSON' | 'AUTOSIGN'
+
+/** Id of the placeholder for a revision that is only created when the advisor confirms the send (AUT-1923). */
+export const PENDING_REVISION_ID = 'pending-revision'
 
 export type EstimateSendCustomer = components['schemas']['WorkshopCustomerSummaryDto']
 
@@ -36,12 +56,48 @@ export function describeSendError(error: unknown): string {
   return i18n.t('estimateSend.genericError', { ns: 'workshop' })
 }
 
+function SendErrorAlert({
+  message,
+  missingFields,
+  customerId,
+}: {
+  message: string
+  missingFields: MissingCustomerField[]
+  customerId?: string
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Alert variant='destructive'>
+      <AlertDescription>{message}</AlertDescription>
+      {missingFields.length > 0 && customerId && (
+        <Link
+          to={`/customers/${encodeURIComponent(customerId)}`}
+          className='inline-flex min-h-11 items-center font-medium underline underline-offset-2'
+        >
+          {missingFields.some(isAddressField) ? t('issueConfirm.addAddress') : t('issueConfirm.openCustomer')}
+        </Link>
+      )}
+    </Alert>
+  )
+}
+
+function describeSendFailure(
+  error: unknown,
+  missing: MissingCustomerField[],
+  t: (key: 'issueConfirm.customerIncomplete', options: { fields: string }) => string,
+): string {
+  if (missing.length === 0) return describeSendError(error)
+  return t('issueConfirm.customerIncomplete', { fields: missingCustomerFieldLabels(missing, (key) => String(i18n.t(key))) })
+}
+
 interface EstimateSendDialogProps {
   version: WorkshopEstimateVersionSummary | null
   customer: EstimateSendCustomer | null
+  /** The order of the estimate; only context for the privacy declaration sent along (AUT-2736). */
+  workshopOrderId?: string
   isSending: boolean
   /** Sends the version. Rejects with the API error, which the dialog shows. */
-  onSend: (version: WorkshopEstimateVersionSummary, channel: EstimateSendChannel) => Promise<void>
+  onSend: (version: WorkshopEstimateVersionSummary, channel: EstimateSendChannel, signature?: SignatureInput) => Promise<void>
   onClose: () => void
 }
 
@@ -49,36 +105,164 @@ interface BodyProps extends Omit<EstimateSendDialogProps, 'version'> {
   version: WorkshopEstimateVersionSummary
 }
 
-function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose }: BodyProps) {
+function SendRecipientSummary({ email }: { email: string }) {
   const { t } = useTranslation('workshop')
-  const customerQuery = useCustomer<Customer>(customer?.id ?? '')
+  return (
+    <>
+      <dl className='space-y-1'>
+        <div className='flex gap-2'>
+          <dt className='text-muted-foreground'>{t('estimateSend.recipient')}</dt>
+          <dd className='min-w-0 break-words font-medium'>{email || '—'}</dd>
+        </div>
+        <div className='flex gap-2'>
+          <dt className='text-muted-foreground'>{t('estimateSend.validity')}</dt>
+          <dd className='font-medium'>{t('estimateSend.validityValue')}</dd>
+        </div>
+      </dl>
+      {!email && <p className='text-muted-foreground'>{t('estimateSend.emailMissing')}</p>}
+    </>
+  )
+}
+
+function EmailConfirmation({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean
+  disabled: boolean
+  onChange: (checked: boolean) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='flex items-start gap-2'>
+      <Checkbox
+        id='estimate-send-email-confirmed'
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(next) => onChange(next === true)}
+      />
+      <Label htmlFor='estimate-send-email-confirmed' className='font-normal leading-snug'>
+        {t('estimateSend.emailConfirmed')}
+      </Label>
+    </div>
+  )
+}
+
+function useEstimateSend({
+  version,
+  customer,
+  needsConfirmation,
+  onSend,
+}: Pick<BodyProps, 'version' | 'customer' | 'onSend'> & { needsConfirmation: boolean }) {
+  const { t } = useTranslation('workshop')
   const updateCustomer = useUpdateCustomer()
-  const [emailConfirmed, setEmailConfirmed] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [missingFields, setMissingFields] = useState<MissingCustomerField[]>([])
   const [working, setWorking] = useState<EstimateSendChannel | null>(null)
 
-  const email = (customerQuery.data?.email ?? customer?.email ?? '').trim()
-  const hasEmail = email.length > 0
-  const contactConfirmedOnServer = customerQuery.data?.contact_email_ok === true
-  const needsConfirmation = hasEmail && !contactConfirmedOnServer
-  const busy = working !== null || isSending
-  const canPrint = !busy
-  const canEmail = !busy && hasEmail && !customerQuery.isLoading && !(needsConfirmation && !emailConfirmed)
-
-  const handleSend = async (channel: EstimateSendChannel) => {
+  const handleSend = async (channel: EstimateSendChannel, signature?: SignatureInput) => {
     setError(null)
+    setMissingFields([])
     setWorking(channel)
     try {
       if (channel === 'EMAIL' && needsConfirmation && customer) {
         await updateCustomer.mutateAsync({ id: customer.id, data: { contact_email_ok: true } })
       }
-      await onSend(version, channel)
+      await onSend(version, channel, signature)
     } catch (sendError: unknown) {
-      setError(describeSendError(sendError))
+      const missing = getMissingCustomerFields(sendError)
+      setMissingFields(missing)
+      setError(describeSendFailure(sendError, missing, t))
     } finally {
       setWorking(null)
     }
   }
+  return { error, missingFields, working, handleSend }
+}
+
+/** The customer's address and whether the advisor must confirm that it may be used. */
+function useSendRecipient(customer: BodyProps['customer']) {
+  const customerQuery = useCustomer<Customer>(customer?.id ?? '')
+  const email = (customerQuery.data?.email ?? customer?.email ?? '').trim()
+  const needsConfirmation = email.length > 0 && customerQuery.data?.contact_email_ok !== true
+  return { email, needsConfirmation, isLoading: customerQuery.isLoading }
+}
+
+/** One send button; it reads "Wird gesendet…" while its own channel is working. */
+function SendChannelButton({
+  channel,
+  working,
+  label,
+  variant,
+  disabled,
+  onSend,
+}: {
+  channel: EstimateSendChannel
+  working: EstimateSendChannel | null
+  label: string
+  variant?: 'outline'
+  disabled: boolean
+  onSend: (channel: EstimateSendChannel) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Button variant={variant} className='min-h-11' onClick={() => onSend(channel)} disabled={disabled}>
+      {working === channel ? t('estimateSend.sending') : label}
+    </Button>
+  )
+}
+
+function SendFooter({
+  autosign,
+  working,
+  busy,
+  canEmail,
+  onSend,
+  onClose,
+}: {
+  autosign: ReturnType<typeof useEstimateAutosignOptions>
+  working: EstimateSendChannel | null
+  busy: boolean
+  canEmail: boolean
+  onSend: (channel: EstimateSendChannel, signature?: SignatureInput) => Promise<void>
+  onClose: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <DialogFooter className='sm:flex-wrap sm:space-x-0 sm:gap-2'>
+      <Button variant='outline' className='min-h-11' onClick={onClose} disabled={busy}>
+        {t('estimateSend.cancel')}
+      </Button>
+      <SendChannelButton
+        channel='EMAIL'
+        working={working}
+        label={t('estimateSend.sendEmail')}
+        variant='outline'
+        disabled={!canEmail}
+        onSend={(channel) => void onSend(channel)}
+      />
+      <SendChannelButton
+        channel='IN_PERSON'
+        working={working}
+        label={t('estimateSend.printHandOver')}
+        disabled={busy}
+        onSend={(channel) => void onSend(channel)}
+      />
+      <AutosignSendButtons autosign={autosign} busy={busy} onSend={(signature) => void onSend('AUTOSIGN', signature)} />
+    </DialogFooter>
+  )
+}
+
+function EstimateSendDialogBody({ version, customer, workshopOrderId, isSending, onSend, onClose }: BodyProps) {
+  const { t } = useTranslation('workshop')
+  const [emailConfirmed, setEmailConfirmed] = useState(false)
+  const { email, needsConfirmation, isLoading } = useSendRecipient(customer)
+  const autosign = useEstimateAutosignOptions(version.id, version.id !== PENDING_REVISION_ID)
+  const alongside = useEstimatePrivacyAlongside(customer?.id, workshopOrderId, autosign.options?.legalEntityId, autosign.options !== null)
+  const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend: alongside.after(onSend) })
+  const busy = working !== null || isSending
+  const canEmail = !busy && email.length > 0 && !isLoading && (!needsConfirmation || emailConfirmed)
 
   return (
     <DialogContent>
@@ -88,51 +272,14 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
       </DialogHeader>
 
       <div className='space-y-4 text-sm'>
-        <dl className='space-y-1'>
-          <div className='flex gap-2'>
-            <dt className='text-muted-foreground'>{t('estimateSend.recipient')}</dt>
-            <dd className='min-w-0 break-words font-medium'>{hasEmail ? email : '—'}</dd>
-          </div>
-          <div className='flex gap-2'>
-            <dt className='text-muted-foreground'>{t('estimateSend.validity')}</dt>
-            <dd className='font-medium'>{t('estimateSend.validityValue')}</dd>
-          </div>
-        </dl>
-
-        {!hasEmail && <p className='text-muted-foreground'>{t('estimateSend.emailMissing')}</p>}
-
-        {needsConfirmation && (
-          <div className='flex items-start gap-2'>
-            <Checkbox
-              id='estimate-send-email-confirmed'
-              checked={emailConfirmed}
-              disabled={busy}
-              onCheckedChange={(checked) => setEmailConfirmed(checked === true)}
-            />
-            <Label htmlFor='estimate-send-email-confirmed' className='font-normal leading-snug'>
-              {t('estimateSend.emailConfirmed')}
-            </Label>
-          </div>
-        )}
-
-        {error && (
-          <Alert variant='destructive'>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        <SendRecipientSummary email={email} />
+        {needsConfirmation && <EmailConfirmation checked={emailConfirmed} disabled={busy} onChange={setEmailConfirmed} />}
+        <AutosignTabletChoice autosign={autosign} disabled={busy} />
+        <EstimatePrivacyAlongsideHint alongside={alongside} disabled={busy} />
+        {error && <SendErrorAlert message={error} missingFields={missingFields} customerId={customer?.id} />}
       </div>
 
-      <DialogFooter className='sm:flex-wrap sm:space-x-0 sm:gap-2'>
-        <Button variant='outline' className='min-h-11' onClick={onClose} disabled={busy}>
-          {t('estimateSend.cancel')}
-        </Button>
-        <Button variant='outline' className='min-h-11' onClick={() => void handleSend('EMAIL')} disabled={!canEmail}>
-          {working === 'EMAIL' ? t('estimateSend.sending') : t('estimateSend.sendEmail')}
-        </Button>
-        <Button className='min-h-11' onClick={() => void handleSend('IN_PERSON')} disabled={!canPrint}>
-          {working === 'IN_PERSON' ? t('estimateSend.sending') : t('estimateSend.printHandOver')}
-        </Button>
-      </DialogFooter>
+      <SendFooter autosign={autosign} working={working} busy={busy} canEmail={canEmail} onSend={handleSend} onClose={onClose} />
     </DialogContent>
   )
 }

@@ -17,6 +17,7 @@ describe('CustomerController offset list pagination (AUT-1581)', () => {
       { assertNoOffsetCustomFieldFilters } as unknown as CustomerListService,
       {} as never,
       {} as never,
+      {} as never,
     );
   });
 
@@ -24,14 +25,14 @@ describe('CustomerController offset list pagination (AUT-1581)', () => {
     controller.findAll(query);
 
   it.each([undefined, 'all', 'true'] as const)(
-    'caps GET /customers without paging params at 25 (restricted=%s)',
+    'caps GET /customers without paging params at 50 (restricted=%s)',
     async (restricted) => {
       const result = await list({ restricted });
 
       expect(findAll).toHaveBeenCalledWith(
         expect.objectContaining({
           skip: 0,
-          take: 25,
+          take: 50,
           orderBy: [
             { company_name: 'asc' },
             { last_name: 'asc' },
@@ -40,9 +41,10 @@ describe('CustomerController offset list pagination (AUT-1581)', () => {
         }),
         undefined,
         restricted,
+        false,
       );
       expect(result).toMatchObject({
-        meta: { page: 1, pageSize: 25, total: 60, pageCount: 3 },
+        meta: { page: 1, pageSize: 50, total: 60, pageCount: 2 },
       });
     },
   );
@@ -54,10 +56,25 @@ describe('CustomerController offset list pagination (AUT-1581)', () => {
       expect.objectContaining({ skip: 0, take: 100 }),
       undefined,
       undefined,
+      false,
     );
     expect(result).toMatchObject({
       meta: { page: 1, pageSize: 100, pageCount: 1 },
     });
+  });
+
+  it.each([
+    { pageSize: 'abc' },
+    { pageSize: '-1' },
+    { pageSize: '0' },
+    { page: 'abc' },
+    { page: '-5' },
+    { limit: '10' },
+  ])('rejects %j with 400 INVALID_PAGINATION (AUT-2619)', async (query) => {
+    await expect(list(query)).rejects.toMatchObject({
+      response: { code: 'INVALID_PAGINATION' },
+    });
+    expect(findAll).not.toHaveBeenCalled();
   });
 
   it('keeps an explicit sortField without the default order', async () => {
@@ -73,6 +90,7 @@ describe('CustomerController offset list pagination (AUT-1581)', () => {
       expect.objectContaining({ skip: 10, take: 10 }),
       undefined,
       undefined,
+      false,
     );
     expect(result).toMatchObject({
       meta: { page: 2, pageSize: 10, pageCount: 6 },

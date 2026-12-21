@@ -1,10 +1,11 @@
 import { Type } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayNotEmpty,
   IsArray,
   IsInt,
   IsNumber,
+  IsOptional,
   IsUUID,
   Min,
   ValidateNested,
@@ -28,13 +29,15 @@ export class PartsRequisitionItemDto {
 }
 
 export class CreatePartsRequisitionDto {
-  @ApiProperty({
-    description: 'Vehicle-make Brand the sheet is raised for.',
+  @ApiPropertyOptional({
+    description:
+      'Vehicle-make Brand the sheet is raised for. Omit for vehicles that are not linked to a brand; then every line must belong to such a vehicle.',
     example: 1,
   })
+  @IsOptional()
   @IsInt()
   @Min(1)
-  vehicleMakeBrandId!: number;
+  vehicleMakeBrandId?: number;
 
   @ApiProperty({ type: [PartsRequisitionItemDto] })
   @IsArray()

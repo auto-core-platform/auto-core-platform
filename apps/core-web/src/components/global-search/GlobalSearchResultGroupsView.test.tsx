@@ -7,6 +7,7 @@ import type { SearchGroup } from '@/api/search'
 import { PrefixHelp, RecentItemsGroup, SearchResults } from './GlobalSearchResultGroupsView'
 
 const mocks = vi.hoisted(() => ({ role: 'OWNER' as string }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: mocks.role } }) }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role as FixtureRole) }))
 
 const ACTIVE_SITE = 'site-active'
@@ -242,8 +243,8 @@ describe('SearchResults', () => {
 
   it('shows the no-match message only when nothing else is on offer', () => {
     renderResults()
-    expect(screen.getByText(/Keine Teile, Kunden, Fahrzeuge, Aufträge oder Befehle passen zu „muster“/)).toBeInTheDocument()
-    expect(screen.getByText(/^Teilenummer, Bezeichnung, vollständigen Namen/)).toBeInTheDocument()
+    expect(screen.getByText('Keine Treffer für „muster“.')).toBeInTheDocument()
+    expect(screen.queryByText(/^Teilenummer, Bezeichnung, vollständigen Namen/)).not.toBeInTheDocument()
 
     cleanup()
     renderResults({ hasSections: true })
@@ -255,7 +256,7 @@ describe('SearchResults', () => {
     try {
       renderResults({ query: 'Bremsbeläge', groups: [{ type: 'mechanic_task', results: [] }] })
       expect(screen.getByText('Keine Ihrer Aufgaben passt zu „Bremsbeläge“.')).toBeInTheDocument()
-      expect(screen.getByText('Aufgabentitel, Kennzeichen oder Auftragsnummer versuchen.')).toBeInTheDocument()
+      expect(screen.queryByText('Aufgabentitel, Kennzeichen oder Auftragsnummer versuchen.')).not.toBeInTheDocument()
       expect(screen.queryByText(/Vollständigen Namen/)).not.toBeInTheDocument()
     } finally {
       mocks.role = 'OWNER'
@@ -428,6 +429,25 @@ describe('PrefixHelp', () => {
     render(<PrefixHelp />)
 
     for (const prefix of ['k:', 'fz:', 'a:', 'r:', 't:']) expect(screen.getByText(prefix)).toBeInTheDocument()
+    expect(screen.queryByText('Mit Präfix gezielt suchen:')).not.toBeInTheDocument()
     expect(screen.getByText(/Werkstattaufträge/)).toBeInTheDocument()
+  })
+
+  afterEach(() => {
+    mocks.role = 'OWNER'
+  })
+
+  it.each([
+    ['TECH', ['mt'], ['k', 'r', 'g', 'op', 'er', 'm', 'u', 'f', 's', 'iv']],
+    ['SALES', ['k', 'r', 'oa', 'rf', 'iv'], ['m', 'u', 'f', 's', 'op', 'mt']],
+    ['DEMO', ['k', 'r', 'a'], ['g', 'oa', 'rf', 'iv', 'm', 'u', 'f', 's', 'op', 'mt']],
+    ['ACCOUNTING', ['k', 'a', 'r', 'g', 'l', 'er', 'op', 'iv'], ['m', 'u', 'f', 's', 'oa', 'rf', 'mt']],
+    ['ADMIN', ['k', 'm', 'u', 'f', 's', 'op', 'oa', 'iv'], ['mt']],
+  ])('WHEN %s opens the help THEN only prefixes of searchable areas are offered (AUT-2610)', (role, shown, hidden) => {
+    mocks.role = role
+    render(<PrefixHelp />)
+
+    for (const prefix of shown) expect(screen.getByText(`${prefix}:`)).toBeInTheDocument()
+    for (const prefix of hidden) expect(screen.queryByText(`${prefix}:`)).not.toBeInTheDocument()
   })
 })

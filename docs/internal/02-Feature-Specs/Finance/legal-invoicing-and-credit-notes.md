@@ -124,6 +124,7 @@ For a partial credit on a per-rate (AUT-1087) invoice, allocate net per credited
 - On original locked periods, a new credit uses the open-period date and leaves the original unchanged. A lock advance racing issuance must serialize with the same finance-settings row lock.
 - Missing/invalid active site → 422 `ACTIVE_SITE_REQUIRED`; wrong tenant/site document → 404; role denial → 403; malformed payload → 400; stale version, idempotency mismatch or exceeded remaining credit → 409; locked fiscal date or incomplete/unsupported legal profile → 422.
 - Business error codes include `SELLER_IDENTITY_INCOMPLETE` with `missingFields`, `CUSTOMER_IDENTITY_INCOMPLETE`, `AT_RECIPIENT_UID_REQUIRED`, `CUSTOMER_VAT_ID_INVALID` (field `vat_id` on customer writes), `SOURCE_DOCUMENT_REQUIRED`, `ACCOUNTING_MAPPING_INCOMPLETE`, `FISCAL_PERIOD_LOCKED`, `UNSUPPORTED_TAX_PROFILE`, `LEGACY_DOCUMENT_UNSUPPORTED`, `CREDIT_LIMIT_EXCEEDED`. Do not disclose foreign document existence in diagnostics.
+- Customer address rule (AUT-2711): the address (street, zip, city) is a prerequisite for an order, not for creating or changing a customer. Customer create and update (API, dialog, contact card, MCP `propose_customer_create`) never refuse a missing address; they mark it "Für Aufträge nötig" / "Needed for orders" (MCP: warning `ADDRESS_NEEDED_FOR_ORDER`). Order creation keeps answering `422 CUSTOMER_IDENTITY_INCOMPLETE`. The name rule is the same everywhere: private customers need first AND last name, businesses a company name.
 
 ### Amount credit / price reduction (AUT-1348)
 

@@ -27,8 +27,8 @@ export function GlobalSearchContextActionGroup({
           >
             {Icon ? <Icon aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" /> : null}
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate font-medium">{action.label}</span>
-              <span className="truncate text-xs text-muted-foreground">{action.description}</span>
+              <span className="line-clamp-2 break-words font-medium">{action.label}</span>
+              <span className="line-clamp-2 break-words text-xs text-muted-foreground">{action.description}</span>
             </div>
           </CommandItem>
         )

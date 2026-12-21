@@ -18,7 +18,10 @@ import {
   lockSitesAndAssertActive,
 } from '../site/document-retarget.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { resolveSiteTimeZone } from '../sales/helpers/invoice-number.helpers.js';
+import {
+  calendarDateInTimeZone,
+  resolveSiteTimeZone,
+} from '../sales/helpers/invoice-number.helpers.js';
 import {
   buildInvoiceSnapshotV2,
   type InvoiceSnapshotV2,
@@ -111,6 +114,27 @@ export async function loadOrderingCustomer(
   });
 }
 
+/** The draft date moves to the issue day; the supply date keeps the old draft day and the due date follows the new day. */
+function redateInvoiceToIssueDay<
+  T extends Pick<
+    Invoice,
+    'date' | 'supply_date_from' | 'supply_date_to' | 'due_date_manual'
+  >,
+>(invoice: T, issueDate: Date, timeZone: string): T {
+  // Same default as computeInvoiceDates: the draft's calendar day in the site time zone, as noon UTC.
+  const draftDay = new Date(
+    `${calendarDateInTimeZone(invoice.date, timeZone)}T12:00:00.000Z`,
+  );
+  const supplyFrom = invoice.supply_date_from ?? draftDay;
+  return {
+    ...invoice,
+    date: issueDate,
+    supply_date_from: supplyFrom,
+    supply_date_to: invoice.supply_date_to ?? supplyFrom,
+    due_date_manual: false,
+  };
+}
+
 @Injectable()
 export class InvoiceSnapshotCommitService {
   constructor(private readonly siteContext: SiteContextService) {}
@@ -120,6 +144,7 @@ export class InvoiceSnapshotCommitService {
     tenantId: string,
     sourceIdentity: InvoiceSourceIdentity,
     date: Date,
+    options?: { fallbackDate?: Date },
   ): Promise<InvoiceCommitmentContext> {
     assertBrandingWriterEnabled();
 
@@ -138,11 +163,12 @@ export class InvoiceSnapshotCommitService {
       sourceOwnership.legalEntityId,
     );
     await lockSitesAndAssertActive(tx, tenantId, [sourceOwnership.siteId]);
-    await lockFinanceSettingsAndAssertOpen(
+    const effectiveDate = await lockFinanceSettingsAndAssertOpen(
       tx,
       tenantId,
       date,
       sourceOwnership.legalEntityId,
+      options?.fallbackDate,
     );
     await lockInvoiceSource(tx, tenantId, authorizedSiteIds, sourceIdentity);
 
@@ -159,6 +185,7 @@ export class InvoiceSnapshotCommitService {
       sourceIdentity,
       authorizedSiteIds: [...authorizedSiteIds],
       ownership,
+      ...(effectiveDate !== date ? { issueDate: effectiveDate } : {}),
     };
   }
 
@@ -175,16 +202,35 @@ export class InvoiceSnapshotCommitService {
       invoiceNumber?: string;
       /** Trade-in allowance netted on a vehicle sale. Only the UID threshold reads it; it is not billed here. */
       inKindCredit?: Prisma.Decimal;
+      /** False for read-only callers (the preview): the brand logo row is read, not locked. */
+      lockLogo?: boolean;
+      /** AUT-3314: a draft date inside the fiscal lock is replaced by today (supply dates stay), if today is open. */
+      redateIfLocked?: boolean;
     },
   ): Promise<PreparedInvoiceSnapshot> {
-    const { tx, tenantId, invoice, margin, inKindCredit } = input;
+    const { tx, tenantId, margin, inKindCredit } = input;
+    let invoice = input.invoice;
     const invoiceNumber = input.invoiceNumber ?? invoice.invoice_number ?? '';
     assertSupportedTaxProfile(invoice.tax_mode);
     const commitmentContext =
       input.commitmentContext ??
-      (await this.lockCommitmentContext(tx, tenantId, invoice, invoice.date));
+      (await this.lockCommitmentContext(
+        tx,
+        tenantId,
+        invoice,
+        invoice.date,
+        input.redateIfLocked ? { fallbackDate: new Date() } : undefined,
+      ));
     assertCommitmentContextMatches(tenantId, invoice, commitmentContext);
     const { ownership } = commitmentContext;
+    const timeZone = await resolveSiteTimeZone(tx, tenantId, ownership.siteId);
+    if (commitmentContext.issueDate) {
+      invoice = redateInvoiceToIssueDay(
+        invoice,
+        commitmentContext.issueDate,
+        timeZone,
+      );
+    }
 
     if (input.lockInvoiceRow !== false) {
       await this.lockInvoiceRow(tx, tenantId, invoice.id);
@@ -216,7 +262,6 @@ export class InvoiceSnapshotCommitService {
       profile,
     );
 
-    const timeZone = await resolveSiteTimeZone(tx, tenantId, ownership.siteId);
     const paymentDays = resolveInvoicePaymentTermsDays(
       invoice.customer,
       seller,
@@ -233,6 +278,7 @@ export class InvoiceSnapshotCommitService {
       tenantId,
       ownership.legalEntityId,
       committedAt,
+      { lockLogo: input.lockLogo ?? true },
     );
     const tenantDefaultLocale = await loadTenantDefaultLocale(tx, tenantId);
     const documentLocale = resolveCustomerDocumentLanguage(

@@ -49,7 +49,7 @@ async function openOrder(
   page: Page,
   options: { status: string; loaner: Record<string, unknown> | null; returnStatus?: number },
 ) {
-  const state = { loanerClosed: false }
+  const state = { loanerClosed: false, handedOver: false }
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   // App shell and side panels of the order page: empty answers, so an unmocked 5xx cannot hide in the error check.
   const emptyPaths = [
@@ -67,6 +67,8 @@ async function openOrder(
     route.fulfill(json({ mechanics: [], bays: [], resources: [] })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  // No check-in record yet: the footer decides its single primary action from it.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '' }))
   for (const path of emptyPaths) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json({ data: [] })))
   }
@@ -78,7 +80,11 @@ async function openOrder(
     const order = {
       ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0006' }),
       status: options.status,
-      loanerBooking: state.loanerClosed ? null : options.loaner,
+      loanerBooking: state.loanerClosed
+        ? null
+        : state.handedOver && options.loaner
+          ? { ...options.loaner, status: 'HANDED_OVER' }
+          : options.loaner,
     }
     return route.fulfill(json(order))
   })
@@ -98,6 +104,16 @@ async function openOrder(
       return route.fulfill(json({ id: BOOKING_ID, status: action === 'cancel' ? 'CANCELLED' : 'NO_SHOW' }, 201))
     })
   }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1/last-odometer'), (route) =>
+    route.fulfill(json({ odometer: null, recordedAt: null })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1/damages'), (route) =>
+    route.fulfill(json({ data: [] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/hand-over`), (route) => {
+    state.handedOver = true
+    return route.fulfill(json({ id: BOOKING_ID, status: 'HANDED_OVER' }, 201))
+  })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/return`), (route) => {
     if (options.returnStatus && options.returnStatus >= 400) return route.fulfill(json({ message: 'Rückgabe fehlgeschlagen' }, options.returnStatus))
     state.loanerClosed = true
@@ -130,6 +146,7 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
     await expect(page.getByRole('dialog')).toBeHidden()
     await expect(page.getByTestId('order-open-loaner-notice')).toHaveCount(0)
+    await expect(page.getByTestId('order-loaner-actions')).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('order-open-loaner-returned-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -153,6 +170,30 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
       })
     }
   })
+
+  // AUT-2524: the header badge must not keep "Reserviert" after "Übergabe speichern" (no reload).
+  for (const width of [375, 1280]) {
+    test(`hand-over updates the header badge without reload (de, ${width}px)`, async ({ page }, testInfo) => {
+      const errors = collectBrowserErrors(page)
+      await page.setViewportSize({ width, height: 900 })
+      await openOrder(page, { status: 'COMPLETED', loaner: { ...loanerSummary, status: 'RESERVED' } })
+      const actions = page.getByTestId('order-loaner-actions')
+      const fact = page.getByTestId('order-loaner-fact')
+      await expect(fact).toContainText('Reserviert')
+      await actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerHandOver }).click()
+      await page.getByLabel('Kilometerstand').fill('15000')
+      await page.getByRole('radio', { name: '¼' }).click()
+      await page.getByLabel('Führerschein geprüft').check()
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect(page.getByRole('dialog')).toBeHidden()
+      await expect(fact).not.toContainText('Reserviert')
+      await expect(fact).toContainText('Übergeben')
+      await expect(actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerHandOver })).toHaveCount(0)
+      await expect(actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerExtend })).toBeVisible()
+      expect(errors).toEqual([])
+      await testInfo.attach(`order-loaner-handed-over-badge-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
 
   test('a failed return keeps the dialog and the notice', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })

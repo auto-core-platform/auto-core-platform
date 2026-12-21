@@ -1,25 +1,19 @@
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatNumber } from '@/lib/format'
+import { parseEuroToCents } from '@/lib/euro-input'
 import type { LoanerReturnCostPreview, ReturnLoanerBookingPayload } from '@/api/loaner-vehicles'
 
 export type LoanerCostBearer = 'CUSTOMER' | 'GOODWILL' | 'WARRANTY'
 
 export type LoanerReturnCostForm = {
   bearer: LoanerCostBearer
-  /** Amount in EUR as typed (comma or dot). */
+  /** Amount in EUR as typed ("1.250,00", "25,5", "1250"). */
   amount: string
   reason: string
 }
 
-export function parseEuroToCents(raw: string): number | null {
-  const normalized = raw.trim().replace(',', '.')
-  if (!normalized) return null
-  const value = Number(normalized)
-  if (!Number.isFinite(value) || value < 0) return null
-  return Math.round(value * 100)
-}
-
+/** Editable euro value in the UI number format, no grouping: 3900 -> "39,00". */
 export function centsToEuroInput(cents: number): string {
-  return (cents / 100).toFixed(2)
+  return formatNumber(cents / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })
 }
 
 export function initialReturnCostForm(preview: LoanerReturnCostPreview): LoanerReturnCostForm {

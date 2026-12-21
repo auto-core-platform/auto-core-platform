@@ -1,6 +1,7 @@
 import {
   ConflictException,
   InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { LocationType, Prisma } from '@prisma/client';
@@ -85,6 +86,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('4.0'),
       quantity_reserved: new Prisma.Decimal('2.5'),
+      catalog_item: { unit: 'l' },
     });
     prisma.$executeRaw.mockResolvedValue(1);
 
@@ -110,6 +112,7 @@ describe('AtpService', () => {
         location_id: true,
         quantity_on_hand: true,
         quantity_reserved: true,
+        catalog_item: { select: { unit: true } },
       },
     });
     expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
@@ -128,6 +131,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('1'),
       quantity_reserved: new Prisma.Decimal('0'),
+      catalog_item: { unit: 'l' },
     });
     prisma.$executeRaw.mockResolvedValue(0);
 
@@ -136,12 +140,59 @@ describe('AtpService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  describe.each([
+    [
+      'reserveOnHand',
+      (service: AtpService, quantity: number) =>
+        service.reserveOnHand({ stockId: STOCK_ID, quantity }),
+    ],
+    [
+      'deductOnHandForSale',
+      (service: AtpService, quantity: number) =>
+        service.deductOnHandForSale({
+          stockId: STOCK_ID,
+          quantity,
+          tenantId: TENANT_ID,
+          siteId: SITE_ID,
+        }),
+    ],
+  ])('AUT-2553 whole-unit check in %s', (_name, run) => {
+    const mockStock = (unit: string) => {
+      prisma.inventoryStock.findFirst.mockResolvedValue({
+        id: STOCK_ID,
+        location_id: LOCATION_ID,
+        quantity_on_hand: new Prisma.Decimal('10'),
+        quantity_reserved: new Prisma.Decimal('0'),
+        catalog_item: { unit },
+      });
+      prisma.$executeRaw.mockResolvedValue(1);
+    };
+
+    it.each(['pcs', 'set'])('rejects 0.5 %s without writing', async (unit) => {
+      mockStock(unit);
+
+      await expect(run(service, 0.5)).rejects.toMatchObject({
+        response: { code: 'STOCK_QUANTITY_NOT_WHOLE' },
+      });
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    it('accepts 2.5 l', async () => {
+      mockStock('l');
+
+      await run(service, 2.5);
+
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('releases reserved quantity with the inverse conditional predicate', async () => {
     prisma.inventoryStock.findFirst.mockResolvedValue({
       id: STOCK_ID,
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('4'),
       quantity_reserved: new Prisma.Decimal('2'),
+      catalog_item: { unit: 'l' },
     });
     prisma.$executeRaw.mockResolvedValue(1);
 
@@ -161,6 +212,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('4'),
       quantity_reserved: new Prisma.Decimal('1'),
+      catalog_item: { unit: 'l' },
     });
     prisma.$executeRaw.mockResolvedValue(1);
 
@@ -194,6 +246,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('1'),
       quantity_reserved: new Prisma.Decimal('0'),
+      catalog_item: { unit: 'l' },
     });
     prisma.$executeRaw.mockResolvedValue(0);
 
@@ -213,6 +266,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('4'),
       quantity_reserved: new Prisma.Decimal('0'),
+      catalog_item: { unit: 'l' },
     });
     transactionClient.$executeRaw.mockResolvedValue(1);
 
@@ -236,12 +290,10 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('1'),
       quantity_reserved: new Prisma.Decimal('1.1'),
+      catalog_item: { unit: 'l' },
     });
     const loggerError = jest
-      .spyOn(
-        (service as unknown as { logger: { error: jest.Mock } }).logger,
-        'error',
-      )
+      .spyOn(Logger.prototype, 'error')
       .mockImplementation();
 
     await expect(
@@ -265,12 +317,10 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('1'),
       quantity_reserved: new Prisma.Decimal('1.1'),
+      catalog_item: { unit: 'l' },
     });
     const loggerError = jest
-      .spyOn(
-        (service as unknown as { logger: { error: jest.Mock } }).logger,
-        'error',
-      )
+      .spyOn(Logger.prototype, 'error')
       .mockImplementation();
 
     await expect(
@@ -283,6 +333,27 @@ describe('AtpService', () => {
     );
   });
 
+  it('sums read-side availability as 0 for a bin reserved above on-hand instead of failing (AUT-3123)', () => {
+    const loggerError = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation();
+
+    const totals = service.sumAtp(
+      [
+        { quantity_on_hand: '0', quantity_reserved: '2' },
+        { quantity_on_hand: '5', quantity_reserved: '1' },
+      ],
+      { operation: 'inventory_list' },
+    );
+
+    expect(totals.quantityAvailable.toString()).toBe('4');
+    expect(totals.quantityReserved.toString()).toBe('3');
+    expect(totals.availabilityClamped).toBe(true);
+    expect(loggerError).toHaveBeenCalledWith(
+      expect.stringContaining('atp_negative'),
+    );
+  });
+
   it('reconciles reserved cache against active ON_HAND slices', async () => {
     prisma.inventoryStock.findFirst.mockResolvedValue({
       id: STOCK_ID,
@@ -290,6 +361,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('10'),
       quantity_reserved: new Prisma.Decimal('3.5'),
+      catalog_item: { unit: 'l' },
     });
     prisma.partsReservation.findMany.mockResolvedValue([
       {
@@ -337,6 +409,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('10'),
       quantity_reserved: new Prisma.Decimal('5'),
+      catalog_item: { unit: 'l' },
     });
     prisma.partsReservation.findMany.mockResolvedValue([
       {
@@ -373,6 +446,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('10'),
       quantity_reserved: new Prisma.Decimal('2'),
+      catalog_item: { unit: 'l' },
     });
     prisma.partsReservation.findMany.mockResolvedValue([
       {
@@ -400,6 +474,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('10'),
       quantity_reserved: new Prisma.Decimal('3.5'),
+      catalog_item: { unit: 'l' },
     });
     prisma.partsReservation.findMany.mockResolvedValue([
       {
@@ -420,6 +495,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('10'),
       quantity_reserved: new Prisma.Decimal('3'),
+      catalog_item: { unit: 'l' },
     });
     prisma.partsReservation.findMany.mockResolvedValue([
       {
@@ -438,6 +514,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('10'),
       quantity_reserved: new Prisma.Decimal('3'),
+      catalog_item: { unit: 'l' },
     });
     prisma.partsReservation.findMany.mockResolvedValue([
       {
@@ -458,6 +535,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('10'),
       quantity_reserved: new Prisma.Decimal('0'),
+      catalog_item: { unit: 'l' },
     });
     prisma.partsReservation.findMany.mockResolvedValue([
       {
@@ -477,6 +555,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('4'),
       quantity_reserved: new Prisma.Decimal('0'),
+      catalog_item: { unit: 'l' },
     });
     transactionClient.$executeRaw.mockResolvedValue(1);
 

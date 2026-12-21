@@ -50,6 +50,14 @@ describe('useReceiveRetailOffer', () => {
     await waitFor(() => expect(result.current).toEqual(offer))
   })
 
+  it.each([1.234, 0.1234])('passes a %s unit cost on as typed, never re-read as thousands', async (cost) => {
+    setup(13.9, 20)
+    renderHook(() => useReceiveRetailOffer('i1', true, cost))
+    await waitFor(() =>
+      expect(marginApi.useRetailSuggestion).toHaveBeenLastCalledWith({ cost, brandId: 3, itemId: 'i1' }, true),
+    )
+  })
+
   it('passes the item id so the server uses its revenue group', async () => {
     setup(13.9, 20)
     renderHook(() => useReceiveRetailOffer('i1', true, 8.4))

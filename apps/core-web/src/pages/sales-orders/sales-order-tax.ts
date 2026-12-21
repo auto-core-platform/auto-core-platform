@@ -1,3 +1,5 @@
+import { roundMoney } from '@/lib/money'
+
 /** VAT rates per legal entity country, keyed by the country's default rate (mirrors the API policy: AT 20/13/10/0, DE 19/7/0). */
 const ALLOWED_RATES_BY_DEFAULT_RATE: Record<number, readonly number[]> = {
   20: [20, 13, 10, 0],
@@ -31,7 +33,6 @@ export interface TaxSummary {
   complete: boolean
 }
 
-const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100
 
 /** Net / VAT per rate / gross, rounded per rate bucket like the invoice draft. */
 export function summarizeTax(lines: TaxLine[]): TaxSummary {
@@ -39,7 +40,7 @@ export function summarizeTax(lines: TaxLine[]): TaxSummary {
   let net = 0
   let complete = true
   for (const line of lines) {
-    const amount = Number.isFinite(line.net) ? round2(line.net) : 0
+    const amount = Number.isFinite(line.net) ? roundMoney(line.net) : 0
     net += amount
     if (line.rate === undefined) {
       complete = false
@@ -49,8 +50,8 @@ export function summarizeTax(lines: TaxLine[]): TaxSummary {
   }
   const buckets = [...byRate.entries()]
     .sort(([a], [b]) => b - a)
-    .map(([rate, bucketNet]) => ({ rate, net: round2(bucketNet), tax: round2((round2(bucketNet) * rate) / 100) }))
-  const tax = round2(buckets.reduce((sum, bucket) => sum + bucket.tax, 0))
-  const netTotal = round2(net)
-  return { net: netTotal, buckets, tax, gross: round2(netTotal + tax), complete }
+    .map(([rate, bucketNet]) => ({ rate, net: roundMoney(bucketNet), tax: roundMoney((roundMoney(bucketNet) * rate) / 100) }))
+  const tax = roundMoney(buckets.reduce((sum, bucket) => sum + bucket.tax, 0))
+  const netTotal = roundMoney(net)
+  return { net: netTotal, buckets, tax, gross: roundMoney(netTotal + tax), complete }
 }

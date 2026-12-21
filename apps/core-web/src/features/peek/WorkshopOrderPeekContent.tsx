@@ -1,4 +1,4 @@
-import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
+import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { TFunction } from 'i18next'
 
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
@@ -7,9 +7,14 @@ import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-act
 import { getWorkshopCustomerDisplayName } from '@/features/workshop/pick-utils'
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format'
 import { calculateTaskRawTotals } from '@/pages/workshop/hooks/useWorkshopCalculations'
-import { isReadyEmailProblem, noticeText } from '@/components/workshop/ready-email-actions'
+import { isPhoneInformed, isReadyEmailProblem, noticeText } from '@/components/workshop/ready-email-actions'
 import { EstimateStateBadge } from '@/components/workshop/EstimateStateBadge'
 import type { ReactNode } from 'react'
+
+/** Peek sheet subtitle: customer and vehicle, without a separator for an unknown vehicle label. */
+export function workshopOrderPeekDescription(row: Pick<WorkshopOrderListRow, 'customer' | 'vehicle'>): string {
+  return joinLabelParts([row.customer, row.vehicle])
+}
 
 export function workshopOrderToListRow(order: WorkshopOrder): WorkshopOrderListRow {
   return {
@@ -114,7 +119,7 @@ export function WorkshopOrderPeekContent({
         <PeekField label={t('orders.peek.total')}>
           {formatCurrency(workshopOrderPeekTotal(order))}
         </PeekField>
-        {notice && isReadyEmailProblem(notice.code) ? (
+        {notice && !isPhoneInformed(notice) && isReadyEmailProblem(notice.code) ? (
           <PeekField label={t('orders.peek.readyNotice')}>{noticeText(t, notice.code)}</PeekField>
         ) : null}
       </dl>

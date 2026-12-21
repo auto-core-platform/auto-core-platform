@@ -19,9 +19,13 @@ export async function mockPurchaseOrder(
     quantityReceived?: number;
     unitCost?: number;
     patchStatus?: number;
+    vendorActive?: boolean;
   },
 ) {
-  const vendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
+  const vendor = {
+    ...createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" }),
+    ...(opts.vendorActive === undefined ? {} : { is_active: opts.vendorActive }),
+  };
   const order = createMockPurchaseOrder({
     id: PO_MOCK_ID,
     order_number: opts.orderNumber ?? "PO-2026-0004",

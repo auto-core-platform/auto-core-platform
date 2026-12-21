@@ -24,7 +24,7 @@ import { CustomerPeekSheet } from '@/features/peek/CustomerPeekSheet'
 import { usePeekSearchParam } from '@/features/peek/use-peek-search-param'
 import { CustomerIconCell, CustomerNameCell } from './customer-list-cells'
 import { useCustomerListRowBehaviour } from './useCustomerListRowBehaviour'
-import { useCustomerPendingCreate } from './useCustomerPendingCreate'
+import { CustomerPrivacyStaleFilter } from '@/components/customers/CustomerPrivacyStaleFilter'
 import { CustomerRestrictedFilter } from '@/components/customers/CustomerRestrictedFilter'
 
 export const CUSTOMER_CREATE_DIALOG_ACTION_IDS = [ENTITY_ACTION_IDS.customerCreate, 'create'] as const
@@ -95,11 +95,15 @@ export default function CustomerList() {
     const otherFilters = tableState.columnFilters.filter((f) => f.id !== 'restricted')
     tableState.setColumnFilters(next ? [...otherFilters, { id: 'restricted', value: 'true' }] : otherFilters)
   }
+  const privacyStaleOnly = queryParams.filters.some((f) => f.field === 'privacy_stale' && f.value === 'true')
+  const handlePrivacyStaleToggle = (next: boolean) => {
+    const otherFilters = tableState.columnFilters.filter((f) => f.id !== 'privacy_stale')
+    tableState.setColumnFilters(next ? [...otherFilters, { id: 'privacy_stale', value: 'true' }] : otherFilters)
+  }
   const customFields = useCustomFieldList<Customer>('CUSTOMER')
   const list = useCustomerListState(queryParams, customFields.params)
 
   const customers = list.customers
-  const pending = useCustomerPendingCreate(customers, list.dataUpdatedAt)
 
   const access = useActionAccess()
   const { open: isDialogOpen, onOpenChange: setIsDialogOpen } = useActionDialogParam(
@@ -113,13 +117,7 @@ export default function CustomerList() {
   // function on every render remounted every cell whenever the list re-rendered for an unrelated
   // reason (for example a site or saved-view query settling). A hovered tooltip closed, a focused
   // phone link lost focus, and the e2e tests measured detached nodes.
-  const { dismiss: dismissPending, editFailed: editFailedPending } = pending
-  const renderNameCell = useCallback(
-    ({ row }: CustomerCellProps) => (
-      <CustomerNameCell customer={row.original} onDismiss={dismissPending} onEdit={editFailedPending} />
-    ),
-    [dismissPending, editFailedPending],
-  )
+  const renderNameCell = useCallback(({ row }: CustomerCellProps) => <CustomerNameCell customer={row.original} />, [])
 
   const columns: ColumnDef<Customer>[] = [
     {
@@ -172,13 +170,14 @@ export default function CustomerList() {
 
       <DataTable
         columns={columns}
-        data={pending.rows}
+        data={customers}
         saveViewTitle={t('list.saveViewTitle')}
         dashboardSource={DASHBOARD_WIDGET_SOURCE_CUSTOMERS}
         enableMobileCsvExport={customFields.definitions.length > 0}
         toolbarFilters={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 basis-full flex-wrap items-center gap-2">
             <CustomerRestrictedFilter restrictedOnly={restrictedOnly} onToggle={handleRestrictedToggle} />
+            <CustomerPrivacyStaleFilter active={privacyStaleOnly} onToggle={handlePrivacyStaleToggle} />
             <CustomFieldListFilters definitions={customFields.definitions} filters={customFields.filters} onApply={customFields.apply} />
           </div>
         }
@@ -202,13 +201,7 @@ export default function CustomerList() {
       <CustomerDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        onCreate={pending.submit}
-      />
-      <CustomerDialog
-        open={pending.draft !== null}
-        onOpenChange={(next) => !next && pending.closeDraft()}
-        initialValues={pending.draft ?? undefined}
-        onCreate={pending.submit}
+        withOpen
       />
       <CustomerPeekSheet
         peekId={peek.peekId}

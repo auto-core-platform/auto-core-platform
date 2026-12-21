@@ -10,6 +10,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { triggerBlobDownload } from '@/lib/download'
 import { toast } from 'sonner'
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
+import { askEndRunningLabor, runningLaborMechanic } from '@/features/workshop/labor-running'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { getErrorCode, getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { askBoardHandover } from './board-handover-prompt'
@@ -33,7 +34,9 @@ import {
   canManageWorkshopTasks,
   canOpenWorkshopOrder,
   canRecordTyreMeasurement,
+  isWorkshopAcceptOpenStatus,
   isWorkshopCheckInOpenStatus,
+  canAcceptWorkshopOrder,
   isWorkshopOrderLockedStatus,
   isWorkshopTechAssignableStatus,
 } from './action-role-predicates'
@@ -214,7 +217,8 @@ export async function runUpdateWorkshopOrderTaskStatus(
     taskId: string
     status: WorkshopTaskStatus
     estimateOverrideReason?: string
-    notifyCustomer?: false
+    notifyCustomer?: true
+    endOpenLabor?: true
   }) => Promise<unknown>,
   t: TFunction<'workshop'>,
   previousStatus?: WorkshopTaskStatus,
@@ -223,11 +227,13 @@ export async function runUpdateWorkshopOrderTaskStatus(
     /** Called instead of the error toast while the estimate was not approved (AUT-2023). */
     onNotApproved: (estimateNumber: string) => void
   },
-  /** False when the advisor chose not to send the ready email of the completion (AUT-2026). */
-  notifyCustomer?: false,
+  /** True only when the advisor explicitly chose the ready email of the completion (AUT-2624). */
+  notifyCustomer?: true,
+  /** AUT-3185: the office confirmed ending the time a mechanic still has running on the task. */
+  endOpenLabor?: true,
 ) {
   try {
-    await mutateTask({ orderId, taskId, status, estimateOverrideReason: estimateGate?.reason, notifyCustomer })
+    await mutateTask({ orderId, taskId, status, estimateOverrideReason: estimateGate?.reason, notifyCustomer, endOpenLabor })
     if (previousStatus && previousStatus !== status) {
       toastSuccessWithUndo(
         t('orderDetail.toast.taskStatusUpdated'),
@@ -252,6 +258,16 @@ export async function runUpdateWorkshopOrderTaskStatus(
     const estimateNumber = estimateNotApprovedNumber(error)
     if (estimateGate && estimateNumber !== null) {
       estimateGate.onNotApproved(estimateNumber)
+      return false
+    }
+    const runningMechanic = runningLaborMechanic(error)
+    if (runningMechanic !== null) {
+      askEndRunningLabor({
+        mechanicName: runningMechanic,
+        t,
+        onConfirm: () =>
+          void runUpdateWorkshopOrderTaskStatus(orderId, taskId, status, mutateTask, t, previousStatus, estimateGate, notifyCustomer, true),
+      })
       return false
     }
     toast.error(getErrorMessage(error, t('orderDetail.toast.taskStatusUpdateFailed')))
@@ -512,6 +528,17 @@ export function createWorkshopOrderRowActions(
       isEnabled: (row) => isWorkshopCheckInOpenStatus(row.status),
       run: (row, { navigate }) => {
         navigate(workshopOrderCheckInPath(row.id))
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderAccept,
+      kind: 'navigate',
+      label: t('orders.list.actions.accept'),
+      icon: LogIn,
+      isAllowed: canAcceptWorkshopOrder,
+      isEnabled: (row) => isWorkshopAcceptOpenStatus(row.status),
+      run: (row, { navigate }) => {
+        navigate(`${workshopOrderDetailPath(row.id)}?action=${ENTITY_ACTION_IDS.workOrderAccept}`)
       },
     },
     createWorkshopOrderJobCardPdfAction(t),

@@ -14,6 +14,7 @@ import { setActiveTenant } from '../common/services/user-active-tenant.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
+import type { SystemPrismaTransactionClient } from '../prisma/system-prisma.types.js';
 import {
   InviteTenantMemberDto,
   ListTenantMembersQueryDto,
@@ -119,6 +120,7 @@ interface MembershipChange {
   securitySensitive: boolean;
   deactivated: boolean;
   wasActiveTenant: boolean;
+  tenantId: string;
 }
 
 @Injectable()
@@ -431,69 +433,129 @@ export class TenantMemberService {
     const actor = membershipAuditActor(
       this.tenantContext.getAuthenticatedUser(),
     );
-    const { existingMembership, updatedMembership } =
-      await this.systemPrisma.$transaction(async (tx) => {
-        await acquireTenantAuthorizationLock(tx, tenantId);
-        await lockTenantMemberChanges(tx, tenantId);
-        const existingMembership = await readMembershipOrThrow(
-          tx,
-          id,
-          tenantId,
-        );
-        await this.assertChangeAllowed(tx, tenantId, existingMembership, {
-          role: dto.role,
-          isActive: dto.isActive,
-        });
-        const row = await tx.tenantMember.update({
-          where: { id, tenant_id: tenantId },
-          data: buildMembershipUpdateData(dto),
-          include: { user: true },
-        });
-        await advanceScopeEpoch(tx, {
-          kind: 'member',
-          tenantId,
-          userId: row.user_id,
-        });
-        await syncMemberShadowFromLegacy(tx, {
-          tenantId,
-          userId: row.user_id,
-          activationChanged: row.is_active !== existingMembership.is_active,
-        });
-        const committed = await tx.tenantMember.findFirstOrThrow({
-          where: { id: row.id, tenant_id: tenantId },
-          include: { user: true },
-        });
-        await recordTenantMemberAudit(tx.auditLog, {
-          actor,
-          action: 'UPDATE',
-          entityId: committed.id,
-          before: membershipAuditSnapshot(existingMembership),
-          after: membershipAuditSnapshot(committed),
-        });
-        return { existingMembership, updatedMembership: committed };
-      });
-
-    const securitySensitive = isSecuritySensitiveChange(
-      existingMembership.role,
-      dto,
+    const pending = await this.systemPrisma.$transaction((tx) =>
+      this.applyUpdateInTx(tx, tenantId, id, dto, actor),
     );
+    await this.afterUpdateCommit(pending);
+    return mapTenantMember(pending.updatedMembership);
+  }
 
-    await this.syncUserClaims(updatedMembership.user_id);
+  private async applyUpdateInTx(
+    tx: SystemPrismaTransactionClient,
+    tenantId: string,
+    id: string,
+    dto: UpdateTenantMemberDto,
+    actor: AuditActorContext,
+  ) {
+    await acquireTenantAuthorizationLock(tx, tenantId);
+    await lockTenantMemberChanges(tx, tenantId);
+    const existingMembership = await readMembershipOrThrow(tx, id, tenantId);
+    await this.assertChangeAllowed(tx, tenantId, existingMembership, {
+      role: dto.role,
+      isActive: dto.isActive,
+    });
+    const row = await tx.tenantMember.update({
+      where: { id, tenant_id: tenantId },
+      data: buildMembershipUpdateData(dto),
+      include: { user: true },
+    });
+    await advanceScopeEpoch(tx, {
+      kind: 'member',
+      tenantId,
+      userId: row.user_id,
+    });
+    await syncMemberShadowFromLegacy(tx, {
+      tenantId,
+      userId: row.user_id,
+      activationChanged: row.is_active !== existingMembership.is_active,
+    });
+    const updatedMembership = await tx.tenantMember.findFirstOrThrow({
+      where: { id: row.id, tenant_id: tenantId },
+      include: { user: true },
+    });
+    await recordTenantMemberAudit(tx.auditLog, {
+      actor,
+      action: 'UPDATE',
+      entityId: updatedMembership.id,
+      before: membershipAuditSnapshot(existingMembership),
+      after: membershipAuditSnapshot(updatedMembership),
+    });
+    return {
+      existingMembership,
+      updatedMembership,
+      securitySensitive: isSecuritySensitiveChange(
+        existingMembership.role,
+        dto,
+      ),
+      deactivated: dto.isActive === false,
+    };
+  }
+
+  private async afterUpdateCommit(pending: {
+    existingMembership: {
+      tenant_id: string;
+      user: { active_tenant_id: string | null };
+    };
+    updatedMembership: { user_id: string };
+    securitySensitive: boolean;
+    deactivated: boolean;
+  }): Promise<void> {
+    await this.syncUserClaims(pending.updatedMembership.user_id);
 
     const updatedUser = await this.systemPrisma.user.findFirst({
-      where: { id: updatedMembership.user_id },
+      where: { id: pending.updatedMembership.user_id },
       select: { firebaseUid: true },
     });
 
     await this.publishMembershipChange(updatedUser?.firebaseUid, {
-      securitySensitive,
-      deactivated: dto.isActive === false,
+      securitySensitive: pending.securitySensitive,
+      deactivated: pending.deactivated,
       wasActiveTenant:
-        existingMembership.tenant_id ===
-        existingMembership.user.active_tenant_id,
+        pending.existingMembership.tenant_id ===
+        pending.existingMembership.user.active_tenant_id,
+      tenantId: pending.existingMembership.tenant_id,
     });
+  }
 
-    return mapTenantMember(updatedMembership);
+  /**
+   * Activates or deactivates a tenant membership by userId (for employee lifecycle sync).
+   * Enforces the same tenant-admin, self-lockout, owner-only, and last-admin guards as PATCH.
+   * When `tx` is provided, runs inside the caller's transaction and returns a post-commit hook
+   * for Firebase claim sync and refresh-token revocation so nothing is published on rollback.
+   */
+  async setActiveByUserId(
+    tenantId: string,
+    userId: string,
+    isActive: boolean,
+    tx?: Prisma.TransactionClient,
+  ): Promise<(() => Promise<void>) | undefined> {
+    this.assertTenantAdminAccess();
+
+    const db = tx ?? this.systemPrisma;
+    const membership = await db.tenantMember.findFirst({
+      where: { tenant_id: tenantId, user_id: userId },
+      select: { id: true, is_active: true },
+    });
+    if (!membership || membership.is_active === isActive) {
+      return undefined;
+    }
+
+    if (tx) {
+      const actor = membershipAuditActor(
+        this.tenantContext.getAuthenticatedUser(),
+      );
+      const pending = await this.applyUpdateInTx(
+        tx,
+        tenantId,
+        membership.id,
+        { isActive },
+        actor,
+      );
+      return () => this.afterUpdateCommit(pending);
+    }
+
+    await this.update(membership.id, { isActive });
+    return undefined;
   }
 
   async remove(id: string): Promise<void> {
@@ -530,6 +592,7 @@ export class TenantMemberService {
       wasActiveTenant:
         existingMembership.tenant_id ===
         existingMembership.user.active_tenant_id,
+      tenantId: existingMembership.tenant_id,
     });
   }
 
@@ -586,6 +649,26 @@ export class TenantMemberService {
     await this.assertChangeAllowed(this.systemPrisma, tenantId, existing, {
       role: dto.role,
       isActive: true,
+    });
+    await this.assertNoPendingInvitation(existing);
+  }
+
+  /**
+   * AUT-2604: only a member of the caller's own tenant (looked up by tenant id above) can trigger the
+   * hint, so other tenants' accounts and invitations stay indistinguishable. The role is never rewritten
+   * through an open invitation; "resend" is the action.
+   */
+  private async assertNoPendingInvitation(existing: {
+    id: string;
+    user: { firebaseUid: string | null };
+  }): Promise<void> {
+    const firebaseUid = existing.user.firebaseUid;
+    if (!firebaseUid) return;
+    if ((await this.readInvitationStatus(firebaseUid)) !== 'INVITED') return;
+    throw new ConflictException({
+      code: 'INVITATION_PENDING',
+      message: 'The invitation is still open. Use "Resend" instead.',
+      memberId: existing.id,
     });
   }
 
@@ -663,7 +746,11 @@ export class TenantMemberService {
     // socket leaves the tenant's site room.
     this.dashboardRealtime.emitSiteAccessScopeUpdated(firebaseUid);
     if (change.wasActiveTenant) {
-      this.dashboardRealtime.emitSiteContextUpdated(firebaseUid, null);
+      this.dashboardRealtime.emitSiteContextUpdated(
+        firebaseUid,
+        null,
+        change.tenantId,
+      );
     }
   }
 

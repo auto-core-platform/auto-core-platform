@@ -20,6 +20,16 @@ export function getE2ETestToken() {
   return import.meta.env.VITE_E2E_TEST_TOKEN.trim()
 }
 
+/** Full-stack Playwright only: the token the browser's realtime socket uses (a site member; set by run-vite.mjs). */
+export function getE2ERealtimeToken() {
+  if (!isE2ETestTokenAuthEnabled()) {
+    return null
+  }
+
+  const token = import.meta.env.VITE_E2E_REALTIME_TOKEN
+  return typeof token === 'string' && token.trim().length > 0 ? token.trim() : null
+}
+
 export function isAgentSupervisionEnabled() {
   return import.meta.env.VITE_FEATURE_AGENT_SUPERVISION === 'true'
-}
+}

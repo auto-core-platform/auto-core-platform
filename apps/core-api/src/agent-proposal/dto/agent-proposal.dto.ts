@@ -250,6 +250,47 @@ export class AgentProposalWorkshopOrderSummaryDto {
   is_locked!: boolean;
 }
 
+export class AgentProposalSubjectRefDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ description: 'Readable name: customer name, plate, number.' })
+  label!: string;
+}
+
+export class AgentProposalSubjectContextDto {
+  @ApiProperty({ type: AgentProposalSubjectRefDto, nullable: true })
+  customer!: AgentProposalSubjectRefDto | null;
+
+  @ApiProperty({
+    type: AgentProposalSubjectRefDto,
+    nullable: true,
+    description: 'Holder (owner customer) a vehicle proposal assigns.',
+  })
+  holder!: AgentProposalSubjectRefDto | null;
+
+  @ApiProperty({ type: AgentProposalSubjectRefDto, nullable: true })
+  vehicle!: AgentProposalSubjectRefDto | null;
+
+  @ApiProperty({ type: AgentProposalSubjectRefDto, nullable: true })
+  order!: AgentProposalSubjectRefDto | null;
+
+  @ApiProperty({ type: AgentProposalSubjectRefDto, nullable: true })
+  invoice!: AgentProposalSubjectRefDto | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  bay_name!: string | null;
+
+  @ApiProperty({
+    type: Object,
+    additionalProperties: { type: 'string', nullable: true },
+    nullable: true,
+    description:
+      'Current customer values of the fields a customer.update proposal changes, keyed by field name.',
+  })
+  customer_current!: Record<string, string | null> | null;
+}
+
 export class AgentProposalResponseDto {
   @ApiProperty()
   id!: string;
@@ -284,11 +325,27 @@ export class AgentProposalResponseDto {
   workshop_order_summary!: AgentProposalWorkshopOrderSummaryDto | null;
 
   @ApiProperty({
+    type: AgentProposalSubjectContextDto,
+    nullable: true,
+    description:
+      'Readable customer, vehicle, order, invoice and bay of the proposal. Filled on list and detail reads; null when nothing resolves.',
+  })
+  subject_context!: AgentProposalSubjectContextDto | null;
+
+  @ApiProperty({
     type: Object,
     additionalProperties: true,
     nullable: true,
   })
   preview_json!: Record<string, unknown> | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Set on list and detail reads when the caller may see the card but not approve it (AGENT_PROPOSAL_ACTION_NOT_PERMITTED: the target action is closed to the caller role). Null otherwise.',
+  })
+  approval_blocked_code!: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   created_by_agent!: string | null;

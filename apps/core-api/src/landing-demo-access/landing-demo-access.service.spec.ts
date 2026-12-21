@@ -1,4 +1,11 @@
-import { afterEach, describe, expect, it, jest, beforeEach } from '@jest/globals';
+import {
+  afterEach,
+  describe,
+  expect,
+  it,
+  jest,
+  beforeEach,
+} from '@jest/globals';
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import type { PublicRateLimitStore } from './public-rate-limit.store.js';
@@ -14,11 +21,13 @@ const setCustomUserClaims =
   jest.fn<(uid: string, claims: unknown) => Promise<void>>();
 const generateSignInWithEmailLink =
   jest.fn<(email: string, settings: unknown) => Promise<string>>();
+const updateUser = jest.fn<(uid: string, props: unknown) => Promise<unknown>>();
 const getAccessToken = jest.fn<() => Promise<{ access_token: string }>>();
 const getFirebaseAdminAuth = jest.fn(() => ({
   getUserByEmail,
   createUser,
   getUser,
+  updateUser,
   setCustomUserClaims,
   generateSignInWithEmailLink,
 }));
@@ -34,12 +43,12 @@ jest.unstable_mockModule('../auth/firebase-admin.js', () => ({
   getFirebaseAdminApp: () => getFirebaseAdminApp(),
 }));
 
-const { LandingDemoAccessService } = await import(
-  './landing-demo-access.service.js'
-);
+const { LandingDemoAccessService, LANDING_DEMO_RESPONSE_DEADLINE_MS } =
+  await import('./landing-demo-access.service.js');
 
 describe('LandingDemoAccessService account isolation', () => {
-  const createAccessRequest = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+  const createAccessRequest =
+    jest.fn<(...args: unknown[]) => Promise<unknown>>();
   const tenantFindFirst = jest.fn<(...args: unknown[]) => Promise<unknown>>();
   const userFindFirst = jest.fn<(...args: unknown[]) => Promise<unknown>>();
   const userCreate = jest.fn<(...args: unknown[]) => Promise<unknown>>();
@@ -47,14 +56,18 @@ describe('LandingDemoAccessService account isolation', () => {
   const siteFindFirst = jest.fn<(...args: unknown[]) => Promise<unknown>>();
   const grantUpdateMany = jest.fn<(...args: unknown[]) => Promise<unknown>>();
   const grantCreate = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-  const tenantMemberUpsert = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-  const siteMembershipUpsert = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+  const tenantMemberUpsert =
+    jest.fn<(...args: unknown[]) => Promise<unknown>>();
+  const siteMembershipUpsert =
+    jest.fn<(...args: unknown[]) => Promise<unknown>>();
   const scopeEpochUpsert = jest.fn<(...args: unknown[]) => Promise<unknown>>();
   const transaction =
     jest.fn<(callback: (tx: unknown) => unknown) => Promise<unknown>>();
 
   const demoGrants = {
     userHasNonDemoActiveMembership: jest.fn(),
+    userHasProtectedAccountRows: jest.fn(),
+    wasDisabledByDemoCleanup: jest.fn(),
     assertDemoSignInGrantForSession: jest.fn(),
   } as unknown as LandingDemoSignInGrantService;
 
@@ -82,6 +95,7 @@ describe('LandingDemoAccessService account isolation', () => {
   let systemPrisma: SystemPrismaService;
 
   beforeEach(() => {
+    jest.useFakeTimers();
     jest.clearAllMocks();
     getUserByEmail.mockRejectedValue(new Error('not found'));
     createUser.mockResolvedValue({ uid: 'fb-uid-1', disabled: false });
@@ -128,9 +142,16 @@ describe('LandingDemoAccessService account isolation', () => {
           create: grantCreate,
         },
         tenantMember: {
-          findUnique: jest.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue(null),
+          findFirst: jest
+            .fn<(...args: unknown[]) => Promise<unknown>>()
+            .mockResolvedValue(null),
+          findUnique: jest
+            .fn<(...args: unknown[]) => Promise<unknown>>()
+            .mockResolvedValue(null),
           upsert: tenantMemberUpsert,
-          updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue({ count: 1 }),
+          updateMany: jest
+            .fn<(...args: unknown[]) => Promise<unknown>>()
+            .mockResolvedValue({ count: 1 }),
         },
         siteMembership: { upsert: siteMembershipUpsert },
       }),
@@ -153,6 +174,14 @@ describe('LandingDemoAccessService account isolation', () => {
       .fn<LandingDemoSignInGrantService['userHasNonDemoActiveMembership']>()
       .mockResolvedValue(false);
 
+    demoGrants.userHasProtectedAccountRows = jest
+      .fn<LandingDemoSignInGrantService['userHasProtectedAccountRows']>()
+      .mockResolvedValue(false);
+    demoGrants.wasDisabledByDemoCleanup = jest
+      .fn<LandingDemoSignInGrantService['wasDisabledByDemoCleanup']>()
+      .mockResolvedValue(false);
+    updateUser.mockResolvedValue({ uid: 'fb-uid-1', disabled: false });
+
     outbox.enqueueInTx = jest
       .fn<NotificationOutboxService['enqueueInTx']>()
       .mockResolvedValue({ blocked: false, created: true, id: 'o1' });
@@ -168,30 +197,214 @@ describe('LandingDemoAccessService account isolation', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
+  const demoBody = {
+    name: 'Maria',
+    betrieb: 'Werkstatt',
+    email: 'maria@example.com',
+    consent: true,
+  };
+
+  type SubmitBody = Parameters<typeof service.submit>[0];
+
+  /** Runs submit on the fake clock and lets the fixed response deadline pass. */
+  async function submitSettled(
+    body: SubmitBody,
+    ip: string | null = '127.0.0.1',
+  ): Promise<{ ok: true }> {
+    const pending = service.submit(body, { ip });
+    pending.catch(() => undefined);
+    await jest.advanceTimersByTimeAsync(LANDING_DEMO_RESPONSE_DEADLINE_MS);
+    return pending;
+  }
+
+  function mockExistingFirebaseAccount(disabled: boolean): void {
+    getUserByEmail.mockResolvedValue({
+      uid: 'fb-uid-1',
+      email: 'maria@example.com',
+      disabled,
+      customClaims: { platformRole: 'SUPER_ADMIN', tenantId: 'tenant-x' },
+    });
+    userFindFirst.mockResolvedValue({
+      id: 'user-1',
+      email: 'maria@example.com',
+      firebaseUid: 'fb-uid-1',
+    });
+  }
+
+  function expectNoProvisioning(): void {
+    expect(updateUser).not.toHaveBeenCalled();
+    expect(createUser).not.toHaveBeenCalled();
+    expect(setCustomUserClaims).not.toHaveBeenCalled();
+    expect(generateSignInWithEmailLink).not.toHaveBeenCalled();
+    expect(userUpdate).not.toHaveBeenCalled();
+    expect(tenantMemberUpsert).not.toHaveBeenCalled();
+    expect(grantCreate).not.toHaveBeenCalled();
+  }
+
+  // AUT-2740 scenarios 1 and 2
+  it.each([
+    {
+      name: 'keeps a manually disabled account disabled and sends no link',
+      disabled: true,
+      protectedRows: false,
+      cleanupMarker: false,
+      linkedUser: true,
+    },
+    {
+      name: 'leaves claims and active tenant of a platform admin without tenant untouched',
+      disabled: false,
+      protectedRows: true,
+      cleanupMarker: false,
+      linkedUser: true,
+    },
+    {
+      name: 'skips a disabled platform admin even if the cleanup marker is set',
+      disabled: true,
+      protectedRows: true,
+      cleanupMarker: true,
+      linkedUser: true,
+    },
+    {
+      name: 'skips a disabled Firebase account without a linked user record',
+      disabled: true,
+      protectedRows: false,
+      cleanupMarker: false,
+      linkedUser: false,
+    },
+  ])('$name', async (scenario) => {
+    mockExistingFirebaseAccount(scenario.disabled);
+    if (!scenario.linkedUser) {
+      userFindFirst.mockResolvedValue(null);
+    }
+    demoGrants.userHasProtectedAccountRows = jest
+      .fn<LandingDemoSignInGrantService['userHasProtectedAccountRows']>()
+      .mockResolvedValue(scenario.protectedRows);
+    demoGrants.wasDisabledByDemoCleanup = jest
+      .fn<LandingDemoSignInGrantService['wasDisabledByDemoCleanup']>()
+      .mockResolvedValue(scenario.cleanupMarker);
+
+    await expect(submitSettled(demoBody)).resolves.toEqual({ ok: true });
+
+    expectNoProvisioning();
+    expect(transaction).toHaveBeenCalledTimes(1);
+  });
+
+  // AUT-2740 scenario 3
+  it('re-enables a demo account that the demo cleanup disabled', async () => {
+    mockExistingFirebaseAccount(true);
+    demoGrants.wasDisabledByDemoCleanup = jest
+      .fn<LandingDemoSignInGrantService['wasDisabledByDemoCleanup']>()
+      .mockResolvedValue(true);
+
+    await expect(submitSettled(demoBody)).resolves.toEqual({ ok: true });
+
+    expect(updateUser).toHaveBeenCalledWith('fb-uid-1', { disabled: false });
+    expect(tenantMemberUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({ demo_cleanup_disabled_at: null }),
+      }),
+    );
+    expect(grantCreate).toHaveBeenCalled();
+  });
+
+  it('answers skip and provision paths at the same fixed deadline', async () => {
+    async function settleAtMs(): Promise<number> {
+      let settledAt: number | undefined;
+      const startedAt = Date.now();
+      const pending = service.submit(demoBody, { ip: '127.0.0.1' }).then(() => {
+        settledAt = Date.now() - startedAt;
+      });
+      await jest.advanceTimersByTimeAsync(
+        LANDING_DEMO_RESPONSE_DEADLINE_MS - 1,
+      );
+      expect(settledAt).toBeUndefined();
+      await jest.advanceTimersByTimeAsync(1);
+      await pending;
+      return settledAt ?? -1;
+    }
+
+    mockExistingFirebaseAccount(true);
+    const skipPath = await settleAtMs();
+
+    getUserByEmail.mockRejectedValue(new Error('not found'));
+    userFindFirst.mockResolvedValue(null);
+    const provisionPath = await settleAtMs();
+
+    expect(skipPath).toBe(LANDING_DEMO_RESPONSE_DEADLINE_MS);
+    expect(provisionPath).toBe(LANDING_DEMO_RESPONSE_DEADLINE_MS);
+    expect(createUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails closed instead of re-enabling a disabled account without the cleanup marker', async () => {
+    getUserByEmail
+      .mockResolvedValueOnce({
+        uid: 'fb-uid-1',
+        email: 'maria@example.com',
+        disabled: false,
+      })
+      .mockResolvedValueOnce({
+        uid: 'fb-uid-1',
+        email: 'maria@example.com',
+        disabled: true,
+      });
+    userFindFirst.mockResolvedValue(null);
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+
+    await expect(submitSettled(demoBody)).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
   it('returns ok without provisioning when the email already has non-demo memberships', async () => {
-    demoGrants.userHasNonDemoActiveMembership = jest
-      .fn<LandingDemoSignInGrantService['userHasNonDemoActiveMembership']>()
+    demoGrants.userHasProtectedAccountRows = jest
+      .fn<LandingDemoSignInGrantService['userHasProtectedAccountRows']>()
       .mockResolvedValue(true);
     userFindFirst.mockResolvedValue({ id: 'user-1' });
 
-    const result = await service.submit(
-      {
-        name: 'Maria',
-        betrieb: 'Werkstatt',
-        email: 'maria@example.com',
-        consent: true,
-      },
-      { ip: '127.0.0.1' },
-    );
+    const result = await submitSettled(demoBody);
 
     expect(result).toEqual({ ok: true });
     expect(createAccessRequest).toHaveBeenCalled();
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(demoGrants.userHasNonDemoActiveMembership).toHaveBeenCalledWith(
+    expect(demoGrants.userHasProtectedAccountRows).toHaveBeenCalledWith(
       'user-1',
+    );
+  });
+
+  // AUT-2751: no hard-coded fallback recipient for lead data.
+  it('sends no operator alert and warns when LANDING_DEMO_OPERATOR_EMAIL is empty', async () => {
+    process.env.LANDING_DEMO_OPERATOR_EMAIL = '';
+    const warnSpy = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {});
+    service = new LandingDemoAccessService(
+      systemPrisma,
+      rateLimits,
+      turnstile,
+      outbox,
+      notificationWakeUps,
+      demoGrants,
+    );
+
+    await submitSettled({
+      name: 'Maria',
+      betrieb: 'Werkstatt',
+      email: 'maria@example.com',
+      consent: true,
+    });
+
+    const enqueueMock = jest.mocked(outbox.enqueueInTx);
+    const eventTypes = enqueueMock.mock.calls.map(
+      ([, input]) => input.eventType,
+    );
+    expect(eventTypes).toEqual(['LANDING_DEMO_MAGIC_LINK']);
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('LANDING_DEMO_OPERATOR_EMAIL'),
     );
   });
 
@@ -204,19 +417,13 @@ describe('LandingDemoAccessService account isolation', () => {
       { code: 'auth/operation-not-allowed' },
     );
     generateSignInWithEmailLink.mockRejectedValue(firebaseError);
-    const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    const errorSpy = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => {});
 
     let caught: unknown;
     try {
-      await service.submit(
-        {
-          name: 'Maria',
-          betrieb: 'Werkstatt',
-          email: 'maria@example.com',
-          consent: true,
-        },
-        { ip: '127.0.0.1' },
-      );
+      await submitSettled(demoBody);
     } catch (error) {
       caught = error;
     }
@@ -235,7 +442,9 @@ describe('LandingDemoAccessService account isolation', () => {
 
   // Regression (AUT-741): startup check warns when LANDING_DEMO_ACCESS_ENABLED=true and email-link provider is disabled.
   it('warns on startup when LANDING_DEMO_ACCESS_ENABLED=true and Firebase email-link provider is disabled', async () => {
-    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    const warnSpy = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {});
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -253,7 +462,9 @@ describe('LandingDemoAccessService account isolation', () => {
   });
 
   it('does not warn on startup when Firebase email-link provider is enabled or demo access is disabled', async () => {
-    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    const warnSpy = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {});
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({

@@ -143,6 +143,7 @@ function build() {
       .fn()
       .mockResolvedValue('https://storage.example.test/signed/fl.jpg'),
   };
+  const estimateRealtime = { emitVersion: jest.fn().mockResolvedValue(undefined) };
   const service = new PublicEstimateApprovalService(
     lookup as never,
     tenantContext as never,
@@ -154,9 +155,11 @@ function build() {
     estimateDecidedConsumer as never,
     estimateDecidedConsumerWakeUps as never,
     mediaStorage as never,
+    estimateRealtime as never,
   );
   return {
     service,
+    estimateRealtime,
     tx,
     prisma,
     lookup,
@@ -311,6 +314,19 @@ describe('PublicEstimateApprovalService.read', () => {
     },
   );
 
+  it('rejects an invalidated token even when the version is decided', async () => {
+    const { service, prisma, lookup } = build();
+    lookup.findByTokenHash.mockResolvedValue(tokenRow({ invalidated_at: NOW }));
+    prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+      versionRow({ status: 'APPROVED' }),
+    );
+
+    const error = await failureOf(service.read(TOKEN, NOW));
+
+    expect(error).toBeInstanceOf(GoneException);
+    expect(prisma.workshopEstimateApproval.findFirst).not.toHaveBeenCalled();
+  });
+
   it('answers expired for a decided link once the token ended', async () => {
     const { service, prisma, lookup } = build();
     const later = new Date('2026-11-05T10:00:00.000Z');
@@ -458,6 +474,18 @@ describe('PublicEstimateApprovalService.decide', () => {
       },
       select: { id: true },
     });
+  });
+
+  it('emits one ESTIMATE realtime event for the decided version after the commit (AUT-2530)', async () => {
+    const { service, estimateRealtime } = build();
+
+    await service.decide(TOKEN, approval(), REQUEST, NOW);
+
+    expect(estimateRealtime.emitVersion).toHaveBeenCalledTimes(1);
+    expect(estimateRealtime.emitVersion).toHaveBeenCalledWith(
+      'tenant-1',
+      'version-1',
+    );
   });
 
   it('declines without the confirmations and records no typed name', async () => {
@@ -742,6 +770,39 @@ describe('PublicEstimateApprovalService.decide', () => {
       ).rejects.toBeInstanceOf(GoneException);
 
       expect(mediaStorage.generateSignedReadUrl).not.toHaveBeenCalled();
+    });
+
+    it('answers like read() for an unused token of a version decided through another link', async () => {
+      const { service, prisma, mediaStorage } = build();
+      prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+        versionRow({ status: 'APPROVED', snapshot: snapshotWithPhoto() }),
+      );
+      prisma.workshopEstimateApproval.findFirst.mockResolvedValue(null);
+
+      await expect(service.read(TOKEN, NOW)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      await expect(
+        service.readTyrePhotoUrl(TOKEN, 'FL', NOW),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(mediaStorage.generateSignedReadUrl).not.toHaveBeenCalled();
+    });
+
+    it('still serves the photo on the link that decided', async () => {
+      const { service, prisma, lookup } = build();
+      lookup.findByTokenHash.mockResolvedValue(tokenRow({ consumed_at: NOW }));
+      prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+        versionRow({ status: 'APPROVED', snapshot: snapshotWithPhoto() }),
+      );
+      prisma.workshopEstimateApproval.findFirst.mockResolvedValue({
+        decision: 'APPROVED',
+        decided_at: NOW,
+      });
+
+      await expect(service.readTyrePhotoUrl(TOKEN, 'FL', NOW)).resolves.toBe(
+        'https://storage.example.test/signed/fl.jpg',
+      );
     });
 
     it('rejects invalid wheel positions or wheels without a photo', async () => {

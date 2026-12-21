@@ -1,4 +1,5 @@
 import { LocationType, Prisma } from '@prisma/client';
+import { locationInactive } from '../inventory/location-hierarchy.helpers.js';
 
 import { loadLocationCodes, transferError } from './stock-transfer-errors.js';
 
@@ -15,6 +16,29 @@ export function assertUniqueLineIds(ids: string[]): void {
       );
     }
     seen.add(id);
+  }
+}
+
+/** AUT-2690: a requested source bin of another site is reported as wrong site before any "frozen" check. */
+export async function assertRequestedBinsOnSite(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  fromSiteId: string,
+  locationIds: string[],
+): Promise<void> {
+  if (locationIds.length === 0) {
+    return;
+  }
+  // site-scope-exempt: the check exists to find requested bins of a site other than the sending site
+  const locations = await tx.storageLocation.findMany({
+    where: { tenant_id: tenantId, id: { in: [...new Set(locationIds)] } },
+    select: { id: true, site_id: true },
+  });
+  if (locations.some((location) => location.site_id !== fromSiteId)) {
+    throw transferError(
+      'STOCK_TRANSFER_BIN_WRONG_SITE',
+      'Source bin belongs to another site than the sending site.',
+    );
   }
 }
 
@@ -75,6 +99,7 @@ export async function assertDestBinsValid(
       code: true,
       site_id: true,
       type: true,
+      is_active: true,
       deletedAt: true,
     },
   });
@@ -85,15 +110,14 @@ export async function assertDestBinsValid(
     );
   }
   for (const location of locations) {
-    if (
-      location.site_id !== toSiteId ||
-      location.type !== LocationType.bin ||
-      location.deletedAt
-    ) {
+    if (location.site_id !== toSiteId || location.type !== LocationType.bin) {
       throw transferError(
         'STOCK_TRANSFER_DEST_BIN_INVALID',
-        'Location is not an active bin on the to-site.',
+        'Location is not a bin on the to-site.',
       );
+    }
+    if (location.deletedAt || location.is_active === false) {
+      throw locationInactive();
     }
   }
 }

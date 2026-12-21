@@ -11,6 +11,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { assertNoPageModeLimit } from '../common/list-cursor/index.js';
 import {
   ApiCreatedResponse,
   ApiHeader,
@@ -28,6 +29,8 @@ import { DryRunSupported } from '../dry-run/dry-run.decorators.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
 import { CreateDraftInvoiceResponseDto } from '../sales/dto/invoice-response.dto.js';
 import {
+  CancelWorkshopOrderDto,
+  CancelWorkshopOrderPreviewResponseDto,
   CreateWorkshopOrderDto,
   FindAllWorkshopOrdersQueryDto,
   UpdateWorkshopOrderDto,
@@ -102,6 +105,7 @@ export class WorkshopOrdersController {
     if (query.pagination === 'cursor' || query.cursor) {
       return this.orderList.findAllWithCursor(query, scopeContext);
     }
+    assertNoPageModeLimit(query.limit);
     const pagination = parsePaginationParams(query.page, query.pageSize);
     return this.intakeService.findAll({
       search: query.search,
@@ -172,6 +176,17 @@ export class WorkshopOrdersController {
     return this.intakeService.undoOrderNotes(id, dto);
   }
 
+  @Get('orders/:id/cancel-preview')
+  @ApiOperation({
+    operationId: 'WorkshopController_getCancelPreview',
+    summary:
+      'Preview staged parts and their return bins before cancelling a workshop order (AUT-3124)',
+  })
+  @ApiOkResponse({ type: CancelWorkshopOrderPreviewResponseDto })
+  cancelPreview(@Param('id') id: string) {
+    return this.intakeService.getCancelPreview(id);
+  }
+
   @Post('orders/:id/cancel')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -181,8 +196,8 @@ export class WorkshopOrdersController {
   })
   @DryRunSupported()
   @ApiWorkshopOrderOkResponse()
-  cancelOrder(@Param('id') id: string) {
-    return this.intakeService.cancelOrder(id);
+  cancelOrder(@Param('id') id: string, @Body() dto?: CancelWorkshopOrderDto) {
+    return this.intakeService.cancelOrder(id, dto);
   }
 
   @Post('orders/:id/create-invoice')

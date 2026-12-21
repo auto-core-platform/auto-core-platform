@@ -36,10 +36,12 @@ describe('VehicleOpenDueDates', () => {
     expect(screen.getByText(/Fällig bei .*km/)).toBeInTheDocument()
   })
 
-  it('leaves the card silently empty without open due dates', () => {
-    render(<VehicleOpenDueDates dueDates={[]} />)
+  // Regression guard (AUT-2488): no empty card without open due dates.
+  it('renders no card without open due dates', () => {
+    const { container } = render(<VehicleOpenDueDates dueDates={[]} />)
 
-    expect(screen.getByText('Offene Fälligkeiten')).toBeInTheDocument()
+    expect(container).toBeEmptyDOMElement()
+    expect(screen.queryByText('Offene Fälligkeiten')).not.toBeInTheDocument()
     expect(screen.queryByText('Keine offenen Fälligkeiten.')).not.toBeInTheDocument()
   })
 })

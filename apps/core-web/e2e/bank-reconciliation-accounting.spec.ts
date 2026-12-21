@@ -46,6 +46,8 @@ type Handlers = {
   batches: ReturnType<typeof batch>[]
   followUp: unknown[]
   createStatus?: number
+  /** Status of the export history; 403 simulates a role without access. */
+  historyStatus?: number
   /** Batch the next export returns; defaults to one new allocation. */
   nextBatch?: ReturnType<typeof batch>
   /** Serve the history in pages of two, like the API with `limit=2`. */
@@ -61,7 +63,7 @@ async function openSheet(page: Page) {
 }
 
 async function open(page: Page, handlers: Handlers) {
-  const errors = watchBankErrors(page, (_url, status) => status === 409)
+  const errors = watchBankErrors(page, (_url, status) => status === 409 || status === 403)
   await page.addInitScript(() => window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true'))
   await mockBankReconciliationApis(page, { transaction: PARTIAL, suggestions: [] })
   await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/summary'), (route) =>
@@ -112,6 +114,9 @@ async function open(page: Page, handlers: Handlers) {
       handlers.batches.unshift(created)
       return route.fulfill(json(created))
     }
+    if (handlers.historyStatus === 403) {
+      return route.fulfill(json({ statusCode: 403, code: 'FORBIDDEN_PERMISSION' }, 403))
+    }
     const cursor = new URL(route.request().url()).searchParams.get('cursor')
     if (!handlers.paged) return route.fulfill(json({ data: handlers.batches, meta: { nextCursor: null } }))
     const older = handlers.batches.filter((b) => !cursor || b.sequence < Number(cursor))
@@ -142,6 +147,44 @@ async function open(page: Page, handlers: Handlers) {
   if (handlers.openSheet !== false) await openSheet(page)
   return errors
 }
+
+test.describe('Bank reconciliation labels (AUT-2599)', () => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
+    test(`WHEN the bank page opens at ${viewport.width}px THEN the button reads "Abgleich-Export (1)", incoming payments are named Zahlungseingänge and no shortcut bar shows`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await open(page, { batches: [], followUp: [PARTIAL], openSheet: false })
+      await expect(page.getByRole('button', { name: 'Abgleich-Export (1)' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Buchhaltung 1' })).toHaveCount(0)
+      await expect(page.getByText(deFinance.bankReconciliation.shortcuts.navigate)).toHaveCount(0)
+      await expect(page.getByText(deFinance.bankReconciliation.uploadFormatHint)).toHaveCount(0)
+      await page.goto('/finance/bank-reconciliation?status=IGNORED')
+      await expect(page.getByRole('button', { name: 'Zahlungseingänge' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Zahlungsausgänge' })).toBeVisible()
+      await expect(page.getByRole('main').getByText(/Gutschrift/)).toHaveCount(0)
+      // Real credit notes (invoice corrections) keep their name.
+      if (viewport.width >= 1024) {
+        const creditNotes = page.getByRole('link', { name: 'Gutschriften' })
+        await creditNotes.scrollIntoViewIfNeeded()
+        await expect(creditNotes).toBeInViewport()
+      }
+      await testInfo.attach(`aut-2599-bank-export-button-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('WHEN a row has reference text and bank reference THEN the list row shows the reference once and no bank chip', async ({ page }, testInfo) => {
+    await open(page, { batches: [], followUp: [], openSheet: false })
+    const row = page.getByRole('option').first()
+    await expect(row).toBeVisible()
+    await expect(row).not.toContainText('REF-FU-1')
+    await testInfo.attach('aut-2599-bank-row-reference-once-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
 
 test.describe('Bank reconciliation accounting export (AUT-1331)', () => {
   test('exports and downloads a new batch, history lists it (de, 1280)', async ({ page }, testInfo) => {
@@ -224,6 +267,17 @@ test.describe('Bank reconciliation accounting export (AUT-1331)', () => {
     await page.getByRole('button', { name: A.export }).click()
     await expect(page.getByText(deErrors.codes.BANK_EXPORT_NOTHING_NEW)).toBeVisible()
     await testInfo.attach('accounting-export-nothing-new-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the history is forbidden THEN it says no permission, not "could not load" (de, 375)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await open(page, { batches: [], followUp: [], historyStatus: 403 })
+    await expect(page.getByText(deErrors.codes.FORBIDDEN_PERMISSION).first()).toBeVisible()
+    await expect(page.getByText(A.loadFailed)).toHaveCount(0)
+    await testInfo.attach('accounting-export-forbidden-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

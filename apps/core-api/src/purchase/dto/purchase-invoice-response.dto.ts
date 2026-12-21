@@ -144,6 +144,14 @@ export class PurchaseInvoiceResponseDto {
     type: String,
     required: false,
     nullable: true,
+    format: 'uuid',
+  })
+  legal_entity_id?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
     description:
       'Internal ER-YYYY-NNNN number, assigned when the bill is posted.',
   })
@@ -297,4 +305,19 @@ export class PurchaseInvoiceSummaryResponseDto {
 
   @ApiProperty({ type: () => PurchaseInvoiceSummaryBucketDto })
   due_soon!: PurchaseInvoiceSummaryBucketDto;
+}
+
+export class PurchaseTaxPolicyResponseDto {
+  @ApiProperty({ enum: ['AT', 'DE'] })
+  country!: 'AT' | 'DE';
+
+  @ApiProperty({
+    type: [Number],
+    description:
+      'VAT rates a domestic bill line may carry, standard rate first.',
+  })
+  allowedRates!: number[];
+
+  @ApiProperty({ description: 'Standard rate preselected for new lines.' })
+  defaultRate!: number;
 }

@@ -8,6 +8,7 @@ import type {
 } from './types'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
+import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
 import { fetchWithAuth } from './client'
 import type { CursorListQueryParams } from './cursor-list'
 import type { PurchaseInvoiceDueFilter } from './purchase-invoice-filters'
@@ -26,6 +27,7 @@ export const purchaseInvoiceKeys = {
     summary: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.all, 'summary', filters] as const,
     duplicateCheck: (vendorId: string, number: string, excludeId?: string) =>
         [...purchaseInvoiceKeys.all, 'duplicate-check', vendorId, number, excludeId ?? null] as const,
+    taxPolicy: () => [...purchaseInvoiceKeys.all, 'tax-policy'] as const,
     detail: (id: string) => [...purchaseInvoiceKeys.all, 'detail', id] as const,
     unbilledAll: () => [...purchaseInvoiceKeys.all, 'unbilled'] as const,
     unbilled: (vendorId?: string, invoiceId?: string) => [...purchaseInvoiceKeys.unbilledAll(), vendorId, invoiceId] as const,
@@ -113,16 +115,21 @@ export function usePurchaseInvoices(
     })
 }
 
-export function usePurchaseInvoice(id: string) {
-    return useQuery<PurchaseInvoice>({
+export function purchaseInvoiceDetailQueryOptions(id: string) {
+    return {
         queryKey: purchaseInvoiceKeys.detail(id),
-        queryFn: async () => {
+        queryFn: async (): Promise<PurchaseInvoice> => {
             const response = await fetchWithAuth(`/api/purchase-invoices/${id}`)
             if (!response.ok) throw new Error('Failed to fetch purchase invoice')
             return response.json()
         },
-        enabled: !!id,
-    })
+        staleTime: DETAIL_PREFETCH_STALE_MS,
+        gcTime: DETAIL_PREFETCH_GC_MS,
+    }
+}
+
+export function usePurchaseInvoice(id: string) {
+    return useQuery<PurchaseInvoice>({ ...purchaseInvoiceDetailQueryOptions(id), enabled: !!id })
 }
 
 async function patchInvoiceJson(path: string, body: unknown, failedMessage: string) {
@@ -179,6 +186,27 @@ export function useUpdatePurchaseInvoice() {
                 signal,
             })
             if (!response.ok) return throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.updateFailed'))
+            return response.json() as Promise<PurchaseInvoice>
+        },
+        onSuccess: (data) => {
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
+        },
+    })
+}
+
+/** AUT-2882: sets the legal entity of a bill, also after posting. */
+export function useAssignPurchaseInvoiceLegalEntity() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'assign-legal-entity'],
+        mutationFn: async ({ id, legalEntityId }: { id: string, legalEntityId: string }) => {
+            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/legal-entity`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ legalEntityId }),
+            })
+            if (!response.ok) return throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.assignLegalEntityFailed'))
             return response.json() as Promise<PurchaseInvoice>
         },
         onSuccess: (data) => {

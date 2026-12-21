@@ -44,7 +44,7 @@ function renderPanel() {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <InvoiceBacklogPanel />
+        <InvoiceBacklogPanel showRows />
       </MemoryRouter>
     </QueryClientProvider>,
   )

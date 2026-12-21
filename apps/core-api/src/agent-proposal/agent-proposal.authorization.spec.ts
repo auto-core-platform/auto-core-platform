@@ -1,8 +1,12 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
+  AGENT_PROPOSAL_ACTION_NOT_PERMITTED,
   AgentProposalAuthorization,
+  approvalBlockedCode,
+  assertRoleMayApprove,
   assertSupervisorAccess,
+  assertTenantWideSupervisor,
 } from './agent-proposal.authorization.js';
 
 describe('AgentProposalAuthorization', () => {
@@ -16,8 +20,8 @@ describe('AgentProposalAuthorization', () => {
       getAuthenticatedUser: jest.fn().mockReturnValue(user),
     }) as unknown as TenantContextService;
 
-  it('allows OWNER, ADMIN, and ADVISOR roles', () => {
-    for (const role of ['OWNER', 'ADMIN', 'ADVISOR']) {
+  it('allows OWNER, ADMIN and SALES (service advisor) roles', () => {
+    for (const role of ['OWNER', 'ADMIN', 'SALES']) {
       const tenantContext = createMockTenantContext({
         userId: 'u-1',
         email: 'user@example.com',
@@ -32,8 +36,8 @@ describe('AgentProposalAuthorization', () => {
     }
   });
 
-  it('rejects SALES and TECH roles with ForbiddenException', () => {
-    for (const role of ['SALES', 'TECH']) {
+  it('rejects TECH, ACCOUNTING, DEMO and the retired ADVISOR role with ForbiddenException', () => {
+    for (const role of ['TECH', 'ACCOUNTING', 'DEMO', 'ADVISOR']) {
       const tenantContext = createMockTenantContext({
         userId: `u-${role.toLowerCase()}`,
         email: `${role.toLowerCase()}@example.com`,
@@ -65,6 +69,36 @@ describe('AgentProposalAuthorization', () => {
     }) as unknown as TenantContextService;
 
     expect(() => assertSupervisorAccess(noTenantContext)).toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it('blocks approval of admin-only target actions for SALES with its own code', () => {
+    expect(approvalBlockedCode('SALES', 'decision.import_row_match')).toBe(
+      AGENT_PROPOSAL_ACTION_NOT_PERMITTED,
+    );
+    expect(approvalBlockedCode('SALES', 'workshop_order.complete')).toBeNull();
+    expect(approvalBlockedCode('ADMIN', 'decision.document_sort')).toBeNull();
+    expect(() => assertRoleMayApprove('SALES', 'decision.document_sort')).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: AGENT_PROPOSAL_ACTION_NOT_PERMITTED,
+        }),
+      }),
+    );
+    expect(() => assertRoleMayApprove('OWNER', 'decision.document_sort')).not.toThrow();
+  });
+
+  it('keeps seeding proposals for OWNER and ADMIN only', () => {
+    const ctx = (role: string) =>
+      createMockTenantContext({
+        userId: 'u',
+        email: 'u@example.com',
+        tenantId: 't-1',
+        role,
+      });
+    expect(() => assertTenantWideSupervisor(ctx('ADMIN'))).not.toThrow();
+    expect(() => assertTenantWideSupervisor(ctx('SALES'))).toThrow(
       ForbiddenException,
     );
   });

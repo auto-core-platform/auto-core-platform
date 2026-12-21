@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useBankTransactionSummary, type BankTransactionFilters } from '@/api/useBankReconciliation'
+import { isCalendarDateInput } from '@/lib/date-utils'
 
 const SEARCH_DEBOUNCE_MS = 300
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+const readDate = (raw: string | null) => (raw && isCalendarDateInput(raw) ? raw : '')
 
-const readDate = (raw: string | null) => (raw && ISO_DATE.test(raw) ? raw : '')
-
-/** Search and booking date filters of the bank list, kept in the URL (`q`, `from`, `to`). */
+/** Search, booking date and account filters of the bank list, kept in the URL (`q`, `from`, `to`, `iban`). */
 export function useBankTransactionFilters() {
   const [searchParams, setSearchParams] = useSearchParams()
   const urlQuery = searchParams.get('q') ?? ''
@@ -38,33 +37,39 @@ export function useBankTransactionFilters() {
 
   const dateFrom = readDate(searchParams.get('from'))
   const dateTo = readDate(searchParams.get('to'))
+  const iban = searchParams.get('iban') ?? ''
   const filters = useMemo<BankTransactionFilters>(
-    () => ({ q: urlQuery, dateFrom, dateTo }),
-    [urlQuery, dateFrom, dateTo],
+    () => ({ q: urlQuery, dateFrom, dateTo, iban }),
+    [urlQuery, dateFrom, dateTo, iban],
   )
 
   const setPeriod = useCallback(
     (period: { dateFrom: string; dateTo: string }) => patchParams({ from: period.dateFrom, to: period.dateTo }),
     [patchParams],
   )
+  const setIban = useCallback((next: string) => patchParams({ iban: next }), [patchParams])
   const clear = useCallback(() => {
     setDraft('')
-    patchParams({ q: '', from: '', to: '' })
+    patchParams({ q: '', from: '', to: '', iban: '' })
   }, [patchParams])
+
+  const periodReversed = Boolean(dateFrom && dateTo && dateTo < dateFrom)
 
   return {
     filters,
+    periodReversed,
     searchDraft: draft,
     setSearchDraft: setDraft,
     setPeriod,
+    setIban,
     clear,
-    hasFilters: Boolean(urlQuery || dateFrom || dateTo),
+    hasFilters: Boolean(urlQuery || dateFrom || dateTo || iban),
   }
 }
 
 /** Filters plus the tab counts and open sum that follow them. */
 export function useBankFilteredSummary() {
   const filterState = useBankTransactionFilters()
-  const summaryQuery = useBankTransactionSummary(filterState.filters)
+  const summaryQuery = useBankTransactionSummary(filterState.filters, !filterState.periodReversed)
   return { filterState, summary: summaryQuery.data }
 }

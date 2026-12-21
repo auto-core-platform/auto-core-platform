@@ -78,7 +78,7 @@ Phase 1 stores leave as **whole days** (`annual_leave_days`, `days_charged`). Th
 
 `AttendanceEvent` is append-only: `CLOCK_IN`, `PAUSE`, `DOCTOR`, `CLOCK_OUT`, with `source` `SELF` | `MANAGER` | `AUTO_SHIFT_CLOSE`.
 
-Current state is derived from the latest event by `occurred_at`. Illegal transitions return `409`. Nightly close inserts `CLOCK_OUT` / `AUTO_SHIFT_CLOSE` with `occurred_at = now()` at `59 23 * * *`, same pattern as `LaborEntry` / `MechanicSchedulerService`. Do not load `WorkshopSettings` from SystemPrisma.
+Current state is derived from the latest event by `occurred_at`. Illegal transitions return `409`. Hourly close (AUT-3007, `0 * * * *`) inserts `CLOCK_OUT` / `AUTO_SHIFT_CLOSE` with `occurred_at = now()` only for shifts open more than 14 hours, same pattern as `LaborEntry` / `MechanicSchedulerService`. Do not load `WorkshopSettings` from SystemPrisma.
 
 **Why not `LaborEntry`?** That row requires `workshop_task_id` and drives task status (`WAITING_PARTS`, etc.). HR pause is not a job pause.
 

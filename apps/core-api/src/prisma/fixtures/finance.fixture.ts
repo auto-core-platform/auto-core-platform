@@ -7,25 +7,29 @@ export async function seedFinance(
 ): Promise<FinanceContext> {
   console.log('Seeding Finance Module settings...');
 
-  const revenueGroups = await Promise.all(
-    DEMO_WORKSHOP_REVENUE_GROUP_SPECS.map((spec) =>
-      prisma.revenueGroup.upsert({
-        where: {
-          tenant_id_name: { tenant_id: tenantId, name: spec.name },
-        },
-        update: {},
-        create: {
-          tenant_id: tenantId,
-          name: spec.name,
-          tax_rate: spec.tax_rate,
-          account_number: spec.account_number,
-          is_default: spec.is_default,
-        },
-      }),
-    ),
-  );
+  // A tenant that already has revenue groups (e.g. the English names of earlier seeds) keeps them:
+  // no new groups, no second default (unique partial index on is_default).
+  const existingGroups = await prisma.revenueGroup.findMany({
+    where: { tenant_id: tenantId },
+    orderBy: { id: 'asc' },
+  });
+  const revenueGroups =
+    existingGroups.length > 0
+      ? existingGroups
+      : await Promise.all(
+          DEMO_WORKSHOP_REVENUE_GROUP_SPECS.map((spec) =>
+            prisma.revenueGroup.create({
+              data: {
+                tenant_id: tenantId,
+                name: spec.name,
+                tax_rate: spec.tax_rate,
+                account_number: spec.account_number,
+                is_default: spec.is_default,
+              },
+            }),
+          ),
+        );
 
-  const currentYear = new Date().getFullYear();
   const financeSettings = await prisma.financeSettings.upsert({
     where: { tenant_id: tenantId },
     update: {},
@@ -36,7 +40,7 @@ export async function seedFinance(
       next_invoice_number: 1,
       invoice_prefix: 'RE-{YYYY}-',
       next_workshop_order_number: 1,
-      workshop_order_prefix: `WO-${currentYear}-`,
+      workshop_order_prefix: 'WO-{YYYY}-',
       next_sales_order_number: 1,
       sales_order_prefix: 'SO-{YYYY}-',
     },
@@ -44,7 +48,8 @@ export async function seedFinance(
 
   return {
     revenueGroups,
-    defaultRevenueGroup: revenueGroups[0],
+    defaultRevenueGroup:
+      revenueGroups.find((group) => group.is_default) ?? revenueGroups[0],
     financeSettings,
   };
 }

@@ -46,8 +46,8 @@ export class PartsRequisitionResponseDto {
   @ApiProperty({ format: 'uuid' })
   tenantId!: string;
 
-  @ApiProperty()
-  vehicleMakeBrandId!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  vehicleMakeBrandId!: number | null;
 
   @ApiProperty({ enum: PartsRequisitionStatus })
   status!: PartsRequisitionStatus;

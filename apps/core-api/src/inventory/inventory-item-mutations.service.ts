@@ -1,4 +1,5 @@
 import { assertInventoryUnit } from './inventory-unit.js';
+import { assertUnitChangeAllowed } from './catalog-item-unit-lock.js';
 import {
   BadRequestException,
   ConflictException,
@@ -16,6 +17,8 @@ import {
 } from './catalog-item-sku.js';
 import {
   AuditLogAction,
+  PartsReservationKind,
+  PartsReservationStatus,
   Prisma,
   StockAdjustmentReason,
   StockAdjustmentValueSource,
@@ -34,7 +37,7 @@ import {
   assertCanMutateInventoryStock,
   inventoryMutationForbidden,
 } from './inventory-access.guards.js';
-import { assertQuantityMatchesUnit } from './stock-quantity-unit.js';
+import { assertStockQuantityValid } from './stock-quantity-unit.js';
 import {
   computeExtendedValue,
   roundUnitCost,
@@ -92,7 +95,10 @@ export class InventoryItemMutationsService {
     );
     assertStockQuantityWithinLimit(dto.initial_stock.quantity);
     const { initial_stock: initialStock, ...itemData } = dto;
-    assertQuantityMatchesUnit(itemData.unit, initialStock.quantity);
+    assertStockQuantityValid({
+      unit: itemData.unit,
+      quantity: initialStock.quantity,
+    });
     return await this.prisma.$transaction(async (tx) => {
       const created = await this.inventoryService.createItem(itemData, tx);
       await this.ledgerService.recordTransactions(
@@ -135,7 +141,7 @@ export class InventoryItemMutationsService {
     assertStockQuantityWithinLimit(dto.quantity);
     const tenantId = await this.tenantContext.getTenantId();
     const item = await this.requireCatalogItem(tenantId, itemId);
-    assertQuantityMatchesUnit(item.unit, dto.quantity);
+    assertStockQuantityValid({ unit: item.unit, quantity: dto.quantity });
     const referenceId = dto.reference || MANUAL_RECEIPT_REFERENCE;
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
@@ -251,10 +257,10 @@ export class InventoryItemMutationsService {
 
     const adjustItem = await this.requireCatalogItem(tenantId, itemId);
     // A count is checked on the counted quantity, so a whole count can repair fractional stock.
-    assertQuantityMatchesUnit(
-      adjustItem.unit,
-      (isCount ? dto.countedQuantity : dto.quantity) as number,
-    );
+    assertStockQuantityValid({
+      unit: adjustItem.unit,
+      quantity: (isCount ? dto.countedQuantity : dto.quantity) as number,
+    });
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const createdByUserId = await this.resolveInternalUserId();
 
@@ -518,10 +524,18 @@ export class InventoryItemMutationsService {
       retail_price: existing.retail_price,
       brand_id: existing.brand_id,
       revenue_group_id: existing.revenue_group_id,
+      unit: existing.unit,
     };
 
     return await this.prisma
       .$transaction(async (tx) => {
+        await assertUnitChangeAllowed(
+          tx,
+          tenantId,
+          itemId,
+          existing.unit,
+          unit,
+        );
         const updated = await tx.catalogItem.update({
           where: { id: itemId, tenant_id: tenantId },
           data: {
@@ -551,6 +565,7 @@ export class InventoryItemMutationsService {
               retail_price: updated.retail_price,
               brand_id: updated.brand_id,
               revenue_group_id: updated.revenue_group_id,
+              unit: updated.unit,
             },
           },
           tx,
@@ -747,7 +762,11 @@ export class InventoryItemMutationsService {
         location_id: locationId,
         site_id: { in: [...authorizedSiteIds] },
       },
-      select: { quantity_on_hand: true, location: { select: { name: true } } },
+      select: {
+        quantity_on_hand: true,
+        quantity_reserved: true,
+        location: { select: { name: true } },
+      },
     });
   }
 
@@ -846,7 +865,7 @@ export class InventoryItemMutationsService {
     }
   }
 
-  /** A correction below zero names the bin and its on-hand quantity instead of a generic ledger error. */
+  /** A correction below zero or below the reserved quantity names the bin and says why (AUT-3123). */
   private async assertAdjustmentKeepsStockNonNegative(
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -864,22 +883,73 @@ export class InventoryItemMutationsService {
       authorizedSiteIds,
     );
     const onHand = new Decimal(stock?.quantity_on_hand ?? 0);
-    if (onHand.add(quantity).gte(0)) return;
-    const location =
-      stock?.location ??
-      (await tx.storageLocation.findFirst({
-        where: {
-          tenant_id: tenantId,
-          id: locationId,
-          site_id: { in: [...authorizedSiteIds] },
-        },
-        select: { name: true },
-      }));
+    const result = onHand.add(quantity);
+    if (result.gte(0)) {
+      const reserved = new Decimal(stock?.quantity_reserved ?? 0);
+      if (result.gte(reserved)) return;
+      throw await this.belowReserved(tx, tenantId, itemId, locationId, {
+        reserved,
+        locationName: stock?.location.name ?? '',
+      });
+    }
+    const locationName = await this.resolveBinName(
+      tx,
+      tenantId,
+      locationId,
+      authorizedSiteIds,
+      stock,
+    );
     throw new BadRequestException({
       code: 'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
       message: 'Adjustment would take the bin below zero.',
-      locationName: location?.name ?? '',
+      locationName,
       available: onHand.toString(),
+    });
+  }
+
+  /** Names the open workshop orders that hold the reserved quantity, tenant-scoped, same transaction. */
+  private async belowReserved(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    itemId: string,
+    locationId: string,
+    bin: { reserved: Decimal; locationName: string },
+  ): Promise<BadRequestException> {
+    const reservations = await tx.partsReservation.findMany({
+      where: {
+        tenant_id: tenantId,
+        kind: PartsReservationKind.ON_HAND,
+        status: PartsReservationStatus.OPEN,
+        location_id: locationId,
+        workshop_task_line_item: {
+          tenant_id: tenantId,
+          catalog_item_id: itemId,
+        },
+      },
+      select: {
+        workshop_task_line_item: {
+          select: {
+            workshop_task: {
+              select: {
+                workshop_order: { select: { id: true, order_number: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    const orders = new Map<string, string>();
+    for (const row of reservations) {
+      const order = row.workshop_task_line_item.workshop_task.workshop_order;
+      orders.set(order.id, order.order_number);
+    }
+    return new BadRequestException({
+      code: 'STOCK_ADJUST_BELOW_RESERVED',
+      message: 'Adjustment would take the bin below its reserved quantity.',
+      locationName: bin.locationName,
+      reserved: bin.reserved.toString(),
+      orderNumbers: [...orders.values()].join(', '),
+      orderIds: [...orders.keys()].join(','),
     });
   }
 

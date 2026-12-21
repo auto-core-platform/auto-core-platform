@@ -21,10 +21,11 @@ import {
   parseBlockedLines,
   movedSinceOpen,
   uncountedLineCount,
+  uncountedStagedLines,
   itemListItemsWithoutLines,
-  parseCountQuantity,
   capListedItems,
   groupLinesByLocation,
+  isAssumedZero,
 } from './inventory-count-logic'
 
 function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
@@ -43,6 +44,9 @@ function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
     addedOnWeb: false,
     recountRequested: false,
     implausible: false,
+    stagingOrderId: null,
+    stagingOrderNumber: null,
+    hasStagedParts: false,
     countedQty: '8',
     entries: [],
     ...overrides,
@@ -96,9 +100,11 @@ describe('counterProgress', () => {
     id,
     quantity: '1',
     countedAt: '2026-12-05T08:00:00.000Z',
+    createdAt: '2026-12-05T08:00:00.000Z',
     countedByUserId: userId,
     countedByUserName: name,
     installationId,
+    assumedZero: false,
     ledgerSeqAtCount: '1',
   })
 
@@ -230,14 +236,6 @@ describe('AUT-2119: lines added by hand', () => {
     expect(itemListItemsWithoutLines({ ...base, status: 'COMPLETED', itemIds: ['item-9'], lines: [] })).toEqual([])
     expect(itemListItemsWithoutLines({ ...base, status: 'COUNTING', itemIds: ['item-9'], lines: [] })).toEqual(['item-9'])
   })
-
-  it('parses a quantity of zero or more and refuses the rest', () => {
-    expect(parseCountQuantity('0')).toBe(0)
-    expect(parseCountQuantity('2,5')).toBe(2.5)
-    expect(parseCountQuantity('')).toBeNull()
-    expect(parseCountQuantity('-1')).toBeNull()
-    expect(parseCountQuantity('abc')).toBeNull()
-  })
 })
 
 describe('groupLinesByLocation', () => {
@@ -304,5 +302,28 @@ describe('difference totals and value sort (AUT-2125)', () => {
     const lines = [small, unvalued, short, over]
     expect(sortLines(lines, 'value').map((l) => l.id)).toEqual(['short', 'over', 'small', 'unvalued'])
     expect(sortLines(lines, 'default').map((l) => l.id)).toEqual(['small', 'unvalued', 'short', 'over'])
+  })
+})
+
+describe('isAssumedZero (AUT-2368)', () => {
+  const entry = (assumedZero: boolean) => ({ id: 'e', quantity: '0', countedAt: '2026-12-05T08:00:00.000Z', createdAt: '2026-12-05T08:00:00.000Z', countedByUserId: 'u1', countedByUserName: 'Ana', installationId: null, assumedZero, ledgerSeqAtCount: '1' })
+  it('is true when the latest entry was assumed as 0', () => {
+    expect(isAssumedZero({ entries: [entry(false), entry(true)] })).toBe(true)
+  })
+  it('stays false for a real 0 count, a recount after the assumption and no entries', () => {
+    expect(isAssumedZero({ entries: [entry(false)] })).toBe(false)
+    expect(isAssumedZero({ entries: [entry(true), entry(false)] })).toBe(false)
+    expect(isAssumedZero({ entries: [] })).toBe(false)
+  })
+})
+
+describe('uncountedStagedLines (AUT-3153)', () => {
+  it('returns only uncounted lines with staged parts', () => {
+    const lines = [
+      line({ id: 'bin-open', countedQty: null, hasStagedParts: false }),
+      line({ id: 'tote-open', countedQty: null, hasStagedParts: true }),
+      line({ id: 'tote-counted', countedQty: '2', hasStagedParts: true }),
+    ]
+    expect(uncountedStagedLines(lines).map((l) => l.id)).toEqual(['tote-open'])
   })
 })

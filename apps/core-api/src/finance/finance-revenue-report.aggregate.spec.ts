@@ -34,11 +34,17 @@ function workshopInvoice(
   };
 }
 
+const GROUP_NAMES = new Map([
+  [1, 'Labor'],
+  [2, 'Parts'],
+  [3, 'Vehicle used (margin)'],
+]);
+
 describe('finance-revenue-report.aggregate', () => {
   it('AUT-640: counts revenue per cost bearer, credit notes reduce their own bearer', () => {
     const line = (id: string, price: string) => ({
       id,
-      revenue_group_name: 'Labor',
+      revenue_group_id: 1,
       quantity: d('1'),
       unit_price: d(price),
       line_total: d(price),
@@ -47,7 +53,12 @@ describe('finance-revenue-report.aggregate', () => {
       tax_rate: d('20'),
     });
     const report = aggregateRevenueReport({
-      period: { from: '2026-01-01', to: '2026-01-31', timezone: 'Europe/Vienna' },
+      groupNames: GROUP_NAMES,
+      period: {
+        from: '2026-01-01',
+        to: '2026-01-31',
+        timezone: 'Europe/Vienna',
+      },
       site_id: null,
       invoices: [
         workshopInvoice({
@@ -79,7 +90,7 @@ describe('finance-revenue-report.aggregate', () => {
           items: [
             {
               snapshot: { net: '60.00', tax: '12.00', gross: '72.00' },
-              original_invoice_item: { revenue_group_name: 'Labor' },
+              original_invoice_item: { revenue_group_id: 1 },
             },
           ],
         },
@@ -127,7 +138,7 @@ describe('finance-revenue-report.aggregate', () => {
         items: [
           {
             id: 'line-1',
-            revenue_group_name: 'Parts',
+            revenue_group_id: 2,
             quantity: d('1'),
             unit_price: d('100.00'),
             line_total: d('100.00'),
@@ -154,14 +165,19 @@ describe('finance-revenue-report.aggregate', () => {
         items: [
           {
             snapshot: { net: '50.00', tax: '10.00', gross: '60.00' },
-            original_invoice_item: { revenue_group_name: 'Parts' },
+            original_invoice_item: { revenue_group_id: 2 },
           },
         ],
       },
     ];
 
     const report = aggregateRevenueReport({
-      period: { from: '2026-01-01', to: '2026-01-31', timezone: 'Europe/Vienna' },
+      groupNames: GROUP_NAMES,
+      period: {
+        from: '2026-01-01',
+        to: '2026-01-31',
+        timezone: 'Europe/Vienna',
+      },
       site_id: 'site-1',
       invoices,
       creditNotes,
@@ -176,6 +192,7 @@ describe('finance-revenue-report.aggregate', () => {
     });
     expect(report.by_revenue_group).toEqual([
       {
+        revenue_group_id: 2,
         name: 'Parts',
         net: d('50.00'),
         vat: d('10.00'),
@@ -200,7 +217,7 @@ describe('finance-revenue-report.aggregate', () => {
         items: [
           {
             id: 'line-1',
-            revenue_group_name: 'Vehicle used (margin)',
+            revenue_group_id: 3,
             quantity: d('1'),
             unit_price: d('3000.00'),
             line_total: d('3000.00'),
@@ -213,15 +230,20 @@ describe('finance-revenue-report.aggregate', () => {
     ];
 
     const report = aggregateRevenueReport({
-      period: { from: '2026-02-01', to: '2026-02-28', timezone: 'Europe/Vienna' },
+      groupNames: GROUP_NAMES,
+      period: {
+        from: '2026-02-01',
+        to: '2026-02-28',
+        timezone: 'Europe/Vienna',
+      },
       site_id: 'site-1',
       invoices,
       creditNotes: [],
     });
 
-    expect(report.by_source.find((row) => row.source === 'vehicle_sales')?.net).toEqual(
-      d('2500.00'),
-    );
+    expect(
+      report.by_source.find((row) => row.source === 'vehicle_sales')?.net,
+    ).toEqual(d('2500.00'));
     expect(report.by_revenue_group[0]).toMatchObject({
       name: 'Vehicle used (margin)',
       net: d('2500.00'),
@@ -237,7 +259,7 @@ describe('finance-revenue-report.aggregate', () => {
         items: [
           {
             id: 'line-1',
-            revenue_group_name: 'Labor',
+            revenue_group_id: 1,
             quantity: d('2'),
             unit_price: d('25.00'),
             line_total: d('50.00'),
@@ -264,14 +286,19 @@ describe('finance-revenue-report.aggregate', () => {
         items: [
           {
             snapshot: { net: '45.00', tax: '9.00', gross: '54.00' },
-            original_invoice_item: { revenue_group_name: 'Labor' },
+            original_invoice_item: { revenue_group_id: 1 },
           },
         ],
       },
     ];
 
     const report = aggregateRevenueReport({
-      period: { from: '2026-03-01', to: '2026-03-31', timezone: 'Europe/Vienna' },
+      groupNames: GROUP_NAMES,
+      period: {
+        from: '2026-03-01',
+        to: '2026-03-31',
+        timezone: 'Europe/Vienna',
+      },
       site_id: 'site-1',
       invoices,
       creditNotes,
@@ -299,7 +326,7 @@ describe('finance-revenue-report.aggregate', () => {
         items: [
           {
             id: 'line-sale',
-            revenue_group_name: 'Vehicle used (margin)',
+            revenue_group_id: 3,
             quantity: d('1'),
             unit_price: d('15000.00'),
             line_total: d('15000.00'),
@@ -309,7 +336,7 @@ describe('finance-revenue-report.aggregate', () => {
           },
           {
             id: 'line-trade',
-            revenue_group_name: 'Vehicle used (margin)',
+            revenue_group_id: 3,
             quantity: d('1'),
             unit_price: d('-4000.00'),
             line_total: d('-4000.00'),
@@ -322,7 +349,12 @@ describe('finance-revenue-report.aggregate', () => {
     ];
 
     const report = aggregateRevenueReport({
-      period: { from: '2026-04-01', to: '2026-04-30', timezone: 'Europe/Vienna' },
+      groupNames: GROUP_NAMES,
+      period: {
+        from: '2026-04-01',
+        to: '2026-04-30',
+        timezone: 'Europe/Vienna',
+      },
       site_id: 'site-1',
       invoices,
       creditNotes: [],
@@ -331,7 +363,9 @@ describe('finance-revenue-report.aggregate', () => {
     expect(report.totals.gross.toFixed(2)).toBe('11000.00');
     expect(report.totals.vat.toFixed(2)).toBe('500.00');
     expect(report.totals.net.toFixed(2)).toBe('10500.00');
-    expect(report.totals.net.add(report.totals.vat).toFixed(2)).toBe('11000.00');
+    expect(report.totals.net.add(report.totals.vat).toFixed(2)).toBe(
+      '11000.00',
+    );
   });
 
   it('nets a full margin-scheme credit to zero using snapshot margin VAT', () => {
@@ -349,7 +383,7 @@ describe('finance-revenue-report.aggregate', () => {
         items: [
           {
             id: 'line-1',
-            revenue_group_name: 'Vehicle used (margin)',
+            revenue_group_id: 3,
             quantity: d('1'),
             unit_price: d('15000.00'),
             line_total: d('15000.00'),
@@ -377,7 +411,7 @@ describe('finance-revenue-report.aggregate', () => {
           {
             snapshot: { net: '15000.00', tax: '0.00', gross: '15000.00' },
             original_invoice_item: {
-              revenue_group_name: 'Vehicle used (margin)',
+              revenue_group_id: 3,
             },
           },
         ],
@@ -385,7 +419,12 @@ describe('finance-revenue-report.aggregate', () => {
     ];
 
     const report = aggregateRevenueReport({
-      period: { from: '2026-05-01', to: '2026-05-31', timezone: 'Europe/Vienna' },
+      groupNames: GROUP_NAMES,
+      period: {
+        from: '2026-05-01',
+        to: '2026-05-31',
+        timezone: 'Europe/Vienna',
+      },
       site_id: 'site-1',
       invoices,
       creditNotes,
@@ -414,7 +453,7 @@ describe('finance-revenue-report.aggregate', () => {
         items: [
           {
             id: 'line-sale',
-            revenue_group_name: 'Vehicle used (margin)',
+            revenue_group_id: 3,
             quantity: d('1'),
             unit_price: d('15000.00'),
             line_total: d('15000.00'),
@@ -424,7 +463,7 @@ describe('finance-revenue-report.aggregate', () => {
           },
           {
             id: 'line-trade',
-            revenue_group_name: 'Vehicle used (margin)',
+            revenue_group_id: 3,
             quantity: d('1'),
             unit_price: d('-4000.00'),
             line_total: d('-4000.00'),
@@ -452,13 +491,13 @@ describe('finance-revenue-report.aggregate', () => {
           {
             snapshot: { net: '15000.00', tax: '0.00', gross: '15000.00' },
             original_invoice_item: {
-              revenue_group_name: 'Vehicle used (margin)',
+              revenue_group_id: 3,
             },
           },
           {
             snapshot: { net: '-4000.00', tax: '0.00', gross: '-4000.00' },
             original_invoice_item: {
-              revenue_group_name: 'Vehicle used (margin)',
+              revenue_group_id: 3,
             },
           },
         ],
@@ -466,7 +505,12 @@ describe('finance-revenue-report.aggregate', () => {
     ];
 
     const report = aggregateRevenueReport({
-      period: { from: '2026-06-01', to: '2026-06-30', timezone: 'Europe/Vienna' },
+      groupNames: GROUP_NAMES,
+      period: {
+        from: '2026-06-01',
+        to: '2026-06-30',
+        timezone: 'Europe/Vienna',
+      },
       site_id: 'site-1',
       invoices,
       creditNotes,
@@ -475,5 +519,90 @@ describe('finance-revenue-report.aggregate', () => {
     expect(report.totals.net.toFixed(2)).toBe('0.00');
     expect(report.totals.vat.toFixed(2)).toBe('0.00');
     expect(report.totals.gross.toFixed(2)).toBe('0.00');
+  });
+  describe('AUT-2595: grouping by revenue group id', () => {
+    const period = {
+      from: '2026-12-01',
+      to: '2026-12-31',
+      timezone: 'Europe/Vienna',
+    };
+    const line = (
+      id: string,
+      price: string,
+      revenue_group_id: number | null,
+    ) => ({
+      id,
+      revenue_group_id,
+      quantity: d('1'),
+      unit_price: d(price),
+      line_total: d(price),
+      line_discount_type: null,
+      line_discount_value: null,
+      tax_rate: d('20'),
+    });
+    const credit = (groupId: number | null, net: string) => ({
+      id: 'cn-1',
+      total_net: d(net),
+      total_tax: d('0.00'),
+      total_gross: d(net),
+      snapshot: null,
+      original_invoice: {
+        workshop_order_id: 'wo-1',
+        vehicle_sale_id: null,
+        tax_mode: InvoiceTaxMode.STANDARD,
+        total_tax: d('0.00'),
+      },
+      items: [
+        {
+          snapshot: { net, tax: '0.00', gross: net },
+          original_invoice_item: { revenue_group_id: groupId },
+        },
+      ],
+    });
+    const run = (
+      groupNames: ReadonlyMap<number, string>,
+      creditNotes: RevenueCreditNoteRow[] = [],
+    ) =>
+      aggregateRevenueReport({
+        period,
+        site_id: 'site-1',
+        groupNames,
+        invoices: [
+          workshopInvoice({
+            id: 'inv-1',
+            items: [line('a', '100.00', 1), line('b', '40.00', null)],
+          }),
+        ],
+        creditNotes,
+      });
+
+    it('shows the current group name, so a renamed group keeps its history', () => {
+      const before = run(new Map([[1, 'Services / Labor 20%']]));
+      const after = run(new Map([[1, 'Arbeit 20%']]));
+      expect(before.by_revenue_group.map((row) => row.name)).toContain(
+        'Services / Labor 20%',
+      );
+      expect(
+        after.by_revenue_group.find((row) => row.revenue_group_id === 1),
+      ).toMatchObject({ name: 'Arbeit 20%', net: d('100.00') });
+    });
+
+    it('reports lines without a group as "Ohne Erlösgruppe"', () => {
+      const report = run(new Map([[1, 'Arbeit 20%']]));
+      expect(
+        report.by_revenue_group.find((row) => row.revenue_group_id === null),
+      ).toMatchObject({ name: 'Ohne Erlösgruppe', net: d('40.00') });
+      expect(report.by_revenue_group.map((row) => row.name)).not.toContain(
+        'Other',
+      );
+    });
+
+    it('subtracts a credit note from the group of its original line', () => {
+      const report = run(new Map([[1, 'Arbeit 20%']]), [credit(1, '30.00')]);
+      expect(
+        report.by_revenue_group.find((row) => row.revenue_group_id === 1)?.net,
+      ).toEqual(d('70.00'));
+      expect(report.totals.net).toEqual(d('110.00'));
+    });
   });
 });

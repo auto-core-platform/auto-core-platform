@@ -27,8 +27,11 @@ export const mockPrisma = {
   },
   auditLog: { create: jest.fn(), findFirst: jest.fn() },
   workshopEstimate: { findFirst: jest.fn() },
+  laborEntry: { findMany: jest.fn() },
   financeSettings: {
     upsert: jest.fn(),
+    findFirst: jest.fn(),
+    updateMany: jest.fn(),
     update: jest.fn(),
   },
   customer: {
@@ -234,7 +237,9 @@ export function resetWorkshopMocks() {
     cb(mockPrisma),
   );
   mockPrisma.$queryRaw.mockResolvedValue([{ id: 'site-1', is_active: true }]);
+  mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([]);
   mockPrisma.brand.findFirst.mockResolvedValue(null);
+  mockPrisma.laborEntry.findMany.mockResolvedValue([]);
   mockPrisma.vehicleMakeAlias.findFirst.mockResolvedValue(null);
   // setOwnerInTx: vehicle row lock, empty OWNER timeline, a created OWNER row.
   mockPrisma.vehicle.updateMany.mockResolvedValue({ count: 1 });

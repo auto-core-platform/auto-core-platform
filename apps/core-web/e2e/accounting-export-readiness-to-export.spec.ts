@@ -10,8 +10,8 @@ import {
 } from './utils/mock-factories';
 
 const ENTITY = createMockLegalEntity({ id: 'legal-entity-de', name: 'Werkstatt GmbH' });
-const DATE_FROM = '2026-12-01';
-const DATE_TO = '2026-12-31';
+const DATE_FROM = '2026-11-01';
+const DATE_TO = '2026-11-30';
 
 const readiness = (exportableCount: number, canGenerate: boolean) => ({
   legalEntityId: ENTITY.id,
@@ -74,15 +74,15 @@ async function installMocks(page: Page, options: { exportableCount: number; canG
 const READINESS_URL = `/finance/accounting-export-readiness?legalEntityId=${ENTITY.id}&dateFrom=${DATE_FROM}&dateTo=${DATE_TO}`;
 
 test.describe('Readiness to export and back (AUT-1298)', () => {
-  test('Export erstellen opens the export with entity, period and preview, and a link leads back', async ({ page }, testInfo) => {
+  test('Zu den Exporteinstellungen opens the export with entity, period and preview, and a link leads back', async ({ page }, testInfo) => {
     const { errors, previewRequests } = await installMocks(page, { exportableCount: 1, canGenerate: true });
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(READINESS_URL);
 
-    await page.getByRole('link', { name: 'Export erstellen' }).click();
+    await page.getByRole('link', { name: 'Zu den Exporteinstellungen' }).click();
 
-    await expect(page.locator('#export-date-from')).toHaveValue('01.12.2026');
-    await expect(page.locator('#export-date-to')).toHaveValue('31.12.2026');
+    await expect(page.locator('#export-date-from')).toHaveValue('01.11.2026');
+    await expect(page.locator('#export-date-to')).toHaveValue('30.11.2026');
     await expect(page.getByText('8400')).toBeVisible();
     expect(previewRequests.count, 'preview requests').toBe(1);
     await expect(page.getByText(/accountingExport\./)).toHaveCount(0);
@@ -98,8 +98,8 @@ test.describe('Readiness to export and back (AUT-1298)', () => {
     expect(backUrl.searchParams.get('dateFrom')).toBe(DATE_FROM);
     expect(backUrl.searchParams.get('dateTo')).toBe(DATE_TO);
     await expect(page.getByRole('combobox', { name: 'Rechtsträger' })).toContainText('Werkstatt GmbH');
-    await expect(page.getByLabel('Von')).toHaveValue('01.12.2026');
-    await expect(page.getByLabel('Bis')).toHaveValue('31.12.2026');
+    await expect(page.getByLabel('Von')).toHaveValue('01.11.2026');
+    await expect(page.getByLabel('Bis')).toHaveValue('30.11.2026');
     await testInfo.attach('readiness-back-from-export-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',

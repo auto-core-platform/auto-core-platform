@@ -5,7 +5,7 @@ import { changeUiLanguage, i18n } from '@/lib/i18n'
 import type { TFunction } from 'i18next'
 import deCommon from '../../../../../locales/de/common.json' with { type: 'json' }
 import enCommon from '../../../../../locales/en/common.json' with { type: 'json' }
-import { DASHBOARD_WIDGET_SOURCE_VEHICLES } from './sources'
+import { DASHBOARD_WIDGET_SOURCE_VEHICLES, getDashboardWidgetSource } from './sources'
 import type { DashboardWidget } from './types'
 import { resolveDashboardWidgetDisplayName } from './widget-display-name'
 
@@ -31,33 +31,72 @@ function vehiclesWidget(
 }
 
 const tCommon = i18n.getFixedT('de', 'common') as TFunction<'common'>
-const vehicleSourceLabelDe = () => tCommon(DASHBOARD_WIDGET_SOURCE_VEHICLES.labelKey)
 
 const legacyEnglishVehicleTitles: Array<{
   storedName: string
   displayType: DashboardWidget['displayType']
   titleKey: BuiltInTitleKey
+  expectedDe: string
+  expectedEn: string
   metricCalculation?: DashboardWidget['metricCalculation']
+  groupByField?: string
 }> = [
-  { storedName: 'Vehicles List', displayType: 'list', titleKey: 'list' },
-  { storedName: 'Vehicles Total', displayType: 'metric', titleKey: 'metricCount', metricCalculation: 'count' },
-  { storedName: 'Vehicles Donut', displayType: 'donut', titleKey: 'donut' },
+  { storedName: 'Vehicles List', displayType: 'list', titleKey: 'vehiclesList', expectedDe: 'Zuletzt angelegte Fahrzeuge', expectedEn: 'Recently added vehicles' },
+  { storedName: 'Vehicles Total', displayType: 'metric', titleKey: 'metricCount', expectedDe: 'Fahrzeuge gesamt', expectedEn: 'Vehicles total', metricCalculation: 'count' },
+  { storedName: 'Vehicles Donut', displayType: 'donut', titleKey: 'donut', expectedDe: 'Fahrzeuge nach Marke', expectedEn: 'Vehicles by Make', groupByField: 'make' },
 ]
 
 describe('resolveDashboardWidgetDisplayName (AUT-970)', () => {
   it.each(legacyEnglishVehicleTitles)(
     'resolves legacy English title "$storedName" to German',
-    ({ storedName, displayType, titleKey, metricCalculation }) => {
-      const expected = tCommon(`dashboard.builtInWidgetTitle.${titleKey}`, { sourceLabel: vehicleSourceLabelDe() })
+    ({ storedName, displayType, expectedDe, metricCalculation, groupByField }) => {
       expect(
         resolveDashboardWidgetDisplayName(
-          vehiclesWidget(storedName, displayType, { metricCalculation }),
+          vehiclesWidget(storedName, displayType, { metricCalculation, groupByField }),
           DASHBOARD_WIDGET_SOURCE_VEHICLES,
           tCommon,
         ),
-      ).toBe(expected)
+      ).toBe(expectedDe)
     },
   )
+
+  it.each([
+    ['Fahrzeuge Liste', 'list', 'Zuletzt angelegte Fahrzeuge'],
+    ['Fahrzeuge Gesamt', 'metric', 'Fahrzeuge gesamt'],
+    ['Fahrzeuge Donut-Diagramm', 'donut', 'Fahrzeuge nach Marke'],
+  ] as const)('maps the old default name "%s" to "%s"', (stored, displayType, expected) => {
+    const widget = vehiclesWidget(stored, displayType, { groupByField: 'make', metricCalculation: 'count' })
+    expect(resolveDashboardWidgetDisplayName(widget, DASHBOARD_WIDGET_SOURCE_VEHICLES, tCommon)).toBe(expected)
+  })
+
+  it('never shows a chart-type suffix in the German or English default titles', () => {
+    for (const titles of [deCommon.dashboard.builtInWidgetTitle, enCommon.dashboard.builtInWidgetTitle]) {
+      expect(Object.values(titles).join('|')).not.toMatch(/Donut|Diagramm|Liste|List\b/)
+    }
+  })
+
+  it.each(['Meine Fahrzeuge', 'Fahrzeuge Liste Wien', 'Fahrzeuge Donut-Diagramm 2', 'Gebrauchtwagen nach Marke'])(
+    'keeps the user-renamed title "%s" (anti-criterion)',
+    (custom) => {
+      const widget = vehiclesWidget(custom, 'donut', { groupByField: 'make' })
+      expect(resolveDashboardWidgetDisplayName(widget, DASHBOARD_WIDGET_SOURCE_VEHICLES, tCommon)).toBe(custom)
+    },
+  )
+
+  it.each(['list', 'metric', 'donut'] as const)(
+    'keeps a vehicles %s widget named after the bare source ("Fahrzeuge"/"Vehicles")',
+    (displayType) => {
+      for (const custom of ['Fahrzeuge', 'Vehicles']) {
+        const widget = vehiclesWidget(custom, displayType, { groupByField: 'make', metricCalculation: 'count' })
+        expect(resolveDashboardWidgetDisplayName(widget, DASHBOARD_WIDGET_SOURCE_VEHICLES, tCommon)).toBe(custom)
+      }
+    },
+  )
+
+  it('keeps a custom bare-source name on a non-list widget of another source', () => {
+    const widget = { ...vehiclesWidget('Kunden', 'metric', { metricCalculation: 'count' }), sourceKey: 'customers', sourceLabel: 'Customers' }
+    expect(resolveDashboardWidgetDisplayName(widget, getDashboardWidgetSource('customers'), tCommon)).toBe('Kunden')
+  })
 
   it('keeps user-customised widget titles unchanged', () => {
     const custom = 'Meine BMW-Übersicht'
@@ -68,18 +107,16 @@ describe('resolveDashboardWidgetDisplayName (AUT-970)', () => {
 
   it.each(legacyEnglishVehicleTitles)(
     'resolves legacy English title "$storedName" to English',
-    async ({ storedName, displayType, titleKey, metricCalculation }) => {
+    async ({ storedName, displayType, expectedEn, metricCalculation, groupByField }) => {
       await changeUiLanguage('en')
       const tEn = i18n.getFixedT('en', 'common') as TFunction<'common'>
-      const sourceLabel = enCommon.dashboard.sources.vehicles
-      const expected = enCommon.dashboard.builtInWidgetTitle[titleKey].replace('{{sourceLabel}}', sourceLabel)
       expect(
         resolveDashboardWidgetDisplayName(
-          vehiclesWidget(storedName, displayType, { metricCalculation }),
+          vehiclesWidget(storedName, displayType, { metricCalculation, groupByField }),
           DASHBOARD_WIDGET_SOURCE_VEHICLES,
           tEn,
         ),
-      ).toBe(expected)
+      ).toBe(expectedEn)
       await changeUiLanguage('de')
     },
   )
@@ -90,7 +127,7 @@ describe('resolveDashboardWidgetDisplayName (AUT-970)', () => {
     await changeUiLanguage('en')
     const tEn = i18n.getFixedT('en', 'common') as TFunction<'common'>
     expect(resolveDashboardWidgetDisplayName(vehiclesWidget(stored, 'list', { sourceLabel: deLabel }), DASHBOARD_WIDGET_SOURCE_VEHICLES, tEn)).toBe(
-      enCommon.dashboard.builtInWidgetTitle.list.replace('{{sourceLabel}}', enCommon.dashboard.sources.vehicles),
+      'Recently added vehicles',
     )
     await changeUiLanguage('de')
   })
@@ -106,17 +143,13 @@ describe('resolveDashboardWidgetDisplayName (AUT-970)', () => {
         DASHBOARD_WIDGET_SOURCE_VEHICLES,
         tEn,
       ),
-    ).toBe(enCommon.dashboard.builtInWidgetTitle.metricCount.replace('{{sourceLabel}}', enCommon.dashboard.sources.vehicles))
+    ).toBe('Vehicles total')
     await changeUiLanguage('de')
   })
 
   it('resolves legacy "Vehicles Widget" using the widget display type', () => {
     expect(
       resolveDashboardWidgetDisplayName(vehiclesWidget('Vehicles Widget', 'list'), DASHBOARD_WIDGET_SOURCE_VEHICLES, tCommon),
-    ).toBe(
-      tCommon('dashboard.builtInWidgetTitle.list', {
-        sourceLabel: vehicleSourceLabelDe(),
-      }),
-    )
+    ).toBe('Zuletzt angelegte Fahrzeuge')
   })
 })

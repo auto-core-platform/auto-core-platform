@@ -417,8 +417,6 @@ export class PlatformAdminService {
   }
 
   private buildDefaultFinanceSettings(tenantId: string) {
-    const currentYear = new Date().getFullYear();
-
     return {
       tenant_id: tenantId,
       fiscal_year_start_month: 1,
@@ -428,7 +426,7 @@ export class PlatformAdminService {
       next_sales_order_number: 1001,
       sales_order_prefix: 'SO-{YYYY}-',
       next_workshop_order_number: 1,
-      workshop_order_prefix: `WO-${currentYear}-`,
+      workshop_order_prefix: 'WO-{YYYY}-',
     };
   }
 
@@ -462,6 +460,15 @@ export class PlatformAdminService {
     rawSlug: string | undefined,
     excludeTenantId?: string,
   ): Promise<Error> {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2025'
+    ) {
+      return new NotFoundException({
+        code: PLATFORM_TENANT_NOT_FOUND_CODE,
+        message: 'Tenant not found.',
+      });
+    }
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002' &&

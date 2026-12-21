@@ -46,7 +46,7 @@ test.describe('Estimates list on a phone (AUT-795)', () => {
 
     const rows = page.locator('[data-table-row="true"]')
     await expect(rows).toHaveCount(1)
-    expect(requests[0]!.searchParams.get('status')).toBe('SENT')
+    expect(requests[0]!.searchParams.get('status')).toBeNull()
     await expect(rows.first()).toContainText('KV-2026-0001')
     await expect(rows.first()).toContainText('Muster Karosserie')
     await expectNoPageScroll(page)

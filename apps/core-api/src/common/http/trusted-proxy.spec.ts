@@ -74,7 +74,30 @@ describe('trusted proxy hop layouts', () => {
   });
 });
 
+describe('trusted proxy once Hosting ranges are configured (AUT-2750 scenario 2)', () => {
+  const configured = { hops: '1', cidrs: `${HOSTING_EGRESS}/32` };
+
+  it('two Hosting-routed clients with different IPs resolve to different req.ip values', async () => {
+    const first = await ipFor(`9.9.9.9, ${HOSTING_EGRESS}`, configured);
+    const second = await ipFor(`8.8.8.8, ${HOSTING_EGRESS}`, configured);
+    expect([first, second]).toEqual(['9.9.9.9', '8.8.8.8']);
+  });
+
+  it('a forged entry on the direct URL never wins', async () => {
+    expect(await ipFor('1.2.3.4, 9.9.9.9', configured)).toBe('9.9.9.9');
+  });
+
+  it('a plain hop count of 2 without ranges would let a client forge req.ip', async () => {
+    expect(await ipFor('1.2.3.4, 9.9.9.9', { hops: '2' })).toBe('1.2.3.4');
+  });
+});
+
 describe('trusted proxy parsing', () => {
+  it('accepts several ranges separated by semicolons', () => {
+    const list = parseTrustedProxyCidrs('198.51.100.0/24;203.0.113.0/24');
+    expect(list.check('203.0.113.9', 'ipv4')).toBe(true);
+  });
+
   it.each([
     [undefined, 1],
     ['  ', 1],

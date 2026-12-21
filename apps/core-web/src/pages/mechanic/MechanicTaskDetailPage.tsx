@@ -2,6 +2,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useMechanicTaskDetail } from '@/api/mechanic'
+import { useFocusFindingParam } from '@/features/mechanic-task-detail/hooks/useFocusFindingParam'
 import { MechanicTaskDetailView } from '@/features/mechanic-task-detail/MechanicTaskDetailView'
 
 export default function MechanicTaskDetailPage() {
@@ -9,6 +10,7 @@ export default function MechanicTaskDetailPage() {
   const navigate = useNavigate()
   const { taskId = '' } = useParams<{ taskId: string }>()
   const { data: task, isLoading, refetch } = useMechanicTaskDetail(taskId)
+  useFocusFindingParam(Boolean(task))
 
   if (isLoading) {
     return (

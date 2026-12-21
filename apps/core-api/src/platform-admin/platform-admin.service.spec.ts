@@ -670,6 +670,23 @@ describe('PlatformAdminService', () => {
     expect(result).not.toHaveProperty('plan');
   });
 
+  it('maps an unknown tenant id (P2025) to PLATFORM_TENANT_NOT_FOUND', async () => {
+    mockSystemPrisma.tenant.findUnique.mockResolvedValue(null);
+    mockSystemPrisma.tenant.update.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('not found', {
+        code: 'P2025',
+        clientVersion: 'test',
+      }),
+    );
+
+    await expect(
+      service.update('tenant-x', { name: 'X' }, superAdmin),
+    ).rejects.toMatchObject({
+      status: 404,
+      response: { code: 'PLATFORM_TENANT_NOT_FOUND' },
+    });
+  });
+
   it('rejects deactivating the tenant the caller is signed in to', async () => {
     await expect(
       service.update(

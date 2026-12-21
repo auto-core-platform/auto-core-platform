@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { createMockCustomer, createMockListResponse } from './utils/mock-factories';
+import { createMockCustomer, createMockCustomerDetailResponse, createMockListResponse } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { expectNoPageScroll } from './utils/phone-layout';
 
@@ -34,9 +34,77 @@ async function mockCustomers(page: Page, onCreate: (body: Record<string, unknown
 
 for (const viewport of [
   { width: 375, height: 812 },
+  { width: 1280, height: 900 },
 ]) {
   test.describe(`Customer payment terms form at ${viewport.width}px (AUT-1170)`, () => {
     test.use({ viewport });
+
+    test('WHEN Zahlungsziel is empty THEN the company default is only a placeholder, no helper line (AUT-2472, AUT-2629)', async ({ page }, testInfo) => {
+      await mockCustomers(page, () => {});
+      const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+      await corePage.navigate('/customers');
+      await corePage.createButton.first().click();
+      await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
+      const days = page.getByLabel(TERMS.days);
+      await days.scrollIntoViewIfNeeded();
+      await expect(days).toBeVisible();
+      await expect(days).toHaveAttribute('placeholder', TERMS.daysPlaceholder);
+      expect(TERMS.daysPlaceholder.length).toBeLessThanOrEqual(60);
+      await expect(page.getByRole('dialog').getByText(TERMS.daysPlaceholder)).toHaveCount(0);
+      await expect(page.getByText('Leer: Standard der Firma')).toHaveCount(0);
+      await expect(page.getByLabel(TERMS.text)).toBeVisible();
+      // No sentence under the e-mail checkbox; the checkbox keeps its label.
+      const dialog = page.getByRole('dialog');
+      const checkbox = dialog.getByRole('checkbox', { name: DE_CUSTOMERS.dialog.contactEmailOkLabel });
+      await expect(checkbox).toBeVisible();
+      await expect(dialog.getByText(DE_CUSTOMERS.dialog.contactEmailOkDescriptionEstimate)).toHaveCount(0);
+      await testInfo.attach(`customer-payment-terms-placeholder-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await checkbox.scrollIntoViewIfNeeded();
+      await expect(checkbox).toBeInViewport();
+      await testInfo.attach(`customer-email-checkbox-no-sentence-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test('WHEN Zahlungsziel is empty in the customer detail THEN placeholder only, label kept, no helper line (AUT-2472, AUT-2629)', async ({ page }, testInfo) => {
+      const CUSTOMER_ID = 'cust-terms-detail';
+      await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            createMockCustomerDetailResponse({ id: CUSTOMER_ID, payment_terms_days: null, payment_terms_text: null }),
+          ),
+        }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
+        }),
+      );
+      await page.goto(`/customers/${CUSTOMER_ID}`);
+      const days = page.getByLabel(TERMS.days);
+      await days.scrollIntoViewIfNeeded();
+      await expect(days).toBeVisible();
+      await expect(days).toHaveAttribute('placeholder', TERMS.daysPlaceholder);
+      await expect(page.getByLabel(TERMS.text)).toBeVisible();
+      await expect(page.getByText('Leer: Standard der Firma')).toHaveCount(0);
+      await expect(page.getByText(TERMS.daysPlaceholder)).toHaveCount(0);
+      await expect(days).toBeEditable();
+      await testInfo.attach(`customer-payment-terms-detail-placeholder-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
 
     test('WHEN the terms are negative or not whole THEN a field error shows and nothing is sent; WHEN valid THEN they are sent', async ({ page }, testInfo) => {
       let created: Record<string, unknown> | null = null;

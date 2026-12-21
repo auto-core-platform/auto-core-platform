@@ -1,5 +1,6 @@
 import { PartsReservationStatus } from '@prisma/client';
 import {
+  assertOrderRetargetingPrerequisites,
   buildWorkshopOrderRetargetData,
   releaseActiveOrderReservations,
 } from './workshop-intake-retarget.helpers.js';
@@ -41,7 +42,12 @@ describe('releaseActiveOrderReservations', () => {
           workshop_task: { workshop_order_id: 'wo-1' },
         },
       },
-      select: { id: true },
+      select: {
+        id: true,
+        quantity_staged: true,
+        location_id: true,
+        workshop_task_line_item: { select: { catalog_item_id: true } },
+      },
     });
     expect(partsRequisitionService.releaseReservation).toHaveBeenNthCalledWith(
       1,
@@ -90,6 +96,44 @@ describe('releaseActiveOrderReservations', () => {
 
     expect(partsRequisitionService.releaseReservation).not.toHaveBeenCalled();
   });
+
+  it('returns staged reservations to their active origin bin when no override is passed (site retarget)', async () => {
+    const tx = {
+      partsReservation: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'r-staged',
+            quantity_staged: 2,
+            location_id: 'bin-origin',
+            workshop_task_line_item: { catalog_item_id: 'cat-1' },
+          },
+        ]),
+      },
+      storageLocation: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'bin-origin',
+          code: 'A-01',
+          name: 'Regal A, Fach 01',
+        }),
+      },
+    } as any;
+    const partsRequisitionService = { releaseReservation: jest.fn() };
+
+    await releaseActiveOrderReservations({
+      tx,
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      orderId: 'wo-1',
+      returnLocationId: null,
+      partsRequisitionService,
+    });
+
+    expect(partsRequisitionService.releaseReservation).toHaveBeenCalledWith(
+      'r-staged',
+      { returnLocationId: 'bin-origin' },
+      tx,
+    );
+  });
 });
 
 describe('buildWorkshopOrderRetargetData', () => {
@@ -133,5 +177,45 @@ describe('buildWorkshopOrderRetargetData', () => {
         scheduled_end_at: existing.scheduled_end_at,
       }),
     );
+  });
+});
+
+describe('assertOrderRetargetingPrerequisites window (AUT-2514)', () => {
+  const existing = {
+    status: 'SCHEDULED',
+    scheduled_start_at: new Date('2026-12-21T07:00:00Z'),
+    scheduled_end_at: new Date('2026-12-21T09:00:00Z'),
+  };
+
+  function run(dto: Record<string, string>) {
+    return assertOrderRetargetingPrerequisites({
+      prisma: {} as any,
+      tenantContext: {} as any,
+      tenantId: 't-1',
+      existing: existing as any,
+      dto: { siteId: 'site-2', bayId: 'bay-2', ...dto },
+    });
+  }
+
+  it.each([
+    [
+      'year 9999',
+      { scheduledStartAt: '9999-12-21T08:00:00Z', scheduledEndAt: '9999-12-21T10:00:00Z' },
+      'WORKSHOP_DATE_OUT_OF_RANGE',
+    ],
+    [
+      'a window over 14 days',
+      { scheduledEndAt: '2027-02-01T09:00:00Z' },
+      'WORKSHOP_DURATION_TOO_LONG',
+    ],
+    [
+      'an end before the start',
+      { scheduledEndAt: '2026-12-21T06:00:00Z' },
+      'WORKSHOP_SCHEDULE_END_BEFORE_START',
+    ],
+  ])('rejects a site change with %s', async (_label, dto, code) => {
+    await expect(run(dto)).rejects.toMatchObject({
+      response: { code },
+    });
   });
 });

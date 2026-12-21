@@ -54,6 +54,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { formatAttendanceEventType, formatAttendanceSource } from '@/lib/i18n/enum-labels'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { staleStateMessage } from './clock-stale-state'
+import { getPunchErrorMessage } from '@/components/hr/punch-error'
 
 type AttendanceEventType = components['schemas']['AttendanceEventType']
 
@@ -324,7 +325,6 @@ function ManagerAttendanceSection({
             <h2 id='team-attendance-heading' className='text-lg font-semibold'>{t('clock.teamAttendance')}</h2>
             <InfoHint label={t('clock.correctionsHintLabel')}>{t('clock.correctionsHint')}</InfoHint>
           </div>
-          <p className='text-sm text-muted-foreground'>{t('clock.teamAttendanceHint')}</p>
         </div>
         <AddEntryButton t={t} employeeId={selectedEmployeeId} day={selectedDay} onAction={setEntryTarget} />
       </div>
@@ -541,7 +541,7 @@ function useClockPunchHandlers(t: TFunction<'hr'>, selection: EmployeeSelection)
       {
         onSuccess: (response) => confirmPunch(response),
         onError: (error: HrApiError) => {
-          toast.error(staleStateMessage(t, error, timezone) ?? getErrorMessage(error, t('clock.toast.punchFailed')))
+          toast.error(staleStateMessage(t, error, timezone) ?? getPunchErrorMessage(error, t('clock.toast.punchFailed')))
         },
       },
     )
@@ -560,7 +560,7 @@ function useClockPunchHandlers(t: TFunction<'hr'>, selection: EmployeeSelection)
       {
         onSuccess: (response) => confirmPunch(response, selection.selectedEmployeeName),
         onError: (error) => {
-          toast.error(staleStateMessage(t, error, timezone) ?? getErrorMessage(error, t('clock.toast.punchEmployeeFailed')))
+          toast.error(staleStateMessage(t, error, timezone) ?? getPunchErrorMessage(error, t('clock.toast.punchEmployeeFailed')))
         },
       },
     )
@@ -604,6 +604,7 @@ function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps
       <AttendancePunchBar
         state={selection.state ?? 'CLOCKED_OUT'}
         statusLabel={selection.state ? undefined : t('clock.unavailable')}
+        clockInBlockedByLeave={selection.response?.leaveBlocksClockIn === true}
         disabled={selection.unavailable}
         pending={punch.isManagerPunchPending}
         onPunch={punch.handleManagerPunch}
@@ -629,6 +630,7 @@ function ClockHeaderActions({ t, view, canManageAttendance, ownClock, selection,
     <div className='max-lg:w-full max-lg:[&_button]:min-h-11 pointer-coarse:[&_button]:min-h-11'>
       <AttendancePunchBar
         state={ownClock.state}
+        clockInBlockedByLeave={ownClock.leaveBlocksClockIn === true}
         pending={punch.isSelfPunchPending}
         onPunch={punch.handleSelfPunch}
       />
@@ -722,7 +724,6 @@ export default function HrClockPage() {
       <div className='flex items-center justify-between gap-4 max-lg:flex-col max-lg:items-stretch' data-testid='hr-clock-header'>
         <div>
           <h2 className='text-2xl font-semibold tracking-tight'>{t('clock.pageTitle')}</h2>
-          <p className='text-muted-foreground'>{t('clock.pageDescription')}</p>
         </div>
         <ClockHeaderActions
           t={t}

@@ -21,6 +21,7 @@ import { PurchaseProposeDraftService } from './purchase-propose-draft.service.js
 import { PartsRequisitionModule } from '../parts-requisition/parts-requisition.module.js';
 import { SiteModule } from '../site/site.module.js';
 import { NotificationSenderModule } from '../notifications/notification-sender.module.js';
+import { PushModule } from '../push/push.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
 
@@ -35,6 +36,7 @@ import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.
     ScopeContextModule,
     NotificationSenderModule,
     AuditModule,
+    PushModule,
   ],
   controllers: [
     PurchaseController,

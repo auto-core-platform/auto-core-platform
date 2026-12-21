@@ -1,50 +1,58 @@
 import { useTranslation } from 'react-i18next'
 
 import { formatInvoiceCustomerName } from '@/api/invoice-list'
-import type { Invoice } from '@/api/types'
+import type { InvoiceListEntry } from '@/api/types'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { InvoiceStatusBadge, isStatusImpliedByFilter } from './InvoiceStatusBadge'
+import { InvoiceStatusBadge, isStatusImpliedByFilter, showInvoiceStatusBadge } from './InvoiceStatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import { formatCurrency, formatDateShort, formatInvoiceNumber } from '@/lib/format'
 import { hasInvoiceBalance, isInvoicePartiallyPaid } from './invoice-balance-display'
 import { getInvoiceOverdueDays } from '@/lib/invoice-overdue'
 import { InvoiceOverdueBadge } from './InvoiceOverdueBadge'
 
-export function InvoiceNumberCell({ invoice }: { invoice: Invoice }) {
+export function InvoiceNumberCell({ invoice }: { invoice: InvoiceListEntry }) {
   const { t } = useTranslation(['sales', 'common'])
   if (isDataTablePendingRow(invoice)) {
     return <DataTablePendingIcon label={t('common:dataTable.loading.pendingRow')} />
   }
   return (
-    <div className="font-medium">
+    <div className="whitespace-nowrap font-medium">
       {formatInvoiceNumber(invoice)}
     </div>
   )
 }
 
-export function InvoiceDateCell({ invoice }: { invoice: Invoice }) {
+export function InvoiceDateCell({ invoice }: { invoice: InvoiceListEntry }) {
   if (isDataTablePendingRow(invoice) || !invoice.date) return null
   return <div>{formatDateShort(invoice.date)}</div>
 }
 
-export function InvoiceDueDateCell({ invoice }: { invoice: Invoice }) {
+export function InvoiceDueDateCell({ invoice }: { invoice: InvoiceListEntry }) {
   if (isDataTablePendingRow(invoice) || !invoice.due_date) return null
   const overdue = getInvoiceOverdueDays(invoice) > 0
   return <div className={overdue ? 'font-medium text-destructive' : undefined}>{formatDateShort(invoice.due_date)}</div>
 }
 
+export function InvoiceSiteCell({ invoice }: { invoice: InvoiceListEntry }) {
+  if (isDataTablePendingRow(invoice)) return null
+  return <div className="whitespace-nowrap">{invoice.site?.name ?? ''}</div>
+}
+
 export function InvoiceCustomerCell({
   invoice,
   onDismiss,
+  onEdit,
   showVehicle = true,
 }: {
-  invoice: Invoice
+  invoice: InvoiceListEntry
   onDismiss: (localId: string) => void
+  onEdit: (localId: string) => void
   /** False when the user hid the Fahrzeug column: the vehicle line under the customer follows that choice. */
   showVehicle?: boolean
 }) {
-  const failure = (invoice as PendingCreateRow<Invoice>).pendingFailure
+  const { t } = useTranslation('common')
+  const failure = (invoice as PendingCreateRow<InvoiceListEntry>).pendingFailure
   const customerName = formatInvoiceCustomerName(invoice)
   // Below 2xl the Fahrzeug column is hidden by CSS (no room at 1280px), so the vehicle shows under the customer; phone cards use it as subtitle.
   const vehicleLine = !showVehicle || isDataTablePendingRow(invoice) ? '' : Object.values(invoiceVehicleLabel(invoice)).filter(Boolean).join(' · ')
@@ -56,17 +64,23 @@ export function InvoiceCustomerCell({
           {vehicleLine}
         </div>
       ) : null}
-      {failure ? <InteractionErrorMarker message={failure} onDismiss={() => onDismiss(invoice.id)} /> : null}
+      {failure ? (
+        <InteractionErrorMarker
+          message={failure}
+          action={{ label: t('dataTable.loading.edit'), onClick: () => onEdit(invoice.id) }}
+          onDismiss={() => onDismiss(invoice.id)}
+        />
+      ) : null}
     </div>
   )
 }
 
-export function invoiceVehicleLabel(invoice: Invoice): { plate: string; model: string } {
+export function invoiceVehicleLabel(invoice: InvoiceListEntry): { plate: string; model: string } {
   const vehicle = invoice.vehicle
   return { plate: vehicle?.plate?.trim() ?? '', model: [vehicle?.make, vehicle?.model].filter(Boolean).join(' ') }
 }
 
-export function InvoiceVehicleCell({ invoice }: { invoice: Invoice }) {
+export function InvoiceVehicleCell({ invoice }: { invoice: InvoiceListEntry }) {
   const { plate, model } = invoiceVehicleLabel(invoice)
   if (isDataTablePendingRow(invoice) || (!plate && !model)) return null
   return (
@@ -77,10 +91,10 @@ export function InvoiceVehicleCell({ invoice }: { invoice: Invoice }) {
   )
 }
 
-export function InvoiceStatusCell({ invoice, filteredStatus }: { invoice: Invoice; filteredStatus?: string }) {
+export function InvoiceStatusCell({ invoice, filteredStatus }: { invoice: InvoiceListEntry; filteredStatus?: string }) {
   const { t } = useTranslation('sales')
   if (isDataTablePendingRow(invoice)) return null
-  const showPrimaryStatus = !isStatusImpliedByFilter(invoice, filteredStatus)
+  const showPrimaryStatus = !isStatusImpliedByFilter(invoice, filteredStatus) && showInvoiceStatusBadge(invoice)
   const showPartial = isInvoicePartiallyPaid(invoice)
   const showOverdue = getInvoiceOverdueDays(invoice) > 0
   if (!showPrimaryStatus && !showPartial && !showOverdue) return null
@@ -96,7 +110,7 @@ export function InvoiceStatusCell({ invoice, filteredStatus }: { invoice: Invoic
   )
 }
 
-function InvoiceBalanceAmountCell({ invoice, field }: { invoice: Invoice; field: 'paid_amount' | 'outstanding_amount' }) {
+function InvoiceBalanceAmountCell({ invoice, field }: { invoice: InvoiceListEntry; field: 'paid_amount' | 'outstanding_amount' }) {
   const { t } = useTranslation('sales')
   if (isDataTablePendingRow(invoice)) return null
   if (!hasInvoiceBalance(invoice)) {
@@ -105,15 +119,15 @@ function InvoiceBalanceAmountCell({ invoice, field }: { invoice: Invoice; field:
   return <div className="text-right tabular-nums">{formatCurrency(Number(invoice[field]))}</div>
 }
 
-export function InvoicePaidCell({ invoice }: { invoice: Invoice }) {
+export function InvoicePaidCell({ invoice }: { invoice: InvoiceListEntry }) {
   return <InvoiceBalanceAmountCell invoice={invoice} field="paid_amount" />
 }
 
-export function InvoiceOutstandingCell({ invoice }: { invoice: Invoice }) {
+export function InvoiceOutstandingCell({ invoice }: { invoice: InvoiceListEntry }) {
   return <InvoiceBalanceAmountCell invoice={invoice} field="outstanding_amount" />
 }
 
-export function InvoiceTotalCell({ invoice }: { invoice: Invoice }) {
+export function InvoiceTotalCell({ invoice }: { invoice: InvoiceListEntry }) {
   const { t } = useTranslation('sales')
   if (isDataTablePendingRow(invoice) || invoice.total_gross === '' || invoice.total_gross == null) return null
   const showMobileBalance = hasInvoiceBalance(invoice)

@@ -123,6 +123,42 @@ describe('Inventory item mutations (e2e)', () => {
     expect(JSON.stringify(history.body)).not.toContain('@');
   });
 
+  describe('who booked (AUT-2558)', () => {
+    const setUserNames = (firstName: string | null, lastName: string | null) =>
+      runWithTenantContext(tenantId, () =>
+        prisma.user.update({
+          where: { id: adminUserId },
+          data: { firstName, lastName },
+        }),
+      );
+    const receiveThree = () =>
+      request(app.getHttpServer())
+        .post(`/api/inventory/${catalogItemId}/receive`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send({ locationId: binLocationId, quantity: 3 })
+        .expect(204);
+
+    it('WHEN a user with a name books THEN created_by_name is the display name and no @ appears', async () => {
+      await setUserNames('Anna', 'Huber');
+      await receiveThree();
+
+      const history = await readLedger();
+
+      expect(history.body.data[0].created_by_name).toBe('Anna Huber');
+      expect(JSON.stringify(history.body)).not.toContain('@');
+    });
+
+    it('WHEN the user has no name THEN created_by_name is null and the e-mail never appears', async () => {
+      await setUserNames(null, null);
+      await receiveThree();
+
+      const history = await readLedger();
+
+      expect(history.body.data[0].created_by_name).toBeNull();
+      expect(JSON.stringify(history.body)).not.toContain('@');
+    });
+  });
+
   it.each([
     ['receive', 99_999_999, { quantity: 99_999_999 }],
     ['receive', 100_000.001, { quantity: 100_000.001 }],
@@ -161,6 +197,60 @@ describe('Inventory item mutations (e2e)', () => {
         });
     },
   );
+
+  describe('AUT-2419 stock near the column limit', () => {
+    const FULL_BIN = 9_950_000;
+    const receive = (quantity: number) =>
+      request(app.getHttpServer())
+        .post(`/api/inventory/${catalogItemId}/receive`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send({ locationId: binLocationId, quantity });
+    const onHand = async () =>
+      Number(
+        (
+          await createTenantAwarePrisma(prisma, tenantId).inventoryStock.findFirstOrThrow({
+            where: {
+              catalog_item_id: catalogItemId,
+              location_id: binLocationId,
+            },
+          })
+        ).quantity_on_hand,
+      );
+
+    beforeEach(async () => {
+      await receive(1).expect(204);
+      await createTenantAwarePrisma(prisma, tenantId).inventoryStock.updateMany({
+        where: { catalog_item_id: catalogItemId, location_id: binLocationId },
+        data: { quantity_on_hand: FULL_BIN },
+      });
+    });
+
+    it.each([
+      ['receive', { quantity: 100_000 }],
+      ['adjust', { quantity: 100_000, reason: StockAdjustmentReason.FOUND }],
+    ])(
+      'answers %s that would exceed the bin limit with 400 STOCK_QUANTITY_LIMIT_EXCEEDED, not 500',
+      async (route, body) => {
+        await request(app.getHttpServer())
+          .post(`/api/inventory/${catalogItemId}/${route}`)
+          .set('Authorization', `Bearer ${authTokenAdmin}`)
+          .send({ locationId: binLocationId, ...body })
+          .expect(400)
+          .expect((res) => {
+            expect(res.body).toMatchObject({
+              code: 'STOCK_QUANTITY_LIMIT_EXCEEDED',
+              max: '9999999.999',
+            });
+          });
+        expect(await onHand()).toBe(FULL_BIN);
+      },
+    );
+
+    it('still books a quantity that stays within the limit', async () => {
+      await receive(49_999).expect(204);
+      expect(await onHand()).toBe(FULL_BIN + 49_999);
+    });
+  });
 
   describe('AUT-1454 ledger paging', () => {
     const LEDGER_SIZE = 25;
@@ -283,7 +373,7 @@ describe('Inventory item mutations (e2e)', () => {
       { role: 'OWNER', status: 200 },
       { role: 'ADMIN', status: 200 },
       { role: 'SALES', status: 200 },
-      { role: 'ACCOUNTING', status: 200 },
+      { role: 'ACCOUNTING', status: 403 },
       { role: 'TECH', status: 403 },
     ])('answers GET /inventory/:id/history with $status for role $role', async ({ role, status }) => {
       await runWithTenantContext(tenantId, async () => {

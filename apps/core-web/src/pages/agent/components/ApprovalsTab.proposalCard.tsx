@@ -1,16 +1,16 @@
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
   Copy,
   ExternalLink,
   HandMetal,
-  XCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ApproveProposalButton, RejectProposalButton } from './ApprovalsTab.decisionButtons'
 import { cn } from '@/lib/utils'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { AgentProposal } from '@/api/agent-proposals'
@@ -27,7 +27,7 @@ import {
   formatSupervisionChangeLabel,
   supervisionChangesForProposal,
 } from './ApprovalsTab.customerChangePreview'
-import { isApprovalBlocked, isOtherSiteProposal } from '../proposal-groups'
+import { isApprovalBlocked, isOtherSiteProposal, isRoleBlockedProposal } from '../proposal-groups'
 import { isReasonBearingStatus, isLockedOrderProposal, useReasonLocalizer } from '../proposal-reason'
 import { RecordLink, resolveRecordPath } from './ApprovalsTab.recordLink'
 import {
@@ -36,6 +36,8 @@ import {
   useProposedLineTitle,
 } from './ApprovalsTab.proposedLines'
 import { SwitchSiteButton } from './ApprovalsTab.switchSite'
+import { ProposalSubjectSummary } from './ApprovalsTab.subjectSummary'
+import { buildProposalSubject, type ProposalSubject } from '../agent-proposal-subject'
 import { MechanicFindingEvidence, isMechanicFindingAction } from './ApprovalsTab.mechanicFinding'
 
 type Payload = Record<string, unknown>
@@ -208,6 +210,8 @@ function ProposalTarget({
   payload: Payload
   isWorkshopOrderLine: boolean
 }) {
+  // The subject block names the record itself; a generic "Target: Customer" would repeat it.
+  if (proposal.subject_context && !isWorkshopOrderLine && !proposal.workshop_order_summary) return null
   return isWorkshopOrderLine || proposal.workshop_order_summary ? (
     <OrderContext summary={proposal.workshop_order_summary} />
   ) : (
@@ -299,7 +303,9 @@ function ManualHint() {
 /** Why a pending proposal cannot be approved here: order of another site or order no longer editable. */
 function ApprovalBlockHint({ proposal }: { proposal: AgentProposal }) {
   const { t } = useTranslation('agent')
-  const hint = isLockedOrderProposal(proposal)
+  const hint = isRoleBlockedProposal(proposal)
+    ? { id: 'role-blocked-hint', text: t('approvals.roleBlockedHint') }
+    : isLockedOrderProposal(proposal)
     ? { id: 'locked-hint', text: t('approvals.lockedHint') }
     : isOtherSiteProposal(proposal)
       ? {
@@ -326,7 +332,6 @@ function ProposalActions({
   onApprove: (proposal: AgentProposal) => void
   onReject: (proposal: AgentProposal) => void
 }) {
-  const { t } = useTranslation('agent')
   const isHumanOnly = proposal.tier === 'HUMAN_ONLY'
 
   if (proposal.status !== 'PENDING') {
@@ -343,18 +348,13 @@ function ProposalActions({
       {isHumanOnly ? (
         <ManualHint />
       ) : (
-        <Button
-          type="button"
-          variant="default"
-          size="sm"
-          onClick={() => onApprove(proposal)}
+        <ApproveProposalButton
+          proposal={proposal}
+          pending={isActionPending}
           disabled={isActionPending || isApprovalBlocked(proposal)}
+          onDecide={onApprove}
           className="bg-success hover:bg-success/90 text-primary-foreground pointer-coarse:min-h-11"
-          data-testid={`approve-btn-${proposal.id}`}
-        >
-          <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          {isActionPending ? t('approvals.approving') : t('approvals.approve')}
-        </Button>
+        />
       )}
       {isHumanOnly ? null : <ApprovalBlockHint proposal={proposal} />}
       {isHumanOnly || !isOtherSiteProposal(proposal) ? null : (
@@ -364,18 +364,12 @@ function ProposalActions({
           proposalId={proposal.id}
         />
       )}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() => onReject(proposal)}
+      <RejectProposalButton
+        proposal={proposal}
         disabled={isActionPending}
+        onDecide={onReject}
         className="text-destructive hover:text-destructive/80 hover:bg-destructive/10 border-destructive/30 pointer-coarse:min-h-11"
-        data-testid={`reject-btn-${proposal.id}`}
-      >
-        <XCircle className="mr-1.5 h-4 w-4" aria-hidden="true" />
-        {t('approvals.reject')}
-      </Button>
+      />
     </div>
   )
 }
@@ -388,17 +382,18 @@ function ChangePreview({
   changes: ProposalWouldChange[]
 }) {
   const { t } = useTranslation('agent')
-  if (changes.length === 0) return null
+  const labels = [
+    ...new Set(changes.map((change) => formatSupervisionChangeLabel(proposal.action_type, change))),
+  ]
+  if (labels.length === 0) return null
   return (
     <div className="space-y-1.5" data-testid={`change-preview-${proposal.id}`}>
       <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
         {t('approvals.changePreview')}
       </div>
       <ul className="list-disc space-y-0.5 pl-4 text-sm text-foreground">
-        {changes.map((change, index) => (
-          <li key={`${change.entity}-${change.op}-${change.id}-${index}`}>
-            {formatSupervisionChangeLabel(proposal.action_type, change)}
-          </li>
+        {labels.map((label) => (
+          <li key={label}>{label}</li>
         ))}
       </ul>
     </div>
@@ -441,6 +436,7 @@ function ProposalFooter({
 
       {/* Expand toggle */}
       <Button
+        data-action-exempt="ui-state"
         type="button"
         variant="ghost"
         size="sm"
@@ -666,6 +662,26 @@ function ReasonNotices({ proposal, failureReason }: { proposal: AgentProposal; f
   ) : null
 }
 
+/**
+ * The subject block of a card and the generic change list. Field changes of
+ * customers and vehicles are named in the subject block (old → new), so the
+ * generic list is left out there.
+ */
+function resolveCardSubject(
+  proposal: AgentProposal,
+  compactLine: boolean,
+  t: TFunction<'agent'>,
+): { subject: ProposalSubject | null; changes: ProposalWouldChange[] } {
+  const subject = compactLine ? null : buildProposalSubject(proposal, t)
+  if (subject?.changes.length) return { subject, changes: [] }
+  const changes = supervisionChangesForProposal(
+    proposal.action_type,
+    proposal.preview_json,
+    parseWouldChangeFromPreview(proposal.preview_json),
+  )
+  return { subject, changes }
+}
+
 export function ProposalCard({
   proposal,
   isExpanded,
@@ -682,11 +698,7 @@ export function ProposalCard({
   const payload = (proposal.payload_json ?? {}) as Payload
   const isWorkshopOrderLine = isWorkshopOrderLineAction(proposal.action_type)
   const compactLine = inGroup && isWorkshopOrderLine
-  const defaultChanges = supervisionChangesForProposal(
-    proposal.action_type,
-    proposal.preview_json,
-    parseWouldChangeFromPreview(proposal.preview_json),
-  )
+  const { subject, changes: defaultChanges } = resolveCardSubject(proposal, compactLine, t)
 
   return (
     <div
@@ -719,6 +731,8 @@ export function ProposalCard({
           <p className="leading-relaxed">{t('approvals.humanOnlyNotice')}</p>
         </div>
       )}
+
+      <ProposalSubjectSummary proposal={proposal} subject={subject} />
 
       <ChangePreview proposal={proposal} changes={defaultChanges} />
 

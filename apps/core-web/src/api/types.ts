@@ -40,6 +40,8 @@ export type SalesOrderStatus = SalesOrder['status']
 export type SalesOrderItem = SalesOrder['items'][number]
 
 export type Invoice = OpenApiSchemas['InvoiceResponseDto']
+/** A row of the offset list: no line items, those only come with the detail view (AUT-2538). */
+export type InvoiceListEntry = OpenApiSchemas['InvoiceListEntryResponseDto']
 export type InvoiceStatus = Invoice['status']
 export type InvoiceItem = Invoice['items'][number]
 export type DiscountType = NonNullable<Invoice['global_discount_type']>
@@ -66,7 +68,6 @@ export type RevenueGroup = OpenApiSchemas['RevenueGroupResponseDto']
 export type CostBearer = NonNullable<OpenApiSchemas['WorkshopTaskResponseDto']['cost_bearer']>
 export type CreateDraftInvoiceResponse = OpenApiSchemas['CreateDraftInvoiceResponseDto']
 export type CostBearerPayer = OpenApiSchemas['CostBearerPayerResponseDto']
-export type RevenueAnalytics = OpenApiSchemas['RevenueAnalyticsResponseDto']
 
 export type CatalogProviderSettings = OpenApiSchemas['CatalogProviderSettingsResponseDto']
 export type CatalogProviderOemConcern = CatalogProviderSettings['oemConcerns'][number]

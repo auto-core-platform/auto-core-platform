@@ -163,6 +163,10 @@ export type AccountingProfileReadiness = {
 export type AccountingSerializerParams = {
   /** Expense account for incoming bills (DATEV and RZL), 1 to 9 digits. */
   purchaseExpenseAccount?: string | null
+  /** Inventory account (Bestandskonto) of stock bookings, 1 to 9 digits (AUT-2596). */
+  stockAdjustmentStockAccount?: string | null
+  /** Counter account (Bestandsveränderung/Aufwand) of stock bookings, 1 to 9 digits. */
+  stockAdjustmentAccount?: string | null
   /** Other stored keys (rounding, margin scheme, ...) travel through a save unchanged. */
   [key: string]: unknown
   rzl?: {
@@ -195,6 +199,7 @@ export type AccountingProfileRecord = {
   export_missing_fields: string[]
   mapping_rules: AccountingMappingRule[]
   required_source_categories: SourceCategoryDefinition[]
+  optional_source_categories: SourceCategoryDefinition[]
   mapping_readiness: AccountingProfileReadiness
 }
 

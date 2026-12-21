@@ -46,6 +46,30 @@ export async function findSkuConflict(
   return match ? { id: match.id } : null;
 }
 
+/**
+ * Read lookup by part number: exact case-insensitive match first (stored SKUs are trimmed since
+ * AUT-1461), so the capped prefilter of `findSkuConflict` cannot hide an existing part for short
+ * keys; falls back to it for legacy rows with edge whitespace.
+ */
+export async function findSkuHolder(
+  db: Pick<Prisma.TransactionClient, 'catalogItem'>,
+  tenantId: string,
+  sku: string,
+): Promise<{ id: string } | null> {
+  const key = skuKey(sku);
+  // `equals` + insensitive is an ILIKE on PostgreSQL: escape wildcards and re-check the row.
+  const row = await db.catalogItem.findFirst({
+    where: {
+      tenant_id: tenantId,
+      sku: { equals: escapeLike(key), mode: 'insensitive' },
+    },
+    select: { id: true, sku: true },
+  });
+  return row && skuKey(row.sku) === key
+    ? { id: row.id }
+    : await findSkuConflict(db, tenantId, sku);
+}
+
 export function isUniqueViolation(error: unknown): boolean {
   return (
     typeof error === 'object' &&

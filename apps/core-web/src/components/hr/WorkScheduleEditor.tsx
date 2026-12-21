@@ -5,8 +5,10 @@ import { toast } from 'sonner'
 
 import {
   useCreateWorkSchedule,
+  useDeleteWorkSchedule,
   useEmployeeWorkSchedule,
   useUpdateWorkSchedule,
+  type EmployeeWorkScheduleVersion,
 } from '@/api/hr'
 import { useMySites } from '@/api/sites'
 import { Button } from '@/components/ui/button'
@@ -22,14 +24,20 @@ import {
   daysFromVersion,
   normalizeDaysForSubmit,
   type ScheduleDayFormState,
+  isEndNotAfterStart,
   validateDays,
   weekdaysMissingBreak,
   weekdayLabel,
   DEFAULT_NON_WORKING_DAY,
   DEFAULT_WORKING_DAY,
   isScheduleFormDirty,
+  isMoreThanMonthsAhead,
+  splitScheduleHistory,
 } from '@/components/hr/work-schedule-form'
+import { deleteScheduleVersion, saveScheduleVersion, versionSaveLabel } from '@/components/hr/work-schedule-version-actions'
 import { useReportDirty } from '@/components/hr/useReportDirty'
+import { WorkScheduleFarFutureDialog } from '@/components/hr/WorkScheduleFarFutureDialog'
+import { WorkScheduleUpcomingList } from '@/components/hr/WorkScheduleUpcomingList'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
 export type WorkScheduleEditorProps = {
@@ -64,7 +72,10 @@ function ScheduleDayRow({
     )
   }
 
+  const endInvalid = isEndNotAfterStart(day)
+  const endErrorId = `schedule-end-error-${day.weekday}`
   return (
+    <>
     <TableRow>
       <TableCell className='text-sm'>
         <span aria-hidden className='sm:hidden'>{dayName.slice(0, 2)}</span>
@@ -100,6 +111,8 @@ function ScheduleDayRow({
       <TableCell>
         <TimeField
           aria-label={t('workSchedule.endAria', { day: dayName })}
+          invalid={endInvalid}
+          aria-describedby={endInvalid ? endErrorId : undefined}
           value={day.endTime ?? ''}
           disabled={!day.isWorking}
           onChange={(time) => onChange(day.weekday, { endTime: time })}
@@ -120,6 +133,14 @@ function ScheduleDayRow({
         />
       </TableCell>
     </TableRow>
+    {endInvalid ? (
+      <TableRow>
+        <TableCell colSpan={5} className='py-1 text-sm text-destructive'>
+          <p id={endErrorId} role='alert'>{dayName}: {t('workSchedule.validation.endAfterStartField')}</p>
+        </TableCell>
+      </TableRow>
+    ) : null}
+    </>
   )
 }
 
@@ -178,6 +199,7 @@ export function WorkScheduleEditor({
   const scheduleQuery = useEmployeeWorkSchedule(employeeId)
   const createSchedule = useCreateWorkSchedule(employeeId)
   const updateSchedule = useUpdateWorkSchedule(employeeId)
+  const deleteSchedule = useDeleteWorkSchedule(employeeId)
   const sitesQuery = useMySites(canEdit)
   const currentVersion = scheduleQuery.data?.current
   const currentVersionId = currentVersion?.id
@@ -185,6 +207,11 @@ export function WorkScheduleEditor({
   const [newVersionDays, setNewVersionDays] = useState<ScheduleDayFormState[]>(buildDefaultDays())
   const [effectiveFrom, setEffectiveFrom] = useState('')
   const [showNewVersion, setShowNewVersion] = useState(false)
+  // Set while a not yet started version is edited in the version panel instead of a new one being created.
+  const [editingVersionId, setEditingVersionId] = useState<string | null>(null)
+  const [farFutureDate, setFarFutureDate] = useState<string | null>(null)
+  // A new version builds on the current one; a planned version being edited builds on itself.
+  const hasVersionBase = Boolean(currentVersion) || editingVersionId !== null
   const [siteId, setSiteId] = useState('')
   const [newVersionSiteId, setNewVersionSiteId] = useState('')
   // The form state mirrors the saved version only after the sync effect ran; before that it is not input.
@@ -243,9 +270,9 @@ export function WorkScheduleEditor({
   })
   useReportDirty(dirty, onDirtyChange)
 
-  const history = useMemo(
-    () => scheduleQuery.data?.history.filter((version) => version.id !== currentVersion?.id) ?? [],
-    [currentVersion?.id, scheduleQuery.data?.history],
+  const { upcoming, previous } = useMemo(
+    () => splitScheduleHistory(scheduleQuery.data?.history ?? [], currentVersion),
+    [currentVersion, scheduleQuery.data?.history],
   )
 
   const updateCorrectionDay = (weekday: number, patch: Partial<ScheduleDayFormState>) => {
@@ -264,7 +291,26 @@ export function WorkScheduleEditor({
     setNewVersionDays(correctionDays)
     setNewVersionSiteId(siteId)
     setEffectiveFrom('')
+    setEditingVersionId(null)
     setShowNewVersion(true)
+  }
+
+  const startEditingVersion = (version: EmployeeWorkScheduleVersion) => {
+    setNewVersionDays(daysFromVersion(version.days))
+    setNewVersionSiteId(version.siteId ?? '')
+    setEffectiveFrom(version.effectiveFrom)
+    setEditingVersionId(version.id)
+    setShowNewVersion(true)
+  }
+
+  const closeVersionPanel = () => {
+    setShowNewVersion(false)
+    setEditingVersionId(null)
+  }
+
+  const handleDeleteVersion = async (version: EmployeeWorkScheduleVersion) => {
+    const deleted = await deleteScheduleVersion(version, deleteSchedule.mutateAsync, t)
+    if (deleted && version.id === editingVersionId) closeVersionPanel()
   }
 
   const handleSaveCorrection = async () => {
@@ -287,8 +333,8 @@ export function WorkScheduleEditor({
     }
   }
 
-  const handleCreateVersion = async () => {
-    const versionSiteId = currentVersion ? newVersionSiteId : siteId
+  const handleCreateVersion = async (dateConfirmed = false) => {
+    const versionSiteId = hasVersionBase ? newVersionSiteId : siteId
     const validationError = validateDays(newVersionDays)
     if (validationError) {
       toast.error(validationError)
@@ -304,19 +350,17 @@ export function WorkScheduleEditor({
       return
     }
 
-    try {
-      await createSchedule.mutateAsync({
-        effectiveFrom,
-        siteId: versionSiteId,
-        days: normalizeDaysForSubmit(newVersionDays),
-      })
-      toast.success(t('workSchedule.toast.versionCreated'))
-      if (currentVersion) {
-        setShowNewVersion(false)
-      }
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('workSchedule.toast.createFailed')))
+    if (!dateConfirmed && isMoreThanMonthsAhead(effectiveFrom, 12)) {
+      setFarFutureDate(effectiveFrom)
+      return
     }
+
+    const saved = await saveScheduleVersion(
+      { editingVersionId, effectiveFrom, siteId: versionSiteId, days: normalizeDaysForSubmit(newVersionDays) },
+      { create: createSchedule.mutateAsync, update: updateSchedule.mutateAsync },
+      t,
+    )
+    if (saved && hasVersionBase) closeVersionPanel()
   }
 
   if (scheduleQuery.isLoading) {
@@ -333,7 +377,8 @@ export function WorkScheduleEditor({
 
   const creatingFirstVersion = canEdit && !currentVersion
   // The new-version form replaces the correction form, so only one save button is visible at a time.
-  const versionPanelOpen = canEdit && showNewVersion && Boolean(currentVersion)
+  const versionPanelOpen = canEdit && showNewVersion && hasVersionBase
+  const versionSaving = createSchedule.isPending || updateSchedule.isPending
 
   return (
     <section className='space-y-4' data-testid='work-schedule-editor'>
@@ -418,7 +463,7 @@ export function WorkScheduleEditor({
       {versionPanelOpen ? (
         <div className='space-y-4 rounded-md border border-dashed p-4' data-testid='new-schedule-version'>
           <div className='space-y-2'>
-            <Label htmlFor='schedule-new-version-site'>{t('workSchedule.newVersionSite')}</Label>
+            <Label htmlFor='schedule-new-version-site'>{t(editingVersionId ? 'workSchedule.siteAssignment' : 'workSchedule.newVersionSite')}</Label>
             <select id='schedule-new-version-site' aria-label={t('workSchedule.newVersionSiteAria')} value={newVersionSiteId} onChange={(event) => setNewVersionSiteId(event.target.value)} className='h-10 rounded-md border px-3 text-base md:text-sm'>
               <option value=''>{t('workSchedule.selectSite')}</option>
               {(sitesQuery.data ?? []).map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
@@ -433,33 +478,45 @@ export function WorkScheduleEditor({
             <Button
               type='button'
               size='sm'
-              disabled={createSchedule.isPending}
+              disabled={versionSaving}
               onClick={() => void handleCreateVersion()}
             >
-              {createSchedule.isPending ? t('workSchedule.creating') : t('workSchedule.createVersion')}
+              {versionSaveLabel(t, versionSaving, editingVersionId !== null)}
             </Button>
-            <Button
-              type='button'
-              size='sm'
-              variant='outline'
-              onClick={() => setShowNewVersion(false)}
-            >
+            <Button type='button' size='sm' variant='outline' onClick={closeVersionPanel}>
               {t('workSchedule.hideNewVersion')}
             </Button>
           </div>
         </div>
       ) : null}
 
-      {history.length > 0 ? (
+      <WorkScheduleUpcomingList
+        versions={upcoming}
+        canEdit={canEdit}
+        busy={deleteSchedule.isPending || versionSaving}
+        onEdit={startEditingVersion}
+        onDelete={(version) => void handleDeleteVersion(version)}
+      />
+
+      {previous.length > 0 ? (
         <div className='space-y-2'>
           <p className='text-sm font-medium text-foreground'>{t('workSchedule.previousVersions')}</p>
           <ul className='space-y-1 text-sm text-muted-foreground'>
-            {history.map((version) => (
+            {previous.map((version) => (
               <li key={version.id}>{t('workSchedule.fromDate', { date: formatIsoDateOnly(version.effectiveFrom) })}</li>
             ))}
           </ul>
         </div>
       ) : null}
+
+      <WorkScheduleFarFutureDialog
+        date={farFutureDate}
+        onCancel={() => setFarFutureDate(null)}
+        onConfirm={() => {
+          setFarFutureDate(null)
+          void handleCreateVersion(true)
+        }}
+      />
     </section>
   )
 }

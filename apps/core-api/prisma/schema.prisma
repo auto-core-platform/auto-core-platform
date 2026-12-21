@@ -10,10 +10,8 @@ datasource db {
   provider = "postgresql"
 }
 
-// ============================================================================
-// Multi-tenant Foundation
-// ============================================================================
-
+// =====================================================================// Multi-tenant Foundation
+// =====================================================================
 enum DisplayLanguage {
   de
   en
@@ -87,6 +85,7 @@ model Tenant {
   purchaseInvoiceSequences         PurchaseInvoiceSequence[]
   tyreSetSequence                  TyreSetSequence?
   customers                        Customer[]
+  httpIdempotencyKeys              HttpIdempotencyKey[]
   customerContactPoints            CustomerContactPoint[]
   customerConsents                 CustomerConsent[]
   customerCommunicationStates      CustomerCommunicationState[]
@@ -133,6 +132,7 @@ model Tenant {
   legalEntityFinanceSettings       LegalEntityFinanceSettings[]
   invoiceItems                     InvoiceItem[]
   bankStatementImports             BankStatementImport[]
+  legalEntityBankAccounts          LegalEntityBankAccount[]
   bankTransactions                 BankTransaction[]
   bankExportBatches                BankExportBatch[]
   creditNotes                      CreditNote[]
@@ -145,6 +145,12 @@ model Tenant {
   notificationOutbox               NotificationOutbox[]
   estimateApprovalTokens           WorkshopEstimateApprovalToken[]
   estimateApprovals                WorkshopEstimateApproval[]
+  autosignConnections              AutosignConnection[]
+  privacyTemplates                 PrivacyDeclarationTemplate[]
+  privacyTemplateVersions          PrivacyDeclarationTemplateVersion[]
+  privacyNoticeReceipts            CustomerPrivacyNoticeReceipt[]
+  signatureRequests                SignatureRequest[]
+  signatureRequestEvents           SignatureRequestEvent[]
   workshopEstimateOverruns         WorkshopEstimateOverrun[]
   purchaseInvoices                 PurchaseInvoice[]
   purchaseInvoicePayments          PurchaseInvoicePayment[]
@@ -422,6 +428,12 @@ model User {
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
   workshopEstimateVersionsSent      WorkshopEstimateVersion[]    @relation("WorkshopEstimateVersionSentBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
+  autosignConnectionsCreated        AutosignConnection[]           @relation("AutosignConnectionCreatedBy")
+  autosignConnectionsAvvConfirmed   AutosignConnection[]           @relation("AutosignConnectionAvvConfirmedBy")
+  privacyVersionsCreated            PrivacyDeclarationTemplateVersion[] @relation("PrivacyTemplateVersionCreatedBy")
+  privacyVersionsPublished          PrivacyDeclarationTemplateVersion[] @relation("PrivacyTemplateVersionPublishedBy")
+  signatureRequestsCreated          SignatureRequest[]             @relation("SignatureRequestCreatedBy")
+  signatureRequestEventsActed       SignatureRequestEvent[]        @relation("SignatureRequestEventActor")
   vehicleMediaCreated               VehicleMedia[]               @relation("VehicleMediaCreatedBy")
   paymentsRecorded                  Payment[]                    @relation("PaymentRecordedBy")
   purchasePaymentsRecorded          PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentRecordedBy")
@@ -461,6 +473,8 @@ model TenantMember {
   scope_epoch            BigInt           @default(0)
   /// AUT-547 self-service demo memberships expire automatically (enforced in auth session).
   demo_access_expires_at DateTime?
+  /// AUT-2740: set when the demo cleanup disabled the Firebase account; only then may a new demo request re-enable it.
+  demo_cleanup_disabled_at DateTime?
   /// ADR-0034 §3 (shadow only, authorization still reads `role`): protected OWNER baseline flag.
   is_owner               Boolean          @default(false)
   /// ADR-0034 §3 (shadow only): protected DEMO baseline flag; expiry stays in `demo_access_expires_at`.
@@ -611,10 +625,8 @@ model PlatformAdmin {
   @@map("platform_admins")
 }
 
-// ============================================================================
-// Multi-Location: LegalEntity + Site + SiteMembership (ADR-0022)
-// ============================================================================
-
+// =====================================================================// Multi-Location: LegalEntity + Site + SiteMembership (ADR-0022)
+// =====================================================================
 enum RksvMode {
   OFF
   UNKNOWN
@@ -640,6 +652,10 @@ enum PaymentMethod {
   CASH
   CARD
   BANK_TRANSFER
+  /// AUT-2945: payout of customer credit (negative amount on the invoice the credit arose on).
+  CREDIT_REFUND
+  /// AUT-2945: offset of customer credit against an open invoice (negative row on the source, positive row on the target, same credit_offset_group_id).
+  CREDIT_OFFSET
 }
 
 enum FiscalReceiptState {
@@ -686,12 +702,14 @@ model LegalEntity {
   sites                            Site[]
   fiscal_registers                 FiscalRegister[]
   payments                         Payment[]
+  bankAccounts                     LegalEntityBankAccount[]
   bankStatementImports             BankStatementImport[]
   bankTransactions                 BankTransaction[]
   bankExportBatches                BankExportBatch[]
   accountingProfile                LegalEntityAccountingProfile?
   financeSettings                  LegalEntityFinanceSettings?
   accountingExports                AccountingExport[]
+  purchaseInvoices                 PurchaseInvoice[]
   documentBrandProfile             DocumentBrandProfile?
   documentBrandAssets              DocumentBrandAsset[]
   documentBrandExtractions         DocumentBrandExtraction[]
@@ -702,6 +720,10 @@ model LegalEntity {
   creditNotes                      CreditNote[]
   migrationRuns                    MigrationRun[]
   legacyDocuments                  LegacyDocument[]
+  autosignConnections              AutosignConnection[]
+  privacyTemplates                 PrivacyDeclarationTemplate[]
+  privacyNoticeReceipts            CustomerPrivacyNoticeReceipt[]
+  signatureRequests                SignatureRequest[]
   customerConsents                 CustomerConsent[]
   customerCommunicationStates      CustomerCommunicationState[]
   customerConsentUnsubscribeTokens CustomerConsentUnsubscribeToken[]
@@ -717,6 +739,23 @@ model LegalEntity {
   @@index([tax_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "legal_entities_tax_number_trgm_idx")
   @@index([registration_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "legal_entities_registration_number_trgm_idx")
   @@map("legal_entities")
+}
+
+/// AUT-2922: additional receiving accounts of a legal entity (the main account stays legal_entities.iban and is the one on invoices). An IBAN belongs to one legal entity per tenant.
+model LegalEntityBankAccount {
+  id              String      @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id String
+  legal_entity    LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  iban            String
+  label           String?
+  createdAt       DateTime    @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, iban])
+  @@index([tenant_id, legal_entity_id])
+  @@map("legal_entity_bank_accounts")
 }
 
 model FiscalRegister {
@@ -773,6 +812,13 @@ model Payment {
   bank_reversed_at        DateTime?
   /// AUT-1331: batch that exported this bank allocation; NULL = not exported yet.
   bank_export_batch_id    String?
+  /// AUT-2640: manual bank transfer without camt (bank_transaction_id NULL): value date, short reference (max 140), reversal reason and time.
+  transfer_date           DateTime?        @db.Date
+  transfer_reference      String?          @db.VarChar(140)
+  reversal_reason         String?
+  reversed_at             DateTime?
+  /// AUT-2945: links the two rows of one credit offset (source and target invoice); NULL for everything else.
+  credit_offset_group_id  String?
   bank_export_batch       BankExportBatch? @relation("BankExportAllocation", fields: [tenant_id, bank_export_batch_id], references: [tenant_id, id], onDelete: Restrict)
   /// AUT-1331: batch that exported the reversal of this allocation; NULL = reversal not exported yet.
   bank_reversal_batch_id  String?
@@ -784,6 +830,7 @@ model Payment {
   @@unique([tenant_id, idempotency_key])
   @@unique([tenant_id, id])
   @@index([tenant_id, invoice_id, status])
+  @@index([tenant_id, credit_offset_group_id])
   @@index([tenant_id, bank_transaction_id, status])
   @@index([tenant_id, legal_entity_id, bank_export_batch_id])
   @@map("payments")
@@ -838,6 +885,10 @@ model BankStatementImport {
   debit_entries       Int               @default(0)
   imported_count      Int               @default(0)
   duplicate_count     Int               @default(0)
+  /// AUT-2544 entries skipped on import: 0.00 EUR, and booking date later than today + 1 day (warnings per entry).
+  skipped_zero_count    Int             @default(0)
+  rejected_future_count Int             @default(0)
+  warnings              Json            @default("[]")
   /// AUT-1326 booking days the statement covers (FrToDt or min/max entry date); null for entry-less legacy rows.
   booking_from        DateTime?         @db.Date
   booking_to          DateTime?         @db.Date
@@ -854,39 +905,48 @@ model BankStatementImport {
 }
 
 model BankTransaction {
-  id                        String                @id @default(uuid())
+  id                        String                   @id @default(uuid())
   tenant_id                 String
-  tenant                    Tenant                @relation(fields: [tenant_id], references: [id])
+  tenant                    Tenant                   @relation(fields: [tenant_id], references: [id])
   legal_entity_id           String
-  legal_entity              LegalEntity           @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  legal_entity              LegalEntity              @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
   import_id                 String
-  statement_import          BankStatementImport   @relation(fields: [tenant_id, import_id], references: [tenant_id, id], onDelete: Restrict)
+  statement_import          BankStatementImport      @relation(fields: [tenant_id, import_id], references: [tenant_id, id], onDelete: Restrict)
   receiving_iban            String
-  booking_date              DateTime              @db.Date
-  value_date                DateTime?             @db.Date
-  amount                    Decimal               @db.Decimal(12, 2)
+  booking_date              DateTime                 @db.Date
+  value_date                DateTime?                @db.Date
+  amount                    Decimal                  @db.Decimal(12, 2)
   currency                  String
   is_credit                 Boolean
-  non_eur                   Boolean               @default(false)
+  /// AUT-2912: a debit the bank booked as a reversal (RvslInd / return info), i.e. a returned direct debit.
+  is_return_debit           Boolean                  @default(false)
+  /// AUT-2912: the credit this return debit was confirmed against (set on confirm).
+  returns_transaction_id    String?
+  non_eur                   Boolean                  @default(false)
   remitter_name             String?
   remitter_iban_fingerprint String?
   remitter_iban_last4       String?
   reference_text            String?
+  /// AUT-2911: payments of a collective booking that could not be split (amounts missing or not adding up); null otherwise.
+  collective_count          Int?
   bank_ref                  String
   payments                  Payment[]
-  status                    BankTransactionStatus @default(UNMATCHED)
+  /// AUT-2914: payments on incoming bills that this debit settled.
+  purchase_payments         PurchaseInvoicePayment[]
+  status                    BankTransactionStatus    @default(UNMATCHED)
   // AUT-1313: MATCHED but not fully allocated; maintained by the allocation service on every confirm and undo.
-  has_open_remainder        Boolean               @default(false)
+  has_open_remainder        Boolean                  @default(false)
   /// AUT-1331: follow-up of a remainder or overpayment was handled in accounting (status only; note is required).
   accounting_handled_at     DateTime?
   accounting_handled_by     String?
   accounting_handled_note   String?
-  version                   Int                   @default(1)
-  createdAt                 DateTime              @default(now())
-  updatedAt                 DateTime              @updatedAt
+  version                   Int                      @default(1)
+  createdAt                 DateTime                 @default(now())
+  updatedAt                 DateTime                 @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id, receiving_iban, bank_ref])
+  @@index([tenant_id, returns_transaction_id])
   @@index([tenant_id, has_open_remainder, booking_date(sort: Desc), id(sort: Desc)])
   @@index([tenant_id, status, booking_date(sort: Desc), id(sort: Desc)])
   @@index([tenant_id, booking_date(sort: Desc), id(sort: Desc)])
@@ -1148,12 +1208,18 @@ model AccountingExport {
   byte_length        Int
   row_count          Int
   document_count     Int
+  // AUT-2876: documents the profile cannot book, reported with the run; null on runs created before.
+  left_out           Json?
   idempotency_key    String
   request_hash       String
+  // AUT-2596: readable file name and per-legal-entity running number; null on runs created before.
+  file_name          String?
+  file_sequence      Int?
   createdAt          DateTime    @default(now())
 
   @@unique([tenant_id, idempotency_key])
   @@unique([tenant_id, id])
+  @@unique([tenant_id, legal_entity_id, file_sequence])
   @@index([tenant_id, legal_entity_id, createdAt])
   @@map("accounting_exports")
 }
@@ -1176,6 +1242,7 @@ model Site {
   holiday_subdivision_code       String?
   is_active                      Boolean                               @default(true)
   memberships                    SiteMembership[]
+  signatureRequests              SignatureRequest[]
   openingHours                   WorkshopOpeningHour[]
   onlineBookingSettings          WorkshopOnlineBookingSettings?
   workshopKpiTarget              WorkshopKpiTarget?
@@ -1258,10 +1325,8 @@ model SiteMembership {
   @@map("site_memberships")
 }
 
-// ============================================================================
-// Finance Settings & Revenue Groups
-// ============================================================================
-
+// =====================================================================// Finance Settings & Revenue Groups
+// =====================================================================
 /// At most one `is_default` row per tenant: partial unique index `revenue_groups_one_default_per_tenant` in migration SQL.
 model RevenueGroup {
   id             Int     @id @default(autoincrement())
@@ -1275,11 +1340,13 @@ model RevenueGroup {
 
   catalog_items CatalogItem[]
   marginRules   MarginRule[]
+  invoice_items InvoiceItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([tenant_id, name]) // tenant-scoped
+  @@unique([tenant_id, id])
   @@index([tenant_id])
   @@map("revenue_groups")
 }
@@ -1296,6 +1363,8 @@ model FinanceSettings {
   sales_order_prefix             String    @default("SO-{YYYY}-")
   next_workshop_order_number     Int       @default(1)
   workshop_order_prefix          String
+  /// AUT-3472: year of the running workshop order counter (0 = prefix without {YYYY}); the counter restarts when it changes.
+  workshop_order_sequence_year   Int       @default(0)
   next_vehicle_purchase_number   Int       @default(1)
   vehicle_purchase_prefix        String    @default("VP-{YYYY}-")
   next_vehicle_sale_number       Int       @default(1)
@@ -1312,6 +1381,11 @@ model FinanceSettings {
   inventory_count_four_eyes      Boolean   @default(false)
   // AUT-1079: one B2B flat fee (40 EUR, § 458 UGB) applied once per invoice; the amount is not configurable.
   dunning_b2b_flat_fee_enabled   Boolean   @default(true)
+  /// AUT-2595: default revenue group per fixed source (RevenueGroup.id of the tenant; checked on save).
+  default_revenue_group_labor_id          Int?
+  default_revenue_group_fee_id            Int?
+  default_revenue_group_vehicle_margin_id Int?
+  default_revenue_group_manual_id         Int?
 
   updatedAt DateTime @updatedAt
 
@@ -1402,10 +1476,8 @@ model VoiceTranslationSettings {
   @@map("voice_translation_settings")
 }
 
-// ============================================================================
-// Brands (Master Data)
-// ============================================================================
-
+// =====================================================================// Brands (Master Data)
+// =====================================================================
 model Brand {
   id                 Int      @id @default(autoincrement())
   tenant_id          String
@@ -1516,10 +1588,8 @@ model VehicleMakeAlias {
   @@map("vehicle_make_aliases")
 }
 
-// ============================================================================
-// Catalog & Inventory
-// ============================================================================
-
+// =====================================================================// Catalog & Inventory
+// =====================================================================
 enum InventoryPriceOperationState {
   ACCEPTED
   APPLIED
@@ -1670,7 +1740,8 @@ model StorageLocation {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, id])
-  @@unique([tenant_id, site_id, code])
+  // Code uniqueness (AUT-2555): partial index storage_locations_tenant_id_site_id_code_active_key on (tenant_id, site_id, upper(code)) WHERE "deletedAt" IS NULL, see migration.
+  @@index([tenant_id, site_id, code])
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@map("storage_locations")
@@ -1821,10 +1892,8 @@ model InventoryValuation {
   @@map("inventory_valuations")
 }
 
-// ============================================================================
-// Same-GmbH Stock Transfers (ADR-0022)
-// ============================================================================
-
+// =====================================================================// Same-GmbH Stock Transfers (ADR-0022)
+// =====================================================================
 enum StockTransferStatus {
   REQUESTED
   APPROVED
@@ -2459,6 +2528,8 @@ enum PurchaseOrderStatus {
   SENT
   PARTIAL
   COMPLETED
+  /// AUT-2575: a sent order is cancelled with a reason, never deleted.
+  CANCELLED
 }
 
 model PurchaseOrder {
@@ -2478,6 +2549,9 @@ model PurchaseOrder {
   expected_delivery_date DateTime? @db.Date
   /// Set once when the order is marked as sent.
   sent_at                DateTime?
+  /// Set when the order is cancelled (AUT-2575); the reason is mandatory and lands in the audit diff.
+  cancelled_at  DateTime?
+  cancel_reason String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2619,6 +2693,7 @@ enum CustomerConsentSource {
   UNSUBSCRIBE
   PROVIDER
   SYSTEM
+  SIGNATURE
 }
 
 enum CustomerContactTransportValidity {
@@ -2709,6 +2784,8 @@ model Customer {
   appliedRegistrationIntakes RegistrationDocumentIntake[]      @relation("RegistrationIntakeAppliedCustomer")
   contact_points             CustomerContactPoint[]
   consent_events             CustomerConsent[]
+  signature_requests         SignatureRequest[]
+  privacy_notice_receipts    CustomerPrivacyNoticeReceipt[]
   communication_states       CustomerCommunicationState[]
   consent_unsubscribe_tokens CustomerConsentUnsubscribeToken[]
   legacyDocumentsAsCustomer  LegacyDocument[]                  @relation("LegacyDocumentCustomer")
@@ -2831,6 +2908,8 @@ model CustomerConsent {
   text_snapshot              String?
   text_content_hash          String?
   evidence                   Json?
+  signature_request_id       String?
+  signature_request          SignatureRequest?      @relation(fields: [tenant_id, signature_request_id], references: [tenant_id, id], onDelete: Restrict, map: "customer_consents_signature_request_fkey")
   supersedes_event_id        String?
   revoked_at                 DateTime?
   idempotency_key            String?
@@ -2843,6 +2922,7 @@ model CustomerConsent {
   @@unique([tenant_id, controller_legal_entity_id, customer_id, channel, purpose, sequence], map: "customer_consents_tnt_ctrl_cust_ch_purpose_seq")
   @@index([tenant_id, customer_id, controller_legal_entity_id, channel, purpose, sequence])
   @@index([tenant_id, retain_until, legal_hold])
+  @@index([tenant_id, signature_request_id], map: "customer_consents_signature_request_idx")
   @@map("customer_consents")
 }
 
@@ -2879,6 +2959,8 @@ model Vehicle {
   plate                           String?
   /// AUT-662: normalizePlate(plate), kept in sync by every plate write path; backs plate search.
   plate_normalized                String?
+  /// AUT-2491: generated, plate without the district prefix and separators ("W-QA24B" -> "QA24B"); never written by the app; backs prefix search.
+  plate_after_district            String?                         @default(dbgenerated())
   make_brand_id                   Int?                            @map("make_brand_id")
   makeBrand                       Brand?                          @relation("VehicleMakeBrand", fields: [tenant_id, make_brand_id], references: [tenant_id, id], onDelete: SetNull)
   hsn                             String?
@@ -2972,6 +3054,7 @@ model Vehicle {
   @@index([make_brand_id])
   @@index([tenant_id, vin])
   @@index([tenant_id, plate_normalized])
+  @@index([tenant_id, plate_after_district(ops: raw("text_pattern_ops"))], map: "vehicles_tenant_id_plate_after_district_idx")
   @@index([tenant_id, createdAt, id])
   @@index([tenant_id, site_id, year, id])
   @@index([tenant_id, site_id, updatedAt, id])
@@ -3293,6 +3376,8 @@ enum VehicleSaleStatus {
   DRAFT
   INVOICED
   CANCELLED
+  /// AUT-2946: invoiced sale undone by a full credit note; the vehicle went back into stock.
+  REVERSED
 }
 
 enum VehicleLedgerEntryType {
@@ -4599,6 +4684,9 @@ model InvoiceItem {
   line_discount_value Decimal?      @db.Decimal(10, 2)
   line_total          Decimal?      @db.Decimal(10, 2)
   revenue_group_name  String? // Snapshot for accounting export
+  /// AUT-2595: reports group by this id and show the current group name (null = "Ohne Erlösgruppe").
+  revenue_group_id    Int?
+  revenue_group       RevenueGroup? @relation(fields: [tenant_id, revenue_group_id], references: [tenant_id, id], onDelete: Restrict)
   accounting_snapshot Json?
   is_shop_supplies    Boolean       @default(false)
   /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
@@ -4613,6 +4701,7 @@ model InvoiceItem {
   @@index([tenant_id])
   @@index([catalog_item_id])
   @@index([workshop_task_line_item_id])
+  @@index([tenant_id, revenue_group_id])
   @@map("invoice_items")
 }
 
@@ -4732,6 +4821,9 @@ model PurchaseInvoice {
   cancel_reason                    String?
   /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
   document_total                   Decimal?              @db.Decimal(10, 2)
+  /// AUT-2882 legal entity the bill belongs to (accounting export). Null = not assigned.
+  legal_entity_id                  String?
+  legal_entity                     LegalEntity?          @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
 
   /// AUT-1538 original supplier document (PDF/JPG/PNG). Replaceable while DRAFT only; the object itself is create-only.
   document_storage_bucket String?
@@ -4753,6 +4845,7 @@ model PurchaseInvoice {
   @@index([tenant_id])
   @@index([tenant_id, due_date, id])
   @@index([tenant_id, vendor_id, vendor_invoice_number_normalized])
+  @@index([tenant_id, legal_entity_id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")
   @@map("purchase_invoices")
@@ -4760,28 +4853,34 @@ model PurchaseInvoice {
 
 /// AUT-1526 payment on an incoming bill. Cancelled payments stay as history (cancelled_at set) and no longer count.
 model PurchaseInvoicePayment {
-  id                   String          @id @default(uuid())
+  id                   String           @id @default(uuid())
   tenant_id            String
-  tenant               Tenant          @relation(fields: [tenant_id], references: [id])
+  tenant               Tenant           @relation(fields: [tenant_id], references: [id])
   purchase_invoice_id  String
-  purchase_invoice     PurchaseInvoice @relation(fields: [tenant_id, purchase_invoice_id], references: [tenant_id, id], onDelete: Restrict)
-  paid_at              DateTime        @db.Date
-  amount               Decimal         @db.Decimal(10, 2)
+  purchase_invoice     PurchaseInvoice  @relation(fields: [tenant_id, purchase_invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  paid_at              DateTime         @db.Date
+  amount               Decimal          @db.Decimal(10, 2)
   /// Skonto: part of the open amount settled without money.
-  discount_amount      Decimal         @default(0) @db.Decimal(10, 2)
+  discount_amount      Decimal          @default(0) @db.Decimal(10, 2)
   note                 String?
   recorded_by_user_id  String?
-  recorded_by_user     User?           @relation("PurchaseInvoicePaymentRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
+  recorded_by_user     User?            @relation("PurchaseInvoicePaymentRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
   cancelled_at         DateTime?
   cancelled_by_user_id String?
-  cancelled_by_user    User?           @relation("PurchaseInvoicePaymentCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
+  cancelled_by_user    User?            @relation("PurchaseInvoicePaymentCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
   cancel_reason        String?
+  /// AUT-2914: bank debit that paid the bill (confirmed in the bank reconciliation). Null = recorded by hand.
+  bank_transaction_id  String?
+  bank_transaction     BankTransaction? @relation(fields: [tenant_id, bank_transaction_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-2914: the payment existed before the debit was matched; undo only unlinks it instead of cancelling it.
+  bank_linked_existing Boolean          @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([tenant_id])
   @@index([tenant_id, purchase_invoice_id])
+  @@index([tenant_id, bank_transaction_id])
   @@map("purchase_invoice_payments")
 }
 
@@ -4816,10 +4915,8 @@ model PurchaseInvoiceLine {
   @@map("purchase_invoice_lines")
 }
 
-// ============================================================================
-// Workshop Intake
-// ============================================================================
-
+// =====================================================================// Workshop Intake
+// =====================================================================
 enum RegistrationDocumentIntakeState {
   UPLOADED
   QUEUED
@@ -5226,6 +5323,10 @@ model WorkshopOrder {
   callback_phone                  String?
   /// AUT-1962: extra work up to this amount (cents) may proceed without a callback.
   approval_limit_cents            Int?
+  /// AUT-2650: the vehicle was handed to the customer (date field, not a status; independent of invoice and payment).
+  vehicle_handed_over_at          DateTime?
+  /// AUT-2650: user id of the advisor who recorded the handover.
+  vehicle_handed_over_by          String?
   inspections                     WorkshopInspection[]
   media                           WorkshopMedia[]
   check_in                        WorkshopCheckIn?
@@ -5256,6 +5357,8 @@ model WorkshopOrder {
   pdf_generation_error String?
   /// AUT-576 frozen localised render input for the cached workshop-order PDF artifact.
   pdf_render_input     Json?
+
+  signatureRequests SignatureRequest[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id], map: "workshop_orders_tyre_context_key")
@@ -5306,6 +5409,8 @@ model WorkshopEstimate {
   workshop_order    WorkshopOrder             @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict)
   estimate_number   String
   year              Int
+  /// AUT-2539: the customer asked for this estimate; only then may the follow-up call run on "unknown" contact consent.
+  requested_by_customer Boolean               @default(true)
   versions          WorkshopEstimateVersion[]
   createdAt         DateTime                  @default(now())
   updatedAt         DateTime                  @updatedAt
@@ -5359,6 +5464,7 @@ model WorkshopEstimateVersion {
   brand_asset_reference  WorkshopEstimateBrandAssetReference?
   approval_tokens        WorkshopEstimateApprovalToken[]
   approvals              WorkshopEstimateApproval[]
+  signature_requests     SignatureRequest[]
   overruns               WorkshopEstimateOverrun[]
   follow_up_entries      FollowUpEntry[]
   createdAt              DateTime                             @default(now())
@@ -5428,6 +5534,7 @@ enum EstimateApprovalChannel {
   PHONE
   IN_PERSON
   EMAIL
+  AUTOSIGN
 }
 
 /// The customer's reaction, recorded by the advisor with a decision or with an overrun notice (AUT-355).
@@ -5450,6 +5557,7 @@ enum EstimateNotificationChannel {
 enum EstimateSendChannel {
   EMAIL
   IN_PERSON
+  AUTOSIGN
 }
 
 enum EstimateApprovalDecision {
@@ -5487,6 +5595,8 @@ model WorkshopEstimateApproval {
   amount_quoted_gross              Decimal?                       @db.Decimal(10, 2)
   customer_reaction                EstimateCustomerReaction?
   note                             String?                        @db.VarChar(500)
+  signature_request_id             String?
+  signature_request                SignatureRequest?              @relation(fields: [tenant_id, signature_request_id], references: [tenant_id, id], onDelete: Restrict, map: "wea_signature_request_fkey")
   recorded_by_user_id              String?
   recorded_by_user                 User?                          @relation("WorkshopEstimateApprovalRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
   createdAt                        DateTime                       @default(now())
@@ -5494,6 +5604,7 @@ model WorkshopEstimateApproval {
   @@unique([tenant_id, id], map: "wea_tenant_id_uq")
   @@unique([tenant_id, workshop_estimate_version_id], map: "wea_tenant_version_uq")
   @@index([tenant_id])
+  @@index([tenant_id, signature_request_id], map: "wea_signature_request_idx")
   @@map("workshop_estimate_approvals")
 }
 
@@ -5564,6 +5675,14 @@ enum NotificationEventType {
   WORKSHOP_PARTS_READY
   /// AUT-2100: season-swap reminder mailed to the customer of a stored tyre set that is due for the swap.
   TYRE_SWAP_REMINDER
+  /// AUT-2731: an autosign connection was paused (3 sync failures or 401/403); in-app notice to OWNER and ADMIN.
+  AUTOSIGN_CONNECTION_PAUSED
+  /// AUT-2731: the health probe resumed a paused autosign connection.
+  AUTOSIGN_CONNECTION_RESUMED
+  /// AUT-2734: the signing link of a privacy declaration, mailed to the customer (ADR-0049 §3.4).
+  CUSTOMER_PRIVACY_DECLARATION_SIGNATURE_LINK
+  /// AUT-2733: the autosign signing link of an estimate, mailed to the customer (and its reminders).
+  CUSTOMER_ESTIMATE_SIGNATURE_LINK
 }
 
 enum NotificationChannel {
@@ -6338,10 +6457,8 @@ model WorkshopTaskLineItem {
   @@map("workshop_task_line_items")
 }
 
-// ============================================================================
-// Parts Reservations & Requisitions (M3)
-// ============================================================================
-
+// =====================================================================// Parts Reservations & Requisitions (M3)
+// =====================================================================
 enum PartsReservationKind {
   ON_HAND
   REQUISITION
@@ -6401,8 +6518,8 @@ model PartsRequisition {
   id                    String                 @id @default(uuid())
   tenant_id             String
   tenant                Tenant                 @relation(fields: [tenant_id], references: [id])
-  vehicle_make_brand_id Int
-  vehicle_make_brand    Brand                  @relation(fields: [vehicle_make_brand_id], references: [id])
+  vehicle_make_brand_id Int?
+  vehicle_make_brand    Brand?                 @relation(fields: [vehicle_make_brand_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   status                PartsRequisitionStatus @default(DRAFT)
   lines                 PartsRequisitionLine[]
   createdAt             DateTime               @default(now())
@@ -6647,10 +6764,8 @@ model VoiceNoteRateLimit {
   @@map("voice_note_rate_limits")
 }
 
-// ============================================================================
-// Labor Time Tracking
-// ============================================================================
-
+// =====================================================================// Labor Time Tracking
+// =====================================================================
 model LaborEntry {
   id               String       @id @default(uuid())
   tenant_id        String
@@ -7335,11 +7450,9 @@ model PartFitment {
   @@map("part_fitments")
 }
 
-// ============================================================================
-// Garantie / Kulanz claim file on a workshop order (AUT-464)
+// =====================================================================// Garantie / Kulanz claim file on a workshop order (AUT-464)
 // Internal record only: the claim is filed with the OEM outside this system.
-// ============================================================================
-
+// =====================================================================
 enum WarrantyClaimType {
   GARANTIE
   KULANZ
@@ -7417,10 +7530,8 @@ model WarrantyClaimLine {
   @@map("warranty_claim_lines")
 }
 
-// ============================================================================
-// Web push for staff (ADR-0033, AUT-766)
-// ============================================================================
-
+// =====================================================================// Web push for staff (ADR-0033, AUT-766)
+// =====================================================================
 enum PushPlatform {
   IOS
   ANDROID
@@ -7746,13 +7857,37 @@ model WorkshopBookingRequest {
   idempotencyKeys     WorkshopBookingRequestIdempotency[]
   /// AUT-1153: the order created on accept. The FK lives on the order (ADR-0041 §7).
   order               WorkshopOrder?
+  /// AUT-2713: the live order this request was added to. Plain column, no FK: the order already points at the request,
+  /// and a second FK would make the tenant restore order cyclic.
+  attached_order_id   String?
 
   @@unique([tenant_id, id])
+  @@index([attached_order_id])
   @@index([tenant_id, site_id, status, hold_expires_at])
   @@index([tenant_id, site_id, status, email_normalized])
   @@index([tenant_id, site_id, status, plate_normalized])
   @@index([tenant_id, site_id, bay_id, status, scheduled_start_at])
   @@map("workshop_booking_requests")
+}
+
+/// AUT-2621: replay record for an `Idempotency-Key` sent on a tenant POST (customers). Same key and same body
+/// replays the created resource (re-read by `resource_id`, so no personal data is copied here); the same key with
+/// another body is refused. `resource_id` stays null while the first request is still running. Rows expire.
+model HttpIdempotencyKey {
+  id            String   @id @default(uuid())
+  tenant_id     String
+  tenant        Tenant   @relation(fields: [tenant_id], references: [id])
+  scope         String   @db.VarChar(40)
+  key           String   @db.VarChar(128)
+  request_hash  String   @db.VarChar(64)
+  resource_id   String?
+  expires_at    DateTime
+  createdAt     DateTime @default(now())
+
+  @@unique([tenant_id, scope, key])
+  @@index([expires_at])
+  @@index([tenant_id, scope, resource_id])
+  @@map("http_idempotency_keys")
 }
 
 /// AUT-1151: idempotency of the verify POST. Same key and same hash returns the first hold.
@@ -7906,6 +8041,8 @@ model InventoryCountEntry {
   counted_by          User?              @relation("InventoryCountEntryCountedBy", fields: [counted_by_user_id], references: [id], onDelete: Restrict)
   /// autoscan InstallationId when the entry came from a scanner.
   installation_id     String?
+  /// AUT-2368: true when completing the count assumed 0 for an uncounted line ("Als 0 zählen"); nobody counted it.
+  assumed_zero        Boolean            @default(false)
   /// Highest tenant ledger seq at count time; posting diffs against on-hand at this position.
   ledger_seq_at_count BigInt
 
@@ -7959,4 +8096,327 @@ model FollowUpEntry {
   @@index([tenant_id, workshop_estimate_version_id, created_at], map: "follow_up_entries_estimate_version_created_idx")
   @@index([tenant_id, workshop_estimate_version_id, is_current], map: "follow_up_entries_estimate_version_current_idx")
   @@map("follow_up_entries")
+}
+
+// ---------------------------------------------------------------------------
+// autosign e-signatures (ADR-0049 §9, AUT-2727). Expand-only: new enums, new tables and two nullable FK columns.
+// Partial unique indexes and CHECK constraints live in the migration (Prisma cannot express them).
+// ---------------------------------------------------------------------------
+
+enum SignatureProvider {
+  AUTOSIGN
+}
+
+enum SignatureRequestKind {
+  WORKSHOP_ESTIMATE
+  CUSTOMER_PRIVACY_DECLARATION
+}
+
+enum SignatureRequestChannel {
+  TABLET
+  LINK_EMAIL
+  LINK_HANDOUT
+}
+
+enum SignatureRequestStatus {
+  PREPARING
+  SENT
+  PARTIALLY_SIGNED
+  SIGNED
+  EXPIRED
+  CANCELLED
+  FAILED
+}
+
+enum SignatureRequestEventType {
+  CREATED
+  DISPATCHED
+  LINK_QUEUED
+  REMINDED
+  OBSERVED
+  EVIDENCE_STORED
+  APPLIED
+  ACKNOWLEDGED
+  CANCELLED
+  FAILED
+  LATE_SIGNATURE
+  INTEGRITY_ALERT
+}
+
+enum AutosignAuthScheme {
+  BASIC
+}
+
+/// One autosign installation of one controller legal entity (ADR-0049 §2). The API key is stored only as
+/// api_key_envelope (AES-256-GCM envelope, AAD autosign-connection:<tenantId>:<id>), never in clear.
+/// At most one enabled, non-retired connection per (tenant, legal entity): partial unique index in the migration.
+model AutosignConnection {
+  id                           String                 @id @default(uuid())
+  tenant_id                    String
+  tenant                       Tenant                 @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "autosign_connections_tenant_fkey")
+  legal_entity_id              String
+  legal_entity                 LegalEntity            @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict, map: "autosign_connections_entity_fkey")
+  site_ids                     String[]               @default([])
+  base_url                     String
+  api_user_id                  String
+  api_key_envelope             String
+  auth_scheme                  AutosignAuthScheme     @default(BASIC)
+  enabled                      Boolean                @default(false)
+  enabled_kinds                SignatureRequestKind[] @default([])
+  max_total_document_megabytes Int                    @default(10)
+  default_client_id_by_site    Json                   @default("{}")
+  initiator_name               String?
+  initiator_address            String?
+  last_sync_at                 DateTime?
+  last_sync_outcome            String?
+  paused_at                    DateTime?
+  paused_reason                String?
+  next_probe_at                DateTime?
+  /// Consecutive failed sync runs; the third one pauses the connection (ADR-0049 §5.5). Reset by a good run.
+  consecutive_sync_failures    Int                    @default(0)
+  /// Failed health probes since the pause; picks the backoff step (5, 15, 30 min, then hourly).
+  probe_attempts               Int                    @default(0)
+  retired_at                   DateTime?
+  created_by_user_id           String?
+  created_by_user              User?                  @relation("AutosignConnectionCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  api_key_changed_at           DateTime?
+  avv_confirmed_at             DateTime?
+  avv_confirmed_by_user_id     String?
+  avv_confirmed_by_user        User?                  @relation("AutosignConnectionAvvConfirmedBy", fields: [avv_confirmed_by_user_id], references: [id], onDelete: SetNull)
+  created_at                   DateTime               @default(now())
+  updated_at                   DateTime               @updatedAt
+  signature_requests           SignatureRequest[]
+
+  @@unique([tenant_id, id], map: "autosign_connections_tenant_id_uq")
+  @@index([tenant_id])
+  @@index([tenant_id, legal_entity_id], map: "autosign_connections_entity_idx")
+  @@map("autosign_connections")
+}
+
+/// ACP's record of one request to sign one document (ADR-0049 §1, §9). Exactly one subject reference per kind
+/// (CHECK in the migration). signing_url_envelope is envelope-encrypted; there is no clear-text signing URL column.
+model SignatureRequest {
+  id                           String                     @id @default(uuid())
+  tenant_id                    String
+  tenant                       Tenant                     @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "signature_requests_tenant_fkey")
+  site_id                      String
+  site                         Site                       @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_site_fkey")
+  legal_entity_id              String
+  legal_entity                 LegalEntity                @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_entity_fkey")
+  provider                     SignatureProvider          @default(AUTOSIGN)
+  connection_id                String
+  connection                   AutosignConnection         @relation(fields: [tenant_id, connection_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_connection_fkey")
+  kind                         SignatureRequestKind
+  workshop_estimate_version_id String?
+  workshop_estimate_version    WorkshopEstimateVersion?   @relation(fields: [tenant_id, workshop_estimate_version_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_version_fkey")
+  workshop_order_id            String?
+  workshop_order               WorkshopOrder?             @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_order_fkey")
+  customer_id                  String
+  customer                     Customer                   @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_customer_fkey")
+  /// FK (tenant_id, privacy_template_version_id) and CHECK "signature_requests_privacy_subject_chk" (AUT-2732).
+  privacy_template_version_id  String?
+  privacy_template_version     PrivacyDeclarationTemplateVersion? @relation(fields: [tenant_id, privacy_template_version_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_privacy_version_fkey")
+  channel                      SignatureRequestChannel
+  target_client_id             String?                    @db.Uuid
+  recipient_email              String?
+  status                       SignatureRequestStatus     @default(PREPARING)
+  cancel_reason                String?
+  external_folder_id           String
+  external_version_id          String?
+  external_status              Int?
+  document_sha256              String
+  /// Envelope-encrypted signing URL; erased at terminal states. Never a clear-text column.
+  signing_url_envelope         String?
+  sent_at                      DateTime?
+  last_observed_at             DateTime?
+  signed_at                    DateTime?
+  signed_observed_at           DateTime?
+  signing_client_time          DateTime?
+  expired_at                   DateTime?
+  cancelled_at                 DateTime?
+  late_signature_at            DateTime?
+  integrity_alert_at           DateTime?
+  signee_name                  String?
+  signee_email                 String?
+  signing_location             String?
+  signing_client_id            String?
+  signing_client_name          String?
+  signing_client_time_zone     String?
+  signed_pdf_bucket            String?
+  signed_pdf_key               String?
+  signed_pdf_generation        String?
+  signed_pdf_sha256            String?
+  evidence_key                 String?
+  evidence_sha256              String?
+  dispatch_attempts            Int                        @default(0)
+  next_dispatch_at             DateTime?
+  last_error_code              String?
+  last_error_type              String?
+  last_ack_status              String?
+  last_acked_at                DateTime?
+  remind_count                 Int                        @default(0)
+  last_reminded_at             DateTime?
+  client_request_key           String?
+  /// Last accepted manual refresh ("Status aktualisieren"); throttles to one per 30 s.
+  last_refresh_requested_at    DateTime?
+  /// The failed request this one replaces ("Erneut versuchen", "Neu senden"). Unique: replaced at most once.
+  replaces_request_id          String?
+  replaces                     SignatureRequest?          @relation("SignatureRequestReplacement", fields: [tenant_id, replaces_request_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_replaces_fkey")
+  replaced_by                  SignatureRequest?          @relation("SignatureRequestReplacement")
+  retain_until                 DateTime?
+  legal_hold                   Boolean                    @default(false)
+  row_version                  Int                        @default(0)
+  created_by_user_id           String?
+  created_by_user              User?                      @relation("SignatureRequestCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  created_at                   DateTime                   @default(now())
+  updated_at                   DateTime                   @updatedAt
+  events                       SignatureRequestEvent[]
+  estimate_approvals           WorkshopEstimateApproval[]
+  customer_consents            CustomerConsent[]
+  privacy_notice_receipts      CustomerPrivacyNoticeReceipt[]
+
+  @@unique([tenant_id, id], map: "signature_requests_tenant_id_uq")
+  @@unique([tenant_id, connection_id, external_folder_id], map: "signature_requests_folder_uq")
+  @@unique([tenant_id, client_request_key], map: "signature_requests_client_key_uq")
+  @@unique([tenant_id, replaces_request_id], map: "signature_requests_replaces_uq")
+  @@index([tenant_id, workshop_estimate_version_id, created_at], map: "signature_requests_version_idx")
+  @@index([tenant_id, customer_id, kind, created_at], map: "signature_requests_customer_idx")
+  @@index([tenant_id, connection_id, status, last_observed_at], map: "signature_requests_sync_idx")
+  @@index([status, next_dispatch_at], map: "signature_requests_dispatch_idx")
+  @@map("signature_requests")
+}
+
+/// Append-only history of a signature request (ADR-0049 §9): the API never updates or deletes a row.
+/// details carries ids, status and error codes only, never names, emails or form values.
+model SignatureRequestEvent {
+  id                   String                    @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant                    @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "signature_request_events_tenant_fkey")
+  signature_request_id String
+  signature_request    SignatureRequest          @relation(fields: [tenant_id, signature_request_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_request_events_request_fkey")
+  type                 SignatureRequestEventType
+  from_status          SignatureRequestStatus?
+  to_status            SignatureRequestStatus?
+  observation_key      String?
+  external_status      Int?
+  external_version_id  String?
+  actor_user_id        String?
+  actor_user           User?                     @relation("SignatureRequestEventActor", fields: [actor_user_id], references: [id], onDelete: SetNull)
+  details              Json                      @default("{}")
+  occurred_at          DateTime                  @default(now())
+
+  @@unique([tenant_id, id], map: "signature_request_events_tenant_id_uq")
+  @@unique([tenant_id, signature_request_id, observation_key], map: "signature_request_events_observation_uq")
+  @@index([tenant_id, signature_request_id, occurred_at], map: "signature_request_events_request_idx")
+  @@map("signature_request_events")
+}
+
+// ---------------------------------------------------------------------------
+// DSGVO templates (ADR-0049 §6.1, §6.2, §9, AUT-2732). Expand-only. The partial unique index (one PUBLISHED version
+// per template), the status CHECKs and the immutability trigger live in the migration.
+// ---------------------------------------------------------------------------
+
+enum PrivacyTemplateVersionStatus {
+  DRAFT
+  PUBLISHED
+  RETIRED
+}
+
+/// One privacy declaration per controller legal entity and customer type (ADR-0049 §6.1).
+model PrivacyDeclarationTemplate {
+  id              String                              @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant                              @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "privacy_templates_tenant_fkey")
+  legal_entity_id String
+  legal_entity    LegalEntity                         @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict, map: "privacy_templates_entity_fkey")
+  customer_type   CustomerType
+  created_at      DateTime                            @default(now())
+  updated_at      DateTime                            @updatedAt
+  versions        PrivacyDeclarationTemplateVersion[]
+
+  @@unique([tenant_id, id], map: "privacy_templates_tenant_id_uq")
+  @@unique([tenant_id, legal_entity_id, customer_type], map: "privacy_templates_entity_type_uq")
+  @@map("privacy_declaration_templates")
+}
+
+/// A fillable PDF with its field manifest. DRAFT is editable; PUBLISHED and RETIRED never change (trigger in the
+/// migration). pdf_bytes plus pdf_sha256 prove the exact text; pdf_file_name is kept so a fileTemplateId upload named
+/// ACP-DSE-<id>.pdf stays possible without a schema change (ADR-0049 §6.1).
+model PrivacyDeclarationTemplateVersion {
+  id                   String                       @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant                       @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "privacy_template_versions_tenant_fkey")
+  template_id          String
+  template             PrivacyDeclarationTemplate   @relation(fields: [tenant_id, template_id], references: [tenant_id, id], onDelete: Restrict, map: "privacy_template_versions_template_fkey")
+  version_number       Int
+  status               PrivacyTemplateVersionStatus @default(DRAFT)
+  requires_resign      Boolean                      @default(false)
+  notice_text_version  String
+  consent_text_version String
+  pdf_file_name        String
+  pdf_size_bytes       Int
+  pdf_sha256           String
+  pdf_bytes            Bytes
+  /// [{ pdf_field, kind: NOTICE | CONSENT | CONTROL | PREFILL, purpose?, channel?, required, text_snapshot }]
+  field_manifest       Json                         @default("[]")
+  /// Result of the last check: { ok, checked_at, issues: [{ code, field, message }] }
+  validation_result    Json?
+  published_at         DateTime?
+  published_by_user_id String?
+  published_by_user    User?                        @relation("PrivacyTemplateVersionPublishedBy", fields: [published_by_user_id], references: [id], onDelete: SetNull)
+  retired_at           DateTime?
+  created_by_user_id   String?
+  created_by_user      User?                        @relation("PrivacyTemplateVersionCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  created_at           DateTime                     @default(now())
+  updated_at           DateTime                     @updatedAt
+  signature_requests   SignatureRequest[]
+  notice_receipts      CustomerPrivacyNoticeReceipt[]
+
+  @@unique([tenant_id, id], map: "privacy_template_versions_tenant_id_uq")
+  @@unique([template_id, version_number], map: "privacy_template_versions_number_uq")
+  @@index([tenant_id, template_id, status], map: "privacy_template_versions_status_idx")
+  @@map("privacy_declaration_template_versions")
+}
+
+// ---------------------------------------------------------------------------
+// Privacy notice receipts (ADR-0049 §6.4, §9, AUT-2734). Expand-only. Append-only: a trigger in the migration
+// refuses every UPDATE except retain_until and legal_hold. A newer receipt supersedes an older one for the
+// "current version" computation, so no row is ever revoked or edited.
+// ---------------------------------------------------------------------------
+
+enum CustomerPrivacyNoticeSource {
+  SIGNATURE
+}
+
+/// Proof that a customer received the privacy notice of one template version (Art 13/14 GDPR), written when the
+/// signed declaration is applied. It is information, never a consent.
+model CustomerPrivacyNoticeReceipt {
+  id                         String                            @id @default(uuid())
+  tenant_id                  String
+  tenant                     Tenant                            @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "privacy_notice_receipts_tenant_fkey")
+  controller_legal_entity_id String
+  controller_legal_entity    LegalEntity                       @relation(fields: [tenant_id, controller_legal_entity_id], references: [tenant_id, id], onDelete: Restrict, map: "privacy_notice_receipts_controller_fkey")
+  customer_id                String
+  customer                   Customer                          @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Restrict, map: "privacy_notice_receipts_customer_fkey")
+  template_version_id        String
+  template_version           PrivacyDeclarationTemplateVersion @relation(fields: [tenant_id, template_version_id], references: [tenant_id, id], onDelete: Restrict, map: "privacy_notice_receipts_version_fkey")
+  notice_text_version        String
+  /// SHA-256 of the published template PDF, which contains the notice text.
+  notice_sha256              String
+  language                   String                            @db.VarChar(8)
+  supplied_at                DateTime
+  source                     CustomerPrivacyNoticeSource
+  delivery_channel           SignatureRequestChannel
+  signature_request_id       String?
+  signature_request          SignatureRequest?                 @relation(fields: [tenant_id, signature_request_id], references: [tenant_id, id], onDelete: Restrict, map: "privacy_notice_receipts_request_fkey")
+  /// { signature_request_id, folder_id, version_id, signed_pdf_sha256, evidence_json_sha256, per-field outcomes as a list of { purpose, channel, outcome } }
+  evidence                   Json
+  retain_until               DateTime?
+  legal_hold                 Boolean                           @default(false)
+  created_at                 DateTime                          @default(now())
+
+  @@unique([tenant_id, id], map: "privacy_notice_receipts_tenant_id_uq")
+  @@unique([tenant_id, signature_request_id], map: "privacy_notice_receipts_request_uq")
+  @@index([tenant_id, customer_id, controller_legal_entity_id, supplied_at], map: "privacy_notice_receipts_customer_idx")
+  @@map("customer_privacy_notice_receipts")
 }

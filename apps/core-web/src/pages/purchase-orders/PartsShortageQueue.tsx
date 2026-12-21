@@ -6,10 +6,9 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { groupShortagesByMake } from './shortage-groups'
-import { PendingRequisitionCard } from './PendingRequisitionCard'
-import { usePendingRequisitions } from './pending-requisitions'
+import { groupShortagesByMake, shortageGroupKey } from './shortage-groups'
 import { ShortageGroupCard } from './ShortageGroupCard'
+import { useShortageReservePalette } from './use-shortage-reserve'
 
 /** Open part requests of workshop orders, ordered per vehicle make and vendor (AUT-1575). */
 export default function PartsShortageQueue() {
@@ -19,10 +18,8 @@ export default function PartsShortageQueue() {
   }, [])
   const shortages = usePartsShortages()
   const vendors = useVendors({ page: 1, pageSize: 100, filters: [] })
-  const pending = usePendingRequisitions()
-  // Only the lines a pending requisition already covers are hidden; other shortages of the make stay orderable.
-  const pendingLines = new Set(pending.entries.flatMap((entry) => entry.requisition.lines.map((line) => line.workshopTaskLineItemId)))
-  const groups = groupShortagesByMake((shortages.data ?? []).filter((shortage) => !pendingLines.has(shortage.workshopTaskLineItemId)))
+  const groups = groupShortagesByMake(shortages.data ?? [])
+  useShortageReservePalette(shortages.data ?? [])
 
   return (
     <div className="space-y-6">
@@ -38,28 +35,18 @@ export default function PartsShortageQueue() {
         <Empty>
           <EmptyDescription>{t('shortages.loadFailed')}</EmptyDescription>
         </Empty>
-      ) : groups.length === 0 && pending.entries.length === 0 ? (
+      ) : groups.length === 0 ? (
         <Empty>
           <EmptyDescription>{t('shortages.empty')}</EmptyDescription>
         </Empty>
       ) : (
         <>
-          {pending.entries.map((entry) => (
-            <PendingRequisitionCard
-              key={`pending:${entry.brandId}`}
-              pending={entry}
-              vendors={vendors.data?.data ?? []}
-              vendorsLoaded={vendors.isSuccess}
-              onDone={pending.clear}
-            />
-          ))}
           {groups.map((group) => (
               <ShortageGroupCard
-                key={`${group.brandId ?? 'none'}:${group.make}`}
+                key={shortageGroupKey(group.brandId, group.make)}
                 group={group}
                 vendors={vendors.data?.data ?? []}
                 vendorsLoaded={vendors.isSuccess}
-                onPending={pending.add}
               />
             ))}
         </>

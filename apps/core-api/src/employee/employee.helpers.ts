@@ -13,6 +13,7 @@ export type EmployeeLeaveSummary = {
 export type EmployeeAccount = {
   email: string;
   displayName: string | null;
+  isActive: boolean;
 };
 
 export function accountDisplayName(user: {
@@ -94,6 +95,7 @@ export function mapEmployee(
     userId: employee.user_id ?? null,
     userEmail: account?.email ?? null,
     userDisplayName: account?.displayName ?? null,
+    loginActive: account ? account.isActive : null,
     motherLanguageCode: employee.mother_language_code ?? null,
     hiredOn: employee.hired_on
       ? employee.hired_on.toISOString().slice(0, 10)

@@ -1,3 +1,5 @@
+import { orderItemsBySnapshot } from '../../sales/helpers/invoice-item-snapshot-order.js';
+import { INVOICE_ITEM_LINE_ORDER } from '../../sales/helpers/document-line-order.js';
 import {
   InvoiceStatus,
   InvoiceTaxMode,
@@ -66,6 +68,105 @@ function rowTextIssue(
     }
   }
   return null;
+}
+
+/** Both accounts of a stock adjustment are needed; the message is German and names no ids (AUT-2596). */
+function stockAdjustmentAccountBlockers(
+  rules: AccountingExportAllocationRules,
+  id: string,
+  number: string,
+): AccountingExportBlocker[] {
+  const missing = [
+    rules.stockAdjustmentStockAccount ? null : 'Bestandskonto',
+    rules.stockAdjustmentAccount ? null : 'Gegenkonto Bestandsveränderung',
+  ].filter((label): label is string => label !== null);
+  if (missing.length === 0) {
+    return [];
+  }
+  return [
+    {
+      code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+      message: `Bestandsbuchung ohne Konto: ${missing.join(' und ')} in den Buchhaltungseinstellungen eintragen.`,
+      documentId: id,
+      documentKind: 'STOCK_ADJUSTMENT',
+      documentNumber: number,
+    },
+  ];
+}
+
+/**
+ * An incoming bill's number comes from the vendor and cannot be changed once
+ * posted, so the blocker names the bill and its own fix: cancel and re-enter (AUT-2880).
+ */
+function withPurchaseNumberBlocker(
+  candidate: AccountingExportCandidate,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  const blocked = withRowTextBlocker(candidate, rules);
+  if (blocked === candidate) {
+    return candidate;
+  }
+  return {
+    ...blocked,
+    blockers: blocked.blockers.map((entry) => ({
+      ...entry,
+      code: 'PURCHASE_NUMBER_UNWRITABLE',
+      message: `Vendor invoice number ${candidate.number ?? ''} cannot be written to the export file.`,
+    })),
+  };
+}
+
+const WRITABLE_AMOUNT = /^\d+\.\d{2}$/;
+
+/** An amount the file cannot carry is a blocker with the document number, never a 500 at generate (AUT-2942). */
+function rowAmountIssue(
+  rows: AccountingExportBookingRow[],
+  rules: AccountingExportAllocationRules,
+): AccountingExportRuleIssue | null {
+  for (const row of rows) {
+    if (
+      ![row.net, row.tax, row.gross].every((value) =>
+        WRITABLE_AMOUNT.test(value),
+      )
+    ) {
+      return {
+        code: 'EXPORT_AMOUNT_UNWRITABLE',
+        message: `A line amount of ${row.documentNumber} cannot be written to the export file.`,
+      };
+    }
+    if (row.lineReversed && rules.blocksReversedLines) {
+      return {
+        code: 'EXPORT_AMOUNT_UNWRITABLE',
+        message: `A negative line of ${row.documentNumber} cannot be written to the export file of this profile.`,
+      };
+    }
+  }
+  return null;
+}
+
+function withRowAmountBlocker(
+  candidate: AccountingExportCandidate,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  if (candidate.blockers.length > 0) {
+    return candidate;
+  }
+  const issue = rowAmountIssue(candidate.rows, rules);
+  if (!issue) {
+    return candidate;
+  }
+  return {
+    ...candidate,
+    rows: [],
+    blockers: [
+      {
+        ...issue,
+        documentId: candidate.id,
+        documentKind: candidate.kind,
+        documentNumber: candidate.number,
+      },
+    ],
+  };
 }
 
 function withRowTextBlocker<
@@ -155,6 +256,7 @@ export function collectBlockersForInvoice(
   const marginIssue = marginDocumentIssue({
     isMarginDocument,
     availability: marginAvailability,
+    switchable: rules.marginScheme.switchable,
     notSupportedMessage:
       'Margin-scheme invoices are not supported by the active export profile.',
     margin: snapshot.margin,
@@ -198,6 +300,7 @@ export function collectBlockersForInvoice(
     const marginLine = marginLineIssue({
       isMarginDocument,
       availability: marginAvailability,
+      switchable: rules.marginScheme.switchable,
       allocationTaxMode: allocation.taxMode,
       allocationTaxTreatment: allocation.taxTreatment,
     });
@@ -272,6 +375,7 @@ export function collectBlockersForCreditNote(
   const marginIssue = marginDocumentIssue({
     isMarginDocument,
     availability: marginAvailability,
+    switchable: rules.marginScheme.switchable,
     notSupportedMessage:
       'Margin-scheme credits are not supported by the active export profile.',
     margin: snapshot.margin,
@@ -310,6 +414,7 @@ export function collectBlockersForCreditNote(
     const marginLine = marginLineIssue({
       isMarginDocument,
       availability: marginAvailability,
+      switchable: rules.marginScheme.switchable,
       allocationTaxMode: allocation.taxMode,
       allocationTaxTreatment: allocation.taxTreatment,
     });
@@ -500,8 +605,11 @@ function findRoundingDebtorRow(
   rounding: Prisma.Decimal,
   payable: unknown,
 ): AccountingExportBookingRow | undefined {
-  const [base] = rows;
-  const gross = rows.reduce((sum, row) => sum.add(row.gross), rounding);
+  const base = rows.find((row) => !row.lineReversed);
+  const gross = rows.reduce(
+    (sum, row) => (row.lineReversed ? sum.sub(row.gross) : sum.add(row.gross)),
+    rounding,
+  );
   if (
     !base ||
     gross.toFixed(2) !== payable ||
@@ -599,7 +707,7 @@ export async function loadAccountingExportCandidates(
             in: [...ELIGIBLE_INVOICE_STATUSES, InvoiceStatus.CANCELLED],
           },
         },
-        include: { items: { orderBy: { createdAt: 'asc' } } },
+        include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
         orderBy: [{ date: 'asc' }, { invoice_number: 'asc' }, { id: 'asc' }],
       }),
       prisma.creditNote.findMany({
@@ -643,49 +751,59 @@ export async function loadAccountingExportCandidates(
       ),
     ]);
 
-  const invoiceCandidates = invoices.map((invoice) => {
-    const blockers = collectBlockersForInvoice(invoice, rules);
-    const documentDate = invoice.date.toISOString().slice(0, 10);
-    const rows =
-      blockers.length > 0 ? [] : buildInvoiceRows(invoice, documentDate, rules);
+  const invoiceCandidates = invoices
+    .map(orderItemsBySnapshot)
+    .map((invoice) => {
+      const blockers = collectBlockersForInvoice(invoice, rules);
+      const documentDate = invoice.date.toISOString().slice(0, 10);
+      const rows =
+        blockers.length > 0
+          ? []
+          : buildInvoiceRows(invoice, documentDate, rules);
 
-    return withDocumentRounding(
-      withRowTextBlocker(
-        {
-          id: invoice.id,
-          kind: 'INVOICE' as const,
-          number: invoice.invoice_number,
-          date: documentDate,
-          siteId: invoice.site_id ?? '',
-          snapshotHash: computeSnapshotHash(invoice.snapshot),
-          rows,
-          blockers,
-          ...documentFacts(invoice.snapshot, 1),
-        },
+      return withDocumentRounding(
+        withRowAmountBlocker(
+          withRowTextBlocker(
+            {
+              id: invoice.id,
+              kind: 'INVOICE' as const,
+              number: invoice.invoice_number,
+              date: documentDate,
+              siteId: invoice.site_id ?? '',
+              snapshotHash: computeSnapshotHash(invoice.snapshot),
+              rows,
+              blockers,
+              ...documentFacts(invoice.snapshot, 1),
+            },
+            rules,
+          ),
+          rules,
+        ),
+        invoice.snapshot,
         rules,
-      ),
-      invoice.snapshot,
-      rules,
-    );
-  });
+      );
+    });
 
   const creditCandidates = creditNotes.map((creditNote) => {
     const blockers = collectBlockersForCreditNote(creditNote, rules);
     const rows = blockers.length > 0 ? [] : buildCreditRows(creditNote, rules);
 
     return withDocumentRounding(
-      withRowTextBlocker(
-        {
-          id: creditNote.id,
-          kind: 'CREDIT_NOTE' as const,
-          number: creditNote.credit_number,
-          date: creditNote.date.toISOString().slice(0, 10),
-          siteId: creditNote.site_id,
-          snapshotHash: computeSnapshotHash(creditNote.snapshot),
-          rows,
-          blockers,
-          ...documentFacts(creditNote.snapshot, -1),
-        },
+      withRowAmountBlocker(
+        withRowTextBlocker(
+          {
+            id: creditNote.id,
+            kind: 'CREDIT_NOTE' as const,
+            number: creditNote.credit_number,
+            date: creditNote.date.toISOString().slice(0, 10),
+            siteId: creditNote.site_id,
+            snapshotHash: computeSnapshotHash(creditNote.snapshot),
+            rows,
+            blockers,
+            ...documentFacts(creditNote.snapshot, -1),
+          },
+          rules,
+        ),
         rules,
       ),
       creditNote.snapshot,
@@ -716,6 +834,13 @@ export async function loadAccountingExportCandidates(
         },
         documentDate,
         rules.stockAdjustmentAccount,
+        rules.stockAdjustmentStockAccount,
+      );
+
+      const stockAccountBlockers = stockAdjustmentAccountBlockers(
+        rules,
+        tx.id,
+        `BV-${tx.seq}`,
       );
 
       return withRowTextBlocker(
@@ -734,8 +859,8 @@ export async function loadAccountingExportCandidates(
             reason: tx.reason,
             reversal_of_transaction_id: tx.reversal_of_transaction_id,
           }),
-          rows,
-          blockers: [],
+          rows: stockAccountBlockers.length > 0 ? [] : rows,
+          blockers: stockAccountBlockers,
         },
         rules,
       );
@@ -745,7 +870,9 @@ export async function loadAccountingExportCandidates(
     ...invoiceCandidates,
     ...creditCandidates,
     ...stockAdjustmentCandidates,
-    ...purchaseCandidates,
+    ...purchaseCandidates.map((candidate) =>
+      withPurchaseNumberBlocker(candidate, rules),
+    ),
   ].sort((left, right) => {
     if (left.date !== right.date) {
       return left.date < right.date ? -1 : 1;

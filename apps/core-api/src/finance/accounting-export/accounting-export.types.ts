@@ -11,6 +11,9 @@ export type AccountingExportBlockerCode =
   | 'CANCELLED_DOCUMENT'
   | 'INACTIVE_SITE_BLOCKED'
   | 'MISSING_CREDITOR_ACCOUNT'
+  | 'MISSING_LEGAL_ENTITY'
+  | 'PURCHASE_NUMBER_UNWRITABLE'
+  | 'EXPORT_AMOUNT_UNWRITABLE'
   | 'PURCHASE_PROFILE_UNSUPPORTED'
   | 'PURCHASE_TAX_RATE_UNSUPPORTED';
 
@@ -20,6 +23,23 @@ export type AccountingExportBlocker = {
   documentId?: string;
   documentKind?: AccountingExportDocumentKind;
   documentNumber?: string | null;
+};
+
+export type AccountingExportLeftOutDocument = {
+  id: string;
+  kind: AccountingExportDocumentKind;
+  number: string | null;
+  date: string;
+  grossTotal: string | null;
+  code: AccountingExportBlockerCode;
+  message: string;
+};
+
+/** Documents the profile cannot book; reported with the run, never in the file (AUT-2876). */
+export type AccountingExportLeftOut = {
+  documentCount: number;
+  grossTotal: string;
+  documents: AccountingExportLeftOutDocument[];
 };
 
 export type AccountingExportManifestDocument = {
@@ -49,6 +69,8 @@ export type AccountingExportBookingRow = {
   revenueAccount: string;
   buKey: string | null;
   roundingSteuercode?: string;
+  /** A negative document line booked with positive amounts on the opposite side (AUT-2942). */
+  lineReversed?: boolean;
   bookingText: string;
   originalInvoiceNumber?: string;
 };

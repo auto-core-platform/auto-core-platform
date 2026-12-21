@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { InventoryCountPostingService } from './inventory-count-posting.service.js';
+import { LedgerService } from '../inventory/ledger.service.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -12,6 +13,14 @@ interface FourEyesState {
   /** Completer of the count; null when the caller did not complete it. */
   completedByCaller?: boolean;
   fourEyes?: boolean;
+  /** Counted quantity of the line (on hand is 10). */
+  counted?: number;
+  /** Books through the real ledger over a bin in this state. */
+  realLedgerBin?: { is_active: boolean; deletedAt: Date | null };
+  /** Staged reservations returned inside the posting transaction. */
+  stagedQuantity?: number;
+  /** Ledger moves returned by inventoryTransaction.findMany. */
+  moves?: unknown[];
 }
 
 function buildHarness(
@@ -33,7 +42,13 @@ function buildHarness(
     location_id: 'bin-1',
     catalog_item: { sku: 'SKU-1' },
     location: { code: 'BIN-1' },
-    entries: [{ quantity: new Decimal(8), ledger_seq_at_count: 5n }],
+    entries: [
+      {
+        quantity: new Decimal(state.counted ?? 8),
+        ledger_seq_at_count: 5n,
+        createdAt: new Date('2026-01-01T10:00:00Z'),
+      },
+    ],
   };
   const tx = {
     financeSettings: {
@@ -71,8 +86,45 @@ function buildHarness(
       },
       updateMany: record('stock-lock', { count: 1 }),
     },
-    inventoryTransaction: { findMany: record('moves') },
+    inventoryTransaction: { findMany: record('moves', state.moves ?? []) },
+    partsReservation: {
+      findMany: () => {
+        calls.push('staged');
+        return Promise.resolve(
+          state.stagedQuantity
+            ? [
+                {
+                  quantity_staged: new Decimal(state.stagedQuantity),
+                  workshop_task_line_item: {
+                    catalog_item_id: 'item-1',
+                    workshop_task: {
+                      workshop_order: { staging_location_id: 'bin-1' },
+                    },
+                  },
+                },
+              ]
+            : [],
+        );
+      },
+    },
+    storageLocation: {
+      findMany: () =>
+        Promise.resolve([
+          {
+            id: 'bin-1',
+            site_id: 'site-1',
+            type: 'bin',
+            ...state.realLedgerBin,
+          },
+        ]),
+    },
   };
+  const realLedger = new LedgerService(
+    {} as never,
+    { getTenantId: () => Promise.resolve('t-1') } as never,
+    { listAuthorizedSiteIds: () => Promise.resolve(['site-1']) } as never,
+    {} as never,
+  );
   const service = new InventoryCountPostingService(
     {
       ...tx,
@@ -92,13 +144,15 @@ function buildHarness(
       },
       $transaction: (fn: (client: unknown) => Promise<void>) => fn(tx),
     } as never,
-    {
-      recordTransactions: (rows: unknown[]) => {
-        calls.push('ledger');
-        ledgerRows.push(rows);
-        return Promise.resolve([]);
-      },
-    } as never,
+    (state.realLedgerBin
+      ? realLedger
+      : {
+          recordTransactions: (rows: unknown[]) => {
+            calls.push('ledger');
+            ledgerRows.push(rows);
+            return Promise.resolve([]);
+          },
+        }) as never,
     { recordTenantMutation: record('audit') } as never,
     { lockForCostDecision: record('valuation-lock') } as never,
     { resolve: record('cost', costs) } as never,
@@ -206,5 +260,73 @@ describe('InventoryCountPostingService', () => {
         createdAt: { gte: new Date('2027-01-01T00:00:00.000Z') },
       },
     });
+  });
+
+  it.each([
+    ['deactivated', { is_active: false, deletedAt: null }],
+    ['deleted', { is_active: true, deletedAt: new Date() }],
+  ])(
+    'AUT-2555: refuses with 409 LOCATION_INACTIVE when a count would add stock to a %s bin',
+    async (_name, realLedgerBin) => {
+      const { service } = buildHarness(new Map([['item-1', COST]]), {
+        counted: 12,
+        realLedgerBin,
+      });
+
+      await expect(
+        service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1'),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'LOCATION_INACTIVE' },
+      });
+    },
+  );
+
+  it('AUT-3153: refuses with INVENTORY_COUNT_POSTING_BELOW_RESERVED when posting would drop below staged quantity', async () => {
+    const { service, calls } = buildHarness(new Map([['item-1', COST]]), {
+      counted: 8,
+      stagedQuantity: 9,
+    });
+
+    await expect(
+      service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1'),
+    ).rejects.toMatchObject({
+      status: 422,
+      response: expect.objectContaining({
+        code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
+        sku: 'SKU-1',
+        locationCode: 'BIN-1',
+      }),
+    });
+    expect(calls).toContain('staged');
+    expect(calls).not.toContain('ledger');
+  });
+
+  it('AUT-3156: lineStates returns onHandAtCount, difference, and movedBetweenCountAndEntry during COUNTING', async () => {
+    const { service } = buildHarness(new Map([['item-1', COST]]), {
+      counted: 11,
+      moves: [
+        {
+          item_id: 'item-1',
+          location_id: 'bin-1',
+          seq: 6n,
+          quantity: new Decimal(-1),
+          reason: 'SHRINKAGE',
+          reference_id: null,
+          createdAt: new Date('2026-01-01T09:30:00Z'),
+        },
+      ],
+    });
+
+    const states = await service.lineStates(
+      { tenantId: 't-1', siteId: 'site-1' },
+      'count-1',
+      'COUNTING',
+      'IV-1',
+    );
+    const state = states.get('line-1');
+    expect(state?.onHandAtCount.toString()).toBe('11');
+    expect(state?.difference.toString()).toBe('0');
+    expect(state?.movedBetweenCountAndEntry?.toString()).toBe('-1');
   });
 });

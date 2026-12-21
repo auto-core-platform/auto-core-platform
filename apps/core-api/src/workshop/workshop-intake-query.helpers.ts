@@ -29,7 +29,7 @@ import {
 } from './workshop-order-estimate-state.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
-export const DEFAULT_PAGE_SIZE = 25;
+export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 100;
 export const SEARCH_LIMIT = 100;
 
@@ -346,11 +346,7 @@ export function buildWorkshopOrderListWhere(
     : {};
   const hasLiveFilter = Boolean(params.customerId || params.vehicleId);
   const requested = parseStatuses(params.statuses);
-  const statuses = hasLiveFilter
-    ? requested.length > 0
-      ? requested.filter((status) => LIVE_ORDER_STATUSES.includes(status))
-      : LIVE_ORDER_STATUSES
-    : requested;
+  const statuses = requested.length > 0 ? requested : LIVE_ORDER_STATUSES;
   return {
     ...buildWorkshopOrderFindAllWhere(tenantId, siteId, params.search),
     site_id: siteId,
@@ -417,8 +413,9 @@ export function buildVehicleSearchWhere(
 
 export function buildWorkshopCustomerSearchWhere(
   tenantId: string,
-  query: string,
+  rawQuery?: string,
 ): Prisma.CustomerWhereInput {
+  const query = typeof rawQuery === 'string' ? rawQuery : '';
   const isUuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       query,

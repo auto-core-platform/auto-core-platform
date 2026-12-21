@@ -1,4 +1,8 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import type { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -16,6 +20,7 @@ import {
   findActorUserId,
 } from './workshop-estimate-scope.js';
 import type { EstimateSendOptions } from './workshop-estimate-send.options.js';
+import type { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 import { commitSendVersionInTx } from './workshop-estimate-send.transaction.js';
 import { mapEstimateWriteError } from './workshop-estimate-write-errors.js';
 
@@ -26,7 +31,29 @@ export type SendWorkshopEstimateVersionDeps = {
   wakeUps: NotificationCloudTasksService;
   pdf: WorkshopEstimatePdfService;
   scope: EstimateScope;
+  signatures?: WorkshopEstimateSignatureService;
 };
+
+/** An unknown version is a 404 before the send flag is looked at, so a disabled send never reads as 503 for it (AUT-2538). */
+async function assertEstimateVersionExists(
+  deps: SendWorkshopEstimateVersionDeps,
+  versionId: string,
+): Promise<void> {
+  const found = await deps.prisma.workshopEstimateVersion.findFirst({
+    where: {
+      id: versionId,
+      tenant_id: deps.scope.tenantId,
+      estimate: { site_id: deps.scope.siteId },
+    },
+    select: { id: true },
+  });
+  if (!found) {
+    throw new NotFoundException({
+      code: 'ESTIMATE_VERSION_NOT_FOUND',
+      message: 'Workshop estimate version not found',
+    });
+  }
+}
 
 export async function sendWorkshopEstimateVersion(
   deps: SendWorkshopEstimateVersionDeps,
@@ -34,6 +61,24 @@ export async function sendWorkshopEstimateVersion(
   options: EstimateSendOptions,
 ): Promise<WorkshopEstimateVersionDetailDto> {
   assertEstimateRole(deps.tenantContext);
+  // One approval path per send: the customer never gets a link and a signature request (ADR-0049 §3.2).
+  if (options.signature && options.notifyCustomerByEmail) {
+    throw new BadRequestException({
+      code: 'ESTIMATE_SEND_CHANNEL_CONFLICT',
+      message:
+        'A signature send cannot also email the approval link. Choose one.',
+    });
+  }
+  await assertEstimateVersionExists(deps, versionId);
+  if (options.signature) {
+    if (!deps.signatures) {
+      throw new ServiceUnavailableException({
+        code: 'AUTOSIGN_NOT_CONFIGURED',
+        message: 'autosign signatures are not available.',
+      });
+    }
+    await deps.signatures.assertMayRequest();
+  }
   if (!isCustomerEstimateSendEnabled()) {
     throw new ServiceUnavailableException({
       code: 'ESTIMATE_SEND_DISABLED',
@@ -57,7 +102,7 @@ export async function sendWorkshopEstimateVersion(
     tenantContext: deps.tenantContext,
     tenantId: deps.scope.tenantId,
   });
-  const queuedOutboxId = await deps.prisma
+  const committed = await deps.prisma
     .$transaction((tx) =>
       commitSendVersionInTx(tx, {
         scope: deps.scope,
@@ -66,13 +111,21 @@ export async function sendWorkshopEstimateVersion(
         approvalBaseUrl,
         sentByUserId,
         outbox: deps.outbox,
+        signatures: deps.signatures,
       }),
     )
     .catch(mapEstimateWriteError);
 
   await queueEstimatePdfAfterSend(deps.pdf, deps.scope, versionId);
-  if (queuedOutboxId !== null) {
-    await wakeUpAfterCommit(deps.wakeUps, queuedOutboxId, deps.scope.tenantId);
+  if (committed.outboxId !== null) {
+    await wakeUpAfterCommit(
+      deps.wakeUps,
+      committed.outboxId,
+      deps.scope.tenantId,
+    );
+  }
+  if (committed.signatureRequest) {
+    await deps.signatures?.enqueueDispatch(committed.signatureRequest);
   }
   return readWorkshopEstimateVersion(deps.prisma, deps.scope, versionId);
 }

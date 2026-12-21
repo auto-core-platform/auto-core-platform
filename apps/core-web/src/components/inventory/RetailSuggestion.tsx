@@ -2,20 +2,24 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRetailSuggestion } from '@/api/margin-rules'
 import { Button } from '@/components/ui/button'
-import { parseDecimalInput } from '@/lib/decimal-input'
+import { parseEuroInput } from '@/lib/euro-input'
 import { formatCurrency } from '@/lib/format'
 
 const DEBOUNCE_MS = 300
 
-/** Cost typed by the user, settled after a short pause so the rule lookup runs once per entry. */
-export function useDebouncedCost(costText: string): number | null {
-  const parsed = parseDecimalInput(costText)
-  const [settled, setSettled] = React.useState<number | null>(parsed)
+/** Value settled after a short pause so the rule lookup runs once per entry. */
+export function useDebouncedValue<T>(value: T): T {
+  const [settled, setSettled] = React.useState<T>(value)
   React.useEffect(() => {
-    const timer = setTimeout(() => setSettled(parsed), DEBOUNCE_MS)
+    const timer = setTimeout(() => setSettled(value), DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [parsed])
+  }, [value])
   return settled
+}
+
+/** Cost typed by the user (euro text), settled after a short pause. */
+export function useDebouncedCost(costText: string): number | null {
+  return useDebouncedValue(parseEuroInput(costText))
 }
 
 type RetailSuggestionProps = {

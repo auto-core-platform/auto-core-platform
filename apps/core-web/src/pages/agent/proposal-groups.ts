@@ -10,9 +10,13 @@ export const isLineProposal = (proposal: AgentProposal) =>
 export const isOtherSiteProposal = (proposal: AgentProposal) =>
   proposal.workshop_order_summary?.in_active_site === false
 
-/** Approving is not possible from here: order of another site, or the order is no longer editable. */
+/** The target action is closed to the caller's role: the card stays visible, approval is blocked (AUT-2792). */
+export const isRoleBlockedProposal = (proposal: AgentProposal) =>
+  Boolean(proposal.approval_blocked_code)
+
+/** Approving is not possible from here: order of another site, order no longer editable, or action closed to the role. */
 export const isApprovalBlocked = (proposal: AgentProposal) =>
-  isOtherSiteProposal(proposal) || isLockedOrderProposal(proposal)
+  isOtherSiteProposal(proposal) || isLockedOrderProposal(proposal) || isRoleBlockedProposal(proposal)
 
 /** A proposal the supervisor may approve in bulk: pending, not reserved for a human, in the active site. */
 export const isBatchApprovable = (proposal: AgentProposal) =>

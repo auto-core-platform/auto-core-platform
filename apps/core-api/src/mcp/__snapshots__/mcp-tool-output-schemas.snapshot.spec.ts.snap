@@ -702,10 +702,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         "type": "string",
         "minLength": 1
       },
-      "tenant_id": {
-        "type": "string",
-        "minLength": 1
-      },
       "type": {
         "type": "string",
         "enum": [
@@ -1950,7 +1946,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           "DRAFT",
           "SENT",
           "PARTIAL",
-          "COMPLETED"
+          "COMPLETED",
+          "CANCELLED"
         ]
       },
       "currency": {
@@ -2195,6 +2192,18 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         "items": {
           "type": "object",
           "properties": {
+            "revenue_group_id": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "name": {
               "type": "string",
               "minLength": 1
@@ -2213,6 +2222,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             }
           },
           "required": [
+            "revenue_group_id",
             "name",
             "net",
             "vat",
@@ -2355,6 +2365,18 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "items": {
               "type": "object",
               "properties": {
+                "revenue_group_id": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "name": {
                   "type": "string",
                   "minLength": 1
@@ -2373,6 +2395,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 }
               },
               "required": [
+                "revenue_group_id",
                 "name",
                 "net",
                 "vat",
@@ -2821,10 +2844,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         "type": "string",
         "minLength": 1
       },
-      "tenant_id": {
-        "type": "string",
-        "minLength": 1
-      },
       "make": {
         "type": "string"
       },
@@ -2995,8 +3014,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 }
               },
               "required": [
-                "code",
-                "message"
+                "code"
               ],
               "additionalProperties": false
             }
@@ -3047,10 +3065,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "type": "string",
                 "minLength": 1
               },
-              "tenant_id": {
-                "type": "string",
-                "minLength": 1
-              },
               "type": {
                 "type": "string",
                 "enum": [
@@ -3205,7 +3219,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             },
             "required": [
               "id",
-              "tenant_id",
               "type",
               "company_name",
               "first_name",
@@ -3237,14 +3250,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "type": "string",
                 "minLength": 1
               },
-              "tenant_id": {
-                "type": "string",
-                "minLength": 1
-              },
-              "site_id": {
-                "type": "string",
-                "minLength": 1
-              },
               "code": {
                 "type": "string"
               },
@@ -3263,56 +3268,13 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                   "vehicle_lot",
                   "in_transit"
                 ]
-              },
-              "is_system": {
-                "type": "boolean"
-              },
-              "parent_id": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "createdAt": {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
-              },
-              "updatedAt": {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
-              },
-              "deletedAt": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "format": "date-time",
-                    "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
               }
             },
             "required": [
               "id",
-              "tenant_id",
-              "site_id",
               "code",
               "name",
-              "type",
-              "is_system",
-              "parent_id",
-              "createdAt",
-              "updatedAt",
-              "deletedAt"
+              "type"
             ],
             "additionalProperties": false
           },
@@ -3349,10 +3311,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "type": "string",
                 "minLength": 1
               },
-              "tenant_id": {
-                "type": "string",
-                "minLength": 1
-              },
               "type": {
                 "type": "string",
                 "enum": [
@@ -3507,7 +3465,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             },
             "required": [
               "id",
-              "tenant_id",
               "type",
               "company_name",
               "first_name",
@@ -3834,8 +3791,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                             }
                           },
                           "required": [
-                            "code",
-                            "message"
+                            "code"
                           ],
                           "additionalProperties": false
                         }
@@ -4029,8 +3985,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                             }
                           },
                           "required": [
-                            "code",
-                            "message"
+                            "code"
                           ],
                           "additionalProperties": false
                         }
@@ -5144,8 +5099,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 }
               },
               "required": [
-                "code",
-                "message"
+                "code"
               ],
               "additionalProperties": false
             }
@@ -6285,10 +6239,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         "type": "string",
         "minLength": 1
       },
-      "tenant_id": {
-        "type": "string",
-        "minLength": 1
-      },
       "site_id": {
         "anyOf": [
           {
@@ -7204,14 +7154,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                       "type": "string",
                       "minLength": 1
                     },
-                    "tenant_id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "site_id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
                     "code": {
                       "type": "string"
                     },
@@ -7230,56 +7172,13 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                         "vehicle_lot",
                         "in_transit"
                       ]
-                    },
-                    "is_system": {
-                      "type": "boolean"
-                    },
-                    "parent_id": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
-                    },
-                    "deletedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
                     }
                   },
                   "required": [
                     "id",
-                    "tenant_id",
-                    "site_id",
                     "code",
                     "name",
-                    "type",
-                    "is_system",
-                    "parent_id",
-                    "createdAt",
-                    "updatedAt",
-                    "deletedAt"
+                    "type"
                   ],
                   "additionalProperties": false
                 },
@@ -8180,7 +8079,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "DRAFT",
                 "SENT",
                 "PARTIAL",
-                "COMPLETED"
+                "COMPLETED",
+                "CANCELLED"
               ]
             },
             "vendor": {
@@ -8375,6 +8275,11 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
       "meta": {
         "type": "object",
         "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "page_size": {
             "type": "integer",
             "minimum": 1,
@@ -8393,6 +8298,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           }
         },
         "required": [
+          "total",
           "page_size",
           "next_cursor"
         ],
@@ -8426,10 +8332,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           "type": "object",
           "properties": {
             "id": {
-              "type": "string",
-              "minLength": 1
-            },
-            "tenant_id": {
               "type": "string",
               "minLength": 1
             },
@@ -8744,7 +8646,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           },
           "required": [
             "id",
-            "tenant_id",
             "site_id",
             "order_number",
             "status",
@@ -9198,10 +9099,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               "type": "string",
               "minLength": 1
             },
-            "tenant_id": {
-              "type": "string",
-              "minLength": 1
-            },
             "type": {
               "type": "string",
               "enum": [
@@ -9356,7 +9253,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           },
           "required": [
             "id",
-            "tenant_id",
             "type",
             "company_name",
             "first_name",
@@ -9650,7 +9546,10 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               "type": "string"
             },
             "brand": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "quantityOnHand": {
               "type": "number"
@@ -9755,10 +9654,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               "type": "string",
               "minLength": 1
             },
-            "tenant_id": {
-              "type": "string",
-              "minLength": 1
-            },
             "make": {
               "type": "string"
             },
@@ -9855,7 +9750,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           "required": [
             "legacy_ids",
             "id",
-            "tenant_id",
             "make",
             "model",
             "year",
@@ -9885,6 +9779,11 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "minimum": 1,
             "maximum": 9007199254740991
           },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25
+          },
           "pageSize": {
             "type": "integer",
             "minimum": 1,
@@ -9899,6 +9798,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         "required": [
           "total",
           "page",
+          "page_size",
           "pageSize",
           "pageCount"
         ],
@@ -10110,6 +10010,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
   "get_customer",
   "get_document_pdf",
   "get_entity_history",
+  "get_estimate",
   "get_invoice",
   "get_legal_entity",
   "get_nova_preview",
@@ -10133,6 +10034,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
   "list_bins",
   "list_catalog_items",
   "list_documents",
+  "list_estimate_lines",
   "list_estimates",
   "list_gewaehrleistung_due",
   "list_invoices",
@@ -10488,6 +10390,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "list_warranty_claims",
                 "list_loaner_bookings",
                 "list_estimates",
+                "get_estimate",
+                "list_estimate_lines",
                 "list_order_communications",
                 "get_check_in",
                 "get_staff_availability",
@@ -11050,10 +10954,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         "type": "string",
         "minLength": 1
       },
-      "tenant_id": {
-        "type": "string",
-        "minLength": 1
-      },
       "type": {
         "type": "string",
         "enum": [
@@ -11568,6 +11468,172 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
       },
       "truncated": {
         "type": "boolean"
+      },
+      "__truncated__": {
+        "type": "boolean",
+        "const": true
+      },
+      "originalBytes": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "preview": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "get_estimate": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "version_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "estimate_number": {
+        "type": "string"
+      },
+      "version": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "order_ref": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "SENT",
+          "APPROVED",
+          "DECLINED",
+          "EXPIRED",
+          "SUPERSEDED"
+        ]
+      },
+      "sent_at": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "sent_channel": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "valid_from": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "valid_until": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "total_net": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "total_tax": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "total_gross": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "draft_preview_total_gross": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "line_count": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "approval": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "decision": {
+                "type": "string"
+              },
+              "channel": {
+                "type": "string"
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
+              },
+              "amount_quoted_gross": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "decision",
+              "channel",
+              "decided_at",
+              "amount_quoted_gross"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "__truncated__": {
         "type": "boolean",
@@ -12298,7 +12364,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           "DRAFT",
           "SENT",
           "PARTIAL",
-          "COMPLETED"
+          "COMPLETED",
+          "CANCELLED"
         ]
       },
       "currency": {
@@ -12543,6 +12610,18 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         "items": {
           "type": "object",
           "properties": {
+            "revenue_group_id": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "name": {
               "type": "string",
               "minLength": 1
@@ -12561,6 +12640,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             }
           },
           "required": [
+            "revenue_group_id",
             "name",
             "net",
             "vat",
@@ -12703,6 +12783,18 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "items": {
               "type": "object",
               "properties": {
+                "revenue_group_id": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "name": {
                   "type": "string",
                   "minLength": 1
@@ -12721,6 +12813,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 }
               },
               "required": [
+                "revenue_group_id",
                 "name",
                 "net",
                 "vat",
@@ -13243,10 +13336,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         "type": "string",
         "minLength": 1
       },
-      "tenant_id": {
-        "type": "string",
-        "minLength": 1
-      },
       "make": {
         "type": "string"
       },
@@ -13417,8 +13506,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 }
               },
               "required": [
-                "code",
-                "message"
+                "code"
               ],
               "additionalProperties": false
             }
@@ -13469,10 +13557,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "type": "string",
                 "minLength": 1
               },
-              "tenant_id": {
-                "type": "string",
-                "minLength": 1
-              },
               "type": {
                 "type": "string",
                 "enum": [
@@ -13627,7 +13711,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             },
             "required": [
               "id",
-              "tenant_id",
               "type",
               "company_name",
               "first_name",
@@ -13659,14 +13742,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "type": "string",
                 "minLength": 1
               },
-              "tenant_id": {
-                "type": "string",
-                "minLength": 1
-              },
-              "site_id": {
-                "type": "string",
-                "minLength": 1
-              },
               "code": {
                 "type": "string"
               },
@@ -13685,56 +13760,13 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                   "vehicle_lot",
                   "in_transit"
                 ]
-              },
-              "is_system": {
-                "type": "boolean"
-              },
-              "parent_id": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "createdAt": {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
-              },
-              "updatedAt": {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
-              },
-              "deletedAt": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "format": "date-time",
-                    "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
               }
             },
             "required": [
               "id",
-              "tenant_id",
-              "site_id",
               "code",
               "name",
-              "type",
-              "is_system",
-              "parent_id",
-              "createdAt",
-              "updatedAt",
-              "deletedAt"
+              "type"
             ],
             "additionalProperties": false
           },
@@ -13771,10 +13803,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "type": "string",
                 "minLength": 1
               },
-              "tenant_id": {
-                "type": "string",
-                "minLength": 1
-              },
               "type": {
                 "type": "string",
                 "enum": [
@@ -13929,7 +13957,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             },
             "required": [
               "id",
-              "tenant_id",
               "type",
               "company_name",
               "first_name",
@@ -14256,8 +14283,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                             }
                           },
                           "required": [
-                            "code",
-                            "message"
+                            "code"
                           ],
                           "additionalProperties": false
                         }
@@ -14451,8 +14477,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                             }
                           },
                           "required": [
-                            "code",
-                            "message"
+                            "code"
                           ],
                           "additionalProperties": false
                         }
@@ -15566,8 +15591,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 }
               },
               "required": [
-                "code",
-                "message"
+                "code"
               ],
               "additionalProperties": false
             }
@@ -16707,10 +16731,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         "type": "string",
         "minLength": 1
       },
-      "tenant_id": {
-        "type": "string",
-        "minLength": 1
-      },
       "site_id": {
         "anyOf": [
           {
@@ -17626,14 +17646,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                       "type": "string",
                       "minLength": 1
                     },
-                    "tenant_id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "site_id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
                     "code": {
                       "type": "string"
                     },
@@ -17652,56 +17664,13 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                         "vehicle_lot",
                         "in_transit"
                       ]
-                    },
-                    "is_system": {
-                      "type": "boolean"
-                    },
-                    "parent_id": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
-                    },
-                    "deletedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d:[0-5]\\\\d(?:\\\\.\\\\d+)?(?:Z))$"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
                     }
                   },
                   "required": [
                     "id",
-                    "tenant_id",
-                    "site_id",
                     "code",
                     "name",
-                    "type",
-                    "is_system",
-                    "parent_id",
-                    "createdAt",
-                    "updatedAt",
-                    "deletedAt"
+                    "type"
                   ],
                   "additionalProperties": false
                 },
@@ -17990,6 +17959,113 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
     },
     "additionalProperties": false
   },
+  "list_estimate_lines": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "version_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "data": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_line_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": {
+              "type": "string"
+            },
+            "item_no": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "string"
+            },
+            "unit_price": {
+              "type": "string"
+            },
+            "gross_unit_price": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tax_rate": {
+              "type": "string"
+            },
+            "net": {
+              "type": "string"
+            },
+            "tax": {
+              "type": "string"
+            },
+            "gross": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_line_id",
+            "type",
+            "item_no",
+            "description",
+            "quantity",
+            "unit_price",
+            "gross_unit_price",
+            "tax_rate",
+            "net",
+            "tax",
+            "gross"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "meta": {
+        "type": "object",
+        "properties": {
+          "page_size": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "page_size",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "__truncated__": {
+        "type": "boolean",
+        "const": true
+      },
+      "originalBytes": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "preview": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "list_estimates": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -18067,6 +18143,24 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "null"
               ]
             },
+            "draft_preview_total_gross": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "draft_line_count": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "sent_at": {
               "anyOf": [
                 {
@@ -18105,6 +18199,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "status",
             "total_net",
             "total_gross",
+            "draft_preview_total_gross",
+            "draft_line_count",
             "sent_at",
             "decided_at",
             "channel"
@@ -19238,7 +19334,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "DRAFT",
                 "SENT",
                 "PARTIAL",
-                "COMPLETED"
+                "COMPLETED",
+                "CANCELLED"
               ]
             },
             "vendor": {
@@ -19655,6 +19752,11 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
       "meta": {
         "type": "object",
         "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "page_size": {
             "type": "integer",
             "minimum": 1,
@@ -19673,6 +19775,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           }
         },
         "required": [
+          "total",
           "page_size",
           "next_cursor"
         ],
@@ -19878,10 +19981,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           "type": "object",
           "properties": {
             "id": {
-              "type": "string",
-              "minLength": 1
-            },
-            "tenant_id": {
               "type": "string",
               "minLength": 1
             },
@@ -20196,7 +20295,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           },
           "required": [
             "id",
-            "tenant_id",
             "site_id",
             "order_number",
             "status",
@@ -20650,10 +20748,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               "type": "string",
               "minLength": 1
             },
-            "tenant_id": {
-              "type": "string",
-              "minLength": 1
-            },
             "type": {
               "type": "string",
               "enum": [
@@ -20808,7 +20902,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           },
           "required": [
             "id",
-            "tenant_id",
             "type",
             "company_name",
             "first_name",
@@ -21102,7 +21195,10 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               "type": "string"
             },
             "brand": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "quantityOnHand": {
               "type": "number"
@@ -21207,10 +21303,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               "type": "string",
               "minLength": 1
             },
-            "tenant_id": {
-              "type": "string",
-              "minLength": 1
-            },
             "make": {
               "type": "string"
             },
@@ -21307,7 +21399,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           "required": [
             "legacy_ids",
             "id",
-            "tenant_id",
             "make",
             "model",
             "year",
@@ -21337,6 +21428,11 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "minimum": 1,
             "maximum": 9007199254740991
           },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25
+          },
           "pageSize": {
             "type": "integer",
             "minimum": 1,
@@ -21351,6 +21447,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         "required": [
           "total",
           "page",
+          "page_size",
           "pageSize",
           "pageCount"
         ],

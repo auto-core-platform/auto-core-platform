@@ -3,16 +3,19 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Employee, EmployeeRole, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { HrWorkScheduleService } from '../hr/hr-work-schedule.service.js';
+import { TenantMemberService } from '../tenant-member/tenant-member.service.js';
 import {
   CreateEmployeeDto,
   ListEmployeesQueryDto,
   UpdateEmployeeDto,
 } from './dto/employee.dto.js';
+import { assertCanDeactivate } from './employee-deactivation.guard.js';
 import { EmployeeLifecycleService } from './employee-lifecycle.service.js';
 import { assertUserLinkable } from './employee-user-link.js';
 import { EmployeeLeaveService } from './employee-leave.service.js';
@@ -39,6 +42,7 @@ export class EmployeeService {
       prisma,
       scheduleService,
     ),
+    @Optional() private readonly tenantMemberService?: TenantMemberService,
   ) {}
 
   async findAll(query: ListEmployeesQueryDto) {
@@ -188,17 +192,58 @@ export class EmployeeService {
     this.assertTenantAdminForHrFields(dto);
     await assertUserLinkable(this.prisma, tenantId, dto.userId, id);
     this.assertRestoreAllowed(existing, dto);
+    this.assertLoginSyncAllowed(dto);
+    if (dto.isActive === false && existing.is_active) {
+      await assertCanDeactivate(this.prisma, tenantId, existing);
+    }
     await this.assertReassignTarget(tenantId, id, dto);
+
+    const targetUserId =
+      dto.userId !== undefined ? dto.userId : existing.user_id;
+    const desiredLoginActive = dto.lockLogin
+      ? false
+      : dto.unlockLogin
+        ? true
+        : undefined;
 
     try {
       const updateData = buildEmployeeUpdateData(dto);
-      const { employee, ...orderChanges } = await this.saveEmployeeUpdate(
-        id,
-        tenantId,
-        updateData,
-        dto,
-      );
+      let saved: Awaited<ReturnType<typeof this.saveEmployeeUpdate>>;
+      let afterCommit: (() => Promise<void>) | undefined;
 
+      if (
+        desiredLoginActive !== undefined &&
+        targetUserId &&
+        this.tenantMemberService
+      ) {
+        const memberService = this.tenantMemberService;
+        const result = await this.prisma.$transaction(async (transaction) => {
+          const postCommit = await memberService.setActiveByUserId(
+            tenantId,
+            targetUserId,
+            desiredLoginActive,
+            transaction,
+          );
+          const employeeResult = await this.saveEmployeeUpdate(
+            id,
+            tenantId,
+            updateData,
+            dto,
+            transaction,
+          );
+          return { employeeResult, postCommit };
+        });
+        saved = result.employeeResult;
+        afterCommit = result.postCommit;
+      } else {
+        saved = await this.saveEmployeeUpdate(id, tenantId, updateData, dto);
+      }
+
+      if (afterCommit) {
+        await afterCommit();
+      }
+
+      const { employee, ...orderChanges } = saved;
       const [mapped] = await this.leaveService.attachRemaining(tenantId, [
         employee,
       ]);
@@ -218,6 +263,7 @@ export class EmployeeService {
     tenantId: string,
     updateData: Prisma.EmployeeUncheckedUpdateManyInput,
     dto: UpdateEmployeeDto,
+    existingTx?: Prisma.TransactionClient,
   ): Promise<{
     employee: Employee;
     reassignedOrderIds?: string[];
@@ -229,10 +275,17 @@ export class EmployeeService {
       reassignOpenOrdersTo === undefined &&
       !restoreOrderIds?.length
     ) {
-      return { employee: await this.updateEmployee(id, tenantId, updateData) };
+      return {
+        employee: await this.updateEmployee(
+          id,
+          tenantId,
+          updateData,
+          existingTx,
+        ),
+      };
     }
 
-    return this.prisma.$transaction(async (transaction) => {
+    const run = async (transaction: Prisma.TransactionClient) => {
       const updated = await this.updateEmployee(
         id,
         tenantId,
@@ -285,7 +338,8 @@ export class EmployeeService {
         result.restoredOrderCount = restored.count;
       }
       return result;
-    });
+    };
+    return existingTx ? run(existingTx) : this.prisma.$transaction(run);
   }
 
   private async updateEmployee(
@@ -343,6 +397,15 @@ export class EmployeeService {
       throw new BadRequestException(
         'restoreOrderIds requires restoreFromMechanicId.',
       );
+    }
+  }
+
+  private assertLoginSyncAllowed(dto: UpdateEmployeeDto): void {
+    if (dto.lockLogin && dto.isActive !== false) {
+      throw new BadRequestException('lockLogin requires isActive=false.');
+    }
+    if (dto.unlockLogin && dto.isActive !== true) {
+      throw new BadRequestException('unlockLogin requires isActive=true.');
     }
   }
 

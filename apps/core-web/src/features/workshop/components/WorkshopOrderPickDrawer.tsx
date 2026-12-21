@@ -1,3 +1,4 @@
+import { stripLeadingNoBrand } from '@/lib/part-line-text'
 import { getErrorBody, getErrorCode, getErrorStatus } from '@/lib/error-utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -51,7 +52,8 @@ import { cn } from '@/lib/utils'
 import { handlePickFailure } from '@/features/workshop/pick-failure'
 import type { PickLineError } from '@/features/workshop/pick-failure'
 import { getPickableQuantity } from '@/features/workshop/pick-availability'
-import { getPickDrawerLines, getTotalOpenQuantity, normalizePickItems } from '@/features/workshop/pick-quantities'
+import { usePickTakeFromStock } from '@/features/workshop/use-pick-take-from-stock'
+import { getPickDrawerLines, getPickRowDoneProps, isPickConfirmDisabled, getTotalOpenQuantity, normalizePickItems } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
 import { getPickQuantityInputProps } from '@/features/workshop/pick-units'
 import { parseDecimalInput } from '@/lib/decimal-input'
@@ -430,6 +432,18 @@ function PickToteField({ assignedId, isLoading, ...picker }: PickToteFieldProps)
   )
 }
 
+function PickDrawerOrderBadges({ orderNumber, statusLabel }: { orderNumber: string | undefined; statusLabel: string }) {
+  if (!orderNumber) return null
+  return (
+    <>
+      <Badge variant='outline'>{orderNumber}</Badge>
+      <Badge variant='outline' className='max-w-full whitespace-normal text-left break-words'>
+        {statusLabel}
+      </Badge>
+    </>
+  )
+}
+
 function WorkshopOrderPickDrawerBody({
   orderId,
   open,
@@ -455,8 +469,9 @@ function WorkshopOrderPickDrawerBody({
   const scanInputRef = useRef<HTMLInputElement | null>(null)
 
   const [isTotePopoverOpen, setIsTotePopoverOpen] = useState(false)
-  const requiredPartLines = useMemo(() => getPickDrawerLines(order), [order])
+  const requiredPartLines = useMemo(() => getPickDrawerLines(order, availabilityByLineId), [order, availabilityByLineId])
   const { displayedLines, sortByLocation, toggleSort } = usePickLineOrder(requiredPartLines, availabilityByLineId)
+  const takeFromStock = usePickTakeFromStock(orderId, open, requiredPartLines, availabilityByLineId)
   const requiredLineCount = requiredPartLines.length
   const totalOpenQuantity = getTotalOpenQuantity(requiredPartLines)
   const isPickEligible = isWorkshopOrderPickEligible(order)
@@ -624,12 +639,13 @@ function WorkshopOrderPickDrawerBody({
     }
   }
 
-  const isConfirmDisabled =
-    !isPickEligible ||
-    !selectedStagingLocationId ||
-    !hasPositiveQuantity ||
-    pickPartsMutation.isPending ||
-    isOrderLoading
+  const isConfirmDisabled = isPickConfirmDisabled({
+    isPickEligible,
+    hasTote: Boolean(selectedStagingLocationId),
+    hasPositiveQuantity,
+    isPending: pickPartsMutation.isPending,
+    isOrderLoading,
+  })
 
   return (
     <form
@@ -648,16 +664,7 @@ function WorkshopOrderPickDrawerBody({
               {t('pick.drawer.title')}
             </SheetTitle>
             <div className='mt-2 flex flex-wrap items-center gap-2'>
-              {order ? (
-                <Badge variant='outline'>
-                  {order.order_number}
-                </Badge>
-              ) : null}
-              {order ? (
-                <Badge variant='outline' className='max-w-full whitespace-normal text-left break-words'>
-                  {statusLabel}
-                </Badge>
-              ) : null}
+              <PickDrawerOrderBadges orderNumber={order?.order_number} statusLabel={statusLabel} />
               <PickDrawerLinesBadge
                 isOrderLoading={isOrderLoading}
                 hasOrder={Boolean(order)}
@@ -668,6 +675,7 @@ function WorkshopOrderPickDrawerBody({
 
           <div className='flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0'>
             <Button
+              data-action-exempt="ui-state"
               type='button'
               variant='outline'
               className='max-md:min-h-11'
@@ -724,6 +732,7 @@ function WorkshopOrderPickDrawerBody({
             />
             <PickSortToggle active={sortByLocation} onToggle={toggleSort} />
             <Button
+              data-action-exempt="ui-state"
               type='button'
               variant='ghost'
               size='sm'
@@ -765,16 +774,15 @@ function WorkshopOrderPickDrawerBody({
                   return (
                   <TableRow
                     key={line.workshopTaskLineItemId}
-                    className={line.openQuantity <= 0 ? 'bg-muted/40 text-muted-foreground' : undefined}
-                    data-line-done={line.openQuantity <= 0 ? 'true' : undefined}
+                    {...getPickRowDoneProps(line.openQuantity)}
                   >
                     <TableCell className='px-2 sm:px-3'>
                       <div className='font-medium break-words'>{line.itemNo}</div>
-                      <div className='text-xs text-muted-foreground'>{line.description}</div>
+                      <div className='text-xs text-muted-foreground'>{stripLeadingNoBrand(line.description)}</div>
                       <RequestedTextNote requestedText={line.requestedText} description={line.description} />
-                      <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} />
+                      <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} lineId={line.workshopTaskLineItemId} takeFromStock={takeFromStock} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
-                        {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {fmt(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {fmt(line.openQuantity)}
+                        {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {fmt(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {fmt(line.displayOpenQuantity)}
                       </div>
                     </TableCell>
                     <TableCell className='hidden sm:table-cell text-sm text-muted-foreground'>{line.taskTitle}</TableCell>
@@ -785,7 +793,7 @@ function WorkshopOrderPickDrawerBody({
                       {fmt(line.pickedQuantity)}
                     </TableCell>
                     <TableCell className='hidden sm:table-cell text-right font-medium tabular-nums'>
-                      {fmt(line.openQuantity)}
+                      {fmt(line.displayOpenQuantity)}
                     </TableCell>
                     <TableCell className='px-2 sm:px-3'>
                       {line.openQuantity <= 0 ? (

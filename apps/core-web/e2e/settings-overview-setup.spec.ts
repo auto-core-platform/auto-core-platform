@@ -68,3 +68,18 @@ test.describe('Settings overview setup status (AUT-1660)', () => {
     })
   }
 })
+
+test.describe('Settings hub tiles keep their description (AUT-2617)', () => {
+  test('WHEN the hub opens THEN each tile shows its description once (de 1280px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockSetupData(page, { complete: true })
+    await new AutoCorePage(page, 'Settings').navigate('/settings')
+
+    await expect(page.getByText(DE_SETTINGS.descriptions.legalEntities)).toHaveCount(1)
+    await expect(page.getByText(DE_SETTINGS.descriptions.sites)).toHaveCount(1)
+    await testInfo.attach('settings-hub-tile-descriptions-de-1280', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+})

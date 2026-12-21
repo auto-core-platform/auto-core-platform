@@ -55,6 +55,7 @@ describe('WorkshopEstimateService characterization', () => {
     function wireSendSuccess(harness: Harness) {
       const order = laborLineOrder();
       harness.tx.workshopEstimateVersion.findFirst
+        .mockResolvedValueOnce({ id: HARNESS_VERSION_ID })
         .mockResolvedValueOnce(draftVersionRow())
         .mockResolvedValueOnce({
           ...draftVersionRow(),
@@ -121,6 +122,22 @@ describe('WorkshopEstimateService characterization', () => {
       );
     });
 
+    it('emits no ESTIMATE realtime event when the send is rejected (AUT-2530)', async () => {
+      const { service, tx, estimateRealtime } =
+        buildWorkshopEstimateServiceHarness();
+      tx.workshopEstimateVersion.findFirst.mockResolvedValue(draftVersionRow());
+      tx.workshopOrder.findFirst.mockResolvedValue({
+        ...laborLineOrder(),
+        tasks: [{ id: 'task-1', line_items: [] }],
+      });
+
+      await expect(service.sendVersion(HARNESS_VERSION_ID)).rejects.toBeInstanceOf(
+        UnprocessableEntityException,
+      );
+
+      expect(estimateRealtime.emitVersion).not.toHaveBeenCalled();
+    });
+
     it('rejects send when the order has no customer', async () => {
       const { service, tx } = buildWorkshopEstimateServiceHarness();
       tx.workshopEstimateVersion.findFirst.mockResolvedValue(draftVersionRow());
@@ -137,6 +154,36 @@ describe('WorkshopEstimateService characterization', () => {
       expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
         { code: 'ESTIMATE_CUSTOMER_REQUIRED' },
       );
+    });
+
+    it('rejects send with 422 and missingFields when the customer address is incomplete (AUT-2461)', async () => {
+      const { service, tx } = buildWorkshopEstimateServiceHarness();
+      tx.workshopEstimateVersion.findFirst.mockResolvedValue(draftVersionRow());
+      const order = laborLineOrder();
+      tx.workshopOrder.findFirst.mockResolvedValue({
+        ...order,
+        customer: {
+          ...order.customer,
+          address_street: null,
+          address_zip: '',
+          address_city: null,
+        },
+      });
+
+      const error = await service
+        .sendVersion(HARNESS_VERSION_ID)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
+        {
+          code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
+          customerId: order.customer.id,
+          missingFields: ['address_street', 'address_zip', 'address_city'],
+        },
+      );
+      // Nothing was frozen: no status change, so no snapshot and no customer PDF can follow.
+      expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
     });
 
     it('rejects send when seller identity is incomplete', async () => {
@@ -193,6 +240,19 @@ describe('WorkshopEstimateService characterization', () => {
       );
       expect(harness.pdf.requestGeneration).toHaveBeenCalledTimes(1);
       expect(harness.wakeUps.enqueueWakeUp).not.toHaveBeenCalled();
+    });
+
+    it('emits one ESTIMATE realtime event for the sent version after the commit (AUT-2530)', async () => {
+      const harness = buildWorkshopEstimateServiceHarness();
+      wireSendSuccess(harness);
+
+      await harness.service.sendVersion(HARNESS_VERSION_ID);
+
+      expect(harness.estimateRealtime.emitVersion).toHaveBeenCalledTimes(1);
+      expect(harness.estimateRealtime.emitVersion).toHaveBeenCalledWith(
+        expect.any(String),
+        HARNESS_VERSION_ID,
+      );
     });
 
     it('wakes the outbox worker after commit when emailing the customer', async () => {

@@ -1,5 +1,7 @@
 import { Prisma, PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
+import { DEFAULT_RZL_FORMAT_VERSION } from '../accounting-profile/accounting-profile.codes.js';
 import { serializeDatevBuchungsstapel } from './datev-serializer.js';
+import { serializeRzlFibuImport } from './rzl-fibu-import.serializer.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   allocationRulesForProfile,
@@ -10,7 +12,10 @@ import {
   loadAccountingExportCandidates,
   loadTenantOwnershipBlockers,
 } from './accounting-export-candidates.js';
-import { isLeftOutOfExport } from './accounting-export-left-out.js';
+import {
+  isLeftOutOfExport,
+  summarizeLeftOut,
+} from './accounting-export-left-out.js';
 import { listAccountingExportSites } from './accounting-export-scope.js';
 import {
   buildPurchaseInvoiceCandidate,
@@ -68,6 +73,7 @@ function bill(
     vendor_invoice_number: 'LR-2026-001',
     invoice_date: new Date('2026-03-10T00:00:00.000Z'),
     total_amount: D('119.00'),
+    legal_entity_id: null,
     vendor: { name: 'Teile GmbH', account_number: '70001' },
     lines: [line('l-1', '19', '100.00')],
     ...overrides,
@@ -227,6 +233,116 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     ]);
   });
 
+  describe('AUT-2879: return line with a negative sum per VAT rate', () => {
+    const returnBill = bill({
+      total_amount: D('207.00'),
+      lines: [line('l-1', '20', '200.00'), line('l-2', '10', '-30.00')],
+    });
+    const RZL_MIXED_RULES = allocationRulesForProfile('ACP-RZL-AT-EUR-1', {
+      purchaseExpenseAccount: '3400',
+      rzl: { firmNumber: '1', steuercodes: { vat20: '20', vat10: '10' } },
+    });
+    const rowsFor = (rules: typeof RULES) =>
+      buildPurchaseInvoiceCandidate(
+        { invoice: returnBill, legalEntityId: 'le-1', siteId: null },
+        rules,
+      ).rows;
+
+    it('writes the negative VAT rate on the debit side with a positive amount and keeps the signed total', () => {
+      const rows = rowsFor(RZL_MIXED_RULES);
+      expect(
+        rows.map((row) => [row.taxRate, row.polarity, row.gross, row.tax]),
+      ).toEqual([
+        ['10.00', 'S', '33.00', '3.00'],
+        ['20.00', 'H', '240.00', '40.00'],
+      ]);
+      const signed = rows.reduce(
+        (sum, row) =>
+          sum.plus(row.polarity === 'H' ? D(row.gross) : D(row.gross).neg()),
+        D('0'),
+      );
+      expect(signed.toFixed(2)).toBe('207.00');
+    });
+
+    it('serializes the RZL file without error', () => {
+      const result = serializeRzlFibuImport({
+        profile: {
+          version: 3,
+          profileCode: 'ACP-RZL-AT-EUR-1',
+          formatVersion: DEFAULT_RZL_FORMAT_VERSION,
+          chart: 'UGB',
+          accountLength: 4,
+          advisorNumber: null,
+          clientNumber: null,
+          fiscalYearStartMonth: 1,
+          defaultDebtorAccount: '2000',
+          serializerParams: {
+            rzl: {
+              firmNumber: '1',
+              costCenterLength: null,
+              steuercodes: { vat20: '20', vat10: '10' },
+            },
+          },
+          isEnabled: true,
+        },
+        dateFrom: '2026-03-01',
+        dateTo: '2026-03-31',
+        createdAt: new Date('2026-04-01T00:00:00.000Z'),
+        rows: rowsFor(RZL_MIXED_RULES),
+      });
+      const bookings = result.csvText
+        .trimEnd()
+        .split('\r\n')
+        .slice(2)
+        .map((line) => line.split(';'));
+      expect(bookings.map((fields) => [fields[4], fields[5]])).toEqual([
+        ['S', '33,00'],
+        ['H', '240,00'],
+      ]);
+    });
+
+    it('serializes the DATEV file without error', () => {
+      const result = serializeDatevBuchungsstapel({
+        profile: {
+          version: 2,
+          profileCode: 'ACP-DATEV-DE-EUR-1',
+          formatVersion: 'EXTF-700-Buchungsstapel-13',
+          chart: 'SKR03',
+          accountLength: 4,
+          advisorNumber: '12345',
+          clientNumber: '1',
+          fiscalYearStartMonth: 1,
+          defaultDebtorAccount: '1000',
+          serializerParams: {},
+          isEnabled: true,
+        },
+        dateFrom: '2026-03-01',
+        dateTo: '2026-03-31',
+        createdAt: new Date('2026-04-01T00:00:00.000Z'),
+        rows: buildPurchaseInvoiceCandidate(
+          {
+            invoice: bill({
+              total_amount: D('205.90'),
+              lines: [line('l-1', '19', '200.00'), line('l-2', '7', '-30.00')],
+            }),
+            legalEntityId: 'le-1',
+            siteId: null,
+          },
+          RULES,
+        ).rows,
+      });
+      const bookings = result.csvText
+        .trimEnd()
+        .split('\r\n')
+        .slice(2)
+        .map((line) => line.split(';'));
+      expect(bookings.map((fields) => [fields[1], fields[0]])).toEqual([
+        ['"S"', '32,10'],
+        ['"H"', '238,00'],
+      ]);
+    });
+  });
+
   it('exports a zero-rate bill without a tax key', () => {
     const candidate = buildPurchaseInvoiceCandidate(
       {
@@ -260,6 +376,18 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         legalEntityId: 'le-1',
         siteId: null,
       });
+    });
+
+    it('is the stored legal entity, whatever the order lines say', () => {
+      expect(
+        resolvePurchaseInvoiceOwner(
+          bill({
+            legal_entity_id: 'le-2',
+            lines: [line('l-1', '19', '10.00', order('le-1', 's-1'))],
+          }),
+          ['le-1', 'le-2'],
+        ),
+      ).toEqual({ legalEntityId: 'le-2', siteId: null });
     });
 
     it('is unassigned when several entities could own it', () => {
@@ -368,6 +496,70 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       ).toHaveLength(1);
     });
 
+    it('AUT-2882: a stored legal entity puts a bill without order at exactly one entity', async () => {
+      const { prisma } = prismaWith(
+        [bill({ legal_entity_id: 'le-2' })],
+        ['le-1', 'le-2'],
+      );
+      const load = (legalEntityId: string) =>
+        loadAccountingExportCandidates(
+          prisma,
+          't',
+          legalEntityId,
+          from,
+          to,
+          RULES,
+        );
+
+      expect(await load('le-1')).toEqual([]);
+      const [candidate] = await load('le-2');
+      expect(candidate.blockers).toEqual([]);
+      expect(candidate.rows).toHaveLength(1);
+    });
+
+    it('AUT-2882: a bill without order and without legal entity is blocked "legal entity missing" at every entity, not dropped', async () => {
+      const { prisma } = prismaWith([bill()], ['le-1', 'le-2']);
+      for (const legalEntityId of ['le-1', 'le-2']) {
+        const candidates = await loadAccountingExportCandidates(
+          prisma,
+          't',
+          legalEntityId,
+          from,
+          to,
+          RULES,
+        );
+        expect(candidates).toHaveLength(1);
+        expect(candidates[0].rows).toEqual([]);
+        expect(candidates[0].blockers).toEqual([
+          expect.objectContaining({
+            code: 'MISSING_LEGAL_ENTITY',
+            documentId: 'pi-1',
+          }),
+        ]);
+      }
+    });
+
+    it("AUT-2882: reads the stored legal entity of the tenant's bills only", async () => {
+      const { prisma, purchaseInvoiceFindMany } = prismaWith(
+        [bill()],
+        ['le-1'],
+      );
+      await loadAccountingExportCandidates(
+        prisma,
+        'tenant-1',
+        'le-1',
+        from,
+        to,
+        RULES,
+      );
+      expect(purchaseInvoiceFindMany.mock.calls[0][0].where.tenant_id).toBe(
+        'tenant-1',
+      );
+      expect(
+        purchaseInvoiceFindMany.mock.calls[0][0].select.legal_entity_id,
+      ).toBe(true);
+    });
+
     it('books a 20 % bill for an RZL profile with an expense account: Steuercode from the rate, no DATEV key', async () => {
       const { prisma } = prismaWith(
         [bill({ lines: [line('l-1', '20', '100.00')] })],
@@ -467,19 +659,24 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       ]);
     });
 
-    it('leaves out a bill without purchase order in a multi-entity tenant and raises no blocker', async () => {
+    it('AUT-2882: an unassigned bill belongs to the only active legal entity, inactive ones do not count', async () => {
+      const { prisma } = prismaWith([bill()], ['le-1']);
+      const candidates = await loadAccountingExportCandidates(
+        prisma,
+        't',
+        'le-1',
+        from,
+        to,
+        RULES,
+      );
+      expect(candidates[0].blockers).toEqual([]);
+      expect(
+        (prisma.legalEntity.findMany as jest.Mock).mock.calls[0][0].where,
+      ).toEqual({ tenant_id: 't', is_active: true });
+    });
+
+    it('AUT-2882: raises no tenant-wide ownership blocker for a bill without legal entity', async () => {
       const { prisma } = prismaWith([bill()], ['le-1', 'le-2']);
-      for (const entity of ['le-1', 'le-2']) {
-        const candidates = await loadAccountingExportCandidates(
-          prisma,
-          't',
-          entity,
-          from,
-          to,
-          RULES,
-        );
-        expect(candidates).toEqual([]);
-      }
       expect(
         await loadTenantOwnershipBlockers(prisma, 't', from, to, new Set()),
       ).toEqual([]);
@@ -546,6 +743,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         },
         sites: [],
         candidates: [candidate],
+        leftOut: summarizeLeftOut([]),
         ownershipBlockers: [],
         profileBlockers: [],
         overlaps,
@@ -621,6 +819,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         },
         sites: [],
         candidates,
+        leftOut: summarizeLeftOut([]),
         ownershipBlockers: [],
         profileBlockers: [],
         overlaps: [],

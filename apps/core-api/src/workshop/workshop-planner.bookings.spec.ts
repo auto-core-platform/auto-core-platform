@@ -75,6 +75,21 @@ describe('workshop-planner.bookings', () => {
     });
   });
 
+  it('never flags a booking that left SCHEDULED, even with an old marker (AUT-2649)', () => {
+    const [intake] = buildPlannerBookings(
+      [
+        bookableOrder({
+          id: 'wo-intake',
+          status: 'INTAKE',
+          reschedule_notice_from_start_at: new Date('2026-08-21T08:00:00.000Z'),
+        }),
+      ],
+      todayWindow,
+    );
+
+    expect(intake).not.toHaveProperty('customerNotInformed');
+  });
+
   it('flags a booking whose customer is not yet told about the move (AUT-2078)', () => {
     const [open, told] = buildPlannerBookings(
       [

@@ -122,7 +122,7 @@ QA can read shadow rows without raw database access: `GET /api/decision-shadow-l
 
 | Topic | Rule |
 |-------|------|
-| Roles | OWNER, ADMIN, ADVISOR (same supervisor gate as `/api/agent-actions`). TECH and SALES get 403. |
+| Roles | OWNER, ADMIN (same gate as `/api/agent-actions`). SALES, TECH and the others get 403. |
 | Scope | Tenant-scoped through `TenantContextService`. Rows from other tenants are never returned. |
 | Filters | `useCase` (`import_row_matching` \| `document_sort`); `startDate` / `endDate` on `created_at` (ISO-8601; a date-only `endDate` includes the whole UTC day); `startDate` must not be after `endDate`. |
 | Paging | `limit` (1-100, default 20) and opaque `cursor`. Newest first. Response is `{ data, nextCursor }`. |
@@ -131,7 +131,7 @@ QA can read shadow rows without raw database access: `GET /api/decision-shadow-l
 
 Code: `apps/core-api/src/decision-shadow-log/`. Contract: `openapi/openapi.json` and the generated web types.
 
-UI: the **Decision shadow** tab on Agent Supervision (`/agent/supervision`). It has the same visibility as that page (`isAgentSupervisionEnabled()` and OWNER/ADMIN/ADVISOR). Filters apply on change and there is no Apply button.
+UI: the **Decision shadow** tab on Agent Supervision (`/agent/supervision`). It has the same visibility as that page (`isAgentSupervisionEnabled()` and OWNER/ADMIN; hidden for SALES). Filters apply on change and there is no Apply button.
 
 ## Operations
 

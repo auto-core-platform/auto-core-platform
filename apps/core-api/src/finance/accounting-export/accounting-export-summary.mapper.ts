@@ -1,5 +1,8 @@
 import { buildAccountingExportFilenameForRun } from './accounting-export-serializer.registry.js';
-import type { AccountingExportProfileSnapshot } from './accounting-export.types.js';
+import type {
+  AccountingExportLeftOut,
+  AccountingExportProfileSnapshot,
+} from './accounting-export.types.js';
 
 export const ACCOUNTING_EXPORT_SUMMARY_SELECT = {
   id: true,
@@ -15,6 +18,8 @@ export const ACCOUNTING_EXPORT_SUMMARY_SELECT = {
   site_ids: true,
   profile_snapshot: true,
   document_manifest: true,
+  left_out: true,
+  file_name: true,
 } as const;
 
 export function readExportSiteIds(siteIds: unknown): string[] {
@@ -27,9 +32,32 @@ type ExportRunFilenameSource = {
   date_from: Date;
   date_to: Date;
   profile_snapshot: unknown;
+  file_name?: string | null;
 };
 
+const NO_LEFT_OUT: AccountingExportLeftOut = {
+  documentCount: 0,
+  grossTotal: '0.00',
+  documents: [],
+};
+
+/** Runs created before AUT-2876 stored nothing; they read as "nothing left out". */
+export function readLeftOut(value: unknown): AccountingExportLeftOut {
+  if (
+    value &&
+    typeof value === 'object' &&
+    Array.isArray((value as AccountingExportLeftOut).documents)
+  ) {
+    return value as AccountingExportLeftOut;
+  }
+  return NO_LEFT_OUT;
+}
+
 export function exportRunFilename(exportRun: ExportRunFilenameSource): string {
+  // New runs store their readable name; older runs keep the legacy one (AUT-2596).
+  if (exportRun.file_name) {
+    return exportRun.file_name;
+  }
   return buildAccountingExportFilenameForRun(
     (exportRun.profile_snapshot as AccountingExportProfileSnapshot).profileCode,
     {
@@ -41,28 +69,30 @@ export function exportRunFilename(exportRun: ExportRunFilenameSource): string {
   );
 }
 
-export function serializeCreatedExport(
-  exportRun: {
-    id: string;
-    legal_entity_id: string;
-    date_from: Date;
-    date_to: Date;
-    file_sha256: string;
-    document_count: number;
-    row_count: number;
-    createdAt: Date;
-    profile_snapshot: unknown;
-  },
-  filename?: string,
-) {
-  const resolvedFilename = filename ?? exportRunFilename(exportRun);
+export function serializeCreatedExport(exportRun: {
+  id: string;
+  legal_entity_id: string;
+  date_from: Date;
+  date_to: Date;
+  file_sha256: string;
+  document_count: number;
+  row_count: number;
+  createdAt: Date;
+  profile_snapshot: unknown;
+  left_out?: unknown;
+  file_name?: string | null;
+}) {
+  const resolvedFilename = exportRunFilename(exportRun);
 
   return {
     id: exportRun.id,
     filename: resolvedFilename,
+    dateFrom: exportRun.date_from.toISOString().slice(0, 10),
+    dateTo: exportRun.date_to.toISOString().slice(0, 10),
     sha256: exportRun.file_sha256,
     documentCount: exportRun.document_count,
     rowCount: exportRun.row_count,
+    leftOutCount: readLeftOut(exportRun.left_out).documentCount,
     createdAt: exportRun.createdAt.toISOString(),
   };
 }
@@ -79,7 +109,10 @@ export function serializeExportSummary(exportRun: {
   createdAt: Date;
   created_by_user_id: string | null;
   profile_snapshot: unknown;
+  left_out?: unknown;
+  file_name?: string | null;
 }) {
+  const leftOut = readLeftOut(exportRun.left_out);
   return {
     id: exportRun.id,
     legalEntityId: exportRun.legal_entity_id,
@@ -90,6 +123,8 @@ export function serializeExportSummary(exportRun: {
     documentCount: exportRun.document_count,
     rowCount: exportRun.row_count,
     byteLength: exportRun.byte_length,
+    leftOutCount: leftOut.documentCount,
+    leftOutGross: leftOut.grossTotal,
     createdAt: exportRun.createdAt.toISOString(),
     createdByUserId: exportRun.created_by_user_id,
   };

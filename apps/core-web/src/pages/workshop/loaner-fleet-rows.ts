@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 
 import { getLoanerBookingCustomerLabel, type LoanerBooking, type LoanerVehicle } from '@/api/loaner-vehicles'
 import { formatDateTime } from '@/lib/format'
+import { formatOverdueDuration } from './components/loaner-overdue'
 import { occupancyOf, sortOverdueFirst } from './loaner-fleet-occupancy'
 import { formatLoanerDailyRate } from './loaner-return-cost'
 
@@ -16,6 +17,7 @@ export type FleetRow = {
   customerName: string
   returnDue: string
   overdueDays: number
+  overdueLabel: string
   nextReservation: string
 }
 
@@ -50,12 +52,13 @@ export function buildFleetRows(
       displayName: vehicle.displayName,
       vehicleLabel: fleetVehicleLabel(vehicle),
       status: vehicle.status,
-      dailyRate: formatLoanerDailyRate(vehicle.dailyRateCents, t('loaner.cost.noRate')),
+      dailyRate: formatLoanerDailyRate(vehicle.dailyRateCents, '–'),
       active: vehicle.active,
       customerId: current?.customerId ?? '',
       customerName: current ? getLoanerBookingCustomerLabel(current) : '',
       returnDue: current ? formatDateTime(current.plannedTo) : '',
       overdueDays,
+      overdueLabel: current && overdueDays > 0 ? formatOverdueDuration(t, current.plannedTo, now) : '',
       nextReservation: nextReservationLabel(next, t),
     }
   })

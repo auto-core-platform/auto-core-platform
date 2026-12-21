@@ -25,7 +25,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Skeleton } from '@/components/ui/skeleton'
 import { shortIban } from '@/components/finance/BankImportStatus'
 import { BankFollowUpSection } from '@/components/finance/bank-follow-up-section'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
@@ -122,7 +122,11 @@ function EntityExport({ account, enabled }: { account: EntityAccount; enabled: b
         </Button>
       </div>
       {batches.isLoading ? <Skeleton className="h-12 w-full" /> : null}
-      {batches.isError ? <Alert variant="destructive">{t('bankReconciliation.accounting.loadFailed')}</Alert> : null}
+      {batches.isError ? (
+        <Alert variant="destructive">
+          {getPermissionAwareErrorMessage(batches.error, t('bankReconciliation.accounting.loadFailed'))}
+        </Alert>
+      ) : null}
       {batches.isSuccess && items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('bankReconciliation.accounting.historyEmpty')}</p>
       ) : null}
@@ -214,7 +218,7 @@ export function BankAccountingButton({
       {t('bankReconciliation.accounting.open')}
       {followUpCount > 0 ? (
         <span className="ml-1.5 tabular-nums text-muted-foreground" data-testid="bank-follow-up-count">
-          {followUpCount}
+          ({followUpCount})
         </span>
       ) : null}
     </Button>

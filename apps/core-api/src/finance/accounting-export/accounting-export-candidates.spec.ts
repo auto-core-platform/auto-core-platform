@@ -2,6 +2,8 @@ import { InvoiceStatus, InvoiceTaxMode, Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   allocationRulesForProfile,
+  buildDatevAllocationRules,
+  buildRzlAllocationRules,
   DATEV_ALLOCATION_RULES,
 } from './accounting-export-allocation-rules.js';
 import {
@@ -519,6 +521,13 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
       DATEV_ALLOCATION_RULES,
     );
 
+    // AUT-2596: no doubled "RE", no id.
+    expect(rows.map((row) => row.bookingText)).toEqual([
+      'Rechnung RE-2026-0001',
+      'Rechnung RE-2026-0001',
+      'Rechnung RE-2026-0001',
+    ]);
+
     const totals = computeSignedTotals(rows);
     expect(totals).toEqual([
       {
@@ -582,6 +591,10 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
       },
       DATEV_ALLOCATION_RULES,
     );
+
+    // AUT-2596: German label instead of "CN", reference to the original invoice.
+    expect(rows[0].bookingText).toBe('Gutschrift CN-2026-0001 zu RE-2026-0001');
+    expect(rows[0].bookingText).not.toMatch(/^CN |RE RE/);
 
     const totals = computeSignedTotals(rows);
     expect(totals).toEqual([
@@ -787,8 +800,15 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       '5800',
     );
 
-    expect(origRows[0].bookingText).toContain(revId.slice(0, 8));
-    expect(revRows[0].bookingText).toContain(origId.slice(0, 8));
+    expect(origRows[0].bookingText).toBe(
+      'Bestand BRK-001 Inventurdifferenz (storniert)',
+    );
+    expect(revRows[0].bookingText).toBe(
+      'Bestand BRK-001 Inventurdifferenz (Storno)',
+    );
+    for (const row of [...origRows, ...revRows]) {
+      expect(row.bookingText).not.toMatch(/[0-9a-f]{8}/);
+    }
     expect(computeSignedTotals([...origRows, ...revRows])).toEqual([
       {
         account: '5800',
@@ -799,6 +819,86 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       },
     ]);
   });
+
+  it('AUT-2596: breakage booking fills both accounts and has a German text without ids', () => {
+    const rows = buildStockAdjustmentRows(
+      makeAdjustmentTx({
+        id: 'c8cc3a13-0000-4000-8000-000000000000',
+        seq: BigInt(62),
+        quantity: new Prisma.Decimal('-1.000'),
+        cost_basis: new Prisma.Decimal('18.5000'),
+        reason: 'BREAKAGE',
+        item: { sku: 'OF-1007-MAH', name: 'Oil' },
+      }),
+      '2026-11-30',
+      '3200',
+      '1100',
+    );
+
+    expect(rows[0]).toMatchObject({
+      polarity: 'H',
+      gross: '18.50',
+      debtorAccount: '1100',
+      revenueAccount: '3200',
+      bookingText: 'Bestand OF-1007-MAH Bruch',
+    });
+    expect(rows[0].bookingText).not.toMatch(/BREAKAGE|c8cc3a13/);
+  });
+
+  it.each([
+    ['INVENTORY_COUNT', 'Inventurdifferenz'],
+    ['BREAKAGE', 'Bruch'],
+    ['SHRINKAGE', 'Schwund'],
+    ['FOUND', 'Fund'],
+    ['BOOKING_ERROR', 'Buchungskorrektur'],
+    ['OTHER', 'Bestandskorrektur'],
+  ])('AUT-2596: reason %s is written as %s', (reason, label) => {
+    const rows = buildStockAdjustmentRows(
+      makeAdjustmentTx({ reason: reason as never }),
+      '2026-11-30',
+      '3200',
+      '1100',
+    );
+    expect(rows[0].bookingText).toBe(`Bestand BRK-001 ${label}`);
+  });
+
+  it.each([
+    [{ stockAdjustmentAccount: '3200' }, 'Bestandskonto'],
+    [{ stockAdjustmentStockAccount: '1100' }, 'Gegenkonto Bestandsveränderung'],
+    [{}, 'Bestandskonto und Gegenkonto Bestandsveränderung'],
+  ])(
+    'AUT-2596: blocks a stock adjustment while a second account is missing (%j)',
+    async (params, missing) => {
+      const tx = makeAdjustmentTx({});
+      const prismaMock = {
+        invoice: { findMany: jest.fn().mockResolvedValue([]) },
+        creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        inventoryTransaction: { findMany: jest.fn().mockResolvedValue([tx]) },
+        purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
+        legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
+        accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
+      } as unknown as PrismaService;
+
+      const candidates = await loadAccountingExportCandidates(
+        prismaMock,
+        'tenant-1',
+        'le-1',
+        new Date('2026-03-01T00:00:00.000Z'),
+        new Date('2026-03-31T00:00:00.000Z'),
+        allocationRulesForProfile('ACP-RZL-AT-EUR-1', params),
+      );
+
+      expect(candidates[0].rows).toEqual([]);
+      expect(candidates[0].blockers).toEqual([
+        expect.objectContaining({
+          code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+          documentKind: 'STOCK_ADJUSTMENT',
+          message: `Bestandsbuchung ohne Konto: ${missing} in den Buchhaltungseinstellungen eintragen.`,
+        }),
+      ]);
+      expect(candidates[0].blockers[0].message).not.toMatch(/[0-9a-f]{8}-/);
+    },
+  );
 
   it('includes already-exported valued adjustments for DATEV, RZL and BMD and still queries only valued rows (AUT-1102)', async () => {
     const valuedNew = makeAdjustmentTx({
@@ -842,6 +942,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         new Date('2026-03-31T00:00:00.000Z'),
         allocationRulesForProfile(profileCode, {
           stockAdjustmentAccount: '5800',
+          stockAdjustmentStockAccount: '3300',
         }),
       );
 
@@ -872,6 +973,77 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
   });
 
   it.each([
+    ['ACP-RZL-AT-EUR-1', 'ZT;104b'],
+    ['ACP-RZL-AT-EUR-1', '-105b'],
+    ['ACP-RZL-AT-EUR-1', 'ZT\u2192106'],
+    ['ACP-DATEV-DE-EUR-1', 'ZT;104b'],
+    ['ACP-DATEV-DE-EUR-1', '-105b'],
+    ['ACP-DATEV-DE-EUR-1', 'ZT\u2192106'],
+  ])(
+    'AUT-2880: blocks an incoming bill whose number is not writable for %s: %s',
+    async (profile, vendorInvoiceNumber) => {
+      const prismaMock = {
+        invoice: { findMany: jest.fn().mockResolvedValue([]) },
+        creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseInvoice: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'pi-1',
+              vendor_invoice_number: vendorInvoiceNumber,
+              invoice_date: new Date('2026-03-10T00:00:00.000Z'),
+              total_amount: new Prisma.Decimal('120.00'),
+              vendor: { name: 'Teile GmbH', account_number: '70001' },
+              lines: [
+                {
+                  id: 'l-1',
+                  quantity: new Prisma.Decimal('1'),
+                  unit_price: new Prisma.Decimal('100.00'),
+                  tax_rate: new Prisma.Decimal(
+                    profile === 'ACP-RZL-AT-EUR-1' ? '20' : '19',
+                  ),
+                  tax_code: 'DOMESTIC',
+                  line_total: new Prisma.Decimal('120.00'),
+                  purchase_order_item: null,
+                },
+              ],
+            },
+          ]),
+        },
+        legalEntity: {
+          findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]),
+        },
+        accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
+      } as unknown as PrismaService;
+
+      const candidates = await loadAccountingExportCandidates(
+        prismaMock,
+        'tenant-1',
+        'le-1',
+        new Date('2026-03-01T00:00:00.000Z'),
+        new Date('2026-03-31T00:00:00.000Z'),
+        {
+          ...(profile === 'ACP-RZL-AT-EUR-1'
+            ? buildRzlAllocationRules({ vat20: '20', vat13: '13', vat10: '10' })
+            : buildDatevAllocationRules()),
+          supportsPurchaseInvoices: true,
+          purchaseExpenseAccount: '3400',
+        },
+      );
+
+      expect(candidates).toHaveLength(1);
+      expect(candidates[0].rows).toEqual([]);
+      expect(candidates[0].blockers).toEqual([
+        expect.objectContaining({
+          code: 'PURCHASE_NUMBER_UNWRITABLE',
+          documentKind: 'PURCHASE_INVOICE',
+          documentNumber: vendorInvoiceNumber,
+        }),
+      ]);
+    },
+  );
+
+  it.each([
     {
       profile: 'ACP-BMD-AT-EUR-1',
       sku: 'ÖL-5W30',
@@ -897,7 +1069,10 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         'le-1',
         new Date('2026-03-01T00:00:00.000Z'),
         new Date('2026-03-31T00:00:00.000Z'),
-        allocationRulesForProfile(profile, { stockAdjustmentAccount: '5800' }),
+        allocationRulesForProfile(profile, {
+          stockAdjustmentAccount: '5800',
+          stockAdjustmentStockAccount: '3300',
+        }),
       );
 
       expect(candidates).toHaveLength(1);
@@ -910,7 +1085,8 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
             documentId: tx.id,
             documentKind: 'STOCK_ADJUSTMENT',
             documentNumber: 'BV-101',
-            message: 'Booking text of BV-101 cannot be written to the export file.',
+            message:
+              'Booking text of BV-101 cannot be written to the export file.',
           },
         ],
       });

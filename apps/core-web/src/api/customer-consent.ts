@@ -8,6 +8,8 @@ export type CommunicationPreferenceRow = {
   effective_status: string | null
   allowed: boolean
   reason: string
+  source?: string | null
+  signature_request_id?: string | null
 }
 
 export type CommunicationPreferencesResponse = {
@@ -29,6 +31,10 @@ export type CommunicationEventSummary = {
   occurred_at: string
   source: string
   revoked_at: string | null
+  text_version?: string | null
+  text_snapshot?: string | null
+  signature_request_id?: string | null
+  has_contact_point?: boolean
 }
 
 export const consentKeys = {

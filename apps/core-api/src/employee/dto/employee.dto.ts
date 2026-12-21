@@ -1,9 +1,9 @@
+import { applyDecorators } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
-  IsDateString,
   IsEnum,
   IsInt,
   IsNumber,
@@ -13,8 +13,11 @@ import {
   IsUUID,
   Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
+import { IsCalendarDate } from '../../common/validation/calendar-date.js';
+import { HR_FIELD_TOO_LONG_CONTEXT } from '../../hr/dto/hr-field-limits.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { EmployeeRole } from '@prisma/client';
 
@@ -36,13 +39,41 @@ function parseOptionalNumber(value: unknown): unknown {
 }
 
 const LANGUAGE_CODE_RE = /^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})*$/;
-const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Voice-note language of an employee (BCP-47), blank becomes null. */
+function MotherLanguageCodeField(): PropertyDecorator {
+  return applyDecorators(
+    ApiPropertyOptional({
+      description:
+        'Preferred source language for this employee voice notes (BCP-47).',
+      nullable: true,
+      example: 'pl-PL',
+      type: String,
+    }),
+    IsOptional(),
+    Transform(({ value }: { value: unknown }) =>
+      typeof value === 'string' ? value.trim() || null : value,
+    ),
+    IsString(),
+    Matches(LANGUAGE_CODE_RE),
+  );
+}
+
+/** Hire day: a real calendar day or null. */
+function HiredOnField(): PropertyDecorator {
+  return applyDecorators(
+    ApiPropertyOptional({ type: String, format: 'date', nullable: true }),
+    IsOptional(),
+    IsCalendarDate('DATE_INVALID'),
+  );
+}
 
 export class CreateEmployeeDto {
   @ApiProperty()
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120, HR_FIELD_TOO_LONG_CONTEXT)
   name!: string;
 
   @ApiProperty({ enum: EmployeeRole, enumName: 'EmployeeRole' })
@@ -71,25 +102,10 @@ export class CreateEmployeeDto {
   @IsUUID()
   userId?: string;
 
-  @ApiPropertyOptional({
-    description:
-      'Preferred source language for this employee voice notes (BCP-47).',
-    nullable: true,
-    example: 'pl-PL',
-    type: String,
-  })
-  @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() || null : value,
-  )
-  @IsString()
-  @Matches(LANGUAGE_CODE_RE)
+  @MotherLanguageCodeField()
   motherLanguageCode?: string | null;
 
-  @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
-  @IsOptional()
-  @IsDateString()
-  @Matches(DATE_ONLY_RE)
+  @HiredOnField()
   hiredOn?: string | null;
 
   @ApiPropertyOptional({ minimum: 0 })
@@ -116,6 +132,7 @@ export class UpdateEmployeeDto {
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120, HR_FIELD_TOO_LONG_CONTEXT)
   name?: string;
 
   @ApiPropertyOptional({ enum: EmployeeRole, enumName: 'EmployeeRole' })
@@ -182,25 +199,10 @@ export class UpdateEmployeeDto {
   @IsUUID()
   userId?: string | null;
 
-  @ApiPropertyOptional({
-    description:
-      'Preferred source language for this employee voice notes (BCP-47).',
-    nullable: true,
-    example: 'pl-PL',
-    type: String,
-  })
-  @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() || null : value,
-  )
-  @IsString()
-  @Matches(LANGUAGE_CODE_RE)
+  @MotherLanguageCodeField()
   motherLanguageCode?: string | null;
 
-  @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
-  @IsOptional()
-  @IsDateString()
-  @Matches(DATE_ONLY_RE)
+  @HiredOnField()
   hiredOn?: string | null;
 
   @ApiPropertyOptional({ minimum: 0 })
@@ -208,6 +210,22 @@ export class UpdateEmployeeDto {
   @IsInt()
   @Min(0)
   annualLeaveMinutes?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Only with isActive=false: also deactivate the linked tenant member login.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  lockLogin?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Only with isActive=true: also reactivate the linked tenant member login.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  unlockLogin?: boolean;
 }
 
 export class ListEmployeesQueryDto {
@@ -280,6 +298,14 @@ export class EmployeeResponseDto {
     description: 'Display name of the linked login, or null when it has none.',
   })
   userDisplayName!: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Boolean,
+    description:
+      'Whether the linked tenant member login is active, or null if no login is linked.',
+  })
+  loginActive!: boolean | null;
 
   @ApiPropertyOptional({
     nullable: true,

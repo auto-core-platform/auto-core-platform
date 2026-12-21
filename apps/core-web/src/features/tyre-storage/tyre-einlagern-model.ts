@@ -113,7 +113,7 @@ function isSetStepValid(draft: EinlagernDraft, existing: boolean): boolean {
   return Boolean(draft.customer?.id && draft.vehicleId && draft.label.trim() && draft.season)
 }
 
-function isStorageStepValid(draft: EinlagernDraft): boolean {
+export function isStorageStepValid(draft: EinlagernDraft): boolean {
   return Boolean(draft.locationId) && parseOdometer(draft.odometer).valid
 }
 

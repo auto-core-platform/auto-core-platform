@@ -19,3 +19,12 @@ export async function recordWorkshopReadyPhoneInformed(orderId: string): Promise
   })
   if (!response.ok) await throwApiResponseError(response, 'Recording the phone notification failed')
 }
+
+export type WorkshopVehicleHandover = components['schemas']['WorkshopOrderHandoverDto']
+
+/** The customer took the car (AUT-2650). Idempotent: a repeated call returns the first handover. */
+export async function handOverWorkshopVehicle(orderId: string): Promise<WorkshopVehicleHandover> {
+  const response = await fetchWithAuth(`/api/workshop/orders/${orderId}/handover`, { method: 'POST' })
+  if (!response.ok) await throwApiResponseError(response, 'Recording the vehicle handover failed')
+  return (await response.json()) as WorkshopVehicleHandover
+}

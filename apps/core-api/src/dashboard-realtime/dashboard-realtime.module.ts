@@ -1,6 +1,7 @@
 import { Global, Module, forwardRef } from '@nestjs/common';
 import { DashboardGateway } from './dashboard.gateway.js';
 import { DashboardRealtimeService } from './dashboard-realtime.service.js';
+import { EstimateRealtimeService } from './estimate-realtime.service.js';
 import { AuthModule } from '../auth/auth.module.js';
 import {
   DASHBOARD_GATEWAY_TOKEN,
@@ -14,11 +15,12 @@ import {
     DashboardGateway,
     { provide: DASHBOARD_GATEWAY_TOKEN, useExisting: DashboardGateway },
     DashboardRealtimeService,
+    EstimateRealtimeService,
     {
       provide: DASHBOARD_REALTIME_SERVICE_TOKEN,
       useExisting: DashboardRealtimeService,
     },
   ],
-  exports: [DashboardRealtimeService],
+  exports: [DashboardRealtimeService, EstimateRealtimeService],
 })
 export class DashboardRealtimeModule {}

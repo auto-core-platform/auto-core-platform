@@ -16,7 +16,12 @@ import {
   IMAGE_MIME_TYPES,
   MechanicMediaStorage,
 } from './mechanic-media.storage.js';
+import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 import { assertTaskAccessibleAndNotDone } from './mechanic-task-access.js';
+
+/** Object name below the task prefix: server-generated UUID plus optional extension. */
+const MEDIA_OBJECT_NAME_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.[a-z0-9]{2,5})?$/;
 
 @Injectable()
 export class MechanicMediaService {
@@ -32,6 +37,7 @@ export class MechanicMediaService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly mediaStorage: MechanicMediaStorage,
+    private readonly siteAccess: MechanicSiteAccessService,
   ) {
     this.workshopMediaBucket = process.env.WORKSHOP_MEDIA_BUCKET;
   }
@@ -69,7 +75,9 @@ export class MechanicMediaService {
         status: true,
         mechanic_id: true,
         workshop_order_id: true,
-        workshop_order: { select: { mechanic_id: true, bay_id: true } },
+        workshop_order: {
+          select: { mechanic_id: true, bay_id: true, site_id: true },
+        },
       },
     });
 
@@ -77,7 +85,7 @@ export class MechanicMediaService {
       task,
       taskId,
       mechanicId,
-      `Cannot upload media for completed task ${taskId}.`,
+      await this.siteAccess.memberSiteIds(),
     );
 
     const policy = await this.mediaStorage.generateUploadPolicy({
@@ -122,7 +130,9 @@ export class MechanicMediaService {
         status: true,
         mechanic_id: true,
         workshop_order_id: true,
-        workshop_order: { select: { mechanic_id: true, bay_id: true } },
+        workshop_order: {
+          select: { mechanic_id: true, bay_id: true, site_id: true },
+        },
       },
     });
 
@@ -130,7 +140,7 @@ export class MechanicMediaService {
       task,
       taskId,
       mechanicId,
-      `Cannot persist media for completed task ${taskId}.`,
+      await this.siteAccess.memberSiteIds(),
     );
 
     // Validate that the client-supplied bucket and key refer to the expected
@@ -143,9 +153,14 @@ export class MechanicMediaService {
       );
     }
     const expectedKeyPrefix = `tenants/${tenantId}/orders/${task.workshop_order_id}/tasks/${taskId}/`;
-    if (!dto.storageKey.startsWith(expectedKeyPrefix)) {
+    if (
+      !dto.storageKey.startsWith(expectedKeyPrefix) ||
+      !MEDIA_OBJECT_NAME_PATTERN.test(
+        dto.storageKey.slice(expectedKeyPrefix.length),
+      )
+    ) {
       throw new BadRequestException(
-        `Invalid storage key. Key must start with "${expectedKeyPrefix}".`,
+        `Invalid storage key. Key must be "${expectedKeyPrefix}<uuid>[.ext]".`,
       );
     }
 

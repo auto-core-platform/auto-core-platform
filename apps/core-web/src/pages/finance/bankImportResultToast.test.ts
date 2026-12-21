@@ -8,7 +8,10 @@ const base: BankImportResult = {
   importedCount: 8,
   importedCreditCount: 7,
   importedDebitCount: 1,
+  importedReturnDebitCount: 0,
   duplicateCount: 0,
+  skippedZeroCount: 0,
+  rejectedFutureCount: 0,
   deduplicated: false,
 }
 
@@ -33,13 +36,29 @@ const CASES: ReadonlyArray<{
     name: 'separates credits and skipped debits',
     lng: 'de',
     result: base,
-    expected: { kind: 'success', message: '7 Gutschriften zum Abgleich, 1 Abbuchung übersprungen.', showOpen: true },
+    expected: { kind: 'success', message: '7 Zahlungseingänge zum Abgleich, 1 Zahlungsausgang übersprungen.', showOpen: true },
+  },
+  {
+    name: 'names returned direct debits and keeps the open action (AUT-2912)',
+    lng: 'de',
+    result: { ...base, importedCount: 2, importedCreditCount: 0, importedDebitCount: 0, importedReturnDebitCount: 2 },
+    expected: { kind: 'success', message: '2 Rücklastschriften zu prüfen.', showOpen: true },
+  },
+  {
+    name: 'uses the singular for one returned direct debit in English (AUT-2912)',
+    lng: 'en',
+    result: { ...base, importedCount: 2, importedCreditCount: 1, importedDebitCount: 0, importedReturnDebitCount: 1 },
+    expected: {
+      kind: 'success',
+      message: '1 incoming payment to reconcile, 1 direct debit return to review.',
+      showOpen: true,
+    },
   },
   {
     name: 'uses singular forms and duplicates',
     lng: 'en',
     result: { ...base, importedCount: 3, importedCreditCount: 1, importedDebitCount: 2, duplicateCount: 1 },
-    expected: { kind: 'success', message: '1 credit to reconcile, 2 debits skipped, 1 duplicate skipped.', showOpen: true },
+    expected: { kind: 'success', message: '1 incoming payment to reconcile, 2 outgoing payments skipped, 1 duplicate skipped.', showOpen: true },
   },
   {
     name: 'counts only new entries for a partial overlap (7 credits + 1 debit, 3 duplicates)',
@@ -47,7 +66,7 @@ const CASES: ReadonlyArray<{
     result: { ...base, importedCount: 5, importedCreditCount: 4, importedDebitCount: 1, duplicateCount: 3 },
     expected: {
       kind: 'success',
-      message: '4 Gutschriften zum Abgleich, 1 Abbuchung übersprungen, 3 Duplikate übersprungen.',
+      message: '4 Zahlungseingänge zum Abgleich, 1 Zahlungsausgang übersprungen, 3 Duplikate übersprungen.',
       showOpen: true,
     },
   },
@@ -55,7 +74,23 @@ const CASES: ReadonlyArray<{
     name: 'hides the open action when no new credit landed',
     lng: 'de',
     result: { ...base, importedCount: 1, importedCreditCount: 0, importedDebitCount: 1, duplicateCount: 7 },
-    expected: { kind: 'success', message: '1 Abbuchung übersprungen, 7 Duplikate übersprungen.', showOpen: false },
+    expected: { kind: 'success', message: '1 Zahlungsausgang übersprungen, 7 Duplikate übersprungen.', showOpen: false },
+  },
+  {
+    name: 'adds the 0 € and future-dated counts in one line (AUT-2544)',
+    lng: 'de',
+    result: { ...base, importedCount: 3, importedCreditCount: 3, importedDebitCount: 0, skippedZeroCount: 1, rejectedFutureCount: 2 },
+    expected: {
+      kind: 'success',
+      message: '3 Zahlungseingänge zum Abgleich, 1 0-€-Buchung übersprungen, 2 Buchungen mit Zukunftsdatum abgelehnt.',
+      showOpen: true,
+    },
+  },
+  {
+    name: 'names skipped entries instead of "nothing new" when nothing was imported (AUT-2544)',
+    lng: 'en',
+    result: { ...base, importedCount: 0, importedCreditCount: 0, importedDebitCount: 0, rejectedFutureCount: 1 },
+    expected: { kind: 'info', message: '1 future-dated entry rejected.' },
   },
   {
     name: 'reports a re-upload of the same file as info',

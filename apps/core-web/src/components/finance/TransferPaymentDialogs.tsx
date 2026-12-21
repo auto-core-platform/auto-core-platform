@@ -1,0 +1,213 @@
+import { useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { useRecordTransferPayment, useReverseTransferPayment } from '@/api/useTransferPayments'
+import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { InfoHint } from '@/components/ui/info-hint'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { Textarea } from '@/components/ui/textarea'
+import { todayInputValue } from '@/lib/date-utils'
+import { getErrorMessage } from '@/lib/error-utils'
+import { formatCurrency } from '@/lib/format'
+import {
+  parseTransferAmount,
+  TRANSFER_REFERENCE_MAX_LENGTH,
+  transferBlocker,
+} from './transfer-payment-form'
+
+type RecordProps = {
+  invoiceId: string
+  outstanding: number | undefined
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+/** "Überweisung erfassen": value date, amount up to the open rest and a short reference (AUT-2640). */
+export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChange }: RecordProps) {
+  const { t } = useTranslation('finance')
+  const ids = { amount: useId(), reference: useId(), reason: useId() }
+  const today = todayInputValue()
+  const [date, setDate] = useState(today)
+  const [amount, setAmount] = useState('')
+  const [reference, setReference] = useState('')
+  const record = useRecordTransferPayment(invoiceId)
+  const blocker = transferBlocker({ date, amount, reference }, today, outstanding)
+  const reason = blocker ? t(`settlement.transfer.disabled.${blocker}`) : null
+
+  const submit = () => {
+    const parsed = parseTransferAmount(amount)
+    if (blocker || !parsed) return
+    record.mutate(
+      { bookingDate: date, amount: parsed, reference: reference.trim() },
+      {
+        onSuccess: () => {
+          toast.success(t('settlement.transfer.recorded'))
+          setAmount('')
+          setReference('')
+          onOpenChange(false)
+        },
+        onError: (error) => toast.error(getErrorMessage(error, t('settlement.transfer.failed'))),
+      },
+    )
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-sm:max-w-[calc(100vw-2rem)]">
+        <DialogHeader>
+          <DialogTitle>{t('settlement.transfer.title')}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          {outstanding !== undefined ? (
+            <p className="text-sm text-muted-foreground">
+              {t('settlement.transfer.outstanding', { amount: formatCurrency(outstanding) })}
+            </p>
+          ) : null}
+          <div className="space-y-1">
+            <Label className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.date')}</Label>
+            <DateField value={date} onChange={setDate} maxDate={today} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={ids.amount} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.amount')}</Label>
+            <Input
+              id={ids.amount}
+              className="min-h-11"
+              inputMode="decimal"
+              aria-required
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+            />
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-center gap-1">
+              <Label htmlFor={ids.reference} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.reference')}</Label>
+              <InfoHint label={t('settlement.transfer.hintLabel')}>{t('settlement.transfer.referenceHint')}</InfoHint>
+            </div>
+            <Input
+              id={ids.reference}
+              className="min-h-11"
+              maxLength={TRANSFER_REFERENCE_MAX_LENGTH}
+              aria-required
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter className="max-sm:flex-col max-sm:items-stretch">
+          <div className="flex flex-col gap-1 sm:items-end">
+            <Button
+              className="min-h-11"
+              disabled={Boolean(blocker) || record.isPending}
+              aria-describedby={disabledReasonDescribedBy(ids.reason, reason)}
+              onClick={submit}
+            >
+              {t('settlement.transfer.submit')}
+            </Button>
+            <DisabledReason id={ids.reason} reason={reason} />
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+type ReasonDialogProps = {
+  open: boolean
+  title: string
+  pending: boolean
+  onClose: () => void
+  /** Called with the trimmed, non-empty reason. */
+  onSubmit: (reason: string) => void
+}
+
+/** Dialog that asks for a required reason before a reversal (shared by transfers and credit bookings). */
+export function ReasonDialog({ open, title, pending, onClose, onSubmit }: ReasonDialogProps) {
+  const { t } = useTranslation('finance')
+  const ids = { reason: useId(), hint: useId() }
+  const [text, setText] = useState('')
+  const reason = text.trim() ? null : t('settlement.transfer.disabled.reason')
+
+  const submit = () => {
+    if (reason) return
+    onSubmit(text.trim())
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
+      <DialogContent className="max-sm:max-w-[calc(100vw-2rem)]">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-1">
+          <Label htmlFor={ids.reason} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.reason')}</Label>
+          <Textarea
+            id={ids.reason}
+            aria-required
+            maxLength={500}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </div>
+        <DialogFooter className="max-sm:flex-col max-sm:items-stretch">
+          <div className="flex flex-col gap-1 sm:items-end">
+            <Button
+              className="min-h-11"
+              variant="destructive"
+              disabled={Boolean(reason) || pending}
+              aria-describedby={disabledReasonDescribedBy(ids.hint, reason)}
+              onClick={submit}
+            >
+              {t('settlement.transfer.reverseSubmit')}
+            </Button>
+            <DisabledReason id={ids.hint} reason={reason} />
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+type ReverseProps = {
+  invoiceId: string
+  paymentId: string | null
+  onClose: () => void
+}
+
+/** Reverses a manual transfer; the reason is required (trimmed, not empty). */
+export function ReverseTransferDialog({ invoiceId, paymentId, onClose }: ReverseProps) {
+  const { t } = useTranslation('finance')
+  const reverse = useReverseTransferPayment(invoiceId)
+  return (
+    <ReasonDialog
+      key={paymentId ?? 'none'}
+      open={paymentId !== null}
+      title={t('settlement.transfer.reverseTitle')}
+      pending={reverse.isPending}
+      onClose={onClose}
+      onSubmit={(reason) => {
+        if (!paymentId) return
+        reverse.mutate(
+          { paymentId, reason },
+          {
+            onSuccess: () => {
+              toast.success(t('settlement.transfer.reversed'))
+              onClose()
+            },
+            onError: (error) => toast.error(getErrorMessage(error, t('settlement.transfer.reverseFailed'))),
+          },
+        )
+      }}
+    />
+  )
+}

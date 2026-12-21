@@ -243,6 +243,20 @@ export function canManageWorkshopTasks(access: Access | null | undefined): boole
   return can(access, 'workshop.task.update')
 }
 
+/** Admin and workshop management correct clocked task time (AUT-3001); the server decides per request. */
+export function canCorrectWorkshopLaborEntries(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.labor_entry.correct')
+}
+
+export function canPickWorkshopParts(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.parts.pick')
+}
+
+/** Mirrors the backend `parts.reservation.create` permission (the server still decides per request). */
+export function canCreatePartsReservation(access: Access | null | undefined): boolean {
+  return can(access, 'parts.reservation.create')
+}
+
 export function canRecordTyreMeasurement(access: Access | null | undefined): boolean {
   return can(access, 'tyre.measurement.create')
 }
@@ -251,12 +265,27 @@ export function isWorkshopCheckInOpenStatus(status: string | null | undefined): 
   return status === 'INTAKE' || status === 'IN_PROGRESS'
 }
 
+/** A planned appointment is accepted (SCHEDULED -> INTAKE) with "Fahrzeug annehmen" (AUT-2626). */
+export function isWorkshopAcceptOpenStatus(status: string | null | undefined): boolean {
+  return status === 'SCHEDULED'
+}
+
+/** Mirrors backend `workshop.order.create`: the acceptance posts the order with `scheduledOrderId`. */
+export function canAcceptWorkshopOrder(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.order.create')
+}
+
 export function isWorkshopTechAssignableStatus(status: string | null | undefined): boolean {
   return status === 'SCHEDULED' || status === 'INTAKE' || status === 'IN_PROGRESS'
 }
 
 export function isWorkshopOrderLockedStatus(status: string | null | undefined): boolean {
   return status === 'INVOICED'
+}
+
+/** Holiday edit/delete mirror the PATCH/DELETE gate of the workshop holidays API. */
+export function canManageWorkshopHolidays(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.settings.update')
 }
 
 /** Import history and job actions mirror the tenant-admin gate on GET /api/imports (OWNER/ADMIN only). */
@@ -281,6 +310,11 @@ export function canManageSharedSavedViews(access: Access | null | undefined): bo
 /** Same roles the party endpoints accept for writes. */
 export function canManageVehicleParties(access: Access | null | undefined): boolean {
   return can(access, 'vehicle.party.manage')
+}
+
+/** Who may read the consent ledger and the privacy declaration card. */
+export function canReadCustomerConsent(access: Access | null | undefined): boolean {
+  return can(access, 'customer.consent.read')
 }
 
 /** Same roles as the customer consent ledger. */

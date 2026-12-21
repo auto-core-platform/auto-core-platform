@@ -618,6 +618,15 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.loanerBooking.deleteMany({});
   await tenantPrisma.loanerVehicle.deleteMany({});
   await tenantPrisma.workshopEstimateApproval.deleteMany({});
+  await tenantPrisma.customerConsent.deleteMany({
+    where: { signature_request_id: { not: null } },
+  });
+  await tenantPrisma.customerPrivacyNoticeReceipt.deleteMany({});
+  await tenantPrisma.signatureRequestEvent.deleteMany({});
+  await tenantPrisma.signatureRequest.deleteMany({});
+  await tenantPrisma.autosignConnection.deleteMany({});
+  await tenantPrisma.privacyDeclarationTemplateVersion.deleteMany({});
+  await tenantPrisma.privacyDeclarationTemplate.deleteMany({});
   await tenantPrisma.workshopEstimateOverrun.deleteMany({});
   await tenantPrisma.workshopEstimateBrandAssetReference.deleteMany({});
   await tenantPrisma.workshopEstimateApprovalToken.deleteMany({});
@@ -635,6 +644,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.tyreSetEvent.deleteMany({});
   await tenantPrisma.tyreSet.deleteMany({});
   await tenantPrisma.workshopOrder.deleteMany({});
+  await tenantPrisma.httpIdempotencyKey.deleteMany({});
   await tenantPrisma.workshopBookingRequestIdempotency.deleteMany({});
   await tenantPrisma.workshopBookingRequest.deleteMany({});
   await tenantPrisma.workshopAltchaChallenge.deleteMany({});

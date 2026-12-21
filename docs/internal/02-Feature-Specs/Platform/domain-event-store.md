@@ -11,6 +11,8 @@ Transactional occurrence log for agent orchestration. Not a replacement for the 
 | `workshop_order.status_changed.v1` | Order moved to `INTAKE`, `IN_PROGRESS`, `COMPLETED` or `INVOICED` (AUT-1159) | Workshop order id | `from_status`, `to_status` |
 | `workshop_order.cancelled.v1` | `SCHEDULED` or `INTAKE` order cancelled before work started (AUT-1159) | Workshop order id | `from_status` |
 | `workshop_estimate.decided.v1` | Estimate approval evidence committed (public link or advisor) | Workshop order id | `estimate_version_id`, `decision` (`APPROVED` / `DECLINED`) |
+| `signature_request.status_changed.v1` | Signature request changed status (AUT-2730, ADR-0049 §8.4) | Signature request id | `signature_request_id`, `kind`, `from_status`, `to_status` |
+| `customer_privacy_declaration.signed.v1` | Signed privacy declaration written back to the customer (AUT-2734, ADR-0049 §8.4) | Customer id | `signature_request_id`, `customer_id`, `controller_legal_entity_id`, `template_version_id` (no names, no values) |
 
 Envelope fields on every row: `event_id`, `event_type`, `schema_version`, `tenant_id`, `site_id`, `entity_id`, `occurred_at`, `trace_id`, plus monotonic `sequence` for feed ordering.
 

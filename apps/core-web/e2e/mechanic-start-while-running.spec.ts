@@ -71,7 +71,7 @@ async function mockApis(page: Page, task: () => unknown) {
 }
 
 const startButton = (page: Page) => page.getByRole('button', { name: text.header.start, exact: true })
-const runningDescription = /„Bremsbeläge vorne erneuern“ \(WO-2026-0003, W-7741UA\) läuft seit \d{2}:\d{2}\. Wie geht es dort weiter\?/
+const runningDescription = /„Bremsbeläge vorne erneuern“ \(WO-2026-0003, W-7741UA\) läuft seit \d{2}:\d{2}\. Warum pausieren Sie sie\?/
 
 test.describe('Mechanic start while another task runs (AUT-1482)', () => {
   test.use({ viewport: { width: 375, height: 812 } })
@@ -83,7 +83,7 @@ test.describe('Mechanic start while another task runs (AUT-1482)', () => {
     await mockApis(page, () => (switched ? detail({ taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true }) : detail({ runningTask })))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/start`), (route) => {
       startCalls += 1
-      return route.fulfill(json({}, 409))
+      return route.fulfill(json({ code: 'LABOR_ENTRY_ALREADY_OPEN', message: 'x', runningTaskId: runningTask.taskId }, 409))
     })
     let switchBody: unknown = null
     await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/switch`), (route) => {
@@ -99,8 +99,20 @@ test.describe('Mechanic start while another task runs (AUT-1482)', () => {
 
     const dialog = page.getByRole('alertdialog')
     await expect(dialog.getByText(runningDescription)).toBeVisible()
-    await expect(dialog.getByRole('button', { name: text.switch.reasons.WAITING_PARTS })).toBeVisible()
-    await testInfo.attach('mechanic-start-switch-dialog-running-task-de-375', {
+    // AUT-2612: no reason is preselected; the confirm button is locked and says why right below it.
+    for (const reason of [text.switch.reasons.WAITING_PARTS, text.switch.reasons.WAITING_CUSTOMER, text.switch.reasons.SWITCHED_TO_HIGHER_PRIORITY]) {
+      await expect(dialog.getByRole('radio', { name: reason })).toHaveAttribute('aria-checked', 'false')
+    }
+    await expect(dialog.getByRole('button', { name: text.switch.confirm })).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(text.switch.reasonRequired)
+    await testInfo.attach('mechanic-start-switch-dialog-no-preselection-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByRole('radio', { name: text.switch.reasons.SWITCHED_TO_HIGHER_PRIORITY }).click()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+    await testInfo.attach('mechanic-start-switch-dialog-reason-chosen-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

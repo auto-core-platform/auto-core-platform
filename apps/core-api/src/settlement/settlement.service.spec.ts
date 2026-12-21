@@ -72,6 +72,86 @@ describe('SettlementService', () => {
     };
   }
 
+  describe('getSettlement main payment (AUT-2542)', () => {
+    const row = (
+      id: string,
+      status: PaymentStatus,
+      amount: string,
+      at: string,
+    ) => ({
+      id,
+      status,
+      method: 'CASH',
+      amount: { toFixed: () => amount },
+      currency: 'EUR',
+      idempotency_key: id,
+      external_receipt_number: null,
+      external_receipt_date: null,
+      createdAt: new Date(at),
+      fiscal_receipts: [],
+    });
+
+    function settlementWith(payments: ReturnType<typeof row>[]) {
+      const prisma = {
+        payment: {
+          findFirst: jest.fn(
+            ({ where }: { where: { status?: { not: PaymentStatus } } }) =>
+              Promise.resolve(
+                payments
+                  .filter((p) => p.status !== where.status?.not)
+                  .sort(
+                    (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+                  )[0] ?? null,
+              ),
+          ),
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        legalEntity: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ rksv_mode: RksvMode.REQUIRED_ACP_RKSV }),
+        },
+        site: {
+          findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        },
+      } as unknown as PrismaService;
+      const { service } = createService(prisma);
+      Object.assign(service, {
+        assertSettlementAccess: jest.fn().mockResolvedValue(undefined),
+        loadInvoiceForSite: jest.fn().mockResolvedValue({
+          ...issuedWorkshopInvoice(),
+          status: 'ISSUED',
+          total_gross: '372.18',
+          payments: payments.map(({ id, status, amount }) => ({
+            id,
+            status,
+            amount,
+          })),
+          credit_notes: [],
+        }),
+      });
+      return service.getSettlement(invoiceId);
+    }
+
+    it('shows the valid 60.00 payment, not the newer reversed 312.18, and 312.18 open', async () => {
+      const result = await settlementWith([
+        row('valid', PaymentStatus.SETTLED, '60.00', '2026-12-14T10:00:00Z'),
+        row('undone', PaymentStatus.REVERSED, '312.18', '2026-12-14T11:00:00Z'),
+      ]);
+      expect(result.payment?.id).toBe('valid');
+      expect(result.payment?.amount).toBe('60.00');
+      expect(result.outstanding).toBe('312.18');
+    });
+
+    it('has no main payment and the full amount open when all payments are reversed', async () => {
+      const result = await settlementWith([
+        row('undone', PaymentStatus.REVERSED, '312.18', '2026-12-14T11:00:00Z'),
+      ]);
+      expect(result.payment).toBeNull();
+      expect(result.outstanding).toBe('372.18');
+    });
+  });
+
   it('loads the invoice before reconcile touches the provider', async () => {
     const openReceipt = {
       id: 'receipt-1',
@@ -104,7 +184,9 @@ describe('SettlementService', () => {
         findFirstOrThrow: jest.fn().mockResolvedValue(payment),
       },
       legalEntity: {
-        findFirst: jest.fn().mockResolvedValue({ rksv_mode: RksvMode.REQUIRED_ACP_RKSV }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ rksv_mode: RksvMode.REQUIRED_ACP_RKSV }),
       },
       fiscalRegister: {
         findFirst: jest.fn().mockResolvedValue({
@@ -286,9 +368,11 @@ describe('SettlementService', () => {
     const { service } = createService(prisma);
 
     await expect(
-      (service as unknown as {
-        recordRksvSettlement: (params: unknown) => Promise<unknown>;
-      }).recordRksvSettlement({
+      (
+        service as unknown as {
+          recordRksvSettlement: (params: unknown) => Promise<unknown>;
+        }
+      ).recordRksvSettlement({
         tenantId,
         invoice,
         dto: {
@@ -425,9 +509,11 @@ describe('SettlementService', () => {
             }),
           },
           payment: {
-            findFirst: jest.fn().mockImplementation(() =>
-              allocatedPayments.length > 0 ? storedPayment : null,
-            ),
+            findFirst: jest
+              .fn()
+              .mockImplementation(() =>
+                allocatedPayments.length > 0 ? storedPayment : null,
+              ),
             create: jest.fn().mockImplementation(() => {
               allocatedPayments.push('pay-1');
               return storedPayment;
@@ -612,7 +698,9 @@ describe('SettlementService', () => {
         credit_notes: [
           { status: CreditNoteStatus.FINALIZED, total_gross: '20.00' },
         ],
-        payments: [{ status: PaymentStatus.SETTLED_EXTERNAL, amount: '100.00' }],
+        payments: [
+          { status: PaymentStatus.SETTLED_EXTERNAL, amount: '100.00' },
+        ],
       }),
     });
 
@@ -695,7 +783,9 @@ describe('SettlementService', () => {
     }
 
     expect(caught).toBeInstanceOf(UnprocessableEntityException);
-    expect((caught as UnprocessableEntityException).getResponse()).toMatchObject({
+    expect(
+      (caught as UnprocessableEntityException).getResponse(),
+    ).toMatchObject({
       code: SETTLEMENT_ERROR_CODES.SETTLEMENT_NOTHING_OUTSTANDING,
     });
     expect(paymentCreate).not.toHaveBeenCalled();
@@ -713,8 +803,207 @@ describe('SettlementService', () => {
 
     await expect(run()).rejects.toThrow('stop-after-create');
 
-    const created = paymentCreate.mock.calls[0][0].data.amount as Prisma.Decimal;
+    const created = paymentCreate.mock.calls[0][0].data
+      .amount as Prisma.Decimal;
     expect(created.toFixed(2)).toBe('100.00');
+  });
+
+  // AUT-2907: the lock date applies to the day of the payment, not to the invoice date (30.11., locked).
+  describe('booking day vs lock date (AUT-2907)', () => {
+    const lockDate = new Date('2026-11-30');
+    const txFor = (create: jest.Mock) => ({
+      $queryRaw: jest.fn().mockResolvedValue([{ id: siteId, is_active: true }]),
+      financeSettings: {
+        findFirst: jest.fn().mockResolvedValue({ lock_date: lockDate }),
+      },
+      legalEntityFinanceSettings: {
+        findFirst: jest.fn().mockResolvedValue({ lock_date: lockDate }),
+      },
+      invoice: {
+        findFirstOrThrow: jest.fn().mockResolvedValue({
+          total_gross: '120.00',
+          credit_notes: [],
+          payments: [],
+        }),
+      },
+      payment: { findFirst: jest.fn().mockResolvedValue(null), create },
+      fiscalReceipt: { findFirst: jest.fn().mockResolvedValue(null), create },
+    });
+    const invoiceRow = (status: string) => ({
+      id: invoiceId,
+      tenant_id: tenantId,
+      site_id: siteId,
+      legal_entity_id: 'le-1',
+      workshop_order_id: 'wo-1',
+      sales_order_id: null,
+      is_credit_note: false,
+      tax_mode: 'STANDARD',
+      status,
+      total_gross: new Prisma.Decimal('120.00'),
+      currency: 'EUR',
+      date: new Date('2026-11-30T10:00:00.000Z'),
+      snapshot: buildSettlementSnapshot(invoiceId),
+      credit_notes: [],
+      payments: [],
+    });
+    const baseRows = (mode: RksvMode, create: jest.Mock) => ({
+      tenantMember: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'tm-1', role: 'OWNER' }),
+      },
+      siteMembership: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+      },
+      site: { findFirst: jest.fn().mockResolvedValue({ id: siteId }) },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+      creditNote: { count: jest.fn().mockResolvedValue(0) },
+      legalEntity: {
+        findFirstOrThrow: jest
+          .fn()
+          .mockResolvedValue({ id: 'le-1', rksv_mode: mode }),
+        findFirst: jest.fn().mockResolvedValue({ id: 'le-1', rksv_mode: mode }),
+      },
+      fiscalRegister: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'reg-1',
+          tenant_id: tenantId,
+          site_id: siteId,
+          legal_entity_id: 'le-1',
+          provider_state: 'INITIALIZED',
+          provider_cash_register_id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+          env: 'TEST',
+        }),
+      },
+      $transaction: jest
+        .fn()
+        .mockImplementation((callback) => callback(txFor(create))),
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it.each([
+      [
+        'external receipt day after the lock date',
+        RksvMode.REQUIRED_EXTERNAL_KASSE,
+        '2026-12-18',
+        true,
+      ],
+      [
+        'external receipt day on the lock date',
+        RksvMode.REQUIRED_EXTERNAL_KASSE,
+        '2026-11-30',
+        false,
+      ],
+      [
+        'cash signed after the lock date',
+        RksvMode.REQUIRED_ACP_RKSV,
+        '2026-12-18',
+        true,
+      ],
+      [
+        'cash signed on the lock date',
+        RksvMode.REQUIRED_ACP_RKSV,
+        '2026-11-30',
+        false,
+      ],
+    ])('recordSettlement: %s', async (_name, mode, day, open) => {
+      jest.useFakeTimers({ now: new Date(`${day}T10:00:00Z`) });
+      const create = jest
+        .fn()
+        .mockRejectedValue(new Error('stop-after-create'));
+      const prisma = {
+        ...baseRows(mode, create),
+        invoice: {
+          findFirst: jest.fn().mockResolvedValue(invoiceRow('ISSUED')),
+        },
+        payment: { findFirst: jest.fn().mockResolvedValue(null) },
+      } as unknown as PrismaService;
+      const { service } = createService(prisma);
+      const attempt = service.recordSettlement(invoiceId, {
+        idempotencyKey: '00000000-0000-4000-8000-0000000000d1',
+        method: 'CASH',
+        ...(mode === RksvMode.REQUIRED_EXTERNAL_KASSE
+          ? { externalReceiptNumber: 'K-1', externalReceiptDate: day }
+          : {}),
+      });
+
+      if (open) {
+        // The payment is written: the lock check let the day through.
+        await expect(attempt).rejects.toThrow('stop-after-create');
+        expect(create).toHaveBeenCalledTimes(1);
+      } else {
+        await expect(attempt).rejects.toMatchObject({
+          response: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-11-30' },
+        });
+        expect(create).not.toHaveBeenCalled();
+      }
+    });
+
+    it.each([
+      ['signed after the lock date', '2026-12-10T09:00:00.000Z', true],
+      ['signed on the lock date', '2026-11-30T09:00:00.000Z', false],
+    ])(
+      'cancelFiscalReceipt: original payment %s',
+      async (_name, signedAt, open) => {
+        const create = jest
+          .fn()
+          .mockRejectedValue(new Error('stop-after-create'));
+        const original = {
+          id: 'fr-1',
+          tenant_id: tenantId,
+          payment_id: 'pay-1',
+          fiscal_register_id: 'reg-1',
+          provider_receipt_id: 'prov-fr-1',
+          receipt_type: FiscalReceiptType.NORMAL,
+          state: FiscalReceiptState.SIGNED,
+          createdAt: new Date(signedAt),
+          payment: {
+            id: 'pay-1',
+            invoice_id: invoiceId,
+            amount: new Prisma.Decimal('120.00'),
+            method: 'CASH',
+            invoice: invoiceRow('PAID'),
+            fiscal_receipts: [],
+          },
+          fiscal_register: {
+            id: 'reg-1',
+            tenant_id: tenantId,
+            site_id: siteId,
+            legal_entity_id: 'le-1',
+            provider_state: 'INITIALIZED',
+            provider_cash_register_id: 'cash-reg-1',
+            env: 'TEST',
+          },
+        };
+        const prisma = {
+          ...baseRows(RksvMode.REQUIRED_ACP_RKSV, create),
+          fiscalReceipt: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValueOnce(original)
+              .mockResolvedValueOnce(null),
+          },
+          invoice: {
+            findFirst: jest.fn().mockResolvedValue(invoiceRow('PAID')),
+          },
+        } as unknown as PrismaService;
+        const { service } = createService(prisma);
+        const attempt = service.cancelFiscalReceipt('fr-1', {
+          idempotencyKey: '00000000-0000-4000-8000-0000000000d2',
+        });
+
+        if (open) {
+          await expect(attempt).rejects.toThrow('stop-after-create');
+          expect(create).toHaveBeenCalledTimes(1);
+        } else {
+          await expect(attempt).rejects.toMatchObject({
+            response: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-11-30' },
+          });
+          expect(create).not.toHaveBeenCalled();
+        }
+      },
+    );
   });
 
   it('rejects settlement with ACP_RKSV_UNAVAILABLE and writes no Payment or FiscalReceipt when live signing is off', async () => {
@@ -948,4 +1237,3 @@ describe('SettlementService', () => {
     expect(retrieveSpy).not.toHaveBeenCalled();
   });
 });
-

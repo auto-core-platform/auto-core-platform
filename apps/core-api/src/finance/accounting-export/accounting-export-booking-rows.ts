@@ -44,8 +44,10 @@ function buildBookingText(input: {
 }): string {
   const base =
     input.documentKind === 'CREDIT_NOTE' && input.originalInvoiceNumber
-      ? `CN ${input.documentNumber} / RE ${input.originalInvoiceNumber}`
-      : `RE ${input.documentNumber}`;
+      ? `Gutschrift ${input.documentNumber} zu ${input.originalInvoiceNumber}`
+      : input.documentKind === 'CREDIT_NOTE'
+        ? `Gutschrift ${input.documentNumber}`
+        : `Rechnung ${input.documentNumber}`;
   return base.slice(0, 60);
 }
 
@@ -117,6 +119,42 @@ function reconcileRowsWithTaxBreakdown(
   }
 
   return adjusted;
+}
+
+/**
+ * A negative line (Altteilpfand, Nachlass) is booked with positive amounts on the
+ * opposite side, so the file carries no minus sign (AUT-2942).
+ */
+export function reverseNegativeLines(
+  rows: AccountingExportBookingRow[],
+): AccountingExportBookingRow[] {
+  return rows.map((row) => {
+    if (!row.gross.startsWith('-')) {
+      return row;
+    }
+    return {
+      ...row,
+      polarity: row.polarity === 'S' ? 'H' : 'S',
+      net: new Prisma.Decimal(row.net).abs().toFixed(2),
+      tax: new Prisma.Decimal(row.tax).abs().toFixed(2),
+      gross: new Prisma.Decimal(row.gross).abs().toFixed(2),
+      lineReversed: true,
+    };
+  });
+}
+
+function finalizeRows(
+  rows: AccountingExportBookingRow[],
+  snapshot: {
+    tax_mode: InvoiceTaxMode;
+    tax_breakdown?: readonly InvoiceSnapshotV2TaxBucket[];
+  },
+): AccountingExportBookingRow[] {
+  return snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
+    ? rows
+    : reverseNegativeLines(
+        reconcileRowsWithTaxBreakdown(rows, snapshot.tax_breakdown),
+      );
 }
 
 export function buildInvoiceRows(
@@ -192,9 +230,7 @@ export function buildInvoiceRows(
     });
   }
 
-  return snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
-    ? rows
-    : reconcileRowsWithTaxBreakdown(rows, snapshot.tax_breakdown);
+  return finalizeRows(rows, snapshot);
 }
 
 export function buildCreditRows(
@@ -271,9 +307,7 @@ export function buildCreditRows(
     });
   }
 
-  return snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
-    ? rows
-    : reconcileRowsWithTaxBreakdown(rows, snapshot.tax_breakdown);
+  return finalizeRows(rows, snapshot);
 }
 
 export type StockAdjustmentCandidateTx = {
@@ -297,26 +331,42 @@ function sanitizeStockAdjustmentText(value: string): string {
     .trim();
 }
 
+const STOCK_ADJUSTMENT_REASON_LABEL: Record<string, string> = {
+  INVENTORY_COUNT: 'Inventurdifferenz',
+  BREAKAGE: 'Bruch',
+  SHRINKAGE: 'Schwund',
+  FOUND: 'Fund',
+  BOOKING_ERROR: 'Buchungskorrektur',
+  OTHER: 'Bestandskorrektur',
+};
+
+function stockAdjustmentReasonLabel(reason: string | null): string {
+  return (
+    STOCK_ADJUSTMENT_REASON_LABEL[reason ?? 'OTHER'] ?? 'Bestandskorrektur'
+  );
+}
+
 function buildStockAdjustmentBookingText(
   tx: StockAdjustmentCandidateTx,
 ): string {
-  const reasonLabel = sanitizeStockAdjustmentText(tx.reason ?? 'ADJUSTMENT');
-  const txShort = tx.id.slice(0, 8);
-  const reversalPointer = tx.reversal_of_transaction_id
-    ? ` rev:${tx.reversal_of_transaction_id.slice(0, 8)}`
+  const reasonLabel = stockAdjustmentReasonLabel(tx.reason);
+  const reversalLabel = tx.reversal_of_transaction_id
+    ? ' (Storno)'
     : tx.reversed_by.length > 0
-      ? ` revBy:${tx.reversed_by[0].id.slice(0, 8)}`
+      ? ' (storniert)'
       : '';
-  const suffix = ` ${reasonLabel} ${txShort}${reversalPointer}`;
+  const suffix = ` ${reasonLabel}${reversalLabel}`;
   const itemLabel = sanitizeStockAdjustmentText(tx.item.sku || tx.item.name);
-  const maxItemLen = Math.max(1, 60 - 3 - suffix.length);
-  return `BV ${itemLabel.slice(0, maxItemLen)}${suffix}`.slice(0, 60);
+  const prefix = 'Bestand ';
+  const maxItemLen = Math.max(1, 60 - prefix.length - suffix.length);
+  return `${prefix}${itemLabel.slice(0, maxItemLen)}${suffix}`.slice(0, 60);
 }
 
 export function buildStockAdjustmentRows(
   tx: StockAdjustmentCandidateTx,
   documentDate: string,
   stockAdjustmentAccount?: string,
+  stockAdjustmentStockAccount?: string,
 ): AccountingExportBookingRow[] {
   const extendedValue = new Prisma.Decimal(tx.quantity)
     .mul(new Prisma.Decimal(tx.cost_basis))
@@ -336,7 +386,8 @@ export function buildStockAdjustmentRows(
       tax: '0.00',
       taxRate: '0.00',
       gross: absAmount,
-      debtorAccount: '',
+      // KONTO = Bestandskonto, GEGENKONTO = Bestandsveränderung/Aufwand (AUT-2596).
+      debtorAccount: stockAdjustmentStockAccount ?? '',
       revenueAccount: stockAdjustmentAccount ?? '',
       buKey: null,
       bookingText: buildStockAdjustmentBookingText(tx),

@@ -428,6 +428,24 @@ describe('Global search (e2e)', () => {
       branchSiteId,
     );
 
+    // AUT-2679: realistic numbers (PREFIX-YYYY-NNNNNN) found without their prefix.
+    ids.orderYear = await createOrder(
+      mainSiteId,
+      `WO-2026-${SUFFIX}`,
+      customer.id,
+      vehicle.id,
+    );
+    const yearEstimate = await prismaA.workshopEstimate.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        site_id: mainSiteId,
+        workshop_order_id: ids.orderYear,
+        estimate_number: `KV-2026-${SUFFIX}`,
+        year: 2026,
+      },
+    });
+    ids.estimateYear = yearEstimate.id;
+
     const estimate = await prismaA.workshopEstimate.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -523,6 +541,20 @@ describe('Global search (e2e)', () => {
     });
     ids.credit_note = creditNote.id;
 
+    const yearCreditNote = await prismaA.creditNote.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        original_invoice_id: invoice.id,
+        site_id: mainSiteId,
+        legal_entity_id: legalEntity.id,
+        status: 'FINALIZED',
+        credit_number: `GS-2026-${SUFFIX}`,
+        date: new Date(),
+        reason: 'Search test credit year',
+      },
+    });
+    ids.creditYear = yearCreditNote.id;
+
     const part = await prismaA.catalogItem.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -563,6 +595,16 @@ describe('Global search (e2e)', () => {
       },
     });
     ids.purchase_order = purchaseOrder.id;
+
+    const yearPurchaseOrder = await prismaA.purchaseOrder.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        site_id: mainSiteId,
+        vendor_id: vendor.id,
+        order_number: `PO-2026-${SUFFIX}`,
+      },
+    });
+    ids.purchaseOrderYear = yearPurchaseOrder.id;
 
     const purchaseInvoice = await prismaA.purchaseInvoice.create({
       data: {
@@ -1038,6 +1080,45 @@ describe('Global search (e2e)', () => {
     }
   });
 
+  describe('document numbers without prefix (AUT-2679)', () => {
+    async function hitIds(q: string, type: string): Promise<string[]> {
+      const groups = await groupsFor(adminToken, q, { types: type });
+      return groups[0].results.map((r) => r.id);
+    }
+
+    it.each([`2026-${SUFFIX}`, `26-${SUFFIX}`, `WO ${SUFFIX}`])(
+      'finds the workshop order by %s',
+      async (q) => {
+        expect(await hitIds(q, 'workshop_order')).toContain(ids.orderYear);
+      },
+    );
+
+    it('finds estimate, credit note and purchase order by the number without prefix', async () => {
+      const q = `2026-${SUFFIX}`;
+      expect(await hitIds(q, 'estimate')).toContain(ids.estimateYear);
+      expect(await hitIds(q, 'credit_note')).toContain(ids.creditYear);
+      expect(await hitIds(q, 'purchase_order')).toContain(
+        ids.purchaseOrderYear,
+      );
+    });
+
+    it.each([
+      ['estimate', `KV ${SUFFIX}`, 'estimateYear'],
+      ['credit_note', `GS ${SUFFIX}`, 'creditYear'],
+      ['purchase_order', `PO ${SUFFIX}`, 'purchaseOrderYear'],
+      ['invoice', `RE ${SUFFIX}`, 'invoice'],
+    ])('finds %s by the short form "%s"', async (type, q, idKey) => {
+      expect(await hitIds(q, type)).toContain(ids[idKey]);
+    });
+
+    it('keeps finding vehicles by plate and customers by name', async () => {
+      expect(await hitIds(PLATE, 'vehicle')).toContain(ids.vehicle);
+      expect(await hitIds(`Searchable${SUFFIX}`, 'customer')).toContain(
+        ids.customer,
+      );
+    });
+  });
+
   describe('one hit per type', () => {
     it.each([
       ['customer', `Searchable${SUFFIX}`, 'customer', `/customers/`],
@@ -1303,6 +1384,50 @@ describe('Global search (e2e)', () => {
       }
     });
 
+    it('finds vehicles by the plate part after the district code, directly and not only as a suggestion (AUT-2491)', async () => {
+      const partA = `QA${SUFFIX}A`;
+      const partB = `QA${SUFFIX}B`;
+      await prismaA.vehicle.createMany({
+        data: [partA, partB].map((part, index) => ({
+          tenant_id: tenantA.tenantId,
+          make: 'Platepart',
+          model: `Probe${index}`,
+          year: 2020,
+          plate: `W-${part}`,
+          plate_normalized: `W${part}`,
+          customer_id: ids.customer,
+        })),
+      });
+      const rows = await prismaA.vehicle.findMany({
+        where: { tenant_id: tenantA.tenantId, make: 'Platepart' },
+        select: { id: true, plate: true },
+      });
+      const idOf = (plate: string) => rows.find((r) => r.plate === plate)!.id;
+      const idA = idOf(`W-${partA}`);
+      const idB = idOf(`W-${partB}`);
+
+      // Shared prefix of both plates: both appear.
+      const shared = await groupsFor(adminToken, `QA${SUFFIX}`, {
+        types: 'vehicle',
+      });
+      expect(shared[0].results.map((r) => r.id)).toEqual(
+        expect.arrayContaining([idA, idB]),
+      );
+      // Full part, any case or separator, and the full plate: the same vehicle.
+      for (const q of [
+        partB,
+        partB.toLowerCase(),
+        `W ${partB}`,
+        `W-${partB}`,
+      ]) {
+        const groups = await groupsFor(adminToken, q, { types: 'vehicle' });
+        const hit = groups[0].results.find((r) => r.id === idB);
+        expect(hit).toBeDefined();
+        // A direct hit, never a fuzzy "did you mean" suggestion.
+        expect(hit!.fuzzy).toBeUndefined();
+      }
+    });
+
     it('finds a part by its SKU however it is typed (AUT-1447)', async () => {
       await prismaA.catalogItem.createMany({
         data: [
@@ -1335,6 +1460,42 @@ describe('Global search (e2e)', () => {
       expect(other[0].results.map((r) => r.subtitle)).not.toContain(
         'OF-1007-MAH',
       );
+    });
+
+    it('finds a Bosch part number starting with 0 alongside customer phone search (AUT-3126)', async () => {
+      const boschSku = '0 986 494 123';
+      const boschPart = await prismaA.catalogItem.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          sku: boschSku,
+          name: `BoschFilter${SUFFIX}`,
+          retail_price: 25,
+        },
+      });
+      const phoneCustomer = await prismaA.customer.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          first_name: 'Bosch',
+          last_name: `Phone${SUFFIX}`,
+          phone: '0 986 494 123',
+          phone_digits: '0986494123',
+        },
+      });
+      for (const q of ['0 986 494 123', '0986494123', '0986-494-123']) {
+        const groups = await groupsFor(adminToken, q, {
+          types: 'part,customer',
+        });
+        const partGroup = groups.find((g) => g.type === 'part');
+        const customerGroup = groups.find((g) => g.type === 'customer');
+        expect(partGroup?.results.map((r) => r.id)).toContain(boschPart.id);
+        expect(customerGroup?.results.map((r) => r.id)).toContain(
+          phoneCustomer.id,
+        );
+      }
+      const other = await groupsFor(tenantBToken, '0986494123', {
+        types: 'part',
+      });
+      expect(other[0].results.map((r) => r.id)).not.toContain(boschPart.id);
     });
 
     it('finds a customer and a workshop order by id', async () => {

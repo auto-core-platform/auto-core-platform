@@ -63,16 +63,18 @@ const card = (page: Page, id: string) => page.getByTestId(`board-card-match-${id
 test.describe('Workshop board search', () => {
   async function expectOnlyClioHighlighted(page: Page) {
     await expect(card(page, 'o4')).toHaveAttribute('data-search-match', 'true')
-    await expect(card(page, 'o1')).toHaveAttribute('data-search-match', 'false')
-    await expect(card(page, 'o7')).toHaveAttribute('data-search-match', 'false')
+    await expect(card(page, 'o1')).toHaveCount(0)
+    await expect(card(page, 'o7')).toHaveCount(0)
     await expect(page).toHaveURL(/[?&]q=/)
   }
 
-  test('WHEN "w90ua" is typed THEN only WO-2026-0004 is highlighted', async ({ page }, testInfo) => {
+  test('WHEN "w90ua" is typed THEN only WO-2026-0004 stays and the other cards are gone', async ({ page }, testInfo) => {
     const errors = await openBoard(page)
     await page.getByRole('searchbox', { name: search.label }).fill('w90ua')
     await expectOnlyClioHighlighted(page)
     await expect(page.getByTestId('board-search-result')).toHaveText('1 Treffer')
+    // The column header counts what is shown, not the hidden cards.
+    await expect(page.getByTestId('board-column-mech-1').getByTestId('board-lane-count')).toHaveText('1')
     expect(errors).toEqual([])
     await testInfo.attach('board-search-w90ua-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -101,11 +103,11 @@ test.describe('Workshop board search', () => {
     const errors = await openBoard(page)
     await page.getByRole('button', { name: search.partsWaiting }).click()
     await expect(card(page, 'o4')).toHaveAttribute('data-search-match', 'true')
-    await expect(card(page, 'o7')).toHaveAttribute('data-search-match', 'false')
+    await expect(card(page, 'o7')).toHaveCount(0)
     await page.getByRole('button', { name: search.partsWaiting }).click()
     await page.getByRole('button', { name: search.overdue }).click()
     await expect(card(page, 'o7')).toHaveAttribute('data-search-match', 'true')
-    await expect(card(page, 'o4')).toHaveAttribute('data-search-match', 'false')
+    await expect(card(page, 'o4')).toHaveCount(0)
     await testInfo.attach('board-filter-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
@@ -115,6 +117,12 @@ test.describe('Workshop board search', () => {
     const errors = await openBoard(page)
     await page.getByRole('searchbox', { name: search.label }).fill('zzzz')
     await expect(page.getByTestId('board-search-result')).toHaveText(search.noMatches)
+    // Anti-criterion: no card is merely dimmed, none is left in the DOM.
+    await expect(page.locator('[data-search-match="false"]')).toHaveCount(0)
+    for (const id of ['o1', 'o4', 'o7']) await expect(card(page, id)).toHaveCount(0)
+    const lane = page.getByTestId('board-column-mech-1')
+    await expect(lane.getByTestId('board-lane-count')).toHaveText('0')
+    await expect(lane).toContainText(DE_WORKSHOP.board.emptyColumn)
     await expectNoPageScroll(page)
     await testInfo.attach('board-search-no-matches-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -122,6 +130,7 @@ test.describe('Workshop board search', () => {
     expect((await clear.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     await clear.click()
     await expect(page.getByRole('searchbox', { name: search.label })).toHaveValue('')
+    await expect(card(page, 'o1')).toBeVisible()
     await expect(card(page, 'o1')).not.toHaveAttribute('data-search-match')
     expect(errors).toEqual([])
   })

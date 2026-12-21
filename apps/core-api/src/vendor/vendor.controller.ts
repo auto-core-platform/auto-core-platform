@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { parsePositiveListInt } from '../common/list-cursor/index.js';
 import {
   Controller,
   Get,
@@ -9,9 +10,9 @@ import {
   Put,
   Query,
   Headers,
-  ParseUUIDPipe,
   UseGuards,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
   ApiExtraModels,
@@ -72,8 +73,8 @@ function buildVendorOffsetParams(query: {
   sortDirection?: 'asc' | 'desc';
 }): QueryParams {
   const queryParams: QueryParams = {};
-  const page = positiveInt(query.page);
-  const pageSize = positiveInt(query.pageSize);
+  const page = parsePositiveListInt(query.page, 'page');
+  const pageSize = parsePositiveListInt(query.pageSize, 'pageSize');
   if (query.search) queryParams.search = query.search;
   if (page) queryParams.page = page;
   if (pageSize) queryParams.pageSize = pageSize;
@@ -258,8 +259,8 @@ export class VendorController {
       meta: {
         total: result.total,
         page: queryParams.page ?? 1,
-        pageSize: queryParams.pageSize ?? 25,
-        pageCount: Math.ceil(result.total / (queryParams.pageSize ?? 25)),
+        pageSize: prismaQuery.take,
+        pageCount: Math.ceil(result.total / prismaQuery.take),
       },
     };
   }
@@ -297,14 +298,14 @@ export class VendorController {
 
   @Get(':id')
   @ApiOkResponse({ type: VendorResponseDto })
-  async findOne(@Param('id', ParseUUIDPipe) id: string) {
+  async findOne(@Param('id', ResourceIdPipe) id: string) {
     return this.vendorService.findOne(id);
   }
 
   @Put(':id')
   @ApiOkResponse({ type: VendorResponseDto })
   async update(
-    @Param('id') id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() updateVendorDto: UpdateVendorDto,
   ) {
     return this.vendorService.update(id, updateVendorDto);
@@ -316,7 +317,7 @@ export class VendorController {
     summary: 'Open and overdue amount of one supplier (AUT-1841)',
   })
   @ApiOkResponse({ type: VendorPayablesDto })
-  getPayables(@Param('id') id: string) {
+  getPayables(@Param('id', ResourceIdPipe) id: string) {
     return this.vendorPayables.forVendor(id);
   }
 
@@ -330,7 +331,7 @@ export class VendorController {
   @ApiQuery({ name: 'openOnly', required: false, schema: { type: 'boolean' } })
   @ApiOkResponse({ type: VendorInvoicePageDto })
   getInvoices(
-    @Param('id') id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @Query('openOnly') openOnly?: string,
@@ -344,7 +345,7 @@ export class VendorController {
 
   @Get(':id/articles')
   @ApiOkResponse({ type: [VendorArticleResponseDto] })
-  async getArticles(@Param('id') id: string) {
+  async getArticles(@Param('id', ResourceIdPipe) id: string) {
     return this.vendorService.getArticles(id);
   }
 
@@ -360,23 +361,26 @@ export class VendorController {
     schema: { type: 'integer', minimum: 1 },
   })
   @ApiQuery({ name: 'siteId', required: false, type: String })
+  @ApiQuery({ name: 'status', required: false, enum: ['open', 'all'] })
   @ApiOkResponse({ type: VendorOpenOrdersResponseDto })
   async getOpenOrders(
-    @Param('id') id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('siteId') siteId?: string,
+    @Query('status') status?: string,
   ) {
     return this.vendorService.getOpenOrders(id, {
       page: positiveInt(page),
       limit: positiveInt(limit),
       siteId: siteId || undefined,
+      status: status === 'all' ? 'all' : 'open',
     });
   }
 
   @Get(':id/bank-history')
   @ApiOkResponse({ type: [VendorBankChangeResponseDto] })
-  async getBankHistory(@Param('id') id: string) {
+  async getBankHistory(@Param('id', ResourceIdPipe) id: string) {
     return this.vendorService.getBankHistory(id);
   }
 
@@ -387,7 +391,7 @@ export class VendorController {
     description: 'Vendor cannot be deleted because linked records exist.',
   })
   @ApiResponse({ status: 404, description: 'Vendor not found.' })
-  async remove(@Param('id') id: string) {
+  async remove(@Param('id', ResourceIdPipe) id: string) {
     return this.vendorService.remove(id);
   }
 }

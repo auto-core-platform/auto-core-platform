@@ -19,6 +19,7 @@ import {
   toProfilePatchInput,
 } from './accounting-profile-update-data.js';
 import { validateAccountingProfilePatch } from './accounting-profile.validation.js';
+import { loadDefaultRevenueGroups } from '../default-revenue-groups.helpers.js';
 import { REVENUE_GROUPS_REQUIRING_MAPPING } from '../revenue-group.mapper.js';
 
 @Injectable()
@@ -43,6 +44,7 @@ export class AccountingProfileService {
       profile,
       entity.country_iso,
       revenueGroups,
+      await this.loadDefaultRevenueGroupIds(tenantId),
     );
   }
 
@@ -106,6 +108,7 @@ export class AccountingProfileService {
       updated,
       entity.country_iso,
       revenueGroups,
+      await this.loadDefaultRevenueGroupIds(tenantId),
     );
   }
 
@@ -146,6 +149,14 @@ export class AccountingProfileService {
         serializer_params: {},
       },
     });
+  }
+
+  /** Default groups of free lines (labor, fee, manual); their lines resolve to `revenue_group:<id>`. */
+  private async loadDefaultRevenueGroupIds(tenantId: string) {
+    const defaults = await loadDefaultRevenueGroups(this.prisma, tenantId);
+    return [defaults.labor, defaults.fee, defaults.manual].flatMap((group) =>
+      group ? [group.id] : [],
+    );
   }
 
   private async loadRevenueGroups(tenantId: string) {

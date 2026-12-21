@@ -33,11 +33,13 @@ import type {
 } from './dto/inventory-count-response.dto.js';
 import {
   markCounterFinished,
+  parseAndAssertCountedAt,
   recordCountEntry,
   recordZeroEntries,
 } from './inventory-count-entry.js';
 import { loadLineProgress } from './inventory-count-line-progress.js';
 import { assertEffectiveDateInRange } from './inventory-count-effective-date.js';
+import { resolveInventoryCountName } from './inventory-count-default-name.js';
 import { allocateInventoryCountNumber } from './inventory-count-number.util.js';
 import { InventoryCountCostService } from './inventory-count-cost.service.js';
 import {
@@ -45,6 +47,10 @@ import {
   type CountLineState,
 } from './inventory-count-posting.service.js';
 import { snapshotCountScope } from './inventory-count-scope.helpers.js';
+import {
+  filterZeroableUncountedLineIds,
+  loadStagingContextForLines,
+} from './inventory-count-staging.helpers.js';
 import {
   INVENTORY_COUNT_ACTOR_INCLUDE,
   INVENTORY_COUNT_INCLUDE,
@@ -134,7 +140,12 @@ export class InventoryCountService {
     const access = await this.access();
     const userId = await this.resolveUserId();
     assertEffectiveDateInRange(dto.effectiveDate);
-    await this.assertScopeInputs(access, dto);
+    const rootName = await this.assertScopeInputs(access, dto);
+    const description = resolveInventoryCountName({
+      typed: dto.description,
+      effectiveDate: dto.effectiveDate,
+      areaName: rootName ?? (await this.siteName(access)),
+    });
     const id = await this.prisma.$transaction(async (tx) => {
       const countNumber = await allocateInventoryCountNumber(
         tx,
@@ -145,7 +156,7 @@ export class InventoryCountService {
           tenant_id: access.tenantId,
           site_id: access.siteId,
           count_number: countNumber,
-          description: dto.description?.trim() || null,
+          description,
           scope: dto.scope,
           root_location_id: dto.rootLocationId ?? null,
           item_ids: dto.itemIds ?? [],
@@ -253,6 +264,7 @@ export class InventoryCountService {
     const userId = await this.resolveUserId();
     await this.prisma.$transaction(async (tx) => {
       const count = await this.requireStatus(tx, access, id, [OPEN, COUNTING]);
+      const countedAt = parseAndAssertCountedAt(dto.countedAt, count.opened_at);
       const line = await tx.inventoryCountLine.findFirst({
         where: { id: lineId, count_id: count.id, tenant_id: access.tenantId },
         select: { id: true },
@@ -268,6 +280,7 @@ export class InventoryCountService {
         quantity: new Decimal(dto.quantity),
         userId,
         installationId: dto.installationId ?? null,
+        countedAt,
       });
     });
     return this.load(this.prisma, access, id);
@@ -306,7 +319,12 @@ export class InventoryCountService {
           count_id: id,
           counted_qty: null,
         },
-        select: { id: true },
+        select: {
+          id: true,
+          catalog_item_id: true,
+          location_id: true,
+          location: { select: { type: true } },
+        },
         orderBy: { id: 'asc' },
       });
       if (uncounted.length > 0 && !dto.uncountedAsZero) {
@@ -316,8 +334,11 @@ export class InventoryCountService {
           uncountedCount: String(uncounted.length),
         });
       }
+      const zeroLineIds = dto.uncountedAsZero
+        ? await filterZeroableUncountedLineIds(tx, access, uncounted)
+        : [];
       await recordZeroEntries(tx, access, {
-        lineIds: uncounted.map((line) => line.id),
+        lineIds: zeroLineIds,
         userId: dto.uncountedAsZero ? userId : null,
       });
       await transitionInventoryCount(tx, access, id, [COUNTING], COMPLETED, {
@@ -335,7 +356,8 @@ export class InventoryCountService {
         data: { recount_requested: false },
       });
       await this.auditCount(tx, id, 'inventory_count.complete', {
-        uncountedAsZeroCount: uncounted.length,
+        uncountedAsZeroCount: zeroLineIds.length,
+        skippedStagedCount: uncounted.length - zeroLineIds.length,
       });
     });
     return this.load(this.prisma, access, id);
@@ -464,17 +486,16 @@ export class InventoryCountService {
     if (!count) {
       throw new NotFoundException(`Inventory count ${id} not found`);
     }
-    const states = await this.posting.lineStates(
-      access,
-      id,
-      count.status,
-      count.count_number,
-    );
+    const [states, stagingContext] = await Promise.all([
+      this.posting.lineStates(access, id, count.status, count.count_number),
+      loadStagingContextForLines(client, access, count.lines),
+    ]);
     return serializeInventoryCount(
       count,
       undefined,
       states,
       await this.lineCosts(client, access, count, states),
+      stagingContext,
     );
   }
 
@@ -594,20 +615,29 @@ export class InventoryCountService {
   private async assertScopeInputs(
     access: CountAccess,
     dto: CreateInventoryCountDto,
-  ): Promise<void> {
+  ): Promise<string | undefined> {
     assertScopeShape(dto);
-    if (dto.rootLocationId) {
-      await this.assertRootLocation(access, dto.rootLocationId);
-    }
+    const rootName = dto.rootLocationId
+      ? await this.assertRootLocation(access, dto.rootLocationId)
+      : undefined;
     if (dto.itemIds?.length) {
       await this.assertItemsExist(access, dto.itemIds);
     }
+    return rootName;
+  }
+
+  private async siteName(access: CountAccess): Promise<string> {
+    const site = await this.prisma.site.findFirstOrThrow({
+      where: { id: access.siteId, tenant_id: access.tenantId },
+      select: { name: true },
+    });
+    return site.name;
   }
 
   private async assertRootLocation(
     access: CountAccess,
     rootLocationId: string,
-  ): Promise<void> {
+  ): Promise<string> {
     const root = await this.prisma.storageLocation.findFirst({
       where: {
         id: rootLocationId,
@@ -615,11 +645,12 @@ export class InventoryCountService {
         site_id: access.siteId,
         deletedAt: null,
       },
-      select: { id: true },
+      select: { name: true },
     });
     if (!root) {
       throw new BadRequestException('rootLocationId not found on this site.');
     }
+    return root.name;
   }
 
   private async assertItemsExist(

@@ -21,6 +21,8 @@ import { matchesEmployeeSearch } from '@/components/hr/employee-search'
 import { EmployeeListFilters } from '@/components/hr/EmployeeListFilters'
 import { matchesStatusFilter, readEmployeeFilters, withEmployeeFilter } from '@/components/hr/employee-list-filters'
 import { useEmployeeDetailParam } from '@/components/hr/use-employee-detail-param'
+import { NegativeLeaveDialog } from '@/components/hr/NegativeLeaveDialog'
+import { useNegativeLeaveConfirm } from '@/components/hr/useNegativeLeaveConfirm'
 import { EmployeeDetailSheet } from '@/components/hr/EmployeeDetailSheet'
 import { EMPLOYEE_ROLE_OPTIONS, formatRoleLabel, getLanguageLabel } from '@/components/hr/EmployeeMasterDataSection'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -38,7 +40,6 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -54,6 +55,7 @@ import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { EmployeeDuplicateHint } from '@/components/hr/EmployeeDuplicateHint'
 import { useEmployeeDuplicate } from '@/components/hr/useEmployeeDuplicate'
 import { EmployeeDeactivateDialog } from '@/components/hr/EmployeeDeactivateDialog'
+import { EmployeeActivateDialog } from '@/components/hr/EmployeeActivateDialog'
 import {
   defaultFormState,
   type EmployeeFormState,
@@ -68,6 +70,7 @@ import { createHrEmployeeDeactivateAction } from '@/features/actions/hr-actions'
 import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import { useOptionalAuth } from '@/auth/AuthProvider'
 
 type EmployeeTableProps = {
   canEditHr: boolean
@@ -219,6 +222,11 @@ function EmployeeNameCell({
   )
 }
 
+/** Only a deviation is marked: active rows stay empty (AUT-2593). */
+function InactiveBadge({ isActive }: { isActive: boolean }) {
+  return isActive ? null : <StatusBadge status='INACTIVE' />
+}
+
 export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: EmployeeTableProps) {
   const { t } = useTranslation(['hr', 'common'])
   React.useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
@@ -248,6 +256,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const { employeeId: detailId, openEmployee, closeEmployee } = useEmployeeDetailParam()
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
   const [deactivateTarget, setDeactivateTarget] = React.useState<Employee | null>(null)
+  const [activateTarget, setActivateTarget] = React.useState<Employee | null>(null)
   // Open state is separate so the employee name stays in the text while the dialog animates closed.
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [carryoverDays, setCarryoverDays] = React.useState('0')
@@ -256,10 +265,21 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const sheetScheduleQuery = useEmployeeWorkSchedule(selectedSnapshot?.id ?? null)
 
   const hasHrEditAccess = canEditHr
+  const auth = useOptionalAuth()
   const access = useAccess()
   const canUpdateEmployee = can(access, 'employee.update')
   const canDeleteEmployee = can(access, 'employee.delete')
+  const canManageMembers = can(access, 'member.update')
   const accounts = useEmployeeAccounts(canUpdateEmployee)
+  const loginAccess = React.useMemo(
+    () => ({
+      canManageMembers,
+      currentUserEmail: auth?.user?.email ?? null,
+      currentUserRole: auth?.claims?.role ?? undefined,
+      members: accounts.members,
+    }),
+    [accounts.members, auth?.claims?.role, auth?.user?.email, canManageMembers],
+  )
   const accountLabels = accounts.labels
   const employees = React.useMemo(
     () => (responseData?.data ?? []).filter((employee) => matchesStatusFilter(employee, statusFilter)),
@@ -299,7 +319,6 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const pageStart = (currentPage - 1) * pageSize
   const pagedEmployees = sortedEmployees.slice(pageStart, pageStart + pageSize)
 
-  const [setupEmployeeId, setSetupEmployeeId] = React.useState<string | null>(null)
   const showDetails = React.useCallback(
     (employee: Employee) => {
       setSelectedEmployee(employee)
@@ -311,19 +330,12 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const openDetails = React.useCallback(
     (employee: Employee) => {
       showDetails(employee)
-      setSetupEmployeeId(null)
       openEmployee(employee.id)
     },
     [openEmployee, showDetails],
   )
 
-  const handleCreated = React.useCallback(
-    (employee: Employee) => {
-      openDetails(employee)
-      setSetupEmployeeId(employee.id)
-    },
-    [openDetails],
-  )
+  const handleCreated = openDetails
 
   const {
     runUpdate,
@@ -335,6 +347,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     handleSaveCarryover,
     handleSaveMaster,
     confirmDeactivate,
+    confirmActivate,
     cancelDeactivate,
     accountError,
   } = useEmployeeTableActions({
@@ -384,6 +397,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     setSheetAllowanceDays('')
     await handleSaveCarryover()
   }, [handleSaveAllowanceDays, handleSaveCarryover])
+  const negativeLeave = useNegativeLeaveConfirm(selectedEmployee ?? null, sheetAllowanceDays, carryoverDays, sheetAvgMinutes, handleSaveLeave)
 
   // A link, reload or Back/Forward changes the URL: load that employee once the list is there.
   const listLoaded = responseData !== undefined
@@ -445,7 +459,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       {
         accessorKey: 'isActive',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.active')} compact />,
-        cell: ({ row }) => <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />,
+        cell: ({ row }) => <InactiveBadge isActive={row.original.isActive} />,
         meta: { mobile: 'status' },
       },
       {
@@ -532,6 +546,10 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
               openDetails,
               deactivate: setDeactivateTarget,
               activate: (employee) => {
+                if (employee.userId && employee.loginActive === false) {
+                  setActivateTarget(employee)
+                  return
+                }
                 void runUpdate(
                   employee.id,
                   { isActive: true },
@@ -550,13 +568,27 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
 
       <EmployeeDeactivateDialog
         employee={deactivateTarget}
+        loginAccess={loginAccess}
         onCancel={() => {
           cancelDeactivate()
           setDeactivateTarget(null)
         }}
-        onConfirm={(id, reassignTo) => {
-          void confirmDeactivate(id, reassignTo, employees.find((entry) => entry.id === reassignTo)?.name)
+        onConfirm={(id, reassignTo, lockLogin) => {
+          void confirmDeactivate(id, reassignTo, employees.find((entry) => entry.id === reassignTo)?.name, lockLogin)
           setDeactivateTarget(null)
+        }}
+      />
+
+      <EmployeeActivateDialog
+        employee={activateTarget}
+        canManageMembers={canManageMembers}
+        onCancel={() => {
+          cancelDeactivate()
+          setActivateTarget(null)
+        }}
+        onConfirm={(id, unlockLogin) => {
+          void confirmActivate(id, unlockLogin)
+          setActivateTarget(null)
         }}
       />
 
@@ -584,10 +616,9 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       </AlertDialog>
 
       <Dialog open={createOpen} onOpenChange={onCreateOpenChange}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{t('employees.createDialog.title')}</DialogTitle>
-            <DialogDescription>{t('employees.createDialog.description')}</DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCreate} noValidate className='space-y-4'>
@@ -734,7 +765,6 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         open={detailId !== null && selectedEmployee?.id === detailId}
         onOpenChange={(open) => { if (!open) closeEmployee() }}
         employee={selectedEmployee}
-        showSetup={selectedEmployee?.id === setupEmployeeId}
         canEdit={hasHrEditAccess}
         canEditMaster={canUpdateEmployee}
         accounts={accounts}
@@ -746,8 +776,14 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         onAllowanceDaysChange={setSheetAllowanceDays}
         carryoverDays={carryoverDays}
         onCarryoverChange={setCarryoverDays}
-        onSaveMaster={(draft) => handleSaveMaster(draft, setDeactivateTarget)}
-        onSaveLeave={() => void handleSaveLeave()}
+        onSaveMaster={(draft) => handleSaveMaster(draft, setDeactivateTarget, setActivateTarget)}
+        onSaveLeave={() => void negativeLeave.requestSave()}
+      />
+      <NegativeLeaveDialog
+        remainingMinutes={negativeLeave.pendingRemaining}
+        avgMinutes={sheetAvgMinutes}
+        onConfirm={() => void negativeLeave.confirm()}
+        onCancel={negativeLeave.cancel}
       />
     </div>
   )

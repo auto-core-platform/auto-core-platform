@@ -76,11 +76,13 @@ describe('WorkshopCatalogLineService', () => {
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
     workshopTask: {
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
       updateMany: jest.fn(),
     },
     workshopTaskLineItem: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn(),
       create: jest.fn(),
     },
@@ -110,7 +112,10 @@ describe('WorkshopCatalogLineService', () => {
       findFirst: jest.fn(),
     },
     partsReservation: { findMany: jest.fn(), create: jest.fn() },
-    inventoryStock: { findMany: jest.fn() },
+    inventoryStock: { findMany: jest.fn(), findFirst: jest.fn() },
+    inventoryTransaction: { findFirst: jest.fn() },
+    stockTransferLine: { findFirst: jest.fn() },
+    purchaseOrderItem: { findFirst: jest.fn() },
     catalogItemDefaultLocation: { findMany: jest.fn() },
   };
   const mockAtp = { reserveOnHand: jest.fn() };
@@ -245,6 +250,31 @@ describe('WorkshopCatalogLineService', () => {
     await expect(
       service.addLineFromCatalog(ORDER_ID, TASK_ID, { hitToken: 'tampered' }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('answers 422 ESTIMATE_TOTAL_TOO_LARGE and creates no line when the order is already at the cap (AUT-2495)', async () => {
+    mockPrisma.brand.findFirst.mockResolvedValue({ id: BRAND_ID });
+    mockPrisma.catalogItem.findFirst.mockResolvedValue(null);
+    mockPrisma.catalogItem.create.mockResolvedValue({
+      id: 'catalog-item-1',
+      sku: 'tecdoc-BOSCH-BP-001-12345678',
+    });
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValueOnce([
+      {
+        quantity: new Prisma.Decimal(1),
+        unit_price: new Prisma.Decimal('9999999.99'),
+        gross_unit_price: null,
+      },
+    ]);
+
+    await expect(
+      service.addLineFromCatalog(ORDER_ID, TASK_ID, {
+        hitToken: createPartToken(),
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'ESTIMATE_TOTAL_TOO_LARGE' },
+    });
+    expect(mockPrisma.workshopTaskLineItem.create).not.toHaveBeenCalled();
   });
 
   it('creates a part line and preserves a null signed cost', async () => {
@@ -416,6 +446,40 @@ describe('WorkshopCatalogLineService', () => {
     });
     expect(mockPrisma.catalogItem.update).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['a booked item', { id: 'tx-1' }, false],
+    ['a never-booked item', null, true],
+  ])(
+    'WHEN %s is re-added from a hit with unit "l" THEN the stored unit is kept only when booked (AUT-2554)',
+    async (_label, booking, unitWritten) => {
+      mockPrisma.brand.findFirst.mockResolvedValue({ id: BRAND_ID });
+      mockPrisma.catalogItem.findFirst.mockResolvedValue({
+        id: 'catalog-item-existing',
+        sku: 'SKU-EXISTING',
+      });
+      mockPrisma.inventoryTransaction.findFirst.mockResolvedValue(booking);
+      mockPrisma.catalogItem.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.workshopTaskLineItem.findFirst.mockResolvedValue(null);
+      mockPrisma.workshopTaskLineItem.create.mockResolvedValue({
+        id: 'line-existing-item',
+        type: 'PART',
+        item_no: 'SKU-EXISTING',
+        description: 'Brake pad',
+        quantity: new Prisma.Decimal(1),
+        unit_price: new Prisma.Decimal('79.99'),
+        catalog_item_id: 'catalog-item-existing',
+      });
+
+      await service.addLineFromCatalog(ORDER_ID, TASK_ID, {
+        hitToken: createPartToken({ unit: 'l' }),
+      });
+
+      const data = mockPrisma.catalogItem.updateMany.mock.calls[0]?.[0].data;
+      expect('unit' in data).toBe(unitWritten);
+      if (unitWritten) expect(data.unit).toBe('l');
+    },
+  );
 
   it('rejects when an existing catalog item update loses its tenant-scoped match', async () => {
     mockPrisma.brand.findFirst.mockResolvedValue({ id: BRAND_ID });

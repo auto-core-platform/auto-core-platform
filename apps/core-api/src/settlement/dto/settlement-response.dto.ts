@@ -76,7 +76,7 @@ class BankPaymentHistoryItemDto {
   @ApiProperty()
   id!: string;
 
-  @ApiProperty({ enum: ['BANK_TRANSFER'] })
+  @ApiProperty({ enum: ['BANK_TRANSFER', 'CASH', 'CARD'] })
   method!: string;
 
   @ApiProperty({ enum: ['SETTLED', 'REVERSED'] })
@@ -103,6 +103,14 @@ class BankPaymentHistoryItemDto {
       'Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN.',
   })
   reference!: string | null;
+
+  @ApiProperty({
+    description: 'True for a transfer recorded by hand without a statement.',
+  })
+  manual!: boolean;
+
+  @ApiProperty({ type: String, nullable: true })
+  reversalReason!: string | null;
 }
 
 export class SettlementResponseDto {
@@ -127,6 +135,12 @@ export class SettlementResponseDto {
   outstanding?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Customer credit of this invoice (paid beyond gross minus credit notes), the cap for a payout or offset. Set on GET only.',
+  })
+  invoiceCredit?: string;
+
+  @ApiPropertyOptional({
     type: SettlementPaymentSummaryDto,
     nullable: true,
     description:
@@ -137,7 +151,7 @@ export class SettlementResponseDto {
   @ApiPropertyOptional({
     type: [BankPaymentHistoryItemDto],
     description:
-      'Bank allocation history. Sum SETTLED entries for the active bank payment total.',
+      'Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total.',
   })
   bankPayments?: BankPaymentHistoryItemDto[];
 }

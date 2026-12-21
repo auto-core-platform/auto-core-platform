@@ -4,6 +4,7 @@ import {
   DEFAULT_DE_PROFILE_CODE,
 } from './accounting-profile.codes.js';
 import {
+  buildOptionalSourceCategories,
   buildRequiredSourceCategories,
   computeAccountingProfileReadiness,
 } from './accounting-profile-readiness.js';
@@ -202,5 +203,53 @@ describe('accounting-profile-readiness', () => {
 
     expect(readiness.unmappedCategories).toEqual([]);
     expect(readiness.isReady).toBe(true);
+  });
+});
+
+describe('buildOptionalSourceCategories', () => {
+  const group = (id: number, rate: string) => ({
+    id,
+    name: `Gruppe ${id}`,
+    tax_rate: new Prisma.Decimal(rate),
+    account_number: '4000',
+  });
+  const keyed = (
+    categories: { key: string; taxRate: string }[],
+  ): string[] => categories.map((c) => `${c.key}:${c.taxRate}`);
+
+  it.each([
+    [
+      'AT',
+      '20',
+      ['13.00', '10.00', '0.00'],
+    ],
+    ['DE', '19', ['7.00', '0.00']],
+  ] as const)(
+    'offers the other %s rates for labor and manual lines, never the required one',
+    (country, normalRate, others) => {
+      const required = buildRequiredSourceCategories([group(1, normalRate)]);
+      const optional = buildOptionalSourceCategories(country, required);
+
+      expect(keyed(optional)).toEqual([
+        ...others.map((rate) => `labor:${rate}`),
+        ...others.map((rate) => `manual_line:${rate}`),
+      ]);
+    },
+  );
+
+  it('also offers the other rates for the default revenue group of free lines', () => {
+    const required = buildRequiredSourceCategories([
+      group(1, '20'),
+      group(2, '20'),
+    ]);
+    const optional = buildOptionalSourceCategories('AT', required, [2]);
+
+    expect(
+      keyed(optional).filter((entry) => entry.startsWith('revenue_group:')),
+    ).toEqual([
+      'revenue_group:2:13.00',
+      'revenue_group:2:10.00',
+      'revenue_group:2:0.00',
+    ]);
   });
 });

@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
   CostBearer,
   DiscountType,
@@ -51,6 +51,15 @@ export class InvoiceItemResponseDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   line_total?: string | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '144.50',
+    description:
+      'Line net after line and global discount, rounded half-up. The lines add up to total_net.',
+  })
+  net_amount?: string;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   revenue_group_name?: string | null;
 }
@@ -85,6 +94,11 @@ export class InvoiceOrderRefDto {
   order_number!: string;
 }
 
+export class InvoiceSiteRefDto {
+  @ApiProperty({ example: 'Graz' })
+  name!: string;
+}
+
 export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty()
   id!: string;
@@ -106,6 +120,23 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
       'VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.',
   })
   allowed_tax_rates?: number[];
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Site the invoice belongs to (AUT-2848). Payments are recorded at this site.',
+  })
+  site_id?: string | null;
+
+  @ApiProperty({
+    type: () => InvoiceSiteRefDto,
+    required: false,
+    nullable: true,
+    description: 'Name of the invoice site, set on list and detail.',
+  })
+  site?: InvoiceSiteRefDto | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   sales_order_id?: string | null;
@@ -277,6 +308,11 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   })
   margin_scheme_legal_note?: string | null;
 }
+
+/** A row of the offset list: the invoice without its line items, which only the detail view carries (AUT-2538). */
+export class InvoiceListEntryResponseDto extends OmitType(InvoiceResponseDto, [
+  'items',
+] as const) {}
 
 export class InvoiceCursorPageResponseDto {
   @ApiProperty({ type: () => [InvoiceResponseDto] })

@@ -40,6 +40,42 @@ describe('TaskLaborTime', () => {
     expect(screen.queryByText(/Vorgabe überschritten/)).not.toBeInTheDocument()
   })
 
+  it.each([
+    [2, 'gesamt 2 Min. von 1,0 Std.'],
+    [5, 'gesamt 5 Min. von 1,0 Std.'],
+    [6, 'gesamt 0,1 von 1,0 Std.'],
+  ])('shows %i booked minutes as "%s"', (laborMinutesTotal, text) => {
+    const task = makeTask({
+      laborMinutesTotal,
+      hasOpenLaborEntry: false,
+      laborStartedAt: null,
+      lineItems: [{ id: 'l1', type: 'LABOR', description: 'Öl', qty: 1, blocksCompletion: false }],
+    } as Partial<MechanicTaskDetail>)
+    render(<TaskLaborTime task={task} isDone />)
+    const box = screen.getByTestId('task-labor-time')
+    expect(box).toHaveTextContent(text)
+    expect(box.textContent).not.toContain('0,0')
+  })
+
+  it('shows minutes without an estimate', () => {
+    const task = makeTask({ laborMinutesTotal: 2, hasOpenLaborEntry: false, laborStartedAt: null, lineItems: [] } as Partial<MechanicTaskDetail>)
+    render(<TaskLaborTime task={task} isDone />)
+    expect(screen.getByTestId('task-labor-time')).toHaveTextContent(/^gesamt 2 Min\.$/)
+  })
+
+  it('switches from minutes to hours while the timer runs', () => {
+    const task = makeTask({
+      laborMinutesTotal: 4,
+      lineItems: [{ id: 'l1', type: 'LABOR', description: 'Öl', qty: 1, blocksCompletion: false }],
+    } as Partial<MechanicTaskDetail>)
+    render(<TaskLaborTime task={task} isDone={false} />)
+    expect(screen.getByTestId('task-labor-time')).toHaveTextContent(/läuft seit \d{2}:\d{2} · gesamt 4 Min\. von 1,0 Std\./)
+    act(() => {
+      vi.advanceTimersByTime(2 * 60_000)
+    })
+    expect(screen.getByTestId('task-labor-time')).toHaveTextContent(/läuft seit \d{2}:\d{2} · gesamt 0,1 von 1,0 Std\./)
+  })
+
   it('ticks live and warns once the estimate is reached', () => {
     render(<TaskLaborTime task={makeTask()} isDone={false} />)
     act(() => {

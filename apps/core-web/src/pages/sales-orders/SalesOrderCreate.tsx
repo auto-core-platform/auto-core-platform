@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
@@ -36,6 +36,10 @@ import { CardLabel, LineHeaderRow, lineRowBase, type LineTableAt } from './sales
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
+import { useSalesOrderFinishAction, useSalesOrderLineRemoval, type SalesOrderLineRemoval } from './useSalesOrderLineActions'
+import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 
 const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem]'
 // The picked column makes the row wider than `@xl` can hold, so the detail editor only lays out as a table from `@3xl`.
@@ -102,7 +106,7 @@ type Lines = UseFieldArrayReturn<SalesOrderForm, 'items'>
 function LineRow({
   form,
   index,
-  remove,
+  removal,
   picks,
   allowedRates,
   available,
@@ -110,7 +114,7 @@ function LineRow({
 }: {
   form: UseFormReturn<SalesOrderForm>
   index: number
-  remove: (index: number) => void
+  removal: SalesOrderLineRemoval & { lineKey: string }
   picks?: SalesOrderLinePicks
   allowedRates: readonly number[]
   /** Available stock of the picked part at the active site; unset for free-text lines. */
@@ -223,15 +227,20 @@ function LineRow({
         <div className={cn('flex min-h-11 items-center', table.compact)}>{formatCurrency(lineTotal)}</div>
       </div>
       <div role="cell" className={cn('col-start-3 row-start-1 justify-self-end', table.remove)}>
-        <Button
+        <RegistryActionByIdButton
+          definitions={removal.definitions}
+          actionId={lineRemoveChildId(ENTITY_ACTION_IDS.salesOrderRemoveLine, removal.lineKey)}
+          record={removal.record}
+          runContext={removal.context}
+          access={removal.access}
           variant="ghost"
           size="icon"
+          label=""
+          icon={Trash2}
+          iconClassName="mr-0"
           className="min-h-11 min-w-11 text-destructive"
           aria-label={t('orders.create.removeLineAria', { label })}
-          onClick={() => remove(index)}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        />
       </div>
       <div role="cell" className={cn('col-span-3 min-w-0', table.discount)}>
         <label htmlFor={`${id}-discount`} className="mb-1 block text-xs font-medium text-muted-foreground">
@@ -293,6 +302,11 @@ export function SalesOrderLinesCard({
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
   const items = form.watch('items')
+  const removal = useSalesOrderLineRemoval(
+    fields,
+    items.map((item) => String(item?.description ?? '').trim()),
+    remove,
+  )
   // 0 % exists in every country list, so a list inferred earlier is kept while only 0 % lines remain.
   const inferred = allowedRatesFor(items.map((item) => item?.tax_rate))
   const [kept, setKept] = useState<readonly number[]>([])
@@ -356,7 +370,7 @@ export function SalesOrderLinesCard({
                 key={item.id}
                 form={form}
                 index={index}
-                remove={remove}
+                removal={{ ...removal, lineKey: item.id }}
                 picks={picks}
                 allowedRates={allowedRates}
                 available={item.catalog_item_id ? stock[item.catalog_item_id] : undefined}
@@ -426,6 +440,8 @@ export default function SalesOrderCreate() {
     hasUnsavedEntries,
     discardEmptyDraft,
   )
+
+  const finishAction = useSalesOrderFinishAction(handleDone)
 
   useEffect(() => {
     if (preselectedCustomer) {
@@ -505,12 +521,28 @@ export default function SalesOrderCreate() {
           <SalesOrderLinesCard form={form} lines={lines} />
 
           <div className="flex justify-end gap-4">
-            <Button type="button" variant="outline" className="max-md:min-h-11" onClick={() => navigate('/sales-orders')}>
-              {t('shared.cancel')}
+            <Button variant="outline" className="max-md:min-h-11" asChild>
+              <Link
+                to="/sales-orders"
+                onClick={(event) => {
+                  // A plain click keeps the unsaved-entries prompt and the empty-draft cleanup; "open in new tab" stays a real link.
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                  event.preventDefault()
+                  void navigate('/sales-orders')
+                }}
+              >
+                {t('shared.cancel')}
+              </Link>
             </Button>
-            <Button type="button" size="lg" onClick={handleDone}>
-              {t('orders.create.done')}
-            </Button>
+            <RegistryActionButton
+              action={finishAction.action}
+              record={finishAction.record}
+              runContext={finishAction.context}
+              access={finishAction.access}
+              variant="default"
+              size="lg"
+              showIcon={false}
+            />
           </div>
         </form>
       </Form>

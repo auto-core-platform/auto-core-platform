@@ -1,16 +1,32 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveRelativeDay } from '@/lib/relative-day'
 
 describe('resolveRelativeDay', () => {
-  const now = new Date(2026, 11, 7, 15, 30)
-
-  it('resolves today to local midnight', () => {
-    expect(resolveRelativeDay('today', now)).toBe(new Date(2026, 11, 7).toISOString())
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
-  it('resolves tomorrow to the next local midnight, also across a month end', () => {
-    expect(resolveRelativeDay('tomorrow', now)).toBe(new Date(2026, 11, 8).toISOString())
-    expect(resolveRelativeDay('tomorrow', new Date(2026, 11, 31, 23, 59))).toBe(new Date(2027, 0, 1).toISOString())
+  const now = '2026-12-07'
+
+  it('resolves today to the Vienna midnight', () => {
+    expect(resolveRelativeDay('today', now)).toBe('2026-12-06T23:00:00.000Z')
+  })
+
+  it('resolves tomorrow to the next Vienna midnight, also across a month end', () => {
+    expect(resolveRelativeDay('tomorrow', now)).toBe('2026-12-07T23:00:00.000Z')
+    expect(resolveRelativeDay('tomorrow', '2026-12-31')).toBe('2026-12-31T23:00:00.000Z')
+  })
+
+  it('defaults to the Vienna day, not the UTC day, just after Vienna midnight', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-19T23:30:00Z'))
+    expect(resolveRelativeDay('today')).toBe('2026-12-19T23:00:00.000Z')
+    vi.setSystemTime(new Date('2026-12-19T22:30:00Z'))
+    expect(resolveRelativeDay('today')).toBe('2026-12-18T23:00:00.000Z')
+  })
+
+  it('uses the summer offset in summer', () => {
+    expect(resolveRelativeDay('today', '2026-07-01')).toBe('2026-06-30T22:00:00.000Z')
   })
 
   it('keeps other values unchanged', () => {

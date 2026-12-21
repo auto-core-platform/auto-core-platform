@@ -7,6 +7,42 @@ import {
 import type { HistoryPagination } from '../common/utils/history-pagination.util.js';
 
 export const CUSTOMER_VEHICLE_PARTY_LIMIT = 100;
+export const CUSTOMER_OPEN_ORDERS_LIMIT = 100;
+
+/** Open (not yet invoiced / cancelled) orders, filtered on the server so they never fall off the history page. */
+export function buildOpenSalesOrdersArgs(
+  tenantId: string,
+  customerId: string,
+  authorizedSiteIds: readonly string[],
+) {
+  return {
+    ...salesOrdersHistorySlice({ take: CUSTOMER_OPEN_ORDERS_LIMIT }),
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      site_id: { in: [...authorizedSiteIds] },
+      status: { not: 'INVOICED' },
+    },
+  } satisfies Prisma.SalesOrderFindManyArgs;
+}
+
+export function buildOpenWorkshopOrdersArgs(
+  tenantId: string,
+  customerId: string,
+  authorizedSiteIds: readonly string[],
+) {
+  return {
+    ...workshopOrdersHistorySlice('customer-detail', {
+      take: CUSTOMER_OPEN_ORDERS_LIMIT,
+    }),
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      site_id: { in: [...authorizedSiteIds] },
+      status: { notIn: ['INVOICED', 'CANCELLED'] },
+    },
+  } satisfies Prisma.WorkshopOrderFindManyArgs;
+}
 
 const DEFAULT_BILL_TO_SUMMARY_SELECT = {
   id: true,

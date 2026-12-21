@@ -19,6 +19,7 @@ vi.mock('@/api/mechanic')
 vi.mock('sonner', () => ({
   toast: {
     error: vi.fn(),
+    info: vi.fn(),
     success: vi.fn(),
   },
 }))
@@ -89,12 +90,12 @@ describe('useTaskLifecycle', () => {
       { wrapper },
     )
 
-  it('initializes with default dialog states and reasons', () => {
+  it('initializes with closed dialogs and no preselected switch reason (AUT-2612)', () => {
     const { result } = setupHook()
 
     expect(result.current.pauseDialogOpen).toBe(false)
     expect(result.current.switchDialogOpen).toBe(false)
-    expect(result.current.selectedSwitchReason).toBe('SWITCHED_TO_HIGHER_PRIORITY')
+    expect(result.current.selectedSwitchReason).toBeNull()
     expect(result.current.switchRetrying).toBe(false)
   })
 
@@ -111,8 +112,11 @@ describe('useTaskLifecycle', () => {
       expect(toast.error).not.toHaveBeenCalled()
     })
 
-    it('reloads and opens the switch dialog instead of a conflict toast on a 409 start', async () => {
-      mockStartMutateAsync.mockRejectedValue({ response: { status: 409 }, message: 'Conflict' })
+    it('names the running task and opens the switch dialog on LABOR_ENTRY_ALREADY_OPEN', async () => {
+      mockStartMutateAsync.mockRejectedValue({
+        response: { status: 409, data: { code: 'LABOR_ENTRY_ALREADY_OPEN', runningTaskId: 'other' } },
+        message: 'Conflict',
+      })
       const { result } = setupHook()
 
       await act(async () => {
@@ -121,7 +125,34 @@ describe('useTaskLifecycle', () => {
 
       expect(mockRefetch).toHaveBeenCalledOnce()
       expect(result.current.switchDialogOpen).toBe(true)
+      expect(toast.info).toHaveBeenCalledWith('Sie arbeiten bereits an einer Aufgabe.')
       expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('does not open the switch dialog for a 409 start without that code', async () => {
+      mockStartMutateAsync.mockRejectedValue({ response: { status: 409 }, message: 'Conflict' })
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handleStart()
+      })
+
+      expect(result.current.switchDialogOpen).toBe(false)
+      expect(toast.error).toHaveBeenCalledWith(http409)
+    })
+
+    it('shows the German text of LABOR_ENTRY_NOT_FOUND when pausing without a running entry', async () => {
+      mockPauseMutateAsync.mockRejectedValueOnce({
+        response: { status: 409, data: { code: 'LABOR_ENTRY_NOT_FOUND' } },
+        message: 'Conflict',
+      })
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handlePauseConfirm('WAITING_PARTS')
+      })
+
+      expect(toast.error).toHaveBeenCalledWith('Keine laufende Stempelung für diese Aufgabe.')
     })
 
     it('successfully starts the task and displays success toast', async () => {
@@ -392,6 +423,9 @@ describe('useTaskLifecycle', () => {
     it('opens the clock-in sheet instead of the retry-as-start toast when the switch is refused for attendance (AUT-1492)', async () => {
       mockSwitchMutateAsync.mockRejectedValueOnce(attendanceRequired)
       const { result } = setupHook(runningTask)
+      act(() => {
+        result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
 
       act(() => {
         result.current.setSwitchDialogOpen(true)
@@ -436,6 +470,9 @@ describe('useTaskLifecycle', () => {
       )
       mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired)
       const { result } = setupHook()
+      act(() => {
+        result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
 
       await act(async () => {
         await result.current.handleSwitchConfirm()
@@ -463,6 +500,9 @@ describe('useTaskLifecycle', () => {
     it('displays error toast when switch fails with non-409 error', async () => {
       mockSwitchMutateAsync.mockRejectedValueOnce(new Error('Server unavailable'))
       const { result } = setupHook()
+      act(() => {
+        result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
 
       await act(async () => {
         await result.current.handleSwitchConfirm()
@@ -478,6 +518,9 @@ describe('useTaskLifecycle', () => {
       mockStartMutateAsync.mockResolvedValueOnce({})
 
       const { result } = setupHook()
+      act(() => {
+        result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
 
       act(() => {
         result.current.setSwitchDialogOpen(true)
@@ -500,6 +543,9 @@ describe('useTaskLifecycle', () => {
       mockStartMutateAsync.mockRejectedValueOnce(conflictError)
 
       const { result } = setupHook()
+      act(() => {
+        result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
 
       await act(async () => {
         await result.current.handleSwitchConfirm()
@@ -517,6 +563,9 @@ describe('useTaskLifecycle', () => {
       mockStartMutateAsync.mockRejectedValueOnce(new Error('Start failed after retry'))
 
       const { result } = setupHook()
+      act(() => {
+        result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
 
       await act(async () => {
         await result.current.handleSwitchConfirm()

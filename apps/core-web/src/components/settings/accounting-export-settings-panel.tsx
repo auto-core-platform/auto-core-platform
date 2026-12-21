@@ -14,6 +14,8 @@ import { useTranslation } from 'react-i18next'
 import { SafeTrans } from '@/lib/i18n'
 import { useSearchParams } from 'react-router-dom'
 import { AutoPreview } from './auto-preview'
+import { RzlDraftFormatNotice } from './rzl-draft-format-notice'
+import { LeftOutNotice, LeftOutRunDetail, generatedToastDescription } from './accounting-export-left-out'
 import { ExportBackToReadinessLink } from './export-back-to-readiness-link'
 import { readAccountingExportScope } from '@/pages/finance/accounting-export-links'
 import { toast } from 'sonner'
@@ -51,6 +53,14 @@ import {
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DateField } from '@/components/ui/date-field'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import {
+  exportPeriodIssue,
+  generateBlockReason,
+  type ExportPeriodIssue,
+  type GenerateBlockReason,
+} from './accounting-export-period-issue'
 import { useFinanceSettings } from '@/api/useFinance'
 import { PeriodQuickSelect } from '@/components/period-quick-select'
 import { Label } from '@/components/ui/label'
@@ -118,6 +128,21 @@ function getBlockerSettingsLabel(tab: string, t: TFunction<'settings'>): string 
   }
 }
 
+const RZL_PROFILE_CODE = 'ACP-RZL-AT-EUR-1'
+
+/** Draft-format mark next to the export action; the preview names the profile for roles that cannot read it. */
+function ExportRzlDraftMark({
+  preview,
+  profile,
+}: {
+  preview: AccountingExportPreviewResponseDto | null
+  profile: { profile_code?: string | null } | undefined
+}) {
+  const profileCode = preview?.profileCode ?? profile?.profile_code
+  if (profileCode !== RZL_PROFILE_CODE) return null
+  return <RzlDraftFormatNotice testId="rzl-draft-format-notice-export" />
+}
+
 function exportSystemLabel(
   profile: { profile_code?: string | null } | undefined,
   t: TFunction<'settings'>,
@@ -130,7 +155,7 @@ function exportTargetLabel(
   t: TFunction<'settings'>,
 ): string {
   switch (profileCode) {
-    case 'ACP-RZL-AT-EUR-1':
+    case RZL_PROFILE_CODE:
       return t('accountingExport.overlap.systems.rzl')
     case 'ACP-BMD-AT-EUR-1':
       return t('accountingExport.overlap.systems.bmd')
@@ -205,6 +230,68 @@ function ExportPeriodQuickSelect({
       fiscalYearStartMonth={profile?.fiscal_year_start_month ?? financeSettings?.fiscal_year_start_month}
       onChange={onChange}
     />
+  )
+}
+
+const GENERATE_REASON_ID = 'export-generate-reason'
+
+function generateReasonLabel(t: TFunction<'settings'>, reason: GenerateBlockReason): string {
+  switch (reason) {
+    case 'period':
+      return t('accountingExport.generateReason.period')
+    case 'previewFirst':
+      return t('accountingExport.generateReason.previewFirst')
+    case 'profileSaving':
+      return t('accountingExport.generateReason.profileSaving')
+    default:
+      return t('accountingExport.generateReason.blocked')
+  }
+}
+const DATE_TO_ERROR_ID = 'export-date-to-error'
+
+/** From/To date fields with visible labels; a bad period is explained under "Bis" and blocks every request. */
+function ExportPeriodFields({
+  dateFrom,
+  dateTo,
+  issue,
+  onDateFromChange,
+  onDateToChange,
+}: {
+  dateFrom: string
+  dateTo: string
+  issue: ExportPeriodIssue | null
+  onDateFromChange: (value: string) => void
+  onDateToChange: (value: string) => void
+}) {
+  const { t } = useTranslation('settings')
+  return (
+    <>
+      <div className="grid gap-2">
+        <Label htmlFor="export-date-from" className={REQUIRED_LABEL_CLASS}>
+          {t('accountingExport.filters.dateFrom')}
+        </Label>
+        <DateField id="export-date-from" required value={dateFrom} onChange={onDateFromChange} />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="export-date-to" className={REQUIRED_LABEL_CLASS}>
+          {t('accountingExport.filters.dateTo')}
+        </Label>
+        <DateField
+          id="export-date-to"
+          required
+          value={dateTo}
+          minDate={dateFrom || undefined}
+          aria-invalid={issue ? true : undefined}
+          aria-describedby={issue ? DATE_TO_ERROR_ID : undefined}
+          onChange={onDateToChange}
+        />
+        {issue ? (
+          <p id={DATE_TO_ERROR_ID} role="alert" className="text-sm text-destructive">
+            {issue === 'reversed' ? t('accountingExport.period.reversed') : t('accountingExport.period.notClosed')}
+          </p>
+        ) : null}
+      </div>
+    </>
   )
 }
 
@@ -320,9 +407,17 @@ export function AccountingExportSettingsPanel({
     [legalEntities],
   )
 
-  const periodReady = Boolean(legalEntityId && dateFrom && dateTo)
+  const periodIssue = exportPeriodIssue(dateFrom, dateTo)
+  const periodReady = Boolean(legalEntityId && dateFrom && dateTo && !periodIssue)
   const profileSaveBlocking =
     profileSaveStatus === 'saving' || profileSaveStatus === 'error'
+  const generateReason = generateBlockReason({
+    periodIssue,
+    hasPreview: Boolean(preview),
+    canGenerate: Boolean(preview?.canGenerate),
+    profileSaveBlocking,
+  })
+  const generateReasonText = generateReason ? generateReasonLabel(t, generateReason) : null
 
   const invalidatePreview = React.useCallback(() => {
     setPreview(null)
@@ -346,7 +441,7 @@ export function AccountingExportSettingsPanel({
 
   const handlePreview = async () => {
     if (!periodReady) {
-      toast.error(t('accountingExport.toast.selectPeriod'))
+      if (!periodIssue) toast.error(t('accountingExport.toast.selectPeriod'))
       return
     }
 
@@ -360,11 +455,7 @@ export function AccountingExportSettingsPanel({
       setPreview(result)
       setAcknowledgeOverlap(false)
       if (result.overlaps.length > 0) {
-        toast.message(t('accountingExport.toast.overlapDetected'), {
-          description: t('accountingExport.toast.overlapDetectedDescription', {
-            system: exportSystem,
-          }),
-        })
+        toast.message(t('accountingExport.toast.overlapDetected'))
       }
     } catch (error: unknown) {
       setPreview(null)
@@ -408,10 +499,7 @@ export function AccountingExportSettingsPanel({
       setLastGeneratedId(created.id)
       setLastGeneratedSha256(created.sha256)
       toast.success(t('accountingExport.toast.generated'), {
-        description: t('accountingExport.toast.generatedDescription', {
-          documents: created.documentCount,
-          hash: truncateHash(created.sha256),
-        }),
+        description: generatedToastDescription(t, created, truncateHash(created.sha256)),
       })
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('accountingExport.toast.generateFailed')))
@@ -443,6 +531,12 @@ export function AccountingExportSettingsPanel({
         accessorKey: 'documentCount',
         enableSorting: false,
         header: t('accountingExport.history.columns.documents'),
+      },
+      {
+        accessorKey: 'leftOutCount',
+        enableSorting: false,
+        header: t('accountingExport.history.columns.leftOut'),
+        cell: ({ row }) => formatNumber(row.original.leftOutCount),
       },
       {
         accessorKey: 'createdAt',
@@ -562,6 +656,7 @@ export function AccountingExportSettingsPanel({
               )}
             </p>
           ) : null}
+          <ExportRzlDraftMark preview={preview} profile={accountingProfile} />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <AutoPreview allowed={canManageExports} periodReady={periodReady} start={handlePreview} />
@@ -574,15 +669,17 @@ export function AccountingExportSettingsPanel({
             disabled={!periodReady}
             onClick={() => void handlePreview()}
           />
-          <SettingsIconActionButton
-            pending={generateMutation.isPending}
-            idleIcon={<Play className="mr-2 h-4 w-4" />}
-            label={t('accountingExport.actions.generate')}
-            disabled={
-              !preview?.canGenerate || profileSaveBlocking || previewMutation.isPending
-            }
-            onClick={() => void runGenerate(false)}
-          />
+          <div className="flex flex-col items-end gap-1">
+            <SettingsIconActionButton
+              pending={generateMutation.isPending}
+              idleIcon={<Play className="mr-2 h-4 w-4" />}
+              label={t('accountingExport.actions.generate')}
+              disabled={generateReason !== null || previewMutation.isPending}
+              aria-describedby={disabledReasonDescribedBy(GENERATE_REASON_ID, generateReasonText)}
+              onClick={() => void runGenerate(false)}
+            />
+            <DisabledReason id={GENERATE_REASON_ID} reason={generateReasonText} />
+          </div>
           <SettingsIconActionButton
             variant="secondary"
             pending={isDownloading}
@@ -597,7 +694,7 @@ export function AccountingExportSettingsPanel({
         </div>
       </div>
 
-      <div className="grid gap-4 rounded-lg border bg-card p-6 shadow-sm md:grid-cols-3">
+      <div className="grid items-start gap-4 rounded-lg border bg-card p-6 shadow-sm md:grid-cols-3">
         <div className="md:col-span-3">
           <ExportPeriodQuickSelect
             legalEntityId={legalEntityId}
@@ -625,24 +722,13 @@ export function AccountingExportSettingsPanel({
             </SelectContent>
           </Select>
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="export-date-from">{t('accountingExport.filters.dateFrom')}</Label>
-          <DateField
-            id="export-date-from"
-            aria-label={t('accountingExport.filters.dateFrom')}
-            value={dateFrom}
-            onChange={setDateFrom}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="export-date-to">{t('accountingExport.filters.dateTo')}</Label>
-          <DateField
-            id="export-date-to"
-            aria-label={t('accountingExport.filters.dateTo')}
-            value={dateTo}
-            onChange={setDateTo}
-          />
-        </div>
+        <ExportPeriodFields
+          dateFrom={dateFrom}
+          dateTo={dateTo}
+          issue={periodIssue}
+          onDateFromChange={setDateFrom}
+          onDateToChange={setDateTo}
+        />
       </div>
 
       {selectedEntity ? (
@@ -712,7 +798,15 @@ export function AccountingExportSettingsPanel({
             </div>
           ) : null}
 
-          {preview.documentCount === 0 && preview.blockers.length === 0 ? (
+          <LeftOutNotice
+            count={preview.leftOut.documentCount}
+            gross={preview.leftOut.grossTotal}
+            documents={preview.leftOut.documents}
+            filename={`left-out-documents_${preview.dateFrom}_${preview.dateTo}.csv`}
+            scope={{ legalEntityId, dateFrom, dateTo }}
+          />
+
+          {preview.documentCount === 0 && preview.blockers.length === 0 && preview.leftOut.documentCount === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t('accountingExport.preview.emptyPeriod')}
             </p>
@@ -747,7 +841,12 @@ export function AccountingExportSettingsPanel({
 
           {preview.overlaps.length > 0 ? (
             <div className="rounded-md border border-warning/30 bg-warning/10 p-4 text-sm text-warning">
-              <p className="font-medium">{t('accountingExport.overlap.title')}</p>
+              <div className="flex items-center gap-1.5">
+                <p className="font-medium">{t('accountingExport.overlap.title')}</p>
+                <InfoHint label={t('accountingExport.overlap.infoAria')}>
+                  {t('accountingExport.overlap.warning', { system: exportSystem })}
+                </InfoHint>
+              </div>
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 {preview.overlaps.map((overlap) => (
                   <li key={overlap.id}>
@@ -762,9 +861,6 @@ export function AccountingExportSettingsPanel({
                   </li>
                 ))}
               </ul>
-              <p className="mt-2">
-                {t('accountingExport.overlap.warning', { system: exportSystem })}
-              </p>
               <div className="mt-3 flex items-start gap-2">
                 <Checkbox
                   id="export-overlap-ack"
@@ -839,6 +935,12 @@ export function AccountingExportSettingsPanel({
                   {formatDateTime(detailQuery.data.createdAt)}
                 </p>
               </div>
+              <LeftOutRunDetail
+                count={detailQuery.data.leftOutCount}
+                gross={detailQuery.data.leftOutGross}
+                documents={detailQuery.data.leftOutDocuments}
+                filename={`left-out-documents_${detailQuery.data.dateFrom}_${detailQuery.data.dateTo}.csv`}
+              />
               <Button
                 type="button"
                 className="w-full"
@@ -854,9 +956,6 @@ export function AccountingExportSettingsPanel({
                 <Download className="mr-2 h-4 w-4" />
                 {t('accountingExport.actions.downloadCsv')}
               </Button>
-              <p className="text-xs text-muted-foreground">
-                {t('accountingExport.detail.downloadNote')}
-              </p>
             </div>
           ) : (
             <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">

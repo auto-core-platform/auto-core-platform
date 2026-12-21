@@ -36,6 +36,7 @@ export type ExportPurchaseInvoice = {
   vendor_invoice_number: string;
   invoice_date: Date;
   total_amount: Prisma.Decimal;
+  legal_entity_id: string | null;
   vendor: { name: string; account_number: string | null };
   lines: PurchaseInvoiceLineFacts[];
 };
@@ -48,14 +49,18 @@ export type OwnedPurchaseInvoice = {
 };
 
 /**
- * Incoming bills carry no legal entity of their own. The owner is the entity of
- * the sites of their purchase orders; a bill without order lines belongs to the
- * only legal entity of the tenant, if there is exactly one.
+ * The owner is the legal entity stored on the bill (AUT-2882). Older bills
+ * without one fall back to the entity of the sites of their purchase orders; a
+ * bill without order lines belongs to the only legal entity of the tenant, if
+ * there is exactly one. Otherwise the owner stays null ("legal entity missing").
  */
 export function resolvePurchaseInvoiceOwner(
   invoice: ExportPurchaseInvoice,
   tenantLegalEntityIds: string[],
 ): { legalEntityId: string | null; siteId: string | null } {
+  if (invoice.legal_entity_id) {
+    return { legalEntityId: invoice.legal_entity_id, siteId: null };
+  }
   const orders = invoice.lines.flatMap((line) =>
     line.purchase_order_item ? [line.purchase_order_item.purchase_order] : [],
   );
@@ -97,6 +102,7 @@ export async function loadOwnedPurchaseInvoices(
         vendor_invoice_number: true,
         invoice_date: true,
         total_amount: true,
+        legal_entity_id: true,
         vendor: { select: { name: true, account_number: true } },
         lines: {
           select: {
@@ -123,7 +129,7 @@ export async function loadOwnedPurchaseInvoices(
       orderBy: [{ invoice_date: 'asc' }, { id: 'asc' }],
     }),
     prisma.legalEntity.findMany({
-      where: { tenant_id: tenantId },
+      where: { tenant_id: tenantId, is_active: true },
       select: { id: true },
     }),
   ]);
@@ -218,7 +224,7 @@ function purchaseBookingText(
     .concat(marker);
 }
 
-/** One credit row per VAT rate and tax code: creditor (Konto) against the expense account. */
+/** One credit row per VAT rate and tax code: creditor (Konto) against the expense account; negative sums are debit rows. */
 export function buildPurchaseInvoiceRows(
   invoice: ExportPurchaseInvoice,
   documentDate: string,
@@ -253,30 +259,36 @@ export function buildPurchaseInvoiceRows(
   }
   return [...buckets.values()]
     .sort((left, right) => Number(left.rate) - Number(right.rate))
-    .map((bucket) => ({
-      documentId: invoice.id,
-      documentKind: 'PURCHASE_INVOICE' as const,
-      documentNumber: invoice.vendor_invoice_number,
-      documentDate,
-      lineId: bucket.lineId,
-      polarity: 'H' as const,
-      net: bucket.net.toFixed(2),
-      tax: bucket.gross.minus(bucket.net).toFixed(2),
-      taxRate: bucket.rate,
-      taxCode: bucket.taxCode,
-      gross: bucket.gross.toFixed(2),
-      debtorAccount: (invoice.vendor.account_number ?? '').trim(),
-      revenueAccount: expenseAccount,
-      // Only DATEV carries Vorsteuer keys; AT profiles resolve a Steuercode from the rate.
-      buKey:
-        rules.countryIso === 'DE'
-          ? (DATEV_INPUT_TAX_KEY_BY_RATE.get(bucket.rate) ?? null)
-          : null,
-      bookingText: purchaseBookingText(
-        invoice.vendor_invoice_number,
-        bucket.taxCode,
-      ),
-    }));
+    .map((bucket) => {
+      // A negative sum (return line) is written on the opposite side with a positive amount.
+      const reversed = bucket.gross.isNegative();
+      const money = (value: Prisma.Decimal): string =>
+        (reversed ? value.abs() : value).toFixed(2);
+      return {
+        documentId: invoice.id,
+        documentKind: 'PURCHASE_INVOICE' as const,
+        documentNumber: invoice.vendor_invoice_number,
+        documentDate,
+        lineId: bucket.lineId,
+        polarity: reversed ? ('S' as const) : ('H' as const),
+        net: money(bucket.net),
+        tax: money(bucket.gross.minus(bucket.net)),
+        taxRate: bucket.rate,
+        taxCode: bucket.taxCode,
+        gross: money(bucket.gross),
+        debtorAccount: (invoice.vendor.account_number ?? '').trim(),
+        revenueAccount: expenseAccount,
+        // Only DATEV carries Vorsteuer keys; AT profiles resolve a Steuercode from the rate.
+        buKey:
+          rules.countryIso === 'DE'
+            ? (DATEV_INPUT_TAX_KEY_BY_RATE.get(bucket.rate) ?? null)
+            : null,
+        bookingText: purchaseBookingText(
+          invoice.vendor_invoice_number,
+          bucket.taxCode,
+        ),
+      };
+    });
 }
 
 export function buildPurchaseInvoiceCandidate(
@@ -285,6 +297,15 @@ export function buildPurchaseInvoiceCandidate(
 ): AccountingExportCandidate {
   const { invoice } = owned;
   const blockers = collectBlockersForPurchaseInvoice(invoice, rules);
+  if (owned.legalEntityId === null) {
+    blockers.unshift(
+      blocker(
+        invoice,
+        'MISSING_LEGAL_ENTITY',
+        'The bill is not assigned to a legal entity.',
+      ),
+    );
+  }
   const date = invoice.invoice_date.toISOString().slice(0, 10);
   return {
     id: invoice.id,
@@ -314,7 +335,7 @@ export function buildPurchaseInvoiceCandidate(
   };
 }
 
-/** Bills of one legal entity. A bill that no single legal entity owns cannot be assigned and is left out. */
+/** Bills of one legal entity, plus bills without a legal entity: those are listed as blocked, never dropped (AUT-2882). */
 async function loadEntityPurchaseInvoices(
   prisma: PrismaService,
   tenantId: string,
@@ -328,7 +349,10 @@ async function loadEntityPurchaseInvoices(
     dateFrom,
     dateTo,
   );
-  return owned.filter((entry) => entry.legalEntityId === legalEntityId);
+  return owned.filter(
+    (entry) =>
+      entry.legalEntityId === legalEntityId || entry.legalEntityId === null,
+  );
 }
 
 /** Candidates of one legal entity; profiles without incoming-bill support get them as blocked. */

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { AutoCorePage } from './AutoCorePage'
+import { ensureDefaultScopeContextHandshake } from '../utils/scope-context-handshake'
 
 export function bankTransaction(overrides: Record<string, unknown>) {
   return {
@@ -22,7 +23,13 @@ export function bankTransaction(overrides: Record<string, unknown>) {
   }
 }
 
-export function bankSuggestion(invoiceId: string, invoiceNumber: string, amount: string, score = 90) {
+export function bankSuggestion(
+  invoiceId: string,
+  invoiceNumber: string,
+  amount: string,
+  score = 90,
+  reasons: { code: string; value: string }[] = [{ code: 'INVOICE_NO_IN_REFERENCE', value: invoiceNumber }],
+) {
   return {
     invoiceId,
     invoiceNumber,
@@ -31,7 +38,7 @@ export function bankSuggestion(invoiceId: string, invoiceNumber: string, amount:
     remainingInvoiceAmount: '0.00',
     unallocatedTransferAmount: '0.00',
     score,
-    reasons: [{ code: 'INVOICE_NO_IN_REFERENCE', value: invoiceNumber }],
+    reasons,
   }
 }
 
@@ -39,6 +46,9 @@ type MockOptions = {
   transaction: { id: string } & Record<string, unknown>
   suggestions: unknown[]
   referencedInvoices?: unknown[]
+  /** Transfers recorded by hand that the statement line can take over (AUT-2913). */
+  recordedTransfers?: unknown[]
+  onLink?: (body: unknown) => void
   onConfirm?: (url: string, body: unknown) => void
   /** Status code for the confirm call; defaults to a fully allocating 200. */
   confirmStatus?: number
@@ -47,6 +57,12 @@ type MockOptions = {
   transactionsFor?: (status: string) => unknown[]
   onUndo?: (body: unknown) => void
   undoResponse?: unknown
+  /** Status code for the undo call; defaults to 200. */
+  undoStatus?: number
+  /** Tab counts per request; defaults to one open transaction with the transaction amount. */
+  summaryFor?: () => { unmatchedCount: number; unmatchedOpenAmount: string; matchedCount?: number }
+  /** Called for every suggestions request of the transaction. */
+  onSuggestions?: () => void
 }
 
 /** Tab counts and open sum; every bank page load requests them next to the list. */
@@ -61,13 +77,21 @@ export async function mockBankTransactionSummary(page: Page, unmatchedCount = 1,
 }
 
 export async function mockBankReconciliationApis(page: Page, options: MockOptions) {
-  const { transaction, suggestions, referencedInvoices = [], onConfirm, onUndo } = options
+  const { transaction, suggestions, referencedInvoices = [], recordedTransfers = [], onConfirm, onUndo, onLink } = options
+  // A validated scope, as in production: without it the list offers "Liste aktualisieren" and shifts the rows.
+  await ensureDefaultScopeContextHandshake(page)
   const json = (body: unknown, status = 200) => ({
     status,
     contentType: 'application/json',
     body: JSON.stringify(body),
   })
-  await mockBankTransactionSummary(page, 1, String(transaction.amount))
+  if (options.summaryFor) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/summary'), (route) =>
+      route.fulfill(json({ matchedCount: 0, ignoredCount: 0, ...options.summaryFor?.() })),
+    )
+  } else {
+    await mockBankTransactionSummary(page, 1, String(transaction.amount))
+  }
   await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/imports/accounts'), (route) =>
     route.fulfill(json({ data: [] })),
   )
@@ -78,7 +102,19 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
   })
   await page.route(
     AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/suggestions`),
-    (route) => route.fulfill(json({ data: suggestions, referencedInvoices })),
+    (route) => {
+      options.onSuggestions?.()
+      return route.fulfill(json({ data: suggestions, referencedInvoices, recordedTransfers }))
+    },
+  )
+  await page.route(
+    AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/link-payment`),
+    (route) => {
+      onLink?.(route.request().postDataJSON())
+      return route.fulfill(
+        json({ id: transaction.id, status: 'MATCHED', version: 2, unallocatedAmount: '0.00', allocations: [] }),
+      )
+    },
   )
   await page.route(
     AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/confirm`),
@@ -100,7 +136,7 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
     AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/undo`),
     (route) => {
       onUndo?.(route.request().postDataJSON())
-      return route.fulfill(json(options.undoResponse ?? { id: transaction.id, status: 'UNMATCHED', version: 3, unallocatedAmount: '0.00', allocations: [] }))
+      return route.fulfill(json(options.undoResponse ?? { id: transaction.id, status: 'UNMATCHED', version: 3, unallocatedAmount: '0.00', allocations: [] }, options.undoStatus))
     },
   )
 }

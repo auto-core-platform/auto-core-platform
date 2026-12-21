@@ -9,6 +9,8 @@ import {
 import { optimisticMutationOptions } from "@/lib/optimistic-mutation";
 import type { components } from "./generated/openapi";
 import { fetchWithAuth } from "./client";
+import { ClientValidationError } from "./api-error";
+import { isNetworkError } from "./network-error";
 import { createHttpError, getErrorMessageFromResponse as getErrorMessage, throwHttpError } from "@/lib/error-utils";
 
 export type MechanicQueueItem = components["schemas"]["MechanicQueueItemDto"];
@@ -242,14 +244,26 @@ export function useMechanicTaskDetail(taskId: string) {
   });
 }
 
+/** AUT-2999: offline fails at once with a plain "not saved" text; nothing is queued for the reconnect. */
+async function fetchMechanicWrite(input: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetchWithAuth(input, init);
+  } catch (error) {
+    if (isNetworkError(error)) throw new ClientValidationError(i18n.t("errors:generic.offline"));
+    throw error;
+  }
+}
+
 const startTaskOptimistic = mechanicQueueLifecycleOptimistic(() => "IN_PROGRESS");
 
 export function useStartTask() {
   return useMutation({
+    networkMode: "always",
+    retry: false,
     ...startTaskOptimistic,
     mutationFn: async ({ taskId, clockIn }: { taskId: string; clockIn?: boolean }) => {
       // AUT-1492: clockIn also books "Kommen" in the same request when the mechanic is not clocked in.
-      const response = await fetchWithAuth(
+      const response = await fetchMechanicWrite(
         `/api/mechanic/tasks/${encodeURIComponent(taskId)}/start`,
         clockIn
           ? {
@@ -274,6 +288,8 @@ const switchTaskOptimistic = mechanicQueueLifecycleOptimistic<{
 
 export function useSwitchTask() {
   return useMutation({
+    networkMode: "always",
+    retry: false,
     ...switchTaskOptimistic,
     mutationFn: async ({
       taskId,
@@ -282,7 +298,7 @@ export function useSwitchTask() {
       taskId: string;
       payload: SwitchTaskPayload;
     }) => {
-      const response = await fetchWithAuth(
+      const response = await fetchMechanicWrite(
         `/api/mechanic/tasks/${encodeURIComponent(taskId)}/switch`,
         {
           method: "POST",
@@ -305,6 +321,8 @@ const pauseTaskOptimistic = mechanicQueueLifecycleOptimistic<
 
 export function usePauseTask() {
   return useMutation({
+    networkMode: "always",
+    retry: false,
     ...pauseTaskOptimistic,
     mutationFn: async ({
       taskId,
@@ -313,7 +331,7 @@ export function usePauseTask() {
       taskId: string;
       payload: PauseTaskPayload;
     }) => {
-      const response = await fetchWithAuth(
+      const response = await fetchMechanicWrite(
         `/api/mechanic/tasks/${encodeURIComponent(taskId)}/pause`,
         {
           method: "POST",
@@ -333,9 +351,11 @@ const completeTaskOptimistic = mechanicQueueLifecycleOptimistic(() => "DONE");
 
 export function useCompleteTask() {
   return useMutation({
+    networkMode: "always",
+    retry: false,
     ...completeTaskOptimistic,
     mutationFn: async ({ taskId }: { taskId: string }) => {
-      const response = await fetchWithAuth(
+      const response = await fetchMechanicWrite(
         `/api/mechanic/tasks/${encodeURIComponent(taskId)}/complete`,
         { method: "POST" },
       );
@@ -377,9 +397,11 @@ const saveDiagnosticsOptimistic = optimisticMutationOptions<
 
 export function useSaveDiagnostics() {
   return useMutation({
+    networkMode: "always",
+    retry: false,
     ...saveDiagnosticsOptimistic,
     mutationFn: async ({ taskId, payload }: SaveDiagnosticsVariables) => {
-      const response = await fetchWithAuth(
+      const response = await fetchMechanicWrite(
         `/api/mechanic/tasks/${encodeURIComponent(taskId)}/diagnostics`,
         {
           method: "PATCH",
@@ -552,6 +574,8 @@ export function useReceiveAllParts() {
 
 export function useCreateMediaUploadPolicy() {
   return useMutation({
+    networkMode: "always",
+    retry: false,
     mutationFn: async ({
       taskId,
       payload,
@@ -559,7 +583,7 @@ export function useCreateMediaUploadPolicy() {
       taskId: string;
       payload: RequestMediaUploadPayload;
     }) => {
-      const response = await fetchWithAuth(
+      const response = await fetchMechanicWrite(
         `/api/mechanic/tasks/${encodeURIComponent(taskId)}/media/uploads`,
         {
           method: "POST",
@@ -577,6 +601,8 @@ export function useCreateMediaUploadPolicy() {
 
 export function useSaveMediaMetadata() {
   return useMutation({
+    networkMode: "always",
+    retry: false,
     mutationFn: async ({
       taskId,
       payload,
@@ -584,7 +610,7 @@ export function useSaveMediaMetadata() {
       taskId: string;
       payload: CreateMediaPayload;
     }) => {
-      const response = await fetchWithAuth(
+      const response = await fetchMechanicWrite(
         `/api/mechanic/tasks/${encodeURIComponent(taskId)}/media`,
         {
           method: "POST",
@@ -612,6 +638,8 @@ export function useSaveMediaMetadata() {
  */
 export function useUploadVoiceNote() {
   return useMutation({
+    networkMode: "always",
+    retry: false,
     mutationFn: async ({
       taskId,
       audio,
@@ -628,7 +656,7 @@ export function useUploadVoiceNote() {
       }
       const form = new FormData();
       form.append("audio", audio, getVoiceNoteFilename(audio));
-      const response = await fetchWithAuth(
+      const response = await fetchMechanicWrite(
         `/api/mechanic/tasks/${encodeURIComponent(taskId)}/voice-notes`,
         { method: "POST", body: form },
       );

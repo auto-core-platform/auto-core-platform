@@ -299,7 +299,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await widgets.scrollIntoViewIfNeeded()
       await attach(page, testInfo, 'dashboard-gewaehrleistung-widget-added-de-desktop')
 
-      await widgets.getByRole('button', { name: 'Gewährleistung endet Liste', exact: true }).click()
+      await widgets.getByRole('button', { name: 'Gewährleistung endet', exact: true }).click()
       await expect(page).toHaveURL(/\/vehicles\/gewaehrleistung-due\?days=30/)
       await expect(page.getByLabel('Zeitraum')).toHaveValue('30')
       await expect(page.getByText('GW-100')).toBeVisible()

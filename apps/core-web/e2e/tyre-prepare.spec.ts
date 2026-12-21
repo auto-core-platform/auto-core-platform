@@ -133,20 +133,22 @@ test.describe('Reifen vorbereiten (AUT-1140)', () => {
       const bins = page.locator('li p.text-2xl')
       await expect(bins).toHaveText(['R1 · F4', 'R2 · F1', 'R3 · F2'])
       await expectNoOverflow(page)
-      for (const toggle of await page.getByRole('button', { name: 'Bereitgestellt' }).all()) {
+      for (const toggle of await page.getByRole('button', { name: 'Bereitstellen' }).all()) {
         expect((await toggle.boundingBox())?.height).toBeGreaterThanOrEqual(44)
       }
       await attach(page, testInfo, `tyre-prepare-list-sorted-de-${width}`)
 
-      const first = page.getByTestId('prepare-row-order-A:set-A').getByRole('button', { name: 'Bereitgestellt' })
-      await first.click()
-      await expect(first).toHaveAttribute('aria-pressed', 'true')
+      const row = page.getByTestId('prepare-row-order-A:set-A')
+      await row.getByRole('button', { name: 'Bereitstellen' }).click()
+      // AUT-2612: the done state is a check on the card, the button now says what it does.
+      const undo = row.getByRole('button', { name: 'Zurücknehmen' })
+      await expect(undo).toBeVisible()
       await expect(page.getByText('Rückgängig')).toBeVisible()
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await attach(page, testInfo, `tyre-prepare-ticked-undo-toast-de-${width}`)
 
       await page.getByRole('button', { name: 'Rückgängig' }).click()
-      await expect(first).toHaveAttribute('aria-pressed', 'false')
+      await expect(row.getByRole('button', { name: 'Bereitstellen' })).toBeVisible()
       expect(state.puts).toBe(1)
       expect(state.deletes).toBe(1)
       await attach(page, testInfo, `tyre-prepare-undone-de-${width}`)
@@ -181,7 +183,7 @@ test.describe('Reifen vorbereiten (AUT-1140)', () => {
 
     await tileLink.click()
     await expect(page).toHaveURL(/\/workshop\/tyre-storage\/prepare$/)
-    await page.getByTestId('prepare-row-order-A:set-A').getByRole('button', { name: 'Bereitgestellt' }).click()
+    await page.getByTestId('prepare-row-order-A:set-A').getByRole('button', { name: 'Bereitstellen' }).click()
     await expect(page.getByText('2 von 3 offen')).toBeVisible()
     await page.goto('/dashboard')
     await expect(page.locator('.rounded-xl').filter({ has: page.getByRole('link', { name: /Reifen vorbereiten/ }) })).toContainText('2 / 3 offen')
@@ -197,10 +199,13 @@ test.describe('Reifen vorbereiten (AUT-1140)', () => {
     await page.getByRole('link', { name: 'Reifen' }).click()
     await expect(page).toHaveURL(/\/workshop\/tyre-storage\/prepare$/)
 
-    const toggle = page.getByTestId('prepare-row-order-A:set-A').getByRole('button', { name: 'Bereitgestellt' })
-    await toggle.click()
+    // AUT-2612: the page has a side margin like the other mechanic pages.
+    const heading = await page.getByRole('heading', { name: 'Reifen vorbereiten' }).boundingBox()
+    expect(heading?.x).toBeGreaterThanOrEqual(12)
+    await expect(page.getByLabel('Sortierung')).toBeVisible()
+    await page.getByTestId('prepare-row-order-A:set-A').getByRole('button', { name: 'Bereitstellen' }).click()
 
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('prepare-row-order-A:set-A').getByRole('button', { name: 'Zurücknehmen' })).toBeVisible()
     expect(state.puts).toBe(1)
     await attach(page, testInfo, 'tyre-prepare-tech-ticked-de-375')
 

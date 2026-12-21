@@ -54,6 +54,7 @@ function rzlProfile(overrides: Partial<AccountingProfileRecord> = {}): Accountin
     export_missing_fields: ['steuercode_vat13', 'steuercode_vat10'],
     mapping_rules: [],
     required_source_categories: [],
+    optional_source_categories: [],
     mapping_readiness: { is_ready: true, missing_fields: [], unmapped_categories: [] },
     ...overrides,
   } as AccountingProfileRecord
@@ -69,6 +70,22 @@ afterEach(() => {
 })
 
 describe('LegalEntityAccountingProfileForm (RZL)', () => {
+  it('marks the file as a draft format in DE and lists the columns behind the info hint', async () => {
+    render(<LegalEntityAccountingProfileForm entity={atEntity} />)
+
+    expect(screen.getByText(rzl.draft.text)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: rzl.draft.columnsAria }))
+    expect(await screen.findByText(rzl.draft.columns.openItemMode)).toBeInTheDocument()
+  })
+
+  it('translates the draft notice and every column description into EN', () => {
+    const enRzl = enSettings.legalEntities.profile.rzl
+    expect(enRzl.draft.text).not.toBe(rzl.draft.text)
+    for (const key of Object.keys(rzl.draft.columns) as Array<keyof typeof rzl.draft.columns>) {
+      expect(enRzl.draft.columns[key]).toBeTruthy()
+    }
+  })
+
   it('shows the RZL configuration with the release toggle disabled while the flag is off', () => {
     render(<LegalEntityAccountingProfileForm entity={atEntity} />)
 
@@ -133,6 +150,28 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
     })
   })
 
+  it('AUT-2596: saves both accounts of stock bookings and shows stored values', async () => {
+    profileFixture = rzlProfile({
+      serializer_params: {
+        stockAdjustmentAccount: '3200',
+        rzl: { firmNumber: 'FN-1', steuercodes: { vat20: '20', vat13: null, vat10: null } },
+      },
+    })
+    updateMutateAsync.mockResolvedValue({ ...profileFixture, version: 2 })
+    render(<LegalEntityAccountingProfileForm entity={atEntity} />)
+
+    const stockAccounts = deSettings.legalEntities.profile.stockAccounts
+    expect(screen.getByLabelText(stockAccounts.counterLabel)).toHaveValue('3200')
+    expect(screen.getByLabelText(stockAccounts.stockLabel)).toHaveValue('')
+    fireEvent.change(screen.getByLabelText(stockAccounts.stockLabel), { target: { value: '1100' } })
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled(), { timeout: 3000 })
+    expect(updateMutateAsync.mock.calls[0][0].serializerParams).toMatchObject({
+      stockAdjustmentStockAccount: '1100',
+      stockAdjustmentAccount: '3200',
+    })
+  })
+
   it('AUT-2430: shows a stored expense account and does not drop it when another field changes', async () => {
     profileFixture = rzlProfile({
       serializer_params: { purchaseExpenseAccount: '5000', rzl: { firmNumber: 'FN-1' } },
@@ -147,16 +186,13 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
     expect(updateMutateAsync.mock.calls[0][0].serializerParams.purchaseExpenseAccount).toBe('5000')
   })
 
-  it('AUT-1310: shows the accounting system as a selection and the codes only read-only under technical details', () => {
+  it('AUT-1310/AUT-2599: shows the accounting system as a selection and no technical details block', () => {
     const profile = deSettings.legalEntities.profile
     render(<LegalEntityAccountingProfileForm entity={atEntity} />)
 
     expect(screen.getByRole('combobox', { name: profile.fields.system })).toHaveTextContent(profile.system.options.rzl)
-    expect(screen.queryByRole('textbox', { name: profile.fields.profileCode })).not.toBeInTheDocument()
-    expect(screen.queryByRole('textbox', { name: profile.fields.formatVersion })).not.toBeInTheDocument()
-    const details = screen.getByTestId('profile-technical-details')
-    expect(details).toHaveTextContent('ACP-RZL-AT-EUR-1')
-    expect(details).toHaveTextContent('RZL-FIBU-IMPORT-ACP-DRAFT-1')
+    expect(screen.queryByTestId('profile-technical-details')).not.toBeInTheDocument()
+    expect(screen.queryByText('ACP-RZL-AT-EUR-1')).not.toBeInTheDocument()
   })
 
   it('AUT-1310: explains in plain language why a BMD profile cannot export yet', () => {
@@ -208,7 +244,8 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
     render(<LegalEntityAccountingProfileForm entity={atEntity} />)
 
     expect(screen.getByRole('checkbox')).toBeEnabled()
-    expect(screen.getByText(rzl.released)).toBeInTheDocument()
+    expect(screen.queryByText(rzl.notReleased)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Wird nur vom RZL-CSV-Export|In dieser Umgebung freigegeben/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Für den Export fehlt/)).not.toBeInTheDocument()
   })
 

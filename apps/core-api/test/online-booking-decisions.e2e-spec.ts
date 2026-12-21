@@ -1376,6 +1376,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     try {
       const accepted = await heldRequest();
       const rejected = await heldRequest();
+      emit.mockClear();
       await post(salesToken, `${accepted.id}/accept`).expect(200);
       await post(salesToken, `${rejected.id}/reject`, {
         reason: 'CONTACT_US',
@@ -1539,6 +1540,28 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       'Existing note\nOnline-Buchungsanfrage: Hour: Brake noise',
     );
     expect(await holdsOnBay(window)).toBe(0);
+    // AUT-2713: the order keeps its appointment, the order id is stored on the request, and the unique order link stays empty.
+    expect(stored.scheduled_start_at?.toISOString()).toBe(
+      order.scheduled_start_at?.toISOString(),
+    );
+    expect(stored.scheduled_start_at?.toISOString()).not.toBe(
+      window.start.toISOString(),
+    );
+    const storedRequest = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(storedRequest.attached_order_id).toBe(order.id);
+    expect(stored.online_booking_request_id).toBeNull();
+    const history = await request(app.getHttpServer())
+      .get(`/api/online-booking/requests/history?q=${plate}`)
+      .set(headers(salesToken))
+      .expect(200);
+    const rows = (history.body as { items: Array<{ id: string }> }).items;
+    expect(rows.find((item) => item.id === id)).toMatchObject({
+      orderId: order.id,
+      orderNumber: order.order_number,
+      attached: true,
+    });
     expect(notifier.accepted.length).toBe(mailsBefore + 1);
     const outbox = await prisma.notificationOutbox.findFirstOrThrow({
       where: { tenant_id: tenantId, source_entity_id: id },

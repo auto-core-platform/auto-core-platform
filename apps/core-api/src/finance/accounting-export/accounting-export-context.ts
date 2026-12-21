@@ -11,7 +11,10 @@ import {
   loadAccountingExportCandidates,
   loadTenantOwnershipBlockers,
 } from './accounting-export-candidates.js';
-import { isLeftOutOfExport } from './accounting-export-left-out.js';
+import {
+  isLeftOutOfExport,
+  summarizeLeftOut,
+} from './accounting-export-left-out.js';
 import {
   assertClosedExportPeriod,
   assertValidExportDateRange,
@@ -23,6 +26,7 @@ import {
   listAccountingExportSites,
 } from './accounting-export-scope.js';
 import type { PreviewAccountingExportDto } from './dto/accounting-export.dto.js';
+import { loadExportLockDate } from '../legal-entity-finance-settings.helpers.js';
 
 async function findOverlappingRuns(
   prisma: PrismaService,
@@ -102,6 +106,7 @@ async function loadCandidateData(
   ]);
   return {
     candidates: candidates.filter((candidate) => !isLeftOutOfExport(candidate)),
+    leftOut: summarizeLeftOut(candidates),
     ownershipBlockers,
   };
 }
@@ -128,7 +133,7 @@ export async function buildValidatedExportContext(
 
   const settings = await prisma.financeSettings.findFirst({
     where: { tenant_id: tenantId },
-    select: { lock_date: true, fiscal_year_start_month: true },
+    select: { fiscal_year_start_month: true },
   });
 
   const profile = await prisma.legalEntityAccountingProfile.findFirst({
@@ -153,7 +158,10 @@ export async function buildValidatedExportContext(
     fiscalYearStartMonth,
   );
 
-  assertClosedExportPeriod(dateTo, settings?.lock_date ?? null);
+  assertClosedExportPeriod(
+    dateTo,
+    await loadExportLockDate(prisma, tenantId, dto.legalEntityId),
+  );
 
   const sites = await listAccountingExportSites(
     prisma,
@@ -169,7 +177,7 @@ export async function buildValidatedExportContext(
     sites,
   );
 
-  const { candidates, ownershipBlockers } = await loadCandidateData(
+  const { candidates, leftOut, ownershipBlockers } = await loadCandidateData(
     prisma,
     tenantId,
     currentUser.id,
@@ -193,6 +201,7 @@ export async function buildValidatedExportContext(
     profile,
     sites,
     candidates,
+    leftOut,
     ownershipBlockers,
     profileBlockers: buildProfileExportBlockers(profile),
     overlaps,

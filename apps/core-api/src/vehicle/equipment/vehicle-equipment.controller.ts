@@ -1,14 +1,15 @@
 import {
+  UseGuards,
   BadRequestException,
   Body,
   Controller,
   Get,
   Param,
-  ParseUUIDPipe,
   Patch,
   Put,
   Query,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import {
   ApiOkResponse,
   ApiOperation,
@@ -23,6 +24,7 @@ import {
   VehicleEquipmentOptionDto,
   VehicleEquipmentOptionListResponseDto,
 } from './dto/vehicle-equipment.dto.js';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 
 function parsePositiveIntQuery(
   value: string | undefined,
@@ -50,6 +52,7 @@ function parsePositiveIntQuery(
 
 @ApiTags('vehicle-equipment')
 @Controller()
+@UseGuards(PermissionGuard)
 export class VehicleEquipmentController {
   constructor(private readonly equipment: VehicleEquipmentService) {}
 
@@ -73,7 +76,7 @@ export class VehicleEquipmentController {
   @ApiOperation({ summary: 'Activate or deactivate a tenant equipment option' })
   @ApiOkResponse({ type: VehicleEquipmentOptionDto })
   patchOption(
-    @Param('optionId', ParseUUIDPipe) optionId: string,
+    @Param('optionId', ResourceIdPipe) optionId: string,
     @Body() dto: PatchVehicleEquipmentOptionDto,
   ) {
     return this.equipment.patchOption(optionId, dto);
@@ -84,7 +87,7 @@ export class VehicleEquipmentController {
     summary: 'Get equipment for the current stock cycle of a stock vehicle',
   })
   @ApiOkResponse({ type: VehicleEquipmentAssignmentDto })
-  getAssignment(@Param('vehicleId', ParseUUIDPipe) vehicleId: string) {
+  getAssignment(@Param('vehicleId', ResourceIdPipe) vehicleId: string) {
     return this.equipment.getVehicleEquipment(vehicleId);
   }
 
@@ -94,7 +97,7 @@ export class VehicleEquipmentController {
   })
   @ApiOkResponse({ type: VehicleEquipmentAssignmentDto })
   replaceAssignment(
-    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
     @Body() dto: ReplaceVehicleEquipmentDto,
   ) {
     return this.equipment.replaceVehicleEquipment(vehicleId, dto);

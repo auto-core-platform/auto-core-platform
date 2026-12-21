@@ -124,7 +124,8 @@ describe('VehicleService', () => {
 
   it('searches exact legacy vehicle numbers across sources within the tenant', async () => {
     prisma.externalIdMapping.findMany.mockResolvedValue([
-      { entity_id: 'vehicle-1' }, { entity_id: 'vehicle-2' },
+      { entity_id: 'vehicle-1' },
+      { entity_id: 'vehicle-2' },
     ]);
     prisma.vehicle.findMany.mockResolvedValue([]);
     prisma.vehicle.count.mockResolvedValue(0);
@@ -132,33 +133,67 @@ describe('VehicleService', () => {
     await service.findAll({ search: '00123' });
 
     expect(prisma.externalIdMapping.findMany).toHaveBeenCalledWith({
-      where: { tenant_id: tenantId, entity_type: 'VEHICLE', external_id: '00123' },
+      where: {
+        tenant_id: tenantId,
+        entity_type: 'VEHICLE',
+        external_id: '00123',
+      },
       select: { entity_id: true },
     });
     expect(prisma.vehicle.findMany.mock.calls[0][0].where).toMatchObject({
       tenant_id: tenantId,
       OR: expect.arrayContaining([{ id: { in: ['vehicle-1', 'vehicle-2'] } }]),
     });
-    expect(prisma.vehicle.count.mock.calls[0][0].where).toEqual(prisma.vehicle.findMany.mock.calls[0][0].where);
+    expect(prisma.vehicle.count.mock.calls[0][0].where).toEqual(
+      prisma.vehicle.findMany.mock.calls[0][0].where,
+    );
   });
 
   it('loads legacy vehicle numbers in one lookup for the whole page', async () => {
-    prisma.vehicle.findMany.mockResolvedValue([{ id: 'vehicle-1' }, { id: 'vehicle-2' }]);
+    prisma.vehicle.findMany.mockResolvedValue([
+      { id: 'vehicle-1' },
+      { id: 'vehicle-2' },
+    ]);
     prisma.vehicle.count.mockResolvedValue(2);
     prisma.externalIdMapping.findMany.mockResolvedValue([
-      { entity_id: 'vehicle-1', source_system: 'legacy_system:company_a', external_id: '00123' },
-      { entity_id: 'vehicle-2', source_system: 'legacy_system:company_b', external_id: '00123' },
+      {
+        entity_id: 'vehicle-1',
+        source_system: 'legacy_system:company_a',
+        external_id: '00123',
+      },
+      {
+        entity_id: 'vehicle-2',
+        source_system: 'legacy_system:company_b',
+        external_id: '00123',
+      },
     ]);
 
     const result = await service.findAll({ page: 1, pageSize: 25 });
 
-    expect(result.data?.map((vehicle) => ({ id: vehicle.id, legacy_ids: Reflect.get(vehicle, 'legacy_ids') }))).toEqual([
-      { id: 'vehicle-1', legacy_ids: [{ source_system: 'legacy_system:company_a', external_id: '00123' }] },
-      { id: 'vehicle-2', legacy_ids: [{ source_system: 'legacy_system:company_b', external_id: '00123' }] },
+    expect(
+      result.data?.map((vehicle) => ({
+        id: vehicle.id,
+        legacy_ids: Reflect.get(vehicle, 'legacy_ids'),
+      })),
+    ).toEqual([
+      {
+        id: 'vehicle-1',
+        legacy_ids: [
+          { source_system: 'legacy_system:company_a', external_id: '00123' },
+        ],
+      },
+      {
+        id: 'vehicle-2',
+        legacy_ids: [
+          { source_system: 'legacy_system:company_b', external_id: '00123' },
+        ],
+      },
     ]);
     expect(prisma.externalIdMapping.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.externalIdMapping.findMany.mock.calls[0][0].where).toEqual({
-      tenant_id: tenantId, entity_type: 'VEHICLE', entity_id: { in: ['vehicle-1', 'vehicle-2'] },
+      tenant_id: tenantId,
+      entity_type: 'VEHICLE',
+      entity_id: { in: ['vehicle-1', 'vehicle-2'] },
     });
   });
 
@@ -221,7 +256,9 @@ describe('VehicleService', () => {
       tasks: [{ id: 'task-1', status: 'NOT_STARTED' }],
     });
 
-    await expect(service.findOpenPickerlWorkshopOrder(vehicleId)).resolves.toEqual({
+    await expect(
+      service.findOpenPickerlWorkshopOrder(vehicleId),
+    ).resolves.toEqual({
       id: 'order-1',
       order_number: 'WO-57A-1',
       site_id: 'site-1',
@@ -358,7 +395,7 @@ describe('VehicleService', () => {
       meta: {
         total: 1,
         page: 1,
-        pageSize: 25,
+        pageSize: 50,
         pageCount: 1,
       },
     });
@@ -512,6 +549,43 @@ describe('VehicleService', () => {
       }),
       include: { customer: true },
     });
+  });
+
+  it('AUT-2574: create returns a hint when the first registration is before the production year', async () => {
+    prisma.vehicle.create.mockResolvedValue({
+      id: vehicleId,
+      year: 2024,
+      first_registration_date: new Date('2023-05-01T00:00:00.000Z'),
+    });
+
+    await expect(
+      service.create({
+        make: 'Peugeot',
+        model: '308',
+        year: 2024,
+        first_registration_date: '2023-05-01',
+      }),
+    ).resolves.toMatchObject({
+      id: vehicleId,
+      warnings: ['FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR'],
+    });
+  });
+
+  it('AUT-2574: create has no hint when the registration is in the production year', async () => {
+    prisma.vehicle.create.mockResolvedValue({
+      id: vehicleId,
+      year: 2024,
+      first_registration_date: new Date('2024-05-01T00:00:00.000Z'),
+    });
+
+    const saved = await service.create({
+      make: 'Peugeot',
+      model: '308',
+      year: 2024,
+      first_registration_date: '2024-05-01',
+    });
+
+    expect(saved).not.toHaveProperty('warnings');
   });
 
   it('sets plate_normalized when creating a vehicle', async () => {
@@ -877,10 +951,13 @@ describe('VehicleService', () => {
           customer: null,
         });
       prisma.vehicle.updateMany.mockRejectedValue(
-        new Prisma.PrismaClientKnownRequestError('Unique constraint violation', {
-          code: 'P2002',
-          clientVersion: '5.0.0',
-        }),
+        new Prisma.PrismaClientKnownRequestError(
+          'Unique constraint violation',
+          {
+            code: 'P2002',
+            clientVersion: '5.0.0',
+          },
+        ),
       );
 
       await expect(

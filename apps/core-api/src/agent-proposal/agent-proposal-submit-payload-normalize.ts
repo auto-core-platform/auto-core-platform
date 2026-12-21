@@ -11,6 +11,7 @@ export type AgentProposalSubmitPayloadNormalizeDeps = {
   invoiceWorkshopDraftPropose: InvoiceWorkshopDraftProposeService;
   workshopEstimateSendPropose: WorkshopEstimateSendProposeService;
   mechanicFindingPropose: MechanicFindingProposeService;
+  customerUpdate: (payload: unknown) => Promise<unknown>;
 };
 
 export async function normalizeAgentProposalSubmitPayload(
@@ -41,6 +42,9 @@ export async function normalizeAgentProposalSubmitPayload(
       deps.mechanicFindingPropose,
       payload,
     );
+  }
+  if (actionType === 'customer.update') {
+    return deps.customerUpdate(payload);
   }
   return payload;
 }

@@ -167,14 +167,43 @@ describe('parts-requisition-lifecycle characterization', () => {
             },
           ]),
         },
+        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
       } as any;
+      const atpService = { sumAtp: jest.fn() } as any;
 
-      const result = await fetchShortages(prisma, tenantId, siteId, {});
+      const result = await fetchShortages(
+        prisma,
+        tenantId,
+        siteId,
+        {},
+        atpService,
+      );
       expect(result.data).toHaveLength(1);
       expect(result.data[0]?.workshopTaskLineItemId).toBe('line-short');
       expect(result.data[0]?.shortageQuantity).toBe('4');
       expect(result.meta.total).toBe(1);
       expect(result.meta.pageSize).toBe(1);
+    });
+  });
+
+  describe('fetchShortages status filter', () => {
+    it('keeps lines without execution status and excludes only CANCELLED', async () => {
+      const findMany = jest.fn().mockResolvedValue([]);
+      const prisma = { workshopTaskLineItem: { findMany } } as any;
+
+      await fetchShortages(prisma, tenantId, siteId, {}, {
+        sumAtp: jest.fn(),
+      } as any);
+
+      const where = findMany.mock.calls[0][0].where;
+      expect(where.tenant_id).toBe(tenantId);
+      expect(where.workshop_task.workshop_order.site_id).toBe(siteId);
+      expect(where.part_execution_status).toBeUndefined();
+      expect(where.OR).toEqual([
+        { part_execution_status: null },
+        { part_execution_status: { not: 'CANCELLED' } },
+      ]);
     });
   });
 

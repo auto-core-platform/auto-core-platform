@@ -30,7 +30,7 @@ const billLine = (id: string, quantity: string, unitPrice: string, orderCost: st
   quantity,
   unit_price: unitPrice,
   tax_rate: 20,
-  line_total: '0.00',
+  line_total: (Number(quantity) * Number(unitPrice)).toFixed(2),
 });
 
 async function json(page: Page, path: string, body: unknown) {

@@ -10,6 +10,7 @@ import {
   signPdfTaskPayload,
 } from '../pdf/pdf-task-payload.js';
 import { signDocumentBrandingExtractionTask } from '../../document-branding/document-branding-extraction-task.js';
+import { signSignatureDispatchTask } from '../../signature/signature-dispatch-task.js';
 import { SideEffectGuard } from '../../dry-run/side-effect-guard.js';
 import {
   CLOUD_TASKS_NOT_ENABLED_MESSAGE,
@@ -246,5 +247,45 @@ export class CloudTasksService {
       );
     }
     return { taskId: taskIdFromName(acceptedTaskName) };
+  }
+
+  /** `signature-dispatch` wake-up (ADR-0049 §3.2). The request row is the record; the task only prompts the worker. */
+  async enqueueSignatureDispatch(params: {
+    signatureRequestId: string;
+    tenantId: string;
+    targetBaseUrl: string;
+    delaySeconds?: number;
+  }): Promise<{ taskId: string }> {
+    SideEffectGuard.assertAllowed('QUEUE_ENQUEUE');
+    const env = this.requireEnabledEnv();
+    const projectId = await this.getProjectId();
+    const task = buildTaskRequest({
+      url: buildDocumentBrandingTaskUrl(
+        params.targetBaseUrl,
+        `signature/requests/${params.signatureRequestId}/dispatch/worker`,
+      ),
+      workerSecret: env.workerSecret,
+      tenantId: params.tenantId,
+      payload: signSignatureDispatchTask(
+        {
+          signatureRequestId: params.signatureRequestId,
+          tenantId: params.tenantId,
+        },
+        env.workerSecret,
+      ),
+      invokerServiceAccount: env.invokerServiceAccount,
+      targetBaseUrl: params.targetBaseUrl,
+      delaySeconds: params.delaySeconds,
+    });
+    const [created] = await this.client.createTask({
+      parent: this.client.queuePath(projectId, env.location, env.queue),
+      task,
+    });
+    if (!created.name) {
+      throw new InternalServerErrorException(
+        'Cloud Tasks returned a malformed task without a name',
+      );
+    }
+    return { taskId: taskIdFromName(created.name) };
   }
 }

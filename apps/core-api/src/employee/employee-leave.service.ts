@@ -60,6 +60,7 @@ export class EmployeeLeaveService {
       where: { tenant_id: tenantId, user_id: { in: userIds } },
       select: {
         user_id: true,
+        is_active: true,
         user: { select: { email: true, firstName: true, lastName: true } },
       },
     });
@@ -69,6 +70,7 @@ export class EmployeeLeaveService {
         {
           email: member.user.email,
           displayName: accountDisplayName(member.user),
+          isActive: member.is_active,
         },
       ]),
     );

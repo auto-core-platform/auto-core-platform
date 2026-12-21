@@ -57,7 +57,7 @@ export function useLegacyOpenItemFilter() {
   const [seenUrlSearch, setSeenUrlSearch] = useState(urlSearch)
   if (urlSearch !== seenUrlSearch) {
     setSeenUrlSearch(urlSearch)
-    if (urlSearch) {
+    if (urlSearch && urlSearch !== search) {
       setSearchInput(urlSearch)
       setSearch(urlSearch)
     }
@@ -65,12 +65,14 @@ export function useLegacyOpenItemFilter() {
   useEffect(() => {
     if (searchInput.trim() === search) return
     const timer = setTimeout(() => {
-      setSearch(searchInput.trim())
+      const trimmed = searchInput.trim()
+      setSearch(trimmed)
       setSearchParams(
         (previous) => {
           const next = new URLSearchParams(previous)
           next.delete('page')
-          next.delete('search')
+          if (trimmed) next.set('search', trimmed)
+          else next.delete('search')
           return next
         },
         { replace: true },

@@ -7,7 +7,7 @@ import { createMockInventoryItem } from './utils/mock-factories';
 import { mockInventoryPageChrome } from './utils/inventory-chrome-mock';
 import { trackErrors } from './utils/track-errors';
 
-const ITEM_ID = 'item-af-1018';
+const ITEM_ID = '355ddc7d-e0d9-59c3-8eba-23870290f101';
 const BIN_ID = 'bin-a-01';
 const OUT_OF_STOCK = 'Nicht auf Lager';
 const BIN_NAME = 'Regal A, Fach 01';
@@ -88,7 +88,7 @@ test.describe('Teileliste nach Lagerbuchung at 1280px (AUT-1438)', () => {
     await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click();
     await page.getByRole('combobox').click();
     await page.getByRole('option', { name: `A01 — ${BIN_NAME}` }).click();
-    await page.getByRole('spinbutton', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('2');
+    await page.getByRole('textbox', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('2');
     await page.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true }).click();
     await expect(page.getByText(DE_INVENTORY.dialogs.receiveStock.success)).toBeVisible();
 
@@ -108,7 +108,7 @@ test.describe('Teileliste nach Lagerbuchung at 1280px (AUT-1438)', () => {
     await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click();
     await page.getByRole('combobox').click();
     await page.getByRole('option', { name: `A01 — ${BIN_NAME}` }).click();
-    await page.getByRole('spinbutton', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('2');
+    await page.getByRole('textbox', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('2');
     await page.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');

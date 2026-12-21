@@ -10,18 +10,21 @@ export const CORE_API_CRON_SCHEDULER_TIME_ZONE = 'Europe/Vienna';
 
 export const CORE_API_CRON_SCHEDULER_SCHEDULES = {
   'autoscout24-dms-deactivation-retry': '*/20 * * * *',
+  'autosign-evidence-purge': '41 3 * * *',
+  'autosign-signature-reconcile': '7 * * * *',
+  'autosign-signature-sync': '*/2 * * * *',
   'customer-consent-proof-purge': '23 3 * * *',
   'customer-note-retention-purge': '29 3 * * *',
   'document-branding-extraction-recovery': '*/20 * * * *',
   'document-branding-upload-recovery': '*/20 * * * *',
   'domain-event-consumer-recovery': '*/20 * * * *',
-  'hr-shift-close': '59 23 * * *',
+  'hr-shift-close': '0 * * * *',
   'import-job-row-purge': '31 3 * * *',
   'import-job-upload-purge': '47 3 * * *',
   'import-job-worker-recovery': '*/20 * * * *',
   'inventory-price-ops-job': '0 * * * *',
   'landing-demo-access-cleanup': '0 3 * * *',
-  'mechanic-shift-close': '59 23 * * *',
+  'mechanic-shift-close': '0 * * * *',
   'notification-outbox-recovery': '*/20 * * * *',
   'notification-outbox-body-purge': '17 3 * * *',
   'online-booking-request-expiry': '*/5 * * * *',
@@ -44,6 +47,9 @@ export const CORE_API_CRON_SCHEDULER_PENDING_ON_QA = [
   'inventory-price-ops-job',
   'customer-note-retention-purge',
   'online-booking-request-expiry',
+  'autosign-signature-reconcile',
+  'autosign-signature-sync',
+  'autosign-evidence-purge',
 ] as const satisfies readonly CoreApiCronJobName[];
 
 export function findCronSchedulerDrift(

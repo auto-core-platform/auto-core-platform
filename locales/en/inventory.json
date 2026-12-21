@@ -38,6 +38,7 @@
     "searching": "Searching…",
     "noVehicle": "No vehicle",
     "locationCodeName": "{{code}} — {{name}}",
+    "transitLocationName": "In transit",
     "binPicker": {
       "search": "Search code or name…",
       "empty": "No bin found",
@@ -46,6 +47,7 @@
     "emDash": "—"
   },
   "ledger": {
+    "notFoundTitle": "Item not found",
     "backToInventory": "Back to Inventory",
     "itemInfoTitle": "Item Info",
     "loadingItemDetails": "Loading item details…",
@@ -106,6 +108,7 @@
     "name": "Name",
     "price": "Price",
     "availability": "Availability",
+    "availabilityClamped": "Reserved above stock. Correct the stock or release the reservation.",
     "availabilityReadOnlyHint": "Availability is ledger-derived and read-only.",
     "category": "Category",
     "location": "Location",
@@ -119,6 +122,8 @@
     "description": "Manage your automotive parts and stock levels.",
     "searchPlaceholder": "Search parts…",
     "locationAria": "Storage location",
+    "brandFilterChip": "Brand: {{brand}}",
+    "brandFilterRemove": "Remove brand filter",
     "allLocations": "All storage locations",
     "saveViewTitle": "Inventory",
     "columns": {
@@ -193,7 +198,8 @@
         "loadMore": "Load more",
         "panelHeading": "Recent price changes",
         "priceTransition": "{{basis}} → {{target}}",
-        "earlierOperations": "Earlier ({{count}})"
+        "earlierOperations": "Earlier ({{count}})",
+        "unknownPart": "Unknown part"
       }
     }
   },
@@ -243,7 +249,7 @@
   "addItemDialog": {
     "trigger": "Item",
     "title": "Add inventory item",
-    "sku": "SKU / MPN",
+    "sku": "Item no. / Mfr. no.",
     "skuPlaceholder": "e.g., OF-1001",
     "brand": "Brand",
     "name": "Item name",
@@ -274,7 +280,6 @@
       "storageBin": "Storage bin",
       "selectBin": "Select bin",
       "signedQuantity": "Signed quantity",
-      "signedQuantityHint": "Use a negative value to remove stock. Resulting on-hand quantity cannot go below zero.",
       "reason": "Reason",
       "selectReason": "Select reason",
       "note": "Note",
@@ -295,9 +300,10 @@
       "modeCount": "Counted quantity",
       "modeDelta": "Add or remove",
       "countedQuantity": "Counted quantity",
-      "countedQuantityHint": "Actual quantity in the bin. The difference is booked.",
       "countSummary": "Current: {{current}} pcs → Counted: {{counted}} → Difference {{difference}}",
-      "currentStock": "Current stock: {{onHand}}"
+      "currentStock": "Current stock: {{onHand}}",
+      "reservedStock": "Reserved: {{reserved}}",
+      "reservedFor": "Reserved for:"
     },
     "receiveStock": {
       "title": "Receive stock",
@@ -329,7 +335,8 @@
       "costPrice": "Cost price (€)",
       "retailPrice": "Retail price (€)",
       "success": "Item updated",
-      "failed": "Failed to update item"
+      "failed": "Failed to update item",
+      "priceInvalid": "Enter a price of 0 or more"
     }
   },
   "inventoryCounts": {
@@ -400,8 +407,8 @@
     "actions": {
       "addLine": "Add line",
       "open": "Open",
-      "complete": "Complete",
-      "finish": "My count done",
+      "complete": "Complete stocktake",
+      "finish": "Submit my count",
       "post": "Post",
       "cancel": "Void count",
       "print": "Print count sheet",
@@ -417,17 +424,15 @@
       "progress": "Progress",
       "blindHintLabel": "Blind count hint",
       "blindHint": "On a blind count, expected quantities stay hidden until completion.",
-      "noCounters": "No counters yet.",
-      "counterFinished": "Finished",
-      "unknownCounter": "Unknown",
+      "unknownCounter": "System",
       "lines": "Lines",
       "linesHintLabel": "Counting hint",
       "linesHint": "A recount adds an entry; earlier entries stay.",
-      "emptyDraft": "Lines appear once the stocktake is open.",
       "emptyLines": "No lines.",
       "emptyOpen": "No bin stock in this selection. Add found goods here.",
       "addedWeb": "Added (web)",
       "addedScanner": "Added (scanner)",
+      "stagingToteForOrderPrefix": "Tote for",
       "itemsWithoutStock_one": "{{count}} item without bin stock. Pick a bin.",
       "itemsWithoutStockMore_one": "+{{count}} more item",
       "itemsWithoutStockMore_other": "+{{count}} more items",
@@ -435,6 +440,14 @@
       "expected": "Expected",
       "onHandAtCount": "On hand at count",
       "movedSinceOpen": "{{delta}} since opening",
+      "movedBetweenCountAndEntry": "{{delta}} between count and entry",
+      "countedAtLabel": "Counted at",
+      "countedAtHintLabel": "Count time hint",
+      "countedAtHint": "Optional for paper lists: applies to all following entries.",
+      "countedAtReset": "Reset",
+      "countedAtInvalid": "Choose a time between opening and now.",
+      "countedAtTime": "Counted: {{date}}",
+      "enteredAtTime": "Entered: {{date}}",
       "hidden": "Hidden",
       "counted": "Counted",
       "difference": "Difference",
@@ -446,6 +459,8 @@
       "viewPosting": "View posting",
       "showTrail": "Count trail ({{count}})",
       "trail": "Count trail",
+      "assumedZeroBadge": "Assumed 0",
+      "sourceAssumedZero": "Assumed 0 on completion",
       "sourceScanner": "Scanner",
       "sourceWeb": "Web",
       "counterLines_one": "{{count}} line",
@@ -531,14 +546,14 @@
     },
     "complete": {
       "title": "Complete counting?",
-      "uncounted_one": "{{count}} line is not counted. Counted as 0, its stock is set to 0 on posting.",
-      "uncounted_other": "{{count}} lines are not counted. Counted as 0, their stock is set to 0 on posting.",
+      "uncounted": "{{count}} of {{total}} uncounted. Counted as 0, stock is set to 0 on posting.",
       "showUncounted": "Uncounted only",
       "back": "Back to counting",
       "asZero": "Count as 0",
       "confirmAnyway": "Complete anyway",
       "unfinished_one": "Not done yet: {{count}} counter",
-      "unfinished_other": "Not done yet: {{count}} counters"
+      "unfinished_other": "Not done yet: {{count}} counters",
+      "skippedStaged": "Staged totes stay uncounted (not set to 0):"
     },
     "print": {
       "title": "Count sheet {{number}}",
@@ -739,7 +754,7 @@
         "title": "History",
         "empty": "No steps yet",
         "timeUnknown": "Time not recorded",
-        "actorUnknown": "Unknown",
+        "actorUnknown": "System",
         "steps": {
           "REQUESTED": "Requested",
           "APPROVED": "Approved",
@@ -788,7 +803,8 @@
       "neededBy": "Needed by",
       "workshopOrder": "Workshop order",
       "note": "Note",
-      "notePlaceholder": "Note for the parts team (optional)"
+      "notePlaceholder": "Note for the parts team (optional)",
+      "quantity": "Quantity"
     },
     "errors": {
       "listLoadFailed": "Failed to load stock transfers",
@@ -1012,12 +1028,12 @@
     "prepare": {
       "title": "Prepare tyres",
       "loading": "Loading…",
-      "lead_one": "Lead {{count}} working day",
-      "lead_other": "Lead {{count}} working days",
+      "lead_one": "{{count}} working day ahead",
+      "lead_other": "{{count}} working days ahead",
       "datePicker": "Date",
       "sort": "Sort",
-      "sortBin": "Rack · Bin",
-      "sortTime": "Time",
+      "sortBin": "Storage spot",
+      "sortTime": "Appointment time",
       "print": "Print",
       "openCount": "{{open}} of {{total}} open",
       "empty": "No tyre jobs.",
@@ -1025,6 +1041,8 @@
       "noWorkingDay": "No working day found.",
       "loadFailed": "List could not be loaded.",
       "prepared": "Prepared",
+      "markPrepared": "Mark prepared",
+      "undoPrepared": "Unmark",
       "notPrepared": "Open",
       "ticked": "Prepared",
       "unticked": "Preparation undone",
@@ -1084,7 +1102,9 @@
       },
       "reason": {
         "set": "Complete the set details",
-        "storage": "Check storage location and bin"
+        "storage": "Check storage location and bin",
+        "binPending": "Checking bin …",
+        "binOccupied": "Bin occupied: please confirm"
       },
       "title": "Store tyre set",
       "titleExisting": "Check in",
@@ -1163,6 +1183,7 @@
       "choose": "Choose set",
       "conflict": "Set also chosen on order {{orders}}",
       "unavailable": "Set no longer in storage",
+      "fulfilled": "Checked out for this order",
       "remove": "Remove assignment",
       "saved": "Set assigned",
       "removed": "Assignment removed",
@@ -1186,6 +1207,7 @@
     }
   },
   "unit": {
+    "locked": "Locked: stock or movements exist.",
     "label": "Unit",
     "quantity": "{{qty}} {{unit}}",
     "short": {
@@ -1219,5 +1241,15 @@
     "receiveText": "New retail per rule: {{price}} (now {{current}}) – update with the receipt",
     "receiveApplied": "Retail price updated",
     "receiveFailed": "Receipt booked, retail price could not be updated"
+  },
+  "quantityField": {
+    "required": "Enter a quantity",
+    "unreadable": "Number not readable",
+    "minOne": "Quantity at least 1",
+    "notPositive": "Quantity above 0",
+    "negative": "Quantity must not be negative",
+    "zero": "Quantity must not be 0",
+    "notWhole": "Whole pieces only",
+    "tooManyDecimals": "At most 3 decimal places"
   }
 }

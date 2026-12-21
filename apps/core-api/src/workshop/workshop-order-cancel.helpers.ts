@@ -1,12 +1,18 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
   LoanerBookingStatus,
+  PartsReservationStatus,
+  Prisma,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
   WorkshopTaskStatus,
-  type Prisma,
 } from '@prisma/client';
 import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
+import type {
+  CancelWorkshopOrderDto,
+  CancelWorkshopOrderPreviewItemDto,
+  CancelWorkshopOrderPreviewResponseDto,
+} from './dto/cancel-workshop-order.dto.js';
 import { appendWorkshopOrderCancelledDomainEvent } from './workshop-domain-event.helpers.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
 import { releaseActiveOrderReservations } from './workshop-intake-retarget.helpers.js';
@@ -15,6 +21,7 @@ import {
   type WorkshopIntakeServices,
 } from './workshop-intake-update.helpers.js';
 import type { WorkshopOrderWithRelations } from './workshop-order.helpers.js';
+import { resolveStagedReturnPreview } from './workshop-parts-return-location.helpers.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 
 /** Only an order whose work has not started can be cancelled (AUT-1159). */
@@ -78,16 +85,19 @@ async function assertNothingStarted(
   }
 }
 
-/**
- * Cancels a SCHEDULED or INTAKE order (not stock prep), releases its part reservations and writes
- * `workshop_order.cancelled.v1`, all in one transaction.
- * The status update runs first and holds the row lock, so a mechanic start that races it either
- * moves the order out of a cancellable status (this update matches nothing) or finds it CANCELLED.
- */
-export async function executeCancelWorkshopOrder(
+async function loadActiveSiteOrderForCancel(
   services: WorkshopIntakeServices,
   id: string,
-): Promise<WorkshopOrderWithRelations> {
+): Promise<{
+  tenantId: string;
+  persistedSiteId: string;
+  existing: {
+    status: WorkshopOrderStatus;
+    site_id: string | null;
+    purpose: WorkshopOrderPurpose;
+    staging_location_id: string | null;
+  };
+}> {
   assertWorkshopTaskWriteRole(
     services.tenantContext,
     'Cancelling a workshop order',
@@ -114,6 +124,88 @@ export async function executeCancelWorkshopOrder(
     'Workshop order site ownership is required',
   );
   assertActiveSiteMatch(false, persistedSiteId, activeSiteId, id);
+  return { tenantId, persistedSiteId, existing };
+}
+
+export async function executeGetCancelPreview(
+  services: WorkshopIntakeServices,
+  id: string,
+): Promise<CancelWorkshopOrderPreviewResponseDto> {
+  const { tenantId, persistedSiteId } = await loadActiveSiteOrderForCancel(
+    services,
+    id,
+  );
+
+  const reservations = await services.prisma.partsReservation.findMany({
+    where: {
+      tenant_id: tenantId,
+      quantity_staged: { gt: 0 },
+      status: {
+        in: [
+          PartsReservationStatus.OPEN,
+          PartsReservationStatus.ORDERED,
+          PartsReservationStatus.STAGED,
+        ],
+      },
+      workshop_task_line_item: {
+        workshop_task: { workshop_order_id: id },
+      },
+    },
+    select: {
+      id: true,
+      quantity_staged: true,
+      location_id: true,
+      workshop_task_line_item: {
+        select: {
+          id: true,
+          item_no: true,
+          description: true,
+          catalog_item_id: true,
+          catalog_item: { select: { unit: true } },
+        },
+      },
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+
+  const stagedParts: CancelWorkshopOrderPreviewItemDto[] = [];
+  for (const reservation of reservations) {
+    const line = reservation.workshop_task_line_item;
+    const resolution = await resolveStagedReturnPreview({
+      db: services.prisma,
+      tenantId,
+      siteId: persistedSiteId,
+      catalogItemId: line.catalog_item_id,
+      originLocationId: reservation.location_id,
+      defaultLocations: services.defaultLocations,
+    });
+    stagedParts.push({
+      reservationId: reservation.id,
+      lineItemId: line.id,
+      itemNo: line.item_no,
+      description: line.description,
+      quantity: new Prisma.Decimal(reservation.quantity_staged).toNumber(),
+      unit: line.catalog_item?.unit ?? null,
+      ...resolution,
+    });
+  }
+
+  return { stagedParts };
+}
+
+/**
+ * Cancels a SCHEDULED or INTAKE order (not stock prep), releases its part reservations and writes
+ * `workshop_order.cancelled.v1`, all in one transaction.
+ * The status update runs first and holds the row lock, so a mechanic start that races it either
+ * moves the order out of a cancellable status (this update matches nothing) or finds it CANCELLED.
+ */
+export async function executeCancelWorkshopOrder(
+  services: WorkshopIntakeServices,
+  id: string,
+  dto?: CancelWorkshopOrderDto,
+): Promise<WorkshopOrderWithRelations> {
+  const { tenantId, persistedSiteId, existing } =
+    await loadActiveSiteOrderForCancel(services, id);
   if (!CANCELLABLE_ORDER_STATUSES.includes(existing.status)) {
     throw notCancellable(
       'Only a scheduled or checked-in order can be cancelled.',
@@ -124,6 +216,13 @@ export async function executeCancelWorkshopOrder(
     throw notCancellable('A stock preparation order cannot be cancelled.');
   }
 
+  const returnLocationsByReservationId = new Map(
+    (dto?.returnLocations ?? []).map((entry) => [
+      entry.reservationId,
+      entry.locationId,
+    ]),
+  );
+
   return services.prisma.$transaction(async (tx) => {
     const updated = await tx.workshopOrder.updateMany({
       where: {
@@ -132,7 +231,10 @@ export async function executeCancelWorkshopOrder(
         site_id: persistedSiteId,
         status: existing.status,
       },
-      data: { status: WorkshopOrderStatus.CANCELLED },
+      data: {
+        status: WorkshopOrderStatus.CANCELLED,
+        reschedule_notice_from_start_at: null,
+      },
     });
     if (updated.count === 0) {
       throw new ConflictException(
@@ -144,10 +246,19 @@ export async function executeCancelWorkshopOrder(
     await releaseActiveOrderReservations({
       tx,
       tenantId,
+      siteId: persistedSiteId,
       orderId: id,
-      returnLocationId: existing.staging_location_id,
+      returnLocationId: dto?.returnLocationId ?? null,
+      returnLocationsByReservationId,
+      defaultLocations: services.defaultLocations,
       partsRequisitionService: services.partsRequisitionService,
     });
+    if (existing.staging_location_id) {
+      await tx.workshopOrder.updateMany({
+        where: { id, tenant_id: tenantId, site_id: persistedSiteId },
+        data: { staging_location_id: null },
+      });
+    }
     await appendWorkshopOrderCancelledDomainEvent(
       tx,
       services.domainEventStore,

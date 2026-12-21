@@ -5,7 +5,7 @@ import {
   invoiceBalanceSelect,
 } from '../finance/receivables/invoice-balance.js';
 import {
-  GLOBAL_LIST_LIMIT_MAX,
+  resolveListLimit,
   LIST_CURSOR_ENDPOINT,
   LIST_STATUS_INVALID_CODE,
   listCursorSortUnsupportedException,
@@ -16,9 +16,6 @@ import { calendarDateInTimeZone } from './helpers/invoice-number.helpers.js';
 import { vehicleSearchConditions } from '../customer/customer-search-where.js';
 
 export const INVOICE_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.invoices;
-
-/** Page size when the client sends no `limit`; the ceiling is the global list ceiling. */
-const INVOICE_CURSOR_DEFAULT_LIMIT = 25;
 
 /**
  * Cursor-capable invoice sorts. Customer name (relation), status and total are not approved for keyset paging and
@@ -84,11 +81,7 @@ export function resolveInvoiceCursorSort(
 }
 
 export function resolveInvoiceCursorLimit(limit?: string): number {
-  const parsed = Number.parseInt(limit ?? '', 10);
-  const requested = Number.isFinite(parsed)
-    ? parsed
-    : INVOICE_CURSOR_DEFAULT_LIMIT;
-  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+  return resolveListLimit(limit);
 }
 
 /**

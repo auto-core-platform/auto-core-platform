@@ -1,4 +1,9 @@
-import { seedLabor, resolveCategoryId } from './labor.fixture.js';
+import {
+  LABOR_CATEGORIES_TO_SEED,
+  LABOR_OPERATION_DEFS,
+  seedLabor,
+  resolveCategoryId,
+} from './labor.fixture.js';
 
 describe('seedLabor', () => {
   it('resolves category id from operation code prefix', () => {
@@ -18,6 +23,8 @@ describe('seedLabor', () => {
 
     const mockPrisma: any = {
       laborCategory: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         upsert: jest.fn().mockImplementation(async ({ create }) => ({
           id: `cat-${create.name.toLowerCase()}`,
           name: create.name,
@@ -56,6 +63,8 @@ describe('seedLabor', () => {
     const categoryUpserts: any[] = [];
     const mockPrisma: any = {
       laborCategory: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         upsert: jest.fn().mockImplementation(async (args) => {
           categoryUpserts.push(args);
           return { id: `cat-${args.create.name}`, name: args.create.name };
@@ -90,5 +99,49 @@ describe('seedLabor', () => {
           update.default_hourly_rate === 95.0,
       ),
     ).toBe(true);
+  });
+
+  it('seeds German labour names so German search terms match', () => {
+    const descriptions = LABOR_OPERATION_DEFS.map((op) => op.description);
+    expect(descriptions).toContain('Bremsbeläge vorne wechseln');
+    expect(descriptions).toContain('Ölwechsel inkl. Ölfilter');
+    expect(LABOR_CATEGORIES_TO_SEED.map((c) => c.name)).toEqual([
+      'Motor',
+      'Bremsen',
+      'Elektrik',
+      'Fahrwerk',
+      'Getriebe',
+      'Service',
+    ]);
+  });
+
+  it('renames legacy English categories in place, scoped to the seeded tenant', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const mockPrisma: any = {
+      laborCategory: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        updateMany,
+        upsert: jest
+          .fn()
+          .mockImplementation(async ({ create }) => ({
+            id: create.name,
+            name: create.name,
+          })),
+      },
+      laborOperation: {
+        upsert: jest.fn().mockResolvedValue({ id: 'op' }),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+      laborFitment: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn(),
+      },
+    };
+    await seedLabor(mockPrisma, 'tenant-1');
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', name: 'Brakes' },
+      data: { name: 'Bremsen' },
+    });
   });
 });

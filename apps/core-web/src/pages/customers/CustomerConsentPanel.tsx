@@ -6,12 +6,17 @@ import { useAccess } from '@/access/use-access'
 import { canManageCustomerConsent } from '@/features/actions/action-role-predicates'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useLocation } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useCustomerCommunicationHistory, useCustomerCommunicationPreferences } from '@/api/customer-consent'
+import { ConsentSourceNote } from './privacy/ConsentSourceNote'
+import { CustomerPrivacyCards } from './privacy/CustomerPrivacyCard'
+import { useConsentPrivacyData } from './privacy/use-consent-privacy-data'
 import { useCustomerConsentActions } from './useCustomerConsentActions'
+import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { CardSkeleton } from '@/components/ui/skeleton-presets'
 import { useConsentControllerSelection } from './customer-consent-controller'
 import {
@@ -20,6 +25,7 @@ import {
   ConsentHistoryCard,
   ConsentPreferencesContent,
   ConsentRevokeDialog,
+  MARKETING_PURPOSES,
 } from './customer-consent-parts'
 
 type CustomerConsentPanelProps = {
@@ -31,6 +37,8 @@ type CustomerConsentPanelProps = {
 function useConsentDialogAction(
   ready: boolean,
   disabled: boolean,
+  canRevoke: boolean,
+  grantBlocked: boolean,
   setGrantOpen: (open: boolean) => void,
   setRevokeOpen: (open: boolean) => void,
 ) {
@@ -39,33 +47,82 @@ function useConsentDialogAction(
   useActionParamOpen(ready ? [ENTITY_ACTION_IDS.customerGrantConsent, ENTITY_ACTION_IDS.customerRevokeConsent] : [], () => {
     if (disabled || !canManageCustomerConsent(access)) return
     const action = new URLSearchParams(location.search).get(ACTION_DIALOG_SEARCH_PARAM)
-    if (action === ENTITY_ACTION_IDS.customerGrantConsent) setGrantOpen(true)
-    if (action === ENTITY_ACTION_IDS.customerRevokeConsent) setRevokeOpen(true)
+    if (action === ENTITY_ACTION_IDS.customerGrantConsent && !grantBlocked) setGrantOpen(true)
+    if (action === ENTITY_ACTION_IDS.customerRevokeConsent && canRevoke) setRevokeOpen(true)
   })
 }
 
-function ConsentRecordButtons({ customerId, disabled }: { customerId: string; disabled: boolean }) {
+/** Why granting is blocked: the registry action `grant` owns the rule (page button, Cmd+K and list rows share it). */
+function useGrantBlockedReason(customerId: string, contactEmail: string | null | undefined): string | null {
+  const { t } = useTranslation('customers')
+  return createCustomerPageActions(t).grant.unavailableReason?.({ id: customerId, email: contactEmail ?? null }) ?? null
+}
+
+const GRANT_REASON_ID = 'consent-grant-disabled-reason'
+
+/** Scrolls to the email field of the contact card and focuses its edit control (view only, nothing is saved). */
+function focusEmailField() {
+  const field = document.getElementById('customer-email-field')
+  field?.scrollIntoView({ block: 'center' })
+  field?.querySelector<HTMLElement>('button, input')?.focus()
+}
+
+type MarketingSourceNoteProps = {
+  customerId: string
+  preferences: ReturnType<typeof useCustomerCommunicationPreferences>['data']
+  state: ComponentProps<typeof ConsentSourceNote>['state']
+}
+
+function MarketingSourceNote({ customerId, preferences, state }: MarketingSourceNoteProps) {
+  const rows = (preferences?.preferences ?? []).filter((row) => MARKETING_PURPOSES.has(row.purpose))
+  return <ConsentSourceNote customerId={customerId} rows={rows} state={state} />
+}
+
+function ConsentRecordButtons({
+  customerId,
+  email,
+  disabled,
+  canRevoke,
+}: {
+  customerId: string
+  email: string | null | undefined
+  disabled: boolean
+  canRevoke: boolean
+}) {
+  const grantBlockedReason = useGrantBlockedReason(customerId, email)
   const { t } = useTranslation('customers')
   const actions = createCustomerPageActions(t)
   const access = useAccess()
   const actionNavigation = useRecordActionNavigation()
+  const revokeReason = canRevoke ? null : t('consent.revokeNoneGranted')
   return (
-    <div className='flex flex-wrap gap-2 justify-end'>
-      <RegistryActionButton
-        action={actions.grant}
-        record={{ id: customerId }}
-        runContext={actionNavigation}
-        access={access}
-        disabled={disabled}
-      />
-      <RegistryActionButton
-        variant='secondary'
-        action={actions.revoke}
-        record={{ id: customerId }}
-        runContext={actionNavigation}
-        access={access}
-        disabled={disabled}
-      />
+    <div className='flex flex-col items-end gap-1'>
+      <div className='flex flex-wrap gap-2 justify-end'>
+        <RegistryActionButton
+          action={actions.grant}
+          record={{ id: customerId, email: email ?? null }}
+          runContext={actionNavigation}
+          access={access}
+          disabled={disabled}
+          aria-describedby={disabledReasonDescribedBy(GRANT_REASON_ID, grantBlockedReason)}
+        />
+        <RegistryActionButton
+          variant='secondary'
+          action={actions.revoke}
+          record={{ id: customerId }}
+          runContext={actionNavigation}
+          access={access}
+          disabled={disabled || !canRevoke}
+          aria-describedby={disabledReasonDescribedBy('consent-revoke-reason', revokeReason)}
+        />
+      </div>
+      <DisabledReason id={GRANT_REASON_ID} reason={grantBlockedReason} />
+      <DisabledReason id='consent-revoke-reason' reason={revokeReason} />
+      {grantBlockedReason ? (
+        <Button type='button' variant='link' className='min-h-11' data-action-exempt='ui-state' onClick={focusEmailField}>
+          {t('consent.goToEmail')}
+        </Button>
+      ) : null}
     </div>
   )
 }
@@ -113,6 +170,11 @@ export function CustomerConsentPanel({
 
   const controller = useConsentControllerSelection(existingControllerLegalEntityIds)
   const { controllerLegalEntityId, sitesResolved } = controller
+  const { controllers, optionsByController: privacyOptions, selected: privacyState } = useConsentPrivacyData(
+    customerId,
+    controllerLegalEntityId,
+    sitesResolved,
+  )
 
   const {
     data: preferences,
@@ -133,10 +195,11 @@ export function CustomerConsentPanel({
     setGrantOpen,
     revokeOpen,
     setRevokeOpen,
+    revokeTargets,
+    selectedTargets,
+    toggleRevokeTarget,
     purpose,
     setPurpose,
-    textVersion,
-    setTextVersion,
     textSnapshot,
     setTextSnapshot,
     isPending,
@@ -145,7 +208,8 @@ export function CustomerConsentPanel({
   } = useCustomerConsentActions(customerId, contactEmail, preferences)
 
   const ready = namespaceReady && sitesResolved && !prefsLoading
-  useConsentDialogAction(ready, isPending || !preferences, setGrantOpen, setRevokeOpen)
+  const grantBlockedReason = useGrantBlockedReason(customerId, contactEmail)
+  useConsentDialogAction(ready, isPending || !preferences, revokeTargets.length > 0, grantBlockedReason !== null, setGrantOpen, setRevokeOpen)
 
   if (!ready) {
     return (
@@ -170,13 +234,26 @@ export function CustomerConsentPanel({
             error={prefsError}
             onRetry={() => void refetchPrefs()}
             actions={
-              <ConsentRecordButtons customerId={customerId} disabled={isPending || !preferences} />
+              <ConsentRecordButtons
+                customerId={customerId}
+                email={contactEmail}
+                disabled={isPending || !preferences}
+                canRevoke={revokeTargets.length > 0}
+              />
+            }
+            sources={
+              <MarketingSourceNote customerId={customerId} preferences={preferences} state={privacyState} />
             }
           />
         </CardContent>
       </Card>
 
+      <CustomerPrivacyCards customerId={customerId} controllers={controllers} optionsByController={privacyOptions} />
+
       <ConsentHistoryCard
+        customerId={customerId}
+        receipts={privacyState?.receipts}
+        privacyState={privacyState}
         history={history}
         loading={historyLoading}
         isError={historyIsError}
@@ -189,8 +266,6 @@ export function CustomerConsentPanel({
         onOpenChange={setGrantOpen}
         purpose={purpose}
         onPurposeChange={setPurpose}
-        textVersion={textVersion}
-        onTextVersionChange={setTextVersion}
         textSnapshot={textSnapshot}
         onTextSnapshotChange={setTextSnapshot}
         pending={isPending}
@@ -200,8 +275,10 @@ export function CustomerConsentPanel({
       <ConsentRevokeDialog
         open={revokeOpen}
         onOpenChange={setRevokeOpen}
-        purpose={purpose}
-        onPurposeChange={setPurpose}
+        targets={revokeTargets}
+        selectedCount={selectedTargets.length}
+        isSelected={(key) => selectedTargets.some((target) => target.key === key)}
+        onToggle={toggleRevokeTarget}
         pending={isPending}
         onConfirm={() => void submitRevoke()}
       />

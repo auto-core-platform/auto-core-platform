@@ -1,9 +1,4 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-  Injectable,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import type { Request } from 'express';
 import {
   isApiKeyPrincipal,
@@ -11,6 +6,7 @@ import {
 } from '../auth/types/authenticated-user.js';
 import { OPERATION_TABLE } from './operation-table.js';
 import type { OperationEntry } from './operation-types.js';
+import { forbiddenPermission } from './forbidden-permission.js';
 
 const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -56,7 +52,7 @@ export class AccountingWriteGuard implements CanActivate {
       ? OPERATION_TABLE[key]
       : undefined;
     if (!operation || !isAccountingAdmitted(operation)) {
-      throw new ForbiddenException('Missing permission for this operation.');
+      throw forbiddenPermission();
     }
     return true;
   }

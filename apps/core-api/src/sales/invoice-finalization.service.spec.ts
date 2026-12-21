@@ -1,3 +1,4 @@
+import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import {
   BadRequestException,
   ConflictException,
@@ -136,12 +137,16 @@ describe('InvoiceFinalizationService', () => {
       expect.objectContaining({
         include: expect.objectContaining({
           items: {
-            orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+            orderBy: INVOICE_ITEM_LINE_ORDER,
           },
         }),
       }),
     );
     expect(result.status).toBe(InvoiceStatus.FINALIZED);
+    // AUT-3314: a draft dated inside the fiscal lock is issued with today's date.
+    expect(prepareV2Snapshot).toHaveBeenCalledWith(
+      expect.objectContaining({ redateIfLocked: true }),
+    );
     expect(tx.salesOrder.updateMany).toHaveBeenCalledWith({
       where: {
         id: 'so-1',

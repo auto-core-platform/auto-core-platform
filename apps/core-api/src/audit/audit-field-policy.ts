@@ -26,6 +26,50 @@ const TIMESTAMPS = ['createdAt', 'updatedAt'] as const;
 export const AUDIT_FIELD_ALLOWLIST: Readonly<
   Record<string, readonly string[]>
 > = {
+  /** AUT-2729: setup values only. The key and its envelope are never part of an audit payload. */
+  AutosignConnection: [
+    'site_ids',
+    'base_url',
+    'api_user_id',
+    'legal_entity_id',
+    'avv_confirmed_by_user_id',
+    'api_key_changed_at',
+    'enabled',
+    'enabled_kinds',
+    'default_client_id_by_site',
+    'initiator_name',
+    'initiator_address',
+    'avv_confirmed_at',
+    'retired_at',
+    // AUT-2731: pause and resume by the health service; reasons are stable codes.
+    'paused_at',
+    'paused_reason',
+  ],
+  /** AUT-2738: the retention purge audits the object keys it removed (tenant and request ids only); no signee data. */
+  SignatureRequest: ['signed_pdf_key', 'evidence_key'],
+  /** AUT-2732: ids, text versions and the PDF hash; never the PDF bytes or the manifest texts. */
+  PrivacyDeclarationTemplateVersion: [
+    'template_id',
+    'version_number',
+    'status',
+    'requires_resign',
+    'notice_text_version',
+    'consent_text_version',
+    'pdf_file_name',
+    'pdf_sha256',
+    'published_at',
+    'retired_at',
+  ],
+  /** AUT-2665: ids, enums, flags, numbers and timestamps only; name, contact, address, VAT id, notes and custom fields stay out. */
+  Customer: [
+    'type',
+    'block_level',
+    'contact_email_ok',
+    'preferred_language',
+    'legacy_restricted_at',
+    'payment_terms_days',
+    ...TIMESTAMPS,
+  ],
   LeaveRequest: [
     'start_on',
     'end_on',
@@ -62,6 +106,34 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     ...TIMESTAMPS,
   ],
   VehicleParty: ['role', 'valid_from', 'valid_to', 'source', ...TIMESTAMPS],
+  /** AUT-2656: title and mechanic notes are free text; the log keeps state and ordering, the title is read live. */
+  WorkshopTask: [
+    'status',
+    'cost_bearer',
+    'scheduled_date',
+    'sequence',
+    'line_items_version',
+    ...TIMESTAMPS,
+  ],
+  /** AUT-2656: description, item number and request/fitment texts stay out; the line's description is read live. */
+  WorkshopTaskLineItem: [
+    'type',
+    'part_execution_status',
+    'quantity',
+    'unit_price',
+    'gross_unit_price',
+    'cost_price_est',
+    'hourly_rate_snapshot',
+    'standard_aw',
+    'actual_hours',
+    'internal_cost_rate',
+    'deferred_part_reservation',
+    'cost_bearer',
+    'customer_share_pct',
+    ...TIMESTAMPS,
+  ],
+  /** AUT-2656: times and pause reason; the pause note is free text. */
+  LaborEntry: ['started_at', 'ended_at', 'pause_reason', ...TIMESTAMPS],
   /** Reservation journal of a stock vehicle: IDs and structured values; the note is only a marker. */
   VehicleReservation: ['reserved_until', 'deposit', 'event', 'note_changed'],
 };
@@ -82,7 +154,6 @@ export const AUDIT_MASKED_FIELDS: AuditFieldPolicyTables['masked'] = {
 /** Explicit opt-in to full rows (unchanged behaviour, not a statement that the rows are free of personal data). Everything else is IDs only. */
 export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   // Prisma models audited by the extension
-  'Customer',
   'Vehicle',
   'CatalogItem',
   'PurchaseOrder',
@@ -100,10 +171,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'WorkshopEstimate',
   'WorkshopEstimateVersion',
   'WorkshopEstimateOverrun',
-  'WorkshopTask',
-  'WorkshopTaskLineItem',
   'WorkshopMedia',
-  'LaborEntry',
   'Bay',
   'RevenueGroup',
   'StorageLocation',
@@ -141,12 +209,13 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'AccountingExport',
   'AgentPolicyRule',
   'AttendanceEvent',
+  // AUT-3001: office correction of clocked task time (old and new time, reason; no personal data)
+  'LaborEntryCorrection',
   'CustomerDunningBlock',
   'InvoiceDunningState',
   'BankExportBatch',
   'BankTransaction',
   'CATALOG_ITEM',
-  'CUSTOMER',
   'CustomFieldDefinition',
   'CustomerConsent',
   'CustomerNote',
@@ -188,6 +257,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
 
 /** Import jobs name their entity type in UPPER_SNAKE; these spellings follow the policy of the model. */
 const POLICY_ALIASES: Readonly<Record<string, string>> = {
+  CUSTOMER: 'Customer',
   VENDOR: 'Vendor',
   VEHICLE_PARTY: 'VehicleParty',
 };

@@ -288,15 +288,15 @@ test.describe('Parts pick queue — Smoke Tests (seed-based)', () => {
 });
 
 test.describe('Parts pick queue — Entry From Workshop Orders (mocked)', () => {
-  test('should reach the parts pick queue from the orders header with the keyboard', async ({
+  test('should reach the parts pick queue from the orders header link with the keyboard', async ({
     page,
   }) => {
     await mockPickQueueBaseRoutes(page);
 
     await page.goto('/workshop/orders');
     await page.waitForLoadState('networkidle');
-    const pickQueueButton = page.getByRole('button', { name: PICK.queue.title, exact: true });
-    await pickQueueButton.focus();
+    const pickQueueLink = page.locator('#main-content').getByRole('link', { name: PICK.queue.title, exact: true });
+    await pickQueueLink.focus();
     await expect(page.getByRole('tooltip')).toHaveText(DE_WORKSHOP.orders.list.partsPickHint);
 
     await page.keyboard.press('Enter');
@@ -306,6 +306,32 @@ test.describe('Parts pick queue — Entry From Workshop Orders (mocked)', () => 
     await expect(page.getByPlaceholder(PICK.queue.searchPlaceholder)).toBeVisible();
   });
 });
+
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 1280, height: 900 },
+]) {
+  test.describe(`Parts pick queue without description at ${viewport.width}px (AUT-2629, mocked)`, () => {
+    test.use({ viewport });
+
+    test('WHEN the pick list opens THEN no description sits under the title; title, search and header links stay', async ({
+      page,
+    }, testInfo) => {
+      await mockPickQueueBaseRoutes(page);
+      await page.goto('/workshop/pick-list');
+
+      await expect(page.getByRole('heading', { name: PICK.queue.title, exact: true })).toBeVisible();
+      await expect(page.getByText('Auftragszeile wählen, um die Kommissionierung zu öffnen')).toHaveCount(0);
+      await expect(page.getByPlaceholder(PICK.queue.searchPlaceholder)).toBeVisible();
+      await expect(page.getByRole('link', { name: PICK.queue.orderShortages })).toBeVisible();
+      await expect(page.getByRole('link', { name: PICK.queue.manageContainers })).toBeVisible();
+      await testInfo.attach(`aut-2629-pick-list-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  });
+}
 
 test.describe('Parts pick queue — read-only role (AUT-2055, mocked)', () => {
   async function openAs(page: Page, permissions: string[]) {
@@ -1349,6 +1375,74 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       `${PICK.drawer.shortage.replace('{{qty}}', '1')} · ${PICK.drawer.reason.partialStock}`,
     );
     await testInfo.attach('pick-drawer-line-shortage-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('shows an ordered line with its purchase order and takes free stock from it (AUT-2762)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const flowErrors = collectWorkshopFlowErrors(page);
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    const stockLine = {
+      workshopTaskLineItemId: 'line-1',
+      remaining: '2',
+      shortage: '0',
+      reserved: '0',
+      available: '20',
+      location: { id: 'loc-bin-001', code: 'BIN-001', name: 'Fach 01', parentName: 'Regal A' },
+    };
+    let released = false;
+    const releaseCalls: string[] = [];
+    // Registered last, so it wins over the base mock (no ordered quantity).
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-availability(\\?.*)?$`),
+      async (route) => {
+        const line = released
+          ? { ...stockLine, ordered: '0', releasable: '0', purchaseOrder: null }
+          : { ...stockLine, ordered: '2', releasable: '2', purchaseOrder: { id: 'po-1', number: 'PO-2026-0007' } };
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ lines: [line] }) });
+      },
+    );
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-lines/line-1/release-ordered$`),
+      async (route) => {
+        releaseCalls.push(route.request().method());
+        released = true;
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ lineId: 'line-1', released: '2' }),
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+
+    const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+    const ordered = dialog.getByTestId('pick-line-ordered');
+    await expect(ordered).toContainText(PICK.drawer.ordered.replace('{{qty}}', '2'));
+    await expect(ordered.getByRole('link', { name: 'PO-2026-0007' })).toHaveAttribute('href', '/purchase-orders/po-1');
+    const qtyInput = dialog.getByLabel(
+      PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
+    );
+    await expect(qtyInput).toHaveValue('');
+    const row = qtyInput.locator('xpath=ancestor::tr');
+    await expect(row).toContainText(`${PICK.drawer.colOpen}: 0`);
+    await testInfo.attach('pick-drawer-ordered-line-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await dialog.getByRole('button', { name: PICK.drawer.takeFromStock }).click();
+
+    await expect(qtyInput).toHaveValue('2');
+    await expect(dialog.getByTestId('pick-line-ordered')).toHaveCount(0);
+    expect(releaseCalls).toEqual(['POST']);
+    expect(flowErrors).toEqual([]);
+    await testInfo.attach('pick-drawer-taken-from-stock-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

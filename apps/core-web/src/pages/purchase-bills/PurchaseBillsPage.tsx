@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
@@ -92,7 +92,7 @@ export default function PurchaseBillsPage() {
         },
         {
             accessorKey: 'vendor_invoice_number',
-            meta: { mobile: 'additional' },
+            meta: { mobile: 'additional', label: t('columns.billNumber') },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.billNumber')} />
             ),
@@ -112,7 +112,7 @@ export default function PurchaseBillsPage() {
         },
         {
             accessorKey: 'invoice_date',
-            meta: { mobile: 'additional' },
+            meta: { mobile: 'additional', label: t('columns.issueDate') },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.issueDate')} />
             ),
@@ -124,7 +124,7 @@ export default function PurchaseBillsPage() {
         },
         {
             accessorKey: 'due_date',
-            meta: { mobile: 'details' },
+            meta: { mobile: 'additional', label: t('columns.dueDate') },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.dueDate')} />
             ),
@@ -193,8 +193,10 @@ export default function PurchaseBillsPage() {
                     <h1 className="text-2xl font-semibold tracking-tight">{t('purchaseBills.list.title')}</h1>
                 </div>
                 {canCreate && (
-                    <Button onClick={() => navigate('/purchase-bills/new')}>
-                        <Plus className="mr-2 h-4 w-4" /> {t('purchaseBills.list.create')}
+                    <Button asChild>
+                        <Link to="/purchase-bills/new">
+                            <Plus className="mr-2 h-4 w-4" /> {t('purchaseBills.list.create')}
+                        </Link>
                     </Button>
                 )}
             </div>

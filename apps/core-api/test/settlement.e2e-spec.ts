@@ -30,6 +30,7 @@ import {
 import { teardownTestApp } from './test-lifecycle.js';
 import { grantDemoSignIn } from './helpers/demo-sign-in-grant.js';
 import { createRoleBearer } from './helpers/role-session.js';
+import { createWorkshopInvoiceViaApi } from './helpers/workshop-invoice-factory.js';
 
 describe('Settlement credit-note block (e2e)', () => {
   let app: INestApplication;
@@ -103,68 +104,8 @@ describe('Settlement credit-note block (e2e)', () => {
     await teardownTestApp(app);
   });
 
-  async function createIssuedWorkshopInvoice() {
-    const orderRes = await request(app.getHttpServer())
-      .post('/api/workshop/orders')
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({
-        customerId,
-        vehicleId,
-        odometer: 120000,
-        fuelLevel: 40,
-        notes: 'AUT-916 settlement test',
-      })
-      .expect(201);
-
-    const taskRes = await request(app.getHttpServer())
-      .post(`/api/workshop/orders/${orderRes.body.id}/tasks`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({ title: 'Brake service' })
-      .expect(201);
-
-    await request(app.getHttpServer())
-      .patch(
-        `/api/workshop/orders/${orderRes.body.id}/tasks/${taskRes.body.id}/line-items`,
-      )
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({
-        expectedLineItemsVersion: 0,
-        items: [
-          {
-            type: 'LABOR',
-            itemNo: 'LAB-916',
-            description: 'Brake labor',
-            qty: 2,
-            unitPrice: 50,
-          },
-        ],
-      })
-      .expect(200);
-
-    await request(app.getHttpServer())
-      .patch(`/api/workshop/orders/${orderRes.body.id}/tasks/${taskRes.body.id}`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({ status: 'DONE' })
-      .expect(200);
-
-    const draftRes = await request(app.getHttpServer())
-      .post('/api/invoices/drafts')
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({ workshopOrderId: orderRes.body.id })
-      .expect(201);
-
-    const finalizedRes = await request(app.getHttpServer())
-      .patch(`/api/invoices/${draftRes.body.id}/issue`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(200);
-
-    return finalizedRes.body as {
-      id: string;
-      date: string;
-      total_gross: string;
-      items: Array<{ id: string }>;
-    };
-  }
+  const createIssuedWorkshopInvoice = () =>
+    createWorkshopInvoiceViaApi(app, authToken, { customerId, vehicleId });
 
   async function createFinalizedSalesOrderInvoice() {
     const orderRes = await request(app.getHttpServer())

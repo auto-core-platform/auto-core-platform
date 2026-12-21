@@ -451,6 +451,19 @@ describe('McpOrderHistoryReadService', () => {
       });
     });
 
+    it('AUT-2487 delivers the vehicle-class warning as a bare code and no internal source hint', async () => {
+      const result = await service.getVehicleHistory({
+        vehicle_id: VEHICLE_ID,
+      });
+
+      expect(result.pickerl_due.warnings).toContainEqual({
+        code: 'VEHICLE_CLASS_ASSUMED_M1',
+      });
+      expect(
+        result.pickerl_due.warnings.map((warning) => warning.code),
+      ).not.toContain('WKO_GUIDANCE_NOT_RIS_VERIFIED');
+    });
+
     it('returns identity, Pickerl status, orders, the newest ten inspections, and the first document page', async () => {
       const result = await service.getVehicleHistory({
         vehicle_id: VEHICLE_ID,

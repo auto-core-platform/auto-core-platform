@@ -3,6 +3,7 @@ export {
   formatInvoiceNumber,
   formatDate,
   formatIsoDateLong,
+  formatIsoDatePartsLocalized,
   formatIsoDateOnly,
   formatIsoDateOnlyLocalized,
   formatIsoMonth,

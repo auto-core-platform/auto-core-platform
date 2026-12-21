@@ -111,6 +111,11 @@ const DEFINITIONS = [
     'Erase customer data (GDPR)',
   ],
   [
+    'customer.privacy.signature.request',
+    'Datenschutzerklärung per autosign unterschreiben lassen',
+    'Request a privacy declaration signature with autosign',
+  ],
+  [
     'customer.gdpr_export',
     'DSGVO-Auskunft exportieren',
     'Export GDPR Art. 15 package',
@@ -183,11 +188,6 @@ const DEFINITIONS = [
     'Edit dunning settings',
   ],
   ['finance.receivables.read', 'Offene Posten ansehen', 'View receivables'],
-  [
-    'finance.revenue_analytics.read',
-    'Erlösanalyse ansehen',
-    'View revenue analytics',
-  ],
   [
     'finance.revenue_group.create',
     'Erlösgruppe anlegen',
@@ -342,6 +342,17 @@ const DEFINITIONS = [
   ['invoice.issue', 'Rechnung ausstellen', 'Issue invoice'],
   ['invoice.pdf.generate', 'Rechnungs-PDF erzeugen', 'Generate invoice PDF'],
   ['invoice.read', 'Rechnungen ansehen', 'View invoices'],
+  [
+    'invoice.read.all_sites',
+    'Rechnungen aller Standorte ansehen',
+    'View invoices of all sites',
+  ],
+  ['invoice.transfer.record', 'Überweisung erfassen', 'Record bank transfer'],
+  [
+    'invoice.transfer.reverse',
+    'Überweisung stornieren',
+    'Reverse bank transfer',
+  ],
   ['invoice.settlement.read', 'Zahlungsstand ansehen', 'View settlement'],
   [
     'invoice.settlement.reconcile',
@@ -546,6 +557,11 @@ const DEFINITIONS = [
     'Delete purchase invoice',
   ],
   ['purchase.invoice.pay', 'Eingangsrechnung bezahlen', 'Pay purchase invoice'],
+  [
+    'purchase.invoice.skonto_override',
+    'Skonto über Satz oder Frist erfassen',
+    'Record Skonto beyond rate or deadline',
+  ],
   ['purchase.invoice.post', 'Eingangsrechnung buchen', 'Post purchase invoice'],
   [
     'purchase.invoice.read',
@@ -637,6 +653,11 @@ const DEFINITIONS = [
     'settings.catalog_provider.update',
     'Katalog-Anbieter ändern',
     'Edit catalogue providers',
+  ],
+  [
+    'settings.integrations.autosign.manage',
+    'autosign-Verbindungen verwalten',
+    'Manage autosign connections',
   ],
   ['site.create', 'Standort anlegen', 'Create site'],
   ['site.delete', 'Standort löschen', 'Delete site'],
@@ -787,6 +808,11 @@ const DEFINITIONS = [
     'Correct warranty terms',
   ],
   ['vehicle_sale.read', 'Fahrzeugverkäufe ansehen', 'View vehicle sales'],
+  [
+    'vehicle_sale.reverse',
+    'Fahrzeugverkauf rückabwickeln',
+    'Reverse vehicle sale',
+  ],
   [
     'vehicle_sale.trade_in.remove',
     'Inzahlungnahme entfernen',
@@ -947,6 +973,11 @@ const DEFINITIONS = [
     'Revise estimate',
   ],
   ['workshop.estimate.send', 'Kostenvoranschlag senden', 'Send estimate'],
+  [
+    'workshop.estimate.signature.request',
+    'Kostenvoranschlag per autosign unterschreiben lassen',
+    'Request an estimate signature with autosign',
+  ],
   ['workshop.finding.propose', 'Befund vorschlagen', 'Propose finding'],
   ['workshop.finding.read', 'Befunde ansehen', 'View findings'],
   ['workshop.holiday.manage', 'Feiertage verwalten', 'Manage holidays'],
@@ -1019,6 +1050,11 @@ const DEFINITIONS = [
     'Edit task lines',
   ],
   ['workshop.task.update', 'Aufgabe ändern', 'Edit task'],
+  [
+    'workshop.labor_entry.correct',
+    'Auftragszeit korrigieren',
+    'Correct clocked task time',
+  ],
   [
     'workshop.waiting_tasks.resume',
     'Wartende Aufgaben fortsetzen',

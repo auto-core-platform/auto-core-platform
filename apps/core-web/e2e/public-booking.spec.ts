@@ -54,6 +54,8 @@ type MockState = {
   resendCalls: number
   submitCalls: number
   forbidden: string[]
+  /** Every slots call: the calendar loads the whole window up front, in API-sized chunks. */
+  slotsWindows: Array<{ from: string; to: string }>
 }
 
 function slotsFrom(from: string, count: number) {
@@ -68,9 +70,9 @@ const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
 async function mockBookingApi(page: Page, options: MockOptions = {}): Promise<MockState> {
-  const state: MockState = { verifyCalls: [], resendCalls: 0, submitCalls: 0, forbidden: [] }
+  const state: MockState = { verifyCalls: [], resendCalls: 0, submitCalls: 0, forbidden: [], slotsWindows: [] }
   let slotTakenLeft = options.slotTakenCount ?? 0
-  let slotsRequests = 0
+  let slotTakenServed = false
   const guard = (request: Request) => {
     const url = new URL(request.url())
     const headers = request.headers()
@@ -95,10 +97,10 @@ async function mockBookingApi(page: Page, options: MockOptions = {}): Promise<Mo
           })
     }
     if (path === '/slots') {
-      slotsRequests += 1
       const from = url.searchParams.get('from') ?? new Date().toISOString()
+      state.slotsWindows.push({ from, to: url.searchParams.get('to') ?? '' })
       // After a 409 the next listing starts later, so the taken slot is gone.
-      const shifted = slotsRequests > 1 ? new Date(new Date(from).getTime() + 3 * 3_600_000).toISOString() : from
+      const shifted = slotTakenServed ? new Date(new Date(from).getTime() + 3 * 3_600_000).toISOString() : from
       return json(route, 200, {
         timezone: PROFILE.timezone,
         appointmentType: TYPES[0],
@@ -124,6 +126,7 @@ async function mockBookingApi(page: Page, options: MockOptions = {}): Promise<Mo
       if (options.verifyError) return json(route, options.verifyError.status, { code: options.verifyError.code })
       if (slotTakenLeft > 0) {
         slotTakenLeft -= 1
+        slotTakenServed = true
         return json(route, 409, { code: 'ONLINE_BOOKING_SLOT_TAKEN' })
       }
       const end = new Date(new Date(body.slotStartAt).getTime() + 1_800_000).toISOString()
@@ -212,6 +215,15 @@ test.describe('Public booking page /book/<slug>', () => {
       for (const type of TYPES) await expect(page.getByRole('radio', { name: new RegExp(type.name) })).toBeVisible()
       await page.getByRole('radio', { name: /Reifenwechsel/ }).check()
       await expect(page.locator('[data-testid="booking-slots"] button[aria-pressed]').first()).toBeVisible()
+      // One calendar for the whole window: no paging, the first free day is preselected and its times show below.
+      await expect(page.getByTestId('booking-calendar')).toBeVisible()
+      await expect(page.getByTestId('booking-calendar').getByRole('gridcell', { selected: true })).toHaveCount(1)
+      await expect(page.getByRole('button', { name: /^(Früher|Später)$/ })).toHaveCount(0)
+      // maxDaysAhead 42 is capped at four weeks: four chunks of at most 7 days (the API allows 8).
+      expect(state.slotsWindows).toHaveLength(4)
+      for (const window of state.slotsWindows) {
+        expect(new Date(window.to).getTime() - new Date(window.from).getTime()).toBeLessThanOrEqual(7 * 86_400_000)
+      }
 
       await expectNoHorizontalOverflow(page)
       // The 44px rule is a phone rule: desktop inputs keep their compact size.
@@ -349,6 +361,59 @@ test.describe('Public booking page /book/<slug>', () => {
       expect(new URL(page.url()).pathname).toBe(`/book/${slug}`)
       expect(state.forbidden).toEqual([])
       await attach(page, testInfo, `booking-not-found-${key}-de-375`)
+    })
+  }
+
+  for (const viewport of VIEWPORTS) {
+    test(`AUT-2516: the page shows exactly the slots the API lists, none outside the booking window, at ${viewport.label}px`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await mockBookingApi(page)
+      const HOUR = 3_600_000
+      const listed = new Set<string>()
+      // Server behaviour of the fix: a pool with past, too-early and too-late starts is cut to the booking window
+      // [now + minLeadHours, now + maxDaysAhead] and to the requested range.
+      await page.route('**/api/public/online-booking/*/slots*', (route) => {
+        const url = new URL(route.request().url())
+        const now = Date.now()
+        const earliest = now + PROFILE.minLeadHours * HOUR
+        const horizon = now + PROFILE.maxDaysAhead * 24 * HOUR
+        const from = Date.parse(url.searchParams.get('from') ?? '')
+        const to = Date.parse(url.searchParams.get('to') ?? '')
+        const offsets = [-48, -1, 1, 12, 25, 26, 49, 50, PROFILE.maxDaysAhead * 24 + 5]
+        const slots = offsets
+          .map((offset) => now + offset * HOUR)
+          .filter((start) => start >= earliest && start <= horizon && start >= from && start <= to)
+          .map((start) => ({
+            startAt: new Date(start).toISOString(),
+            endAt: new Date(start + 1_800_000).toISOString(),
+          }))
+        for (const slot of slots) listed.add(slot.startAt)
+        return json(route, 200, { timezone: PROFILE.timezone, appointmentType: TYPES[0], slots })
+      })
+      await page.goto(`/book/${SLUG}`)
+      await page.getByRole('radio', { name: /Reifenwechsel/ }).check()
+      const buttons = page.locator('[data-testid="booking-slots"] button[aria-pressed]')
+      await expect(buttons.first()).toBeVisible()
+
+      expect(listed.size).toBe(4)
+      const dayButtons = page.locator('[data-testid="booking-calendar"] button:not([disabled])')
+      const dayCount = await dayButtons.count()
+      expect(dayCount).toBeGreaterThan(0)
+      let shownCount = 0
+      for (let index = 0; index < dayCount; index += 1) {
+        await dayButtons.nth(index).click()
+        shownCount += await buttons.count()
+      }
+      expect(shownCount).toBe(listed.size)
+      const now = Date.now()
+      for (const startAt of listed) {
+        expect(Date.parse(startAt)).toBeGreaterThanOrEqual(now - 60_000 + PROFILE.minLeadHours * HOUR)
+        expect(Date.parse(startAt)).toBeLessThanOrEqual(now + PROFILE.maxDaysAhead * 24 * HOUR)
+      }
+      await expectNoHorizontalOverflow(page)
+      await attach(page, testInfo, `booking-slots-match-api-de-${viewport.label}`)
     })
   }
 

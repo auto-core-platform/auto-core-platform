@@ -40,6 +40,7 @@ import {
   assertTaskPartsComplete,
   WORKSHOP_TASK_PARTS_INCOMPLETE,
 } from '../parts-requisition/task-parts-conflict.js';
+import { endRunningLaborForStatusChange } from './workshop-task-running-labor.js';
 import type { CreateWorkshopTaskDto } from './dto/create-workshop-task.dto.js';
 import {
   assertSplitInvoicingAllowedFor,
@@ -51,8 +52,10 @@ import {
   assertLineQuantityDemand,
   createNewTaskLineItems,
   findLineReservationHistory,
+  assertSubmittedQuantitiesPositive,
   handleDeletedLineItems,
   incrementTaskLineItemsVersion,
+  withoutCancelledLineItems,
   updateExistingTaskLineItems,
   validateSubmittedLineItemIds,
 } from './workshop-task-line-items.helpers.js';
@@ -450,6 +453,8 @@ export async function executeTaskDeletion(params: ExecuteTaskDeletionParams) {
     where: {
       id: taskId,
       tenant_id: tenantId,
+      // The order id lets the realtime event find the order's site after the row itself is gone (AUT-2705).
+      workshop_order_id: orderId,
       workshop_order: { site_id: siteId },
     },
   });
@@ -477,7 +482,8 @@ export interface ExecuteLineItemReplacementParams {
 export async function executeLineItemReplacement(
   params: ExecuteLineItemReplacementParams,
 ) {
-  const { tx, tenantId, siteId, taskId, dto, releaseReservation, atp } = params;
+  const { tx, tenantId, siteId, taskId, releaseReservation, atp } = params;
+  const submittedDto = params.dto;
   await lockWorkshopRows({
     tx,
     tableName: 'workshop_tasks',
@@ -485,13 +491,19 @@ export async function executeLineItemReplacement(
     ids: [taskId],
     siteId,
   });
-  const { submittedIds, existingItems } = await validateSubmittedLineItemIds({
+  const validated = await validateSubmittedLineItemIds({
     tx,
     tenantId,
     siteId,
     taskId,
-    dto,
+    dto: submittedDto,
   });
+  // Cancelled lines are history: a replace neither checks, reactivates nor deletes them.
+  const { existingItems, submittedIds, dto } = withoutCancelledLineItems(
+    validated.existingItems,
+    submittedDto,
+  );
+  assertSubmittedQuantitiesPositive(dto);
   await lockWorkshopRows({
     tx,
     tableName: 'workshop_task_line_items',
@@ -852,6 +864,13 @@ export async function executeTaskUpdateTransaction(params: {
     dto.warrantyClaimId,
   );
 
+  await endRunningLaborForStatusChange(tx, {
+    tenantId,
+    taskId,
+    currentStatus: task.status,
+    nextStatus: dto.status,
+    endOpenLabor: dto.endOpenLabor,
+  });
   await executeTaskUpdate({
     tx,
     tenantId,

@@ -9,6 +9,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsInt32 } from '../../common/decorators/is-int32.decorator.js';
 
 type FinanceSettingsContext = {
   lock_date?: string | null;
@@ -64,4 +65,57 @@ export class UpdateFinanceSettingsDto {
   @IsOptional()
   @IsBoolean()
   inventory_count_four_eyes?: boolean;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Default revenue group (AUT-2595) for labor lines; null clears it.',
+  })
+  @IsOptional()
+  @ValidateIf(
+    (o: Record<string, unknown>) => o.default_revenue_group_labor_id !== null,
+  )
+  @IsInt32(1)
+  default_revenue_group_labor_id?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Default revenue group (AUT-2595) for ancillary service lines; null clears it.',
+  })
+  @IsOptional()
+  @ValidateIf(
+    (o: Record<string, unknown>) => o.default_revenue_group_fee_id !== null,
+  )
+  @IsInt32(1)
+  default_revenue_group_fee_id?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Default revenue group (AUT-2595) for vehicle margin sales; null clears it.',
+  })
+  @IsOptional()
+  @ValidateIf(
+    (o: Record<string, unknown>) =>
+      o.default_revenue_group_vehicle_margin_id !== null,
+  )
+  @IsInt32(1)
+  default_revenue_group_vehicle_margin_id?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Default revenue group (AUT-2595) for manual lines without a catalog group; null clears it.',
+  })
+  @IsOptional()
+  @ValidateIf(
+    (o: Record<string, unknown>) => o.default_revenue_group_manual_id !== null,
+  )
+  @IsInt32(1)
+  default_revenue_group_manual_id?: number | null;
 }

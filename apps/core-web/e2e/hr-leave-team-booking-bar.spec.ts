@@ -49,3 +49,35 @@ for (const [label, width, height] of [['tablet', 768, 1024], ['phone', 390, 844]
     await testInfo.attach(`hr-leave-team-booking-week-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 }
+
+for (const width of [375, 390] as const) {
+  test(`AUT-2698: WHEN the team week opens at ${width}px THEN a multi-day booking is one bar with one label and nothing is wider than its cell`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 })
+    const state = { cancelled: false, cancelStatus: 200, from: '' }
+    await mockHrLeave(page, state, 'team')
+    const errors = trackErrors(page)
+    await new AutoCorePage(page, '').navigate('/hr/leave')
+
+    const week = page.getByTestId('team-leave-week-view')
+    await expect(week).toBeVisible()
+    const previousWeek = page.getByRole('button', { name: 'Vorherige Woche' })
+    const labels = page.getByTestId(new RegExp(`^leave-bar-label-${OTHER_ID}-`))
+    while (!(await labels.count()) && (await previousWeek.isEnabled())) await previousWeek.click()
+
+    await expect(labels).toHaveCount(1)
+    await expect(labels).toHaveText('Urlaub')
+    await expect(week.getByText('Urlaub')).toHaveCount(1)
+    expect(await page.locator(`[data-booking-bar="true"][data-testid^="leave-cell-${OTHER_ID}-"]`).count()).toBeGreaterThanOrEqual(2)
+
+    await expect(page.locator(`[data-booking-bar="true"][data-testid^="leave-cell-${OTHER_ID}-"]:not([data-day-part="FULL"])`)).toHaveCount(0)
+    await expect(page.locator('[data-testid^="leave-half-fill-"]')).toHaveCount(0)
+    const wider = await week.locator(`[data-testid^="leave-cell-${OTHER_ID}-"]`).evaluateAll((cells) =>
+      cells.filter((cell) => [...cell.children].some((child) => child.getAttribute('data-testid')?.startsWith('leave-bar-label') ? false : child.getBoundingClientRect().width > cell.getBoundingClientRect().width + 0.5)).length,
+    )
+    expect(wider).toBe(0)
+    expect(await week.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    expect(errors).toEqual([])
+    await testInfo.attach(`hr-leave-team-week-bar-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+}

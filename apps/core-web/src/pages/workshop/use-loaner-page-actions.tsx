@@ -10,7 +10,12 @@ import {
   type LoanerBookingListResponse,
   type LoanerVehicle,
 } from '@/api/loaner-vehicles'
-import { ENTITY_ACTION_IDS, toDataTableContextActions } from '@/features/actions/entity-action'
+import {
+  ENTITY_ACTION_IDS,
+  executeEntityAction,
+  findEntityActionById,
+  toDataTableContextActions,
+} from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
@@ -137,6 +142,23 @@ export function useLoanerPageActions({
     access,
   )
 
+  const loanRowActions = (vehicleId: string) => {
+    const loan = collectKnownBookings(bookingsData).find(
+      (booking) => booking.loanerVehicleId === vehicleId && booking.status === 'HANDED_OVER',
+    )
+    if (!loan) return []
+    const record = toBookingsRecord(vehicleId, [loan])
+    return [
+      { parentId: ENTITY_ACTION_IDS.loanerBookingReturn, label: t('loaner.return') },
+      { parentId: ENTITY_ACTION_IDS.loanerBookingExtend, label: t('loaner.extend') },
+    ].flatMap(({ parentId, label }) => {
+      const id = loanerBookingActionId(parentId, loan.id)
+      const action = findEntityActionById(bookingActions, id, record, runContext)
+      if (!action || !action.isAllowed(access) || !action.isEnabled(record)) return []
+      return [{ id, label, onClick: () => executeEntityAction(action, record, runContext) }]
+    })
+  }
+
   return {
     /** The "..." and right-click menu of one fleet row (manage actions only; add and book stay on the page). */
     getFleetRowActions: <TRow extends Pick<LoanerVehicle, 'id' | 'displayName' | 'status' | 'active'>>(row: TRow) =>
@@ -145,6 +167,8 @@ export function useLoanerPageActions({
           (action) => action.id !== ENTITY_ACTION_IDS.loanerVehicleAdd && action.id !== ENTITY_ACTION_IDS.loanerVehicleBook,
         )
         .map((action) => ({ ...action, onClick: () => action.onClick({ vehicle: toFleetRef(row) }) })),
+    /** Return and extend of the vehicle's loan in progress, in its row menu: a car out is never without a way back. */
+    getLoanRowActions: (vehicleId: string) => loanRowActions(vehicleId),
     fleetButtonProps: { definitions: fleetActions, record: fleetRecord, runContext, access },
     bookingButtonProps: (booking: LoanerBooking): LoanerBookingButtonProps => ({
       definitions: bookingActions,

@@ -1,29 +1,53 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopEstimateStatus } from '@prisma/client';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
   IsIn,
-  IsInt,
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
-  Max,
-  Min,
-  Validate,
+  MaxLength,
   ValidateIf,
-  ValidatorConstraint,
-  type ValidationArguments,
-  type ValidatorConstraintInterface,
 } from 'class-validator';
+import {
+  IsCalendarDate,
+  IsNotBeforeDate,
+} from '../../common/validation/calendar-date.js';
 
 function parseQueryBoolean(value: unknown): unknown {
   if (value === 'true') return true;
   if (value === 'false') return false;
   return value;
+}
+
+/** `status=SENT,APPROVED` or a repeated `status` param; one match is enough (OR). */
+function parseQueryStatusList(value: unknown): unknown {
+  const parts = Array.isArray(value) ? value : [value];
+  if (!parts.every((part) => typeof part === 'string')) return value;
+  const list = parts
+    .flatMap((part: string) => part.split(','))
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return list.length > 0 ? [...new Set(list)] : undefined;
+}
+
+/** The `status` filter: a list of statuses, any of them matches (AUT-2535). */
+function StatusQueryParam(): PropertyDecorator {
+  return applyDecorators(
+    ApiPropertyOptional({
+      enum: WorkshopEstimateStatus,
+      enumName: 'WorkshopEstimateStatus',
+      isArray: true,
+      description:
+        'One or more statuses (comma separated or repeated); an estimate matches when it has any of them.',
+    }),
+    IsOptional(),
+    Transform(({ value }: { value: unknown }) => parseQueryStatusList(value)),
+    IsEnum(WorkshopEstimateStatus, { each: true }),
+  );
 }
 
 /** The `deviating` filter: approved estimates over the overrun threshold whose customer was not informed (AUT-1928). */
@@ -40,35 +64,11 @@ function DeviatingQueryParam(): PropertyDecorator {
   );
 }
 
-export const WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE = 25;
+export const WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE = 50;
 export const WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE = 100;
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-function isCalendarDate(value: unknown): value is string {
-  if (typeof value !== 'string' || !ISO_DATE.test(value)) {
-    return false;
-  }
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return (
-    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
-  );
-}
-
-/** A real calendar day, and not before `sentFrom` (the MCP tool refuses the same). */
-@ValidatorConstraint({ name: 'sentRange', async: false })
-class SentRangeConstraint implements ValidatorConstraintInterface {
-  validate(_value: unknown, args?: ValidationArguments): boolean {
-    const { sentFrom, sentTo } = args?.object as ListWorkshopEstimatesQueryDto;
-    return (
-      isCalendarDate(sentFrom) && isCalendarDate(sentTo) && sentFrom <= sentTo
-    );
-  }
-
-  defaultMessage(): string {
-    return 'sentFrom and sentTo must be real days as YYYY-MM-DD, and sentFrom must not be after sentTo';
-  }
-}
+/** Own top-level code of a wrong `sentFrom`/`sentTo`; the field issue names which of the two (AUT-2538). */
+const SENT_RANGE_INVALID = 'SENT_RANGE_INVALID';
 
 /** Query of the estimates list of the active site (AUT-795). Same filters as the MCP tool `list_estimates`. */
 export class ListWorkshopEstimatesQueryDto {
@@ -83,13 +83,8 @@ export class ListWorkshopEstimatesQueryDto {
   orderId?: string;
 
   /** Without a status, versions that a newer version replaced (SUPERSEDED) are left out; ask for SUPERSEDED to see them. */
-  @ApiPropertyOptional({
-    enum: WorkshopEstimateStatus,
-    enumName: 'WorkshopEstimateStatus',
-  })
-  @IsOptional()
-  @IsEnum(WorkshopEstimateStatus)
-  status?: WorkshopEstimateStatus;
+  @StatusQueryParam()
+  status?: WorkshopEstimateStatus[];
 
   /** First day (site-local, YYYY-MM-DD) on which the estimate was sent. Needs `sentTo`. */
   @ApiPropertyOptional({ example: '2026-10-01' })
@@ -97,8 +92,7 @@ export class ListWorkshopEstimatesQueryDto {
     (dto: ListWorkshopEstimatesQueryDto) =>
       dto.sentTo !== undefined || dto.sentFrom !== undefined,
   )
-  @Matches(ISO_DATE, { message: 'sentFrom must be a date as YYYY-MM-DD' })
-  @Validate(SentRangeConstraint)
+  @IsCalendarDate(SENT_RANGE_INVALID)
   sentFrom?: string;
 
   /** Last day (site-local, YYYY-MM-DD) on which the estimate was sent. Needs `sentFrom`. */
@@ -107,24 +101,24 @@ export class ListWorkshopEstimatesQueryDto {
     (dto: ListWorkshopEstimatesQueryDto) =>
       dto.sentTo !== undefined || dto.sentFrom !== undefined,
   )
-  @Matches(ISO_DATE, { message: 'sentTo must be a date as YYYY-MM-DD' })
-  @Validate(SentRangeConstraint)
+  @IsCalendarDate(SENT_RANGE_INVALID)
+  @IsNotBeforeDate('sentFrom')
   sentTo?: string;
 
   @DeviatingQueryParam()
   deviating?: boolean;
 
+  /** Parsed by `resolveListLimit`: invalid values answer 400 INVALID_PAGINATION, values above the maximum are capped. */
   @ApiPropertyOptional({
+    type: Number,
     minimum: 1,
     maximum: WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE,
     default: WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE,
   })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE)
-  pageSize?: number;
+  @IsString()
+  @MaxLength(10)
+  pageSize?: string;
 
   /** Opaque cursor: the `next_cursor` of the previous page (or `meta.nextCursor` in cursor mode). */
   @ApiPropertyOptional()
@@ -199,21 +193,15 @@ export class WorkshopEstimatesCappedCountQueryDto {
   @IsUUID()
   orderId?: string;
 
-  @ApiPropertyOptional({
-    enum: WorkshopEstimateStatus,
-    enumName: 'WorkshopEstimateStatus',
-  })
-  @IsOptional()
-  @IsEnum(WorkshopEstimateStatus)
-  status?: WorkshopEstimateStatus;
+  @StatusQueryParam()
+  status?: WorkshopEstimateStatus[];
 
   @ApiPropertyOptional({ example: '2026-10-01' })
   @ValidateIf(
     (dto: WorkshopEstimatesCappedCountQueryDto) =>
       dto.sentTo !== undefined || dto.sentFrom !== undefined,
   )
-  @Matches(ISO_DATE, { message: 'sentFrom must be a date as YYYY-MM-DD' })
-  @Validate(SentRangeConstraint)
+  @IsCalendarDate(SENT_RANGE_INVALID)
   sentFrom?: string;
 
   @ApiPropertyOptional({ example: '2026-10-31' })
@@ -221,8 +209,8 @@ export class WorkshopEstimatesCappedCountQueryDto {
     (dto: WorkshopEstimatesCappedCountQueryDto) =>
       dto.sentTo !== undefined || dto.sentFrom !== undefined,
   )
-  @Matches(ISO_DATE, { message: 'sentTo must be a date as YYYY-MM-DD' })
-  @Validate(SentRangeConstraint)
+  @IsCalendarDate(SENT_RANGE_INVALID)
+  @IsNotBeforeDate('sentFrom')
   sentTo?: string;
 
   @DeviatingQueryParam()

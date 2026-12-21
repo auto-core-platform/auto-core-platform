@@ -135,7 +135,7 @@ describe('buildInvoiceSnapshotV2', () => {
         tenant_id: 'tenant-1',
         invoice_number: 'RE-2026-0001',
         draft_number: 'RE-D-1',
-    draft_number_seq: 1,
+        draft_number_seq: 1,
         customer_id: customer.id,
         vehicle_id: null,
         sales_order_id: 'so-1',
@@ -190,6 +190,7 @@ describe('buildInvoiceSnapshotV2', () => {
             line_discount_value: null,
             line_total: new Prisma.Decimal('100.00'),
             revenue_group_name: 'Sales',
+            revenue_group_id: null,
             accounting_snapshot: null,
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -279,6 +280,9 @@ describe('buildInvoiceSnapshotV2', () => {
       ],
     });
 
+    expect(snapshot.items.map((item) => item.position)).toEqual(
+      snapshot.items.map((_, index) => index),
+    );
     expect(snapshot.items[0].net).toBe('81.00');
     expect(snapshot.items[0].tax).toBe('16.20');
     expect(snapshot.tax_breakdown).toEqual([
@@ -722,7 +726,10 @@ describe('isInvoiceSnapshotV2 branding validation', () => {
   it.each([
     [
       'malformed nested tokens',
-      { ...defaultBranding, tokens: { ...defaultBranding.tokens, header_band: 'html' } },
+      {
+        ...defaultBranding,
+        tokens: { ...defaultBranding.tokens, header_band: 'html' },
+      },
     ],
     [
       'low-contrast primary color',
@@ -738,7 +745,10 @@ describe('isInvoiceSnapshotV2 branding validation', () => {
         logo: { ...confirmedBranding.logo, sha256: 'not-a-hash' },
       },
     ],
-    ['an unknown branding schema version', { ...defaultBranding, schema_version: 2 }],
+    [
+      'an unknown branding schema version',
+      { ...defaultBranding, schema_version: 2 },
+    ],
   ])('rejects %s', (_description, branding) => {
     expect(
       isInvoiceSnapshotV2({
@@ -831,7 +841,9 @@ function buildInvoice(overrides: Partial<InvoiceInput> = {}): InvoiceInput {
 }
 
 function buildLineAllocation(
-  overrides: Partial<Parameters<typeof buildInvoiceSnapshotV2>[0]['lineAllocations'][number]> = {},
+  overrides: Partial<
+    Parameters<typeof buildInvoiceSnapshotV2>[0]['lineAllocations'][number]
+  > = {},
 ) {
   return {
     id: 'line-1',

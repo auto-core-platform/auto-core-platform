@@ -7,7 +7,7 @@ import { pageOverflow } from './utils/phone-layout'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 
-const ITEM_ID = 'item-ledger-25'
+const ITEM_ID = '41c22e4d-025a-5f01-aa85-a70d116822c0'
 const ledger = DE_INVENTORY.ledger
 const item = createMockInventoryItem({ id: ITEM_ID, sku: 'OF-1454', name: 'Ölfilter', quantity_available: 25 })
 

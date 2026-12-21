@@ -5,11 +5,11 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -69,7 +69,7 @@ export class SavedViewsController {
   @Patch(':id')
   @ApiOkResponse({ type: SavedViewDto })
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateSavedViewDto,
   ): Promise<SavedViewDto> {
     return this.savedViewsService.update(id, dto);
@@ -79,7 +79,7 @@ export class SavedViewsController {
   @HttpCode(204)
   @ApiNoContentResponse()
   remove(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Query() query: DeleteSavedViewQueryDto,
   ): Promise<void> {
     return this.savedViewsService.remove(id, query.version);
@@ -88,7 +88,7 @@ export class SavedViewsController {
   @Post(':id/copy')
   @ApiCreatedResponse({ type: SavedViewDto })
   copy(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: CopySavedViewDto,
   ): Promise<SavedViewDto> {
     return this.savedViewsService.copy(id, dto);

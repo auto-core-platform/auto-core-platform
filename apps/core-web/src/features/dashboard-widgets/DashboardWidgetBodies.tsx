@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { formatFieldValue, getValueByPath, stringifyValue, toNumber } from '@/features/dashboard-widgets/utils'
+import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
+import { canDrillDown, segmentHref } from '@/features/dashboard-widgets/widget-drilldown'
 import { isTruncated, widgetCount, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
-import { formatCurrency, formatNumber } from '@/lib/format'
+import { formatCurrency, formatNumber, normalizeForSearch } from '@/lib/format'
 
 /** The five chart tokens of the theme (`--chart-1` … `--chart-5`); they switch with light and dark. */
 const DONUT_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
@@ -24,15 +26,23 @@ type WidgetBodyProps = {
   data: WidgetData
 }
 
-function appendGroupFilterToHref(href: string, field: string, value: string): string {
-  const url = new URL(href, 'http://localhost')
-  url.searchParams.set(`filter_${field}`, value)
-  return `${url.pathname}${url.search}`
+/** Only status fields are left out when shared: other values (customer type, due month) carry information in every row. */
+const STATUS_ENUM_FORMATS = new Set(['status', 'pickerlStatus'])
+
+/** Preview fields of a list; a status field every row shares is left out, as it would repeat in each line. */
+function visiblePreviewFields(rows: unknown[], source: DashboardWidgetTableSource): string[] {
+  const fieldKeys = source.listPreviewFields.length > 0 ? source.listPreviewFields : source.fields.map((field) => field.key)
+  if (rows.length < 2) return fieldKeys
+  const enumKeys = new Set(source.fields.filter((field) => field.enumFormat && STATUS_ENUM_FORMATS.has(field.enumFormat)).map((field) => field.key))
+  return fieldKeys.filter((fieldKey) => {
+    if (!enumKeys.has(fieldKey)) return true
+    const values = new Set(rows.map((row) => stringifyValue(getValueByPath(row, fieldKey))))
+    return values.size > 1
+  })
 }
 
-function renderListPreviewRow(row: unknown, source: DashboardWidgetTableSource, noPreviewLabel: string): string {
-  const previewFields = source.listPreviewFields.length > 0 ? source.listPreviewFields : source.fields.map((field) => field.key)
-  const text = previewFields
+function renderListPreviewRow(row: unknown, source: DashboardWidgetTableSource, fieldKeys: string[], noPreviewLabel: string): string {
+  const text = fieldKeys
     .map((fieldKey) => formatFieldValue(getValueByPath(row, fieldKey), source, fieldKey))
     .filter(Boolean)
     .join(' · ')
@@ -42,27 +52,38 @@ function renderListPreviewRow(row: unknown, source: DashboardWidgetTableSource, 
 function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
   const { t } = useTranslation('common')
   useTranslation('enums') // re-render on language change: enum labels are read from the active language
+  const shownRows = data.rows.slice(0, 5)
+  const fieldKeys = visiblePreviewFields(shownRows, source)
   return (
-    <ul className="space-y-2">
-      {data.rows.slice(0, 5).map((row, index) => {
-        const text = renderListPreviewRow(row, source, t('dashboard.noPreviewData'))
-        const href = source.detailHref?.(row) ?? null
-        return (
-          <li key={`${widget.id}-row-${index}`} className="text-sm text-foreground border-b last:border-b-0">
-            {href ? (
-              <Link
-                to={href}
-                className="flex min-h-11 items-center rounded-sm py-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {text}
-              </Link>
-            ) : (
-              <span className="block pb-2">{text}</span>
-            )}
-          </li>
-        )
-      })}
-    </ul>
+    <>
+      <ul className="space-y-2">
+        {shownRows.map((row, index) => {
+          const text = renderListPreviewRow(row, source, fieldKeys, t('dashboard.noPreviewData'))
+          const href = source.detailHref?.(row) ?? null
+          return (
+            <li key={`${widget.id}-row-${index}`} className="text-sm text-foreground border-b last:border-b-0">
+              {href ? (
+                <Link
+                  to={href}
+                  className="flex min-h-11 items-center rounded-sm py-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {text}
+                </Link>
+              ) : (
+                <span className="block pb-2">{text}</span>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <Link
+        to={widget.href}
+        className="flex min-h-11 items-center rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        data-testid="widget-list-open-all"
+      >
+        {t('dashboard.openFullList')}
+      </Link>
+    </>
   )
 }
 
@@ -82,8 +103,12 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
     ? data.rows.reduce<number>((sum, row) => sum + toNumber(getValueByPath(row, widget.metricField ?? '')), 0)
     : count.value
   const fieldType = source.fields.find((field) => field.key === widget.metricField)?.type
-  // Role-template widgets store the source key as their label: show the translated source name instead.
-  const sourceLabel = widget.sourceLabel === widget.sourceKey ? t(source.labelKey) : widget.sourceLabel
+  // The stored label is a snapshot (source key or English name): always show the translated source name.
+  const sourceLabel = t(source.labelKey)
+  // The card title above already names the source: a caption under the number only when it adds something.
+  const displayName = resolveDashboardWidgetDisplayName(widget, source, t)
+  const caption = widget.metricCalculation === 'sum' ? t('dashboard.summedValue') : sourceLabel
+  const showCaption = !normalizeForSearch(displayName).includes(normalizeForSearch(caption))
 
   return (
     <button
@@ -95,9 +120,7 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
       <div className="text-4xl font-bold tracking-tight">
         {isSum ? formatMetric(widget, value, fieldType) : `${value}${count.isLowerBound ? '+' : ''}`}
       </div>
-      <div className="mt-2 text-xs uppercase tracking-wide text-muted-foreground">
-        {widget.metricCalculation === 'sum' ? t('dashboard.summedValue') : sourceLabel}
-      </div>
+      {showCaption ? <div className="mt-2 text-xs uppercase tracking-wide text-muted-foreground">{caption}</div> : null}
     </button>
   )
 }
@@ -134,7 +157,9 @@ function WidgetDonutBody({ widget, source, data }: WidgetBodyProps) {
             onClick={(entry) => {
               if (!widget.groupByField) return
               const raw = (entry.payload as { raw?: string } | undefined)?.raw ?? ''
-              navigate(appendGroupFilterToHref(widget.href, widget.groupByField, raw))
+              // A segment the list cannot filter by stays inert: it must not open the unfiltered list.
+              if (!canDrillDown(source, widget.groupByField, raw)) return
+              navigate(segmentHref(widget.href, widget.groupByField, raw))
             }}
           >
             {donutData.map((entry, index) => (

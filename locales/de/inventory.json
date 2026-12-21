@@ -38,6 +38,7 @@
     "searching": "Suche…",
     "noVehicle": "Kein Fahrzeug",
     "locationCodeName": "{{code}} — {{name}}",
+    "transitLocationName": "Unterwegs",
     "binPicker": {
       "search": "Code oder Name suchen…",
       "empty": "Kein Lagerplatz gefunden",
@@ -46,6 +47,7 @@
     "emDash": "—"
   },
   "ledger": {
+    "notFoundTitle": "Artikel nicht gefunden",
     "backToInventory": "Zurück zum Lager",
     "itemInfoTitle": "Artikelinfo",
     "loadingItemDetails": "Artikeldetails werden geladen…",
@@ -99,13 +101,14 @@
   },
   "itemInfoCard": {
     "title": "Artikelinfo",
-    "skuLockedHint": "Die SKU bleibt aus Nachverfolgbarkeitsgründen gesperrt.",
+    "skuLockedHint": "Die Artikelnr. bleibt aus Nachverfolgbarkeitsgründen gesperrt.",
     "brand": "Marke",
     "selectBrand": "Marke wählen",
     "noBrand": "Keine Marke",
     "name": "Bezeichnung",
     "price": "Preis",
     "availability": "Verfügbarkeit",
+    "availabilityClamped": "Mehr reserviert als vorhanden. Bestand korrigieren oder Reservierung lösen.",
     "availabilityReadOnlyHint": "Die Verfügbarkeit wird aus dem Bestandsbuch abgeleitet und ist nur lesbar.",
     "category": "Kategorie",
     "location": "Lagerort",
@@ -119,6 +122,8 @@
     "description": "Teile und Bestände verwalten.",
     "searchPlaceholder": "Teile suchen…",
     "locationAria": "Lagerort",
+    "brandFilterChip": "Marke: {{brand}}",
+    "brandFilterRemove": "Filter „Marke“ entfernen",
     "allLocations": "Alle Lagerorte",
     "saveViewTitle": "Lager",
     "columns": {
@@ -193,7 +198,8 @@
         "loadMore": "Weitere laden",
         "panelHeading": "Letzte Preisänderungen",
         "priceTransition": "{{basis}} → {{target}}",
-        "earlierOperations": "Frühere ({{count}})"
+        "earlierOperations": "Frühere ({{count}})",
+        "unknownPart": "Artikel unbekannt"
       }
     }
   },
@@ -243,7 +249,7 @@
   "addItemDialog": {
     "trigger": "Artikel",
     "title": "Lagerartikel anlegen",
-    "sku": "SKU / MPN",
+    "sku": "Artikelnr. / Herstellernr.",
     "skuPlaceholder": "z. B. OF-1001",
     "brand": "Marke",
     "name": "Bezeichnung",
@@ -274,7 +280,6 @@
       "storageBin": "Lagerplatz",
       "selectBin": "Lagerplatz wählen",
       "signedQuantity": "Menge (mit Vorzeichen)",
-      "signedQuantityHint": "Negative Werte entfernen Bestand. Der Bestand darf nicht unter null fallen.",
       "reason": "Grund",
       "selectReason": "Grund wählen",
       "note": "Notiz",
@@ -295,9 +300,10 @@
       "modeCount": "Gezählte Menge",
       "modeDelta": "Zu- oder Abgang",
       "countedQuantity": "Gezählte Menge",
-      "countedQuantityHint": "Ist-Menge am Lagerplatz. Die Differenz wird gebucht.",
       "countSummary": "Aktuell: {{current}} Stk. → Gezählt: {{counted}} → Differenz {{difference}}",
-      "currentStock": "Aktueller Bestand: {{onHand}}"
+      "currentStock": "Aktueller Bestand: {{onHand}}",
+      "reservedStock": "Reserviert: {{reserved}}",
+      "reservedFor": "Reserviert für:"
     },
     "receiveStock": {
       "title": "Wareneingang buchen",
@@ -323,13 +329,14 @@
     },
     "editItem": {
       "title": "Artikel bearbeiten",
-      "sku": "SKU",
+      "sku": "Artikelnr.",
       "brand": "Marke",
       "name": "Bezeichnung",
       "costPrice": "Einkaufspreis (€)",
       "retailPrice": "Verkaufspreis (€)",
       "success": "Artikel aktualisiert",
-      "failed": "Artikel konnte nicht aktualisiert werden"
+      "failed": "Artikel konnte nicht aktualisiert werden",
+      "priceInvalid": "Preis von 0 oder mehr eingeben"
     }
   },
   "inventoryCounts": {
@@ -400,8 +407,8 @@
     "actions": {
       "addLine": "Position hinzufügen",
       "open": "Öffnen",
-      "complete": "Abschließen",
-      "finish": "Meine Zählung fertig",
+      "complete": "Inventur abschließen",
+      "finish": "Meine Zählung abgeben",
       "post": "Buchen",
       "cancel": "Inventur stornieren",
       "print": "Zählliste drucken",
@@ -417,17 +424,15 @@
       "progress": "Fortschritt",
       "blindHintLabel": "Hinweis zur Blindzählung",
       "blindHint": "Bei Blindzählung sind Sollmengen bis zum Abschluss verborgen.",
-      "noCounters": "Noch keine Zähler.",
-      "counterFinished": "Fertig",
-      "unknownCounter": "Unbekannt",
+      "unknownCounter": "System",
       "lines": "Positionen",
       "linesHintLabel": "Hinweis zur Zählung",
       "linesHint": "Eine Neuzählung ergänzt einen Eintrag; frühere Einträge bleiben erhalten.",
-      "emptyDraft": "Nach dem Öffnen erscheinen die Positionen.",
       "emptyLines": "Keine Positionen.",
       "emptyOpen": "Kein Fachbestand in dieser Auswahl. Gefundene Ware hier nachtragen.",
       "addedWeb": "Nachgetragen (Web)",
       "addedScanner": "Nachgetragen (Scanner)",
+      "stagingToteForOrderPrefix": "Kiste für",
       "itemsWithoutStock_one": "{{count}} Artikel ohne Fachbestand. Platz wählen.",
       "itemsWithoutStockMore_one": "+{{count}} weiterer Artikel",
       "itemsWithoutStockMore_other": "+{{count}} weitere Artikel",
@@ -435,6 +440,14 @@
       "expected": "Soll",
       "onHandAtCount": "Bestand beim Zählen",
       "movedSinceOpen": "{{delta}} seit Öffnen",
+      "movedBetweenCountAndEntry": "{{delta}} zwischen Zählung und Erfassung",
+      "countedAtLabel": "Gezählt um",
+      "countedAtHintLabel": "Hinweis zum Zählzeitpunkt",
+      "countedAtHint": "Optional für Papierlisten: gilt für alle folgenden Erfassungen.",
+      "countedAtReset": "Zurücksetzen",
+      "countedAtInvalid": "Zeitpunkt zwischen Öffnen und jetzt wählen.",
+      "countedAtTime": "Gezählt: {{date}}",
+      "enteredAtTime": "Erfasst: {{date}}",
       "hidden": "Verborgen",
       "counted": "Gezählt",
       "difference": "Differenz",
@@ -446,6 +459,8 @@
       "viewPosting": "Buchung ansehen",
       "showTrail": "Zählverlauf ({{count}})",
       "trail": "Zählverlauf",
+      "assumedZeroBadge": "Als 0 angenommen",
+      "sourceAssumedZero": "Beim Abschließen als 0 angenommen",
       "sourceScanner": "Scanner",
       "sourceWeb": "Web",
       "counterLines_one": "{{count}} Position",
@@ -531,14 +546,14 @@
     },
     "complete": {
       "title": "Zählung abschließen?",
-      "uncounted_one": "{{count}} Position ist ungezählt. Als 0 gezählt, wird ihr Bestand beim Buchen auf 0 gesetzt.",
-      "uncounted_other": "{{count}} Positionen sind ungezählt. Als 0 gezählt, wird ihr Bestand beim Buchen auf 0 gesetzt.",
+      "uncounted": "{{count}} von {{total}} ungezählt. Als 0 gezählt, wird der Bestand beim Buchen auf 0 gesetzt.",
       "showUncounted": "Nur ungezählt",
       "back": "Zurück zum Zählen",
       "asZero": "Als 0 zählen",
       "confirmAnyway": "Trotzdem abschließen",
       "unfinished_one": "Noch nicht fertig: {{count}} Zähler",
-      "unfinished_other": "Noch nicht fertig: {{count}} Zähler"
+      "unfinished_other": "Noch nicht fertig: {{count}} Zähler",
+      "skippedStaged": "Bereitgelegte Kisten bleiben ungezählt (nicht als 0 gebucht):"
     },
     "print": {
       "title": "Zählliste {{number}}",
@@ -739,7 +754,7 @@
         "title": "Verlauf",
         "empty": "Noch keine Schritte",
         "timeUnknown": "Zeit nicht erfasst",
-        "actorUnknown": "Unbekannt",
+        "actorUnknown": "System",
         "steps": {
           "REQUESTED": "Angefragt",
           "APPROVED": "Freigegeben",
@@ -788,7 +803,8 @@
       "neededBy": "Benötigt bis",
       "workshopOrder": "Werkstattauftrag",
       "note": "Notiz",
-      "notePlaceholder": "Notiz für den Teiledienst (optional)"
+      "notePlaceholder": "Notiz für den Teiledienst (optional)",
+      "quantity": "Menge"
     },
     "errors": {
       "listLoadFailed": "Umlagerungen konnten nicht geladen werden",
@@ -1012,12 +1028,12 @@
     "prepare": {
       "title": "Reifen vorbereiten",
       "loading": "Wird geladen…",
-      "lead_one": "Vorlauf {{count}} Arbeitstag",
-      "lead_other": "Vorlauf {{count}} Arbeitstage",
+      "lead_one": "{{count}} Arbeitstag vorher",
+      "lead_other": "{{count}} Arbeitstage vorher",
       "datePicker": "Datum",
       "sort": "Sortierung",
-      "sortBin": "Regal · Fach",
-      "sortTime": "Uhrzeit",
+      "sortBin": "Lagerplatz",
+      "sortTime": "Terminzeit",
       "print": "Drucken",
       "openCount": "{{open}} von {{total}} offen",
       "empty": "Keine Reifenjobs.",
@@ -1025,6 +1041,8 @@
       "noWorkingDay": "Kein Arbeitstag gefunden.",
       "loadFailed": "Liste nicht ladbar.",
       "prepared": "Bereitgestellt",
+      "markPrepared": "Bereitstellen",
+      "undoPrepared": "Zurücknehmen",
       "notPrepared": "Offen",
       "ticked": "Bereitgestellt",
       "unticked": "Bereitstellung zurückgenommen",
@@ -1084,7 +1102,9 @@
       },
       "reason": {
         "set": "Satz-Angaben ergänzen",
-        "storage": "Lagerort und Fach prüfen"
+        "storage": "Lagerort und Fach prüfen",
+        "binPending": "Fach wird geprüft …",
+        "binOccupied": "Fach belegt: bitte bestätigen"
       },
       "title": "Reifensatz einlagern",
       "titleExisting": "Einlagern",
@@ -1163,6 +1183,7 @@
       "choose": "Satz wählen",
       "conflict": "Satz auch auf Auftrag {{orders}} gewählt",
       "unavailable": "Satz nicht mehr eingelagert",
+      "fulfilled": "Ausgelagert für diesen Auftrag",
       "remove": "Zuordnung entfernen",
       "saved": "Satz zugeordnet",
       "removed": "Zuordnung entfernt",
@@ -1186,6 +1207,7 @@
     }
   },
   "unit": {
+    "locked": "Einheit gesperrt: Bestand oder Buchungen vorhanden.",
     "label": "Einheit",
     "quantity": "{{qty}} {{unit}}",
     "short": {
@@ -1219,5 +1241,15 @@
     "receiveText": "VK nach Regel neu: {{price}} (aktuell {{current}}) – mit dem Wareneingang anpassen",
     "receiveApplied": "Verkaufspreis angepasst",
     "receiveFailed": "Wareneingang gebucht, Verkaufspreis konnte nicht angepasst werden"
+  },
+  "quantityField": {
+    "required": "Menge eingeben",
+    "unreadable": "Zahl nicht lesbar",
+    "minOne": "Menge mindestens 1",
+    "notPositive": "Menge größer 0",
+    "negative": "Menge nicht negativ",
+    "zero": "Menge darf nicht 0 sein",
+    "notWhole": "Nur ganze Stück",
+    "tooManyDecimals": "Höchstens 3 Nachkommastellen"
   }
 }

@@ -104,8 +104,28 @@ describe('AttendanceEntryDialog', () => {
     expect(submit).toBeEnabled()
   })
 
+  it('AUT-2574 does not send a correction while the date text is not a real day', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-04T10:00:00.000Z'))
+    render(
+      <AttendanceEntryDialog
+        target={{ mode: 'correct', event: { ...event, occurredAt: '2026-12-04T05:00:00.000Z', source: 'SELF', needsReview: false } }}
+        timezone='Europe/Vienna'
+        onClose={vi.fn()}
+      />,
+    )
+
+    const date = screen.getByLabelText(deHr.clock.entry.date)
+    fireEvent.change(date, { target: { value: '99.99.2026' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.reason), { target: { value: 'Tippfehler' } })
+    fireEvent.submit(screen.getByRole('button', { name: deHr.clock.entry.correct.submit }).closest('form') as HTMLFormElement)
+
+    expect(mocks.correct).not.toHaveBeenCalled()
+    expect((date as HTMLInputElement).validity.valid).toBe(false)
+  })
+
   it('AUT-2398 names the employee in the title and the success toast when adding an entry', () => {
-    mocks.punch.mockImplementation((_payload: unknown, options: { onSuccess: () => void }) => options.onSuccess())
+    mocks.punch.mockImplementation((_payload: unknown, options: { onSuccess: (response: unknown) => void }) => options.onSuccess({ pausedTasks: [] }))
     render(
       <AttendanceEntryDialog
         target={{ mode: 'add', employeeId: 'emp-1', day: '2026-12-08' }}
@@ -134,7 +154,7 @@ describe('AttendanceEntryDialog', () => {
   })
 
   it('AUT-2398 shows the original entry, the employee and a named toast when cancelling', () => {
-    mocks.cancel.mockImplementation((_payload: unknown, options: { onSuccess: () => void }) => options.onSuccess())
+    mocks.cancel.mockImplementation((_payload: unknown, options: { onSuccess: (response: unknown) => void }) => options.onSuccess({ pausedTasks: [] }))
     render(
       <AttendanceEntryDialog target={{ mode: 'cancel', event }} employeeNames={new Map([['emp-1', 'Sabine Kern']])} timezone='Europe/Vienna' onClose={vi.fn()} />,
     )
@@ -147,8 +167,23 @@ describe('AttendanceEntryDialog', () => {
     expect(toast.success).toHaveBeenCalledWith('Sabine Kern: Gehen 23:59 am 04.12. storniert')
   })
 
+  it.each([
+    [[{ id: 't1', title: 'Bremsen' }], 'Sabine Kern: Gehen 23:59 am 04.12. storniert · Aufgabe Bremsen pausiert'],
+    [[{ id: 't1', title: 'Bremsen' }, { id: 't2', title: 'Ölwechsel' }], 'Sabine Kern: Gehen 23:59 am 04.12. storniert · 2 Aufgaben pausiert'],
+  ])('AUT-3000 names the paused tasks in the cancel toast (%j)', (pausedTasks, expected) => {
+    mocks.cancel.mockImplementation((_payload: unknown, options: { onSuccess: (response: unknown) => void }) => options.onSuccess({ pausedTasks }))
+    render(
+      <AttendanceEntryDialog target={{ mode: 'cancel', event }} employeeNames={new Map([['emp-1', 'Sabine Kern']])} timezone='Europe/Vienna' onClose={vi.fn()} />,
+    )
+
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.reason), { target: { value: 'Irrtum' } })
+    fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.cancel.submit }))
+
+    expect(toast.success).toHaveBeenCalledWith(expected)
+  })
+
   it('AUT-2398 falls back to the plain title and toast when the name is unknown', () => {
-    mocks.punch.mockImplementation((_payload: unknown, options: { onSuccess: () => void }) => options.onSuccess())
+    mocks.punch.mockImplementation((_payload: unknown, options: { onSuccess: (response: unknown) => void }) => options.onSuccess({ pausedTasks: [] }))
     render(<AttendanceEntryDialog target={{ mode: 'add', employeeId: 'emp-9', day: '2026-12-08' }} timezone='Europe/Vienna' onClose={vi.fn()} />)
 
     expect(screen.getByText(deHr.clock.entry.add.title)).toBeInTheDocument()
@@ -168,6 +203,7 @@ describe('AttendanceEntryDialog', () => {
     )
 
     const submit = screen.getByRole('button', { name: deHr.clock.entry.add.submit })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.type), { target: { value: 'CLOCK_OUT' } })
     fireEvent.change(screen.getByLabelText(deHr.clock.entry.time), { target: { value: '16:30' } })
     expect(submit).toBeDisabled()
 
@@ -325,5 +361,50 @@ describe('AttendanceEntryDialog', () => {
         expect.any(Object),
       )
     })
+  })
+
+  it('AUT-2593: "Nachtragen" without a note is disabled, says "Notiz fehlt" under the button and marks the label', () => {
+    render(<AttendanceEntryDialog target={{ mode: 'add', employeeId: 'emp-1', day: '2026-12-04' }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+
+    const submit = screen.getByRole('button', { name: deHr.clock.entry.add.submit })
+    expect(submit).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.time), { target: { value: '08:00' } })
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deHr.clock.entry.add.reasonMissing)
+    expect(submit).toHaveAttribute('aria-describedby', screen.getByTestId('disabled-reason').id)
+    expect(screen.getByText(deHr.clock.entry.note)).toHaveClass('after:content-[\'*\']')
+    expect(screen.getByLabelText(deHr.clock.entry.note)).toHaveAttribute('aria-required', 'true')
+
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.note), { target: { value: 'x' } })
+    expect(submit).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+  })
+
+  it('AUT-2593: "Korrigieren" without a reason says "Grund fehlt" under the button', () => {
+    render(<AttendanceEntryDialog target={{ mode: 'correct', event }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+
+    expect(screen.getByRole('button', { name: deHr.clock.entry.correct.submit })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deHr.clock.entry.correct.reasonMissing)
+  })
+
+  it('AUT-2593: "Art" starts on "Kommen" when clocked out and on "Gehen" when clocked in', () => {
+    const open = (dayEvents: unknown[]) => render(
+      <AttendanceEntryDialog target={{ mode: 'add', employeeId: 'emp-1', day: '2026-12-04' }} timezone='Europe/Vienna' dayEvents={dayEvents as never} onClose={vi.fn()} />,
+    )
+    open([])
+    expect(screen.getByLabelText(deHr.clock.entry.type)).toHaveValue('CLOCK_IN')
+    cleanup()
+    open([{ ...event, id: 'in', type: 'CLOCK_IN', source: 'SELF' }])
+    expect(screen.getByLabelText(deHr.clock.entry.type)).toHaveValue('CLOCK_OUT')
+  })
+  it('AUT-3001 tells that the automatically ended task time ends at the corrected time too', () => {
+    render(<AttendanceEntryDialog target={{ mode: 'correct', event }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+    expect(screen.getByTestId('attendance-entry-auto-close-labor')).toHaveTextContent('endet dann auch um 23:59')
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.time), { target: { value: '16:00' } })
+    expect(screen.getByTestId('attendance-entry-auto-close-labor')).toHaveTextContent('endet dann auch um 16:00')
+  })
+
+  it('AUT-3001 shows no task-time note for a leave the person punched themselves', () => {
+    render(<AttendanceEntryDialog target={{ mode: 'correct', event: { ...event, source: 'SELF', needsReview: false } }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+    expect(screen.queryByTestId('attendance-entry-auto-close-labor')).toBeNull()
   })
 })

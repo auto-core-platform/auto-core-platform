@@ -486,7 +486,7 @@ test.describe('Accounting export readiness stock adjustment link (AUT-1308)', ()
           site: null,
           status: 'BLOCKED',
           blockers: [{ code: 'MISSING_ACCOUNT', message: 'Konto fehlt' }],
-          href: '/inventory/item-1308/ledger?movement=tx-1308',
+          href: '/inventory/00000000-0000-4000-8000-000000001308/ledger?movement=tx-1308',
         },
       ],
       meta: { total: 1, page: 1, limit: 25, pageCount: 1 },
@@ -494,12 +494,12 @@ test.describe('Accounting export readiness stock adjustment link (AUT-1308)', ()
     await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(readiness) }),
     );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockInventoryItem({ id: 'item-1308', sku: 'BRK-1308' })) }),
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000001308'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockInventoryItem({ id: '00000000-0000-4000-8000-000000001308', sku: 'BRK-1308' })) }),
     );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308/stock-by-location'), (route) => route.fulfill({ json: [] }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308/stock-other-sites'), (route) => route.fulfill({ json: [] }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308/history'), (route) =>
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000001308/stock-by-location'), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000001308/stock-other-sites'), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/00000000-0000-4000-8000-000000001308/history'), (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -514,7 +514,7 @@ test.describe('Accounting export readiness stock adjustment link (AUT-1308)', ()
     await page.goto('/finance/accounting-export-readiness');
     await page.getByText('BV-42').click();
 
-    await expect(page).toHaveURL(/\/inventory\/item-1308\/ledger\?movement=tx-1308$/);
+    await expect(page).toHaveURL(/\/inventory\/00000000-0000-4000-8000-000000001308\/ledger\?movement=tx-1308$/);
     const highlighted = page.locator('[data-highlighted="true"]:visible');
     await expect(highlighted).toHaveCount(1);
     await expect(highlighted).toContainText('Manuelle Korrektur');

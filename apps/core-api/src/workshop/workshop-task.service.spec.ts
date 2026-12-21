@@ -117,7 +117,7 @@ describe('WorkshopTaskService', () => {
     });
   });
 
-  describe('ready email opt-out (AUT-2026)', () => {
+  describe('ready email opt-in (AUT-2624)', () => {
     beforeEach(() => {
       mockPrisma.workshopTask.findFirst.mockResolvedValue({
         id: 't-1',
@@ -137,12 +137,30 @@ describe('WorkshopTaskService', () => {
       jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
     });
 
-    it('queues the ready email when the order completes by default', async () => {
+    it('sends no customer email when the request carries no explicit choice', async () => {
       const readyEmail = module.get(WorkshopOrderReadyEmailService);
       await service.updateTask('wo-1', 't-1', {
         status: WorkshopTaskStatus.DONE,
       });
+      expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: WorkshopOrderStatus.COMPLETED },
+        }),
+      );
+      expect(readyEmail.onOrderCompletedInTx).not.toHaveBeenCalled();
+    });
+
+    it('queues the ready email only with notifyCustomer true, marked as explicit', async () => {
+      const readyEmail = module.get(WorkshopOrderReadyEmailService);
+      await service.updateTask('wo-1', 't-1', {
+        status: WorkshopTaskStatus.DONE,
+        notifyCustomer: true,
+      });
       expect(readyEmail.onOrderCompletedInTx).toHaveBeenCalledTimes(1);
+      expect(readyEmail.onOrderCompletedInTx).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ explicit: true }),
+      );
     });
 
     it('completes the order without queuing the ready email when notifyCustomer is false', async () => {
@@ -534,7 +552,10 @@ describe('WorkshopTaskService', () => {
 
     await expect(
       service.updateTask('wo-1', 't-1', { status: WorkshopTaskStatus.DONE }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'WORKSHOP_ORDER_ALREADY_INVOICED' },
+    });
 
     expect(mockPrisma.workshopTask.updateMany).not.toHaveBeenCalled();
   });
@@ -564,6 +585,7 @@ describe('WorkshopTaskService', () => {
       where: {
         id: 't-1',
         tenant_id: '00000000-0000-0000-0000-000000000001',
+        workshop_order_id: 'wo-1',
         workshop_order: { site_id: 'site-1' },
       },
     });
@@ -686,6 +708,8 @@ describe('WorkshopTaskService', () => {
       line_items_version: 3,
       workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
     });
+    // First read: lines of the other tasks (line total cap, AUT-2495).
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValueOnce([]);
     mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
       { id: 'line-1' },
       { id: 'line-2' },
@@ -760,6 +784,8 @@ describe('WorkshopTaskService', () => {
         line_items_version: 3,
         workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
       });
+      // First read: lines of the other tasks (line total cap, AUT-2495).
+      mockPrisma.workshopTaskLineItem.findMany.mockResolvedValueOnce([]);
       mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
         {
           id: 'line-1',
@@ -839,6 +865,8 @@ describe('WorkshopTaskService', () => {
       line_items_version: 3,
       workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
     });
+    // First read: lines of the other tasks (line total cap, AUT-2495).
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValueOnce([]);
     mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
       {
         id: 'line-1',
@@ -887,6 +915,8 @@ describe('WorkshopTaskService', () => {
       line_items_version: 3,
       workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
     });
+    // First read: lines of the other tasks (line total cap, AUT-2495).
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValueOnce([]);
     mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
       {
         id: 'line-1',
@@ -925,6 +955,8 @@ describe('WorkshopTaskService', () => {
       line_items_version: 3,
       workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
     });
+    // First read: lines of the other tasks (line total cap, AUT-2495).
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValueOnce([]);
     mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
       {
         id: 'line-1',
@@ -970,6 +1002,8 @@ describe('WorkshopTaskService', () => {
       workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
     });
     mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
+    // First read: lines of the other tasks (line total cap, AUT-2495).
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValueOnce([]);
     mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
       { id: 'line-1', part_execution_status: null },
     ]);
@@ -1009,6 +1043,8 @@ describe('WorkshopTaskService', () => {
       workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
     });
     mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
+    // First read: lines of the other tasks (line total cap, AUT-2495).
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValueOnce([]);
     mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
       { id: 'line-1', part_execution_status: null },
     ]);
@@ -1040,6 +1076,8 @@ describe('WorkshopTaskService', () => {
       workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
     });
     mockPrisma.workshopTaskLineItem.findMany
+      // First read: lines of the other tasks (line total cap, AUT-2495).
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
         {
           id: 'jit-line-1',
@@ -1080,6 +1118,41 @@ describe('WorkshopTaskService', () => {
     expect(updateCall?.data).not.toHaveProperty('catalog_item_id');
   });
 
+  it('answers 422 ESTIMATE_TOTAL_TOO_LARGE when the order line sum passes the cap and writes nothing (AUT-2495)', async () => {
+    mockPrisma.workshopTask.findFirst.mockResolvedValue({
+      id: 't-1',
+      workshop_order_id: 'wo-1',
+      line_items_version: 2,
+      workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
+    });
+    // Another task of the order already holds 9.000.000,00.
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValueOnce([
+      { quantity: '1.000', unit_price: '9000000.00', gross_unit_price: null },
+    ]);
+    mockPrisma.laborOperation.count.mockResolvedValue(0);
+
+    await expect(
+      service.replaceTaskLineItems('wo-1', 't-1', {
+        expectedLineItemsVersion: 2,
+        items: [
+          {
+            type: WorkshopLineItemType.PART,
+            itemNo: 'PAD-001',
+            description: 'Synthetic pad',
+            qty: 1,
+            unitPrice: 1_000_000,
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      status: 422,
+      response: { code: 'ESTIMATE_TOTAL_TOO_LARGE' },
+    });
+    // The check runs inside the transaction (after the order-wide task lock), so the write rolls back.
+    expect(mockPrisma.workshopTaskLineItem.createMany).not.toHaveBeenCalled();
+    expect(mockPrisma.workshopTaskLineItem.updateMany).not.toHaveBeenCalled();
+  });
+
   it('returns the incremented lineItemsVersion after patching line items', async () => {
     mockPrisma.workshopTask.findFirst.mockResolvedValue({
       id: 't-1',
@@ -1087,6 +1160,8 @@ describe('WorkshopTaskService', () => {
       line_items_version: 3,
       workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
     });
+    // First read: lines of the other tasks (line total cap, AUT-2495).
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValueOnce([]);
     mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
       { id: 'line-1', part_execution_status: null },
     ]);

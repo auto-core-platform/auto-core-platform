@@ -16,9 +16,23 @@ import { Prisma } from '@prisma/client';
  * transaction.
  */
 
+/** Allowlist of tables whose tenant rows may be locked through this module. */
+export const LOCKABLE_TENANT_TABLES = [
+  'workshop_tasks',
+  'workshop_task_line_items',
+  'parts_reservations',
+  'purchase_orders',
+  'purchase_order_items',
+  'agent_proposals',
+  'inventory_price_operations',
+  'catalog_items',
+] as const;
+
+export type LockableTenantTable = (typeof LOCKABLE_TENANT_TABLES)[number];
+
 async function lockTenantRows(
   tx: Prisma.TransactionClient,
-  tableName: string,
+  tableName: LockableTenantTable,
   tenantId: string,
   ids: readonly string[],
 ): Promise<void> {
@@ -40,7 +54,7 @@ async function lockTenantRows(
 
 export async function lockSingleTenantTableRow(
   tx: Prisma.TransactionClient,
-  tableName: string,
+  tableName: LockableTenantTable,
   tenantId: string,
   id: string,
 ): Promise<void> {

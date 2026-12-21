@@ -26,7 +26,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { can } from '@/access/access'
-import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, unfinishedCounters, type LineFilter } from './inventory-count-logic'
+import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, uncountedStagedLines, unfinishedCounters, type LineFilter } from './inventory-count-logic'
 import { exportInventoryProtocol } from './inventory-count-export'
 import { InventoryCountAddLineButton, InventoryCountAddLineProvider, InventoryCountItemsWithoutStock } from './InventoryCountAddLineControl'
 import { InventoryCountCompleteDialog } from './InventoryCountCompleteDialog'
@@ -105,7 +105,8 @@ function LinesNotice({ count, canEnter }: { count: InventoryCount; canEnter: boo
   if (withoutStock.length > 0) return <InventoryCountItemsWithoutStock itemIds={withoutStock} />
   if (count.lines.length > 0) return null
   const key = emptyLinesKey(count.status, canEnter)
-  const text = key === 'draft' ? t('inventoryCounts.detail.emptyDraft') : key === 'open' ? t('inventoryCounts.detail.emptyOpen') : t('inventoryCounts.detail.emptyLines')
+  if (key === 'draft') return null
+  const text = key === 'open' ? t('inventoryCounts.detail.emptyOpen') : t('inventoryCounts.detail.emptyLines')
   return (
     <p className="text-sm text-muted-foreground" data-testid="inventory-count-empty">
       {text}
@@ -122,8 +123,8 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
   const { mutateAsync: requestRecount } = recount
   const onRequestRecount = useCallback((lineIds: string[]) => requestRecount(lineIds), [requestRecount])
   const stableCount = useMemo(
-    () => ({ id: count.id, status: count.status, countNumber: count.countNumber }),
-    [count.id, count.status, count.countNumber],
+    () => ({ id: count.id, status: count.status, countNumber: count.countNumber, openedAt: count.openedAt }),
+    [count.id, count.status, count.countNumber, count.openedAt],
   )
   return (
     <InventoryCountAddLineProvider count={count}>
@@ -151,7 +152,7 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
               onRequestRecount,
               canEnter,
               isWriting: write.isPending || recount.isPending,
-              onEnter: (lineId, quantity) => write.mutateAsync({ lineId, quantity }),
+              onEnter: (lineId, quantity, countedAt) => write.mutateAsync({ lineId, quantity, countedAt }),
             }}
           />
         ) : null}
@@ -226,6 +227,8 @@ export default function InventoryCountDetail() {
       <LinesCard count={count} filter={lineFilter} onFilterChange={setLineFilter} />
       <InventoryCountCompleteDialog
         uncounted={uncountedLineCount(count.lines)}
+        total={count.lines.length}
+        skippedStaged={uncountedStagedLines(count.lines)}
         unfinished={unfinishedCounters(count).map((counter) => counter.name ?? t('inventoryCounts.detail.unknownCounter'))}
         open={dialogs.completeOpen}
         onOpenChange={dialogs.setCompleteOpen}

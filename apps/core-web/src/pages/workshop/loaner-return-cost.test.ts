@@ -3,8 +3,8 @@ import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import {
   buildReturnCostPayload,
   checkLoanerReturnCost,
+  centsToEuroInput,
   initialReturnCostForm,
-  parseEuroToCents,
 } from './loaner-return-cost'
 
 const preview: LoanerReturnCostPreview = {
@@ -20,17 +20,14 @@ const preview: LoanerReturnCostPreview = {
 }
 
 describe('loaner return cost', () => {
-  it('parses euro input with comma or dot', () => {
-    expect(parseEuroToCents('39,50')).toBe(3950)
-    expect(parseEuroToCents('39.5')).toBe(3950)
-    expect(parseEuroToCents('')).toBeNull()
-    expect(parseEuroToCents('-1')).toBeNull()
-    expect(parseEuroToCents('abc')).toBeNull()
+  it('prefills amounts with a decimal comma', () => {
+    expect(centsToEuroInput(3900)).toBe('39,00')
+    expect(centsToEuroInput(125000)).toBe('1250,00')
   })
 
   it('takes the proposal without a reason', () => {
     const form = initialReturnCostForm(preview)
-    expect(form.amount).toBe('117.00')
+    expect(form.amount).toBe('117,00')
     expect(checkLoanerReturnCost(form, preview)).toBe('ok')
     expect(buildReturnCostPayload(form, preview)).toEqual({
       costBearer: 'CUSTOMER',

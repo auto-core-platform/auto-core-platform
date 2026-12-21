@@ -39,6 +39,7 @@ const mockPrisma = {
   },
   attendanceEvent: {
     count: jest.fn(),
+    findFirst: jest.fn(),
   },
   workshopTask: {
     count: jest.fn(),
@@ -128,6 +129,7 @@ describe('EmployeeService', () => {
     mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.employee.deleteMany.mockResolvedValue({ count: 1 });
     mockPrisma.attendanceEvent.count.mockResolvedValue(0);
+    mockPrisma.attendanceEvent.findFirst.mockResolvedValue(null);
     mockPrisma.workshopTask.count.mockResolvedValue(0);
     mockPrisma.workshopMedia.count.mockResolvedValue(0);
     mockPrisma.workshopVoiceNoteDraft.count.mockResolvedValue(0);
@@ -748,12 +750,20 @@ describe('EmployeeService', () => {
     [
       'on an already active employee',
       baseEmployee,
-      { isActive: true, restoreOrderIds: ['o1'], restoreFromMechanicId: 'emp-2' },
+      {
+        isActive: true,
+        restoreOrderIds: ['o1'],
+        restoreFromMechanicId: 'emp-2',
+      },
     ],
     [
       'on a non-mechanic',
       { ...baseEmployee, is_active: false, role: EmployeeRole.SALES },
-      { isActive: true, restoreOrderIds: ['o1'], restoreFromMechanicId: 'emp-2' },
+      {
+        isActive: true,
+        restoreOrderIds: ['o1'],
+        restoreFromMechanicId: 'emp-2',
+      },
     ],
     [
       'without restoreFromMechanicId',
@@ -1080,7 +1090,6 @@ describe('EmployeeService', () => {
   it('soft-disables active employees even when linked work records exist', async () => {
     mockPrisma.employee.findFirst.mockResolvedValue(baseEmployee);
     mockPrisma.workshopOrder.count.mockResolvedValue(0);
-    mockPrisma.laborEntry.count.mockResolvedValue(1);
     mockPrisma.workshopTask.count.mockResolvedValue(1);
     mockPrisma.workshopMedia.count.mockResolvedValue(1);
     mockPrisma.workshopVoiceNoteDraft.count.mockResolvedValue(1);
@@ -1117,5 +1126,156 @@ describe('EmployeeService', () => {
 
     await expect(service.remove('emp-1')).rejects.toThrow(ConflictException);
     expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();
+  });
+
+  describe('login lock/unlock (AUT-3043)', () => {
+    const mockTenantMemberService = {
+      setActiveByUserId: jest.fn(),
+    };
+
+    beforeEach(() => {
+      mockTenantMemberService.setActiveByUserId.mockReset();
+      service = new EmployeeService(
+        mockPrisma as unknown as PrismaService,
+        mockTenantContext as unknown as TenantContextService,
+        mockScheduleService as never,
+        undefined,
+        undefined,
+        mockTenantMemberService as never,
+      );
+    });
+
+    it('locks the linked tenant member login when deactivating with lockLogin=true', async () => {
+      const linked = { ...baseEmployee, user_id: 'user-sales-1' };
+      const postCommit = jest.fn();
+      mockTenantMemberService.setActiveByUserId.mockResolvedValue(postCommit);
+      mockPrisma.employee.findFirst
+        .mockResolvedValueOnce(linked)
+        .mockResolvedValueOnce({ ...linked, is_active: false });
+      mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.tenantMember.findMany.mockResolvedValue([
+        {
+          user_id: 'user-sales-1',
+          is_active: false,
+          user: {
+            email: 'sales@example.com',
+            firstName: 'Sam',
+            lastName: 'Sales',
+          },
+        },
+      ]);
+
+      const result = await service.update('emp-1', {
+        isActive: false,
+        lockLogin: true,
+      });
+
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockTenantMemberService.setActiveByUserId).toHaveBeenCalledWith(
+        'tenant-1',
+        'user-sales-1',
+        false,
+        mockPrisma,
+      );
+      expect(postCommit).toHaveBeenCalledTimes(1);
+      expect(result.isActive).toBe(false);
+      expect(result.loginActive).toBe(false);
+    });
+
+    it('unlocks the linked tenant member login when activating with unlockLogin=true', async () => {
+      const linkedInactive = {
+        ...baseEmployee,
+        is_active: false,
+        user_id: 'user-sales-1',
+      };
+      const postCommit = jest.fn();
+      mockTenantMemberService.setActiveByUserId.mockResolvedValue(postCommit);
+      mockPrisma.employee.findFirst
+        .mockResolvedValueOnce(linkedInactive)
+        .mockResolvedValueOnce({ ...linkedInactive, is_active: true });
+      mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.tenantMember.findMany.mockResolvedValue([
+        {
+          user_id: 'user-sales-1',
+          is_active: true,
+          user: {
+            email: 'sales@example.com',
+            firstName: 'Sam',
+            lastName: 'Sales',
+          },
+        },
+      ]);
+
+      const result = await service.update('emp-1', {
+        isActive: true,
+        unlockLogin: true,
+      });
+
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockTenantMemberService.setActiveByUserId).toHaveBeenCalledWith(
+        'tenant-1',
+        'user-sales-1',
+        true,
+        mockPrisma,
+      );
+      expect(postCommit).toHaveBeenCalledTimes(1);
+      expect(result.isActive).toBe(true);
+      expect(result.loginActive).toBe(true);
+    });
+
+    it('rejects lockLogin without isActive=false and unlockLogin without isActive=true', async () => {
+      mockPrisma.employee.findFirst.mockResolvedValue({
+        ...baseEmployee,
+        user_id: 'user-sales-1',
+      });
+
+      await expect(
+        service.update('emp-1', { lockLogin: true }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.update('emp-1', { unlockLogin: true }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockTenantMemberService.setActiveByUserId).not.toHaveBeenCalled();
+    });
+
+    it('does not deactivate employee when setActiveByUserId throws', async () => {
+      mockPrisma.employee.findFirst.mockResolvedValue({
+        ...baseEmployee,
+        user_id: 'user-owner-1',
+      });
+      mockTenantMemberService.setActiveByUserId.mockRejectedValue(
+        new ConflictException('Last admin'),
+      );
+
+      await expect(
+        service.update('emp-1', { isActive: false, lockLogin: true }),
+      ).rejects.toThrow(ConflictException);
+      expect(mockPrisma.employee.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not run post-commit login sync when saveEmployeeUpdate throws', async () => {
+      const linked = {
+        ...baseEmployee,
+        is_active: false,
+        user_id: 'user-sales-1',
+      };
+      const postCommit = jest.fn();
+      mockPrisma.employee.findFirst.mockResolvedValueOnce(linked);
+      mockTenantMemberService.setActiveByUserId.mockResolvedValue(postCommit);
+      mockPrisma.employee.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.update('emp-1', { isActive: true, unlockLogin: true }),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockTenantMemberService.setActiveByUserId).toHaveBeenCalledWith(
+        'tenant-1',
+        'user-sales-1',
+        true,
+        mockPrisma,
+      );
+      expect(postCommit).not.toHaveBeenCalled();
+    });
   });
 });
