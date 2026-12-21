@@ -37,7 +37,7 @@ function tenantDay(offsetDays: number): string {
   return formatLocalDateInZone(date, TIMEZONE)
 }
 
-function booking(id: string, startOn: string, status: 'BOOKED' | 'CANCELLED' = 'BOOKED', leaveType = 'VACATION') {
+function booking(id: string, startOn: string, status: 'BOOKED' | 'REQUESTED' | 'CANCELLED' = 'BOOKED', leaveType = 'VACATION') {
   return { id, employeeId: 'emp-1', startOn, endOn: startOn, status, leaveType, minutesCharged: 480, note: null }
 }
 
@@ -131,6 +131,20 @@ describe('MechanicLeavePage', () => {
     expect(dialog.textContent).not.toContain('{{')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Stornieren' }))
     await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith({ id: 'future' }, expect.any(Object)))
+    expect(toast.success).toHaveBeenCalledWith('Urlaub storniert')
+  })
+
+  it('AUT-3084: offers cancel for future requested leave and cancels after confirmation', async () => {
+    apiMocks.cancel.mockImplementation((_id: string, options: { onSuccess: () => void }) => options.onSuccess())
+    mockLeaveByYear({ current: [booking('req-1', tenantDay(10), 'REQUESTED')], next: [] })
+    renderPage()
+    expect(await screen.findByText('Angefragt')).toBeVisible()
+    const cancelButton = screen.getByRole('button', { name: 'Stornieren' })
+    expect(findSmallTouchTargets(document.body)).toEqual([])
+    fireEvent.click(cancelButton)
+    const dialog = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Stornieren' }))
+    await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith({ id: 'req-1' }, expect.any(Object)))
     expect(toast.success).toHaveBeenCalledWith('Urlaub storniert')
   })
 
