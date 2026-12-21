@@ -169,7 +169,7 @@
     },
     "activateDialog": {
       "title": "{{name}} aktivieren?",
-      "description": "Der Zugang von {{email}} ist derzeit gesperrt.",
+      "loginLockedNotice": "Der Zugang von {{email}} ist derzeit gesperrt.",
       "unlockLogin": "Zugang von {{email}} auch entsperren",
       "unlockLoginNoEmail": "Verknüpften Zugang auch entsperren",
       "unlockLoginAdminOnly": "Nur Inhaber oder Administratoren können den Zugang entsperren.",

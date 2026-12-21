@@ -50,7 +50,7 @@ function ActivateDialogContent({
         <AlertDialogHeader>
           <AlertDialogTitle>{t('employees.activateDialog.title', { name: employee.name })}</AlertDialogTitle>
           <AlertDialogDescription className='break-all'>
-            {t('employees.activateDialog.description', { email: employee.userEmail ?? '' })}
+            {t('employees.activateDialog.loginLockedNotice', { email: employee.userEmail ?? '' })}
           </AlertDialogDescription>
         </AlertDialogHeader>
 

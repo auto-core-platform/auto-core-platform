@@ -1287,6 +1287,20 @@ describe('TenantMemberService', () => {
   });
 
   describe('setActiveByUserId (AUT-3043)', () => {
+    const updatedMemberStub = {
+      id: 'member-1',
+      tenantId: 'tenant-1',
+      userId: 'user-sales-1',
+      email: 'sales@firma.at',
+      firstName: 'Laura',
+      lastName: 'Verkauf',
+      role: TenantMemberRole.SALES,
+      isActive: false,
+      invitationStatus: null,
+      createdAt: new Date(0),
+      updatedAt: new Date(0),
+    };
+
     it('deactivates membership scoped by tenant_id and user_id', async () => {
       mockTenantContext.getAuthenticatedUser.mockReturnValue({
         userId: 'owner-uid',
@@ -1299,7 +1313,7 @@ describe('TenantMemberService', () => {
       });
       const updateSpy = jest
         .spyOn(service, 'update')
-        .mockResolvedValue({});
+        .mockResolvedValue(updatedMemberStub);
 
       await service.setActiveByUserId('tenant-1', 'user-sales-1', false);
 
@@ -1319,7 +1333,7 @@ describe('TenantMemberService', () => {
       });
       const updateSpy = jest
         .spyOn(service, 'update')
-        .mockResolvedValue({});
+        .mockResolvedValue(updatedMemberStub);
 
       mockSystemPrisma.tenantMember.findFirst.mockResolvedValueOnce(null);
       await service.setActiveByUserId('tenant-1', 'user-none', false);

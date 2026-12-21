@@ -169,7 +169,7 @@
     },
     "activateDialog": {
       "title": "Activate {{name}}?",
-      "description": "Access for {{email}} is currently locked.",
+      "loginLockedNotice": "Access for {{email}} is currently locked.",
       "unlockLogin": "Also unlock access for {{email}}",
       "unlockLoginNoEmail": "Also unlock linked access",
       "unlockLoginAdminOnly": "Only owners or admins can unlock access.",

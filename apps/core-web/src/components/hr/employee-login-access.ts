@@ -1,5 +1,6 @@
 import type { Employee } from '@/api/employees'
 import type { TenantMember } from '@/api/tenant-members'
+import { getTeamMemberAccess, isLastPrivilegedMember } from '@/access/team-member-access'
 
 export type EmployeeLoginAccessContext = {
   canManageMembers: boolean
@@ -19,26 +20,6 @@ export type EmployeeLoginUnlockState =
   | { kind: 'none' }
   | { kind: 'no_permission'; email: string | null }
   | { kind: 'allowed'; email: string | null }
-
-function isLastPrivilegedMember(linkedMember: TenantMember, members: TenantMember[]): boolean {
-  if (!linkedMember.isActive) return false
-  if (linkedMember.role === 'OWNER') {
-    const otherOwners = members.filter(
-      (member) => member.isActive && member.role === 'OWNER' && member.userId !== linkedMember.userId,
-    )
-    if (otherOwners.length === 0) return true
-  }
-  if (linkedMember.role === 'OWNER' || linkedMember.role === 'ADMIN') {
-    const otherPrivileged = members.filter(
-      (member) =>
-        member.isActive &&
-        (member.role === 'OWNER' || member.role === 'ADMIN') &&
-        member.userId !== linkedMember.userId,
-    )
-    if (otherPrivileged.length === 0) return true
-  }
-  return false
-}
 
 export function getEmployeeLoginLockState(
   employee: Pick<Employee, 'userId' | 'userEmail' | 'loginActive'>,
@@ -64,7 +45,13 @@ export function getEmployeeLoginLockState(
     return { kind: 'blocked', reason: 'self', email }
   }
 
-  if (linkedMember?.role === 'OWNER' && access.currentUserRole !== 'OWNER') {
+  if (
+    linkedMember &&
+    getTeamMemberAccess(linkedMember, {
+      email: access.currentUserEmail,
+      role: access.currentUserRole,
+    }).lockReason === 'ownerOnly'
+  ) {
     return { kind: 'blocked', reason: 'ownerOnly', email }
   }
 
