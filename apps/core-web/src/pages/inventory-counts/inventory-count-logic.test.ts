@@ -34,6 +34,8 @@ function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
     catalogItemId: 'c1',
     sku: 'SKU-1',
     itemName: 'Filter',
+    ean: null,
+    oemNormalized: [],
     locationId: 'b1',
     locationCode: 'BIN-1',
     expectedQtySnapshot: '10',
@@ -201,6 +203,20 @@ describe('filterLines and pageOfLines', () => {
       expect(filterLines(dashed, term, 'all').map((l) => l.id)).toEqual(['x'])
     }
     expect(filterLines(dashed, '--', 'all')).toEqual([])
+  })
+
+  it('AUT-3157: matches EAN only exactly and OEM numbers with or without separators', () => {
+    const coded = [
+      line({ id: 'x', sku: 'OF-1007-MAH', ean: '4009026100071', oemNormalized: ['04E115561T', 'HU7008Z'] }),
+      line({ id: 'y', sku: 'OIL-1', ean: '4009026999999', oemNormalized: ['1K0698451'] }),
+    ]
+    expect(filterLines(coded, '4009026100071', 'all').map((l) => l.id)).toEqual(['x'])
+    expect(filterLines(coded, ' 4009026100071 ', 'all').map((l) => l.id)).toEqual(['x'])
+    expect(filterLines(coded, '4009026', 'all')).toEqual([])
+    for (const oem of ['04E-115-561-T', '04e 115 561 t', '04E115561T', 'hu-7008.z']) {
+      expect(filterLines(coded, oem, 'all').map((l) => l.id)).toEqual(['x'])
+    }
+    expect(filterLines(coded, '04E', 'all')).toEqual([])
   })
 
   it('AUT-2115: the recount filter shows only requested lines and counters default to it while counting', () => {

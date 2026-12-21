@@ -1188,6 +1188,8 @@ export const createMockInventoryCountLine = (
   catalogItemId: 'e42e7a83-92a2-5de2-b885-8761da9bb952',
   sku: 'FILTER-01',
   itemName: 'Oil Filter',
+  ean: null,
+  oemNormalized: [],
   locationId: 'bin-1',
   locationCode: 'BIN-A1',
   expectedQtySnapshot: '10',

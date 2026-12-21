@@ -21333,6 +21333,8 @@ export interface components {
             catalogItemId: string;
             sku: string;
             itemName: string;
+            ean?: string | null;
+            oemNormalized: string[];
             locationId: string;
             locationCode: string;
             /** @description Hidden (null) while a blind count is in progress. */

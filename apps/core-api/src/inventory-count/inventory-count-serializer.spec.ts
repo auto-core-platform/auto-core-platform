@@ -29,7 +29,12 @@ function build(user: {
         id: 'line-1',
         catalog_item_id: 'item-1',
         location_id: 'loc-1',
-        catalog_item: { sku: 'SKU-1', name: 'Item' },
+        catalog_item: {
+          sku: 'SKU-1',
+          name: 'Item',
+          ean: '4009026100071',
+          oem_normalized: ['04E115561T'],
+        },
         location: { code: 'A-1' },
         expected_qty_snapshot: new Prisma.Decimal(3),
         counted_qty: null,
@@ -85,5 +90,15 @@ describe('serializeInventoryCount user labels (AUT-2131)', () => {
     expect(
       names({ firstName: null, lastName: null, employees: [] }).entry,
     ).toBeNull();
+  });
+});
+
+describe('serializeInventoryCount catalog codes (AUT-3157)', () => {
+  it('includes ean and oemNormalized on serialized lines', () => {
+    const dto = serializeInventoryCount(
+      build({ firstName: 'Max', lastName: 'Muster', employees: [] }),
+    );
+    expect(dto.lines[0].ean).toBe('4009026100071');
+    expect(dto.lines[0].oemNormalized).toEqual(['04E115561T']);
   });
 });
