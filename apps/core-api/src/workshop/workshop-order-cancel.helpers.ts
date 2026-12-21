@@ -1,12 +1,18 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
   LoanerBookingStatus,
+  PartsReservationStatus,
+  Prisma,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
   WorkshopTaskStatus,
-  type Prisma,
 } from '@prisma/client';
 import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
+import type {
+  CancelWorkshopOrderDto,
+  CancelWorkshopOrderPreviewItemDto,
+  CancelWorkshopOrderPreviewResponseDto,
+} from './dto/cancel-workshop-order.dto.js';
 import { appendWorkshopOrderCancelledDomainEvent } from './workshop-domain-event.helpers.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
 import { releaseActiveOrderReservations } from './workshop-intake-retarget.helpers.js';
@@ -15,6 +21,7 @@ import {
   type WorkshopIntakeServices,
 } from './workshop-intake-update.helpers.js';
 import type { WorkshopOrderWithRelations } from './workshop-order.helpers.js';
+import { resolveStagedReturnPreview } from './workshop-parts-return-location.helpers.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 
 /** Only an order whose work has not started can be cancelled (AUT-1159). */
@@ -78,6 +85,89 @@ async function assertNothingStarted(
   }
 }
 
+export async function executeGetCancelPreview(
+  services: WorkshopIntakeServices,
+  id: string,
+): Promise<CancelWorkshopOrderPreviewResponseDto> {
+  assertWorkshopTaskWriteRole(
+    services.tenantContext,
+    'Cancelling a workshop order',
+  );
+
+  const tenantId = await services.tenantContext.getTenantId();
+  const activeSiteId = await services.siteContext.getSiteId();
+  const authorizedSiteIds = await services.siteContext.listAuthorizedSiteIds();
+
+  const existing = await services.prisma.workshopOrder.findFirst({
+    where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
+    select: { site_id: true },
+  });
+  if (!existing) {
+    throw new NotFoundException(`Workshop order ${id} not found`);
+  }
+  const persistedSiteId = assertPersistedSiteId(
+    existing.site_id,
+    'Workshop order site ownership is required',
+  );
+  assertActiveSiteMatch(false, persistedSiteId, activeSiteId, id);
+
+  const reservations = await services.prisma.partsReservation.findMany({
+    where: {
+      tenant_id: tenantId,
+      quantity_staged: { gt: 0 },
+      status: {
+        in: [
+          PartsReservationStatus.OPEN,
+          PartsReservationStatus.ORDERED,
+          PartsReservationStatus.STAGED,
+        ],
+      },
+      workshop_task_line_item: {
+        workshop_task: { workshop_order_id: id },
+      },
+    },
+    select: {
+      id: true,
+      quantity_staged: true,
+      location_id: true,
+      workshop_task_line_item: {
+        select: {
+          id: true,
+          item_no: true,
+          description: true,
+          catalog_item_id: true,
+          catalog_item: { select: { unit: true } },
+        },
+      },
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+
+  const stagedParts: CancelWorkshopOrderPreviewItemDto[] = [];
+  for (const reservation of reservations) {
+    const line = reservation.workshop_task_line_item;
+    const resolution = await resolveStagedReturnPreview({
+      db: services.prisma,
+      tenantId,
+      siteId: persistedSiteId,
+      catalogItemId: line.catalog_item_id,
+      originLocationId: reservation.location_id,
+      defaultLocations: services.defaultLocations,
+    });
+    stagedParts.push({
+      reservationId: reservation.id,
+      lineItemId: line.id,
+      itemNo: line.item_no,
+      description: line.description,
+      quantity: new Prisma.Decimal(reservation.quantity_staged).toNumber(),
+      unit: line.catalog_item?.unit ?? null,
+      ...resolution,
+    });
+  }
+
+  return { stagedParts };
+}
+
 /**
  * Cancels a SCHEDULED or INTAKE order (not stock prep), releases its part reservations and writes
  * `workshop_order.cancelled.v1`, all in one transaction.
@@ -87,6 +177,7 @@ async function assertNothingStarted(
 export async function executeCancelWorkshopOrder(
   services: WorkshopIntakeServices,
   id: string,
+  dto?: CancelWorkshopOrderDto,
 ): Promise<WorkshopOrderWithRelations> {
   assertWorkshopTaskWriteRole(
     services.tenantContext,
@@ -124,6 +215,13 @@ export async function executeCancelWorkshopOrder(
     throw notCancellable('A stock preparation order cannot be cancelled.');
   }
 
+  const returnLocationsByReservationId = new Map(
+    (dto?.returnLocations ?? []).map((entry) => [
+      entry.reservationId,
+      entry.locationId,
+    ]),
+  );
+
   return services.prisma.$transaction(async (tx) => {
     const updated = await tx.workshopOrder.updateMany({
       where: {
@@ -147,10 +245,19 @@ export async function executeCancelWorkshopOrder(
     await releaseActiveOrderReservations({
       tx,
       tenantId,
+      siteId: persistedSiteId,
       orderId: id,
-      returnLocationId: existing.staging_location_id,
+      returnLocationId: dto?.returnLocationId ?? null,
+      returnLocationsByReservationId,
+      defaultLocations: services.defaultLocations,
       partsRequisitionService: services.partsRequisitionService,
     });
+    if (existing.staging_location_id) {
+      await tx.workshopOrder.updateMany({
+        where: { id, tenant_id: tenantId, site_id: persistedSiteId },
+        data: { staging_location_id: null },
+      });
+    }
     await appendWorkshopOrderCancelledDomainEvent(
       tx,
       services.domainEventStore,

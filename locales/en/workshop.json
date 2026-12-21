@@ -3477,7 +3477,16 @@
       "body": "Reserved parts are released.",
       "keep": "Keep",
       "confirm": "Cancel order",
-      "cancelling": "Cancelling …"
+      "cancelling": "Cancelling …",
+      "returnHeading": "Return staged parts",
+      "returnLine": "{{quantity}} {{part}} back to {{location}}",
+      "returnLineMissing": "{{quantity}} {{part}} – select storage bin",
+      "returnLocationLabel": "Return bin",
+      "returnLocationPlaceholder": "Select storage bin …",
+      "defaultBinHint": "Origin bin missing or inactive – default bin selected.",
+      "loadingParts": "Loading staged parts …",
+      "previewError": "Could not load staged parts.",
+      "missingBinReason": "Select a storage bin for staged parts."
     },
     "toast": {
       "cancelled": "Order cancelled",

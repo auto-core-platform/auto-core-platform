@@ -3477,7 +3477,16 @@
       "body": "Reservierte Teile werden freigegeben.",
       "keep": "Behalten",
       "confirm": "Stornieren",
-      "cancelling": "Storniere …"
+      "cancelling": "Storniere …",
+      "returnHeading": "Bereitgelegte Teile zurückbuchen",
+      "returnLine": "{{quantity}} {{part}} zurück nach {{location}}",
+      "returnLineMissing": "{{quantity}} {{part}} – Lagerplatz wählen",
+      "returnLocationLabel": "Rückgabe-Lagerplatz",
+      "returnLocationPlaceholder": "Lagerplatz wählen …",
+      "defaultBinHint": "Herkunftsplatz fehlt oder inaktiv – Standardplatz gewählt.",
+      "loadingParts": "Bereitgelegte Teile werden geladen …",
+      "previewError": "Bereitgelegte Teile konnten nicht geladen werden.",
+      "missingBinReason": "Lagerplatz für bereitgelegte Teile wählen."
     },
     "toast": {
       "cancelled": "Auftrag storniert",

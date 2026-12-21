@@ -1051,6 +1051,8 @@
   "WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH": "Der Hinweis gehört zu einem anderen Fahrzeug.",
   "WORKSHOP_ORDER_CLOSED": "Ein abgeschlossener Auftrag benötigt keine weitere Mitteilung.",
   "WORKSHOP_ORDER_NOT_CANCELLABLE": "Dieser Auftrag kann nicht mehr storniert werden.",
+  "WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED": "Für bereitgelegte Teile fehlt ein aktiver Rückgabe-Lagerplatz. Bitte Lagerplatz auswählen.",
+  "PARTS_RETURN_LOCATION_UNAVAILABLE": "Der gewählte Rückgabe-Lagerplatz ist am aktiven Standort nicht verfügbar.",
   "WORKSHOP_ESTIMATE_NOT_APPROVED": "Der Kostenvoranschlag {{estimateNumber}} wurde vom Kunden nicht freigegeben. Freigabe erfassen oder mit Begründung fortfahren.",
   "WORKSHOP_ORDER_NOT_COMPLETED": "Die Abhol-E-Mail kann nur gesendet werden, wenn der Auftrag abgeschlossen ist.",
   "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": "Das Fahrzeug kann nur bei einem abgeschlossenen Auftrag übergeben werden.",

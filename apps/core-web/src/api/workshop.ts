@@ -703,13 +703,66 @@ export const useUpdateWorkshopOrderNotes = () => {
   })
 }
 
+export interface CancelWorkshopOrderReturnLocation {
+  id: string
+  code: string
+  name: string
+}
+
+export interface CancelWorkshopOrderPreviewItem {
+  reservationId: string
+  lineItemId: string
+  itemNo: string | null
+  description: string
+  quantity: number
+  unit: string | null
+  originLocation: CancelWorkshopOrderReturnLocation | null
+  defaultLocation: CancelWorkshopOrderReturnLocation | null
+  resolvedLocation: CancelWorkshopOrderReturnLocation | null
+  resolutionSource: 'origin' | 'default' | 'none'
+}
+
+export interface CancelWorkshopOrderPreviewResponse {
+  stagedParts: CancelWorkshopOrderPreviewItem[]
+}
+
+export type CancelWorkshopOrderInput =
+  | string
+  | {
+      id: string
+      returnLocationId?: string
+      returnLocations?: Array<{ reservationId: string; locationId: string }>
+    }
+
+export const useWorkshopOrderCancelPreview = (orderId: string, enabled: boolean) =>
+  useQuery<CancelWorkshopOrderPreviewResponse>({
+    queryKey: [...workshopKeys.order(orderId), 'cancel-preview'] as const,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/cancel-preview`)
+      if (!response.ok) throw await parseErrorResponse(response, 'Failed to load staged parts for cancellation')
+      return response.json()
+    },
+    enabled: Boolean(orderId) && enabled,
+  })
+
 /** Cancels an order before work starts (SCHEDULED/INTAKE). The server enforces the same rules and permissions. */
 export const useCancelWorkshopOrder = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: ['workshop', 'order', 'cancel'],
-    mutationFn: async (id: string) => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/cancel`, { method: 'POST' })
+    mutationFn: async (input: CancelWorkshopOrderInput) => {
+      const id = typeof input === 'string' ? input : input.id
+      const body =
+        typeof input === 'string'
+          ? undefined
+          : JSON.stringify({
+              ...(input.returnLocationId ? { returnLocationId: input.returnLocationId } : {}),
+              ...(input.returnLocations?.length ? { returnLocations: input.returnLocations } : {}),
+            })
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/cancel`, {
+        method: 'POST',
+        ...(body ? { headers: { 'Content-Type': 'application/json' }, body } : {}),
+      })
       if (!response.ok) throw await parseErrorResponse(response, 'Failed to cancel workshop order')
       return normalizeOrder(await response.json())
     },
