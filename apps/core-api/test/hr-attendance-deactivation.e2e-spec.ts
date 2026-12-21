@@ -6,6 +6,7 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
 import { grantDemoSignIn } from './helpers/demo-sign-in-grant.js';
+import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
 import {
   cleanupTestTenantGraph,
   createTestTenant,
@@ -64,6 +65,7 @@ describe('Employee deactivation vs. attendance (AUT-2590, e2e)', () => {
 
   beforeAll(async () => {
     app = await createE2eApp();
+    stubFirebaseAdminAuthForCustomClaimsE2e();
     basePrisma = app.get<PrismaService>(PrismaService);
     systemPrisma = app.get<SystemPrismaService>(SystemPrismaService);
     authService = app.get<AuthService>(AuthService);
