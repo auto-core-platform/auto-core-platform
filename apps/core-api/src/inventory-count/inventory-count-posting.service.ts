@@ -25,6 +25,10 @@ import {
   type CountPostingLineInput,
 } from './inventory-count-posting.plan.js';
 import {
+  loadStagedQuantitiesByLineKey,
+  stagingLineKey,
+} from './inventory-count-staging.helpers.js';
+import {
   summarizePostingValues,
   type PostingValueSummary,
 } from './inventory-count-posting-summary.js';
@@ -190,7 +194,7 @@ async function findStocksByKeys(
   selectIdOnly: boolean,
 ): Promise<Array<Partial<LockedStockRow> & { id: string }>> {
   const byLocation = groupKeysByLocation(uniqueKeys);
-  const select = selectIdOnly ? { id: true } : undefined;
+  const select = selectIdOnly ? ({ id: true } as const) : undefined;
   if (byLocation.size <= MAX_LOCATIONS_FOR_IN_QUERY) {
     return findStocksByLocationInChunks(
       tx,
@@ -675,10 +679,18 @@ export class InventoryCountPostingService {
     const lockedStocks = lock
       ? await this.lockLines(tx, tenantId, siteId, lines)
       : [];
-    const stockRows =
+    const [stockRows, stagedByKey] = await Promise.all([
       lockedStocks.length > 0
-        ? lockedStocks
-        : await this.loadStocksInChunks(tx, tenantId, siteId, lines);
+        ? Promise.resolve(lockedStocks)
+        : this.loadStocksInChunks(tx, tenantId, siteId, lines),
+      loadStagedQuantitiesByLineKey(
+        tx,
+        tenantId,
+        siteId,
+        lines.map((line) => line.catalog_item_id),
+        lines.map((line) => line.location_id),
+      ),
+    ]);
     const stockByKey = new Map(
       stockRows.map((stock) => [
         `${stock.catalog_item_id}|${stock.location_id}`,
@@ -753,6 +765,10 @@ export class InventoryCountPostingService {
           stock?.quantity_reserved != null
             ? new Decimal(stock.quantity_reserved)
             : new Decimal(0),
+        currentStaged:
+          stagedByKey.get(
+            stagingLineKey(line.catalog_item_id, line.location_id),
+          ) ?? new Decimal(0),
       };
     });
   }

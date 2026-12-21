@@ -21357,6 +21357,12 @@ export interface components {
             bookingDifference?: string | null;
             /** @description Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again. */
             alreadyBookedByCountNumber?: string | null;
+            /** @description Workshop order ID when this line sits in a staging tote assigned to an order. */
+            stagingOrderId?: string | null;
+            /** @description Workshop order number (e.g. WO-2026-0070) when this line sits in a staging tote assigned to an order. */
+            stagingOrderNumber?: string | null;
+            /** @description True when parts are currently staged for a workshop order on this item and bin (skipped by "Count as 0"). */
+            hasStagedParts: boolean;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
         InventoryCountResponseDto: {
