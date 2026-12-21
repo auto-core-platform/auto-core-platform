@@ -155,6 +155,20 @@ function useRecountAlreadyBooked(lines: InventoryCountPostingPreview['alreadyBoo
   return { pending, run }
 }
 
+function parsePostingBlock(error: unknown): { code: BlockedCode; lines: string[] } | null {
+  const code = getErrorCode(error)
+  if (code !== 'INVENTORY_COUNT_POSTING_BELOW_RESERVED' && code !== 'INVENTORY_COUNT_POSTING_NO_VALUATION') {
+    return null
+  }
+  const lines = parseBlockedLines(getErrorBody(error)?.blockedLines)
+  return lines.length > 0 ? { code, lines } : null
+}
+
+function resolvePostingErrorMessage(error: unknown, fallback: string): string {
+  const hasDomainCode = typeof getErrorBody(error)?.code === 'string'
+  return hasDomainCode ? getErrorMessage(error, fallback) : fallback
+}
+
 /** Posts the count; when the server names blocked lines they replace the summary and nothing is posted. */
 function usePostCount(preview: UseQueryResult<InventoryCountPostingPreview>, onPost: () => Promise<unknown>, onOpenChange: (open: boolean) => void) {
   const { t } = useTranslation('inventory')
@@ -182,20 +196,15 @@ function usePostCount(preview: UseQueryResult<InventoryCountPostingPreview>, onP
       onOpenChange(false)
       toast.success(t('inventoryCounts.post.success', { count: booked }))
     } catch (error: unknown) {
-      const code = getErrorCode(error)
-      const blockedLines = code === 'INVENTORY_COUNT_POSTING_BELOW_RESERVED' || code === 'INVENTORY_COUNT_POSTING_NO_VALUATION'
-      const lines = blockedLines ? parseBlockedLines(getErrorBody(error)?.blockedLines) : []
-      if (blockedLines && lines.length > 0) {
-        setBlockedCode(code)
-        setBlocked(lines)
-      } else {
-        const hasDomainCode = typeof getErrorBody(error)?.code === 'string'
-        const message = hasDomainCode
-          ? getErrorMessage(error, t('inventoryCounts.errors.postFailed'))
-          : t('inventoryCounts.errors.postFailed')
-        setPostError(message)
-        toast.error(message)
+      const block = parsePostingBlock(error)
+      if (block) {
+        setBlockedCode(block.code)
+        setBlocked(block.lines)
+        return
       }
+      const message = resolvePostingErrorMessage(error, t('inventoryCounts.errors.postFailed'))
+      setPostError(message)
+      toast.error(message)
     } finally {
       setPending(false)
     }
@@ -203,26 +212,95 @@ function usePostCount(preview: UseQueryResult<InventoryCountPostingPreview>, onP
   return { blocked, blockedCode, postError, pending, post, close }
 }
 
+function PostStatusMessages({
+  uncountedCount,
+  hasBlock,
+  pending,
+  postError,
+}: {
+  uncountedCount: number
+  hasBlock: boolean
+  pending: boolean
+  postError: string | null
+}) {
+  const { t } = useTranslation('inventory')
+  return (
+    <>
+      {!hasBlock && uncountedCount > 0 ? (
+        <p className="text-sm text-destructive" data-testid="inventory-count-post-uncounted">
+          {t('inventoryCounts.post.uncounted', { count: uncountedCount })}
+        </p>
+      ) : null}
+      {pending ? (
+        <div role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="inventory-count-post-progress">
+          <Spinner className="shrink-0" />
+          <span>{t('inventoryCounts.post.postingProgress')}</span>
+        </div>
+      ) : null}
+      {!pending && postError ? (
+        <p role="alert" className="text-sm font-medium text-destructive" data-testid="inventory-count-post-error">
+          {postError}
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+function PostDialogFooter({
+  hasBlock,
+  pending,
+  canPost,
+  onClose,
+  onPost,
+}: {
+  hasBlock: boolean
+  pending: boolean
+  canPost: boolean
+  onClose: () => void
+  onPost: () => void
+}) {
+  const { t } = useTranslation(['inventory', 'common'])
+  return (
+    <DialogFooter className="max-sm:gap-2">
+      <Button variant="outline" className="max-sm:min-h-11" disabled={pending} onClick={onClose}>
+        {hasBlock ? t('common:actions.close') : t('common:actions.cancel')}
+      </Button>
+      {hasBlock ? null : (
+        <Button className="max-sm:min-h-11" disabled={pending || !canPost} aria-busy={pending} onClick={onPost}>
+          {pending ? (
+            <>
+              <Spinner className="mr-2" />
+              {t('inventory:inventoryCounts.post.postingAction')}
+            </>
+          ) : (
+            t('inventory:inventoryCounts.actions.post')
+          )}
+        </Button>
+      )}
+    </DialogFooter>
+  )
+}
+
 /** Confirms posting; when the server refuses because stock would fall below reserved, names the blocked lines. Nothing is posted then. */
 export function InventoryCountPostDialog({ count, open, onOpenChange, onPost, onRequestRecount }: PostDialogProps) {
-  const { t } = useTranslation(['inventory', 'common'])
+  const { t } = useTranslation('inventory')
   const unvalued = unvaluedDifferingLines(count.lines).map((line) => `${line.sku} @ ${line.locationCode}`)
   const preview = useInventoryCountPostingPreview(count.id, open)
-  const posting = usePostCount(preview, onPost, onOpenChange)
-  const { blocked, blockedCode, postError, pending, post, close } = posting
+  const { blocked, blockedCode, postError, pending, post, close } = usePostCount(preview, onPost, onOpenChange)
 
   const alreadyBooked = preview.data?.alreadyBooked ?? []
   const recount = useRecountAlreadyBooked(alreadyBooked, onRequestRecount, () => close(false))
 
-  const shownBlocked = blocked.length > 0 ? blocked : unvalued
+  const hasServerBlock = blocked.length > 0
+  const shownBlocked = hasServerBlock ? blocked : unvalued
   const hasBlock = shownBlocked.length > 0 || alreadyBooked.length > 0
-  const shownCode: BlockedCode = blocked.length > 0 ? blockedCode : 'INVENTORY_COUNT_POSTING_NO_VALUATION'
+  const shownCode: BlockedCode = hasServerBlock ? blockedCode : 'INVENTORY_COUNT_POSTING_NO_VALUATION'
 
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent fullScreenOnPhone className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t('inventory:inventoryCounts.post.title')}</DialogTitle>
+          <DialogTitle>{t('inventoryCounts.post.title')}</DialogTitle>
         </DialogHeader>
         <PostBody
           alreadyBooked={alreadyBooked}
@@ -232,39 +310,19 @@ export function InventoryCountPostDialog({ count, open, onOpenChange, onPost, on
           preview={preview}
           count={count}
         />
-        {!hasBlock && uncountedLineCount(count.lines) > 0 ? (
-          <p className="text-sm text-destructive" data-testid="inventory-count-post-uncounted">
-            {t('inventory:inventoryCounts.post.uncounted', { count: uncountedLineCount(count.lines) })}
-          </p>
-        ) : null}
-        {pending ? (
-          <div role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="inventory-count-post-progress">
-            <Spinner className="shrink-0" />
-            <span>{t('inventory:inventoryCounts.post.postingProgress')}</span>
-          </div>
-        ) : null}
-        {!pending && postError ? (
-          <p role="alert" className="text-sm font-medium text-destructive" data-testid="inventory-count-post-error">
-            {postError}
-          </p>
-        ) : null}
-        <DialogFooter className="max-sm:gap-2">
-          <Button variant="outline" className="max-sm:min-h-11" disabled={pending} onClick={() => close(false)}>
-            {hasBlock ? t('common:actions.close') : t('common:actions.cancel')}
-          </Button>
-          {!hasBlock ? (
-            <Button className="max-sm:min-h-11" disabled={pending || !preview.data} aria-busy={pending} onClick={() => void post()}>
-              {pending ? (
-                <>
-                  <Spinner className="mr-2" />
-                  {t('inventory:inventoryCounts.post.postingAction')}
-                </>
-              ) : (
-                t('inventory:inventoryCounts.actions.post')
-              )}
-            </Button>
-          ) : null}
-        </DialogFooter>
+        <PostStatusMessages
+          uncountedCount={uncountedLineCount(count.lines)}
+          hasBlock={hasBlock}
+          pending={pending}
+          postError={postError}
+        />
+        <PostDialogFooter
+          hasBlock={hasBlock}
+          pending={pending}
+          canPost={Boolean(preview.data)}
+          onClose={() => close(false)}
+          onPost={() => void post()}
+        />
       </DialogContent>
     </Dialog>
   )
