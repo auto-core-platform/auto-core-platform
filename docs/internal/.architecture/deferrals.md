@@ -277,7 +277,7 @@ Then update status, or cancel the phase if the product dropped it.
 
 | Deferred capability | Reason / cost of waiting | Re-entry trigger |
 |---|---|---|
-| Cost-center code on `InventoryTransaction` | No export reads stock movements; a ledger column without a consumer adds write-path risk | A consumer exists (internal consumption or stock valuation by cost center); then a nullable write-once code on consumption rows only |
+| Cost-center code on `InventoryTransaction` | The export already books valued stock corrections (AUT-1049), without a cost center in phase 1; the ledger write path stays untouched until revenue cost centers have proven themselves | An accountant needs the cost center on stock corrections, or internal consumption is booked by cost center; then a nullable write-once code on consumption rows only |
 | Cost object for `INTERNAL` work | Internal work gets no invoice, so an invoice-based export never carries it; allowing a code would be dead configuration | Same trigger as the stock-movement cost center; internal consumption gets a booking path |
 | Manual cost-center override per order or line | Deterministic rules cover the standard case; an override needs audit and permission design | Product owner confirms advisors must rebook lines before issuance |
 | Cost centers on purchase invoices | Purchase-invoice export has its own allocation path | Accountant asks for expense cost centers in the export |

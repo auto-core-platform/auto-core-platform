@@ -106,17 +106,17 @@ No separate rule engine.
 
 | Exporter | Cost center | Cost object | Format rule | Evidence |
 |---|---|---|---|---|
-| DATEV EXTF | `KOST1` | `KOST2` | Letters and digits only, regex `^[A-Za-z0-9]+$`, length at most `datev.costCenterMaxLength`: a new profile parameter, default `8`, range `1`–`36`, to be set to the length of the client's KOST system. Codes outside that are rejected; ACP never truncates. | **Evidenced** (DATEV Wissensplattform, read 2026-12-21): Dok.-Nr. 9211383 (KOST1/KOST2 alphanumeric, 36 places); 9211381 (36 places only after the KOST system's cost-center length is raised, which can only go up; the special characters `$ & % * + - /` are listed for Belegfeld 1/2, not for KOST); 9264551 (Standard-BAB error 12: "maximal 8-stellig alphanumerisch ohne Sonderzeichen"); 1046187 (`#REW02329`: the cost center does not exist in the KOST master data). The EXTF file layout itself is still pinned by AUT-307. |
+| DATEV EXTF | `KOST1` (field 37) | `KOST2` (field 38) | Letters and digits only, regex `^[A-Za-z0-9]+$`, length at most `datev.costCenterMaxLength`: a new profile parameter, default `8`, range `1`–`36`, to be set to the length of the client's KOST system. Codes outside that are rejected; ACP never truncates. | **Evidenced** (read 2026-12-21). DATEV Developer Portal, booking batch: fields 37 and 38, pattern `[\w ]{0,36}`, the length must first be set in the KOST master data; all 125 fields are in the same order as `datev-format.constants.ts`. ACP is deliberately stricter than the pattern (no space, no underscore) because of error 12 below. DATEV Wissensplattform: Dok.-Nr. 9211383 (KOST1/KOST2 alphanumeric, 36 places); 9211381 (36 places only after the KOST system's cost-center length is raised, which can only go up; the special characters `$ & % * + - /` are listed for Belegfeld 1/2, not for KOST); 9264551 (Standard-BAB error 12: "maximal 8-stellig alphanumerisch ohne Sonderzeichen"); 1046187 (`#REW02329`: the cost center does not exist in the KOST master data). |
 | BMD NTCS | `Kostenstelle` | none: ACP's current eleven-column MTF set has no cost-object column. BMD itself can import cost objects through an import schema; adding a column is a serializer change. Until then `cost_object_mode` stays `DISABLED` (§1). | Length per the Kanzlei's BMD import schema; empty when not set. | **Unverified.** No BMD-published MTF specification was found (see BMD feature spec). |
 | RZL FIBU | `KOSTENSTELLE` (ACP draft) / `Kostenstelle` (Euro-Version column 14) | none in ACP's K/C/B draft. The Euro-Version has `Kostenträger` (column 31); it becomes available when the serializer emits it. Until then `cost_object_mode` stays `DISABLED` (§1). | Cost center: digits only, `1`–`9999999`, regex `^[1-9][0-9]{0,6}$`. Cost object (later): `1`–`999999999`, regex `^[1-9][0-9]{0,8}$`. No leading zeros, no `0` (empty instead). `rzl.costCenterLength`, when set, further fixes the exact length and its allowed range shrinks from 1–16 to 1–7. | **Evidenced:** RZL handbook *Datenimport Buchungen (Euro-Version)*, August 2026, column table (Kostenstelle `7n`, Kostenträger `9n`) and field notes. |
 
-**Only on revenue bookings.** Cost center and cost object are written only on the booking row that posts to the revenue (Erfolgs-) account, never on separate tax, debtor or payment rows. The RZL handbook states this for cost centers explicitly; DATEV and BMD follow the same rule unless the accountant asks otherwise.
+**Only on revenue bookings.** Cost center and cost object are written only on invoice and credit-note rows that post to a revenue account, including ACP's one-line rows that carry debtor and revenue account together, never on separate tax, debtor or payment rows. The RZL handbook states this for cost centers explicitly; DATEV and BMD follow the same rule unless the accountant asks otherwise.
 
 Every mapping needs an accountant-approved fixture before it is enabled for an entity, the same gate ADR-0023 sets for the revenue mapping. Until then the entity's modes stay `DISABLED`, no codes are frozen and the columns stay empty.
 
 ### 5. Inventory ledger stays out of phase 1
 
-`InventoryTransaction` (ADR-0002) gets no cost-center column in phase 1. Accounting exports today book revenue from invoices; no export reads stock movements. Phase 2, when a consumer exists (internal consumption or stock valuation by cost center), covers the cost of `INTERNAL` work as well and adds a nullable, write-once `cost_center_code` stamped when the row is created for consumption-type movements only. It never joins live `CostCenter` rows. Recorded in the deferrals log.
+`InventoryTransaction` (ADR-0002) gets no cost-center column in phase 1. The accounting export already contains valued stock corrections (`ADJUSTMENT` rows, AUT-1049) and purchase invoices (AUT-2430); in phase 1 both keep an empty cost center. The accountant assigns it after the import if needed. Phase 2, for these stock corrections and when a further consumer exists (internal consumption or stock valuation by cost center), covers the cost of `INTERNAL` work as well and adds a nullable, write-once `cost_center_code` stamped when the row is created for consumption-type movements only. It never joins live `CostCenter` rows. Recorded in the deferrals log.
 
 ### 6. Out of scope
 
@@ -158,6 +158,7 @@ Cost objects for `INTERNAL` work (phase 2, §5), manual cost-center override on 
 ## References
 
 - [ADR-0023](2026-09-20-legal-invoicing-and-accounting-export.md), [ADR-0022](2026-08-31-site-operational-scope.md), [ADR-0051](2026-12-14-invoice-series-per-legal-entity.md), [ADR-0002](2026-04-12-ledger-based-inventory.md), [ADR-0032](2026-10-19-collective-workshop-invoice-sources.md)
+- DATEV Developer Portal, booking batch: https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch (read 2026-12-21)
 - DATEV Wissensplattform, Dok.-Nr. 9211383, 9211381, 9264551, 1046187: https://wissensplattform.apps.datev.de/help/document/{Dok.-Nr.} (read 2026-12-21)
 - RZL handbook *Datenimport Buchungen (Euro-Version)*, August 2026: https://rzlsoftware.at/fileadmin/user_upload/PDF_Schnittstelle/RZL_FIBU_Import_Schnittstelle.pdf (read 2026-12-21)
 - Feature specs: [BMD export](../02-Feature-Specs/Finance/bmd-accounting-export.md), [RZL export](../02-Feature-Specs/Finance/rzl-accounting-export.md), [DATEV export](../02-Feature-Specs/Finance/datev-accounting-export.md)
@@ -171,7 +172,7 @@ Decided:
 - [x] Phase 1 has no manual override; a later line-level `override_cost_center_id` is additive (review 2026-12-21, deferred with trigger).
 - [x] Individual cost object per order (for example used-car reconditioning) is phase 2; it brings its own numbering and lifecycle (review 2026-12-21, deferred with trigger).
 - [x] DATEV `KOST2` carries the cost object; entities that only use `KOST1` keep `cost_object_mode = DISABLED` (review 2026-12-21).
-- [x] DATEV `KOST1`/`KOST2` length and characters are evidenced from the DATEV Wissensplattform (§4). AUT-307 still pins the EXTF column position of both fields.
+- [x] DATEV `KOST1`/`KOST2` length and characters are evidenced from the DATEV Wissensplattform (§4). Their column positions (37 and 38) match the official field list.
 - [x] `INTERNAL` has no cost-object code in phase 1; internal costs come with the stock movements in phase 2 (Product Owner, 2026-12-21).
 - [x] Cost objects require split invoicing, guarded in both directions (Product Owner, 2026-12-21).
 
