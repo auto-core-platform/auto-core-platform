@@ -21,7 +21,11 @@ interface FourEyesState {
   lines?: unknown[];
   /** Custom inventoryStock.findMany handler for multi-chunk tests. */
   stockFindMany?: (args: {
-    where: { OR: Array<{ catalog_item_id: string; location_id: string }> };
+    where: {
+      location_id?: string;
+      catalog_item_id?: { in: string[] };
+      OR?: Array<{ catalog_item_id: string; location_id: string }>;
+    };
     select?: unknown;
   }) => Promise<unknown[]>;
 }
@@ -75,7 +79,11 @@ function buildHarness(
     inventoryCountLine: { findMany: record('lines', state.lines ?? [line]) },
     inventoryStock: {
       findMany: (args: {
-        where: { OR: Array<{ catalog_item_id: string; location_id: string }> };
+        where: {
+          location_id?: string;
+          catalog_item_id?: { in: string[] };
+          OR?: Array<{ catalog_item_id: string; location_id: string }>;
+        };
         select?: unknown;
       }) => {
         calls.push(args.select ? 'stock-lock-ids' : 'stock-read');
@@ -305,17 +313,23 @@ describe('InventoryCountPostingService', () => {
     const { service, rawQueries } = buildHarness(new Map(), {
       lines: manyLines,
       stockFindMany: (args) => {
-        stockFindCalls.push(args.where.OR.length);
+        const itemIds =
+          args.where.catalog_item_id?.in ??
+          args.where.OR?.map((k) => k.catalog_item_id) ??
+          [];
+        stockFindCalls.push(itemIds.length);
         if (args.select) {
           return Promise.resolve(
-            args.where.OR.map((k) => ({
-              id: `stock-${k.catalog_item_id.replace('item-', '').padStart(4, '0')}`,
-            })).reverse(),
+            itemIds
+              .map((itemId) => ({
+                id: `stock-${itemId.replace('item-', '').padStart(4, '0')}`,
+              }))
+              .reverse(),
           );
         }
         return Promise.resolve(
-          args.where.OR.map((k) => ({
-            catalog_item_id: k.catalog_item_id,
+          itemIds.map((itemId) => ({
+            catalog_item_id: itemId,
             location_id: 'bin-1',
             quantity_on_hand: new Decimal(10),
             quantity_reserved: new Decimal(0),
@@ -330,8 +344,8 @@ describe('InventoryCountPostingService', () => {
       'u-1',
     );
 
-    // 2,500 lines => 3 chunks of <=1,000 for lock-id lookup + 3 chunks for stock read
-    expect(stockFindCalls).toEqual([1000, 1000, 500, 1000, 1000, 500]);
+    // 2,500 lines in 1 bin => 2 IN chunks of <=2,000 for lock-id lookup + 2 chunks for stock read (when $queryRaw mock returns [])
+    expect(stockFindCalls).toEqual([2000, 500, 2000, 500]);
     // 2,500 stock ids => 2 FOR UPDATE chunks (2,000 + 500) in ascending id order
     expect(rawQueries).toHaveLength(2);
     expect(rawQueries[0].values[0]).toBe('t-1');

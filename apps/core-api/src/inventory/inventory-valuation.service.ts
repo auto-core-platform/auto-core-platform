@@ -181,11 +181,11 @@ async function lockValuationRows(
   }
 }
 
-async function lockAndLoadValuations(
+async function ensureAndLockValuations(
   tx: Prisma.TransactionClient,
   tenantId: string,
   sortedKeys: readonly ValuationKey[],
-): Promise<ValuationRowSnapshot[]> {
+): Promise<string[]> {
   for (const chunk of chunkArray(sortedKeys, VALUATION_BATCH_SIZE)) {
     await tx.inventoryValuation.createMany({
       data: chunk.map((k) => ({
@@ -199,19 +199,29 @@ async function lockAndLoadValuations(
     });
   }
 
+  const itemIdsByLegalEntity = new Map<string, string[]>();
+  for (const k of sortedKeys) {
+    const list = itemIdsByLegalEntity.get(k.legalEntityId);
+    if (list) {
+      list.push(k.catalogItemId);
+    } else {
+      itemIdsByLegalEntity.set(k.legalEntityId, [k.catalogItemId]);
+    }
+  }
+
   const existingIdRows: Array<{ id: string }> = [];
-  for (const chunk of chunkArray(sortedKeys, VALUATION_BATCH_SIZE)) {
-    const batch = await tx.inventoryValuation.findMany({
-      where: {
-        tenant_id: tenantId,
-        OR: chunk.map((k) => ({
-          legal_entity_id: k.legalEntityId,
-          catalog_item_id: k.catalogItemId,
-        })),
-      },
-      select: { id: true },
-    });
-    existingIdRows.push(...batch);
+  for (const [legalEntityId, itemIds] of itemIdsByLegalEntity) {
+    for (const chunk of chunkArray(itemIds, VALUATION_BATCH_SIZE)) {
+      const batch = await tx.inventoryValuation.findMany({
+        where: {
+          tenant_id: tenantId,
+          legal_entity_id: legalEntityId,
+          catalog_item_id: { in: chunk },
+        },
+        select: { id: true },
+      });
+      existingIdRows.push(...batch);
+    }
   }
   const valuationIds = [...new Set(existingIdRows.map((row) => row.id))].sort();
   if (valuationIds.length === 0) {
@@ -219,6 +229,18 @@ async function lockAndLoadValuations(
   }
 
   await lockValuationRows(tx, tenantId, valuationIds);
+  return valuationIds;
+}
+
+async function lockAndLoadValuations(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  sortedKeys: readonly ValuationKey[],
+): Promise<ValuationRowSnapshot[]> {
+  const valuationIds = await ensureAndLockValuations(tx, tenantId, sortedKeys);
+  if (valuationIds.length === 0) {
+    return [];
+  }
 
   const snapshots: ValuationRowSnapshot[] = [];
   for (const chunk of chunkArray(valuationIds, VALUATION_BATCH_SIZE)) {
@@ -275,7 +297,7 @@ export class InventoryValuationService {
       tenantId,
       bookings.map((b, index) => ({ b, index })),
     );
-    await lockAndLoadValuations(tx, tenantId, sortedKeys);
+    await ensureAndLockValuations(tx, tenantId, sortedKeys);
   }
 
   async prepareAndLockBatch(
@@ -365,8 +387,12 @@ export class InventoryValuationService {
         })
         .filter((u): u is NonNullable<typeof u> => u !== null);
 
-      await chunkedPromiseAll(updates, (update) =>
-        tx.inventoryValuation.updateMany({
+      if (updates.length === 0) {
+        return;
+      }
+      if (updates.length === 1) {
+        const update = updates[0];
+        await tx.inventoryValuation.updateMany({
           where: { id: update.rowId, tenant_id: tenantId },
           data: {
             average_unit_cost: update.nextState.averageUnitCost,
@@ -376,8 +402,30 @@ export class InventoryValuationService {
               ? { last_booking_seq: update.maxSeq }
               : {}),
           },
-        }),
-      );
+        });
+        return;
+      }
+      const executeRaw = tx['$executeRaw'].bind(tx) as BoundRawQuery;
+      for (const chunk of chunkArray(updates, 500)) {
+        const values = Prisma.join(
+          chunk.map(
+            (u) =>
+              Prisma.sql`(${u.rowId}, ${u.nextState.averageUnitCost?.toString() ?? null}, ${u.nextState.valuedQuantity.toString()}, ${u.maxSeq !== undefined ? u.maxSeq.toString() : null})`,
+          ),
+        );
+        await executeRaw`
+          UPDATE inventory_valuations AS v
+          SET
+            average_unit_cost = u.average_unit_cost::numeric(12, 4),
+            valued_quantity = u.valued_quantity::numeric(10, 3),
+            as_of = ${asOf},
+            last_booking_seq = COALESCE(u.last_booking_seq::bigint, v.last_booking_seq),
+            "updatedAt" = ${asOf}
+          FROM (VALUES ${values}) AS u(id, average_unit_cost, valued_quantity, last_booking_seq)
+          WHERE v.tenant_id = ${tenantId}
+            AND v.id = u.id
+        `;
+      }
     };
 
     return { stampedCostBasisByIndex, commit };

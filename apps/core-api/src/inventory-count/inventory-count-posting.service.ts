@@ -104,44 +104,129 @@ const POSTING_TRANSACTION_OPTIONS = {
 const STOCK_QUERY_CHUNK_SIZE = 1_000;
 const STOCK_LOCK_CHUNK_SIZE = 2_000;
 
-type BoundRawQuery = (
-  query: TemplateStringsArray,
-  ...values: unknown[]
-) => Promise<unknown>;
+const MAX_LOCATIONS_FOR_IN_QUERY = 50;
+
+type StockKey = { catalog_item_id: string; location_id: string };
+
+interface LockedStockRow {
+  id: string;
+  catalog_item_id: string;
+  location_id: string;
+  quantity_on_hand: Decimal;
+  quantity_reserved: Decimal;
+}
+
+function uniqueStockKeys(keys: readonly StockKey[]): StockKey[] {
+  return [
+    ...new Map(
+      keys.map((key) => [`${key.catalog_item_id}|${key.location_id}`, key]),
+    ).values(),
+  ];
+}
+
+function groupKeysByLocation(
+  uniqueKeys: readonly StockKey[],
+): Map<string, string[]> {
+  const byLocation = new Map<string, string[]>();
+  for (const key of uniqueKeys) {
+    const list = byLocation.get(key.location_id);
+    if (list) {
+      list.push(key.catalog_item_id);
+    } else {
+      byLocation.set(key.location_id, [key.catalog_item_id]);
+    }
+  }
+  return byLocation;
+}
+
+async function findStocksByLocationInChunks(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  byLocation: ReadonlyMap<string, readonly string[]>,
+  select: { id: true } | undefined,
+): Promise<Array<Partial<LockedStockRow> & { id: string }>> {
+  const rows: Array<Partial<LockedStockRow> & { id: string }> = [];
+  for (const [locationId, itemIds] of byLocation) {
+    for (const chunk of chunkArray(itemIds, STOCK_LOCK_CHUNK_SIZE)) {
+      const batch = await tx.inventoryStock.findMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          location_id: locationId,
+          catalog_item_id: { in: chunk },
+        },
+        ...(select ? { select } : {}),
+      });
+      rows.push(...batch);
+    }
+  }
+  return rows;
+}
+
+async function findStocksByOrChunks(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  uniqueKeys: readonly StockKey[],
+  select: { id: true } | undefined,
+): Promise<Array<Partial<LockedStockRow> & { id: string }>> {
+  const rows: Array<Partial<LockedStockRow> & { id: string }> = [];
+  for (const chunk of chunkArray(uniqueKeys, STOCK_QUERY_CHUNK_SIZE)) {
+    const batch = await tx.inventoryStock.findMany({
+      where: { tenant_id: tenantId, site_id: siteId, OR: chunk },
+      ...(select ? { select } : {}),
+    });
+    rows.push(...batch);
+  }
+  return rows;
+}
+
+async function findStocksByKeys(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  uniqueKeys: readonly StockKey[],
+  selectIdOnly: boolean,
+): Promise<Array<Partial<LockedStockRow> & { id: string }>> {
+  const byLocation = groupKeysByLocation(uniqueKeys);
+  const select = selectIdOnly ? { id: true } : undefined;
+  if (byLocation.size <= MAX_LOCATIONS_FOR_IN_QUERY) {
+    return findStocksByLocationInChunks(
+      tx,
+      tenantId,
+      siteId,
+      byLocation,
+      select,
+    );
+  }
+  return findStocksByOrChunks(tx, tenantId, siteId, uniqueKeys, select);
+}
 
 /** Row-locks the existing stock rows in blocks in id order (deterministic, deadlock-free among lockers). */
 async function lockStockRowsInOrder(
   tx: Prisma.TransactionClient,
   tenantId: string,
   siteId: string,
-  keys: readonly { catalog_item_id: string; location_id: string }[],
-): Promise<void> {
+  keys: readonly StockKey[],
+): Promise<LockedStockRow[]> {
   if (keys.length === 0) {
-    return;
+    return [];
   }
-  const uniqueKeys = [
-    ...new Map(
-      keys.map((key) => [`${key.catalog_item_id}|${key.location_id}`, key]),
-    ).values(),
-  ];
-  const ids: string[] = [];
-  for (const chunk of chunkArray(uniqueKeys, STOCK_QUERY_CHUNK_SIZE)) {
-    const rows = await tx.inventoryStock.findMany({
-      where: { tenant_id: tenantId, site_id: siteId, OR: chunk },
-      select: { id: true },
-    });
-    for (const row of rows) {
-      ids.push(row.id);
-    }
-  }
-  const sortedIds = [...new Set(ids)].sort();
+  const uniqueKeys = uniqueStockKeys(keys);
+  const idRows = await findStocksByKeys(tx, tenantId, siteId, uniqueKeys, true);
+  const sortedIds = [...new Set(idRows.map((row) => row.id))].sort();
   if (sortedIds.length === 0) {
-    return;
+    return [];
   }
-  const queryRaw = tx['$queryRaw'].bind(tx) as BoundRawQuery;
+  const queryRaw = tx['$queryRaw'].bind(tx) as (
+    query: TemplateStringsArray,
+    ...values: unknown[]
+  ) => Promise<LockedStockRow[]>;
+  const locked: LockedStockRow[] = [];
   for (const chunk of chunkArray(sortedIds, STOCK_LOCK_CHUNK_SIZE)) {
-    await queryRaw`
-      SELECT id
+    const rows = await queryRaw`
+      SELECT id, catalog_item_id, location_id, quantity_on_hand, quantity_reserved
       FROM inventory_stocks
       WHERE tenant_id = ${tenantId}
         AND site_id = ${siteId}
@@ -149,7 +234,11 @@ async function lockStockRowsInOrder(
       ORDER BY id
       FOR UPDATE
     `;
+    if (Array.isArray(rows)) {
+      locked.push(...rows);
+    }
   }
+  return locked;
 }
 
 /** AUT-2122: with the tenant's four-eyes rule on, the user who completed a count may not post it. */
@@ -473,7 +562,7 @@ export class InventoryCountPostingService {
     tenantId: string,
     siteId: string,
     lines: readonly { catalog_item_id: string; location_id: string }[],
-  ): Promise<void> {
+  ): Promise<LockedStockRow[]> {
     await this.valuation.lockForCostDecision(
       tx,
       tenantId,
@@ -482,7 +571,7 @@ export class InventoryCountPostingService {
         itemId,
       })),
     );
-    await lockStockRowsInOrder(
+    return lockStockRowsInOrder(
       tx,
       tenantId,
       siteId,
@@ -502,25 +591,13 @@ export class InventoryCountPostingService {
     if (lines.length === 0) {
       return [];
     }
-    const keys = [
-      ...new Map(
-        lines.map((line) => [
-          `${line.catalog_item_id}|${line.location_id}`,
-          {
-            catalog_item_id: line.catalog_item_id,
-            location_id: line.location_id,
-          },
-        ]),
-      ).values(),
-    ];
-    const stocks: Awaited<ReturnType<typeof tx.inventoryStock.findMany>> = [];
-    for (const chunk of chunkArray(keys, STOCK_QUERY_CHUNK_SIZE)) {
-      const batch = await tx.inventoryStock.findMany({
-        where: { tenant_id: tenantId, site_id: siteId, OR: chunk },
-      });
-      stocks.push(...batch);
-    }
-    return stocks;
+    return findStocksByKeys(
+      tx,
+      tenantId,
+      siteId,
+      uniqueStockKeys(lines),
+      false,
+    );
   }
 
   private async loadLaterMovesInChunks(
@@ -595,15 +672,13 @@ export class InventoryCountPostingService {
     // non-transfer writers before they insert a ledger row, even for a missing stock
     // row), then the stock rows by id. A mover then either committed both its ledger
     // row and its stock increment before this point or waits until we are done.
-    if (lock) {
-      await this.lockLines(tx, tenantId, siteId, lines);
-    }
-    const stockRows = await this.loadStocksInChunks(
-      tx,
-      tenantId,
-      siteId,
-      lines,
-    );
+    const lockedStocks = lock
+      ? await this.lockLines(tx, tenantId, siteId, lines)
+      : [];
+    const stockRows =
+      lockedStocks.length > 0
+        ? lockedStocks
+        : await this.loadStocksInChunks(tx, tenantId, siteId, lines);
     const stockByKey = new Map(
       stockRows.map((stock) => [
         `${stock.catalog_item_id}|${stock.location_id}`,
@@ -648,7 +723,10 @@ export class InventoryCountPostingService {
       const stock = stockByKey.get(
         `${line.catalog_item_id}|${line.location_id}`,
       );
-      const currentOnHand = stock?.quantity_on_hand ?? new Decimal(0);
+      const currentOnHand =
+        stock?.quantity_on_hand != null
+          ? new Decimal(stock.quantity_on_hand)
+          : new Decimal(0);
       const moves =
         movesByKey.get(`${line.catalog_item_id}|${line.location_id}`) ?? [];
       return {
@@ -671,7 +749,10 @@ export class InventoryCountPostingService {
               otherCountNumbers.has(move.reference_id ?? ''),
           )?.reference_id ?? null,
         currentOnHand,
-        currentReserved: stock?.quantity_reserved ?? new Decimal(0),
+        currentReserved:
+          stock?.quantity_reserved != null
+            ? new Decimal(stock.quantity_reserved)
+            : new Decimal(0),
       };
     });
   }
