@@ -473,6 +473,9 @@ export class CustomFieldsGdprService {
           data: { custom_fields: {} },
         });
 
+        // Waits for orders and invoices that are being created for this customer, so the re-check below sees them.
+        await lockCustomerRow(tx, tenantId, customerId);
+
         await tx.customer.updateMany({
           where: { id: customerId, tenant_id: tenantId },
           data: withPhoneDigits({
@@ -621,36 +624,42 @@ export class CustomFieldsGdprService {
 
     const existing = await this.prisma.customer.findFirst({
       where: { id: customerId, tenant_id: tenantId },
-      select: {
-        id: true,
-        custom_fields: true,
-        erasure_requested_at: true,
-        erasure_response_due_at: true,
-        erasure_requested_by_user_id: true,
-      },
+      select: { id: true },
     });
     if (!existing) {
       throw new NotFoundException(`Customer with ID ${customerId} not found`);
     }
 
-    if (await this.isCustomerErased(tenantId, customerId)) {
-      return this.buildErasureStatus(tenantId, customerId);
-    }
-
-    const now = new Date();
-    const requestedAt = existing.erasure_requested_at ?? now;
-    const dueAt =
-      existing.erasure_response_due_at ?? addOneCalendarMonth(requestedAt);
-    const requestedBy = existing.erasure_requested_by_user_id ?? actorUserId;
-
     await this.prisma.$transaction(async (tx) => {
+      // Read under the row lock: a concurrent erase must not get its data written back, and a second request
+      // must not move the request date or write a second audit row.
+      await lockCustomerRow(tx, tenantId, customerId);
+      if (await this.isCustomerErased(tenantId, customerId, tx)) return;
+      const current = await tx.customer.findFirst({
+        where: { id: customerId, tenant_id: tenantId },
+        select: {
+          custom_fields: true,
+          erasure_requested_at: true,
+          erasure_response_due_at: true,
+          erasure_requested_by_user_id: true,
+        },
+      });
+      if (!current) {
+        throw new NotFoundException(`Customer with ID ${customerId} not found`);
+      }
+
+      const requestedAt = current.erasure_requested_at ?? new Date();
+      const dueAt =
+        current.erasure_response_due_at ?? addOneCalendarMonth(requestedAt);
+      const requestedBy = current.erasure_requested_by_user_id ?? actorUserId;
+
       await tx.customer.updateMany({
         where: { id: customerId, tenant_id: tenantId },
         data: {
           erasure_requested_at: requestedAt,
           erasure_response_due_at: dueAt,
           erasure_requested_by_user_id: requestedBy,
-          custom_fields: withMarketingContactFlags(existing.custom_fields, {
+          custom_fields: withMarketingContactFlags(current.custom_fields, {
             privacyObjection: true,
             mailStop: true,
           }) as Prisma.InputJsonValue,
@@ -687,7 +696,7 @@ export class CustomFieldsGdprService {
         });
       }
 
-      if (!existing.erasure_requested_at) {
+      if (!current.erasure_requested_at) {
         await this.auditService.recordTenantMutation(
           {
             entityType: 'Customer',
@@ -722,39 +731,37 @@ export class CustomFieldsGdprService {
 
     const existing = await this.prisma.customer.findFirst({
       where: { id: customerId, tenant_id: tenantId },
-      select: {
-        id: true,
-        erasure_requested_at: true,
-        erasure_response_completed_at: true,
-      },
+      select: { id: true },
     });
     if (!existing) {
       throw new NotFoundException(`Customer with ID ${customerId} not found`);
     }
 
-    if (
-      existing.erasure_requested_at &&
-      !existing.erasure_response_completed_at
-    ) {
-      const now = new Date();
-      await this.prisma.$transaction(async (tx) => {
-        await tx.customer.updateMany({
-          where: { id: customerId, tenant_id: tenantId },
-          data: { erasure_response_completed_at: now },
-        });
-        await this.auditService.recordTenantMutation(
-          {
-            entityType: 'Customer',
-            entityId: customerId,
-            action: AuditLogAction.UPDATE,
-            actorUserId,
-            source: 'customer.erasure_response_complete',
-            after: { erasure_response_completed_at: now.toISOString() },
-          },
-          tx,
-        );
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      // The condition is part of the write, so a repeated or parallel call writes no second audit row.
+      const updated = await tx.customer.updateMany({
+        where: {
+          id: customerId,
+          tenant_id: tenantId,
+          erasure_requested_at: { not: null },
+          erasure_response_completed_at: null,
+        },
+        data: { erasure_response_completed_at: now },
       });
-    }
+      if (updated.count === 0) return;
+      await this.auditService.recordTenantMutation(
+        {
+          entityType: 'Customer',
+          entityId: customerId,
+          action: AuditLogAction.UPDATE,
+          actorUserId,
+          source: 'customer.erasure_response_complete',
+          after: { erasure_response_completed_at: now.toISOString() },
+        },
+        tx,
+      );
+    });
 
     return this.buildErasureStatus(tenantId, customerId);
   }
@@ -856,6 +863,17 @@ export interface CustomerErasureStatusResult {
   tasks: CustomerErasureTask[];
 }
 
+async function lockCustomerRow(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+): Promise<void> {
+  // eslint-disable-next-line no-restricted-syntax -- tenant-qualified customer row lock (FOR UPDATE) for GDPR erasure.
+  await tx.$queryRaw(
+    Prisma.sql`SELECT id FROM customers WHERE id = ${customerId} AND tenant_id = ${tenantId} FOR UPDATE`,
+  );
+}
+
 function buildErasureBlockedException(summary: ErasureBlockerSummary) {
   return new ConflictException({
     code: CUSTOMER_ERASURE_BLOCKED_CODE,
@@ -869,17 +887,17 @@ function buildErasureBlockedException(summary: ErasureBlockerSummary) {
   });
 }
 
-function addOneCalendarMonth(date: Date): Date {
-  const result = new Date(date.getTime());
-  const targetMonth = result.getUTCMonth() + 1;
-  const originalDay = result.getUTCDate();
-  result.setUTCDate(1);
-  result.setUTCMonth(targetMonth);
-  const daysInTargetMonth = new Date(
-    Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0),
-  ).getUTCDate();
-  result.setUTCDate(Math.min(originalDay, daysInTargetMonth));
-  return result;
+/** One calendar month after the Vienna day of the request, at noon UTC so it shows as that day. */
+export function addOneCalendarMonth(date: Date): Date {
+  const [year, month, day] = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Vienna',
+  })
+    .format(date)
+    .split('-')
+    .map(Number) as [number, number, number];
+  // `month` is 1-based, so it is the zero-based index of the following month.
+  const daysInTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(day, daysInTargetMonth), 12));
 }
 
 function emptyBlockerSummary(): ErasureBlockerSummary {

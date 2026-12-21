@@ -11,6 +11,7 @@ function createMockClient(
     vehicles: unknown[];
     workshopOrders: unknown[];
     salesOrders: unknown[];
+    vehicleSales: unknown[];
     warrantyClaims: unknown[];
   }> = {},
 ): ErasureBlockerPrismaClient {
@@ -29,6 +30,9 @@ function createMockClient(
     },
     salesOrder: {
       findMany: jest.fn().mockResolvedValue(overrides.salesOrders ?? []),
+    },
+    vehicleSale: {
+      findMany: jest.fn().mockResolvedValue(overrides.vehicleSales ?? []),
     },
     warrantyClaim: {
       findMany: jest.fn().mockResolvedValue(overrides.warrantyClaims ?? []),
@@ -119,7 +123,10 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
       ],
       workshopOrders: [{ id: 'wo-1', order_number: 'WO-2026-0062' }],
       salesOrders: [{ id: 'so-1', order_number: 'SO-2026-0003' }],
-      warrantyClaims: [{ id: 'wc-1', claim_number: 'GW-2026-0001' }],
+      vehicleSales: [{ id: 'vs-1', sale_number: 'VS-2026-0001' }],
+      warrantyClaims: [
+        { id: 'wc-1', workshop_order: { order_number: 'WO-2026-0040' } },
+      ],
     });
 
     const summary = await collectCustomerErasureBlockers(
@@ -129,7 +136,7 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
     );
 
     expect(summary.blocked).toBe(true);
-    expect(summary.totalCount).toBe(7);
+    expect(summary.totalCount).toBe(8);
     // 15759.36 (open invoice) + 50.00 (credit) + 475.00 (legacy) + 200.00 (deposit) = 16484.36
     expect(summary.totalAmount).toBe('16484.36');
     expect(summary.countsByCategory).toEqual({
@@ -137,7 +144,7 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
       OPEN_CREDIT: 2,
       OPEN_LEGACY_ITEM: 1,
       OPEN_WORKSHOP_ORDER: 1,
-      OPEN_SALES_ORDER: 1,
+      OPEN_SALES_ORDER: 2,
       OPEN_WARRANTY_CLAIM: 1,
     });
   });
@@ -152,7 +159,7 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
         where: expect.objectContaining({
           tenant_id: tenantId,
           customer_id: customerId,
-          status: { notIn: [InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED] },
+          status: { not: InvoiceStatus.CANCELLED },
         }),
       }),
     );
@@ -175,6 +182,97 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
       expect.objectContaining({
         where: expect.objectContaining({ tenant_id: tenantId }),
       }),
+    );
+    expect(client.vehicle.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: tenantId }),
+      }),
+    );
+    expect(client.vehicleSale.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: tenantId }),
+      }),
+    );
+  });
+
+  it('blocks on a draft invoice without adding an amount', async () => {
+    const client = createMockClient({
+      invoices: [
+        {
+          id: 'inv-draft',
+          invoice_number: null,
+          draft_number: 'RE-D-7',
+          currency: 'EUR',
+          status: InvoiceStatus.DRAFT,
+          total_gross: new Prisma.Decimal('90.00'),
+          credit_notes: [],
+          payments: [],
+        },
+      ],
+    });
+
+    const summary = await collectCustomerErasureBlockers(
+      client,
+      tenantId,
+      customerId,
+    );
+
+    expect(summary.items).toEqual([
+      {
+        category: 'OPEN_INVOICE',
+        id: 'inv-draft',
+        reference: 'RE-D-7',
+        amount: null,
+        currency: null,
+      },
+    ]);
+    expect(summary.totalAmount).toBe('0.00');
+  });
+
+  it('reads only the current legacy open items and reports a negative balance as credit', async () => {
+    const client = createMockClient({
+      legacyDocuments: [
+        {
+          id: 'leg-credit',
+          doc_no: 'ALT-G-1',
+          remaining_amount: new Prisma.Decimal('-30.50'),
+          currency: 'EUR',
+        },
+      ],
+    });
+
+    const summary = await collectCustomerErasureBlockers(
+      client,
+      tenantId,
+      customerId,
+    );
+
+    expect(summary.items).toEqual([
+      expect.objectContaining({ category: 'OPEN_CREDIT', amount: '30.50' }),
+    ]);
+    expect(client.legacyDocument.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          doc_type: 'OPEN_ITEM',
+          superseded_by_run_id: null,
+          migration_run: { status: 'APPLIED' },
+        }),
+      }),
+    );
+  });
+
+  it('blocks on completed work that no invoice covers yet', async () => {
+    const client = createMockClient();
+
+    await collectCustomerErasureBlockers(client, tenantId, customerId);
+
+    const workshopCalls = jest.mocked(client.workshopOrder.findMany).mock.calls;
+    expect(JSON.stringify(workshopCalls)).toContain(
+      '"status":"COMPLETED","purpose":"CUSTOMER_REPAIR","invoices":{"none"',
+    );
+    const salesCalls = jest.mocked(client.salesOrder.findMany).mock.calls;
+    expect(JSON.stringify(salesCalls)).toContain(
+      '"status":"COMPLETED","invoice":null',
     );
   });
 });

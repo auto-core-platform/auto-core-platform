@@ -527,7 +527,6 @@
     "readyBanner": "Erasure now possible – confirm to execute.",
     "pendingSummary": "Erasure scheduled on {{requestedAt}}. Response due: {{dueAt}}.",
     "marketingLocked": "Marketing locked",
-    "noOpenItems": "no open items",
     "replyTaskTitle": "Task: Reply to customer",
     "replyDue": "Due: {{date}}",
     "replyCompleted": "Replied",
@@ -542,6 +541,7 @@
     "eraseSuccess": "Customer data anonymized under GDPR.",
     "eraseFailed": "GDPR erasure failed.",
     "replyDraft": "You requested the erasure of your data on {{date}}. Currently still open: {{list}}. Until these are resolved, we need your name, contact details and related records to complete the matter and assert our claims (Art. 17(3)(e) GDPR). We do not use this data for anything else and will no longer send you marketing. Afterwards we will erase your data. Invoices must be retained by law for {{years}} years (Art. 17(3)(b) GDPR). You may lodge a complaint with the data protection authority or pursue your rights in court.",
+    "replyDraftNoOpenItems": "You requested the erasure of your data on {{date}}. Nothing is open any more, so we will erase your data. Invoices must be retained by law for {{years}} years (Art. 17(3)(b) GDPR). You may lodge a complaint with the data protection authority or pursue your rights in court.",
     "states": {
       "eligible": "Erasure eligible",
       "blocked": "Blocked",

@@ -527,7 +527,6 @@
     "readyBanner": "Löschung jetzt möglich – bitte durch Bestätigung auslösen.",
     "pendingSummary": "Löschung vorgemerkt am {{requestedAt}}. Antwortfrist: {{dueAt}}.",
     "marketingLocked": "Werbung gesperrt",
-    "noOpenItems": "keine offenen Vorgänge",
     "replyTaskTitle": "Aufgabe: Antwort an den Kunden",
     "replyDue": "Frist: {{date}}",
     "replyCompleted": "Beantwortet",
@@ -542,6 +541,7 @@
     "eraseSuccess": "Kundendaten wurden nach DSGVO anonymisiert.",
     "eraseFailed": "DSGVO-Löschung fehlgeschlagen.",
     "replyDraft": "Sie haben am {{date}} die Löschung Ihrer Daten verlangt. Derzeit ist noch offen: {{list}}. Solange brauchen wir Ihren Namen, Ihre Kontaktdaten und die zugehörigen Unterlagen, um den Vorgang abzuschließen und unsere Ansprüche geltend zu machen (Art. 17 Abs. 3 lit. e DSGVO). Wir nutzen diese Daten für nichts anderes und senden Ihnen keine Werbung mehr. Danach löschen wir Ihre Daten. Rechnungen müssen wir gesetzlich {{years}} Jahre aufbewahren (Art. 17 Abs. 3 lit. b DSGVO). Sie können sich bei der Datenschutzbehörde beschweren oder Ihr Recht bei Gericht geltend machen.",
+    "replyDraftNoOpenItems": "Sie haben am {{date}} die Löschung Ihrer Daten verlangt. Es ist nichts mehr offen, daher löschen wir Ihre Daten. Rechnungen müssen wir gesetzlich {{years}} Jahre aufbewahren (Art. 17 Abs. 3 lit. b DSGVO). Sie können sich bei der Datenschutzbehörde beschweren oder Ihr Recht bei Gericht geltend machen.",
     "states": {
       "eligible": "Löschung möglich",
       "blocked": "Gesperrt",

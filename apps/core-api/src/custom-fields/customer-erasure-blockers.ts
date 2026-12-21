@@ -1,9 +1,14 @@
 import {
   InvoiceStatus,
+  LegacyDocumentType,
+  MigrationRunStatus,
   Prisma,
   SalesOrderStatus,
+  VehicleSaleStatus,
   WarrantyClaimStatus,
+  WorkshopOrderPurpose,
   WorkshopOrderStatus,
+  WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import {
   computeInvoiceBalance,
@@ -44,6 +49,7 @@ export type ErasureBlockerPrismaClient = Pick<
   | 'vehicle'
   | 'workshopOrder'
   | 'salesOrder'
+  | 'vehicleSale'
   | 'warrantyClaim'
 >;
 
@@ -68,13 +74,14 @@ async function checkInvoiceAndCreditBlockers(
     where: {
       tenant_id: tenantId,
       customer_id: customerId,
-      status: { notIn: [InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED] },
+      status: { not: InvoiceStatus.CANCELLED },
     },
     select: {
       id: true,
       invoice_number: true,
       draft_number: true,
       currency: true,
+      status: true,
       total_gross: true,
       credit_notes: {
         select: { status: true, total_gross: true },
@@ -87,6 +94,17 @@ async function checkInvoiceAndCreditBlockers(
 
   const items: ErasureBlockerItem[] = [];
   for (const inv of invoices) {
+    // A draft is work that still has to be invoiced; it has no receivable amount yet.
+    if (inv.status === InvoiceStatus.DRAFT) {
+      items.push({
+        category: 'OPEN_INVOICE',
+        id: inv.id,
+        reference: inv.draft_number,
+        amount: null,
+        currency: null,
+      });
+      continue;
+    }
     const balance = computeInvoiceBalance({
       total_gross: inv.total_gross,
       credit_notes: inv.credit_notes,
@@ -122,11 +140,15 @@ async function checkLegacyOpenItemBlockers(
   tenantId: string,
   customerId: string,
 ): Promise<ErasureBlockerItem[]> {
+  // Same snapshot as the legacy open item list: superseded or unapplied import runs never block.
   const docs = await client.legacyDocument.findMany({
     where: {
       tenant_id: tenantId,
+      doc_type: LegacyDocumentType.OPEN_ITEM,
+      superseded_by_run_id: null,
+      migration_run: { status: MigrationRunStatus.APPLIED },
       OR: [{ customer_id: customerId }, { bill_to_customer_id: customerId }],
-      remaining_amount: { gt: new Prisma.Decimal(0) },
+      remaining_amount: { not: new Prisma.Decimal(0) },
     },
     select: {
       id: true,
@@ -136,15 +158,17 @@ async function checkLegacyOpenItemBlockers(
     },
   });
 
-  return docs.map((doc) => ({
-    category: 'OPEN_LEGACY_ITEM',
-    id: doc.id,
-    reference: doc.doc_no,
-    amount: new Prisma.Decimal(doc.remaining_amount ?? 0)
-      .toDecimalPlaces(2)
-      .toFixed(2),
-    currency: doc.currency ?? 'EUR',
-  }));
+  return docs.map((doc): ErasureBlockerItem => {
+    const remaining = new Prisma.Decimal(doc.remaining_amount ?? 0);
+    return {
+      // A negative balance is money the business owes the customer.
+      category: remaining.isNegative() ? 'OPEN_CREDIT' : 'OPEN_LEGACY_ITEM',
+      id: doc.id,
+      reference: doc.doc_no,
+      amount: remaining.abs().toFixed(2),
+      currency: doc.currency,
+    };
+  });
 }
 
 async function checkVehicleDepositBlockers(
@@ -185,14 +209,51 @@ async function checkWorkshopOrderBlockers(
   const orders = await client.workshopOrder.findMany({
     where: {
       tenant_id: tenantId,
-      OR: [{ customer_id: customerId }, { bill_to_customer_id: customerId }],
-      status: {
-        notIn: [
-          WorkshopOrderStatus.COMPLETED,
-          WorkshopOrderStatus.INVOICED,
-          WorkshopOrderStatus.CANCELLED,
-        ],
-      },
+      AND: [
+        {
+          OR: [
+            { customer_id: customerId },
+            { bill_to_customer_id: customerId },
+          ],
+        },
+        {
+          OR: [
+            {
+              status: {
+                in: [
+                  WorkshopOrderStatus.SCHEDULED,
+                  WorkshopOrderStatus.INTAKE,
+                  WorkshopOrderStatus.IN_PROGRESS,
+                ],
+              },
+            },
+            // Completed customer work with priced lines that no invoice covers yet.
+            {
+              status: WorkshopOrderStatus.COMPLETED,
+              purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+              invoices: { none: { status: { not: InvoiceStatus.CANCELLED } } },
+              tasks: {
+                some: {
+                  line_items: {
+                    some: {
+                      tenant_id: tenantId,
+                      unit_price: { gt: new Prisma.Decimal(0) },
+                      OR: [
+                        { part_execution_status: null },
+                        {
+                          part_execution_status: {
+                            not: WorkshopPartLineExecutionStatus.CANCELLED,
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        },
+      ],
     },
     select: {
       id: true,
@@ -218,9 +279,23 @@ async function checkSalesOrderBlockers(
     where: {
       tenant_id: tenantId,
       customer_id: customerId,
-      status: {
-        notIn: [SalesOrderStatus.COMPLETED, SalesOrderStatus.INVOICED],
-      },
+      OR: [
+        {
+          status: {
+            in: [
+              SalesOrderStatus.DRAFT,
+              SalesOrderStatus.CONFIRMED,
+              SalesOrderStatus.IN_PROGRESS,
+            ],
+          },
+        },
+        // Completed but never invoiced.
+        {
+          status: SalesOrderStatus.COMPLETED,
+          invoice: null,
+          total_amount: { gt: new Prisma.Decimal(0) },
+        },
+      ],
     },
     select: {
       id: true,
@@ -232,6 +307,34 @@ async function checkSalesOrderBlockers(
     category: 'OPEN_SALES_ORDER',
     id: order.id,
     reference: order.order_number,
+    amount: null,
+    currency: null,
+  }));
+}
+
+async function checkVehicleSaleBlockers(
+  client: ErasureBlockerPrismaClient,
+  tenantId: string,
+  customerId: string,
+): Promise<ErasureBlockerItem[]> {
+  // A concluded sales contract that is not invoiced yet.
+  const sales = await client.vehicleSale.findMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      status: VehicleSaleStatus.DRAFT,
+      contract_concluded_at: { not: null },
+    },
+    select: {
+      id: true,
+      sale_number: true,
+    },
+  });
+
+  return sales.map((sale) => ({
+    category: 'OPEN_SALES_ORDER',
+    id: sale.id,
+    reference: sale.sale_number,
     amount: null,
     currency: null,
   }));
@@ -253,14 +356,15 @@ async function checkWarrantyClaimBlockers(
     },
     select: {
       id: true,
-      claim_number: true,
+      workshop_order: { select: { order_number: true } },
     },
   });
 
+  // A claim has no number of its own; it is named after its workshop order.
   return claims.map((claim) => ({
     category: 'OPEN_WARRANTY_CLAIM',
     id: claim.id,
-    reference: claim.claim_number ?? claim.id,
+    reference: claim.workshop_order.order_number,
     amount: null,
     currency: null,
   }));
@@ -276,6 +380,7 @@ export const ERASURE_BLOCKER_CHECKS: readonly ErasureBlockerCheck[] = [
   checkVehicleDepositBlockers,
   checkWorkshopOrderBlockers,
   checkSalesOrderBlockers,
+  checkVehicleSaleBlockers,
   checkWarrantyClaimBlockers,
 ];
 
@@ -285,10 +390,11 @@ export async function collectCustomerErasureBlockers(
   customerId: string,
   checks: readonly ErasureBlockerCheck[] = ERASURE_BLOCKER_CHECKS,
 ): Promise<ErasureBlockerSummary> {
-  const results = await Promise.all(
-    checks.map((check) => check(client, tenantId, customerId)),
-  );
-  const items = results.flat();
+  // One after the other: inside the erase transaction all checks share one connection.
+  const items: ErasureBlockerItem[] = [];
+  for (const check of checks) {
+    items.push(...(await check(client, tenantId, customerId)));
+  }
 
   const countsByCategory: Partial<Record<ErasureBlockerCategory, number>> = {};
   let totalAmount = new Prisma.Decimal(0);

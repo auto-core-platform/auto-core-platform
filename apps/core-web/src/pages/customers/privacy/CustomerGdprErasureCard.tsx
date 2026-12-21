@@ -86,11 +86,9 @@ function ReplyDraftSection({
   const requestDate = status.erasureRequestedAt ? formatDate(status.erasureRequestedAt) : ''
   const dueDate = status.erasureResponseDueAt ? formatDate(status.erasureResponseDueAt) : ''
   const listText = formatBlockerListText(t, status.blockers.items)
-  const draft = t('erasure.replyDraft', {
-    date: requestDate,
-    list: listText || t('erasure.noOpenItems'),
-    years: status.retentionYears,
-  })
+  const draft = listText
+    ? t('erasure.replyDraft', { date: requestDate, list: listText, years: status.retentionYears })
+    : t('erasure.replyDraftNoOpenItems', { date: requestDate, years: status.retentionYears })
 
   const handleCopy = async () => {
     try {
@@ -316,7 +314,7 @@ export function CustomerGdprErasureDialog({
               {t('erasure.legalHintText', { years: status?.retentionYears ?? 7 })}
             </InfoHint>
           </div>
-          <DialogDescription>{t('erasure.dialogDescription')}</DialogDescription>
+          <DialogDescription className='sr-only'>{t('erasure.dialogDescription')}</DialogDescription>
         </DialogHeader>
 
         {isLoading ? (
