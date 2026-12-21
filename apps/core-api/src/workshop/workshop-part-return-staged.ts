@@ -3,18 +3,17 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
-  LocationType,
   PartsReservationStatus,
   Prisma,
-  TransactionType,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import type { LedgerService } from '../inventory/ledger.service.js';
 import {
-  lockRequisitionLine,
   lockRequisitionReservations,
-  lockRequisitionTask,
 } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
+import {
+  releaseStagedReservationStock,
+} from '../parts-requisition/parts-requisition-lifecycle.release.js';
 import {
   isActiveSlice,
   recomputeRequisitionStatus,
@@ -22,8 +21,6 @@ import {
 
 export const WORKSHOP_PART_RETURN_QUANTITY_INVALID =
   'WORKSHOP_PART_RETURN_QUANTITY_INVALID';
-export const WORKSHOP_PART_RETURN_LOCATION_UNAVAILABLE =
-  'WORKSHOP_PART_RETURN_LOCATION_UNAVAILABLE';
 
 const ZERO = new Prisma.Decimal(0);
 
@@ -35,6 +32,7 @@ export interface ReturnStagedLineParams {
   catalogItemId: string | null;
   stagingLocationId: string | null;
   lineQuantity: Prisma.Decimal;
+  lineStatus: WorkshopPartLineExecutionStatus | null;
   returnLocationId: string;
   quantity?: number;
   ledger: LedgerService;
@@ -52,32 +50,6 @@ type StagedReservationRow = {
   detached_at: Date | null;
   requisition_line: { requisition_id: string } | null;
 };
-
-async function assertValidReturnLocation(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  siteId: string,
-  returnLocationId: string,
-): Promise<string> {
-  const returnLocation = await tx.storageLocation.findFirst({
-    where: {
-      id: returnLocationId,
-      tenant_id: tenantId,
-      site_id: siteId,
-      deletedAt: null,
-      type: LocationType.bin,
-      site: { is_active: true },
-    },
-    select: { id: true },
-  });
-  if (!returnLocation) {
-    throw new UnprocessableEntityException({
-      code: WORKSHOP_PART_RETURN_LOCATION_UNAVAILABLE,
-      message: 'Return location is not available in the active site.',
-    });
-  }
-  return returnLocation.id;
-}
 
 async function loadStagedReservations(
   tx: Prisma.TransactionClient,
@@ -97,7 +69,7 @@ async function loadStagedReservations(
       },
       quantity_staged: { gt: ZERO },
     },
-    orderBy: [{ createdAt: 'desc' }],
+    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     select: {
       id: true,
       status: true,
@@ -128,30 +100,30 @@ async function loadStagedReservations(
 function nextReservationStatus(
   reservation: StagedReservationRow,
   take: Prisma.Decimal,
-): { status: PartsReservationStatus; isCancelled: boolean } {
+): PartsReservationStatus {
   const remaining = new Prisma.Decimal(reservation.quantity)
     .sub(reservation.quantity_consumed)
     .sub(reservation.quantity_returned)
     .sub(take);
   if (remaining.lte(ZERO)) {
-    return { status: PartsReservationStatus.CANCELLED, isCancelled: true };
+    return new Prisma.Decimal(reservation.quantity_consumed).gt(ZERO)
+      ? PartsReservationStatus.FULFILLED
+      : PartsReservationStatus.CANCELLED;
   }
-  const stagedAfter = new Prisma.Decimal(reservation.quantity_staged).sub(take);
-  if (stagedAfter.gt(ZERO)) {
-    return { status: PartsReservationStatus.STAGED, isCancelled: false };
+  // A partially staged OPEN/ORDERED slice stays as it is: picking and ATP release only see that status.
+  if (new Prisma.Decimal(reservation.quantity_staged).sub(take).gt(ZERO)) {
+    return reservation.status;
   }
-  return {
-    status: reservation.purchase_order_item_id
-      ? PartsReservationStatus.ORDERED
-      : PartsReservationStatus.OPEN,
-    isCancelled: false,
-  };
+  return reservation.purchase_order_item_id
+    ? PartsReservationStatus.ORDERED
+    : PartsReservationStatus.OPEN;
 }
 
 async function returnReservationSlice(
   tx: Prisma.TransactionClient,
   params: {
     tenantId: string;
+    siteId: string;
     catalogItemId: string;
     stagingLocationId: string;
     returnLocationId: string;
@@ -160,43 +132,27 @@ async function returnReservationSlice(
     ledger: LedgerService;
   },
 ): Promise<string | null> {
-  const {
+  const { tenantId, reservation, take } = params;
+
+  // Same location check and ledger pair as the release on line removal and order cancel (AUT-3124).
+  await releaseStagedReservationStock(tx, {
     tenantId,
-    catalogItemId,
-    stagingLocationId,
-    returnLocationId,
+    siteId: params.siteId,
+    line: {
+      catalog_item_id: params.catalogItemId,
+      workshop_task: {
+        workshop_order: { staging_location_id: params.stagingLocationId },
+      },
+    },
     reservation,
-    take,
-    ledger,
-  } = params;
+    staged: take,
+    returnLocationId: params.returnLocationId,
+    ledgerService: params.ledger,
+  });
 
-  await ledger.recordTransactions(
-    [
-      {
-        itemId: catalogItemId,
-        locationId: stagingLocationId,
-        quantity: take.negated(),
-        type: TransactionType.TRANSFER_OUT,
-        referenceId: `WO-RELEASE-${reservation.id}`,
-        costBasis: reservation.tote_cost_basis,
-        partsReservationId: reservation.id,
-      },
-      {
-        itemId: catalogItemId,
-        locationId: returnLocationId,
-        quantity: take,
-        type: TransactionType.TRANSFER_IN,
-        referenceId: `WO-RELEASE-${reservation.id}`,
-        costBasis: reservation.tote_cost_basis,
-        partsReservationId: reservation.id,
-      },
-    ],
-    tx,
-  );
-
-  const { status, isCancelled } = nextReservationStatus(reservation, take);
+  const status = nextReservationStatus(reservation, take);
   const detach =
-    isCancelled &&
+    status === PartsReservationStatus.CANCELLED &&
     reservation.purchase_order_item_id &&
     !reservation.detached_at;
 
@@ -222,12 +178,10 @@ async function returnReservationSlice(
 
 async function updateLineItemAfterReturn(
   tx: Prisma.TransactionClient,
-  tenantId: string,
-  taskId: string,
-  lineItemId: string,
-  lineQuantity: Prisma.Decimal,
+  params: ReturnStagedLineParams,
   requestedReturn: Prisma.Decimal,
 ): Promise<void> {
+  const { tenantId, taskId, lineItemId, lineQuantity, lineStatus } = params;
   const allReservations = await tx.partsReservation.findMany({
     where: { tenant_id: tenantId, workshop_task_line_item_id: lineItemId },
     select: {
@@ -259,7 +213,8 @@ async function updateLineItemAfterReturn(
   } else if (!hasActiveSlices && consumed.gt(ZERO)) {
     nextLineStatus = WorkshopPartLineExecutionStatus.CONSUMED;
   } else if (hasStaged) {
-    nextLineStatus = WorkshopPartLineExecutionStatus.STAGED;
+    // Only staged quantity left the line, so a fully staged line stays STAGED and a partial one stays to be picked.
+    nextLineStatus = lineStatus ?? WorkshopPartLineExecutionStatus.STAGED;
   }
 
   await tx.workshopTaskLineItem.updateMany({
@@ -279,6 +234,8 @@ async function updateLineItemAfterReturn(
 /**
  * Returns full or partial staged quantity of a workshop part line from the job tote back to a storage bin.
  * Records TRANSFER_OUT / TRANSFER_IN with `partsReservationId` so the inventory ledger links to the work order.
+ * The caller must lock the task and the line before reading `lineQuantity` and `lineStatus`, otherwise two
+ * concurrent returns compute the new line quantity from the same old value.
  */
 export async function returnStagedLineQuantity(
   tx: Prisma.TransactionClient,
@@ -287,25 +244,14 @@ export async function returnStagedLineQuantity(
   const {
     tenantId,
     siteId,
-    taskId,
     lineItemId,
     catalogItemId,
     stagingLocationId,
-    lineQuantity,
     returnLocationId,
     quantity,
     ledger,
   } = params;
 
-  await lockRequisitionTask(tx, tenantId, taskId);
-  await lockRequisitionLine(tx, tenantId, lineItemId);
-
-  const validBinId = await assertValidReturnLocation(
-    tx,
-    tenantId,
-    siteId,
-    returnLocationId,
-  );
   if (!stagingLocationId || !catalogItemId) {
     throw new UnprocessableEntityException({
       code: 'WORKSHOP_PART_NOT_STAGED',
@@ -345,9 +291,10 @@ export async function returnStagedLineQuantity(
     if (take.lte(ZERO)) continue;
     const reqId = await returnReservationSlice(tx, {
       tenantId,
+      siteId,
       catalogItemId,
       stagingLocationId,
-      returnLocationId: validBinId,
+      returnLocationId,
       reservation,
       take,
       ledger,
@@ -360,14 +307,7 @@ export async function returnStagedLineQuantity(
     await recomputeRequisitionStatus(tx, tenantId, requisitionId);
   }
 
-  await updateLineItemAfterReturn(
-    tx,
-    tenantId,
-    taskId,
-    lineItemId,
-    lineQuantity,
-    requestedReturn,
-  );
+  await updateLineItemAfterReturn(tx, params, requestedReturn);
 
   return {
     returned: requestedReturn,

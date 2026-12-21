@@ -16121,9 +16121,9 @@ export interface components {
             stagedQty?: number;
             /** @description Quantity already consumed/issued from the job tote (order detail only). */
             consumedQty?: number;
-            /** @description Origin storage bin ID of the staged reservation (order detail only). */
+            /** @description Storage bin to return staged parts to: origin bin, else default bin (order detail only). */
             returnLocationId?: string | null;
-            /** @description Display label of the origin storage bin of the staged reservation (order detail only). */
+            /** @description Display label of the return storage bin (order detail only). */
             returnLocationLabel?: string | null;
             /** @description EAN of the linked catalog item (order detail only); used to match scanner input. */
             ean?: string | null;

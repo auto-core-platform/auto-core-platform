@@ -136,7 +136,7 @@ export class WorkshopTaskLineItemResponseDto {
     required: false,
     nullable: true,
     description:
-      'Origin storage bin ID of the staged reservation (order detail only).',
+      'Storage bin to return staged parts to: origin bin, else default bin (order detail only).',
   })
   returnLocationId?: string | null;
 
@@ -145,7 +145,7 @@ export class WorkshopTaskLineItemResponseDto {
     required: false,
     nullable: true,
     description:
-      'Display label of the origin storage bin of the staged reservation (order detail only).',
+      'Display label of the return storage bin (order detail only).',
   })
   returnLocationLabel?: string | null;
 

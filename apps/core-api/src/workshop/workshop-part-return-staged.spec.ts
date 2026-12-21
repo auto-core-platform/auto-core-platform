@@ -8,7 +8,6 @@ import {
 import { jest } from '@jest/globals';
 import {
   returnStagedLineQuantity,
-  WORKSHOP_PART_RETURN_LOCATION_UNAVAILABLE,
   WORKSHOP_PART_RETURN_QUANTITY_INVALID,
 } from './workshop-part-return-staged.js';
 
@@ -77,6 +76,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       catalogItemId: 'cat-1',
       stagingLocationId: 'tote-1',
       lineQuantity: new Prisma.Decimal(2),
+      lineStatus: WorkshopPartLineExecutionStatus.STAGED,
       returnLocationId: 'bin-1',
       quantity: 1,
       ledger: ledger as never,
@@ -156,6 +156,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       catalogItemId: 'cat-1',
       stagingLocationId: 'tote-1',
       lineQuantity: new Prisma.Decimal(2),
+      lineStatus: WorkshopPartLineExecutionStatus.STAGED,
       returnLocationId: 'bin-1',
       ledger: ledger as never,
     });
@@ -178,8 +179,22 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
     });
   });
 
-  it('rejects with WORKSHOP_PART_RETURN_LOCATION_UNAVAILABLE when bin is invalid', async () => {
+  it('rejects an inactive or foreign bin and books nothing', async () => {
     tx.storageLocation.findFirst.mockResolvedValue(null);
+    tx.partsReservation.findMany.mockResolvedValueOnce([
+      {
+        id: 'res-1',
+        status: PartsReservationStatus.STAGED,
+        quantity: new Prisma.Decimal(2),
+        quantity_staged: new Prisma.Decimal(2),
+        quantity_consumed: new Prisma.Decimal(0),
+        quantity_returned: new Prisma.Decimal(0),
+        tote_cost_basis: null,
+        purchase_order_item_id: null,
+        detached_at: null,
+        requisition_line: null,
+      },
+    ]);
 
     await expect(
       returnStagedLineQuantity(tx as never, {
@@ -190,12 +205,13 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
         catalogItemId: 'cat-1',
         stagingLocationId: 'tote-1',
         lineQuantity: new Prisma.Decimal(2),
+        lineStatus: WorkshopPartLineExecutionStatus.STAGED,
         returnLocationId: 'missing-bin',
         ledger: ledger as never,
       }),
     ).rejects.toMatchObject({
       constructor: UnprocessableEntityException,
-      response: { code: WORKSHOP_PART_RETURN_LOCATION_UNAVAILABLE },
+      response: { code: 'PARTS_RETURN_LOCATION_UNAVAILABLE' },
     });
   });
 
@@ -224,6 +240,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
         catalogItemId: 'cat-1',
         stagingLocationId: 'tote-1',
         lineQuantity: new Prisma.Decimal(2),
+        lineStatus: WorkshopPartLineExecutionStatus.STAGED,
         returnLocationId: 'bin-1',
         quantity: 3,
         ledger: ledger as never,
@@ -231,6 +248,110 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
     ).rejects.toMatchObject({
       constructor: UnprocessableEntityException,
       response: { code: WORKSHOP_PART_RETURN_QUANTITY_INVALID },
+    });
+  });
+
+  it('keeps a partially staged OPEN slice OPEN and its line in picking', async () => {
+    const slice = {
+      id: 'res-1',
+      status: PartsReservationStatus.OPEN,
+      quantity: new Prisma.Decimal(5),
+      quantity_staged: new Prisma.Decimal(2),
+      quantity_consumed: new Prisma.Decimal(0),
+      quantity_returned: new Prisma.Decimal(0),
+      tote_cost_basis: null,
+      purchase_order_item_id: null,
+      detached_at: null,
+      requisition_line: null,
+    };
+    tx.partsReservation.findMany
+      .mockResolvedValueOnce([slice])
+      .mockResolvedValueOnce([
+        {
+          ...slice,
+          quantity_staged: new Prisma.Decimal(1),
+          quantity_returned: new Prisma.Decimal(1),
+        },
+      ]);
+
+    await returnStagedLineQuantity(tx as never, {
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      taskId: 'task-1',
+      lineItemId: 'line-1',
+      catalogItemId: 'cat-1',
+      stagingLocationId: 'tote-1',
+      lineQuantity: new Prisma.Decimal(5),
+      lineStatus: WorkshopPartLineExecutionStatus.PENDING_PICK,
+      returnLocationId: 'bin-1',
+      quantity: 1,
+      ledger: ledger as never,
+    });
+
+    expect(tx.partsReservation.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: PartsReservationStatus.OPEN }),
+      }),
+    );
+    expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', id: 'line-1' },
+      data: {
+        quantity: new Prisma.Decimal(4),
+        part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+      },
+    });
+  });
+
+  it('marks a slice FULFILLED when the rest of it was already consumed', async () => {
+    const slice = {
+      id: 'res-1',
+      status: PartsReservationStatus.STAGED,
+      quantity: new Prisma.Decimal(2),
+      quantity_staged: new Prisma.Decimal(1),
+      quantity_consumed: new Prisma.Decimal(1),
+      quantity_returned: new Prisma.Decimal(0),
+      tote_cost_basis: null,
+      purchase_order_item_id: null,
+      detached_at: null,
+      requisition_line: null,
+    };
+    tx.partsReservation.findMany
+      .mockResolvedValueOnce([slice])
+      .mockResolvedValueOnce([
+        {
+          ...slice,
+          status: PartsReservationStatus.FULFILLED,
+          quantity_staged: new Prisma.Decimal(0),
+          quantity_returned: new Prisma.Decimal(1),
+        },
+      ]);
+
+    await returnStagedLineQuantity(tx as never, {
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      taskId: 'task-1',
+      lineItemId: 'line-1',
+      catalogItemId: 'cat-1',
+      stagingLocationId: 'tote-1',
+      lineQuantity: new Prisma.Decimal(2),
+      lineStatus: WorkshopPartLineExecutionStatus.STAGED,
+      returnLocationId: 'bin-1',
+      ledger: ledger as never,
+    });
+
+    expect(tx.partsReservation.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: PartsReservationStatus.FULFILLED,
+        }),
+      }),
+    );
+    expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', id: 'line-1' },
+      data: {
+        quantity: new Prisma.Decimal(1),
+        part_execution_status: WorkshopPartLineExecutionStatus.CONSUMED,
+      },
     });
   });
 });

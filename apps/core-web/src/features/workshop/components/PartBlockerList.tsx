@@ -22,7 +22,7 @@ interface PartBlockerListProps {
   onNavigate?: () => void
 }
 
-/** Blocking parts of a task, each with its next step: pick (link), issue (entnehmen), return to stock, or cancel. */
+/** Blocking parts of a task, each with its next step: pick (link), issue (entnehmen) or cancel; staged parts can go back to stock. */
 export function PartBlockerList({ orderId, taskId, lines, onNavigate }: PartBlockerListProps) {
   const { t } = useTranslation('workshop')
   const issue = useIssueWorkshopPartLine()
@@ -45,26 +45,26 @@ export function PartBlockerList({ orderId, taskId, lines, onNavigate }: PartBloc
               data-testid={`part-blocker-${line.id}`}
             >
               <span className='min-w-0'>{t(`partBlockers.state.${action}`, { label })}</span>
-              {action === 'PICK' ? (
-                <Button asChild variant='outline' className='min-h-11'>
-                  <Link to={APP_ROUTE_PATHS.workshopPickList} onClick={onNavigate}>
-                    {t('partBlockers.pick')}
-                  </Link>
-                </Button>
-              ) : (
-                <div className='flex flex-wrap items-center gap-2'>
-                  {action === 'ISSUE' && (
-                    <Button
-                      variant='outline'
-                      className='min-h-11'
-                      disabled={busy}
-                      data-action-id={ENTITY_ACTION_IDS.workshopPartLineReturnStaged}
-                      aria-label={t('partBlockers.returnToStockAria', { label })}
-                      onClick={() => setReturnTarget(line)}
-                    >
-                      {t('partBlockers.returnToStock')}
-                    </Button>
-                  )}
+              <div className='flex flex-wrap items-center gap-2'>
+                {(line.stagedQty ?? 0) > 0 && (
+                  <Button
+                    variant='outline'
+                    className='min-h-11'
+                    disabled={busy}
+                    data-action-id={ENTITY_ACTION_IDS.workshopPartLineReturnStaged}
+                    aria-label={t('partBlockers.returnToStockAria', { label })}
+                    onClick={() => setReturnTarget(line)}
+                  >
+                    {t('partBlockers.returnToStock')}
+                  </Button>
+                )}
+                {action === 'PICK' ? (
+                  <Button asChild variant='outline' className='min-h-11'>
+                    <Link to={APP_ROUTE_PATHS.workshopPickList} onClick={onNavigate}>
+                      {t('partBlockers.pick')}
+                    </Link>
+                  </Button>
+                ) : (
                   <Button
                     variant='outline'
                     className='min-h-11'
@@ -100,8 +100,8 @@ export function PartBlockerList({ orderId, taskId, lines, onNavigate }: PartBloc
                   >
                     {t(action === 'ISSUE' ? 'partBlockers.issue' : 'partBlockers.cancel')}
                   </Button>
-                </div>
-              )}
+                )}
+              </div>
             </li>
           )
         })}

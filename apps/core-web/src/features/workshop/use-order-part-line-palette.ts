@@ -18,14 +18,17 @@ import {
   createWorkshopPartRequestCancelAction,
 } from '@/features/actions/workshop-part-request-actions'
 import { runPartLineAction } from './run-part-line-action'
-import { blockingPartLines, partBlockerAction, partBlockerLabel } from './part-blockers'
+import { blockingPartLines, partBlockerAction, partBlockerLabel, type PartBlockerLine } from './part-blockers'
 
 type PaletteEntry = { lineItemId: string; taskId: string; label: string; returnLocationId?: string | null }
 
-function blockerEntries(order: Pick<WorkshopOrder, 'tasks'>, kind: 'ISSUE' | 'CANCEL_REQUEST'): PaletteEntry[] {
+function blockerEntries(
+  order: Pick<WorkshopOrder, 'tasks'>,
+  matches: (line: PartBlockerLine) => boolean,
+): PaletteEntry[] {
   return (order.tasks ?? []).flatMap((task) =>
     blockingPartLines(order, task.id)
-      .filter((line) => partBlockerAction(line) === kind)
+      .filter(matches)
       .map((line) => ({
         lineItemId: line.id,
         taskId: task.id,
@@ -38,7 +41,7 @@ function blockerEntries(order: Pick<WorkshopOrder, 'tasks'>, kind: 'ISSUE' | 'CA
 function consumedEntries(order: Pick<WorkshopOrder, 'tasks'>): PaletteEntry[] {
   return (order.tasks ?? []).flatMap((task) =>
     (task.lineItems ?? []).flatMap((line) =>
-      line.type === 'PART' && line.partExecutionStatus === 'CONSUMED' && line.id && (line.consumedQty ?? 0) > 0
+      line.type === 'PART' && line.id && (line.consumedQty ?? 0) > 0
         ? [{ lineItemId: line.id, taskId: task.id, label: partBlockerLabel({ ...line, id: line.id, qty: line.qty ?? 0 }) }]
         : [],
     ),
@@ -58,13 +61,23 @@ export function useOrderPartLinePalette(order: Pick<WorkshopOrder, 'id' | 'tasks
   const { mutateAsync: issueMutate } = issueMutation
   const { mutateAsync: returnStagedMutate } = returnStagedMutation
   const { mutateAsync: cancelMutate } = cancelMutation
-  const issueEntries = useMemo(() => (allowed ? blockerEntries(order, 'ISSUE') : []), [allowed, order])
+  const issueEntries = useMemo(
+    () => (allowed ? blockerEntries(order, (line) => partBlockerAction(line) === 'ISSUE') : []),
+    [allowed, order],
+  )
+  // Also partly staged lines (still in picking); without a usable bin the row button opens the dialog instead.
   const returnEntries = useMemo(
-    () => issueEntries.filter((entry) => Boolean(entry.returnLocationId)),
-    [issueEntries],
+    () =>
+      allowed
+        ? blockerEntries(order, (line) => (line.stagedQty ?? 0) > 0 && Boolean(line.returnLocationId))
+        : [],
+    [allowed, order],
   )
   const undoEntries = useMemo(() => (allowed ? consumedEntries(order) : []), [allowed, order])
-  const cancelEntries = useMemo(() => (allowed ? blockerEntries(order, 'CANCEL_REQUEST') : []), [allowed, order])
+  const cancelEntries = useMemo(
+    () => (allowed ? blockerEntries(order, (line) => partBlockerAction(line) === 'CANCEL_REQUEST') : []),
+    [allowed, order],
+  )
   const orderId = order.id
 
   useEffect(() => {

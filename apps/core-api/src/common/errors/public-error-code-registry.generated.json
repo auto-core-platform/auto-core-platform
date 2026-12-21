@@ -5278,10 +5278,6 @@
       "public": true,
       "params": []
     },
-    "WORKSHOP_PART_RETURN_LOCATION_UNAVAILABLE": {
-      "public": true,
-      "params": []
-    },
     "WORKSHOP_PART_RETURN_QUANTITY_INVALID": {
       "public": true,
       "params": []

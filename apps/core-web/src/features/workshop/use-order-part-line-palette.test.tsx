@@ -70,6 +70,35 @@ describe('useOrderPartLinePalette', () => {
   })
   afterEach(cleanup)
 
+  it('offers Zurück ins Lager for a partly staged line that is still in picking', async () => {
+    const partly = {
+      id: 'order-1',
+      tasks: [
+        {
+          id: 'task-1',
+          lineItems: [
+            {
+              id: 'partly',
+              type: 'PART',
+              qty: 5,
+              stagedQty: 2,
+              returnLocationId: 'bin-1',
+              itemNo: 'OF-1',
+              description: 'Ölfilter',
+              catalogItemId: 'c2',
+              partExecutionStatus: 'PENDING_PICK',
+              blocksCompletion: true,
+            },
+          ],
+        },
+      ],
+    } as never
+    renderHook(() => useOrderPartLinePalette(partly, false))
+
+    await waitFor(() => expect(getSelectionPaletteSection()).not.toBeNull())
+    expect(getSelectionPaletteSection()!.items.map((item) => item.label)).toEqual(['Zurück ins Lager'])
+  })
+
   it('offers one Entnehmen entry per staged part and one cancel entry per open request', async () => {
     renderHook(() => useOrderPartLinePalette(order, false))
 

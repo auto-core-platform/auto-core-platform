@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -20,6 +19,7 @@ import { formatLocationLabel } from '@/lib/location-label'
 import { partBlockerLabel, type PartBlockerLine } from '../part-blockers'
 
 const RETURN_REASON_ID = 'return-staged-part-reason'
+const RETURN_SUMMARY_ID = 'return-staged-part-summary'
 
 export type ReturnStagedPartDialogMode = 'return' | 'remove'
 
@@ -126,7 +126,7 @@ export function ReturnStagedPartDialog({
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && !isPending && onClose()}>
-      <DialogContent className='w-[min(28rem,calc(100vw-2rem))]'>
+      <DialogContent className='w-[min(28rem,calc(100vw-2rem))]' aria-describedby={RETURN_SUMMARY_ID}>
         <form onSubmit={handleSubmit} className='space-y-4'>
           <DialogHeader>
             <DialogTitle>
@@ -134,8 +134,11 @@ export function ReturnStagedPartDialog({
                 ? t('partBlockers.returnDialog.removeTitle')
                 : t('partBlockers.returnDialog.returnTitle')}
             </DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
+          {/* The part (return) or the confirmation question (remove) is dialog content, not a subtitle. */}
+          <p id={RETURN_SUMMARY_ID} className='text-sm'>
+            {description}
+          </p>
 
           {mode === 'return' && (
             <div className='space-y-1.5'>

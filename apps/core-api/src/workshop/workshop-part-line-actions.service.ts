@@ -9,6 +9,10 @@ import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { issueStagedLineQuantity } from '../parts-requisition/parts-requisition-issue-staged.js';
+import {
+  lockRequisitionLine,
+  lockRequisitionTask,
+} from '../parts-requisition/parts-requisition-lifecycle.locking.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { undoIssuedLineQuantity } from './workshop-part-issue-undo.js';
 import { returnStagedLineQuantity } from './workshop-part-return-staged.js';
@@ -149,6 +153,9 @@ export class WorkshopPartLineActionsService {
     const siteId = await this.siteContext.getSiteId();
 
     return this.prisma.$transaction(async (tx) => {
+      // Lock before reading: a concurrent return must not see the old line quantity (task, then line).
+      await lockRequisitionTask(tx, tenantId, taskId);
+      await lockRequisitionLine(tx, tenantId, lineItemId);
       const line = await tx.workshopTaskLineItem.findFirst({
         where: {
           id: lineItemId,
@@ -196,6 +203,7 @@ export class WorkshopPartLineActionsService {
         catalogItemId: line.catalog_item_id,
         stagingLocationId: order.staging_location_id,
         lineQuantity: line.quantity,
+        lineStatus: line.part_execution_status,
         returnLocationId: dto.returnLocationId,
         quantity: dto.quantity,
         ledger: this.ledger,

@@ -52087,12 +52087,12 @@
           "returnLocationId": {
             "type": "string",
             "nullable": true,
-            "description": "Origin storage bin ID of the staged reservation (order detail only)."
+            "description": "Storage bin to return staged parts to: origin bin, else default bin (order detail only)."
           },
           "returnLocationLabel": {
             "type": "string",
             "nullable": true,
-            "description": "Display label of the origin storage bin of the staged reservation (order detail only)."
+            "description": "Display label of the return storage bin (order detail only)."
           },
           "ean": {
             "type": "string",

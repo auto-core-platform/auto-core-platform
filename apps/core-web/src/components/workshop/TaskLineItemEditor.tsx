@@ -169,14 +169,16 @@ function ConsumedPartUndoButton({ item, orderId, taskId }: { item: TaskLineItem;
 /** Next step of a part that blocks completing the task (issue, return, cancel, pick) or undoing a consumed part. */
 function LinePartActions({ item, readOnly, orderId, taskId }: { item: TaskLineItem; readOnly: boolean; orderId: string; taskId: string }) {
   if (readOnly || item.type !== 'PART') return null
-  if (item.partExecutionStatus === 'CONSUMED' && (item.consumedQty ?? 0) > 0) {
-    return <ConsumedPartUndoButton item={item} orderId={orderId} taskId={taskId} />
-  }
-  if (!item.blocksCompletion) return null
+  // A partly issued line is not CONSUMED yet, but it can only be reduced or removed after undoing the issue.
   return (
-    <div className='text-xs'>
-      <PartBlockerList orderId={orderId} taskId={taskId} lines={[item]} />
-    </div>
+    <>
+      {(item.consumedQty ?? 0) > 0 && <ConsumedPartUndoButton item={item} orderId={orderId} taskId={taskId} />}
+      {item.blocksCompletion && (
+        <div className='text-xs'>
+          <PartBlockerList orderId={orderId} taskId={taskId} lines={[item]} />
+        </div>
+      )}
+    </>
   )
 }
 
