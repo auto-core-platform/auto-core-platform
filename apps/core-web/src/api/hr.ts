@@ -9,6 +9,7 @@ import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import { mechanicQueueKeys } from './mechanic'
 import { workshopKeys } from './workshop'
+import { isNetworkError } from './network-error'
 
 const HR_API = '/api/hr'
 
@@ -23,6 +24,7 @@ export type HrClockResponse = components['schemas']['ClockResponseDto']
 export type PunchClockPayload = components['schemas']['PunchClockDto']
 export type PunchResponse = components['schemas']['PunchResponseDto']
 export type AttendanceDaySummary = components['schemas']['AttendanceDaySummaryDto']
+export type AttendanceDayTotals = components['schemas']['AttendanceDayTotalsDto']
 export type AttendanceEvent = components['schemas']['AttendanceEventResponseDto']
 export type CreateHrAttendancePayload = components['schemas']['CreateHrAttendanceDto']
 export type CreateAttendanceShiftPayload = components['schemas']['CreateHrAttendanceShiftDto']
@@ -56,6 +58,7 @@ export const hrKeys = {
   clock: () => [...hrKeys.all, 'clock'] as const,
   attendance: (from: string, to: string, employeeId?: string) =>
     [...hrKeys.all, 'attendance', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
+  attendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'attendance-day-totals', from, to] as const,
   attendanceSummary: (day: string, employeeId: string) =>
     [...hrKeys.all, 'attendance-summary', day, employeeId] as const,
   employeeClock: (employeeId: string | null) =>
@@ -172,6 +175,19 @@ export function useHrAttendance(from: string, to: string, employeeId?: string) {
       const response = await fetchWithAuth(withQuery(`${HR_API}/attendance`, params))
       return parseHrResponse<AttendanceEvent[]>(response)
     },
+  })
+}
+
+/** Day totals per employee and local day, computed by the server (one rule for month, CSV and team rows). */
+export function useHrAttendanceDayTotals(from: string, to: string, options: { live?: boolean } = {}) {
+  return useQuery<AttendanceDayTotals[], HrApiError>({
+    queryKey: hrKeys.attendanceDayTotals(from, to),
+    queryFn: async () => {
+      const params = new URLSearchParams({ from, to })
+      const response = await fetchWithAuth(withQuery(`${HR_API}/attendance/day-totals`, params))
+      return parseHrResponse<AttendanceDayTotals[]>(response)
+    },
+    refetchInterval: options.live ? RUNNING_REFETCH_MS : false,
   })
 }
 
@@ -292,7 +308,10 @@ export function useLeavePreview(params: LeavePreviewParams, enabled: boolean) {
 export function usePunchClock() {
   const queryClient = useQueryClient()
 
+  // AUT-2999: offline must fail at once; a paused punch would be booked later with the reconnect time.
   return useMutation<PunchResponse, HrApiError, PunchClockPayload>({
+    networkMode: "always",
+    retry: false,
     mutationFn: async (payload) => {
       const response = await fetchWithAuth(`${HR_API}/me/clock`, {
         method: 'POST',
@@ -308,15 +327,18 @@ export function usePunchClock() {
         queryClient.invalidateQueries({ queryKey: mechanicQueueKeys.all }),
       ])
     },
-    // AUT-1380: a stale punch (409) must reload the real state.
-    onError: () => invalidateHrQueries(queryClient),
+    // AUT-1380: a stale punch (409) must reload the real state. Offline changed nothing: keep the bar as it is (AUT-2999).
+    onError: (error) => (isNetworkError(error) ? undefined : invalidateHrQueries(queryClient)),
   })
 }
 
 export function usePunchEmployeeClock() {
   const queryClient = useQueryClient()
 
+  // AUT-2999: offline must fail at once; a paused punch would be booked later with the reconnect time.
   return useMutation<PunchResponse, HrApiError, CreateHrAttendancePayload>({
+    networkMode: "always",
+    retry: false,
     mutationFn: async (payload) => {
       const response = await fetchWithAuth(`${HR_API}/attendance`, {
         method: 'POST',
@@ -326,7 +348,7 @@ export function usePunchEmployeeClock() {
       return parseHrResponse<PunchResponse>(response)
     },
     onSuccess: () => invalidateHrQueries(queryClient),
-    onError: () => invalidateHrQueries(queryClient),
+    onError: (error) => (isNetworkError(error) ? undefined : invalidateHrQueries(queryClient)),
   })
 }
 
@@ -501,6 +523,22 @@ export function useUpdateWorkSchedule(employeeId: string) {
         },
       )
       return parseHrResponse<EmployeeWorkScheduleVersion>(response)
+    },
+    onSuccess: () => invalidateWorkScheduleQueries(queryClient, employeeId),
+  })
+}
+
+export function useDeleteWorkSchedule(employeeId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, HrApiError, string>({
+    mutationKey: ['hr', 'work-schedule', 'delete'],
+    mutationFn: async (scheduleId) => {
+      const response = await fetchWithAuth(
+        `${HR_API}/employees/${employeeId}/work-schedule/${scheduleId}`,
+        { method: 'DELETE' },
+      )
+      if (!response.ok) await parseHrResponse<unknown>(response)
     },
     onSuccess: () => invalidateWorkScheduleQueries(queryClient, employeeId),
   })

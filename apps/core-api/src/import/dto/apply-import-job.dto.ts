@@ -19,4 +19,13 @@ export class ApplyImportJobDto {
   @IsArray()
   @IsNumber({}, { each: true })
   accepted_row_numbers?: number[];
+
+  @ApiPropertyOptional({
+    description:
+      'Confirm that an open items file older than the current snapshot replaces it',
+    example: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  accept_older_snapshot?: boolean;
 }

@@ -540,8 +540,6 @@ describe('SettingsPage characterization: finance tab', () => {
     await waitFor(() => {
       expect(updateFinanceSettingsResult.mutateAsync).toHaveBeenCalledWith({
         lock_date: '2026-06-30',
-        invoice_prefix: 'RE',
-        next_invoice_number: 1,
       })
     })
   })
@@ -563,8 +561,6 @@ describe('SettingsPage characterization: finance tab', () => {
     await waitFor(() => {
       expect(updateFinanceSettingsResult.mutateAsync).toHaveBeenCalledWith({
         lock_date: '2026-06-30',
-        invoice_prefix: 'RE',
-        next_invoice_number: 1,
       })
     })
     expect(toast.success).toHaveBeenCalledWith(deSettings.finance.toast.updated)

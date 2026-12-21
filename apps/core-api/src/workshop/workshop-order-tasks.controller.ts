@@ -25,7 +25,9 @@ import {
   AddWorkshopTaskLineFromCatalogDto,
   AddWorkshopTaskLineFromCatalogResponseDto,
   AssignWorkshopPartRequestDto,
+  CorrectWorkshopLaborEntryDto,
   CreateWorkshopTaskDto,
+  WorkshopLaborEntryDto,
   PickWorkshopPartsDto,
   PickWorkshopPartsResponseDto,
   ReplaceWorkshopTaskLineItemsDto,
@@ -48,6 +50,7 @@ import { WorkshopPartLineActionsService } from './workshop-part-line-actions.ser
 import { WorkshopPartRequestsService } from './workshop-part-requests.service.js';
 import { WorkshopNoticeTaskService } from './workshop-notice-task.service.js';
 import { WorkshopInspectionService } from './workshop-inspection.service.js';
+import { WorkshopLaborEntryService } from './workshop-labor-entry.service.js';
 import {
   ApiWorkshopDeleteTaskResponses,
   ApiWorkshopOrderOkResponse,
@@ -68,6 +71,7 @@ export class WorkshopOrderTasksController {
     private readonly noticeTasks: WorkshopNoticeTaskService,
     private readonly partRequests: WorkshopPartRequestsService,
     private readonly partLineActions: WorkshopPartLineActionsService,
+    private readonly laborEntries: WorkshopLaborEntryService,
   ) {}
 
   private logAction(action: string) {
@@ -259,6 +263,36 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('updateTask');
     return this.taskService.updateTask(orderId, taskId, dto);
+  }
+
+  @Get('orders/:orderId/tasks/:taskId/labor-entries')
+  @ApiOperation({
+    operationId: 'WorkshopController_listTaskLaborEntries',
+    summary: 'Clocked time entries of a task, flagged when outside attendance',
+  })
+  @ApiOkResponse({ type: WorkshopLaborEntryDto, isArray: true })
+  listTaskLaborEntries(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+  ) {
+    this.logAction('listTaskLaborEntries');
+    return this.laborEntries.list(orderId, taskId);
+  }
+
+  @Patch('orders/:orderId/tasks/:taskId/labor-entries/:entryId')
+  @ApiOperation({
+    operationId: 'WorkshopController_correctTaskLaborEntry',
+    summary: 'Correct a clocked time entry with a reason (logged)',
+  })
+  @ApiOkResponse({ type: WorkshopLaborEntryDto })
+  correctTaskLaborEntry(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('entryId') entryId: string,
+    @Body() dto: CorrectWorkshopLaborEntryDto,
+  ) {
+    this.logAction('correctTaskLaborEntry');
+    return this.laborEntries.correct(orderId, taskId, entryId, dto);
   }
 
   @Get('orders/:orderId/tasks/:taskId/checklist')

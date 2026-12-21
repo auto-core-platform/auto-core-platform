@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
@@ -15,6 +15,9 @@ import {
   mechanicQueueKeys,
 } from './mechanic'
 import { fetchWithAuth } from './client'
+import { registerGermanUiForTests } from '@/test/german-ui'
+
+registerGermanUiForTests()
 
 vi.mock('./client', () => ({
   fetchWithAuth: vi.fn(),
@@ -543,5 +546,26 @@ describe('mechanic api hooks', () => {
 
       expect(uploadedAudio.name).toBe('voice-note.webm')
     })
+  })
+})
+
+describe('task writes without network (AUT-2999)', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true)
+    vi.clearAllMocks()
+  })
+
+  it('pause fails at once with the offline text and is not replayed on reconnect', async () => {
+    onlineManager.setOnline(false)
+    vi.mocked(fetchWithAuth).mockRejectedValue(new TypeError('Failed to fetch'))
+    const { result } = renderHook(() => usePauseTask(), { wrapper: createWrapper(createQueryClient()) })
+
+    result.current.mutate({ taskId: TASK_ID, payload: { pauseReason: 'OTHER', pauseNote: 'x' } as never })
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(result.current.error).toMatchObject({ userMessage: 'Kein Netz. Nicht gespeichert, bitte erneut versuchen.' })
+    onlineManager.setOnline(true)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
   })
 })

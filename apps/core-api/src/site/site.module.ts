@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { AccountingProfileService } from '../finance/accounting-profile/accounting-profile.service.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { LegalEntityBankAccountService } from './legal-entity-bank-account.service.js';
 import { LegalEntityService } from './legal-entity.service.js';
 import {
   LegalEntityController,
@@ -24,6 +25,7 @@ import { SiteService } from './site.service.js';
     SiteService,
     SiteContextService,
     LegalEntityService,
+    LegalEntityBankAccountService,
     AccountingProfileService,
     SiteMembershipService,
   ],
@@ -31,6 +33,7 @@ import { SiteService } from './site.service.js';
     SiteService,
     SiteContextService,
     LegalEntityService,
+    LegalEntityBankAccountService,
     AccountingProfileService,
     SiteMembershipService,
   ],

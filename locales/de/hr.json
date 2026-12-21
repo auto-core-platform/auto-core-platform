@@ -154,11 +154,27 @@
       "handover": "Aufträge übergeben an",
       "unassign": "Zuordnung entfernen",
       "confirm": "Deaktivieren",
+      "lockLogin": "Zugang von {{email}} auch sperren",
+      "lockLoginNoEmail": "Verknüpften Zugang auch sperren",
+      "loginAlreadyLocked": "Zugang ({{email}}) bereits gesperrt.",
+      "loginLockAdminOnly": "Sperren nur durch Inhaber/Admin ({{email}})",
+      "loginLockSelf": "Eigenes Konto ({{email}}) nicht sperrbar",
+      "loginLockOwnerOnly": "Sperren nur durch Inhaber ({{email}})",
+      "loginLockLastAdmin": "Letzter Admin ({{email}}) nicht sperrbar",
       "status": {
         "SCHEDULED": "Geplant",
         "INTAKE": "Annahme",
         "IN_PROGRESS": "In Arbeit"
       }
+    },
+    "activateDialog": {
+      "title": "{{name}} aktivieren?",
+      "loginLockedNotice": "Der verknüpfte Zugang ist derzeit gesperrt.",
+      "unlockLogin": "Zugang von {{email}} auch entsperren",
+      "unlockLoginNoEmail": "Verknüpften Zugang auch entsperren",
+      "unlockLoginAdminOnly": "Entsperren nur durch Inhaber/Admin ({{email}})",
+      "unlockLoginAdminOnlyNoEmail": "Entsperren nur durch Inhaber/Admin.",
+      "confirm": "Aktivieren"
     },
     "duplicate": {
       "active": "Es gibt bereits einen aktiven Mitarbeiter „{{name}}“.",
@@ -229,7 +245,8 @@
         "submit": "Korrigieren",
         "success": "Stempelung korrigiert",
         "successFor": "{{name}}: {{entry}} am {{date}} korrigiert",
-        "reasonMissing": "Grund fehlt"
+        "reasonMissing": "Grund fehlt",
+        "autoCloseLabor": "Auftragszeit, die automatisch mit beendet wurde, endet dann auch um {{time}}."
       },
       "cancel": {
         "title": "Stempelung stornieren",
@@ -342,6 +359,7 @@
     "resumeFromDoctor": "Zurück vom Arzt"
   },
   "punchConfirm": {
+    "offline": "Kein Netz. Nicht gestempelt, bitte erneut tippen.",
     "CLOCK_IN": "Eingestempelt um {{time}}",
     "PAUSE": "Pause ab {{time}}",
     "DOCTOR": "Arzt ab {{time}}",
@@ -434,6 +452,7 @@
       "chargedDays": "Verrechnet (Tage)",
       "note": "Notiz",
       "notePlaceholder": "Optionale Notiz",
+      "noteVisibilityHint": "Sichtbar für Sie und die Personalverwaltung.",
       "cancelReason": "Stornogrund",
       "employeeFallback": "Mitarbeiter",
       "createFailed": "Urlaubsbuchung konnte nicht erstellt werden",
@@ -570,6 +589,19 @@
     "saving": "Speichern…",
     "newVersion": "Neue Version",
     "hideNewVersion": "Abbrechen",
+    "upcomingVersions": "Geplante Versionen",
+    "editVersion": "Bearbeiten",
+    "editVersionAria": "Version ab {{date}} bearbeiten",
+    "deleteVersion": "Löschen",
+    "deleteVersionAria": "Version ab {{date}} löschen",
+    "deleteTitle": "Version löschen?",
+    "deleteDescription": "Die Version ab {{date}} wird entfernt.",
+    "cancel": "Abbrechen",
+    "saveVersion": "Änderung speichern",
+    "farFutureTitle": "Datum weit in der Zukunft",
+    "farFutureDescription": "Die Version gilt erst ab {{date}}, über 12 Monate. Stimmt das Jahr?",
+    "farFutureBack": "Datum ändern",
+    "farFutureConfirm": "Datum stimmt",
     "previousVersions": "Frühere Versionen",
     "fromDate": "Ab {{date}}",
     "loading": "Arbeitszeitmodell wird geladen…",
@@ -600,6 +632,9 @@
       "updateFailed": "Arbeitszeitmodell konnte nicht aktualisiert werden",
       "effectiveDateRequired": "Für eine neue Version ist ein Gültigkeitsdatum erforderlich",
       "siteRequired": "Für ein Arbeitszeitmodell ist ein Standort erforderlich",
+      "deleted": "Version gelöscht",
+      "deleteFailed": "Version konnte nicht gelöscht werden",
+      "versionUpdated": "Version aktualisiert",
       "versionCreated": "Arbeitszeitmodell-Version angelegt",
       "createFailed": "Arbeitszeitmodell-Version konnte nicht angelegt werden"
     },

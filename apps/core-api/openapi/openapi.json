@@ -2966,6 +2966,46 @@
         ]
       }
     },
+    "/api/purchase-invoices/{id}/legal-entity": {
+      "patch": {
+        "operationId": "PurchaseInvoiceController_assignLegalEntity",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignPurchaseInvoiceLegalEntityDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/{id}/document": {
       "post": {
         "operationId": "PurchaseInvoiceController_uploadDocument",
@@ -3809,6 +3849,111 @@
           }
         },
         "summary": "Hard-delete an unused legal entity (OWNER/ADMIN)",
+        "tags": [
+          "legal-entities"
+        ]
+      }
+    },
+    "/api/legal-entities/{id}/bank-accounts": {
+      "get": {
+        "operationId": "LegalEntityController_listBankAccounts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LegalEntityBankAccountDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List the additional receiving accounts of a legal entity (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "legal-entities"
+        ]
+      },
+      "post": {
+        "operationId": "LegalEntityController_addBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLegalEntityBankAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalEntityBankAccountDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add an additional receiving account (OWNER/ADMIN)",
+        "tags": [
+          "legal-entities"
+        ]
+      }
+    },
+    "/api/legal-entities/{id}/bank-accounts/{accountId}": {
+      "delete": {
+        "operationId": "LegalEntityController_removeBankAccount",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Remove an additional receiving account (OWNER/ADMIN)",
         "tags": [
           "legal-entities"
         ]
@@ -8782,6 +8927,7 @@
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
                 "MISSING_CREDITOR_ACCOUNT",
+                "MISSING_LEGAL_ENTITY",
                 "PURCHASE_NUMBER_UNWRITABLE",
                 "EXPORT_AMOUNT_UNWRITABLE",
                 "PURCHASE_PROFILE_UNSUPPORTED",
@@ -9067,6 +9213,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BankSuggestionsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/transactions/{id}/return-suggestions": {
+      "get": {
+        "operationId": "BankReconciliationController_listReturnSuggestions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankReturnSuggestionsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/transactions/{id}/confirm-return": {
+      "post": {
+        "operationId": "BankReconciliationController_confirmReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmBankReturnDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionActionDto"
                 }
               }
             }
@@ -9547,6 +9763,16 @@
               "maxLength": 200,
               "type": "string"
             }
+          },
+          {
+            "name": "receiving_iban",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2922: only transactions of this receiving account.",
+            "schema": {
+              "maxLength": 42,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9654,6 +9880,16 @@
             "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
             "schema": {
               "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "receiving_iban",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2922: only transactions of this receiving account.",
+            "schema": {
+              "maxLength": 42,
               "type": "string"
             }
           },
@@ -11828,6 +12064,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/cancel-preview": {
+      "get": {
+        "operationId": "WorkshopController_getCancelPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelWorkshopOrderPreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview staged parts and their return bins before cancelling a workshop order (AUT-3124)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/cancel": {
       "post": {
         "operationId": "WorkshopController_cancelOrder",
@@ -11859,6 +12126,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelWorkshopOrderDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -12513,6 +12790,105 @@
           }
         },
         "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/labor-entries": {
+      "get": {
+        "operationId": "WorkshopController_listTaskLaborEntries",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkshopLaborEntryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Clocked time entries of a task, flagged when outside attendance",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/labor-entries/{entryId}": {
+      "patch": {
+        "operationId": "WorkshopController_correctTaskLaborEntry",
+        "parameters": [
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectWorkshopLaborEntryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopLaborEntryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Correct a clocked time entry with a reason (logged)",
         "tags": [
           "Workshop"
         ]
@@ -15787,6 +16163,66 @@
         "responses": {
           "201": {
             "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/reversal": {
+      "get": {
+        "operationId": "VehicleSaleController_getReversalStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleSaleReversalStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/reverse": {
+      "post": {
+        "operationId": "VehicleSaleController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleSaleReversalStatusDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -23283,6 +23719,61 @@
         ]
       }
     },
+    "/api/hr/attendance/day-totals": {
+      "get": {
+        "operationId": "HrController_attendanceDayTotals",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-22",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceDayTotalsDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN only, max 31 days)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/attendance/summary": {
       "get": {
         "operationId": "HrController_attendanceSummary",
@@ -24075,7 +24566,37 @@
             }
           }
         },
-        "summary": "Correct times on an existing employee work schedule version",
+        "summary": "Correct times, site or (before it starts) date of a work schedule version",
+        "tags": [
+          "HR"
+        ]
+      },
+      "delete": {
+        "operationId": "HrController_deleteWorkSchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scheduleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Delete a work schedule version that has not started yet",
         "tags": [
           "HR"
         ]
@@ -24260,6 +24781,256 @@
         "summary": "Human review of inspector evidence document",
         "tags": [
           "employees"
+        ]
+      }
+    },
+    "/api/tenant-members": {
+      "get": {
+        "operationId": "TenantMemberController_findAll",
+        "parameters": [
+          {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "description": "Include inactive memberships when true",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-based)",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search by email or user name",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMembersListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/invite": {
+      "post": {
+        "operationId": "TenantMemberController_invite",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteTenantMemberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}/resend-invite": {
+      "post": {
+        "operationId": "TenantMemberController_resendInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}/sites": {
+      "get": {
+        "operationId": "TenantMemberController_getSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberSitesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      },
+      "put": {
+        "operationId": "TenantMemberController_setSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantMemberSitesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberSitesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}": {
+      "patch": {
+        "operationId": "TenantMemberController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantMemberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      },
+      "delete": {
+        "operationId": "TenantMemberController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "tenant-members"
         ]
       }
     },
@@ -25988,256 +26759,6 @@
         "summary": "Update runtime operational log level with optional expiration duration",
         "tags": [
           "admin-settings"
-        ]
-      }
-    },
-    "/api/tenant-members": {
-      "get": {
-        "operationId": "TenantMemberController_findAll",
-        "parameters": [
-          {
-            "name": "includeInactive",
-            "required": false,
-            "in": "query",
-            "description": "Include inactive memberships when true",
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "type": "number"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "Page number (1-based)",
-            "schema": {
-              "minimum": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "search",
-            "required": false,
-            "in": "query",
-            "description": "Search by email or user name",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantMembersListResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "tenant-members"
-        ]
-      }
-    },
-    "/api/tenant-members/invite": {
-      "post": {
-        "operationId": "TenantMemberController_invite",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InviteTenantMemberDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "tenant-members"
-        ]
-      }
-    },
-    "/api/tenant-members/{id}/resend-invite": {
-      "post": {
-        "operationId": "TenantMemberController_resendInvite",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "tenant-members"
-        ]
-      }
-    },
-    "/api/tenant-members/{id}/sites": {
-      "get": {
-        "operationId": "TenantMemberController_getSites",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantMemberSitesDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "tenant-members"
-        ]
-      },
-      "put": {
-        "operationId": "TenantMemberController_setSites",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TenantMemberSitesDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantMemberSitesDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "tenant-members"
-        ]
-      }
-    },
-    "/api/tenant-members/{id}": {
-      "patch": {
-        "operationId": "TenantMemberController_update",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateTenantMemberDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantMemberResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "tenant-members"
-        ]
-      },
-      "delete": {
-        "operationId": "TenantMemberController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "tenant-members"
         ]
       }
     },
@@ -29940,6 +30461,161 @@
           }
         },
         "summary": "Reverse a manual transfer with a reason (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
+    "/api/invoices/{id}/credit-payouts": {
+      "post": {
+        "operationId": "SettlementController_recordCreditPayout",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCreditPayoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record the payout of customer credit of an invoice (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
+    "/api/invoices/{id}/credit-offset-candidates": {
+      "get": {
+        "operationId": "SettlementController_creditOffsetCandidates",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Open invoices of the same customer that can take the credit (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
+    "/api/invoices/{id}/credit-offsets": {
+      "post": {
+        "operationId": "SettlementController_recordCreditOffset",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCreditOffsetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Offset customer credit against an open invoice of the same customer (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
+    "/api/invoices/{id}/credit-movements/{paymentId}/reverse": {
+      "post": {
+        "operationId": "SettlementController_reverseCreditMovement",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseTransferPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reverse a credit payout or offset with a reason (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "Settlement"
         ]
@@ -36499,6 +37175,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Legal entity of the bill. Omit to use the active site (AUT-2882)."
+          },
           "vendorInvoiceNumber": {
             "type": "string"
           },
@@ -36771,6 +37452,11 @@
           "vendor": {
             "$ref": "#/components/schemas/VendorResponseDto"
           },
+          "legal_entity_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
           "invoice_number": {
             "type": "string",
             "nullable": true,
@@ -36979,6 +37665,18 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "AssignPurchaseInvoiceLegalEntityDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "legalEntityId"
         ]
       },
       "PostPurchaseInvoiceDto": {
@@ -38168,6 +38866,45 @@
         },
         "required": [
           "expectedVersion"
+        ]
+      },
+      "LegalEntityBankAccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "iban": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "iban",
+          "label"
+        ]
+      },
+      "CreateLegalEntityBankAccountDto": {
+        "type": "object",
+        "properties": {
+          "iban": {
+            "type": "string",
+            "maxLength": 42,
+            "description": "IBAN, spaces allowed"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "e.g. bank name"
+          }
+        },
+        "required": [
+          "iban"
         ]
       },
       "CreateLegalEntityDto": {
@@ -45719,6 +46456,7 @@
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
+              "MISSING_LEGAL_ENTITY",
               "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
@@ -45815,6 +46553,7 @@
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
+              "MISSING_LEGAL_ENTITY",
               "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
@@ -46240,7 +46979,10 @@
               "AMOUNT_EXACT",
               "INVOICE_NO_IN_REFERENCE",
               "IBAN_SEEN_BEFORE",
-              "NAME_SIMILAR"
+              "NAME_SIMILAR",
+              "IBAN_MATCHES_VENDOR",
+              "SKONTO_AMOUNT",
+              "PAYMENT_ALREADY_RECORDED"
             ]
           },
           "value": {
@@ -46390,6 +47132,153 @@
           "referencedInvoices"
         ]
       },
+      "BankReturnSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingDate": {
+            "type": "string",
+            "description": "Booking date of the original payment."
+          },
+          "amount": {
+            "type": "string"
+          },
+          "remitterName": {
+            "type": "string",
+            "nullable": true
+          },
+          "invoiceNumbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "score": {
+            "type": "number"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "INVOICE_REFERENCE",
+                "SAME_IBAN",
+                "SAME_AMOUNT"
+              ]
+            }
+          }
+        },
+        "required": [
+          "transactionId",
+          "bookingDate",
+          "amount",
+          "remitterName",
+          "invoiceNumbers",
+          "score",
+          "reasons"
+        ]
+      },
+      "BankReturnSuggestionsDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankReturnSuggestionDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ConfirmBankReturnDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "description": "Version of the transaction the client saw."
+          },
+          "transactionVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "deprecated": true,
+            "description": "Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match."
+          },
+          "originalTransactionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The matched credit the returned direct debit takes back."
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "originalTransactionId"
+        ]
+      },
+      "BankAllocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "invoiceId",
+          "amount"
+        ]
+      },
+      "BankTransactionActionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNMATCHED",
+              "MATCHED",
+              "IGNORED"
+            ]
+          },
+          "version": {
+            "type": "number"
+          },
+          "unallocatedAmount": {
+            "type": "string"
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankAllocationDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "version",
+          "unallocatedAmount",
+          "allocations"
+        ]
+      },
       "BankCandidateDto": {
         "type": "object",
         "properties": {
@@ -46494,63 +47383,6 @@
         },
         "required": [
           "expectedVersion"
-        ]
-      },
-      "BankAllocationDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "invoiceId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "amount": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "invoiceId",
-          "amount"
-        ]
-      },
-      "BankTransactionActionDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "UNMATCHED",
-              "MATCHED",
-              "IGNORED"
-            ]
-          },
-          "version": {
-            "type": "number"
-          },
-          "unallocatedAmount": {
-            "type": "string"
-          },
-          "allocations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BankAllocationDto"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "version",
-          "unallocatedAmount",
-          "allocations"
         ]
       },
       "LinkBankPaymentDto": {
@@ -46813,6 +47645,10 @@
           "importedDebitCount": {
             "type": "number"
           },
+          "importedReturnDebitCount": {
+            "type": "number",
+            "description": "Returned direct debits (AUT-2912), open work."
+          },
           "duplicateCount": {
             "type": "number"
           },
@@ -46846,6 +47682,7 @@
           "importedCount",
           "importedCreditCount",
           "importedDebitCount",
+          "importedReturnDebitCount",
           "duplicateCount",
           "skippedZeroCount",
           "rejectedFutureCount",
@@ -47026,6 +47863,16 @@
             "type": "string",
             "nullable": true
           },
+          "is_return_debit": {
+            "type": "boolean",
+            "description": "Returned direct debit (RvslInd), AUT-2912."
+          },
+          "returns_transaction_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The credit this return debit was confirmed against."
+          },
           "allocations": {
             "type": "array",
             "items": {
@@ -47049,6 +47896,12 @@
             "type": "string",
             "nullable": true,
             "description": "When the credit was ignored (ISO timestamp)."
+          },
+          "ignored_return_debit_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The return debit that took this payment back (AUT-2912); then the credit is settled, not restorable."
           }
         },
         "required": [
@@ -47073,11 +47926,14 @@
           "unallocated_amount",
           "latest_allocation_amount",
           "latest_allocation_invoice_number",
+          "is_return_debit",
+          "returns_transaction_id",
           "allocations",
           "createdAt",
           "ignored_reason",
           "ignored_by",
-          "ignored_at"
+          "ignored_at",
+          "ignored_return_debit_id"
         ]
       },
       "ListBankTransactionsResponseDto": {
@@ -51947,6 +52803,145 @@
           "expectedUpdatedAt"
         ]
       },
+      "CancelWorkshopOrderPreviewLocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ]
+      },
+      "CancelWorkshopOrderPreviewItemDto": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string"
+          },
+          "lineItemId": {
+            "type": "string"
+          },
+          "itemNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "originLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "defaultLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "resolvedLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "resolutionSource": {
+            "type": "string",
+            "enum": [
+              "origin",
+              "default",
+              "none"
+            ]
+          }
+        },
+        "required": [
+          "reservationId",
+          "lineItemId",
+          "itemNo",
+          "description",
+          "quantity",
+          "unit",
+          "originLocation",
+          "defaultLocation",
+          "resolvedLocation",
+          "resolutionSource"
+        ]
+      },
+      "CancelWorkshopOrderPreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "stagedParts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderPreviewItemDto"
+            }
+          }
+        },
+        "required": [
+          "stagedParts"
+        ]
+      },
+      "CancelWorkshopOrderReturnLocationDto": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "reservationId",
+          "locationId"
+        ]
+      },
+      "CancelWorkshopOrderDto": {
+        "type": "object",
+        "properties": {
+          "returnLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Fallback return bin ID for staged parts when no per-reservation override is given."
+          },
+          "returnLocations": {
+            "description": "Per-reservation return bin overrides for staged parts.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderReturnLocationDto"
+            }
+          }
+        }
+      },
       "CreateWorkshopTaskDto": {
         "type": "object",
         "properties": {
@@ -52552,6 +53547,85 @@
             "description": "AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING."
           }
         }
+      },
+      "LaborPauseReason": {
+        "type": "string",
+        "enum": [
+          "WAITING_PARTS",
+          "WAITING_CUSTOMER",
+          "AUTO_SHIFT_CLOSE",
+          "SWITCHED_TO_HIGHER_PRIORITY",
+          "OTHER",
+          "ATTENDANCE_PUNCH"
+        ]
+      },
+      "WorkshopLaborEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "pauseReason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LaborPauseReason"
+              }
+            ]
+          },
+          "needsReview": {
+            "type": "boolean",
+            "description": "Clocked time lies (partly) outside the attendance of the employee: check it."
+          }
+        },
+        "required": [
+          "id",
+          "employeeId",
+          "employeeName",
+          "startedAt",
+          "endedAt",
+          "pauseReason",
+          "needsReview"
+        ]
+      },
+      "CorrectWorkshopLaborEntryDto": {
+        "type": "object",
+        "properties": {
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "New start; unchanged when omitted."
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "New end."
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "endedAt",
+          "reason"
+        ]
       },
       "WorkshopInspectionItemResponseDto": {
         "type": "object",
@@ -57234,6 +58308,58 @@
             "maxLength": 2000
           }
         }
+      },
+      "VehicleSaleStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "INVOICED",
+          "CANCELLED",
+          "REVERSED"
+        ]
+      },
+      "VehicleSaleReversalStatusDto": {
+        "type": "object",
+        "properties": {
+          "saleId": {
+            "type": "string"
+          },
+          "saleNumber": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleSaleStatus"
+              }
+            ]
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "blockedCode": {
+            "type": "string",
+            "enum": [
+              "VEHICLE_SALE_REVERSAL_NOT_INVOICED",
+              "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED",
+              "VEHICLE_SALE_REVERSAL_TRADE_IN",
+              "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK",
+              "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "saleId",
+          "saleNumber",
+          "vehicleId",
+          "status",
+          "eligible",
+          "blockedCode"
+        ]
       },
       "UpsertVehicleSaleTradeInDto": {
         "type": "object",
@@ -65654,6 +66780,11 @@
             "nullable": true,
             "description": "Display name of the linked login, or null when it has none."
           },
+          "loginActive": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Whether the linked tenant member login is active, or null if no login is linked."
+          },
           "motherLanguageCode": {
             "type": "string",
             "nullable": true,
@@ -65919,6 +67050,14 @@
           "annualLeaveMinutes": {
             "type": "number",
             "minimum": 0
+          },
+          "lockLogin": {
+            "type": "boolean",
+            "description": "Only with isActive=false: also deactivate the linked tenant member login."
+          },
+          "unlockLogin": {
+            "type": "boolean",
+            "description": "Only with isActive=true: also reactivate the linked tenant member login."
           }
         }
       },
@@ -66250,6 +67389,44 @@
         "required": [
           "state",
           "event"
+        ]
+      },
+      "AttendanceDayTotalsDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-08"
+          },
+          "workMinutes": {
+            "type": "number",
+            "description": "Minutes worked on this local day"
+          },
+          "pauseMinutes": {
+            "type": "number",
+            "description": "Minutes on break on this local day"
+          },
+          "doctorMinutes": {
+            "type": "number",
+            "description": "Minutes at the doctor on this local day"
+          },
+          "incomplete": {
+            "type": "boolean",
+            "description": "Past day whose last interval is never closed (a shift over midnight closed later is complete)"
+          }
+        },
+        "required": [
+          "employeeId",
+          "day",
+          "workMinutes",
+          "pauseMinutes",
+          "doctorMinutes",
+          "incomplete"
         ]
       },
       "CreateHrAttendanceDto": {
@@ -67029,7 +68206,7 @@
             "type": "string",
             "format": "date",
             "nullable": true,
-            "description": "Accepted for compatibility but ignored; effectiveFrom is immutable."
+            "description": "New start date. Only a version that has not started yet may change it."
           }
         },
         "required": [
@@ -67295,6 +68472,245 @@
           "decision",
           "review_valid_until"
         ]
+      },
+      "TenantMemberResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantMemberRole"
+              }
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "invitationStatus": {
+            "type": "string",
+            "enum": [
+              "INVITED",
+              "ACCEPTED"
+            ],
+            "nullable": true,
+            "description": "INVITED until the first sign-in; null when the status is unknown."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "userId",
+          "email",
+          "role",
+          "isActive",
+          "invitationStatus",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "TenantMembersListMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
+        ]
+      },
+      "TenantMembersListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantMemberResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/TenantMembersListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "InviteTenantMemberDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantMemberRole"
+              }
+            ]
+          },
+          "siteIds": {
+            "description": "Sites the member gets access to; the first one becomes the active site of a new account.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "email",
+          "role"
+        ]
+      },
+      "TenantMemberInviteResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantMemberRole"
+              }
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "invitationStatus": {
+            "type": "string",
+            "enum": [
+              "INVITED",
+              "ACCEPTED"
+            ],
+            "nullable": true,
+            "description": "INVITED until the first sign-in; null when the status is unknown."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "inviteLink": {
+            "type": "string",
+            "nullable": true,
+            "description": "Link to set the password; null when none could be created."
+          },
+          "emailSent": {
+            "type": "boolean",
+            "description": "True when the invitation e-mail was sent."
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "userId",
+          "email",
+          "role",
+          "isActive",
+          "invitationStatus",
+          "createdAt",
+          "updatedAt",
+          "inviteLink",
+          "emailSent"
+        ]
+      },
+      "TenantMemberSitesDto": {
+        "type": "object",
+        "properties": {
+          "siteIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "siteIds"
+        ]
+      },
+      "UpdateTenantMemberDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantMemberRole"
+              }
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
       },
       "BayResponseDto": {
         "type": "object",
@@ -68115,6 +69531,9 @@
           "countedAt": {
             "type": "string"
           },
+          "createdAt": {
+            "type": "string"
+          },
           "countedByUserId": {
             "type": "string",
             "nullable": true
@@ -68138,6 +69557,7 @@
           "id",
           "quantity",
           "countedAt",
+          "createdAt",
           "assumedZero",
           "ledgerSeqAtCount"
         ]
@@ -68204,17 +69624,36 @@
           "onHandAtCount": {
             "type": "string",
             "nullable": true,
-            "description": "On-hand when the latest entry was counted (completed or posted counts)."
+            "description": "On-hand when the latest entry was counted (counting, completed or posted counts; hidden on blind counts while counting)."
           },
           "bookingDifference": {
             "type": "string",
             "nullable": true,
-            "description": "Difference posting books (completed) or booked (posted): counted minus on-hand at count."
+            "description": "Difference posting books (counting/completed) or booked (posted): counted minus on-hand at count."
+          },
+          "movedBetweenCountAndEntry": {
+            "type": "string",
+            "nullable": true,
+            "description": "Net stock movement on this bin between countedAt and when the entry was recorded (createdAt); null when zero or hidden."
           },
           "alreadyBookedByCountNumber": {
             "type": "string",
             "nullable": true,
             "description": "Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again."
+          },
+          "stagingOrderId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order ID when this line sits in a staging tote assigned to an order."
+          },
+          "stagingOrderNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order number (e.g. WO-2026-0070) when this line sits in a staging tote assigned to an order."
+          },
+          "hasStagedParts": {
+            "type": "boolean",
+            "description": "True when parts are currently staged for a workshop order on this item and bin (skipped by \"Count as 0\")."
           },
           "entries": {
             "type": "array",
@@ -68234,6 +69673,7 @@
           "addedOnWeb",
           "recountRequested",
           "implausible",
+          "hasStagedParts",
           "entries"
         ]
       },
@@ -68485,6 +69925,10 @@
           "installationId": {
             "type": "string",
             "description": "autoscan InstallationId for scanner entries."
+          },
+          "countedAt": {
+            "type": "string",
+            "description": "Optional count timestamp (ISO 8601). Defaults to now; must lie between openedAt and now."
           }
         },
         "required": [
@@ -68873,83 +70317,6 @@
           "role"
         ]
       },
-      "TenantMemberInviteResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "tenantId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "userId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "email": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastName": {
-            "type": "string",
-            "nullable": true
-          },
-          "role": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TenantMemberRole"
-              }
-            ]
-          },
-          "isActive": {
-            "type": "boolean"
-          },
-          "invitationStatus": {
-            "type": "string",
-            "enum": [
-              "INVITED",
-              "ACCEPTED"
-            ],
-            "nullable": true,
-            "description": "INVITED until the first sign-in; null when the status is unknown."
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "inviteLink": {
-            "type": "string",
-            "nullable": true,
-            "description": "Link to set the password; null when none could be created."
-          },
-          "emailSent": {
-            "type": "boolean",
-            "description": "True when the invitation e-mail was sent."
-          }
-        },
-        "required": [
-          "id",
-          "tenantId",
-          "userId",
-          "email",
-          "role",
-          "isActive",
-          "invitationStatus",
-          "createdAt",
-          "updatedAt",
-          "inviteLink",
-          "emailSent"
-        ]
-      },
       "UpdatePlatformTenantDto": {
         "type": "object",
         "properties": {
@@ -69163,168 +70530,6 @@
         "required": [
           "level"
         ]
-      },
-      "TenantMemberResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "tenantId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "userId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "email": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastName": {
-            "type": "string",
-            "nullable": true
-          },
-          "role": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TenantMemberRole"
-              }
-            ]
-          },
-          "isActive": {
-            "type": "boolean"
-          },
-          "invitationStatus": {
-            "type": "string",
-            "enum": [
-              "INVITED",
-              "ACCEPTED"
-            ],
-            "nullable": true,
-            "description": "INVITED until the first sign-in; null when the status is unknown."
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "tenantId",
-          "userId",
-          "email",
-          "role",
-          "isActive",
-          "invitationStatus",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "TenantMembersListMetaDto": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "number"
-          },
-          "page": {
-            "type": "number"
-          },
-          "limit": {
-            "type": "number"
-          },
-          "totalPages": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "total",
-          "page",
-          "limit",
-          "totalPages"
-        ]
-      },
-      "TenantMembersListResponseDto": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TenantMemberResponseDto"
-            }
-          },
-          "meta": {
-            "$ref": "#/components/schemas/TenantMembersListMetaDto"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
-        ]
-      },
-      "InviteTenantMemberDto": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string"
-          },
-          "role": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TenantMemberRole"
-              }
-            ]
-          },
-          "siteIds": {
-            "description": "Sites the member gets access to; the first one becomes the active site of a new account.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "email",
-          "role"
-        ]
-      },
-      "TenantMemberSitesDto": {
-        "type": "object",
-        "properties": {
-          "siteIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "siteIds"
-        ]
-      },
-      "UpdateTenantMemberDto": {
-        "type": "object",
-        "properties": {
-          "role": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TenantMemberRole"
-              }
-            ]
-          },
-          "isActive": {
-            "type": "boolean"
-          }
-        }
       },
       "TenantLocaleSettingsResponseDto": {
         "type": "object",
@@ -71341,6 +72546,10 @@
           "undoable": {
             "type": "boolean"
           },
+          "is_current_snapshot": {
+            "type": "boolean",
+            "description": "Open-item imports only: the published snapshot is still the current one of its legal entity."
+          },
           "apply_failure_code": {
             "type": "string"
           }
@@ -71357,7 +72566,8 @@
           "created_at",
           "applied_at",
           "cancellable",
-          "undoable"
+          "undoable",
+          "is_current_snapshot"
         ]
       },
       "ImportJobListMetaDto": {
@@ -71634,6 +72844,11 @@
             "items": {
               "type": "number"
             }
+          },
+          "accept_older_snapshot": {
+            "type": "boolean",
+            "description": "Confirm that an open items file older than the current snapshot replaces it",
+            "example": true
           }
         }
       },
@@ -74102,6 +75317,10 @@
             "type": "string",
             "description": "Amount still collectable: gross minus finalized credit notes minus settled payments (never negative). Set on GET only."
           },
+          "invoiceCredit": {
+            "type": "string",
+            "description": "Customer credit of this invoice (paid beyond gross minus credit notes), the cap for a payout or offset. Set on GET only."
+          },
           "payment": {
             "nullable": true,
             "description": "The most recent individual payment. Its amount is the value of that payment.",
@@ -74194,6 +75413,66 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "RecordCreditPayoutDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14"
+          },
+          "amount": {
+            "type": "string",
+            "example": "60.00",
+            "description": "EUR, up to the open amount."
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 140,
+            "description": "Short reference. No personal data."
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "bookingDate",
+          "amount",
+          "reference"
+        ]
+      },
+      "RecordCreditOffsetDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14"
+          },
+          "targetInvoiceId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Open invoice that receives the credit."
+          },
+          "amount": {
+            "type": "string",
+            "example": "60.00",
+            "description": "EUR, up to credit and open amount."
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "bookingDate",
+          "targetInvoiceId",
+          "amount"
         ]
       },
       "ReconcileSettlementDto": {

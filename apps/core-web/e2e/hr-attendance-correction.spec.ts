@@ -5,7 +5,7 @@ import { formatLocalDateInZone, zonedWallClockToUtc } from '../src/lib/format/ti
 
 /**
  * AUT-1377: the workshop manager adds a forgotten clock-out with time and note, cancels a wrong entry with a reason
- * (the original stays visible), and checks and corrects shifts the 23:59 job closed. Invalid sequences show a
+ * (the original stays visible), and checks and corrects shifts the auto-close job closed. Invalid sequences show a
  * German error. Dates come from the real clock in the tenant time zone, never from literals.
  */
 const ZONE = 'Europe/Vienna'
@@ -70,6 +70,7 @@ async function mockHr(page: Page, events: Row[], handlers: { onPunch?: (body: Re
     route.fulfill(json({ data: [{ id: EMPLOYEE_ID, name: 'Werkstattleiter', role: 'MECHANIC', isActive: true }], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } })),
   )
   await page.route(/\/api\/hr\/leave(\?.*)?$/, (route) => route.fulfill(json([])))
+  await page.route(/\/api\/hr\/attendance\/day-totals/, (route) => route.fulfill(json([])))
   await page.route(/\/api\/hr\/attendance(\?.*)?$/, async (route) => {
     const request = route.request()
     if (request.method() === 'POST') {
@@ -269,6 +270,27 @@ for (const viewport of [
         expect(problems).toEqual([])
       })
     }
+
+    test('AUT-3000 WHEN the manager cancels Kommen while an order task runs THEN the toast names the paused task', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const today = isoOffset(0)
+      const events: Row[] = [row({ id: 'wrong', type: 'CLOCK_IN', occurredAt: atVienna(today, '05:00'), source: 'MANAGER', note: 'Irrtum' })]
+      await mockHr(page, events)
+      await page.route(/\/api\/hr\/attendance\/wrong\/cancel$/, async (route) => {
+        events[0] = { ...events[0], voided: true, voidReason: 'Falsche Person gestempelt', voidedAt: new Date().toISOString() }
+        await route.fulfill(json({ state: 'CLOCKED_OUT', event: events[0], pausedTasks: [{ id: 'task-1', title: 'Bremsen' }] }))
+      })
+      await openClock(page)
+
+      await page.getByRole('button', { name: 'Stornieren' }).click()
+      const dialog = page.getByTestId('attendance-entry-dialog')
+      await dialog.getByLabel('Grund').fill('Falsche Person gestempelt')
+      await dialog.getByRole('button', { name: 'Stornieren' }).click()
+
+      await expect(page.getByText(/Kommen 05:00 am \d\d\.\d\d\. storniert · Aufgabe Bremsen pausiert/)).toBeVisible()
+      await attach(page, testInfo, `attendance-cancel-toast-names-paused-task-de-${w}`)
+      expect(problems).toEqual([])
+    })
 
     test('AUT-2399 WHEN the manager cancels a wrong Pause that is followed by Kommen THEN one step cancels both with one reason', async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
@@ -474,6 +496,8 @@ for (const viewport of [
         const dialog = page.getByTestId('attendance-entry-dialog')
         await expect(dialog.getByLabel('Uhrzeit')).toHaveValue('23:59')
         await dialog.getByLabel('Uhrzeit').fill('16:30')
+        await expect(dialog.getByTestId('attendance-entry-auto-close-labor')).toHaveText('Auftragszeit, die automatisch mit beendet wurde, endet dann auch um 16:30.')
+        await attach(page, testInfo, `attendance-auto-close-labor-hint-de-${w}`)
         await dialog.getByLabel('Grund').fill('Gegangen um 16:30')
         await dialog.getByRole('button', { name: 'Korrigieren' }).click()
   

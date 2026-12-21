@@ -24,6 +24,7 @@ const apiMocks = vi.hoisted(() => ({
   usePunchClock: vi.fn(),
   usePunchEmployeeClock: vi.fn(),
   useHrAttendance: vi.fn(),
+  useHrAttendanceDayTotals: vi.fn(),
   useHrAttendanceSummary: vi.fn(),
   useTeamLeave: vi.fn(),
   useHrEmployeeClock: vi.fn(),
@@ -39,6 +40,7 @@ vi.mock('@/api/hr', () => ({
   usePunchClock: apiMocks.usePunchClock,
   usePunchEmployeeClock: apiMocks.usePunchEmployeeClock,
   useHrAttendance: apiMocks.useHrAttendance,
+  useHrAttendanceDayTotals: apiMocks.useHrAttendanceDayTotals,
   useHrAttendanceSummary: apiMocks.useHrAttendanceSummary,
   useTeamLeave: apiMocks.useTeamLeave,
   useHrEmployeeClock: apiMocks.useHrEmployeeClock,
@@ -161,6 +163,7 @@ function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' = 'SALES') {
   apiMocks.useHrAttendance.mockReturnValue(createQueryResult(todayEvents))
   apiMocks.useHrAttendanceSummary.mockReturnValue(createQueryResult(undefined))
   apiMocks.useTeamLeave.mockReturnValue(createQueryResult([]))
+  apiMocks.useHrAttendanceDayTotals.mockReturnValue(createQueryResult([]))
   apiMocks.useHrEmployeeClock.mockReturnValue(
     createQueryResult({ state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [] }),
   )

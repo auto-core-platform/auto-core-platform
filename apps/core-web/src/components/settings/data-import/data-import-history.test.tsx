@@ -55,6 +55,7 @@ const jobs: ImportJobListItem[] = [
     applied_at: null,
     undoable: false,
     cancellable: false,
+    is_current_snapshot: false,
   },
   {
     id: 'job-1',
@@ -69,6 +70,7 @@ const jobs: ImportJobListItem[] = [
     applied_at: '2026-01-01T01:00:00.000Z',
     undoable: true,
     cancellable: false,
+    is_current_snapshot: false,
   },
 ]
 
@@ -121,6 +123,43 @@ describe('DataImportHistoryView', () => {
     expect(screen.queryByText('CUSTOMER')).toBeNull()
     expect(screen.queryByText('VEHICLE')).toBeNull()
     expect(screen.queryByText(di.history.description)).toBeNull()
+  })
+
+  it('WHEN an open-item import had error rows THEN the history says Nicht übernommen with the reason, and only jobs the server flags show Aktueller Stand', async () => {
+    const openItem = (
+      id: string,
+      error: number,
+      isCurrent: boolean,
+      createdAt: string,
+    ): ImportJobListItem => ({
+      ...jobs[1],
+      id,
+      entity_type: 'LEGACY_OPEN_ITEM',
+      file_name: `${id}.csv`,
+      totals: { create: 2, update: 0, skip: 0, error },
+      is_current_snapshot: isCurrent,
+      created_at: createdAt,
+    })
+    renderHistory('ADMIN', {
+      data: {
+        data: [
+          openItem('failed-run', 1, false, '2026-01-04T00:00:00.000Z'),
+          openItem('entity-two-run', 0, true, '2026-01-03T00:00:00.000Z'),
+          openItem('entity-one-run', 0, true, '2026-01-02T00:00:00.000Z'),
+          openItem('older-run', 0, false, '2026-01-01T00:00:00.000Z'),
+        ],
+        meta: { total: 4, page: 1, limit: 20 },
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    expect(await screen.findByText(di.history.notApplied)).toBeInTheDocument()
+    expect(screen.getByTestId('import-not-applied-reason')).toHaveTextContent(
+      di.dryRun.snapshotBlocked.reason,
+    )
+    expect(screen.getAllByText(deEnums.status.APPLIED)).toHaveLength(3)
+    expect(screen.getAllByText(di.history.currentSnapshot)).toHaveLength(2)
   })
 
   it('WHEN an import run by a known user is listed THEN the user column shows that user name', async () => {

@@ -109,7 +109,7 @@ export type ImportJobListItemView = {
 export function serializeImportJobListItem(
   job: ImportJobListItemView,
   undoable = false,
-  extras: { createdByName?: string | null } = {},
+  extras: { createdByName?: string | null; isCurrentSnapshot?: boolean } = {},
 ) {
   const totals = (job.totals_json ?? {}) as Partial<ImportJobTotals>;
   const options = (job.options_json ?? {}) as ImportJobOptionsWithWorker & {
@@ -141,6 +141,7 @@ export function serializeImportJobListItem(
     applied_at: job.appliedAt?.toISOString() ?? null,
     cancellable,
     undoable,
+    is_current_snapshot: extras.isCurrentSnapshot ?? false,
     ...(failureCode ? { apply_failure_code: failureCode } : {}),
   };
 }

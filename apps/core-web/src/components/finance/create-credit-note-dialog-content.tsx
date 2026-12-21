@@ -12,6 +12,7 @@ import { CreateCreditNoteAmountLinesTable } from '@/components/finance/create-cr
 import { CreateCreditNotePartialLinesTable } from '@/components/finance/create-credit-note-partial-lines-table'
 import { useAmountCreditLines } from '@/components/finance/use-amount-credit-lines'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import {
   Dialog,
   DialogContent,
@@ -33,7 +34,8 @@ import {
 } from '@/components/ui/select'
 import { isAfterDateInput, isBeforeDateInput, latestNotFutureDateInput } from '@/lib/date-utils'
 import { sumGross, sumPartialPreview } from '@/lib/credit-note-amounts'
-import { formatDateShort } from '@/lib/format'
+import { DEFAULT_SITE_TIMEZONE, defaultCreditNoteDate, isCreditDateLocked, readFiscalLockDay } from '@/lib/credit-note-date'
+import { formatDateShort, formatIsoDateOnlyLocalized } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { toApiDecimalString } from '@/lib/decimal-input'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -49,6 +51,8 @@ type CreateCreditNoteDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreated: (creditNoteId: string) => void
+  /** Site time zone for the pre-filled date (today there); defaults to the platform site. */
+  siteTimezone?: string
 }
 
 type DialogMode = 'FULL' | 'PARTIAL' | 'AMOUNT'
@@ -65,6 +69,12 @@ type PartialLineState = {
   originalQuantity?: string
   originalNet?: string
   originalTax?: string
+}
+
+/** True when quantities are typed on negative lines only: such a credit would charge the customer, so it is blocked. */
+function onlyNegativeLinesSelected(lines: PartialLineState[]): boolean {
+  const typed = lines.filter((line) => parseCreditQuantity(toApiDecimalString(line.quantity)) !== null)
+  return typed.length > 0 && typed.every((line) => Number(line.remainingNet) < 0)
 }
 
 /** Expected gross credit shown before the draft is created; hidden until the credit context is loaded. */
@@ -122,9 +132,11 @@ function submitBlocker(
   mode: DialogMode,
   selectedCount: number,
   invalidCount: number,
+  negativeOnly: boolean,
 ): SubmitBlocker | null {
   if (!reason.trim()) return 'reason'
   if (mode === 'FULL') return null
+  if (mode === 'PARTIAL' && negativeOnly) return 'negativeOnly'
   const [required, fix] = mode === 'AMOUNT' ? (['amountRequired', 'fixAmounts'] as const) : (['partialRequired', 'fixQuantities'] as const)
   if (selectedCount === 0) return required
   return invalidCount > 0 ? fix : null
@@ -186,17 +198,24 @@ function QuantityError({
   )
 }
 
-type SubmitBlocker = 'reason' | 'partialRequired' | 'fixQuantities' | 'amountRequired' | 'fixAmounts'
+type SubmitBlocker = 'reason' | 'negativeOnly' | 'partialRequired' | 'fixQuantities' | 'amountRequired' | 'fixAmounts'
 
 /** Which submit blocker is shown inline, plus the refs to move focus to its message. */
-function useSubmitGuard(open: boolean, reason: string, mode: DialogMode, selectedCount: number, invalidCount: number) {
+function useSubmitGuard(
+  open: boolean,
+  reason: string,
+  mode: DialogMode,
+  selectedCount: number,
+  invalidCount: number,
+  negativeOnly: boolean,
+) {
   const [submitError, setSubmitError] = React.useState<SubmitBlocker | null>(null)
   const reasonRef = React.useRef<HTMLInputElement>(null)
   const quantityErrorRef = React.useRef<HTMLParagraphElement>(null)
   React.useEffect(() => {
     if (open) setSubmitError(null)
   }, [open])
-  const liveBlocker = submitBlocker(reason, mode, selectedCount, invalidCount)
+  const liveBlocker = submitBlocker(reason, mode, selectedCount, invalidCount, negativeOnly)
   const reasonInvalid = submitError === 'reason' && liveBlocker === 'reason'
   const quantityError = submitError !== 'reason' && liveBlocker === submitError ? liveBlocker : null
   /** True when submitting may go ahead; otherwise shows the blocker inline and focuses it. */
@@ -215,6 +234,7 @@ function CreditDateField({
   invoiceDate,
   latestDate,
   beforeInvoice,
+  lockedDay,
   invalid,
 }: {
   value: string
@@ -222,9 +242,11 @@ function CreditDateField({
   invoiceDate: string
   latestDate: string
   beforeInvoice: boolean
+  /** Lock day the API reported for the entered date, shown at the field. */
+  lockedDay: string | null
   invalid: boolean
 }) {
-  const { t } = useTranslation('finance')
+  const { t, i18n } = useTranslation('finance')
   return (
     <div className="space-y-2">
       <Label htmlFor="credit-date">{t('creditNotes.createDialog.creditDate')}</Label>
@@ -239,9 +261,11 @@ function CreditDateField({
       />
       {invalid ? (
         <p id="credit-date-hint" role="alert" className="text-xs text-destructive">
-          {beforeInvoice
-            ? t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })
-            : t('creditNotes.createDialog.futureDateHint')}
+          {lockedDay
+            ? t('creditNotes.createDialog.lockedDateHint', { date: formatIsoDateOnlyLocalized(lockedDay, i18n.language) })
+            : beforeInvoice
+              ? t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })
+              : t('creditNotes.createDialog.futureDateHint')}
         </p>
       ) : null}
     </div>
@@ -276,11 +300,105 @@ function CorrectionTypeField({
   )
 }
 
+/** Credit date state of the dialog: pre-filled with today, checked against invoice date, today and a reported lock. */
+function useCreditDate(open: boolean, invoiceDate: string, siteTimezone: string) {
+  const [date, setDate] = React.useState(() => defaultCreditNoteDate(invoiceDate, siteTimezone))
+  const [lockDay, setLockDay] = React.useState<string | null>(null)
+  React.useEffect(() => {
+    if (!open) return
+    setDate(defaultCreditNoteDate(invoiceDate, siteTimezone))
+    setLockDay(null)
+  }, [invoiceDate, open, siteTimezone])
+
+  const beforeInvoice = isBeforeDateInput(date, invoiceDate)
+  // The invoice date was set in the site time zone, so it is never in the future for the API even when the
+  // browser-local today is still the day before.
+  const latestDate = latestNotFutureDateInput(defaultCreditNoteDate(invoiceDate, siteTimezone))
+  const locked = isCreditDateLocked(date, lockDay)
+  return {
+    date,
+    setDate,
+    setLockDay,
+    invoiceDate,
+    latestDate,
+    beforeInvoice,
+    lockedDay: locked ? lockDay : null,
+    invalid: isAfterDateInput(date, latestDate) || beforeInvoice || locked,
+  }
+}
+
+/** Invoice lines that still have a quantity and a (positive or negative) net left; negative lines are listed too. */
+function buildPartialLines(
+  items: Invoice['items'],
+  remainingLines: NonNullable<ReturnType<typeof useInvoiceCreditContext>['data']>['remainingLines'],
+): PartialLineState[] {
+  const remainingByItemId = new Map(remainingLines.map((line) => [line.originalItemId, line]))
+  return items.flatMap((item): PartialLineState[] => {
+    const remaining = remainingByItemId.get(item.id)
+    if (!remaining || Number(remaining.remainingQuantity) <= 0 || Number(remaining.remainingNet) === 0) return []
+    return [
+      {
+        originalItemId: item.id,
+        description: item.description,
+        remainingQuantity: remaining.remainingQuantity,
+        quantity: '',
+        unitPrice: item.unit_price,
+        remainingGross: remaining.remainingGross,
+        remainingNet: remaining.remainingNet,
+        remainingTax: remaining.remainingTax,
+        originalQuantity: remaining.originalQuantity,
+        originalNet: remaining.originalNet,
+        originalTax: remaining.originalTax,
+      },
+    ]
+  })
+}
+
+/** Nothing left to refund (e.g. only +50 and -50 remain): no draft can be created, so say so up front. */
+function useNothingLeftToCredit(context: { coverageStatus?: string } | undefined) {
+  const { t } = useTranslation('finance')
+  const blocked = context?.coverageStatus === 'FULLY_CREDITED'
+  const reason = blocked ? t('creditNotes.createDialog.fullyCredited') : null
+  return { blocked, reason, describedBy: disabledReasonDescribedBy('credit-fully-credited', reason) }
+}
+
+function CreateDraftFooter({
+  pending,
+  invalid,
+  creditContext,
+  onCancel,
+  onCreate,
+}: {
+  pending: boolean
+  invalid: boolean
+  creditContext: { coverageStatus?: string } | undefined
+  onCancel: () => void
+  onCreate: () => void
+}) {
+  const { t } = useTranslation('finance')
+  const nothingLeft = useNothingLeftToCredit(creditContext)
+  return (
+    <>
+      <DialogFooter>
+        <Button variant="outline" onClick={onCancel}>
+          {t('actions.cancel')}
+        </Button>
+        <Button onClick={onCreate} disabled={pending || invalid || nothingLeft.blocked} aria-describedby={nothingLeft.describedBy}>
+          {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          {t('actions.createDraft')}
+        </Button>
+      </DialogFooter>
+      <DisabledReason id="credit-fully-credited" reason={nothingLeft.reason} className="text-right" />
+    </>
+  )
+}
+
 export function CreateCreditNoteDialog({
   invoice,
   open,
   onOpenChange,
   onCreated,
+  siteTimezone = DEFAULT_SITE_TIMEZONE,
 }: CreateCreditNoteDialogProps) {
   const { t } = useTranslation('finance')
   React.useEffect(() => {
@@ -292,14 +410,13 @@ export function CreateCreditNoteDialog({
     useInvoiceCreditContext(open ? invoice.id : '')
   const isMarginScheme = invoice.tax_mode === 'MARGIN_SCHEME'
   const [mode, setMode] = React.useState<DialogMode>('FULL')
-  const [date, setDate] = React.useState(() => invoice.date.slice(0, 10))
+  const credit = useCreditDate(open, invoice.date.slice(0, 10), siteTimezone)
   const [reason, setReason] = React.useState('')
   const [partialLines, setPartialLines] = React.useState<PartialLineState[]>([])
 
   React.useEffect(() => {
     if (!open) return
     setMode('FULL')
-    setDate(invoice.date.slice(0, 10))
     setReason('')
     setPartialLines([])
   }, [invoice.date, open])
@@ -307,34 +424,7 @@ export function CreateCreditNoteDialog({
   React.useEffect(() => {
     if (!open || mode !== 'PARTIAL' || !creditContext) return
 
-    const remainingByItemId = new Map(
-      creditContext.remainingLines.map((line) => [line.originalItemId, line]),
-    )
-
-    setPartialLines(
-      invoice.items
-        .map((item): PartialLineState | null => {
-          const remaining = remainingByItemId.get(item.id)
-          if (!remaining || Number(remaining.remainingQuantity) <= 0 || Number(remaining.remainingNet) <= 0) {
-            return null
-          }
-
-          return {
-            originalItemId: item.id,
-            description: item.description,
-            remainingQuantity: remaining.remainingQuantity,
-            quantity: '',
-            unitPrice: item.unit_price,
-            remainingGross: remaining.remainingGross,
-            remainingNet: remaining.remainingNet,
-            remainingTax: remaining.remainingTax,
-            originalQuantity: remaining.originalQuantity,
-            originalNet: remaining.originalNet,
-            originalTax: remaining.originalTax,
-          }
-        })
-        .filter((line): line is PartialLineState => line !== null),
-    )
+    setPartialLines(buildPartialLines(invoice.items, creditContext.remainingLines))
   }, [creditContext, invoice.items, mode, open])
 
   const partialLineErrors = React.useMemo(() => {
@@ -366,17 +456,11 @@ export function CreateCreditNoteDialog({
     mode,
     isAmountMode ? amount.selectedCount : selectedPartialLines.length,
     isAmountMode ? amount.errors.size : partialLineErrors.size,
+    onlyNegativeLinesSelected(partialLines),
   )
 
-  const invoiceDate = invoice.date.slice(0, 10)
-  const dateBeforeInvoice = isBeforeDateInput(date, invoiceDate)
-  // The invoice date was set in the site time zone, so it is never in the future for the API even when the
-  // browser-local today is still the day before.
-  const latestDate = latestNotFutureDateInput(invoiceDate)
-  const dateInvalid = isAfterDateInput(date, latestDate) || dateBeforeInvoice
-
   const handleCreate = async () => {
-    if (dateInvalid) return
+    if (credit.invalid) return
     if (!guard.check()) return
 
     try {
@@ -384,7 +468,7 @@ export function CreateCreditNoteDialog({
         invoiceId: invoice.id,
         payload: buildCreatePayload({
           mode,
-          date,
+          date: credit.date,
           reason,
           amountLines: amount.apiLines,
           quantityLines: selectedPartialLines,
@@ -394,7 +478,10 @@ export function CreateCreditNoteDialog({
       onOpenChange(false)
       onCreated(creditNote.id)
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('creditNotes.createDialog.toast.createFailed')))
+      const lockDay = readFiscalLockDay(error)
+      credit.setLockDay(lockDay)
+      // The field hint names the lock day, so the toast would only repeat it.
+      if (!lockDay) toast.error(getErrorMessage(error, t('creditNotes.createDialog.toast.createFailed')))
     }
   }
 
@@ -417,16 +504,17 @@ export function CreateCreditNoteDialog({
 
         <div className="space-y-4 py-2">
           <CreditDateField
-            value={date}
-            onChange={setDate}
-            invoiceDate={invoiceDate}
-            latestDate={latestDate}
-            beforeInvoice={dateBeforeInvoice}
-            invalid={dateInvalid}
+            value={credit.date}
+            onChange={credit.setDate}
+            invoiceDate={credit.invoiceDate}
+            latestDate={credit.latestDate}
+            beforeInvoice={credit.beforeInvoice}
+            lockedDay={credit.lockedDay}
+            invalid={credit.invalid}
           />
 
           <div className="space-y-2">
-            <ReasonField inputRef={guard.reasonRef} value={reason} invalid={guard.reasonInvalid} dateFilled={date !== ''} onChange={setReason} />
+            <ReasonField inputRef={guard.reasonRef} value={reason} invalid={guard.reasonInvalid} dateFilled={credit.date !== ''} onChange={setReason} />
           </div>
 
           <CorrectionTypeField mode={mode} onChange={setMode} locked={isMarginScheme} />
@@ -460,17 +548,13 @@ export function CreateCreditNoteDialog({
           />
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t('actions.cancel')}
-          </Button>
-          <Button onClick={() => void handleCreate()} disabled={createMutation.isPending || dateInvalid}>
-            {createMutation.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : null}
-            {t('actions.createDraft')}
-          </Button>
-        </DialogFooter>
+        <CreateDraftFooter
+          pending={createMutation.isPending}
+          invalid={credit.invalid}
+          creditContext={creditContext}
+          onCancel={() => onOpenChange(false)}
+          onCreate={() => void handleCreate()}
+        />
       </DialogContent>
     </Dialog>
   )

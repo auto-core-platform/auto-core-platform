@@ -124,7 +124,11 @@ export function useFinanceSettingsForm(initialLegalEntityId?: string) {
 
     const handleSave = async () => {
         try {
-            const payload: Partial<FinanceSettings> = financeSavePayload(formState, initialLockDate)
+            const payload: Partial<FinanceSettings> = financeSavePayload(formState, {
+                invoice_prefix: settings?.invoice_prefix ?? "",
+                next_invoice_number: settings?.next_invoice_number ?? 0,
+                lock_date: initialLockDate,
+            })
             await updateMutation.mutateAsync(payload)
             toast.success(t('finance.toast.updated'))
             setIsAlertOpen(false)

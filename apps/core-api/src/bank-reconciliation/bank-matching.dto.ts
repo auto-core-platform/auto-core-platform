@@ -160,12 +160,55 @@ export class UndoBankTransactionDto extends BankTransactionVersionDto {
   allocationId?: string;
 }
 
+export class ConfirmBankReturnDto extends BankTransactionVersionDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The matched credit the returned direct debit takes back.',
+  })
+  @IsUUID()
+  originalTransactionId!: string;
+}
+
 export class IgnoreBankTransactionDto extends BankTransactionVersionDto {
   @ApiProperty({ maxLength: 240 })
   @IsString()
   @Matches(/\S/)
   @MaxLength(240)
   reason!: string;
+}
+
+export const BANK_RETURN_REASONS = [
+  'INVOICE_REFERENCE',
+  'SAME_IBAN',
+  'SAME_AMOUNT',
+] as const;
+
+class BankReturnSuggestionDto {
+  @ApiProperty({ format: 'uuid' })
+  transactionId!: string;
+
+  @ApiProperty({ description: 'Booking date of the original payment.' })
+  bookingDate!: string;
+
+  @ApiProperty()
+  amount!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  remitterName!: string | null;
+
+  @ApiProperty({ type: [String] })
+  invoiceNumbers!: string[];
+
+  @ApiProperty()
+  score!: number;
+
+  @ApiProperty({ enum: BANK_RETURN_REASONS, isArray: true })
+  reasons!: (typeof BANK_RETURN_REASONS)[number][];
+}
+
+export class BankReturnSuggestionsDto {
+  @ApiProperty({ type: [BankReturnSuggestionDto] })
+  data!: BankReturnSuggestionDto[];
 }
 
 class BankMatchReasonDto {

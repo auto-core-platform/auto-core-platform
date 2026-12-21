@@ -48,15 +48,18 @@ export function invoiceFieldState(input: {
   }
 }
 
-/** PATCH body: the number series always, the lock date only when it was changed. */
+/** PATCH body: only what differs from the loaded settings (AUT-3467); a lock date alone leaves the number series alone. */
 export function financeSavePayload(
   form: { invoice_prefix: string; next_invoice_number: number; lock_date: string },
-  initialLockDate: string,
+  initial: { invoice_prefix: string; next_invoice_number: number; lock_date: string },
 ) {
-  const lockDateChanged = form.lock_date !== '' && form.lock_date !== initialLockDate
+  const prefixChanged = form.invoice_prefix !== initial.invoice_prefix
+  const nextNumberChanged = form.next_invoice_number !== initial.next_invoice_number
+  const lockDateChanged = form.lock_date !== '' && form.lock_date !== initial.lock_date
   return {
-    invoice_prefix: form.invoice_prefix,
-    next_invoice_number: form.next_invoice_number,
+    // The API reads the number against the prefix, so a changed number travels with its prefix.
+    ...((prefixChanged || nextNumberChanged) && { invoice_prefix: form.invoice_prefix }),
+    ...(nextNumberChanged && { next_invoice_number: form.next_invoice_number }),
     ...(lockDateChanged && { lock_date: form.lock_date }),
   }
 }

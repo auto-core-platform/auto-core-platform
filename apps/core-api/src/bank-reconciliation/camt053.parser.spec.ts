@@ -107,6 +107,7 @@ describe('parseCamt053', () => {
       remitterName: 'Muster GmbH',
       remitterIban: 'AT483200000012345864',
       referenceText: 'Rechnung RE-2026-0042',
+      isReturnDebit: false,
     });
 
     expect(stmt.entries[1]).toMatchObject({
@@ -350,5 +351,72 @@ describe('parseCamt053', () => {
       );
       expect(refs).toEqual(['SAMMEL-1/A', 'SAMMEL-1/B']);
     });
+  });
+});
+
+describe('parseCamt053 payee account of a debit (AUT-2914)', () => {
+  const debit = (parties: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><Stmt>
+  <Id>S1</Id><Acct><Id><IBAN>AT611904300234573201</IBAN></Id></Acct>
+  <Ntry><Amt Ccy="EUR">763.20</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts>
+    <BookgDt><Dt>2026-11-10</Dt></BookgDt><AcctSvcrRef>D-1</AcctSvcrRef>
+    <NtryDtls><TxDtls><RltdPties>${parties}</RltdPties></TxDtls></NtryDtls></Ntry>
+</Stmt></BkToCstmrStmt></Document>`;
+
+  it('reads the creditor account, not our own debtor account', () => {
+    const entry = parseCamt053(
+      debit(`<Dbtr><Nm>Wir GmbH</Nm></Dbtr>
+        <DbtrAcct><Id><IBAN>AT611904300234573201</IBAN></Id></DbtrAcct>
+        <Cdtr><Nm>Teile Lieferant GmbH</Nm></Cdtr>
+        <CdtrAcct><Id><IBAN>de89 3704 0044 0532 0130 00</IBAN></Id></CdtrAcct>`),
+    ).statements[0].entries[0];
+    expect(entry.remitterIban).toBe('DE89370400440532013000');
+    expect(entry.remitterName).toBe('Teile Lieferant GmbH');
+  });
+
+  it('has no payee account when only our own debtor account is given', () => {
+    const entry = parseCamt053(
+      debit(`<DbtrAcct><Id><IBAN>AT611904300234573201</IBAN></Id></DbtrAcct>`),
+    ).statements[0].entries[0];
+    expect(entry.remitterIban).toBeNull();
+  });
+});
+
+describe('parseCamt053 return debits (AUT-2912)', () => {
+  const entry = (indicator: string, extra: string, details = '') => `
+    <Ntry>
+      <Amt Ccy="EUR">2734.08</Amt>
+      <CdtDbtInd>${indicator}</CdtDbtInd>
+      ${extra}
+      <Sts>BOOK</Sts>
+      <BookgDt><Dt>2026-11-11</Dt></BookgDt>
+      <AcctSvcrRef>REF-${indicator}-${extra.length}</AcctSvcrRef>
+      <NtryDtls><TxDtls>${details}</TxDtls></NtryDtls>
+    </Ntry>`;
+  const file = (entries: string) => `<?xml version="1.0"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><Stmt>
+  <Id>S</Id><Acct><Id><IBAN>AT611904300234573201</IBAN></Id></Acct>${entries}
+</Stmt></BkToCstmrStmt></Document>`;
+  const flags = (xml: string) =>
+    parseCamt053(file(xml)).statements[0].entries.map((e) => e.isReturnDebit);
+
+  it('flags a debit with RvslInd true as a return debit', () => {
+    expect(flags(entry('DBIT', '<RvslInd>true</RvslInd>'))).toEqual([true]);
+  });
+
+  it('flags a debit with return info (RtrInf) as a return debit', () => {
+    expect(
+      flags(entry('DBIT', '', '<RtrInf><Rsn><Cd>AM04</Cd></Rsn></RtrInf>')),
+    ).toEqual([true]);
+  });
+
+  it('keeps ordinary debits, RvslInd false and credits unflagged', () => {
+    expect(
+      flags(
+        entry('DBIT', '') +
+          entry('DBIT', '<RvslInd>false</RvslInd>') +
+          entry('CRDT', '<RvslInd>true</RvslInd>'),
+      ),
+    ).toEqual([false, false, false]);
   });
 });

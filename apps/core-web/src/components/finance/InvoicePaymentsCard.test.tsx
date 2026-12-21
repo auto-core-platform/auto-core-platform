@@ -13,6 +13,12 @@ const reverseMutate = vi.hoisted(() => vi.fn())
 let currentAccess: Access = accessForRole('OWNER')
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => currentAccess }))
+vi.mock('@/api/useCreditMovements', () => ({
+  usePayoutCredit: () => ({ mutate: vi.fn(), isPending: false }),
+  useOffsetCredit: () => ({ mutate: vi.fn(), isPending: false }),
+  useReverseCreditMovement: () => ({ mutate: vi.fn(), isPending: false }),
+  useCreditOffsetCandidates: () => ({ data: [], isLoading: false, isError: false }),
+}))
 vi.mock('@/api/useTransferPayments', () => ({
   useRecordTransferPayment: () => ({ mutate: recordMutate, isPending: false }),
   useReverseTransferPayment: () => ({ mutate: reverseMutate, isPending: false }),
@@ -133,5 +139,38 @@ describe('manual transfer in the payments card (AUT-2640)', () => {
   it('shows no action on a paid invoice', () => {
     card(withPayments([manual()], '0.00'), 'PAID')
     expect(screen.queryByRole('button', { name: deFinance.settlement.transfer.record })).not.toBeInTheDocument()
+  })
+})
+
+describe('customer credit actions in the payments card (AUT-2945)', () => {
+  const withCredit = (invoiceCredit: string, bankPayments: BankPaymentHistoryItem[] = []): SettlementResponse => ({
+    invoiceId: 'inv-1', invoiceStatus: 'PAID', payment: null, bankPayments, outstanding: '0.00', invoiceCredit,
+  })
+
+  it('offers payout and offset on a paid invoice with credit, even without any payment row', () => {
+    card(withCredit('140.00'))
+    expect(screen.getByRole('button', { name: deFinance.settlement.credit.payoutAction })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deFinance.settlement.credit.offsetAction })).toBeInTheDocument()
+  })
+
+  it('shows no credit action without credit or without the right to record', () => {
+    const { container } = card(withCredit('0.00'))
+    expect(container).toBeEmptyDOMElement()
+    cleanup()
+    currentAccess = accessForRole('TECH')
+    const second = card(withCredit('140.00'))
+    expect(second.container).toBeEmptyDOMElement()
+  })
+
+  it('labels payout and offset rows and offers the reversal on them', () => {
+    card(withCredit('0.00', [
+      manual({ id: 'c1', method: 'CREDIT_REFUND', amount: '-40.00', reference: 'Rueckzahlung' }),
+      manual({ id: 'c2', method: 'CREDIT_OFFSET', amount: '-10.00', reference: 'RE-2026-0100' }),
+    ]))
+    const [payout, offset] = screen.getAllByTestId('invoice-payment-row')
+    expect(within(payout).getByText(deFinance.settlement.credit.sourcePayout)).toBeInTheDocument()
+    expect(within(offset).getByText(deFinance.settlement.credit.sourceOffset)).toBeInTheDocument()
+    fireEvent.click(within(payout).getByTestId('reverse-transfer'))
+    expect(screen.getByText(deFinance.settlement.credit.reverseTitle)).toBeInTheDocument()
   })
 })

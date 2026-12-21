@@ -1,4 +1,5 @@
 import { WorkshopEstimatePreviewThrottlerGuard } from './workshop-estimate-preview.throttling.js';
+import { WorkshopLaborEntryService } from './workshop-labor-entry.service.js';
 import { WorkshopNoticeTaskService } from './workshop-notice-task.service.js';
 import './workshop-estimate-send-propose.preview-install.js';
 import { Module, forwardRef } from '@nestjs/common';
@@ -175,6 +176,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopOverrunNoticeService,
     WorkshopWaitingTasksService,
     WorkshopNoticeTaskService,
+    WorkshopLaborEntryService,
     WorkshopOrderReadyEmailService,
     WorkshopOrderHandoverService,
     WorkshopOrderRescheduleNoticeService,

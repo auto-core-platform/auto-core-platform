@@ -94,10 +94,7 @@ export function useDataImportHistory(openJob: (jobId: string) => void) {
   )
 
   const rowBehaviour = useRegistryRowBehaviour({ access, definitions, runContext, tableBehaviour })
-  const columns = React.useMemo(
-    () => createImportHistoryColumns(t),
-    [t],
-  )
+  const columns = React.useMemo(() => createImportHistoryColumns(t), [t])
 
   const rows = jobsQuery.data?.data ?? []
   const pageCount = jobsQuery.data

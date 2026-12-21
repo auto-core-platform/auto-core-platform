@@ -152,6 +152,7 @@
       "CANCELLED_DOCUMENT": "Cancelled",
       "INACTIVE_SITE_BLOCKED": "Inactive site",
       "MISSING_CREDITOR_ACCOUNT": "Creditor account missing",
+      "MISSING_LEGAL_ENTITY": "Legal entity missing",
       "EXPORT_AMOUNT_UNWRITABLE": "Amount not exportable",
       "PURCHASE_NUMBER_UNWRITABLE": "Invoice number not exportable",
       "PURCHASE_PROFILE_UNSUPPORTED": "Profile has no purchase bills",
@@ -177,6 +178,7 @@
       "CANCELLED_DOCUMENT": "Cancelled invoice: missing from the file. Book manually only if needed.",
       "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
       "MISSING_CREDITOR_ACCOUNT": "Enter the creditor account on the vendor (digits only).",
+      "MISSING_LEGAL_ENTITY": "Assign the bill to a legal entity.",
       "EXPORT_AMOUNT_UNWRITABLE": "Negative line: book manually in this profile.",
       "PURCHASE_NUMBER_UNWRITABLE": "Cancel the posted bill and enter it again with a valid number (no “;”, quotes or leading “-”, “+”, “=”, “@”).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Set a purchase expense account in the export profile. BMD has no purchase bills: post manually.",
@@ -241,6 +243,25 @@
         "action": "Book into stock",
         "readOnlyTitle": "Parts team must restock"
       },
+      "vehicleReturn": {
+        "title": "Take the vehicle back into stock? ({{sale}})",
+        "action": "Back into stock",
+        "confirmTitle": "Take the vehicle back into stock?",
+        "confirmDescription": "The sale counts as reversed and the warranty ends. The vehicle returns to stock at its original cost basis.",
+        "confirm": "Take back",
+        "openVehicle": "Open vehicle",
+        "doneTitle": "Sale {{sale}} reversed, vehicle back in stock.",
+        "readOnly": "Sales handles this.",
+        "toast": {
+          "done": "Vehicle is back in stock.",
+          "failed": "Taking the vehicle back failed."
+        },
+        "blocked": {
+          "VEHICLE_SALE_REVERSAL_TRADE_IN": "Not automatic with a trade-in. Settle the trade-in first.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Not margin-scheme stock, or the cost basis is missing.",
+          "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "The vehicle no longer belongs to the buyer."
+        }
+      },
       "pdfNotGeneratedHint": "PDF not available yet – an admin can generate it.",
       "pdfFailedHint": "PDF generation failed – try again.",
       "pdfFailedReadOnlyHint": "PDF generation failed – an admin can regenerate it.",
@@ -282,6 +303,7 @@
       "infoText": "Commercial correction. No stock return and no refund.",
       "creditDate": "Credit date",
       "beforeInvoiceDateHint": "Date is before the invoice date {{date}}",
+      "lockedDateHint": "Locked through {{date}}. Please pick a later date.",
       "futureDateHint": "Date is in the future",
       "reasonPlaceholder": "Describe why this correction is needed",
       "correctionType": "Correction type",
@@ -291,8 +313,11 @@
       "creditedQuantities": "Credited quantities",
       "loadingRemaining": "Loading remaining lines…",
       "noPartialLines": "No remaining invoice lines are available for partial credit.",
+      "fullyCredited": "Nothing left to credit. The invoice is settled.",
+      "negativeLine": "Negative line: only together with a positive line",
       "toast": {
         "reasonRequired": "Please enter a reason for the credit note.",
+        "negativeOnly": "A negative line can only be credited together with a positive line.",
         "partialRequired": "Enter at least one credited quantity for a partial credit.",
         "fixQuantities": "Fix invalid credited quantities before creating the draft.",
         "created": "Credit note draft created",
@@ -413,6 +438,39 @@
         "amount": "Enter an amount up to the open amount",
         "reference": "Enter a reference",
         "reason": "Enter a reason"
+      }
+    },
+    "credit": {
+      "payoutAction": "Record payout",
+      "offsetAction": "Offset against invoice",
+      "payoutTitle": "Record payout",
+      "offsetTitle": "Offset against invoice",
+      "available": "Credit: {{amount}}",
+      "date": "Date",
+      "amount": "Amount (EUR)",
+      "reference": "Reference",
+      "referenceHint": "Keep it short, no personal data (max. 140 characters).",
+      "hintLabel": "Reference hint",
+      "target": "Open invoice",
+      "targetOutstanding": "{{number}} · open {{amount}}",
+      "noTargets": "No open invoice of this customer.",
+      "loadFailed": "The open invoices could not be loaded.",
+      "payoutSubmit": "Pay out",
+      "offsetSubmit": "Offset",
+      "payoutRecorded": "Payout recorded.",
+      "offsetRecorded": "Credit offset.",
+      "payoutFailed": "The payout could not be recorded.",
+      "offsetFailed": "The credit could not be offset.",
+      "reverseTitle": "Reverse credit booking",
+      "reversed": "Booking reversed.",
+      "reverseFailed": "The booking could not be reversed.",
+      "sourcePayout": "Credit payout",
+      "sourceOffset": "Credit offset",
+      "disabled": {
+        "date": "Pick a date (not in the future)",
+        "amount": "Enter an amount up to the credit",
+        "reference": "Enter a reference",
+        "target": "Pick an open invoice"
       }
     }
   },
@@ -678,6 +736,10 @@
       "summaryItems": "Net",
       "summaryTax": "Tax",
       "summaryTotal": "Total",
+      "legalEntity": "Legal entity",
+      "legalEntityNone": "Not assigned",
+      "legalEntityChoose": "Choose legal entity",
+      "legalEntitySaved": "Legal entity saved",
       "documentTotal": "Document total (gross)",
       "summaryDifference": "Difference",
       "postDifferenceDescription": "The total differs from the document by {{difference}}. Post anyway?",
@@ -1088,6 +1150,8 @@
     "uploadCredits_other": "{{count}} incoming payments to reconcile",
     "uploadDebitsSkipped_one": "{{count}} outgoing payment skipped",
     "uploadDebitsSkipped_other": "{{count}} outgoing payments skipped",
+    "uploadReturnDebits_one": "{{count}} direct debit return to review",
+    "uploadReturnDebits_other": "{{count}} direct debit returns to review",
     "uploadDuplicatesSkipped_one": "{{count}} duplicate skipped",
     "uploadDuplicatesSkipped_other": "{{count}} duplicates skipped",
     "uploadZeroSkipped_one": "{{count}} 0 € entry skipped",
@@ -1114,7 +1178,7 @@
       "reason": "Reason",
       "by": "By",
       "at": "On",
-      "debitNote": "Outgoing payment – not reconciled",
+      "debitNote": "Outgoing payment without a matching bill",
       "noReason": "No reason recorded"
     },
     "filters": {
@@ -1177,7 +1241,10 @@
       "AMOUNT_EXACT": "Amount {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Invoice {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
-      "NAME_SIMILAR": "Name {{value}}"
+      "NAME_SIMILAR": "Name {{value}}",
+      "IBAN_MATCHES_VENDOR": "IBAN {{value}}",
+      "SKONTO_AMOUNT": "Discount {{value}}",
+      "PAYMENT_ALREADY_RECORDED": "Recorded {{value}}"
     },
     "actions": {
       "confirm": "Confirm",
@@ -1258,7 +1325,9 @@
         "quarter": "Quarter",
         "all": "All"
       },
-      "toBeforeFrom": "To is before From."
+      "toBeforeFrom": "To is before From.",
+      "account": "Account",
+      "allAccounts": "All accounts"
     },
     "ignoreDialog": {
       "title": "Reason for ignoring",
@@ -1344,6 +1413,28 @@
       "duplicateMessage": "A transfer of the same amount is already recorded on this invoice. Book it a second time anyway?",
       "duplicateCancel": "Cancel",
       "duplicateConfirm": "Book anyway"
+    },
+    "returnDebit": {
+      "badge": "Direct debit return",
+      "heading": "Original payment",
+      "infoText": "Confirming takes the payment back, reopens the invoice and settles both entries.",
+      "noMatch": "No matching payment found.",
+      "loadFailed": "Suggestions could not be loaded.",
+      "invoices": "Invoice: {{numbers}}",
+      "noInvoice": "No invoice",
+      "confirm": "Confirm return",
+      "confirming": "Confirming…",
+      "pickPayment": "Select a payment.",
+      "confirmed": "Invoice open again, both entries settled.",
+      "confirmFailed": "The return could not be confirmed.",
+      "linked": "Confirmed: payment taken back, invoice open again.",
+      "reason": {
+        "INVOICE_REFERENCE": "Invoice no. in text",
+        "SAME_IBAN": "Same IBAN",
+        "SAME_AMOUNT": "Same amount"
+      },
+      "takenBack": "Direct debit return: payment taken back",
+      "noPayment": "No payment – you can ignore it."
     }
   },
   "legacyOpenItems": {
@@ -1484,7 +1575,7 @@
   "customerCredit": {
     "label": "Customer credit",
     "noteLabel": "Credit info",
-    "note": "Amount paid beyond the invoice minus credit notes. Record the refund or offset outside ACP."
+    "note": "Amount paid beyond the invoice minus credit notes. Record the payout or offset in the payments of the invoice."
   },
   "shortages": {
     "title": "Parts demand",

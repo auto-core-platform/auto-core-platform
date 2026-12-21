@@ -332,7 +332,7 @@ describe('Vehicle sale trade-in (e2e)', () => {
     expect(lowered.body.code).toBe('TRADE_IN_ALLOWANCE_INVALID');
   });
 
-  it('blocks credit notes on a trade-in invoice instead of silently dropping the trade-in line', async () => {
+  it('AUT-2943: a full credit note on a trade-in invoice reverses the trade-in line too', async () => {
     const vehicleId = await receiveStockVehicle(soldVin('0006'), 10000);
     const saleId = await createDraftSale(vehicleId, 20000);
     await putTradeIn(saleId, { allowance: 15000 }).expect(200);
@@ -341,16 +341,26 @@ describe('Vehicle sale trade-in (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(201);
 
+    const committed = await prisma.invoice.findFirstOrThrow({
+      where: { id: finalized.body.invoice.id },
+      select: { date: true },
+    });
     const credit = await request(app.getHttpServer())
       .post(`/api/invoices/${finalized.body.invoice.id}/credit-notes`)
       .set('Authorization', `Bearer ${authToken}`)
       .send({
-        date: new Date().toISOString().slice(0, 10),
+        date: committed.date.toISOString().slice(0, 10),
         reason: 'Customer return',
         mode: 'FULL',
       })
-      .expect(422);
-    expect(credit.body.code).toBe('NEGATIVE_LINE_CREDIT_UNSUPPORTED');
+      .expect(201);
+    // Amount due of the sale: price 20000 minus allowance 15000.
+    expect(credit.body.totalGross).toBe('5000.00');
+    const tradeInLine = credit.body.items.find(
+      (item: { snapshot: { net: string } }) => Number(item.snapshot.net) < 0,
+    );
+    expect(tradeInLine).toBeDefined();
+    expect(Number(tradeInLine.snapshot.gross)).toBe(-15000);
   });
 
   it('hides another tenant\'s sale from the trade-in endpoints', async () => {

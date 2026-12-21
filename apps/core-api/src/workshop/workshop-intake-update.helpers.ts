@@ -37,6 +37,7 @@ export type PositionPlanIntakeHooks = {
 };
 
 import type { AuditService } from '../audit/audit.service.js';
+import type { DefaultLocationsLookup } from './workshop-parts-return-location.helpers.js';
 
 export interface WorkshopIntakeServices {
   prisma: PrismaService;
@@ -48,6 +49,7 @@ export interface WorkshopIntakeServices {
   requestContext: RequestContextService;
   positionPlan?: PositionPlanIntakeHooks;
   auditService?: AuditService;
+  defaultLocations?: DefaultLocationsLookup;
 }
 
 export interface ExecuteBasicOrderUpdateParams {
@@ -339,6 +341,7 @@ export async function executeUpdateOrder(
       tenantContext: services.tenantContext,
       partsRequisitionService: services.partsRequisitionService,
       domainEventStore: services.domainEventStore,
+      defaultLocations: services.defaultLocations,
       tenantId,
       id,
       existing,

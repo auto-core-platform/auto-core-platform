@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { PublicBookingProfile } from '@/api/public-online-booking'
+import { formatBookingAddress } from './booking-address'
 
 /**
  * The Art. 13 notice (ADR-0041 §9.1): visible, directly above the submit button, no checkbox, and no marketing
@@ -7,9 +8,7 @@ import type { PublicBookingProfile } from '@/api/public-online-booking'
  */
 export function BookingPrivacyNotice({ profile }: { profile: PublicBookingProfile }) {
   const { t } = useTranslation('workshop')
-  const address = [profile.addressStreet, [profile.addressZip, profile.addressCity].filter(Boolean).join(' ')]
-    .filter(Boolean)
-    .join(', ')
+  const address = formatBookingAddress(profile)
   return (
     <section
       aria-labelledby='booking-privacy-title'

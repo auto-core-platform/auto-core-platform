@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { LegalEntityBankAccounts } from './legal-entity-bank-accounts'
 import { LegalEntityDeactivateDialog } from './legal-entity-deactivate-dialog'
 
 import {
@@ -1508,6 +1509,7 @@ function LegalEntitySellerForm({
             onChange={(event) => updateField('bankName', event.target.value)}
           />
         </div>
+        <LegalEntityBankAccounts legalEntityId={entity.id} />
 
         <div className="grid gap-2">
           <Label htmlFor="seller-email">{t('legalEntities.seller.fields.email')}</Label>

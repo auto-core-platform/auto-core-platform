@@ -209,6 +209,8 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'AccountingExport',
   'AgentPolicyRule',
   'AttendanceEvent',
+  // AUT-3001: office correction of clocked task time (old and new time, reason; no personal data)
+  'LaborEntryCorrection',
   'CustomerDunningBlock',
   'InvoiceDunningState',
   'BankExportBatch',

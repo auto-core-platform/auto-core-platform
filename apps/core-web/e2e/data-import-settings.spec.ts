@@ -8,7 +8,7 @@ import { trackFlowErrors } from './helpers/flow-errors'
 
 type ImportJobMock = {
   id: string
-  entity_type: 'CUSTOMER' | 'VEHICLE'
+  entity_type: 'CUSTOMER' | 'VEHICLE' | 'LEGACY_OPEN_ITEM'
   source_system: string
   file_name: string
   file_sha256: string
@@ -95,6 +95,48 @@ test('AUT-1037: import history shows its empty message only after a successful e
   await expect(empty).toHaveCount(0)
   await expect(page.getByText(DE_COMMON.dataTable.noResults, { exact: true })).toHaveCount(0)
   await testInfo.attach('import-history-load-failed-375', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('AUT-2966: open-item import with an error row shows Nicht übernommen, the reason, and the published run of each legal entity is current (375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await installSettingsShellMocks(page)
+  await installImportMocks(page, {})
+  const history = DE_SETTINGS.dataImport.history
+  const openItemJob = (id: string, error: number, isCurrent: boolean, createdAt: string) => ({
+    ...createMockImportJob({
+      id,
+      entity_type: 'LEGACY_OPEN_ITEM',
+      file_name: `${id}.csv`,
+      status: 'APPLIED',
+      totals: { rows: 3, create: 2, update: 0, skip: 0, error },
+      created_at: createdAt,
+      applied_at: createdAt,
+    }),
+    is_current_snapshot: isCurrent,
+    undoable: false,
+    cancellable: false,
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), (route) => {
+    const data = [
+      openItemJob('stand-mit-fehler', 1, false, '2026-10-04T12:00:00.000Z'),
+      openItemJob('stand-rechtstraeger-zwei', 0, true, '2026-10-03T12:00:00.000Z'),
+      openItemJob('stand-rechtstraeger-eins', 0, true, '2026-10-02T12:00:00.000Z'),
+      openItemJob('stand-alt', 0, false, '2026-10-01T12:00:00.000Z'),
+    ]
+    return route.fulfill({ json: { data, meta: { total: data.length, page: 1, limit: 20 } } })
+  })
+
+  await page.goto('/settings/data-import')
+  await page.getByRole('tab', { name: DE_SETTINGS.dataImport.view.history }).click()
+  await expect(page.getByText(history.notApplied, { exact: true })).toBeVisible()
+  await expect(page.getByTestId('import-not-applied-reason')).toHaveText(
+    DE_SETTINGS.dataImport.dryRun.snapshotBlocked.reason,
+  )
+  await expect(page.getByText(history.currentSnapshot, { exact: true })).toHaveCount(2)
+  await testInfo.attach('open-item-history-not-applied-current-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
 })
 
 async function installImportMocks(
@@ -316,6 +358,62 @@ test.describe('Data import settings wizard', () => {
     })
     await expect(page.getByText(/Status: APPLIED/)).toBeVisible()
     expect(getApplyCount()).toBe(1)
+  })
+
+  test('AUT-2965: an older open items file asks for a confirmation before it replaces the current state', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await installSettingsShellMocks(page)
+    await installImportMocks(page, {})
+    const applyBodies: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/import-job-1/apply'), async (route) => {
+      applyBodies.push(route.request().postData() ?? '')
+      if (applyBodies.length === 1) {
+        await route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION', message: 'confirm' }),
+        })
+        return
+      }
+      await route.fallback()
+    })
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'open_items.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Kunden-Nr;Nachname\n100;Demo\n101;Error\n', 'utf8'),
+    })
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+    await page.getByLabel(DE_SETTINGS.dataImport.dryRun.maxErrors).fill('1')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport }).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.confirm.confirm }).click()
+
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByText(DE_SETTINGS.dataImport.confirm.olderSnapshotHint)).toBeVisible()
+    const confirm = dialog.getByRole('button', { name: DE_SETTINGS.dataImport.confirm.confirm })
+    await expect(confirm).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(DE_SETTINGS.dataImport.confirm.olderSnapshotReason)
+    await testInfo.attach('open-items-older-file-confirmation-required-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByRole('checkbox').click()
+    await expect(confirm).toBeEnabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+    await testInfo.attach('open-items-older-file-confirmed-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await confirm.click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.result.title })).toBeVisible({
+      timeout: 15_000,
+    })
+    expect(JSON.parse(applyBodies[1])).toEqual({ accept_older_snapshot: true })
   })
 
   test('AUT-2208: Windows-1252 CSV shows correct umlauts in preview and a conversion hint at 375px', async ({ page }, testInfo) => {
@@ -821,6 +919,63 @@ test.describe('AUT-1045: custom fields import mapping', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+})
+
+test('AUT-2966: open-item file with one faulty row shows reason and next step and a disabled apply button with its reason (375px)', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await installSettingsShellMocks(page)
+  const openItemJob = {
+    ...createMockImportJob({
+      id: 'import-job-open-items-1',
+      file_name: 'open_items.csv',
+      mapping: { external_id: 'external_id', customer_external_id: 'customer_external_id' },
+      totals: { rows: 3, create: 2, update: 0, skip: 0, error: 1 },
+    }),
+    entity_type: 'LEGACY_OPEN_ITEM' as const,
+    stalled: false,
+    progress: null,
+  }
+  await installImportMocks(page, {
+    job: openItemJob,
+    rows: [
+      { row_no: 1, external_id: 'OI-1', action: 'CREATE', entity_id: null, errors: [], warnings: [] },
+      { row_no: 2, external_id: 'OI-2', action: 'CREATE', entity_id: null, errors: [], warnings: [] },
+      {
+        row_no: 3,
+        external_id: 'OI-3',
+        action: 'ERROR',
+        entity_id: null,
+        errors: [{ code: 'IMPORT_VALUE_REQUIRED', field: 'customer_external_id', message: 'Unknown customer' }],
+        warnings: [],
+      },
+    ],
+  })
+  // Open items are API-only (no wizard entity type): the dry-run opens from the history via ?job=.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${openItemJob.id}`), async (route) => {
+    await route.fulfill({ json: openItemJob })
+  })
+
+  await page.goto(`/settings/data-import?job=${openItemJob.id}`)
+
+  const blocked = page.getByTestId('open-item-snapshot-blocked')
+  await expect(blocked).toContainText(DE_SETTINGS.dataImport.dryRun.snapshotBlocked.nextStep)
+  const apply = page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport })
+  await expect(apply).toBeDisabled()
+  await expect(page.getByTestId('disabled-reason')).toHaveText(
+    DE_SETTINGS.dataImport.dryRun.snapshotBlocked.reason,
+  )
+  await apply.scrollIntoViewIfNeeded()
+  await testInfo.attach('open-item-dry-run-blocked-apply-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+  await blocked.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await testInfo.attach('open-item-dry-run-blocked-alert-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
   })
 })
 

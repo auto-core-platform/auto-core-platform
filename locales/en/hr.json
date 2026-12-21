@@ -154,11 +154,27 @@
       "handover": "Hand orders over to",
       "unassign": "Remove assignment",
       "confirm": "Deactivate",
+      "lockLogin": "Also lock access for {{email}}",
+      "lockLoginNoEmail": "Also lock linked access",
+      "loginAlreadyLocked": "Access ({{email}}) is already locked.",
+      "loginLockAdminOnly": "Only owners or admins can lock ({{email}})",
+      "loginLockSelf": "Cannot lock your own account ({{email}})",
+      "loginLockOwnerOnly": "Only owners can lock ({{email}})",
+      "loginLockLastAdmin": "Last admin ({{email}}) cannot be locked",
       "status": {
         "SCHEDULED": "Scheduled",
         "INTAKE": "Intake",
         "IN_PROGRESS": "In progress"
       }
+    },
+    "activateDialog": {
+      "title": "Activate {{name}}?",
+      "loginLockedNotice": "The linked access is currently locked.",
+      "unlockLogin": "Also unlock access for {{email}}",
+      "unlockLoginNoEmail": "Also unlock linked access",
+      "unlockLoginAdminOnly": "Only owners or admins can unlock ({{email}})",
+      "unlockLoginAdminOnlyNoEmail": "Only owners or admins can unlock.",
+      "confirm": "Activate"
     },
     "duplicate": {
       "active": "An active employee “{{name}}” already exists.",
@@ -229,7 +245,8 @@
         "submit": "Correct",
         "success": "Entry corrected",
         "successFor": "{{name}}: {{entry}} on {{date}} corrected",
-        "reasonMissing": "Reason missing"
+        "reasonMissing": "Reason missing",
+        "autoCloseLabor": "Task time that ended automatically will end at {{time}} too."
       },
       "cancel": {
         "title": "Cancel time entry",
@@ -342,6 +359,7 @@
     "resumeFromDoctor": "Back from doctor"
   },
   "punchConfirm": {
+    "offline": "No network. Not recorded, please tap again.",
     "CLOCK_IN": "Clocked in at {{time}}",
     "PAUSE": "Pause from {{time}}",
     "DOCTOR": "Doctor from {{time}}",
@@ -434,6 +452,7 @@
       "chargedDays": "Charged (days)",
       "note": "Note",
       "notePlaceholder": "Optional note",
+      "noteVisibilityHint": "Visible to you and HR management.",
       "cancelReason": "Cancellation reason",
       "employeeFallback": "Employee",
       "createFailed": "Failed to create leave booking",
@@ -570,6 +589,19 @@
     "saving": "Saving…",
     "newVersion": "New version",
     "hideNewVersion": "Cancel",
+    "upcomingVersions": "Planned versions",
+    "editVersion": "Edit",
+    "editVersionAria": "Edit version from {{date}}",
+    "deleteVersion": "Delete",
+    "deleteVersionAria": "Delete version from {{date}}",
+    "deleteTitle": "Delete version?",
+    "deleteDescription": "The version from {{date}} will be removed.",
+    "cancel": "Cancel",
+    "saveVersion": "Save changes",
+    "farFutureTitle": "Date far in the future",
+    "farFutureDescription": "This version only applies from {{date}}, over 12 months away. Is the year right?",
+    "farFutureBack": "Change date",
+    "farFutureConfirm": "Date is right",
     "previousVersions": "Previous versions",
     "fromDate": "From {{date}}",
     "loading": "Loading work schedule…",
@@ -600,6 +632,9 @@
       "updateFailed": "Failed to update work schedule",
       "effectiveDateRequired": "Effective date is required for a new schedule version",
       "siteRequired": "A site is required for a work schedule",
+      "deleted": "Version deleted",
+      "deleteFailed": "Version could not be deleted",
+      "versionUpdated": "Version updated",
       "versionCreated": "Work schedule version created",
       "createFailed": "Failed to create work schedule version"
     },

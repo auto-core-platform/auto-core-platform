@@ -9,9 +9,7 @@ import {
   AttendanceEventSource,
   AttendanceEventType,
   AuditLogAction,
-  LaborPauseReason,
   Prisma,
-  WorkshopTaskStatus,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -27,6 +25,7 @@ import {
   CreateHrAttendanceDto,
   QueryHrAttendanceDto,
   QueryHrAttendanceSummaryDto,
+  AttendanceDayTotalsDto,
 } from './dto/hr-attendance.dto.js';
 import {
   AttendanceDaySummaryDto,
@@ -34,7 +33,6 @@ import {
   AttendanceState,
   ClockResponseDto,
   HrMeResponseDto,
-  PausedTaskDto,
   PunchResponseDto,
 } from './dto/hr-clock.dto.js';
 import {
@@ -66,7 +64,17 @@ import {
   findBlockingLeave,
   findLeaveOnDay,
 } from './hr-attendance-leave.js';
-import { summarizeAttendanceDay } from './hr-attendance-summary.js';
+import {
+  closeOpenLaborEntries,
+  emitPausedTasks,
+  toPausedTaskDtos,
+  type PausedTaskWithSite,
+} from './hr-attendance-labor.js';
+import {
+  summarizeAttendanceDay,
+  summarizeAttendanceDays,
+  type AttendanceDayWindow,
+} from './hr-attendance-summary.js';
 import { HrIdentityService } from './hr-identity.service.js';
 import { toScheduleDateOnly } from './hr-work-schedule.mapper.js';
 import { averageExpectedMinutesPerWorkday } from './hr-work-schedule.time.js';
@@ -109,14 +117,6 @@ export function mapAttendanceEvent(
         corrections.length === 0) ||
         longShift),
   };
-}
-
-type PausedTaskWithSite = PausedTaskDto & { siteId: string | null };
-
-function toPausedTaskDtos(
-  tasks: readonly PausedTaskWithSite[],
-): PausedTaskDto[] {
-  return tasks.map(({ id, title }) => ({ id, title }));
 }
 
 @Injectable()
@@ -211,81 +211,6 @@ export class HrAttendanceService {
     };
   }
 
-  /**
-   * AUT-1478: attendance and order time must not diverge. Leaving, pausing or
-   * going to the doctor closes the employee's open labor entries at the punch
-   * time; the task becomes PAUSED and stays resumable. AUT-2319: the entry
-   * gets the dedicated `ATTENDANCE_PUNCH` reason (shown as "clocked out" in the
-   * office), distinguishable from a manual `OTHER` pause and from the nightly
-   * `AUTO_SHIFT_CLOSE`; unlike the manual pause
-   * mapping, the task is deliberately set to PAUSED here.
-   */
-  /** Each paused task goes to the site room of its order (AUT-2705, ADR-0022), not to the whole tenant. */
-  private emitPausedTasks(
-    tenantId: string,
-    pausedTasks: readonly PausedTaskWithSite[],
-  ): void {
-    for (const { id, siteId } of pausedTasks) {
-      // An order without a site has no room to go to; never fall back to the tenant room.
-      if (!siteId) continue;
-      this.realtime.emitEntityUpdated(tenantId, {
-        type: 'WORKSHOP_TASK',
-        action: 'UPDATED',
-        entityId: id,
-        siteId,
-      });
-    }
-  }
-
-  private async closeOpenLaborEntries(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    employeeId: string,
-    endedAt: Date,
-  ): Promise<PausedTaskWithSite[]> {
-    const openEntries = await tx.laborEntry.findMany({
-      where: {
-        tenant_id: tenantId,
-        employee_id: employeeId,
-        ended_at: null,
-        // a backdated punch must not stop entries that started after it
-        started_at: { lte: endedAt },
-      },
-      select: {
-        id: true,
-        workshop_task_id: true,
-        workshop_task: {
-          select: {
-            title: true,
-            workshop_order: { select: { site_id: true } },
-          },
-        },
-      },
-    });
-    for (const entry of openEntries) {
-      await tx.laborEntry.updateMany({
-        where: { id: entry.id, tenant_id: tenantId, ended_at: null },
-        data: {
-          ended_at: endedAt,
-          pause_reason: LaborPauseReason.ATTENDANCE_PUNCH,
-        },
-      });
-      await tx.workshopTask.updateMany({
-        where: {
-          id: entry.workshop_task_id,
-          tenant_id: tenantId,
-          status: WorkshopTaskStatus.IN_PROGRESS,
-        },
-        data: { status: WorkshopTaskStatus.PAUSED },
-      });
-    }
-    return openEntries.map((entry) => ({
-      id: entry.workshop_task_id,
-      title: entry.workshop_task.title,
-      siteId: entry.workshop_task.workshop_order.site_id,
-    }));
-  }
-
   async punchMe(
     type: AttendanceEventType,
     note?: string,
@@ -332,12 +257,7 @@ export class HrAttendanceService {
           }
 
           if (STOPS_LABOR_TIME.includes(type)) {
-            pausedTasks = await this.closeOpenLaborEntries(
-              tx,
-              tenantId,
-              me.id,
-              now,
-            );
+            pausedTasks = await closeOpenLaborEntries(tx, tenantId, me.id, now);
           }
 
           return tx.attendanceEvent.create({
@@ -355,7 +275,7 @@ export class HrAttendanceService {
       ),
     );
 
-    this.emitPausedTasks(tenantId, pausedTasks);
+    emitPausedTasks(this.realtime, tenantId, pausedTasks);
 
     const newState = deriveAttendanceState(type);
 
@@ -550,6 +470,106 @@ export class HrAttendanceService {
     };
   }
 
+  /**
+   * Day totals per employee and local day for [from, to] (AUT-2997): one rule for month view, CSV and team rows.
+   * Shifts over midnight are cut at the day borders; carry-in and the next event are loaded beyond the range.
+   */
+  async getAttendanceDayTotals(
+    query: QueryHrAttendanceDto,
+  ): Promise<AttendanceDayTotalsDto[]> {
+    this.identity.assertOwnerAdmin();
+    const tenantId = await this.tenantContext.getTenantId();
+    const timezone = await this.getTenantTimezone(tenantId);
+    const from = parseLocalDate(query.from);
+    const to = parseLocalDate(query.to);
+    const dayCount =
+      Math.round(
+        (Date.UTC(to.year, to.month - 1, to.day) -
+          Date.UTC(from.year, from.month - 1, from.day)) /
+          86_400_000,
+      ) + 1;
+    if (dayCount < 1) {
+      throw new BadRequestException(
+        'to date must be greater than or equal to from date',
+      );
+    }
+    if (dayCount > 31) {
+      throw new BadRequestException('Date range cannot exceed 31 days');
+    }
+    const windows: AttendanceDayWindow[] = Array.from(
+      { length: dayCount },
+      (_, i) => {
+        const d = new Date(Date.UTC(from.year, from.month - 1, from.day + i));
+        const [y, m, dd] = [
+          d.getUTCFullYear(),
+          d.getUTCMonth() + 1,
+          d.getUTCDate(),
+        ];
+        return {
+          day: `${y}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`,
+          start: zonedWallClockToUtc(timezone, y, m, dd, 0, 0),
+          end: zonedWallClockToUtc(timezone, y, m, dd + 1, 0, 0),
+        };
+      },
+    );
+    const rangeStart = windows[0].start;
+    const rangeEnd = windows[windows.length - 1].end;
+    const margin = 3 * 24 * 3_600_000;
+    const base = {
+      tenant_id: tenantId,
+      ...(query.employeeId ? { employee_id: query.employeeId } : {}),
+      ...EFFECTIVE_ATTENDANCE_WHERE,
+    };
+    const select = { employee_id: true, type: true, occurred_at: true };
+    const [before, inside, after] = await Promise.all([
+      this.prisma.attendanceEvent.findMany({
+        where: {
+          ...base,
+          occurred_at: {
+            gte: new Date(rangeStart.getTime() - margin),
+            lt: rangeStart,
+          },
+        },
+        orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
+        distinct: ['employee_id'],
+        select,
+      }),
+      this.prisma.attendanceEvent.findMany({
+        where: { ...base, occurred_at: { gte: rangeStart, lt: rangeEnd } },
+        orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+        select,
+      }),
+      this.prisma.attendanceEvent.findMany({
+        where: {
+          ...base,
+          occurred_at: {
+            gte: rangeEnd,
+            lt: new Date(rangeEnd.getTime() + margin),
+          },
+        },
+        orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+        distinct: ['employee_id'],
+        select,
+      }),
+    ]);
+    const byEmployee = new Map<
+      string,
+      { type: AttendanceEventType; occurredAt: Date }[]
+    >();
+    for (const e of [...before, ...inside, ...after]) {
+      const list = byEmployee.get(e.employee_id) ?? [];
+      list.push({ type: e.type, occurredAt: e.occurred_at });
+      byEmployee.set(e.employee_id, list);
+    }
+    const now = new Date();
+    return [...byEmployee.entries()].flatMap(([employeeId, events]) =>
+      summarizeAttendanceDays(events, windows, now).map((row) => ({
+        employeeId,
+        ...row,
+      })),
+    );
+  }
+
   async getAttendance(
     query: QueryHrAttendanceDto,
   ): Promise<AttendanceEventResponseDto[]> {
@@ -696,6 +716,35 @@ export class HrAttendanceService {
     );
   }
 
+  /** AUT-3002: who punched for whom; the actor comes from the request context. */
+  private async auditManagerPunch(
+    tx: Prisma.TransactionClient,
+    eventId: string,
+    employeeId: string,
+    entry: {
+      type: AttendanceEventType;
+      occurredAt: Date;
+      reason: string | null;
+    },
+  ): Promise<void> {
+    await this.audit.recordTenantMutation(
+      {
+        entityType: 'AttendanceEvent',
+        entityId: eventId,
+        action: AuditLogAction.CREATE,
+        source: 'ATTENDANCE_MANAGER_PUNCH',
+        before: null,
+        after: {
+          type: entry.type,
+          occurred_at: entry.occurredAt.toISOString(),
+          employee_id: employeeId,
+          reason: entry.reason,
+        },
+      },
+      tx,
+    );
+  }
+
   async punchEmployee(dto: CreateHrAttendanceDto): Promise<PunchResponseDto> {
     this.identity.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
@@ -791,7 +840,7 @@ export class HrAttendanceService {
           // the current state, so running labor time must stay untouched.
           const isLatest = !window.some((e) => e.occurredAt > occurredAt);
           if (isLatest && STOPS_LABOR_TIME.includes(dto.type)) {
-            pausedTasks = await this.closeOpenLaborEntries(
+            pausedTasks = await closeOpenLaborEntries(
               tx,
               tenantId,
               dto.employeeId,
@@ -809,6 +858,8 @@ export class HrAttendanceService {
               note,
             },
           });
+          // AUT-3002: exactly one audit entry per manager punch (AZG § 26); on a
+          // vacation day the ids-only leave entry is that one entry.
           if (leaveRequestId) {
             await this.auditLeaveDayEntry(
               tx,
@@ -817,6 +868,12 @@ export class HrAttendanceService {
               leaveRequestId,
               dto.type,
             );
+          } else {
+            await this.auditManagerPunch(tx, created.id, dto.employeeId, {
+              type: dto.type,
+              occurredAt: created.occurred_at,
+              reason: note,
+            });
           }
           return created;
         },
@@ -824,7 +881,7 @@ export class HrAttendanceService {
       ),
     );
 
-    this.emitPausedTasks(tenantId, pausedTasks);
+    emitPausedTasks(this.realtime, tenantId, pausedTasks);
 
     const clock = await this.getClockForEmployee(
       dto.employeeId,

@@ -4,12 +4,46 @@ import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { shortIban } from './BankImportStatus'
 import {
   BANK_PERIOD_PRESETS,
   activeBankPreset,
   bankPeriodForPreset,
   type BankPeriod,
 } from './bank-period-presets'
+
+const ALL_ACCOUNTS = '__all__'
+
+function BankAccountFilter({
+  accounts,
+  account,
+  onChange,
+}: {
+  accounts: readonly string[]
+  account: string
+  onChange: (iban: string) => void
+}) {
+  const { t } = useTranslation('finance')
+  return (
+    <div className="grid gap-1.5 sm:max-w-xs">
+      <Label htmlFor="bank-account-filter">{t('bankReconciliation.filter.account')}</Label>
+      <Select value={account || ALL_ACCOUNTS} onValueChange={(value) => onChange(value === ALL_ACCOUNTS ? '' : value)}>
+        <SelectTrigger id="bank-account-filter" className="min-h-11 w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL_ACCOUNTS}>{t('bankReconciliation.filter.allAccounts')}</SelectItem>
+          {accounts.map((iban) => (
+            <SelectItem key={iban} value={iban}>
+              {shortIban(iban)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
 
 export function BankTransactionFilterBar({
   search,
@@ -19,6 +53,9 @@ export function BankTransactionFilterBar({
   hasFilters,
   periodReversed = false,
   onClear,
+  accounts = [],
+  account = '',
+  onAccountChange,
   today = new Date(),
 }: {
   search: string
@@ -29,6 +66,10 @@ export function BankTransactionFilterBar({
   /** The end lies before the start: explained under "Bis", no request goes out. */
   periodReversed?: boolean
   onClear: () => void
+  /** Known receiving accounts; the filter shows only with more than one. */
+  accounts?: readonly string[]
+  account?: string
+  onAccountChange?: (iban: string) => void
   today?: Date
 }) {
   const { t } = useTranslation('finance')
@@ -92,6 +133,9 @@ export function BankTransactionFilterBar({
           ) : null}
         </div>
       </div>
+      {accounts.length > 1 && onAccountChange ? (
+        <BankAccountFilter accounts={accounts} account={account} onChange={onAccountChange} />
+      ) : null}
       {hasFilters ? (
         <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-11" onClick={onClear}>
           {t('bankReconciliation.filter.clear')}

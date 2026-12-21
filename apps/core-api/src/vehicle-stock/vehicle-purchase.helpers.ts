@@ -913,7 +913,7 @@ export async function generateNextVehiclePurchaseNumber(
         update: {},
         create: {
           tenant_id: tenantId,
-          workshop_order_prefix: `WO-${year}-`,
+          workshop_order_prefix: 'WO-{YYYY}-',
           vehicle_purchase_prefix: 'VP-{YYYY}-',
         },
       });
