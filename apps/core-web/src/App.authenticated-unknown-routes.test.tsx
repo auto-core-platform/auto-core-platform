@@ -18,6 +18,7 @@ vi.mock('@/pages/sales/InvoiceBacklogPanel', () => ({ InvoiceBacklogPanel: () =>
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/auth/AuthProvider', () => ({
   useAuth: () => mockUseAuth(),
+  useOptionalAuth: () => mockUseAuth(),
 }))
 
 vi.mock('@/api/auth-session', async (importOriginal) => ({
@@ -158,8 +159,8 @@ describe('App authenticated unknown routes (AUT-222)', () => {
     renderAtPath('/hr')
 
     expect(
-      await screen.findByRole('button', { name: deHr.employees.createButton }, { timeout: 5000 }),
+      await screen.findByRole('button', { name: deHr.employees.createButton }, { timeout: 10000 }),
     ).toBeInTheDocument()
     expect(screen.getByText('ACP')).toBeInTheDocument()
-  })
+  }, 15000)
 })

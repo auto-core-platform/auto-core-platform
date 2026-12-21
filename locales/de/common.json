@@ -553,6 +553,7 @@
       "calculateFailed": "NoVA-Berechnung fehlgeschlagen"
     },
     "purchaseInvoices": {
+      "assignLegalEntityFailed": "Rechtsträger konnte nicht gespeichert werden",
       "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
       "postFailed": "Eingangsrechnung konnte nicht gebucht werden",
       "updateFailed": "Eingangsrechnung konnte nicht gespeichert werden",

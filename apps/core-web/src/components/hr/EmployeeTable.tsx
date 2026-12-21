@@ -55,6 +55,7 @@ import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { EmployeeDuplicateHint } from '@/components/hr/EmployeeDuplicateHint'
 import { useEmployeeDuplicate } from '@/components/hr/useEmployeeDuplicate'
 import { EmployeeDeactivateDialog } from '@/components/hr/EmployeeDeactivateDialog'
+import { EmployeeActivateDialog } from '@/components/hr/EmployeeActivateDialog'
 import {
   defaultFormState,
   type EmployeeFormState,
@@ -69,6 +70,7 @@ import { createHrEmployeeDeactivateAction } from '@/features/actions/hr-actions'
 import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import { useOptionalAuth } from '@/auth/AuthProvider'
 
 type EmployeeTableProps = {
   canEditHr: boolean
@@ -254,6 +256,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const { employeeId: detailId, openEmployee, closeEmployee } = useEmployeeDetailParam()
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
   const [deactivateTarget, setDeactivateTarget] = React.useState<Employee | null>(null)
+  const [activateTarget, setActivateTarget] = React.useState<Employee | null>(null)
   // Open state is separate so the employee name stays in the text while the dialog animates closed.
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [carryoverDays, setCarryoverDays] = React.useState('0')
@@ -262,10 +265,21 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const sheetScheduleQuery = useEmployeeWorkSchedule(selectedSnapshot?.id ?? null)
 
   const hasHrEditAccess = canEditHr
+  const auth = useOptionalAuth()
   const access = useAccess()
   const canUpdateEmployee = can(access, 'employee.update')
   const canDeleteEmployee = can(access, 'employee.delete')
+  const canManageMembers = can(access, 'member.update')
   const accounts = useEmployeeAccounts(canUpdateEmployee)
+  const loginAccess = React.useMemo(
+    () => ({
+      canManageMembers,
+      currentUserEmail: auth?.user?.email ?? null,
+      currentUserRole: auth?.claims?.role ?? undefined,
+      members: accounts.members,
+    }),
+    [accounts.members, auth?.claims?.role, auth?.user?.email, canManageMembers],
+  )
   const accountLabels = accounts.labels
   const employees = React.useMemo(
     () => (responseData?.data ?? []).filter((employee) => matchesStatusFilter(employee, statusFilter)),
@@ -333,6 +347,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     handleSaveCarryover,
     handleSaveMaster,
     confirmDeactivate,
+    confirmActivate,
     cancelDeactivate,
     accountError,
   } = useEmployeeTableActions({
@@ -531,6 +546,10 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
               openDetails,
               deactivate: setDeactivateTarget,
               activate: (employee) => {
+                if (employee.userId && employee.loginActive === false) {
+                  setActivateTarget(employee)
+                  return
+                }
                 void runUpdate(
                   employee.id,
                   { isActive: true },
@@ -549,13 +568,27 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
 
       <EmployeeDeactivateDialog
         employee={deactivateTarget}
+        loginAccess={loginAccess}
         onCancel={() => {
           cancelDeactivate()
           setDeactivateTarget(null)
         }}
-        onConfirm={(id, reassignTo) => {
-          void confirmDeactivate(id, reassignTo, employees.find((entry) => entry.id === reassignTo)?.name)
+        onConfirm={(id, reassignTo, lockLogin) => {
+          void confirmDeactivate(id, reassignTo, employees.find((entry) => entry.id === reassignTo)?.name, lockLogin)
           setDeactivateTarget(null)
+        }}
+      />
+
+      <EmployeeActivateDialog
+        employee={activateTarget}
+        canManageMembers={canManageMembers}
+        onCancel={() => {
+          cancelDeactivate()
+          setActivateTarget(null)
+        }}
+        onConfirm={(id, unlockLogin) => {
+          void confirmActivate(id, unlockLogin)
+          setActivateTarget(null)
         }}
       />
 
@@ -743,7 +776,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         onAllowanceDaysChange={setSheetAllowanceDays}
         carryoverDays={carryoverDays}
         onCarryoverChange={setCarryoverDays}
-        onSaveMaster={(draft) => handleSaveMaster(draft, setDeactivateTarget)}
+        onSaveMaster={(draft) => handleSaveMaster(draft, setDeactivateTarget, setActivateTarget)}
         onSaveLeave={() => void negativeLeave.requestSave()}
       />
       <NegativeLeaveDialog

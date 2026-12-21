@@ -195,6 +195,27 @@ export function useUpdatePurchaseInvoice() {
     })
 }
 
+/** AUT-2882: sets the legal entity of a bill, also after posting. */
+export function useAssignPurchaseInvoiceLegalEntity() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'assign-legal-entity'],
+        mutationFn: async ({ id, legalEntityId }: { id: string, legalEntityId: string }) => {
+            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/legal-entity`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ legalEntityId }),
+            })
+            if (!response.ok) return throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.assignLegalEntityFailed'))
+            return response.json() as Promise<PurchaseInvoice>
+        },
+        onSuccess: (data) => {
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
+        },
+    })
+}
+
 export function usePostPurchaseInvoice() {
     const queryClient = useQueryClient()
     return useMutation({

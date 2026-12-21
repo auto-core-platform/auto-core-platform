@@ -62,3 +62,60 @@ export function summarizeAttendanceDay(
       workMinutes > BREAK_REQUIRED_AFTER_MINUTES && pauseMinutes === 0,
   };
 }
+
+export type AttendanceDayWindow = { day: string; start: Date; end: Date };
+
+export type AttendanceDayTotals = {
+  day: string;
+  workMinutes: number;
+  pauseMinutes: number;
+  doctorMinutes: number;
+  /** Past day whose last interval is never closed by a CLOCK_OUT (a shift over midnight closed later is complete). */
+  incomplete: boolean;
+};
+
+/**
+ * Day totals of one employee for several local days (AUT-2997): the same rule as `summarizeAttendanceDay`, applied
+ * per day over one event list (including carry-in and the first event after the range). Days without any event
+ * and without counted minutes are left out.
+ */
+export function summarizeAttendanceDays(
+  events: readonly SummaryEvent[],
+  days: readonly AttendanceDayWindow[],
+  now: Date,
+): AttendanceDayTotals[] {
+  const sorted = [...events].sort(
+    (a, b) => a.occurredAt.getTime() - b.occurredAt.getTime(),
+  );
+  const out: AttendanceDayTotals[] = [];
+  for (const { day, start, end } of days) {
+    const summary = summarizeAttendanceDay(sorted, now, start, end);
+    const hasEvent = sorted.some(
+      (e) =>
+        e.occurredAt.getTime() >= start.getTime() &&
+        e.occurredAt.getTime() < end.getTime(),
+    );
+    const counted =
+      summary.workMinutes + summary.pauseMinutes + summary.doctorMinutes;
+    if (!hasEvent && counted === 0) continue;
+    const lastUntilEnd = sorted.filter(
+      (e) => e.occurredAt.getTime() < end.getTime(),
+    );
+    const last = lastUntilEnd[lastUntilEnd.length - 1];
+    const hasLater = sorted.length > lastUntilEnd.length;
+    const nowInDay =
+      now.getTime() >= start.getTime() && now.getTime() < end.getTime();
+    out.push({
+      day,
+      workMinutes: summary.workMinutes,
+      pauseMinutes: summary.pauseMinutes,
+      doctorMinutes: summary.doctorMinutes,
+      incomplete:
+        !nowInDay &&
+        !hasLater &&
+        last !== undefined &&
+        last.type !== AttendanceEventType.CLOCK_OUT,
+    });
+  }
+  return out;
+}

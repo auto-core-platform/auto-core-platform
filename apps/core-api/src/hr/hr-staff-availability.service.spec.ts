@@ -38,6 +38,7 @@ function createService(role: string) {
     employeeWorkSchedule: { findMany: jest.fn().mockResolvedValue([]) },
     leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
     workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopOpeningHour: { findMany: jest.fn().mockResolvedValue([]) },
     attendanceEvent: {
       groupBy: jest.fn().mockResolvedValue([]),
       findMany: jest.fn().mockResolvedValue([]),
@@ -330,14 +331,12 @@ describe('HrStaffAvailabilityService', () => {
         const workday = new HrWorkdayService(
           prisma as never,
           {
-            getOrCreateSettings: jest
-              .fn()
-              .mockResolvedValue(
-                await workshopSettings.getSettingsForSite(TENANT_ID, SITE_ID),
-              ),
+            getOrCreateSettings: jest.fn().mockResolvedValue({
+              id: SITE_ID,
+              ...(await workshopSettings.getSettingsForSite(TENANT_ID, SITE_ID)),
+            }),
           } as never,
           {} as never,
-          siteContext as never,
         );
 
         const mcp = await service.getStaffAvailability({

@@ -592,7 +592,7 @@ describe('EmployeeTable', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: deHr.employees.deactivateDialog.confirm }))
     await waitFor(() => {
       expect(updateEmployee).toHaveBeenCalledWith({ id: employeeFixture.id, data: { sortOrder: 4 } })
-      expect(updateEmployee).toHaveBeenCalledWith({ id: employeeFixture.id, data: { isActive: false } })
+      expect(updateEmployee).toHaveBeenCalledWith({ id: employeeFixture.id, data: { isActive: false, lockLogin: true } })
     })
   })
 

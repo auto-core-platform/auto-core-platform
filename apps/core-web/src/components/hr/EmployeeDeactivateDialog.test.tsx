@@ -115,4 +115,75 @@ describe('EmployeeDeactivateDialog', () => {
     expect(onCancel).toHaveBeenCalledTimes(1)
     expect(onConfirm).not.toHaveBeenCalled()
   })
+
+  it('pre-selects login lock for linked account and allows unchecking', () => {
+    mockQueries({ isLoading: false, isError: false, data: { count: 0, orders: [] } })
+    const onConfirm = vi.fn()
+    render(
+      <EmployeeDeactivateDialog
+        employee={{ ...employee, userId: 'u-sales', userEmail: 'sales@firma.at', loginActive: true }}
+        loginAccess={{ canManageMembers: true, currentUserEmail: 'owner@firma.at', currentUserRole: 'OWNER' }}
+        onCancel={vi.fn()}
+        onConfirm={onConfirm}
+      />,
+    )
+
+    const checkbox = screen.getByRole('checkbox', { name: /sales@firma\.at/ })
+    expect(checkbox).toBeChecked()
+    fireEvent.click(checkbox)
+    expect(checkbox).not.toBeChecked()
+    fireEvent.click(confirmButton())
+    expect(onConfirm).toHaveBeenCalledWith('e1', undefined, false)
+  })
+
+  it('shows admin-only hint without checkbox when caller cannot manage team members', () => {
+    mockQueries({ isLoading: false, isError: false, data: { count: 0, orders: [] } })
+    const onConfirm = vi.fn()
+    render(
+      <EmployeeDeactivateDialog
+        employee={{ ...employee, userId: 'u-sales', userEmail: 'sales@firma.at', loginActive: true }}
+        loginAccess={{ canManageMembers: false, currentUserEmail: 'sales2@firma.at', currentUserRole: 'SALES' }}
+        onCancel={vi.fn()}
+        onConfirm={onConfirm}
+      />,
+    )
+
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.getByTestId('employee-deactivate-login-hint')).toHaveTextContent('sales@firma.at')
+    fireEvent.click(confirmButton())
+    expect(onConfirm).toHaveBeenCalledWith('e1', undefined)
+  })
+
+  it('blocks locking own account and last admin account', () => {
+    mockQueries({ isLoading: false, isError: false, data: { count: 0, orders: [] } })
+    render(
+      <EmployeeDeactivateDialog
+        employee={{ ...employee, userId: 'u-owner', userEmail: 'owner@firma.at', loginActive: true }}
+        loginAccess={{ canManageMembers: true, currentUserEmail: 'owner@firma.at', currentUserRole: 'OWNER' }}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    )
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.getByTestId('employee-deactivate-login-blocked')).toHaveTextContent('Eigenes Konto')
+
+    cleanup()
+    render(
+      <EmployeeDeactivateDialog
+        employee={{ ...employee, userId: 'u-admin', userEmail: 'admin@firma.at', loginActive: true }}
+        loginAccess={{
+          canManageMembers: true,
+          currentUserEmail: 'owner@firma.at',
+          currentUserRole: 'OWNER',
+          members: [
+            { id: 'm1', tenantId: 't1', userId: 'u-admin', email: 'admin@firma.at', role: 'ADMIN', isActive: true } as never,
+          ],
+        }}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    )
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.getByTestId('employee-deactivate-login-blocked')).toHaveTextContent('Letzter Admin')
+  })
 })

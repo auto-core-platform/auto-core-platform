@@ -22,6 +22,11 @@ import {
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
+import {
+  findActiveSiteBin,
+  resolveDefaultSiteBin,
+  type DefaultLocationsLookup,
+} from './workshop-parts-return-location.helpers.js';
 
 export interface AssertOrderRetargetingPrerequisitesParams {
   prisma: PrismaService | Prisma.TransactionClient;
@@ -40,6 +45,7 @@ export interface ExecuteUpdateOrderRetargetingParams {
   tenantContext: TenantContextService;
   partsRequisitionService: Pick<PartsRequisitionService, 'releaseReservation'>;
   domainEventStore: DomainEventStoreService;
+  defaultLocations?: DefaultLocationsLookup;
   tenantId: string;
   id: string;
   existing: {
@@ -60,9 +66,70 @@ export interface ExecuteUpdateOrderRetargetingParams {
 export interface ReleaseActiveOrderReservationsParams {
   tx: Prisma.TransactionClient;
   tenantId: string;
+  siteId?: string;
   orderId: string;
   returnLocationId: string | null;
+  returnLocationsByReservationId?: ReadonlyMap<string, string>;
+  defaultLocations?: DefaultLocationsLookup;
   partsRequisitionService: Pick<PartsRequisitionService, 'releaseReservation'>;
+}
+
+async function resolveSiteFallbackReturnBin(
+  params: ReleaseActiveOrderReservationsParams,
+  reservation: {
+    location_id?: string | null;
+    workshop_task_line_item?: { catalog_item_id: string | null } | null;
+  },
+): Promise<string | null> {
+  const siteId = params.siteId;
+  if (!siteId) {
+    return null;
+  }
+  if (reservation.location_id) {
+    const originBin = await findActiveSiteBin(
+      params.tx,
+      params.tenantId,
+      siteId,
+      reservation.location_id,
+    );
+    if (originBin) {
+      return originBin.id;
+    }
+  }
+  const defaultBin = await resolveDefaultSiteBin({
+    db: params.tx,
+    tenantId: params.tenantId,
+    siteId,
+    catalogItemId: reservation.workshop_task_line_item?.catalog_item_id ?? null,
+    originLocationId: reservation.location_id ?? null,
+    defaultLocations: params.defaultLocations,
+  });
+  return defaultBin?.id ?? null;
+}
+
+async function resolveReturnLocationForStagedReservation(
+  params: ReleaseActiveOrderReservationsParams,
+  reservation: {
+    id: string;
+    location_id?: string | null;
+    workshop_task_line_item?: { catalog_item_id: string | null } | null;
+  },
+): Promise<string> {
+  const explicitOverride =
+    params.returnLocationsByReservationId?.get(reservation.id) ??
+    params.returnLocationId;
+  if (explicitOverride) {
+    return explicitOverride;
+  }
+  const fallbackBinId = await resolveSiteFallbackReturnBin(params, reservation);
+  if (fallbackBinId) {
+    return fallbackBinId;
+  }
+  throw new UnprocessableEntityException({
+    code: 'WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED',
+    message:
+      'No active return bin found for staged parts. Please select a storage bin.',
+  });
 }
 
 /** Releases the OPEN, ORDERED and STAGED part reservations of an order (site retarget and cancel). */
@@ -85,15 +152,33 @@ export async function releaseActiveOrderReservations(
         workshop_task: { workshop_order_id: orderId },
       },
     },
-    select: { id: true },
+    select: {
+      id: true,
+      quantity_staged: true,
+      location_id: true,
+      workshop_task_line_item: { select: { catalog_item_id: true } },
+    },
   });
 
   for (const reservation of reservations) {
-    await partsRequisitionService.releaseReservation(
-      reservation.id,
-      returnLocationId ? { returnLocationId } : {},
-      tx,
-    );
+    const staged = new Prisma.Decimal(reservation.quantity_staged ?? 0);
+    if (staged.gt(0)) {
+      const targetLocationId = await resolveReturnLocationForStagedReservation(
+        params,
+        reservation,
+      );
+      await partsRequisitionService.releaseReservation(
+        reservation.id,
+        { returnLocationId: targetLocationId },
+        tx,
+      );
+    } else {
+      await partsRequisitionService.releaseReservation(
+        reservation.id,
+        returnLocationId ? { returnLocationId } : {},
+        tx,
+      );
+    }
   }
 }
 
@@ -194,6 +279,7 @@ export async function executeUpdateOrderRetargeting(
     tenantContext,
     partsRequisitionService,
     domainEventStore,
+    defaultLocations,
     tenantId,
     id,
     existing,
@@ -218,8 +304,10 @@ export async function executeUpdateOrderRetargeting(
     await releaseActiveOrderReservations({
       tx,
       tenantId,
+      siteId: persistedSiteId,
       orderId: id,
-      returnLocationId: existing.staging_location_id,
+      returnLocationId: null,
+      defaultLocations,
       partsRequisitionService,
     });
 

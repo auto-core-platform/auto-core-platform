@@ -45,11 +45,15 @@ describe('Vehicle sale reversal after a full credit note (e2e)', () => {
   }
 
   async function fullCredit(invoiceId: string) {
+    const committed = await suite.prisma.invoice.findFirstOrThrow({
+      where: { id: invoiceId },
+      select: { date: true },
+    });
     const credit = await request(http())
       .post(`/api/invoices/${invoiceId}/credit-notes`)
       .set('Authorization', auth())
       .send({
-        date: new Date().toISOString().slice(0, 10),
+        date: committed.date.toISOString().slice(0, 10),
         reason: 'Rücktritt',
         mode: 'FULL',
       })

@@ -2118,6 +2118,10 @@
       "public": true,
       "params": []
     },
+    "INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE": {
       "public": true,
       "params": [
@@ -2966,6 +2970,10 @@
       "public": false,
       "params": []
     },
+    "MISSING_LEGAL_ENTITY": {
+      "public": false,
+      "params": []
+    },
     "MISSING_OWNERSHIP_EVIDENCE": {
       "public": false,
       "params": []
@@ -3143,6 +3151,10 @@
     },
     "PARKING_REAR": {
       "public": false,
+      "params": []
+    },
+    "PARTS_RETURN_LOCATION_UNAVAILABLE": {
+      "public": true,
       "params": []
     },
     "PART_NOT_AVAILABLE": {
@@ -5243,6 +5255,10 @@
       "params": []
     },
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED": {
       "public": true,
       "params": []
     },

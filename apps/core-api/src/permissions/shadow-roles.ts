@@ -46,9 +46,10 @@ export async function syncMemberShadowFromLegacy(
   input: ShadowSyncInput,
 ): Promise<void> {
   await acquireTenantAuthorizationLock(tx, input.tenantId);
-  const member = await tx.tenantMember.findUnique({
+  const member = await tx.tenantMember.findFirst({
     where: {
-      tenant_id_user_id: { tenant_id: input.tenantId, user_id: input.userId },
+      tenant_id: input.tenantId,
+      user_id: input.userId,
     },
     select: {
       id: true,

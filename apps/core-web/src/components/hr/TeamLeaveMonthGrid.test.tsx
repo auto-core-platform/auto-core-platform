@@ -420,4 +420,24 @@ describe('TeamLeaveMonthGrid', () => {
     )
     expect(screen.queryByTestId('leave-rest-employee-1')).not.toBeInTheDocument()
   })
+
+  it('AUT-3097: uses the leave type label as tooltip when note is null and shows note when present', () => {
+    render(
+      <TeamLeaveMonthGrid
+        month='2026-08'
+        today='2026-08-03'
+        employees={employees}
+        leaveRequests={[
+          { ...bookedLeave, employeeId: 'employee-1', leaveType: 'SPECIAL', note: null },
+          { ...bookedLeave, id: 'leave-2', employeeId: 'employee-2', leaveType: 'VACATION', note: 'Eigene Notiz' },
+        ]}
+        canBook={false}
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByTestId('leave-cell-employee-1-2026-08-03')).toHaveAttribute('title', 'Sonderurlaub')
+    expect(screen.getByTestId('leave-cell-employee-2-2026-08-03')).toHaveAttribute('title', 'Eigene Notiz')
+  })
 })
