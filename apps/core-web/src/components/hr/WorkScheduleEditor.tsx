@@ -475,7 +475,7 @@ export function WorkScheduleEditor({
             <DateField id='schedule-new-effective-from' value={effectiveFrom} onChange={setEffectiveFrom} />
           </div>
           <ScheduleDaysTable t={t} days={newVersionDays} canEdit onChange={updateNewVersionDay} />
-          <WorkScheduleLeavePreview employeeId={employeeId} effectiveFrom={effectiveFrom} siteId={newVersionSiteId} days={newVersionDays} scheduleId={editingVersionId ?? undefined} />
+          <WorkScheduleLeavePreview employeeId={employeeId} effectiveFrom={effectiveFrom} siteId={newVersionSiteId} days={newVersionDays} scheduleId={editingVersionId} />
           <div className='flex flex-wrap gap-2'>
             <Button
               type='button'

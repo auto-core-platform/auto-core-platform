@@ -13,7 +13,7 @@ type WorkScheduleLeavePreviewProps = {
   siteId: string
   days: ScheduleDayFormState[]
   /** Set while a planned version is edited: saving then patches it instead of creating one. */
-  scheduleId?: string
+  scheduleId?: string | null
 }
 
 /** Open leave in days before and after a new version, shown before it is saved. */

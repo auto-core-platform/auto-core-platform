@@ -72,7 +72,7 @@ export const hrKeys = {
   leavePreview: (employeeId: string | undefined, startOn: string, endOn: string, dayPart: string = 'FULL') =>
     [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn, dayPart] as const,
   workSchedule: (employeeId: string) => [...hrKeys.all, 'work-schedule', employeeId] as const,
-  workScheduleLeavePreview: (employeeId: string, payload: unknown, scheduleId?: string) =>
+  workScheduleLeavePreview: (employeeId: string, payload: unknown, scheduleId?: string | null) =>
     [...hrKeys.all, 'work-schedule', employeeId, 'leave-preview', scheduleId ?? 'new', payload] as const,
 }
 
@@ -98,7 +98,7 @@ async function parseHrResponse<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>
 }
 
-function addQueryParameter(params: URLSearchParams, name: string, value?: string) {
+function addQueryParameter(params: URLSearchParams, name: string, value?: string | null) {
   if (value) params.set(name, value)
 }
 
@@ -511,7 +511,7 @@ export function useCreateWorkSchedule(employeeId: string) {
 export function useWorkScheduleLeavePreview(
   employeeId: string,
   payload: CreateEmployeeWorkSchedulePayload | null,
-  scheduleId?: string,
+  scheduleId?: string | null,
 ) {
   return useQuery<WorkScheduleLeavePreview, HrApiError>({
     queryKey: hrKeys.workScheduleLeavePreview(employeeId, payload, scheduleId),

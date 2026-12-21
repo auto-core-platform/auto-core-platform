@@ -40,6 +40,23 @@ export function weeklyScheduleMinutes(days: ScheduleDayInput[]): number {
 
 type ComputedConversion = Omit<LeaveConversion, 'neighbourConflict'>;
 
+/** The year's leave figures the conversion starts from. */
+interface LeaveAccount {
+  year: number;
+  annualMinutes: number;
+  allowanceMinutes: number;
+  carryoverMinutes: number;
+  hiredOn: Date | null;
+  bookings: { id: string; minutes_charged: number; end_on: Date }[];
+}
+
+interface PlannedConversion {
+  conversion: ComputedConversion;
+  bookingsAfter: { id: string; minutes_charged: number }[];
+  factor: number;
+  employeeAnnualMinutes: number;
+}
+
 interface NeighbourCheck {
   tenantId: string;
   employeeId: string;
@@ -371,21 +388,42 @@ export class HrWorkScheduleLeaveConversion {
     effectiveFrom: Date,
     days: ScheduleDayInput[],
     excludeScheduleId?: string,
-  ): Promise<{
-    conversion: ComputedConversion;
-    bookingsAfter: { id: string; minutes_charged: number }[];
-    factor: number;
-    employeeAnnualMinutes: number;
-  }> {
+  ): Promise<PlannedConversion> {
+    const today = await this.localToday(db, tenantId);
+    const [previous, account] = await Promise.all([
+      this.loadPreviousVersion(
+        db,
+        tenantId,
+        employeeId,
+        effectiveFrom,
+        excludeScheduleId,
+      ),
+      this.loadLeaveAccount(
+        db,
+        tenantId,
+        employeeId,
+        Number(today.slice(0, 4)),
+      ),
+    ]);
+    return planConversion({ today, previous, account, effectiveFrom, days });
+  }
+
+  private async localToday(db: DbClient, tenantId: string): Promise<string> {
     const site = await db.site.findFirst({
       where: { tenant_id: tenantId, code: 'MAIN', is_active: true },
       select: { timezone: true },
     });
-    const today = formatLocalDate(
-      new Date(),
-      site?.timezone ?? DEFAULT_TIME_ZONE,
-    );
-    const year = Number(today.slice(0, 4));
+    return formatLocalDate(new Date(), site?.timezone ?? DEFAULT_TIME_ZONE);
+  }
+
+  /** After a week without working time, compare with the last week that had some. */
+  private async loadPreviousVersion(
+    db: DbClient,
+    tenantId: string,
+    employeeId: string,
+    effectiveFrom: Date,
+    excludeScheduleId?: string,
+  ): Promise<{ days: ScheduleDayInput[] } | undefined> {
     const earlier = await db.employeeWorkSchedule.findMany({
       where: {
         tenant_id: tenantId,
@@ -396,16 +434,15 @@ export class HrWorkScheduleLeaveConversion {
       orderBy: { effective_from: 'desc' },
       select: SCHEDULE_DAYS_SELECT,
     });
-    // After a week without working time, compare with the last week that had some.
-    const previous = firstWorkingVersion(earlier);
-    const inEffect = effectiveFrom.toISOString().slice(0, 10) <= today;
-    const weeklyBefore = previous ? weeklyScheduleMinutes(previous.days) : 0;
-    const weeklyAfter = weeklyScheduleMinutes(days);
-    const averageAfter = averageExpectedMinutesPerWorkday(days);
-    const averageBefore = previous
-      ? averageExpectedMinutesPerWorkday(previous.days)
-      : averageAfter;
+    return firstWorkingVersion(earlier);
+  }
 
+  private async loadLeaveAccount(
+    db: DbClient,
+    tenantId: string,
+    employeeId: string,
+    year: number,
+  ): Promise<LeaveAccount> {
     const [employee, balance, bookings] = await Promise.all([
       db.employee.findFirst({
         where: { id: employeeId, tenant_id: tenantId },
@@ -429,42 +466,69 @@ export class HrWorkScheduleLeaveConversion {
         select: { id: true, minutes_charged: true, end_on: true },
       }),
     ]);
-    const bookingsAfter = bookings.filter(
-      (booking) => booking.end_on.getTime() >= effectiveFrom.getTime(),
-    );
-    const bookedAfter = sumCharged(bookingsAfter);
-
-    const converted = convertLeaveMinutes({
-      allowanceMinutes:
-        balance?.allowance_minutes ?? employee?.annual_leave_minutes ?? 0,
-      carryoverMinutes: balance?.carryover_minutes ?? 0,
-      bookedBeforeMinutes: sumCharged(bookings) - bookedAfter,
-      bookedAfterMinutes: bookedAfter,
-      hiredOn: employee?.hired_on ?? null,
-      year,
-      weeklyBefore,
-      weeklyAfter,
-    });
-    const comparable = previous !== undefined && weeklyAfter > 0;
-    const applies = comparable && inEffect;
-    const blocked = comparable && !inEffect && weeklyBefore !== weeklyAfter;
+    const annualMinutes = employee?.annual_leave_minutes ?? 0;
     return {
-      conversion: {
-        applies,
-        blocked,
-        ...converted,
-        remainingAfterMinutes: applies
-          ? converted.remainingAfterMinutes
-          : converted.remainingBeforeMinutes,
-        averageBeforeMinutes: averageBefore,
-        averageAfterMinutes: averageAfter,
-        year,
-      },
-      bookingsAfter,
-      factor: converted.factor,
-      employeeAnnualMinutes: employee?.annual_leave_minutes ?? 0,
+      year,
+      annualMinutes,
+      allowanceMinutes: balance?.allowance_minutes ?? annualMinutes,
+      carryoverMinutes: balance?.carryover_minutes ?? 0,
+      hiredOn: employee?.hired_on ?? null,
+      bookings,
     };
   }
+}
+
+/** The calculation itself, on loaded inputs. */
+function planConversion(input: {
+  today: string;
+  previous: { days: ScheduleDayInput[] } | undefined;
+  account: LeaveAccount;
+  effectiveFrom: Date;
+  days: ScheduleDayInput[];
+}): PlannedConversion {
+  const { previous, account, effectiveFrom, days } = input;
+  const inEffect = effectiveFrom.toISOString().slice(0, 10) <= input.today;
+  const weeklyBefore = previous ? weeklyScheduleMinutes(previous.days) : 0;
+  const weeklyAfter = weeklyScheduleMinutes(days);
+  const averageAfter = averageExpectedMinutesPerWorkday(days);
+  const averageBefore = previous
+    ? averageExpectedMinutesPerWorkday(previous.days)
+    : averageAfter;
+
+  const bookingsAfter = account.bookings.filter(
+    (booking) => booking.end_on.getTime() >= effectiveFrom.getTime(),
+  );
+  const bookedAfter = sumCharged(bookingsAfter);
+
+  const converted = convertLeaveMinutes({
+    allowanceMinutes: account.allowanceMinutes,
+    carryoverMinutes: account.carryoverMinutes,
+    bookedBeforeMinutes: sumCharged(account.bookings) - bookedAfter,
+    bookedAfterMinutes: bookedAfter,
+    hiredOn: account.hiredOn,
+    year: account.year,
+    weeklyBefore,
+    weeklyAfter,
+  });
+  const comparable = previous !== undefined && weeklyAfter > 0;
+  const applies = comparable && inEffect;
+  const blocked = comparable && !inEffect && weeklyBefore !== weeklyAfter;
+  return {
+    conversion: {
+      applies,
+      blocked,
+      ...converted,
+      remainingAfterMinutes: applies
+        ? converted.remainingAfterMinutes
+        : converted.remainingBeforeMinutes,
+      averageBeforeMinutes: averageBefore,
+      averageAfterMinutes: averageAfter,
+      year: account.year,
+    },
+    bookingsAfter,
+    factor: converted.factor,
+    employeeAnnualMinutes: account.annualMinutes,
+  };
 }
 
 function sumCharged(bookings: { minutes_charged: number }[]): number {

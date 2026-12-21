@@ -147,7 +147,7 @@ describe('HrWorkScheduleWriter', () => {
 
       await writer.previewLeaveConversion(
         'employee-1',
-        { ...createPayload(), effectiveFrom: from },
+        createPayload({ effectiveFrom: from }),
         'schedule-1',
       );
 

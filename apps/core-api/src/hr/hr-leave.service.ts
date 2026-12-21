@@ -545,7 +545,6 @@ export class HrLeaveService {
       currentYear,
       allowanceMinutes: dto.allowanceMinutes,
       carryoverMinutes: dto.carryoverMinutes,
-      defaultAllowanceMinutes: employee.annual_leave_minutes,
       hiredOn: employee.hired_on,
     });
     const { balance: saved, remainingMinutes } = result;
@@ -668,13 +667,18 @@ export class HrLeaveService {
       currentYear,
       allowanceMinutes,
       carryoverMinutes,
-      defaultAllowanceMinutes,
       hiredOn,
     } = input;
 
     return this.prisma.$transaction(async (tx) => {
       // Same lock order as bookings and the schedule conversion: employee first, then balance.
       await lockEmployeeForLeave(tx, tenantId, employeeId);
+      // Read under the lock: a schedule conversion may just have rescaled it.
+      const { annual_leave_minutes: defaultAllowanceMinutes } =
+        await tx.employee.findFirstOrThrow({
+          where: { id: employeeId, tenant_id: tenantId },
+          select: { annual_leave_minutes: true },
+        });
 
       const balance = await tx.employeeLeaveBalance.upsert({
         where: {

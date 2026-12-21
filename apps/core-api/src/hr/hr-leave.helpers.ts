@@ -37,7 +37,6 @@ export interface LeaveBalanceAdjustmentInput {
   currentYear: number;
   allowanceMinutes?: number;
   carryoverMinutes?: number;
-  defaultAllowanceMinutes: number;
   hiredOn?: Date | null;
 }
 
