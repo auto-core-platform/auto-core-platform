@@ -53,9 +53,27 @@ describe('Inventory count posting benchmark (e2e)', () => {
   }, 120_000);
 
   afterAll(async () => {
-    await cleanupTestTenantGraph(prisma, testTenant.tenantId);
+    if (testTenant) {
+      await runWithTenantContext(testTenant.tenantId, () =>
+        prisma.$transaction(
+          async (tx) => {
+            await tx.inventoryCountEntry.deleteMany({
+              where: { tenant_id: testTenant.tenantId },
+            });
+            await tx.inventoryCountLine.deleteMany({
+              where: { tenant_id: testTenant.tenantId },
+            });
+            await tx.inventoryCount.deleteMany({
+              where: { tenant_id: testTenant.tenantId },
+            });
+          },
+          { timeout: 60_000 },
+        ),
+      );
+      await cleanupTestTenantGraph(prisma, testTenant.tenantId);
+    }
     await teardownTestApp(app, prisma);
-  });
+  }, 120_000);
 
   it('posts 10,000 lines with 1,000 differences via API in under 10 seconds', async () => {
     const startTime = Date.now();
