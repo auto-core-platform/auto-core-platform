@@ -22,7 +22,7 @@ export const SENTRY_DATA_COLLECTION: NonNullable<
   },
 };
 
-/** Shared by beforeSend and beforeSendTransaction: redacts paths, drops bodies, cookies, client IP and other headers. */
+/** For beforeSend: redacts paths, drops bodies, cookies, client IP and other headers. */
 export function scrubSentryEvent<T extends Event>(event: T): T {
   const scrubbed = redactEventPaths(event);
   const request = scrubbed.request;
@@ -42,6 +42,27 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
   }
   if (scrubbed.user) {
     delete scrubbed.user.ip_address;
+  }
+  return scrubbed;
+}
+
+const DENIED_SPAN_ATTRIBUTES = [
+  'client.address',
+  'network.peer.address',
+  'user.ip_address',
+  'http.request.body.data',
+];
+
+/**
+ * For beforeSendSpan: redacts paths in the span name and attributes and drops client IP and body. Headers and cookies
+ * are filtered by the SDK itself (`dataCollection`).
+ */
+export function scrubSentrySpan<
+  T extends { attributes?: Record<string, unknown> },
+>(span: T): T {
+  const scrubbed = redactEventPaths(span);
+  for (const name of DENIED_SPAN_ATTRIBUTES) {
+    delete scrubbed.attributes?.[name];
   }
   return scrubbed;
 }

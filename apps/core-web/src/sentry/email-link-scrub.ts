@@ -1,9 +1,15 @@
 import { FIREBASE_EMAIL_LINK_QUERY_KEYS } from '@/auth/landing-demo-email-link'
 
 // AUT-2739: the e-mail-link login credentials (oobCode, continueUrl, ...) must not reach Sentry in any string of an
-// event: transaction name, request URL, navigation breadcrumbs (from/to), span data.
-const EMAIL_LINK_PARAM = new RegExp(`([?&#])(${FIREBASE_EMAIL_LINK_QUERY_KEYS.join('|')})=[^&#\\s"]*`, 'gi')
+// event: request URL, navigation breadcrumbs (from/to), span name and attributes.
+const EMAIL_LINK_PARAM = new RegExp(`(^|[?&#])(${FIREBASE_EMAIL_LINK_QUERY_KEYS.join('|')})=[^&#\\s"]*`, 'gi')
 const MAX_DEPTH = 12
+const EMAIL_LINK_CREDENTIAL = /[?&#](oobCode|oobLink)=/i
+
+/** Replay records page URLs that no hook can rewrite, so it stays off on a page opened from an e-mail link. */
+export function hasEmailLinkCredential(url: string): boolean {
+  return EMAIL_LINK_CREDENTIAL.test(url)
+}
 
 /** Returns the same reference when nothing needed scrubbing. */
 export function scrubEmailLinkParams<T>(value: T, depth = 0): T {

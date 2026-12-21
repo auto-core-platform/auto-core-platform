@@ -68,7 +68,8 @@ export function createSentryOptions(env: SentryEnv): BrowserOptions {
       }
       return scrubEmailLinkParams(applyChunkLoadRecoveryBeforeSend(event, hint))
     },
-    beforeSendTransaction: (event) => scrubEmailLinkParams(event),
+    // Spans are streamed (SDK v11 default), so `beforeSendTransaction` never runs.
+    beforeSendSpan: (span) => scrubEmailLinkParams(span),
     beforeBreadcrumb: (breadcrumb) => scrubEmailLinkParams(breadcrumb),
   }
 }

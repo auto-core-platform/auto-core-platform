@@ -1,7 +1,10 @@
-import type { ErrorEvent, Event } from '@sentry/node';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ErrorEvent } from '@sentry/node';
 import {
   SENTRY_DATA_COLLECTION,
   scrubSentryEvent,
+  scrubSentrySpan,
 } from './sentry-options.js';
 
 describe('Sentry options (AUT-2739)', () => {
@@ -43,15 +46,35 @@ describe('Sentry options (AUT-2739)', () => {
     });
   });
 
-  it('scrubs transactions and approval paths too', () => {
-    const event: Event = {
-      type: 'transaction',
-      transaction: 'GET /api/public/estimate-approvals/abc',
-      request: { data: 'x', headers: { 'x-acp-scope-context': 't' } },
-    };
-    const out = scrubSentryEvent(event);
-    expect(out.transaction).toBe('GET /api/public/estimate-approvals/:token');
-    expect(out.request?.data).toBeUndefined();
-    expect(out.request?.headers).toEqual({});
+  it('redacts paths and drops client IP and body from streamed spans', () => {
+    const out = scrubSentrySpan({
+      name: 'GET /api/public/estimate-approvals/abc',
+      attributes: {
+        'url.path': '/api/public/estimate-approvals/abc',
+        'url.query': 'q=Mustermann',
+        'client.address': '1.2.3.4',
+        'network.peer.address': '10.0.0.1',
+        'user.ip_address': '1.2.3.4',
+        'http.request.body.data': '{"password":"x"}',
+        'http.request.method': 'GET',
+      },
+    });
+    expect(out.name).toBe('GET /api/public/estimate-approvals/:token');
+    expect(out.attributes).toEqual({
+      'url.path': '/api/public/estimate-approvals/:token',
+      'url.query': 'q=:redacted',
+      'http.request.method': 'GET',
+    });
+  });
+
+  // beforeSendTransaction is a no-op with streamed spans, the SDK default.
+  it('is wired to the hooks that run with streamed spans', () => {
+    const source = readFileSync(
+      join(import.meta.dirname, 'instrument.ts'),
+      'utf8',
+    );
+    expect(source).toContain('beforeSend: scrubSentryEvent,');
+    expect(source).toContain('beforeSendSpan: scrubSentrySpan,');
+    expect(source).not.toContain('traceLifecycle');
   });
 });

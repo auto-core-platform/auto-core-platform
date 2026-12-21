@@ -1,6 +1,10 @@
 import 'dotenv/config';
 import * as Sentry from '@sentry/node';
-import { SENTRY_DATA_COLLECTION, scrubSentryEvent } from './sentry-options.js';
+import {
+  SENTRY_DATA_COLLECTION,
+  scrubSentryEvent,
+  scrubSentrySpan,
+} from './sentry-options.js';
 
 const dsn = process.env.SENTRY_DSN;
 
@@ -18,6 +22,7 @@ if (dsn) {
     integrations: [Sentry.prismaIntegration()],
     dataCollection: SENTRY_DATA_COLLECTION,
     beforeSend: scrubSentryEvent,
-    beforeSendTransaction: scrubSentryEvent,
+    // Spans are streamed (SDK v11 default), so `beforeSendTransaction` never runs.
+    beforeSendSpan: scrubSentrySpan,
   });
 }
