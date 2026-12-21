@@ -1303,10 +1303,10 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         );
         expect(recalc.recalculatedLeaves).toBe(0);
 
-        const reloaded = await basePrisma.leaveRequest.findUniqueOrThrow({
-          where: { id: created.body.id },
+        const reloaded = await basePrisma.leaveRequest.findFirst({
+          where: { id: created.body.id, tenant_id: tenantId },
         });
-        expect(reloaded.minutes_charged).toBe(4 * 510);
+        expect(reloaded?.minutes_charged).toBe(4 * 510);
       });
     });
 
