@@ -247,6 +247,25 @@ describe('mapInvoiceLinesToBillLines', () => {
     expect(mapped[0]?.taxRate).toBe(20)
   })
 
+  it('keeps a stored 7% export rate that the API sends as a string (AUT-2885)', () => {
+    const mapped = mapInvoiceLinesToBillLines([
+      {
+        id: 'line-4',
+        purchase_invoice_id: 'bill-1',
+        description: 'Manual',
+        quantity: '1',
+        unit_price: '10',
+        tax_rate: 0,
+        tax_code: 'INTRA_COMMUNITY',
+        export_tax_rate: '7' as unknown as number,
+        line_total: '10',
+      },
+    ])
+
+    expect(mapped[0]?.exportTaxRate).toBe(7)
+    expect(buildInvoiceItems(mapped)[0]?.exportTaxRate).toBe(7)
+  })
+
   it('marks lines without a purchase order item as manual', () => {
     const mapped = mapInvoiceLinesToBillLines([
       {

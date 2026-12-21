@@ -201,10 +201,14 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     // Prisma Decimal arrives as a JSON string ("20"); the DTO needs a number.
     taxRate: parseNumber(String(line.tax_rate), DEFAULT_TAX_RATE),
     taxCode: line.tax_code ?? DEFAULT_TAX_CODE,
-    ...(line.export_tax_rate === 19 || line.export_tax_rate === 7
-      ? { exportTaxRate: line.export_tax_rate }
-      : {}),
+    ...exportTaxRateOf(line.export_tax_rate),
   }))
+}
+
+/** Like `tax_rate`, the stored reference rate arrives as a string ("7"). */
+function exportTaxRateOf(value: unknown): Pick<BillLine, 'exportTaxRate'> {
+  const rate = Number(value)
+  return rate === 19 || rate === 7 ? { exportTaxRate: rate } : {}
 }
 
 export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {

@@ -231,6 +231,21 @@ function resolveDatevKeyedLineTarget(
   };
 }
 
+function resolveLegacyRatedNonDomesticTarget(
+  rate: string,
+  baseExpenseAccount: string,
+): ResolvedPurchaseLineTarget {
+  return {
+    expenseAccount: baseExpenseAccount,
+    buKey: null,
+    groupRate: rate,
+    blocker: {
+      code: 'PURCHASE_TAX_RATE_UNSUPPORTED',
+      message: `VAT rate ${rate}% on an intra-community, reverse charge or third-country line cannot be exported. Book this bill manually.`,
+    },
+  };
+}
+
 function resolveDatevThirdCountryTarget(
   rate: string,
   rules: AccountingExportAllocationRules,
@@ -261,6 +276,11 @@ function resolveDatevPurchaseLineTarget(
 
   if (line.tax_code === PurchaseTaxCode.DOMESTIC) {
     return resolveDatevDomesticLineTarget(rate, baseExpenseAccount, rules);
+  }
+  // Lines saved before AUT-2570 may still carry a rate, so their gross includes
+  // VAT: an IG/RC key would tax it again, a third-country account would expense it.
+  if (!line.tax_rate.isZero()) {
+    return resolveLegacyRatedNonDomesticTarget(rate, baseExpenseAccount);
   }
   if (line.tax_code === PurchaseTaxCode.INTRA_COMMUNITY) {
     const exportRate = resolveLineExportTaxRate(line);

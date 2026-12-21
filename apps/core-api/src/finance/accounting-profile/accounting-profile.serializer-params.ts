@@ -470,7 +470,15 @@ function mergeDatevSerializerParams(
       ? current?.purchaseTaxKeys
       : patch.purchaseTaxKeys === null
         ? undefined
-        : { ...current?.purchaseTaxKeys, ...patch.purchaseTaxKeys };
+        : {
+            ...current?.purchaseTaxKeys,
+            // A DTO instance can carry unsent keys as undefined; null still clears.
+            ...Object.fromEntries(
+              Object.entries(patch.purchaseTaxKeys).filter(
+                ([, key]) => key !== undefined,
+              ),
+            ),
+          };
   return {
     purchaseTaxKeys,
     thirdCountryExpenseAccount:

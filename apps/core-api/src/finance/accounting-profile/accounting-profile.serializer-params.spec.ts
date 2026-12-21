@@ -132,6 +132,22 @@ describe('AUT-2885: DATEV purchase tax keys and third-country expense account', 
     expect(resolveDatevThirdCountryExpenseAccount(merged)).toBe('3550');
   });
 
+  it('keeps a cleared key cleared when a partial patch carries it as undefined', () => {
+    const merged = mergeAccountingProfileSerializerParams(
+      { datev: { purchaseTaxKeys: { intraCommunity19: null } } },
+      {
+        datev: {
+          purchaseTaxKeys: {
+            intraCommunity19: undefined,
+            reverseCharge7: '92',
+          },
+        },
+      },
+    );
+    expect(resolveDatevPurchaseTaxKeys(merged).intraCommunity19).toBeNull();
+    expect(resolveDatevPurchaseTaxKeys(merged).reverseCharge7).toBe('92');
+  });
+
   it('rejects non-digit keys or invalid third-country account', () => {
     expect(() =>
       parseAccountingProfileSerializerParams({

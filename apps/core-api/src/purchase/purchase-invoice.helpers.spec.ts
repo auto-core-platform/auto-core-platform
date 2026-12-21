@@ -304,11 +304,22 @@ describe('purchase-invoice.helpers', () => {
             unitPrice: 100,
             taxCode: 'INTRA_COMMUNITY',
           },
+          {
+            // The web form sends 19 with every IG/RC line, also for AT.
+            description: 'AT RC with a sent reference rate',
+            quantity: 1,
+            unitPrice: 100,
+            taxCode: 'REVERSE_CHARGE',
+            exportTaxRate: 19,
+          },
         ],
         'tenant-1',
         AT_POLICY,
       );
-      expect(atResult.linesData[0].export_tax_rate).toBeNull();
+      expect(atResult.linesData.map((l) => l.export_tax_rate)).toEqual([
+        null,
+        null,
+      ]);
     });
 
     it('rejects exportTaxRate other than 19 or 7 on IG/RC lines (AUT-2885)', () => {

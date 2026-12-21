@@ -361,6 +361,34 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       expect(readiness.data[0].status).toBe('BLOCKED');
     });
 
+    it.each([
+      PurchaseTaxCode.INTRA_COMMUNITY,
+      PurchaseTaxCode.REVERSE_CHARGE,
+      PurchaseTaxCode.THIRD_COUNTRY,
+    ])(
+      'leaves out a legacy %s line that still carries VAT instead of keying it',
+      (taxCode) => {
+        const candidate = buildPurchaseInvoiceCandidate(
+          {
+            invoice: bill({
+              lines: [line('l-1', '7', '100.00', null, taxCode)],
+            }),
+            legalEntityId: 'le-1',
+            siteId: null,
+          },
+          allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+            purchaseExpenseAccount: '3400',
+            datev: { thirdCountryExpenseAccount: '3550' },
+          }),
+        );
+        expect(candidate.blockers.map((b) => b.code)).toEqual([
+          'PURCHASE_TAX_RATE_UNSUPPORTED',
+        ]);
+        expect(candidate.rows).toEqual([]);
+        expect(isLeftOutOfExport(candidate)).toBe(true);
+      },
+    );
+
     it('keeps AT (RZL) without prefill so 0% IG/RC bills stay blocked as before', () => {
       const rzlCandidate = buildPurchaseInvoiceCandidate(
         {

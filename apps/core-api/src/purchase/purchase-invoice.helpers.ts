@@ -304,9 +304,11 @@ function resolveExportTaxRate(
   exportTaxRate: number | null | undefined,
   policy: PurchaseTaxPolicy,
 ): number | null {
+  // Only the DE (DATEV) export uses a reference rate; other countries store none.
   if (
-    taxCode !== PurchaseTaxCode.INTRA_COMMUNITY &&
-    taxCode !== PurchaseTaxCode.REVERSE_CHARGE
+    policy.country !== 'DE' ||
+    (taxCode !== PurchaseTaxCode.INTRA_COMMUNITY &&
+      taxCode !== PurchaseTaxCode.REVERSE_CHARGE)
   ) {
     return null;
   }
@@ -319,7 +321,7 @@ function resolveExportTaxRate(
     }
     return exportTaxRate;
   }
-  return policy.country === 'DE' ? 19 : null;
+  return 19;
 }
 
 function poItemNotFound(): NotFoundException {

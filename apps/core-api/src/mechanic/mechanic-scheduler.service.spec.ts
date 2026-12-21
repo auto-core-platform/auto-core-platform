@@ -65,6 +65,7 @@ describe('MechanicSchedulerService', () => {
     const before = Date.now();
 
     await scheduler.run();
+    const after = Date.now();
 
     const args = (mockSystemPrisma.laborEntry.findMany as jest.Mock).mock
       .calls[0][0] as {
@@ -73,9 +74,12 @@ describe('MechanicSchedulerService', () => {
     };
     expect(args.where.ended_at).toBeNull();
     expect(args.select).toEqual({ id: true, tenant_id: true });
-    const cutoffAge = before - args.where.started_at.lt.getTime();
-    expect(cutoffAge).toBeGreaterThanOrEqual(14 * 60 * 60 * 1000);
-    expect(cutoffAge).toBeLessThan(14 * 60 * 60 * 1000 + 60_000);
+    // The scheduler reads the clock during run(), so the cutoff lies between
+    // "14 hours before the call" and "14 hours before it returned".
+    const fourteenHours = 14 * 60 * 60 * 1000;
+    const cutoff = args.where.started_at.lt.getTime();
+    expect(cutoff).toBeGreaterThanOrEqual(before - fourteenHours);
+    expect(cutoff).toBeLessThanOrEqual(after - fourteenHours);
   });
 
   it('does not overwrite ended_at or set AUTO_SHIFT_CLOSE when mechanic stops between read and write', async () => {
