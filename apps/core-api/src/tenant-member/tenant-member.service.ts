@@ -498,6 +498,28 @@ export class TenantMemberService {
     return mapTenantMember(updatedMembership);
   }
 
+  /**
+   * Activates or deactivates a tenant membership by userId (for employee lifecycle sync).
+   * Enforces the same tenant-admin, self-lockout, owner-only, and last-admin guards as PATCH.
+   */
+  async setActiveByUserId(
+    tenantId: string,
+    userId: string,
+    isActive: boolean,
+  ): Promise<void> {
+    this.assertTenantAdminAccess();
+
+    const membership = await this.systemPrisma.tenantMember.findFirst({
+      where: { tenant_id: tenantId, user_id: userId },
+      select: { id: true, is_active: true },
+    });
+    if (!membership || membership.is_active === isActive) {
+      return;
+    }
+
+    await this.update(membership.id, { isActive });
+  }
+
   async remove(id: string): Promise<void> {
     this.assertTenantAdminAccess();
 

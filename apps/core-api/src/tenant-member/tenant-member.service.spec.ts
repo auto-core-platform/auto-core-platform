@@ -1285,4 +1285,65 @@ describe('TenantMemberService', () => {
       emailSent: true,
     });
   });
+
+  describe('setActiveByUserId (AUT-3043)', () => {
+    it('deactivates membership scoped by tenant_id and user_id', async () => {
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'owner-uid',
+        tenantId: 'tenant-1',
+        role: 'OWNER',
+      });
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValue({
+        id: 'member-1',
+        is_active: true,
+      });
+      const updateSpy = jest
+        .spyOn(service, 'update')
+        .mockResolvedValue({});
+
+      await service.setActiveByUserId('tenant-1', 'user-sales-1', false);
+
+      expect(mockSystemPrisma.tenantMember.findFirst).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', user_id: 'user-sales-1' },
+        select: { id: true, is_active: true },
+      });
+      expect(updateSpy).toHaveBeenCalledWith('member-1', { isActive: false });
+      updateSpy.mockRestore();
+    });
+
+    it('is a no-op when membership is already in desired state or missing', async () => {
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'owner-uid',
+        tenantId: 'tenant-1',
+        role: 'OWNER',
+      });
+      const updateSpy = jest
+        .spyOn(service, 'update')
+        .mockResolvedValue({});
+
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValueOnce(null);
+      await service.setActiveByUserId('tenant-1', 'user-none', false);
+
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValueOnce({
+        id: 'member-1',
+        is_active: false,
+      });
+      await service.setActiveByUserId('tenant-1', 'user-sales-1', false);
+
+      expect(updateSpy).not.toHaveBeenCalled();
+      updateSpy.mockRestore();
+    });
+
+    it('forbids non-admin caller (SALES)', async () => {
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'sales-uid',
+        tenantId: 'tenant-1',
+        role: 'SALES',
+      });
+
+      await expect(
+        service.setActiveByUserId('tenant-1', 'user-sales-1', false),
+      ).rejects.toThrow(ForbiddenException);
+    });
+  });
 });

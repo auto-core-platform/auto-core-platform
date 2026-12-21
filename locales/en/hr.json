@@ -154,11 +154,26 @@
       "handover": "Hand orders over to",
       "unassign": "Remove assignment",
       "confirm": "Deactivate",
+      "lockLogin": "Also lock access for {{email}}",
+      "lockLoginNoEmail": "Also lock linked access",
+      "loginAlreadyLocked": "Access ({{email}}) is already locked.",
+      "loginLockAdminOnly": "Linked account: {{email}}. Only owners or admins can lock access.",
+      "loginLockSelf": "Cannot lock your own account ({{email}}).",
+      "loginLockOwnerOnly": "Only owners can lock {{email}}.",
+      "loginLockLastAdmin": "Cannot lock the last admin account ({{email}}).",
       "status": {
         "SCHEDULED": "Scheduled",
         "INTAKE": "Intake",
         "IN_PROGRESS": "In progress"
       }
+    },
+    "activateDialog": {
+      "title": "Activate {{name}}?",
+      "description": "Access for {{email}} is currently locked.",
+      "unlockLogin": "Also unlock access for {{email}}",
+      "unlockLoginNoEmail": "Also unlock linked access",
+      "unlockLoginAdminOnly": "Only owners or admins can unlock access.",
+      "confirm": "Activate"
     },
     "duplicate": {
       "active": "An active employee “{{name}}” already exists.",

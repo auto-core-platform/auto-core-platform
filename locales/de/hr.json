@@ -154,11 +154,26 @@
       "handover": "Aufträge übergeben an",
       "unassign": "Zuordnung entfernen",
       "confirm": "Deaktivieren",
+      "lockLogin": "Zugang von {{email}} auch sperren",
+      "lockLoginNoEmail": "Verknüpften Zugang auch sperren",
+      "loginAlreadyLocked": "Zugang ({{email}}) ist bereits gesperrt.",
+      "loginLockAdminOnly": "Verknüpftes Konto: {{email}}. Nur Inhaber oder Administratoren können den Zugang sperren.",
+      "loginLockSelf": "Eigenes Konto ({{email}}) kann nicht gesperrt werden.",
+      "loginLockOwnerOnly": "Nur Inhaber können das Konto {{email}} sperren.",
+      "loginLockLastAdmin": "Letztes Administratorkonto ({{email}}) kann nicht gesperrt werden.",
       "status": {
         "SCHEDULED": "Geplant",
         "INTAKE": "Annahme",
         "IN_PROGRESS": "In Arbeit"
       }
+    },
+    "activateDialog": {
+      "title": "{{name}} aktivieren?",
+      "description": "Der Zugang von {{email}} ist derzeit gesperrt.",
+      "unlockLogin": "Zugang von {{email}} auch entsperren",
+      "unlockLoginNoEmail": "Verknüpften Zugang auch entsperren",
+      "unlockLoginAdminOnly": "Nur Inhaber oder Administratoren können den Zugang entsperren.",
+      "confirm": "Aktivieren"
     },
     "duplicate": {
       "active": "Es gibt bereits einen aktiven Mitarbeiter „{{name}}“.",
