@@ -330,14 +330,12 @@ describe('HrStaffAvailabilityService', () => {
         const workday = new HrWorkdayService(
           prisma as never,
           {
-            getOrCreateSettings: jest
-              .fn()
-              .mockResolvedValue(
-                await workshopSettings.getSettingsForSite(TENANT_ID, SITE_ID),
-              ),
+            getOrCreateSettings: jest.fn().mockResolvedValue({
+              id: SITE_ID,
+              ...(await workshopSettings.getSettingsForSite(TENANT_ID, SITE_ID)),
+            }),
           } as never,
           {} as never,
-          siteContext as never,
         );
 
         const mcp = await service.getStaffAvailability({

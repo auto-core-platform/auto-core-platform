@@ -132,6 +132,7 @@ describe('HrWorkdayService', () => {
   let service: HrWorkdayService;
   const mockPrisma = {
     site: { findFirst: jest.fn() },
+    workshopOpeningHour: { findMany: jest.fn() },
     workshopHoliday: { findMany: jest.fn() },
     employeeWorkSchedule: { findMany: jest.fn() },
   };
@@ -142,6 +143,8 @@ describe('HrWorkdayService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPrisma.workshopOpeningHour.findMany.mockResolvedValue([]);
+    mockPrisma.workshopHoliday.findMany.mockResolvedValue([]);
     mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue(
       createEmployeeSchedule(),
     );
@@ -430,8 +433,9 @@ describe('HrWorkdayService', () => {
   });
 
   describe('loadTenantCalendar', () => {
-    it('loads settings and holidays from DB', async () => {
+    it('loads MAIN site settings and holidays from DB without SiteContextService', async () => {
       mockSettingsService.getOrCreateSettings.mockResolvedValue({
+        id: 's1',
         timezone: 'Europe/Vienna',
         openingHours: createOpeningHours(),
       });
@@ -441,8 +445,113 @@ describe('HrWorkdayService', () => {
       expect(result.timezone).toBe('Europe/Vienna');
       expect(result.openingHours).toHaveLength(7);
       expect(mockPrisma.workshopHoliday.findMany).toHaveBeenCalledWith({
-        where: { tenant_id: 't1', site_id: { in: [] } },
+        where: { tenant_id: 't1', site_id: 's1' },
       });
+    });
+  });
+
+  describe('per-site calendars (AUT-3081)', () => {
+    const makeHoliday = (id: string, siteId: string, isoDate: string): WorkshopHoliday => ({
+      id,
+      tenant_id: 't1',
+      site_id: siteId,
+      name: `Holiday ${siteId} ${isoDate}`,
+      observed_on: new Date(`${isoDate}T00:00:00.000Z`),
+      repeats_annually: false,
+      is_closed: true,
+      open_time: null,
+      close_time: null,
+      source: 'MANUAL',
+      external_id: null,
+    });
+
+    const makeHours = (siteId: string, closedWeekdays: number[]): WorkshopOpeningHour[] =>
+      createOpeningHours().map((h) => ({
+        ...h,
+        id: `${siteId}-${h.weekday}`,
+        site_id: siteId,
+        is_closed: closedWeekdays.includes(h.weekday),
+      }));
+
+    it('uses only the employee schedule site holidays and opening hours (ignores other sites)', async () => {
+      const wienSchedule = { ...createEmployeeSchedule()[0], site_id: 'site-wien' };
+      mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([wienSchedule]);
+      mockPrisma.workshopOpeningHour.findMany.mockResolvedValue(
+        makeHours('site-wien', [6, 7]),
+      );
+      // 2027-04-05 (Mon) closed in Graz only; 2027-04-06 (Tue) closed in Wien only.
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([
+        makeHoliday('h-graz', 'site-graz', '2027-04-05'),
+        makeHoliday('h-wien', 'site-wien', '2027-04-06'),
+      ]);
+
+      const result = await service.countChargeable(
+        't1',
+        'emp-1',
+        '2027-04-05',
+        '2027-04-09',
+        'Europe/Vienna',
+        makeHours('site-main', [6, 7]),
+        [],
+      );
+
+      // Mon 05.04. is NOT closed in Wien, Tue 06.04. IS closed in Wien -> 4 workdays (4 * 540 = 2160)
+      expect(result).toEqual({ minutes: 4 * 540, workdays: 4 });
+      expect(mockPrisma.workshopOpeningHour.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: 't1', site_id: { in: ['site-wien'] } },
+        orderBy: { weekday: 'asc' },
+      });
+      expect(mockPrisma.workshopHoliday.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: 't1', site_id: { in: ['site-wien'] } },
+      });
+    });
+
+    it('switches site calendar mid-range when employee work schedule site_id changes', async () => {
+      const wienSchedule = {
+        ...createEmployeeSchedule()[0],
+        id: 'sched-wien',
+        site_id: 'site-wien',
+        effective_from: new Date('2027-01-01T00:00:00.000Z'),
+      };
+      const grazSchedule = {
+        ...createEmployeeSchedule()[0],
+        id: 'sched-graz',
+        site_id: 'site-graz',
+        effective_from: new Date('2027-04-07T00:00:00.000Z'),
+      };
+      mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([
+        wienSchedule,
+        grazSchedule,
+      ]);
+      // Wien is open Mon-Fri; Graz is additionally closed on Fridays (weekday 5).
+      mockPrisma.workshopOpeningHour.findMany.mockResolvedValue([
+        ...makeHours('site-wien', [6, 7]),
+        ...makeHours('site-graz', [5, 6, 7]),
+      ]);
+      // 2027-04-05 (Mon) closed in Graz only; 2027-04-06 (Tue) closed in Wien only;
+      // 2027-04-08 (Thu) closed in Graz only.
+      mockPrisma.workshopHoliday.findMany.mockResolvedValue([
+        makeHoliday('h-graz-mon', 'site-graz', '2027-04-05'),
+        makeHoliday('h-wien-tue', 'site-wien', '2027-04-06'),
+        makeHoliday('h-graz-thu', 'site-graz', '2027-04-08'),
+      ]);
+
+      const result = await service.countChargeable(
+        't1',
+        'emp-1',
+        '2027-04-05',
+        '2027-04-09',
+        'Europe/Vienna',
+        makeHours('site-main', [6, 7]),
+        [],
+      );
+
+      // Mon 05.04 (Wien, open) -> +540
+      // Tue 06.04 (Wien, holiday) -> 0
+      // Wed 07.04 (Graz, open) -> +540
+      // Thu 08.04 (Graz, holiday) -> 0
+      // Fri 09.04 (Graz, closed weekday) -> 0
+      expect(result).toEqual({ minutes: 2 * 540, workdays: 2 });
     });
   });
 });
