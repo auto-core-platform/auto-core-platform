@@ -1160,6 +1160,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVENTORY_COUNT_UNCOUNTED_LINES',
   // Four-eyes rule: the completer may not post a stocktake (AUT-2122).
   'INVENTORY_COUNT_FOUR_EYES_REQUIRED',
+  // Backdated count timestamp outside [openedAt, now] (AUT-3156).
+  'INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE',
   // AUT-2261: domain codes that were masked as HTTP_400/HTTP_422.
   'ACCOUNTING_MAPPING_INCOMPLETE',
   'COST_BEARER_PAYER_AMBIGUOUS',

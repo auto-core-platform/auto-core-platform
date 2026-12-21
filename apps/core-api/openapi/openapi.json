@@ -69531,6 +69531,9 @@
           "countedAt": {
             "type": "string"
           },
+          "createdAt": {
+            "type": "string"
+          },
           "countedByUserId": {
             "type": "string",
             "nullable": true
@@ -69554,6 +69557,7 @@
           "id",
           "quantity",
           "countedAt",
+          "createdAt",
           "assumedZero",
           "ledgerSeqAtCount"
         ]
@@ -69620,12 +69624,17 @@
           "onHandAtCount": {
             "type": "string",
             "nullable": true,
-            "description": "On-hand when the latest entry was counted (completed or posted counts)."
+            "description": "On-hand when the latest entry was counted (counting, completed or posted counts; hidden on blind counts while counting)."
           },
           "bookingDifference": {
             "type": "string",
             "nullable": true,
-            "description": "Difference posting books (completed) or booked (posted): counted minus on-hand at count."
+            "description": "Difference posting books (counting/completed) or booked (posted): counted minus on-hand at count."
+          },
+          "movedBetweenCountAndEntry": {
+            "type": "string",
+            "nullable": true,
+            "description": "Net stock movement on this bin between countedAt and when the entry was recorded (createdAt); null when zero or hidden."
           },
           "alreadyBookedByCountNumber": {
             "type": "string",
@@ -69916,6 +69925,10 @@
           "installationId": {
             "type": "string",
             "description": "autoscan InstallationId for scanner entries."
+          },
+          "countedAt": {
+            "type": "string",
+            "description": "Optional count timestamp (ISO 8601). Defaults to now; must lie between openedAt and now."
           }
         },
         "required": [

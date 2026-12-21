@@ -30,6 +30,10 @@ interface FourEyesState {
   }) => Promise<unknown[]>;
   /** Staged reservations returned inside the posting transaction. */
   stagedQuantity?: number;
+  /** Ledger moves returned by inventoryTransaction.findMany. */
+  moves?: unknown[];
+  /** Custom inventoryTransaction.findMany handler for multi-chunk tests. */
+  movesFindMany?: (args: unknown) => Promise<unknown[]>;
 }
 
 function buildHarness(
@@ -52,7 +56,11 @@ function buildHarness(
     catalog_item: { sku: 'SKU-1' },
     location: { code: 'BIN-1' },
     entries: [
-      { quantity: new Decimal(state.counted ?? 8), ledger_seq_at_count: 5n },
+      {
+        quantity: new Decimal(state.counted ?? 8),
+        ledger_seq_at_count: 5n,
+        createdAt: new Date('2026-01-01T10:00:00Z'),
+      },
     ],
   };
   const rawQueries: Array<{ sql: string; values: unknown[] }> = [];
@@ -107,7 +115,9 @@ function buildHarness(
       },
       updateMany: record('stock-update-lock', { count: 1 }),
     },
-    inventoryTransaction: { findMany: record('moves') },
+    inventoryTransaction: {
+      findMany: state.movesFindMany ?? record('moves', state.moves ?? []),
+    },
     partsReservation: {
       findMany: () => {
         calls.push('staged');
@@ -459,5 +469,94 @@ describe('InventoryCountPostingService', () => {
     });
     expect(calls).toContain('staged');
     expect(calls).not.toContain('ledger');
+  });
+
+  it('AUT-3156: lineStates returns onHandAtCount, difference, and movedBetweenCountAndEntry during COUNTING', async () => {
+    const { service } = buildHarness(new Map([['item-1', COST]]), {
+      counted: 11,
+      moves: [
+        {
+          item_id: 'item-1',
+          location_id: 'bin-1',
+          seq: 6n,
+          quantity: new Decimal(-1),
+          reason: 'SHRINKAGE',
+          reference_id: null,
+          createdAt: new Date('2026-01-01T09:30:00Z'),
+        },
+      ],
+    });
+
+    const states = await service.lineStates(
+      { tenantId: 't-1', siteId: 'site-1' },
+      'count-1',
+      'COUNTING',
+      'IV-1',
+    );
+    const state = states.get('line-1');
+    expect(state?.onHandAtCount.toString()).toBe('11');
+    expect(state?.difference.toString()).toBe('0');
+    expect(state?.movedBetweenCountAndEntry?.toString()).toBe('-1');
+  });
+
+  it('AUT-3154: reads later moves in item chunks and keeps the backdated movement figures', async () => {
+    const manyLines = Array.from({ length: 2_500 }, (_, index) => ({
+      id: `line-${index}`,
+      catalog_item_id: `item-${index}`,
+      location_id: 'bin-1',
+      catalog_item: { sku: `SKU-${index}` },
+      location: { code: 'BIN-1' },
+      entries: [
+        {
+          quantity: new Decimal(1),
+          ledger_seq_at_count: 5n,
+          createdAt: new Date('2026-01-01T10:00:00Z'),
+        },
+      ],
+    }));
+    const moveQueries: unknown[] = [];
+    const { service } = buildHarness(new Map(), {
+      lines: manyLines,
+      movesFindMany: (args) => {
+        moveQueries.push(args);
+        const { where } = args as { where: { item_id: { in: string[] } } };
+        return Promise.resolve(
+          where.item_id.in.includes('item-2400')
+            ? [
+                {
+                  item_id: 'item-2400',
+                  location_id: 'bin-1',
+                  seq: 6n,
+                  quantity: new Decimal(-1),
+                  reason: 'SHRINKAGE',
+                  reference_id: null,
+                  createdAt: new Date('2026-01-01T09:30:00Z'),
+                },
+              ]
+            : [],
+        );
+      },
+    });
+
+    const states = await service.lineStates(
+      { tenantId: 't-1', siteId: 'site-1' },
+      'count-big',
+      'COUNTING',
+      'IV-1',
+    );
+
+    expect(moveQueries).toHaveLength(2);
+    expect(moveQueries[1]).toMatchObject({
+      where: {
+        tenant_id: 't-1',
+        site_id: 'site-1',
+        location_id: { in: ['bin-1'] },
+        seq: { gt: 5n },
+      },
+      select: { createdAt: true },
+    });
+    const state = states.get('line-2400');
+    expect(state?.onHandAtCount.toString()).toBe('1');
+    expect(state?.movedBetweenCountAndEntry?.toString()).toBe('-1');
   });
 });

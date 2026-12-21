@@ -6,6 +6,8 @@ import { PrismaService } from '../../src/prisma/prisma.service.js';
 export const BENCHMARK_TOTAL_LINES = 10_000;
 export const BENCHMARK_DIFFERENCE_LINES = 1_000;
 const SEED_CHUNK_SIZE = 2_000;
+/** More than 50 bins, so posting takes the OR stock lookup like a site count. */
+const BENCHMARK_BINS = 100;
 
 export async function seedInventoryCountBenchmark(
   tenantPrisma: PrismaService,
@@ -22,16 +24,20 @@ export async function seedInventoryCountBenchmark(
       site_id: siteId,
     },
   });
-  const bin = await tenantPrisma.storageLocation.create({
-    data: {
-      tenant_id: tenantId,
-      code: 'BIN-BENCH-1',
-      name: 'Benchmark bin',
-      type: LocationType.bin,
-      site_id: siteId,
-      parent_id: warehouse.id,
-    },
-  });
+  const binIds: string[] = [];
+  for (let index = 0; index < BENCHMARK_BINS; index += 1) {
+    const bin = await tenantPrisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        code: `BIN-BENCH-${index + 1}`,
+        name: `Benchmark bin ${index + 1}`,
+        type: LocationType.bin,
+        site_id: siteId,
+        parent_id: warehouse.id,
+      },
+    });
+    binIds.push(bin.id);
+  }
 
   const itemIds = Array.from({ length: BENCHMARK_TOTAL_LINES }, () =>
     randomUUID(),
@@ -52,11 +58,11 @@ export async function seedInventoryCountBenchmark(
   }
 
   for (const chunk of chunkArray(
-    itemIds.map((catalogItemId) => ({
+    itemIds.map((catalogItemId, index) => ({
       tenant_id: tenantId,
       site_id: siteId,
       catalog_item_id: catalogItemId,
-      location_id: bin.id,
+      location_id: binIds[index % BENCHMARK_BINS],
       quantity_on_hand: 10,
     })),
     SEED_CHUNK_SIZE,
@@ -91,7 +97,7 @@ export async function seedInventoryCountBenchmark(
       count_id: count.id,
       site_id: siteId,
       catalog_item_id: itemIds[index],
-      location_id: bin.id,
+      location_id: binIds[index % BENCHMARK_BINS],
       expected_qty_snapshot: 10,
       counted_qty: index < BENCHMARK_DIFFERENCE_LINES ? 7 : 10,
     })),

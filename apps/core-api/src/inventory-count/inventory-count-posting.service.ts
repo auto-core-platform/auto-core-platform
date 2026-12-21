@@ -44,6 +44,8 @@ export interface CountLineState {
   difference: Decimal;
   /** Number of another stocktake that already booked this bin after the entry (completed counts only). */
   alreadyBookedBy?: string;
+  /** Net stock movement between counted_at and entry createdAt. */
+  movedBetweenCountAndEntry?: Decimal;
 }
 
 import Decimal = Prisma.Decimal;
@@ -232,6 +234,8 @@ async function lockStockRowsInOrder(
   }
   const uniqueKeys = uniqueStockKeys(keys);
   const idRows = await findStocksByKeys(tx, tenantId, siteId, uniqueKeys, true);
+  // Code-unit order equals Postgres ORDER BY id for lowercase UUIDs, so the
+  // order also holds across chunks.
   const sortedIds = [...new Set(idRows.map((row) => row.id))].sort();
   if (sortedIds.length === 0) {
     return [];
@@ -474,12 +478,15 @@ export class InventoryCountPostingService {
       return this.postedLineStates(access, countId, countNumber);
     }
     const states = new Map<string, CountLineState>();
-    if (status !== InventoryCountStatus.COMPLETED) {
+    if (
+      status !== InventoryCountStatus.COUNTING &&
+      status !== InventoryCountStatus.COMPLETED
+    ) {
       return states;
     }
-    // Completed counts are short-lived (posted or cancelled soon), so the
-    // movement window since the entries stays bounded. Read-only and not in
-    // one transaction: `post` recomputes under lock, this is display only.
+    // Counting and completed counts are short-lived, so the movement window
+    // since the entries stays bounded. Read-only and not in one transaction:
+    // `post` recomputes under lock, this is display only.
     const inputs = await this.loadPostingInputs(
       this.prisma,
       access.tenantId,
@@ -492,6 +499,7 @@ export class InventoryCountPostingService {
         onHandAtCount: input.onHandAtCount,
         difference: input.countedQty.sub(input.onHandAtCount),
         alreadyBookedBy: input.countPostedSinceEntry ?? undefined,
+        movedBetweenCountAndEntry: input.movedBetweenCountAndEntry,
       });
     }
     return states;
@@ -621,13 +629,14 @@ export class InventoryCountPostingService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     siteId: string,
-    lines: readonly { catalog_item_id: string }[],
+    lines: readonly { catalog_item_id: string; location_id: string }[],
     minSeq: bigint,
   ) {
     if (lines.length === 0) {
       return [];
     }
     const itemIds = [...new Set(lines.map((line) => line.catalog_item_id))];
+    const locationIds = [...new Set(lines.map((line) => line.location_id))];
     const chunks = chunkArray(itemIds, STOCK_LOCK_CHUNK_SIZE);
     const moves: Array<{
       item_id: string;
@@ -636,6 +645,7 @@ export class InventoryCountPostingService {
       quantity: Decimal;
       reason: StockAdjustmentReason | null;
       reference_id: string | null;
+      createdAt: Date;
     }> = [];
     for (const chunk of chunks) {
       const batch = await tx.inventoryTransaction.findMany({
@@ -643,6 +653,7 @@ export class InventoryCountPostingService {
           tenant_id: tenantId,
           site_id: siteId,
           item_id: { in: chunk },
+          location_id: { in: locationIds },
           seq: { gt: minSeq },
         },
         orderBy: { seq: 'asc' },
@@ -653,6 +664,7 @@ export class InventoryCountPostingService {
           quantity: true,
           reason: true,
           reference_id: true,
+          createdAt: true,
         },
       });
       moves.push(...batch);
@@ -680,7 +692,7 @@ export class InventoryCountPostingService {
         catalog_item: { select: { sku: true } },
         location: { select: { code: true } },
         entries: {
-          orderBy: [{ counted_at: 'desc' }, { createdAt: 'desc' }],
+          orderBy: [{ createdAt: 'desc' }],
           take: 1,
         },
       },
@@ -754,6 +766,13 @@ export class InventoryCountPostingService {
           : new Decimal(0);
       const moves =
         movesByKey.get(`${line.catalog_item_id}|${line.location_id}`) ?? [];
+      const movedBetweenCountAndEntry = moves
+        .filter(
+          (move) =>
+            move.seq > latest.ledger_seq_at_count &&
+            move.createdAt <= latest.createdAt,
+        )
+        .reduce((sum, move) => sum.add(move.quantity), new Decimal(0));
       return {
         lineId: line.id,
         itemId: line.catalog_item_id,
@@ -773,6 +792,7 @@ export class InventoryCountPostingService {
               move.reason === INVENTORY_COUNT_REASON &&
               otherCountNumbers.has(move.reference_id ?? ''),
           )?.reference_id ?? null,
+        movedBetweenCountAndEntry,
         currentOnHand,
         currentReserved:
           stock?.quantity_reserved != null

@@ -21322,6 +21322,7 @@ export interface components {
             id: string;
             quantity: string;
             countedAt: string;
+            createdAt: string;
             countedByUserId?: string | null;
             countedByUserName?: string | null;
             installationId?: string | null;
@@ -21351,10 +21352,12 @@ export interface components {
             /** @description The latest count is far off the quantity at opening (tolerance 50 %); entering the same quantity twice confirms it. Also set on blind counts, which hide the quantity itself. */
             implausible: boolean;
             countedQty?: string | null;
-            /** @description On-hand when the latest entry was counted (completed or posted counts). */
+            /** @description On-hand when the latest entry was counted (counting, completed or posted counts; hidden on blind counts while counting). */
             onHandAtCount?: string | null;
-            /** @description Difference posting books (completed) or booked (posted): counted minus on-hand at count. */
+            /** @description Difference posting books (counting/completed) or booked (posted): counted minus on-hand at count. */
             bookingDifference?: string | null;
+            /** @description Net stock movement on this bin between countedAt and when the entry was recorded (createdAt); null when zero or hidden. */
+            movedBetweenCountAndEntry?: string | null;
             /** @description Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again. */
             alreadyBookedByCountNumber?: string | null;
             /** @description Workshop order ID when this line sits in a staging tote assigned to an order. */
@@ -21435,6 +21438,8 @@ export interface components {
             quantity: number;
             /** @description autoscan InstallationId for scanner entries. */
             installationId?: string;
+            /** @description Optional count timestamp (ISO 8601). Defaults to now; must lie between openedAt and now. */
+            countedAt?: string;
         };
         CompleteInventoryCountDto: {
             /**

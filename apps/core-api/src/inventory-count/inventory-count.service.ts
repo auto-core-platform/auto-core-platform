@@ -33,6 +33,7 @@ import type {
 } from './dto/inventory-count-response.dto.js';
 import {
   markCounterFinished,
+  parseAndAssertCountedAt,
   recordCountEntry,
   recordZeroEntries,
 } from './inventory-count-entry.js';
@@ -263,6 +264,7 @@ export class InventoryCountService {
     const userId = await this.resolveUserId();
     await this.prisma.$transaction(async (tx) => {
       const count = await this.requireStatus(tx, access, id, [OPEN, COUNTING]);
+      const countedAt = parseAndAssertCountedAt(dto.countedAt, count.opened_at);
       const line = await tx.inventoryCountLine.findFirst({
         where: { id: lineId, count_id: count.id, tenant_id: access.tenantId },
         select: { id: true },
@@ -278,6 +280,7 @@ export class InventoryCountService {
         quantity: new Decimal(dto.quantity),
         userId,
         installationId: dto.installationId ?? null,
+        countedAt,
       });
     });
     return this.load(this.prisma, access, id);

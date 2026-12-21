@@ -43,7 +43,7 @@ export const INVENTORY_COUNT_INCLUDE = {
       catalog_item: { select: { sku: true, name: true } },
       location: { select: { code: true, type: true } },
       entries: {
-        orderBy: [{ counted_at: 'asc' }, { createdAt: 'asc' }],
+        orderBy: [{ createdAt: 'asc' }],
         include: {
           counted_by: ACTOR_SELECT,
         },
@@ -92,6 +92,7 @@ function serializeEntry(
     id: entry.id,
     quantity: entry.quantity.toString(),
     countedAt: entry.counted_at.toISOString(),
+    createdAt: entry.createdAt.toISOString(),
     countedByUserId: entry.counted_by_user_id,
     countedByUserName: actorLabel(entry.counted_by, tenantId),
     installationId: entry.installation_id,
@@ -100,11 +101,25 @@ function serializeEntry(
   };
 }
 
-function serializeLineState(state: CountLineState | undefined) {
+function serializeLineState(
+  state: CountLineState | undefined,
+  hideExpected: boolean,
+) {
+  if (hideExpected || !state) {
+    return {
+      onHandAtCount: null,
+      bookingDifference: null,
+      movedBetweenCountAndEntry: null,
+      alreadyBookedByCountNumber: state?.alreadyBookedBy ?? null,
+    };
+  }
+  const moved = state.movedBetweenCountAndEntry;
   return {
-    onHandAtCount: state?.onHandAtCount.toString() ?? null,
-    bookingDifference: state?.difference.toString() ?? null,
-    alreadyBookedByCountNumber: state?.alreadyBookedBy ?? null,
+    onHandAtCount: state.onHandAtCount.toString(),
+    bookingDifference: state.difference.toString(),
+    movedBetweenCountAndEntry:
+      moved && !moved.isZero() ? moved.toString() : null,
+    alreadyBookedByCountNumber: state.alreadyBookedBy ?? null,
   };
 }
 
@@ -134,7 +149,7 @@ function serializeLine(
     recountRequested: line.recount_requested,
     implausible: isCountImplausible(line.expected_qty_snapshot, line.entries),
     countedQty: line.counted_qty?.toString() ?? null,
-    ...serializeLineState(state),
+    ...serializeLineState(state, hideExpected),
     stagingOrderId: staging?.stagingOrderId ?? null,
     stagingOrderNumber: staging?.stagingOrderNumber ?? null,
     hasStagedParts: staging?.hasStagedParts ?? false,
