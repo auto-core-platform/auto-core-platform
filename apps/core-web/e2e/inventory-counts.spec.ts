@@ -2142,6 +2142,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await expect(link).toHaveAttribute('href', '/workshop/orders/wo-70')
     expect(await pageOverflow(page)).toBe(0)
     expect(await controlsShorterThan44(page.getByTestId('inventory-count-line').first())).toEqual([])
+    await orderNotice.scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'inventory-count-staging-tote-link-de-375')
 
     await link.click()
