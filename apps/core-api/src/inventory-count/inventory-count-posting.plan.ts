@@ -19,6 +19,8 @@ export interface CountPostingLineInput {
    * item/bin after the entry's ledger position (overlapping counts): its number.
    */
   countPostedSinceEntry?: string | null;
+  /** Net stock movement between counted_at and entry createdAt. */
+  movedBetweenCountAndEntry?: Decimal;
 }
 
 export interface CountPostingRow {

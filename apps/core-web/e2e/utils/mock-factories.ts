@@ -1200,6 +1200,7 @@ export const createMockInventoryCountLine = (
   countedQty: null,
   onHandAtCount: null,
   bookingDifference: null,
+  movedBetweenCountAndEntry: null,
   alreadyBookedByCountNumber: null,
   entries: [],
   ...overrides,

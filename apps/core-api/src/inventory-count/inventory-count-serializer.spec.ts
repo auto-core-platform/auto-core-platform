@@ -38,6 +38,7 @@ function build(user: {
             id: 'entry-1',
             quantity: new Prisma.Decimal(3),
             counted_at: new Date('2026-01-01T10:00:00Z'),
+            createdAt: new Date('2026-01-01T10:00:00Z'),
             counted_by_user_id: 'user-1',
             counted_by: actor,
             installation_id: null,

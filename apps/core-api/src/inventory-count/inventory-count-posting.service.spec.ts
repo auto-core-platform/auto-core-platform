@@ -39,7 +39,11 @@ function buildHarness(
     catalog_item: { sku: 'SKU-1' },
     location: { code: 'BIN-1' },
     entries: [
-      { quantity: new Decimal(state.counted ?? 8), ledger_seq_at_count: 5n },
+      {
+        quantity: new Decimal(state.counted ?? 8),
+        ledger_seq_at_count: 5n,
+        createdAt: new Date('2026-01-01T10:00:00Z'),
+      },
     ],
   };
   const tx = {

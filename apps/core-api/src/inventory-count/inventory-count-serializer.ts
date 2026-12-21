@@ -39,7 +39,7 @@ export const INVENTORY_COUNT_INCLUDE = {
       catalog_item: { select: { sku: true, name: true } },
       location: { select: { code: true } },
       entries: {
-        orderBy: [{ counted_at: 'asc' }, { createdAt: 'asc' }],
+        orderBy: [{ createdAt: 'asc' }],
         include: {
           counted_by: ACTOR_SELECT,
         },
@@ -88,6 +88,7 @@ function serializeEntry(
     id: entry.id,
     quantity: entry.quantity.toString(),
     countedAt: entry.counted_at.toISOString(),
+    createdAt: entry.createdAt.toISOString(),
     countedByUserId: entry.counted_by_user_id,
     countedByUserName: actorLabel(entry.counted_by, tenantId),
     installationId: entry.installation_id,
@@ -96,10 +97,22 @@ function serializeEntry(
   };
 }
 
-function serializeLineState(state: CountLineState | undefined) {
+function serializeLineState(
+  state: CountLineState | undefined,
+  hideExpected: boolean,
+) {
+  const movedBetween = state?.movedBetweenCountAndEntry;
   return {
-    onHandAtCount: state?.onHandAtCount.toString() ?? null,
-    bookingDifference: state?.difference.toString() ?? null,
+    onHandAtCount: hideExpected
+      ? null
+      : (state?.onHandAtCount.toString() ?? null),
+    bookingDifference: hideExpected
+      ? null
+      : (state?.difference.toString() ?? null),
+    movedBetweenCountAndEntry:
+      hideExpected || !movedBetween || movedBetween.isZero()
+        ? null
+        : movedBetween.toString(),
     alreadyBookedByCountNumber: state?.alreadyBookedBy ?? null,
   };
 }
@@ -129,7 +142,7 @@ function serializeLine(
     recountRequested: line.recount_requested,
     implausible: isCountImplausible(line.expected_qty_snapshot, line.entries),
     countedQty: line.counted_qty?.toString() ?? null,
-    ...serializeLineState(state),
+    ...serializeLineState(state, hideExpected),
     entries: line.entries.map((entry) => serializeEntry(entry, tenantId)),
   };
 }

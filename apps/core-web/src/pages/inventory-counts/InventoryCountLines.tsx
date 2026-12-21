@@ -18,12 +18,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { filterLines, isAssumedZero, lineDifference, lineDifferenceValue, movedSinceOpen, pageOfLines, sortLines, valuationApplies, type LineFilter, type LineSort } from './inventory-count-logic'
 import { InventoryCountDifferenceSummary } from './InventoryCountDifferenceSummary'
 import { RecountCheckbox, RecountSelectionBar, useRecountSelection, type RecountSelection } from './InventoryCountRecountSelection'
+import { InventoryCountSessionTime, parseSessionCountedAt } from './InventoryCountSessionTime'
 
 type LineActions = {
   canEnter: boolean
   isWriting: boolean
-  onEnter: (lineId: string, quantity: number) => Promise<unknown>
-  count: Pick<InventoryCount, 'id' | 'status' | 'countNumber'>
+  onEnter: (lineId: string, quantity: number, countedAt?: string) => Promise<unknown>
+  count: Pick<InventoryCount, 'id' | 'status' | 'countNumber'> & { openedAt?: string | null }
   canRequestRecount: boolean
   onRequestRecount: (lineIds: string[]) => Promise<unknown>
 }
@@ -48,16 +49,30 @@ function EntryTrail({ entries }: { entries: InventoryCountEntry[] }) {
   const { t } = useTranslation('inventory')
   return (
     <ol className="space-y-1 text-sm" aria-label={t('inventoryCounts.detail.trail')}>
-      {entries.map((entry) => (
-        <li key={entry.id} className="flex flex-wrap gap-x-3 gap-y-0.5" data-testid="inventory-count-entry">
-          <span className="font-medium tabular-nums">{formatNumber(entry.quantity)}</span>
-          <span>{entry.countedByUserName ?? t('inventoryCounts.detail.unknownCounter')}</span>
-          <span className="text-muted-foreground">{formatDateTime(entry.countedAt)}</span>
-          <span className="text-muted-foreground" data-testid={entry.assumedZero ? 'inventory-count-entry-assumed-zero' : undefined}>
-            {entrySource(entry, t)}
-          </span>
-        </li>
-      ))}
+      {entries.map((entry) => {
+        const hasDistinctEntryTime =
+          entry.createdAt != null &&
+          Math.abs(new Date(entry.createdAt).getTime() - new Date(entry.countedAt).getTime()) >= 1000
+        return (
+          <li key={entry.id} className="flex flex-wrap gap-x-3 gap-y-0.5" data-testid="inventory-count-entry">
+            <span className="font-medium tabular-nums">{formatNumber(entry.quantity)}</span>
+            <span>{entry.countedByUserName ?? t('inventoryCounts.detail.unknownCounter')}</span>
+            <span className="text-muted-foreground" data-testid="inventory-count-entry-counted-at">
+              {hasDistinctEntryTime
+                ? t('inventoryCounts.detail.countedAtTime', { date: formatDateTime(entry.countedAt) })
+                : formatDateTime(entry.countedAt)}
+            </span>
+            {hasDistinctEntryTime ? (
+              <span className="text-muted-foreground" data-testid="inventory-count-entry-created-at">
+                {t('inventoryCounts.detail.enteredAtTime', { date: formatDateTime(entry.createdAt) })}
+              </span>
+            ) : null}
+            <span className="text-muted-foreground" data-testid={entry.assumedZero ? 'inventory-count-entry-assumed-zero' : undefined}>
+              {entrySource(entry, t)}
+            </span>
+          </li>
+        )
+      })}
     </ol>
   )
 }
@@ -296,6 +311,11 @@ function LineCard({ line, actions, valued, active, onEntered, selection }: { lin
           {t('inventoryCounts.detail.movedSinceOpen', { delta: formatNumber(moved, { signDisplay: 'exceptZero' }) })}
         </p>
       )}
+      {line.movedBetweenCountAndEntry != null && Number(line.movedBetweenCountAndEntry) !== 0 ? (
+        <p className="text-sm font-medium text-warning" data-testid="inventory-count-moved-between">
+          {t('inventoryCounts.detail.movedBetweenCountAndEntry', { delta: formatNumber(line.movedBetweenCountAndEntry, { signDisplay: 'exceptZero' }) })}
+        </p>
+      ) : null}
       {line.recountRequested ? (
         <p className="text-sm font-medium text-warning" data-testid="inventory-count-recount-badge">
           {t('inventoryCounts.detail.recountBadge')}
@@ -382,10 +402,19 @@ export function InventoryCountLines({
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [sort, setSort] = useState<LineSort>('default')
+  const [countedAtInput, setCountedAtInput] = useState('')
+  const countedAt = parseSessionCountedAt(countedAtInput)
+  const sessionActions = useMemo<LineActions>(
+    () => ({
+      ...actions,
+      onEnter: (lineId, quantity) => actions.onEnter(lineId, quantity, countedAt),
+    }),
+    [actions, countedAt],
+  )
   const valued = valuationApplies(status)
   const matching = useMemo(() => sortLines(filterLines(lines, search, filter), sort), [lines, search, filter, sort])
   const view = useMemo(() => pageOfLines(matching, page), [matching, page])
-  usePublishRecountPaletteActions(view.rows, actions)
+  usePublishRecountPaletteActions(view.rows, sessionActions)
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const scan = useScanSearch(view.rows, listRef)
@@ -400,6 +429,9 @@ export function InventoryCountLines({
   return (
     <div className="space-y-3">
       {valued ? <InventoryCountDifferenceSummary lines={lines} /> : null}
+      {actions.canEnter ? (
+        <InventoryCountSessionTime value={countedAtInput} onChange={setCountedAtInput} openedAt={actions.count.openedAt} />
+      ) : null}
       <RecountSelectionBar lines={lines} count={actions.count} selection={selection} visible={actions.canRequestRecount} onRequestRecount={actions.onRequestRecount} disabled={actions.isWriting} />
       <div className="flex flex-wrap gap-2">
         <Input
@@ -459,7 +491,7 @@ export function InventoryCountLines({
       ) : (
         <ul ref={listRef} className="space-y-3">
           {view.rows.map((line) => (
-            <LineCard key={line.id} line={line} actions={actions} valued={valued} active={line.id === scan.activeId} onEntered={backToSearch} selection={selection} />
+            <LineCard key={line.id} line={line} actions={sessionActions} valued={valued} active={line.id === scan.activeId} onEntered={backToSearch} selection={selection} />
           ))}
         </ul>
       )}
