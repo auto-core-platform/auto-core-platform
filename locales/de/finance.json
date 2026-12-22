@@ -1620,6 +1620,17 @@
       "lines": "Position wählen"
     },
     "ordered": "Bestellung {{orderNumber}} angelegt",
-    "orderFailed": "Bestellung konnte nicht angelegt werden."
+    "orderFailed": "Bestellung konnte nicht angelegt werden.",
+    "otherSiteFree": "{{site}}: {{quantity}} frei",
+    "transfer": "Umlagern",
+    "transferLine": "{{item}} aus {{site}} umlagern",
+    "transferState": {
+      "REQUESTED": "{{quantity}} angefragt aus {{site}}",
+      "APPROVED": "{{quantity}} freigegeben aus {{site}}",
+      "SHIPPED": "{{quantity}} unterwegs aus {{site}}"
+    },
+    "transferAlreadyOpen": "Umlagerung schon offen:",
+    "transferRequested": "Umlagerung {{number}} angefordert",
+    "transferFailed": "Umlagerung konnte nicht angefordert werden."
   }
 }

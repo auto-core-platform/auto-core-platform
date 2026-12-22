@@ -50,6 +50,7 @@ export type ShortageLine = {
   catalog_item: {
     cost_price: Prisma.Decimal | null;
     brand_id: number | null;
+    unit?: string;
     brand: { name: string } | null;
   } | null;
   parts_reservations: Array<{

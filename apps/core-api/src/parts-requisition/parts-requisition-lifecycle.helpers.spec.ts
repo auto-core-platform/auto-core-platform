@@ -278,6 +278,9 @@ describe('parts-requisition-lifecycle.helpers', () => {
         reserveLocationId: null,
         openOrderQuantity: '0',
         openOrders: [],
+        catalogItemUnit: null,
+        otherSiteStock: [],
+        openTransfers: [],
         catalogItemBrandId: 7,
         catalogItemBrandName: 'Bosch',
       });

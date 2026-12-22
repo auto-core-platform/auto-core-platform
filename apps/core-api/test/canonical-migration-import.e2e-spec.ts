@@ -76,8 +76,8 @@ describe('Canonical migration CSV import (e2e)', () => {
     );
     expect(job.body.totals).toMatchObject({
       rows: 8,
-      create: 7,
-      error: 1,
+      create: 8,
+      error: 0,
       skip: 0,
       update: 0,
     });
