@@ -45,9 +45,11 @@ function formatIssueMessage(entityType: ImportEntityTypeUi, issue: DryRunIssue):
   return `${message} (${fieldLabel})`
 }
 
+const EMAIL_IN_USE_CODES = new Set(['CUSTOMER_EMAIL_IN_USE', 'VENDOR_EMAIL_IN_USE'])
+
 function listedWarnings(row: ImportJobRow): DryRunIssue[] {
   const warnings = (row.warnings ?? []) as DryRunIssue[]
-  return warnings.filter((issue) => issue.code !== 'CUSTOMER_EMAIL_IN_USE')
+  return warnings.filter((issue) => !EMAIL_IN_USE_CODES.has(issue.code ?? ''))
 }
 
 /** The issue list, or a dash when the row has nothing to report at all. */
@@ -121,7 +123,7 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
       </TableCell>
       <TableCell className="text-xs max-w-md whitespace-pre-wrap">
         {issueText(row, issues)}
-        <DataImportRowNameInfo row={row} choice={props.sameCustomer} />
+        <DataImportRowNameInfo row={row} entityType={props.entityType} choice={props.sameCustomer} />
         {props.entityType === 'SUPPLIER_PRICE_LIST' && isPriceJump ? (
           <label className="mt-1 flex max-sm:min-h-11 cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
             <Checkbox
