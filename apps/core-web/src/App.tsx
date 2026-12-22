@@ -417,6 +417,7 @@ function AuthenticatedShell({
       <PermissionsSync />
       <TenantContextMismatchDialog
         shownTenant={session.activeTenant}
+        shownSiteId={session.activeSiteId}
         memberships={session.memberships}
         restoreShownTenant={() => restoreShownTenant(shownTenantId)}
       />

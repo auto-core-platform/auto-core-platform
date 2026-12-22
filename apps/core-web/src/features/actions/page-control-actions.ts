@@ -11,6 +11,7 @@ import {
   Star,
   Trash2,
   X,
+  Save,
 } from 'lucide-react'
 
 import { can, canAny } from '@/access/access'
@@ -181,6 +182,18 @@ export function createSalesOrderFinishAction(
     t('orders.create.done'),
     CircleCheck,
     (access) => can(access, 'sales.order.create'),
+  )
+}
+
+/** `salesOrder.saveOwnChanges`: saves the merged lines after another person changed the order. */
+export function createSalesOrderSaveOwnChangesAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return createFormAction(
+    ENTITY_ACTION_IDS.salesOrderSaveOwnChanges,
+    t('orders.detail.conflict.save'),
+    Save,
+    (access) => can(access, 'sales.order.update'),
   )
 }
 

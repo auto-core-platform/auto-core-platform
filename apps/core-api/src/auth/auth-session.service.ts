@@ -428,7 +428,10 @@ export class AuthSessionService {
       await this.changeActiveTenant(userRecord, requestedMembership.tenant_id);
     }
 
-    this.dashboardRealtime?.emitClaimsUpdated(userRecord.firebaseUid);
+    this.dashboardRealtime?.emitClaimsUpdated(
+      userRecord.firebaseUid,
+      requestedMembership.tenant_id,
+    );
 
     return this.withEffectiveCapabilities(
       this.buildSession(userRecord, requestedMembership),
@@ -532,6 +535,7 @@ export class AuthSessionService {
       user.firebaseUid,
       siteId,
       tenantId,
+      { tenantSwitched: true },
     );
   }
 
