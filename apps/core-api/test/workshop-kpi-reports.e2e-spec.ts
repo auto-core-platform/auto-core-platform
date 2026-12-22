@@ -474,6 +474,10 @@ describe('Workshop KPI reports (e2e)', () => {
         available_hours: '0.00',
         utilisation_percent: null,
       });
+      expect(manager).toMatchObject({
+        attended_hours: null,
+        missing_attendance_days: null,
+      });
       expect(totals.clocked_hours).toBe('6.00');
       // The manager's 2 h are in the sum but not in the utilisation.
       expect(Number(totals.utilisation_percent)).toBeCloseTo(

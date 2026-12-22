@@ -241,6 +241,11 @@ function withAttendanceAccess(
 }
 
 /** All clocked time counts; only time of productive days counts towards utilisation. */
+/** Attendance is counted on productive days only: without any, the figures are empty, not zero. */
+function tracksAttendance(entry: MetricAccumulator): boolean {
+  return entry.state?.productive_percent !== 0 || entry.attendedMinutes > 0;
+}
+
 function addHours(
   target: MetricAccumulator,
   hours: Prisma.Decimal,
@@ -1177,7 +1182,7 @@ export class WorkshopKpiReportsService {
       ).map((entry) =>
         withAttendanceAccess(
           rowFromAccumulator(entry, query),
-          canReadAttendance,
+          canReadAttendance && tracksAttendance(entry),
         ),
       ),
       meta: {
