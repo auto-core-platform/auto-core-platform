@@ -137,10 +137,14 @@
         "outstanding": "Offen"
       },
       "vehicle": "Fahrzeug",
-      "workshopOrder": "Werkstattauftrag",
       "salesOrder": "Kundenauftrag"
     },
     "draft": {
+      "discard": "Entwurf verwerfen",
+      "discardTitle": "Entwurf verwerfen?",
+      "discardDescription": "Der Entwurf wird gelöscht. Der Auftrag ist danach wieder frei.",
+      "discarded": "Entwurf verworfen",
+      "discardFailed": "Entwurf konnte nicht verworfen werden",
       "notFound": "Rechnung nicht gefunden",
       "loading": "Rechnungsentwurf wird geladen…",
       "loadFailed": "Rechnung konnte nicht geladen werden",
@@ -163,12 +167,14 @@
       "noStreet": "Keine Straße angegeben",
       "emailLabel": "E-Mail: {{email}}",
       "invoiceDate": "Rechnungsdatum",
+      "setOnIssue": "Wird beim Ausstellen gesetzt",
       "dueDate": "Fällig am",
+      "dueDateHintLabel": "Info zur Fälligkeit",
+      "dueDateHint": "Leer lassen: Das Zahlungsziel zählt ab dem Ausstellungstag.",
       "supplyDate": "Leistungsdatum",
       "supplyDateTo": "Leistungsende (optional)",
       "supplyRangeInvalid": "Ende vor Beginn",
-      "dueBeforeInvoiceDate": "Fälligkeit nicht vor Rechnungsdatum",
-      "dateRequired": "Datum erforderlich",
+      "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Ausstellungstag",
       "subtotal": "Zwischensumme",
       "taxVat": "USt.",
       "total": "Summe",
@@ -195,10 +201,8 @@
         "price": "Preis in Position {{position}} ungültig",
         "taxRate": "USt-Satz in Position {{position}} wählen",
         "totalNegative": "Summe unter 0 – Gutschrift verwenden",
-        "date": "Rechnungsdatum fehlt",
-        "dueDate": "Fälligkeitsdatum fehlt",
         "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
-        "dueBeforeDate": "Fälligkeit vor Rechnungsdatum"
+        "dueBeforeDate": "Fälligkeit vor Ausstellungstag"
       }
     }
   },
@@ -290,7 +294,32 @@
       "lockedHint": "Positionen sind nach der Rechnung nicht mehr änderbar. Änderungen laufen über eine Gutschrift.",
       "discountLine": "Rabatt {{value}}",
       "subtotal": "Zwischensumme",
-      "discountTotal": "Rabatt gesamt"
+      "discountTotal": "Rabatt gesamt",
+      "conflict": {
+        "title": "Auftrag wurde geändert",
+        "titleBy": "Auftrag wurde von {{name}} geändert",
+        "body": "Neuer Stand geladen, Ihre Eingaben bleiben.",
+        "save": "Meine Änderungen speichern",
+        "changed": "{{line}}: dort {{values}}",
+        "removed": "{{line}}: dort entfernt",
+        "kept": "{{line}}: dort geändert, bleibt",
+        "otherArticle": "anders",
+        "noDiscount": "keiner",
+        "fields": {
+          "description": "Text",
+          "article": "Artikel",
+          "quantity": "Menge",
+          "price": "Preis",
+          "tax": "USt.",
+          "discount": "Rabatt"
+        }
+      },
+      "leave": {
+        "title": "Änderungen nicht gespeichert",
+        "message": "Ihre Positionen sind noch nicht gespeichert.",
+        "stay": "Hier bleiben",
+        "discard": "Verwerfen und verlassen"
+      }
     },
     "create": {
       "backAria": "Zurück",
@@ -323,7 +352,11 @@
       "total": "Summe",
       "internalNotes": "Interne Notizen",
       "addItem": "Position hinzufügen",
-      "stock": {"available": "verfügbar {{count}}", "none": "nicht auf Lager", "location": "Lagerplatz {{location}}"},
+      "stock": {
+        "available": "verfügbar {{count}}",
+        "none": "nicht auf Lager",
+        "location": "Lagerplatz {{location}}"
+      },
       "searchPartsBySku": "Teile nach Artikelnummer oder Name suchen…",
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
       "fieldAria": "{{field}}: {{label}}",

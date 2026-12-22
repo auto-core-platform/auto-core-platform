@@ -391,6 +391,37 @@ describe('AUT-2382: external Kasse receipt date defaults to today', () => {
   })
 })
 
+describe('SALES with the payment right (AUT-3326)', () => {
+  const signedPart = {
+    ...fullEurPayment,
+    status: 'SETTLED',
+    fiscalReceipts: [{ id: 'r-1', receiptType: 'NORMAL', state: 'SIGNED' }],
+  }
+
+  // AUT-3318: a part payment leaves the invoice open with a signed receipt on it.
+  it.each([
+    ['nothing collected yet', null],
+    ['a signed part payment', signedPart],
+  ])('with %s offers recording, but neither reconciling nor cancelling a receipt', (_case, payment) => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: { rksvMode: 'REQUIRED_ACP_RKSV', outstanding: '120.00', payment },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+    const base = accessForRole('SALES')
+    const access = {
+      ...base,
+      permissions: new Set([...base.permissions, 'invoice.settlement.read', 'invoice.settlement.record'] as const),
+    }
+
+    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={access} /></MemoryRouter>)
+
+    expect(screen.getByRole('button', { name: deFinance.actions.recordSettlement })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.actions.reconcile })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.settlement.cancelFiscalReceipt })).not.toBeInTheDocument()
+    expect(screen.queryByText(deFinance.settlement.adminOnly)).not.toBeInTheDocument()
+  })
+})
+
 describe('split payment (AUT-3318)', () => {
   const renderWith = (payment: SettlementPaymentSummary | null, outstanding: string, status = 'ISSUED') => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({

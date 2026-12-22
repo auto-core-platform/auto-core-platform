@@ -33,7 +33,7 @@ export function PlannerVehicleSearch({ search, debouncedSearch, onSearch, select
   return (
     <div className="space-y-2">
       <Label htmlFor="planner-search" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.searchLabel')}</Label>
-      <Input
+      <Input data-list-filter
         id="planner-search"
         aria-required
         value={search}

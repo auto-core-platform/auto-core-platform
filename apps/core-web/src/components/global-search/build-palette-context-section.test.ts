@@ -1188,6 +1188,7 @@ describe('vehicle notices in Cmd+K (AUT-642)', () => {
     const { items, navigate } = vehicleSection('SALES')
     const byId = (id: string) => items.find((item) => item.id === id)
 
+    byId(ENTITY_ACTION_IDS.vehicleCampaignAdd)?.onSelect()
     byId(ENTITY_ACTION_IDS.vehicleNoticeAdd)?.onSelect()
     byId(ENTITY_ACTION_IDS.vehicleNoticeEdit)?.children?.[0]?.onSelect()
     byId(ENTITY_ACTION_IDS.vehicleNoticeMarkDone)?.children?.[0]?.onSelect()
@@ -1197,6 +1198,7 @@ describe('vehicle notices in Cmd+K (AUT-642)', () => {
     expect(byId(ENTITY_ACTION_IDS.vehicleNoticeMarkDone)?.children).toHaveLength(1)
     expect(byId(ENTITY_ACTION_IDS.vehicleNoticeDismiss)?.children).toHaveLength(2)
     expect(navigate.mock.calls).toEqual([
+      ['/vehicles/veh-1?action=vehicle.campaignAdd', { replace: false }],
       ['/vehicles/veh-1?action=vehicle.noticeAdd', { replace: false }],
       ['/vehicles/veh-1?action=vehicle.noticeEdit.bbbb2222', { replace: false }],
       ['/vehicles/veh-1?action=vehicle.noticeMarkDone.aaaa1111', { replace: false }],
@@ -1207,6 +1209,7 @@ describe('vehicle notices in Cmd+K (AUT-642)', () => {
   it('withholds the notice actions from a technician and hides per-notice items without open notices', () => {
     const technician = vehicleSection('TECH').items.map((item) => item.id)
     expect(technician).not.toContain(ENTITY_ACTION_IDS.vehicleNoticeAdd)
+    expect(technician).not.toContain(ENTITY_ACTION_IDS.vehicleCampaignAdd)
     expect(technician).not.toContain(ENTITY_ACTION_IDS.vehicleNoticeDismiss)
 
     const none = vehicleSection('SALES', []).items.map((item) => item.id)

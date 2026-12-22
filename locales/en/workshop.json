@@ -193,15 +193,16 @@
       "done": "Done"
     },
     "statusWaitingHintAria": "Waiting hint",
-    "statusWaitingHint": "Waiting: parts missing or not picked, or customer approval open.",
+    "statusWaitingHint": "Waiting: estimate pending, parts missing, or paused for parts or customer. Appointments stay in Scheduled.",
     "unassigned": "Unassigned",
     "presence": {
       "present": "in since {{time}}",
       "paused": "On break",
       "atDoctor": "At doctor",
-      "onLeave": "On leave until {{date}}",
-      "onLeaveHalfDay": "On leave until {{date}} ({{part}})",
+      "onLeave": "Absent until {{date}}",
+      "onLeaveHalfDay": "Absent until {{date}} ({{part}})",
       "notPresent": "not in yet",
+      "leaveAssigned": "{{name}}: {{status}} – assigned",
       "absentAssigned": "{{name}} is absent ({{status}}). Assigned."
     },
     "loadError": {
@@ -615,6 +616,10 @@
     "scheduleOverdueMinutes": "Overdue by {{count}} min",
     "scheduleOverdueHours": "Overdue by {{count}} h",
     "scheduleOverdueDays": "Overdue by {{count}} d",
+    "pickupPromised": "Pickup {{time}}",
+    "promiseOverdueMinutes": "Promise missed by {{count}} min",
+    "promiseOverdueHours": "Promise missed by {{count}} h",
+    "promiseOverdueDays": "Promise missed by {{count}} d",
     "scheduleStartMissed": "Start missed",
     "scheduleWindowAria": "Scheduled {{window}}",
     "laborHours": "{{hours}} h planned",
@@ -623,6 +628,13 @@
     "tasksToggle": "Show or hide tasks",
     "runningSince": "Running since {{time}} ({{name}})",
     "paused": "Paused: {{reason}}",
+    "waitingReason": "Reason: {{reasons}}",
+    "waitingReasons": {
+      "estimatePending": "estimate pending",
+      "partsMissing": "parts missing",
+      "pausedParts": "paused: parts",
+      "pausedCustomer": "paused: customer"
+    },
     "pauseReasons": {
       "WAITING_PARTS": "waiting for parts",
       "WAITING_CUSTOMER": "waiting for customer",
@@ -1183,6 +1195,7 @@
     "onlineRequest": "Online request from {{date}}",
     "onlineRequestType": "Appointment type: {{type}}",
     "onlineRequestMessage": "Customer message: {{message}}",
+    "onlineRequestRequester": "Requested by {{who}}",
     "onlineRequestVehicle": "Customer's vehicle details: {{vehicle}}",
     "startCheckIn": "Vehicle check-in",
     "orderInfo": "Order info",
@@ -1560,6 +1573,7 @@
       "occupiedSince": "Occupied since {{date}}",
       "hoursAppointment": "per appointment",
       "noLaborTime": "No labour time set",
+      "done": "Done",
       "details": {
         "open": "Details for {{order}}",
         "start": "Start",
@@ -3293,6 +3307,7 @@
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
     "candidatesHint": "Same phone number, or same name and plate:",
+    "savePhone": "Save new number to customer",
     "newCustomerCompany": "New customer is a company",
     "candidateBlocked": "Blocked",
     "acceptConfirm": "Accept",
@@ -3341,6 +3356,7 @@
     "acceptSeparate": "Accept as separate appointment",
     "attachReleased": "Order keeps {{orderSlot}}, requested {{wishSlot}} is released.",
     "attachReleasedNoSlot": "Requested {{wishSlot}} is released.",
+    "slotRequested": "Requested slot",
     "slotReleased": "Requested slot (released)",
     "attachTitle": "Add to order?",
     "attachConfirm": "Add",
@@ -3542,8 +3558,12 @@
     "action": "Hand over vehicle",
     "done": "Handed over {{when}}",
     "invoiceOpen": "Invoice open",
-    "success": "Vehicle recorded as handed over.",
-    "error": "Handover could not be saved."
+    "success": "{{vehicle}} handed over.",
+    "error": "Handover could not be saved.",
+    "undo": "Undo",
+    "revert": "Undo handover",
+    "reverted": "Handover undone.",
+    "revertError": "Handover could not be undone."
   },
   "estimateSignature": {
     "title": "Signature (autosign)",

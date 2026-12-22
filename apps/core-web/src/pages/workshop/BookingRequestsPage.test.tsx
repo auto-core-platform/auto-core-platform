@@ -576,6 +576,7 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     vehicleLabel: null,
     appointmentTypeName: 'Service',
     slotStartAt: '2026-12-11T09:00:00.000Z',
+    requestedStartAt: null,
     status: 'REJECTED',
     reason: 'NO_CAPACITY',
     decidedAt: '2026-12-09T08:00:00.000Z',
@@ -646,6 +647,21 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     expect(within(attached as HTMLElement).getByRole('link').getAttribute('href')).toBe('/workshop/orders/order-9')
     expect(within(accepted as HTMLElement).getByText(copy.slot)).toBeTruthy()
     expect(within(accepted as HTMLElement).queryByText(copy.slotReleased)).toBeNull()
+  })
+
+  it('AUT-3791: names the requested slot only on a request that was booked with another time', () => {
+    mockHistory({
+      items: [
+        done({ id: 'h-5', status: 'ACCEPTED', reason: null, requestedStartAt: '2026-12-10T08:00:00.000Z' }),
+        done({ id: 'h-6', status: 'ACCEPTED', reason: null }),
+      ],
+    })
+    renderPage('/workshop/booking-requests?tab=done')
+    const [moved, kept] = screen.getAllByTestId('booking-request-history-card')
+    expect(within(moved as HTMLElement).getByText(copy.slotRequested)).toBeTruthy()
+    expect(moved?.textContent).toContain(formatDateTime('2026-12-10T08:00:00.000Z'))
+    expect(moved?.textContent).toContain(formatDateTime('2026-12-11T09:00:00.000Z'))
+    expect(within(kept as HTMLElement).queryByText(copy.slotRequested)).toBeNull()
   })
 
   it('shows who decided, or only the time for a lapsed hold (AUT-1892)', () => {

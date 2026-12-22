@@ -159,6 +159,14 @@ export class BookingRequestHistoryItemDto {
   @ApiProperty({ nullable: true, type: String })
   slotStartAt!: string | null;
 
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'The start the customer asked for, when staff accepted with another one.',
+  })
+  requestedStartAt!: string | null;
+
   @ApiProperty({ enum: BOOKING_REQUEST_HISTORY_STATUSES })
   status!: (typeof BOOKING_REQUEST_HISTORY_STATUSES)[number];
 
@@ -240,6 +248,14 @@ export class AcceptBookingRequestDto {
   @IsOptional()
   @IsBoolean()
   newCustomerCompany?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "AUT-3778: overwrite the existing customer's phone with the requested one. Needs customer.update; ignored when attaching or creating a customer.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  savePhoneToCustomer?: boolean;
 
   @ApiPropertyOptional({
     format: 'uuid',
