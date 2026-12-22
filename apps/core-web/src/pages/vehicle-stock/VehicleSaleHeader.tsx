@@ -146,7 +146,7 @@ export function VehicleSaleActions({
     error: t('sale.saveStatus.error'),
   }
   const blockedReasonId = useId()
-  const blockedReason = isDraft && buyerBlocked ? t('sale.buyerBlockedFinalize') : null
+  const blockedReason = buyerBlocked ? t('sale.buyerBlockedFinalize') : null
   return (
     <div className="flex flex-wrap items-start gap-3">
       {saveStatus === 'idle' ? null : (
