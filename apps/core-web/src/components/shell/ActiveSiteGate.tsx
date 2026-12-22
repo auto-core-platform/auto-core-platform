@@ -19,8 +19,17 @@ const NoSiteEntry = React.lazy(() =>
   import('@/features/site-setup/NoSiteEntry').then((m) => ({ default: m.NoSiteEntry })),
 )
 
-/** Where a tenant is set up: these pages work without any site, so a user without one keeps them. */
+/** The pages that create the first site: a user without any site keeps them whatever the API answers. */
+const SETUP_PATH = /^\/settings(\/(legal-entities|sites)(\/.*)?|\/)?$/
+/** Further administration that works without a site, until the API asks for one. */
 const SITE_FREE_PATH = /^\/(settings|platform|hr)(\/|$)/
+/** Sections and pages under those prefixes whose own requests need a site. */
+const SITE_BOUND_PATH = /^\/(settings\/(audit-logs|bays|hours|locations|online-booking)|hr\/leave)(\/|$)/
+
+function keepsPageWithoutSite(pathname: string, siteRequired: boolean): boolean {
+  if (SETUP_PATH.test(pathname)) return true
+  return !siteRequired && SITE_FREE_PATH.test(pathname) && !SITE_BOUND_PATH.test(pathname)
+}
 
 const ActiveSiteGateContext = React.createContext<ActiveSiteGateState | null>(null)
 
@@ -47,7 +56,7 @@ function resolveGateView(gate: ActiveSiteGateState, siteRequired: boolean, pathn
   if (gate.sitesFailed) return 'failed'
   if (gate.sites.length > 0) return 'picker'
   // AUT-3224: without any site, a page that needs one is never mounted, so it sends no request that must fail.
-  return SITE_FREE_PATH.test(pathname) ? 'page' : 'noSite'
+  return keepsPageWithoutSite(pathname, siteRequired) ? 'page' : 'noSite'
 }
 
 /**

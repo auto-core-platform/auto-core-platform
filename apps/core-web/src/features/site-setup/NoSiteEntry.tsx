@@ -21,7 +21,7 @@ export function NoSiteEntry() {
 
   if (isError) {
     return (
-      <div role="alert" className="mx-auto w-full max-w-sm space-y-3 py-6">
+      <div role="alert" className="mx-auto w-full max-w-sm space-y-3 px-3 py-6">
         <p className="text-sm text-muted-foreground">{t('nav:siteSwitcher.sitesLoadFailed')}</p>
         <Button
           type="button"
@@ -41,7 +41,7 @@ export function NoSiteEntry() {
   const welcome = step !== 'assign' && to !== null
 
   return (
-    <section aria-labelledby="no-site-title" className="mx-auto w-full max-w-sm space-y-4 py-6">
+    <section aria-labelledby="no-site-title" className="mx-auto w-full max-w-sm space-y-4 px-3 py-6">
       <h1 id="no-site-title" className="text-lg font-semibold tracking-tight">
         {welcome
           ? t('nav:siteSetup.title')

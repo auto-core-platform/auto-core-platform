@@ -153,7 +153,16 @@ describe('ActiveSiteGate (AUT-979)', () => {
 
   // AUT-3224: the pages that set a tenant up stay, every other page is never mounted.
   it.each([
+    ['/settings', true],
     ['/settings/sites', true],
+    ['/settings/legal-entities/le-1/bank', true],
+    ['/settings/brands', true],
+    ['/settings/bays', false],
+    ['/settings/hours', false],
+    ['/settings/locations', false],
+    ['/settings/online-booking', false],
+    ['/settings/audit-logs', false],
+    ['/hr/leave', false],
     ['/hr/employees', true],
     ['/platform/tenants', true],
     ['/settings-export', false],
@@ -179,6 +188,34 @@ describe('ActiveSiteGate (AUT-979)', () => {
     )
 
     expect(onRequest).toHaveBeenCalledTimes(keepsPage ? 1 : 0)
+  })
+
+  // AUT-3224: an unforeseen 422 ends on the same entry, but never takes the pages that create the first site.
+  it.each([
+    ['/settings/brands', false],
+    ['/settings/sites', true],
+  ])('after a 422 without any site, %s keeps the page: %s', async (path, keepsPage) => {
+    mocks.useSiteSetup.mockReturnValue({ data: undefined, isError: false, refetch: vi.fn() })
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <ActiveSiteGateProvider
+          activeSiteId={null}
+          sites={[]}
+          sitesLoading={false}
+          sitesFailed={false}
+          onPickSite={vi.fn()}
+          onRetrySites={vi.fn()}
+        >
+          <ActiveSiteOutlet>
+            <WorkOrderList onRequest={vi.fn()} />
+          </ActiveSiteOutlet>
+        </ActiveSiteGateProvider>
+      </MemoryRouter>,
+    )
+
+    await answerActiveSiteRequired({ code: 'ACTIVE_SITE_REQUIRED', error: 'Unprocessable Entity' })
+
+    await waitFor(() => expect(screen.queryByTestId('wo-list-skeleton') !== null).toBe(keepsPage))
   })
 
   describe('in the app shell', () => {

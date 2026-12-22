@@ -17,7 +17,7 @@ type Setup = { hasSite: boolean; hasLegalEntity: boolean; contacts: string[] };
 
 const EMPTY_TENANT: Setup = { hasSite: false, hasLegalEntity: false, contacts: ['Olga Owner'] };
 
-const SITE_PAGES = ['/dashboard', '/workshop/orders', '/inventory', '/workshop/planner', '/sales/invoices'];
+const SITE_PAGES = ['/dashboard', '/workshop/orders', '/inventory', '/workshop/planner', '/sales/invoices', '/settings/bays'];
 
 async function openWithoutSite(page: Page, options: { setup?: Setup; role?: string; setupFails?: boolean } = {}) {
   const { setup = EMPTY_TENANT, role = 'OWNER', setupFails = false } = options;
