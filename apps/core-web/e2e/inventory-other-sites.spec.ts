@@ -119,7 +119,18 @@ const stored = createMockStockTransfer({
   workshopOrderId: 'order-68',
   workshopOrderNumber: ORDER_NUMBER,
 });
-stored.lines = [{ ...stored.lines[0], catalogItemId: ITEM_ID, sku: item.sku, name: item.name, requestedQty: 7 }];
+stored.lines = [
+  {
+    ...stored.lines[0],
+    catalogItemId: ITEM_ID,
+    sku: item.sku,
+    name: item.name,
+    requestedQty: 7,
+    sourceLocationId: 'bin-1',
+    fromBinCode: 'A-01',
+    fromBinName: 'A-01',
+  },
+];
 
 /** Opens the article's request dialog with order, needed-by date, note, source bin and quantity 7 filled in. */
 async function fillArticleRequest(page: Page) {
@@ -153,9 +164,9 @@ async function fillArticleRequest(page: Page) {
 
 for (const width of [375, 1280]) {
   test.describe(`Umlagerung von der Artikelseite at ${width}px (AUT-3544)`, () => {
-    test.use({ viewport: { width, height: 900 } });
+    test.use({ viewport: { width, height: width === 375 ? 812 : 900 } });
 
-    test('WHEN a request is filed from the article page THEN order, needed-by date and note are in the transfer', async ({ page }, testInfo) => {
+    test('WHEN a request is filed from the article page THEN order, needed-by date, note and source bin are in the transfer', async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       let posted: unknown = null;
       const dialog = await fillArticleRequest(page);
@@ -177,25 +188,31 @@ for (const width of [375, 1280]) {
       await expect(page.getByText(NOTE)).toBeVisible();
       await expect(page.getByText('22.12.2099')).toBeVisible();
       await expect(page.getByRole('link', { name: ORDER_NUMBER })).toBeVisible();
-      await testInfo.attach(`other-sites-request-created-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+      await expect(page.getByText(/A-01/).filter({ visible: true }).first()).toBeVisible();
+      // A tall viewport keeps the toast and the phone navigation below the source bin row.
+      await page.setViewportSize({ width, height: 1800 });
+      await testInfo.attach(`other-sites-request-created-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
       expect(errors).toEqual([]);
     });
 
     test('ERROR: WHEN the network fails THEN the dialog stays open with every entry', async ({ page }, testInfo) => {
       const dialog = await fillArticleRequest(page);
       await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) => route.abort('failed'));
+      await dialog.locator('.dialog-body').evaluate((body) => body.scrollTo(0, 0));
       await dialog.getByRole('button', { name: DE_INVENTORY.actions.submitRequest }).click();
 
       const refusal = dialog.getByTestId('transfer-create-refused');
       await expect(refusal).toHaveText(create.createUnconfirmed);
+      await expect(refusal).toBeInViewport();
+      expect(await pageOverflow(page)).toBe(0);
+      await testInfo.attach(`other-sites-request-network-error-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
       await expect(dialog.getByRole('textbox', { name: /AF-1012-HEL/ }).first()).toHaveValue('7');
       await expect(dialog.locator('#transfer-needed-by')).toHaveValue('22.12.2099');
       await expect(dialog.locator('#transfer-workshop-order')).toContainText(ORDER_NUMBER);
       await expect(dialog.getByLabel(create.note)).toHaveValue(NOTE);
       await expect(dialog.getByRole('combobox', { name: create.sourceBinAria.replace('{{sku}}', item.sku) })).toContainText('A-01');
-      await refusal.scrollIntoViewIfNeeded();
-      expect(await pageOverflow(page)).toBe(0);
-      await testInfo.attach(`other-sites-request-network-error-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await page.setViewportSize({ width, height: 1400 });
+      await testInfo.attach(`other-sites-request-network-error-entries-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   });
 }

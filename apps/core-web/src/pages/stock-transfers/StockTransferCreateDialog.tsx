@@ -216,17 +216,17 @@ export function StockTransferCreateDialog({
 
         <TransferContextFields value={form.context} onChange={form.updateContext} />
 
-        {refusal ? (
-          <p role="alert" className="text-sm text-destructive" data-testid="transfer-create-refused">
-            {refusal}
-          </p>
-        ) : null}
-
         <DialogFooter className="max-sm:gap-2">
           <Button variant="outline" disabled={pending} onClick={() => handleClose(false)}>
             {t('common:actions.cancel')}
           </Button>
           <div className="flex flex-col gap-1 sm:items-end">
+            {/* In the pinned footer: a failure stays visible however far the body is scrolled. */}
+            {refusal ? (
+              <p role="alert" className="text-sm text-destructive sm:max-w-md sm:text-right" data-testid="transfer-create-refused">
+                {refusal}
+              </p>
+            ) : null}
             <SubmitButtonPending
               className="max-sm:min-h-11"
               pending={pending}

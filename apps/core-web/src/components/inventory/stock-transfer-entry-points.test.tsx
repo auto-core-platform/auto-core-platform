@@ -143,6 +143,11 @@ describe('stock transfer request from the article page and from the list (AUT-35
   it.each([
     ['a server error', async () => http(500, {}), copy.failed],
     ['a lost response', async () => Promise.reject(new TypeError('Failed to fetch')), copy.createUnconfirmed],
+    [
+      'a needed-by date in the past',
+      async () => http(400, { code: 'STOCK_TRANSFER_NEEDED_BY_IN_PAST' }),
+      errorsDe.codes.STOCK_TRANSFER_NEEDED_BY_IN_PAST,
+    ],
     ['a missing permission', async () => http(403, { message: 'Geheim' }), errorsDe.codes.HTTP_403],
   ])('article page keeps the dialog and every entry after %s', async (_case, failure, message) => {
     answer = failure

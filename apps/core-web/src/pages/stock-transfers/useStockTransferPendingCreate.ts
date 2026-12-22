@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { getErrorMessage, normalizeApiError } from '@/api/api-error'
 import { useCreateStockTransfer, type CreateStockTransferPayload, type StockTransfer } from '@/api/stock-transfers'
 import type { StockTransferCreateDraft } from './useStockTransferCreateForm'
 import { describePendingCreateError, useListPendingCreate, useReopenedCreate } from '@/features/interaction/use-list-pending-create'
@@ -57,11 +58,12 @@ export function useStockTransferSubmit() {
         neededBy: request.neededBy,
         workshopOrderId: request.workshopOrderId,
       }),
-    describeError: (error: unknown) =>
-      describePendingCreateError(error, {
-        unconfirmed: t('stockTransfers.create.createUnconfirmed'),
-        failed: t('stockTransfers.create.failed'),
-      }),
+    describeError: (error: unknown) => {
+      const failed = t('stockTransfers.create.failed')
+      // A domain code names what to correct, e.g. a needed-by date in the past.
+      if (normalizeApiError(error)?.code) return getErrorMessage(error, failed)
+      return describePendingCreateError(error, { unconfirmed: t('stockTransfers.create.createUnconfirmed'), failed })
+    },
     onCreated: (created: { id: string }) => {
       toast.success(t('stockTransfers.create.success'))
       navigate(`/stock-transfers/${created.id}`)
