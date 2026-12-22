@@ -77,6 +77,7 @@ export const workshopKeys = {
     [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
   order: (id: string) => workshopKeys.detail(id),
   cancelPreview: (id: string) => [...workshopKeys.order(id), 'cancel-preview'] as const,
+  intakeChanges: (id: string) => [...workshopKeys.order(id), 'intake-changes'] as const,
   taskLineItemsSave: () => [...workshopKeys.all, 'task-line-items'] as const,
   search: (query: string) => [...workshopKeys.all, 'search', query] as const,
   planner: (from?: string, to?: string, bayId?: string) =>
@@ -657,7 +658,7 @@ export const useUpdateWorkshopOrder = () => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
       // The intake history lives under the detail key, and a corrected odometer is the new last known one.
-      queryClient.invalidateQueries({ queryKey: [...workshopKeys.order(order.id), 'intake-changes'] })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.intakeChanges(order.id) })
       if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
     },
   })

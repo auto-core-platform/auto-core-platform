@@ -100,7 +100,7 @@ describe('OrderIntakeValueField (AUT-3909)', () => {
     mockApi(vi.fn().mockRejectedValue(new Error('boom')))
     await edit('callbackPhone', base, '+43 1')
     save()
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.any(String)))
   })
 
   it.each([
@@ -150,6 +150,6 @@ describe('OrderIntakeHistory (AUT-3909)', () => {
     const refetch = vi.fn()
     open({ isError: true, refetch })
     fireEvent.click(screen.getByRole('button', { name: copy.history.retry }))
-    expect(refetch).toHaveBeenCalled()
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 })
