@@ -441,6 +441,8 @@ export async function calculatePickAvailability(
                 in: [
                   PartsReservationStatus.OPEN,
                   PartsReservationStatus.ORDERED,
+                  // Delivered part of a cancelled order: already in the tote, no longer "ordered" (AUT-3283).
+                  PartsReservationStatus.STAGED,
                 ],
               },
             },
@@ -490,12 +492,18 @@ export async function calculatePickAvailability(
     const onHand = line.parts_reservations.filter(
       (reservation) => reservation.kind === PartsReservationKind.ON_HAND,
     );
+    const requisitioned = line.parts_reservations.filter(
+      (reservation) => reservation.kind === PartsReservationKind.REQUISITION,
+    );
+    const delivered = requisitioned.filter(
+      (reservation) => reservation.status === PartsReservationStatus.STAGED,
+    );
     const ordered = summarizeOrdered(
-      line.parts_reservations.filter(
-        (reservation) => reservation.kind === PartsReservationKind.REQUISITION,
+      requisitioned.filter(
+        (reservation) => reservation.status !== PartsReservationStatus.STAGED,
       ),
     );
-    const received = onHand.reduce(
+    const received = [...onHand, ...delivered].reduce(
       (sum, reservation) => sum.add(reservation.quantity_received),
       new Decimal(0),
     );
