@@ -208,14 +208,7 @@ export class EmployeeService {
         ? true
         : undefined;
 
-    const roleChange =
-      dto.role && dto.role !== existing.role
-        ? {
-            from: existing.role,
-            to: dto.role,
-            today: await this.leaveService.getCurrentLocalDate(tenantId),
-          }
-        : undefined;
+    const roleChange = await this.roleChangeFor(tenantId, existing, dto);
 
     try {
       const updateData = buildEmployeeUpdateData(dto);
@@ -410,6 +403,20 @@ export class EmployeeService {
       select: { id: true },
     });
     return sites.map((site) => site.id);
+  }
+
+  /** Set only when the role really changes: it then applies from today (AUT-3943). */
+  private async roleChangeFor(
+    tenantId: string,
+    existing: Employee,
+    dto: UpdateEmployeeDto,
+  ) {
+    if (!dto.role || dto.role === existing.role) return undefined;
+    return {
+      from: existing.role,
+      to: dto.role,
+      today: await this.leaveService.getCurrentLocalDate(tenantId),
+    };
   }
 
   /** Restoring orders is only the undo of a deactivation: the employee is inactive and becomes active now. */
