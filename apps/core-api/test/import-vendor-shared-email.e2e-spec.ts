@@ -178,7 +178,7 @@ describe('Vendor import with a shared e-mail (e2e)', () => {
 
     expect(rows.body.data[0]).toMatchObject({
       action: 'ERROR',
-      errors: [expect.objectContaining({ code: 'NATURAL_KEY_CONFLICT' })],
+      errors: [expect.objectContaining({ code: 'IMPORT_NATURAL_KEY_CONFLICT' })],
     });
     expect((await holder()).name).toBe('Teile Müller GmbH');
   });
