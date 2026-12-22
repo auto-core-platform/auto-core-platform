@@ -236,6 +236,14 @@ export class AcceptBookingRequestDto {
   newCustomerCompany?: boolean;
 
   @ApiPropertyOptional({
+    description:
+      "AUT-3778: overwrite the existing customer's phone with the requested one. Needs customer.update; ignored when attaching or creating a customer.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  savePhoneToCustomer?: boolean;
+
+  @ApiPropertyOptional({
     format: 'uuid',
     description:
       'Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.',

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { registerUnsavedGuard } from '@/lib/unsaved-input'
 import { internalLinkTarget, registerNavigationInterceptor, registerPopStateInterceptor } from '@/lib/navigation-guard'
 
 type Ask = (proceed: () => void) => void
@@ -26,6 +27,7 @@ export function useUnsavedLeaveGuard(hasUnsaved: () => boolean, ask: Ask) {
     // The page may push entries of its own while mounted (section links), so the index is read after every render.
     if (!restoring.current) currentIdx.current = historyIndex(window.history.state)
   })
+  useEffect(() => registerUnsavedGuard(() => latest.current.hasUnsaved()), [])
 
   useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
