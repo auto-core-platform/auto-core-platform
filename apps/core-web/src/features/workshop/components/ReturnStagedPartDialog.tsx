@@ -83,6 +83,65 @@ function resolveDialogDescription(
   return t('partBlockers.returnDialog.removeDescriptionGeneric', { qty: maxQty })
 }
 
+function isReturnQtyValid(mode: ReturnStagedPartDialogMode, qty: number, maxQty: number): boolean {
+  if (mode === 'remove') return true
+  return Number.isFinite(qty) && qty >= 0.001 && qty <= maxQty + 1e-6
+}
+
+/** Bin and quantity of the form; each follows the line again when the refreshed order changes its value. */
+function useReturnFields(open: boolean, line: PartBlockerLine | null) {
+  const lineId = line?.id
+  const maxQty = line ? (line.stagedQty ?? line.qty) : 0
+  const originId = line?.returnLocationId ?? ''
+  const [locationId, setLocationId] = useState('')
+  const [qtyText, setQtyText] = useState('')
+
+  useEffect(() => {
+    if (open && lineId) setLocationId(originId)
+  }, [open, lineId, originId])
+
+  useEffect(() => {
+    if (open && lineId) setQtyText(String(maxQty))
+  }, [open, lineId, maxQty])
+
+  return { maxQty, locationId, setLocationId, qtyText, setQtyText }
+}
+
+function RemoveOnOrderNote({ mode, qty = 0 }: { mode: ReturnStagedPartDialogMode; qty?: number }) {
+  const { t } = useTranslation('workshop')
+  if (mode !== 'remove' || qty <= 0) return null
+  return <p>{t('partBlockers.returnDialog.removeOnOrder', { qty })}</p>
+}
+
+interface ReturnQuantityFieldProps {
+  mode: ReturnStagedPartDialogMode
+  value: string
+  disabled: boolean
+  onChange: (value: string) => void
+}
+
+function ReturnQuantityField({ mode, value, disabled, onChange }: ReturnQuantityFieldProps) {
+  const { t } = useTranslation('workshop')
+  if (mode !== 'return') return null
+  return (
+    <div className='space-y-1.5'>
+      <Label htmlFor='return-staged-qty' className={REQUIRED_LABEL_CLASS}>
+        {t('partBlockers.returnDialog.quantityLabel')}
+      </Label>
+      <Input
+        id='return-staged-qty'
+        type='text'
+        inputMode='decimal'
+        aria-required='true'
+        className='min-h-11'
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+      />
+    </div>
+  )
+}
+
 export function ReturnStagedPartDialog({
   open,
   mode,
@@ -93,21 +152,10 @@ export function ReturnStagedPartDialog({
 }: ReturnStagedPartDialogProps) {
   const { t } = useTranslation('workshop')
   const { data: locations = [] } = useLocations({ enabled: open })
-  const maxQty = line ? (line.stagedQty ?? line.qty) : 0
-
-  const [locationId, setLocationId] = useState('')
-  const [qtyText, setQtyText] = useState('')
-
-  useEffect(() => {
-    if (!open || !line) return
-    setLocationId(line.returnLocationId ?? '')
-    setQtyText(String(line.stagedQty ?? line.qty))
-  }, [open, line])
+  const { maxQty, locationId, setLocationId, qtyText, setQtyText } = useReturnFields(open, line)
 
   const parsedQty = Number(qtyText.replace(',', '.'))
-  const isQtyValid =
-    mode === 'remove' ||
-    (Number.isFinite(parsedQty) && parsedQty >= 0.001 && parsedQty <= maxQty + 1e-6)
+  const isQtyValid = isReturnQtyValid(mode, parsedQty, maxQty)
   const isLocationValid = locationId.trim().length > 0
 
   const selectedLocationLabel = resolveLocationLabel(locationId, locations, line)
@@ -138,28 +186,10 @@ export function ReturnStagedPartDialog({
           {/* The part (return) or the confirmation question (remove) is dialog content, not a subtitle. */}
           <div id={RETURN_SUMMARY_ID} className='space-y-1 text-sm'>
             <p>{description}</p>
-            {mode === 'remove' && (line?.onOrderQty ?? 0) > 0 && (
-              <p>{t('partBlockers.returnDialog.removeOnOrder', { qty: line?.onOrderQty })}</p>
-            )}
+            <RemoveOnOrderNote mode={mode} qty={line?.onOrderQty} />
           </div>
 
-          {mode === 'return' && (
-            <div className='space-y-1.5'>
-              <Label htmlFor='return-staged-qty' className={REQUIRED_LABEL_CLASS}>
-                {t('partBlockers.returnDialog.quantityLabel')}
-              </Label>
-              <Input
-                id='return-staged-qty'
-                type='text'
-                inputMode='decimal'
-                aria-required='true'
-                className='min-h-11'
-                value={qtyText}
-                onChange={(event) => setQtyText(event.target.value)}
-                disabled={isPending}
-              />
-            </div>
-          )}
+          <ReturnQuantityField mode={mode} value={qtyText} disabled={isPending} onChange={setQtyText} />
 
           <div className='space-y-1.5'>
             <Label htmlFor='return-staged-bin' className={REQUIRED_LABEL_CLASS}>

@@ -24,6 +24,24 @@ import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 
 export const WORKSHOP_PART_NOT_STAGED = 'WORKSHOP_PART_NOT_STAGED';
 
+/** The line exists and its order still accepts part changes. */
+function assertOpenPartLine<
+  T extends {
+    workshop_task: {
+      workshop_order: Parameters<typeof assertOrderEditable>[0];
+    };
+  },
+>(line: T | null, lineItemId: string): asserts line is T {
+  if (!line) {
+    throw new NotFoundException(`Part line ${lineItemId} was not found`);
+  }
+  const order = line.workshop_task.workshop_order;
+  assertOrderEditable(order);
+  if (order.status === WorkshopOrderStatus.COMPLETED) {
+    throw new BadRequestException('Workshop order is already completed');
+  }
+}
+
 /**
  * Back-office actions on a part line of a workshop order (AUT-2404, AUT-2506): issue (book the staged quantity out
  * of the job tote, like the assigned mechanic's "received") and cancel an open free-text request. Picking in
@@ -113,14 +131,7 @@ export class WorkshopPartLineActionsService {
           },
         },
       });
-      if (!line) {
-        throw new NotFoundException(`Part line ${lineItemId} was not found`);
-      }
-      const order = line.workshop_task.workshop_order;
-      assertOrderEditable(order);
-      if (order.status === WorkshopOrderStatus.COMPLETED) {
-        throw new BadRequestException('Workshop order is already completed');
-      }
+      assertOpenPartLine(line, lineItemId);
       const total = await undoIssuedLineQuantity(tx, {
         tenantId,
         siteId,
@@ -186,14 +197,8 @@ export class WorkshopPartLineActionsService {
           },
         },
       });
-      if (!line) {
-        throw new NotFoundException(`Part line ${lineItemId} was not found`);
-      }
+      assertOpenPartLine(line, lineItemId);
       const order = line.workshop_task.workshop_order;
-      assertOrderEditable(order);
-      if (order.status === WorkshopOrderStatus.COMPLETED) {
-        throw new BadRequestException('Workshop order is already completed');
-      }
 
       const result = await returnStagedLineQuantity(tx, {
         tenantId,

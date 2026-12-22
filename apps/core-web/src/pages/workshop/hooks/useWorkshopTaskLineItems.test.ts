@@ -463,6 +463,11 @@ describe('useWorkshopTaskLineItems', () => {
         await result.current.handleTaskLineItemsChange('task-1', retryItems)
       })
 
+      // Not refetched yet, so this save still sends the version of the last one and runs into the conflict.
+      await act(async () => {
+        await result.current.handleTaskLineItemsChange('task-1', retryItems)
+      })
+
       currentTasks = [
         {
           ...currentTasks[0],
@@ -471,7 +476,6 @@ describe('useWorkshopTaskLineItems', () => {
       ]
 
       await act(async () => {
-        await result.current.handleTaskLineItemsChange('task-1', retryItems)
         await result.current.handleTaskLineItemsChange('task-1', retryItems)
       })
 
@@ -572,6 +576,32 @@ describe('useWorkshopTaskLineItems', () => {
       expect(mockMutateAsync).toHaveBeenLastCalledWith(
         expect.objectContaining({ expectedLineItemsVersion: 3 }),
       )
+    })
+
+    it.each([
+      { name: 'after an earlier success', savesFirst: true, sent: 2 },
+      { name: 'on the very first save', savesFirst: false, sent: 1 },
+    ])('keeps the version of the pinned lines after a refused save $name (AUT-3125)', async ({ savesFirst, sent }) => {
+      if (savesFirst) mockMutateAsync.mockResolvedValueOnce(createUpdatedOrder(2))
+      mockMutateAsync.mockRejectedValueOnce(Object.assign(new Error('refused'), { status: 422 }))
+      let serverVersion = 1
+
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({
+          orderId: 'order-1',
+          isLocked: false,
+          getTasks: () => [{ ...mockTasks[0], lineItemsVersion: serverVersion }],
+        }),
+      )
+      const save = () => act(() => result.current.handleTaskLineItemsChange('task-1', []))
+
+      if (savesFirst) await save()
+      await save()
+      // Someone else adds a line; the refetch raises the version while the old lines stay pinned.
+      serverVersion = 3
+      await save()
+
+      expect(mockMutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ expectedLineItemsVersion: sent }))
     })
 
     it('forwards returnLocationId when removing a staged line in one step (AUT-3125)', async () => {

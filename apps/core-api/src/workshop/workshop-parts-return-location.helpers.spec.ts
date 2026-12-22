@@ -26,7 +26,7 @@ describe('applyStagedReturnBins (AUT-3125)', () => {
       db: { storageLocation: { findFirst } } as never,
       tenantId: 'tenant-1',
       siteId: 'site-1',
-      defaultLocations: defaultLocations as never,
+      defaultLocations,
       tasks: [
         {
           line_items: [
