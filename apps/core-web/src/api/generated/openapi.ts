@@ -24214,6 +24214,11 @@ export interface components {
             status: "ACTIVE" | "REVOKED";
             /** @description True while the previous secret is still accepted after a rotation. */
             previousSecretActive: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the previous secret is still accepted. Null when only one secret is active.
+             */
+            previousSecretExpiresAt: string | null;
             /** Format: date-time */
             createdAt: string;
             createdByEmail: string | null;
@@ -24264,6 +24269,11 @@ export interface components {
             status: "ACTIVE" | "REVOKED";
             /** @description True while the previous secret is still accepted after a rotation. */
             previousSecretActive: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the previous secret is still accepted. Null when only one secret is active.
+             */
+            previousSecretExpiresAt: string | null;
             /** Format: date-time */
             createdAt: string;
             createdByEmail: string | null;
@@ -24280,6 +24290,10 @@ export interface components {
             disabledAt: string | null;
             /** @description Signing secret (`whsec_...`). Shown once, at create and rotate. It cannot be read again. */
             secret: string;
+        };
+        RotateWebhookSecretDto: {
+            /** @description Required while the previous secret is still accepted: confirms that it stops working now. Without it the rotation is refused with `WEBHOOK_SECRET_LIMIT_REACHED`. */
+            invalidatePreviousSecret?: boolean;
         };
         WebhookTestPingResponseDto: {
             delivered: boolean;
@@ -24300,6 +24314,11 @@ export interface components {
             status: "ACTIVE" | "REVOKED";
             /** @description True while the previous secret is still accepted after a rotation. */
             previousSecretActive: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the previous secret is still accepted. Null when only one secret is active.
+             */
+            previousSecretExpiresAt: string | null;
             /** Format: date-time */
             createdAt: string;
             createdByEmail: string | null;
@@ -44075,7 +44094,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RotateWebhookSecretDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {

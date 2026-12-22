@@ -5055,6 +5055,10 @@
       "public": true,
       "params": []
     },
+    "WEBHOOK_SECRET_LIMIT_REACHED": {
+      "public": true,
+      "params": []
+    },
     "WEBHOOK_URL_NOT_ALLOWED": {
       "public": true,
       "params": []

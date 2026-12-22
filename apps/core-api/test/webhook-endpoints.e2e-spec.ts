@@ -315,6 +315,89 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
     });
   });
 
+  describe('AUT-3514: rotating again inside the grace period', () => {
+    const rotate = (id: string, body?: object) =>
+      request(app.getHttpServer())
+        .post(`/webhook-endpoints/${id}/rotate`)
+        .set('Authorization', ownerA)
+        .send(body);
+
+    /** Which of the given secrets a fresh test ping verifies against. */
+    async function verifiedBy(id: string, secrets: string[]) {
+      await pingReq(id).expect(200);
+      const sent = lastPost();
+      return secrets.map((secret) =>
+        verifyWebhook([secret], sent.headers, sent.body, new Date()),
+      );
+    }
+
+    it('keeps the used secret signing after one rotation and refuses a second one with 409', async () => {
+      const created = await createOk();
+      const first = await rotate(created.id).expect(201);
+      const until = Date.parse(first.body.previousSecretExpiresAt);
+      expect(until - Date.parse(first.body.secretRotatedAt)).toBe(
+        24 * 60 * 60 * 1000,
+      );
+      expect(
+        await verifiedBy(created.id, [created.secret, first.body.secret]),
+      ).toEqual([true, true]);
+
+      for (const body of [undefined, { invalidatePreviousSecret: false }]) {
+        const denied = await rotate(created.id, body).expect(409);
+        expect(denied.body.code).toBe('WEBHOOK_SECRET_LIMIT_REACHED');
+        expect(denied.body.secret).toBeUndefined();
+      }
+      expect(
+        await verifiedBy(created.id, [created.secret, first.body.secret]),
+      ).toEqual([true, true]);
+    });
+
+    it('drops the oldest secret after a confirmed second rotation', async () => {
+      const created = await createOk();
+      const first = await rotate(created.id).expect(201);
+      const second = await rotate(created.id, {
+        invalidatePreviousSecret: true,
+      }).expect(201);
+
+      expect(
+        await verifiedBy(created.id, [
+          created.secret,
+          first.body.secret,
+          second.body.secret,
+        ]),
+      ).toEqual([false, true, true]);
+    });
+
+    it('lets only one of two parallel unconfirmed rotations through', async () => {
+      const created = await createOk();
+
+      const results = await Promise.all([
+        rotate(created.id),
+        rotate(created.id),
+      ]);
+
+      expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
+      const winner = results.find((res) => res.status === 201)!;
+      expect(
+        await verifiedBy(created.id, [created.secret, winner.body.secret]),
+      ).toEqual([true, true]);
+    });
+
+    it('needs no confirmation once the grace period is over', async () => {
+      const created = await createOk();
+      await rotate(created.id).expect(201);
+      await createTenantAwarePrisma(
+        prisma,
+        tenantA.tenantId,
+      ).webhookEndpoint.updateMany({
+        where: { id: created.id },
+        data: { previous_secret_expires_at: new Date(Date.now() - 1000) },
+      });
+
+      await rotate(created.id).expect(201);
+    });
+  });
+
   describe('scenario 4: flag public_api_write off', () => {
     it('denies create, rotate and test ping, but still lists and revokes', async () => {
       const { id } = await createOk();

@@ -770,6 +770,7 @@
   "WEBHOOK_EVENT_TYPE_UNKNOWN": "Mindestens ein Ereignistyp ist unbekannt.",
   "WEBHOOK_URL_NOT_ALLOWED": "Die Webhook-URL muss eine öffentliche HTTPS-Adresse sein.",
   "WEBHOOK_ENDPOINT_REVOKED": "Dieser Webhook-Endpunkt wurde widerrufen.",
+  "WEBHOOK_SECRET_LIMIT_REACHED": "Das alte Secret gilt noch. Bitte bestätigen, dass es jetzt ungültig werden soll.",
   "EMPLOYEE_USER_ALREADY_LINKED": "Dieses Benutzerkonto ist bereits mit einem anderen Mitarbeiter verknüpft.",
   "EMPLOYEE_USER_NOT_TENANT_MEMBER": "Dieses Benutzerkonto ist kein aktives Mitglied dieses Betriebs.",
   "EMPLOYEE_NOT_FOUND": "Dieser Mitarbeiter wurde nicht gefunden.",
