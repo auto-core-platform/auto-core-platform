@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_SETTINGS } from './helpers/de-settings';
+import deSettings from '../../../locales/de/settings.json' with { type: 'json' };
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
 import { createMockFinanceSettings } from './utils/mock-factories';
 
@@ -65,10 +66,14 @@ async function openFinanceSettings(page: Page, patchPayloads: unknown[], options
   await page.clock.setFixedTime(new Date(options.now ?? '2026-12-06T10:00:00'));
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
-      const body = route.request().postDataJSON() as { lock_date?: string };
+      const body = route.request().postDataJSON() as {
+        lock_date?: string;
+        invoice_prefix?: string;
+        next_invoice_number?: number;
+      };
       patchPayloads.push(body);
       if (options.patchOk) {
-        settings = { ...settings, ...(body.lock_date && { lock_date: `${body.lock_date}T00:00:00.000Z` }) };
+        settings = { ...settings, ...body, ...(body.lock_date && { lock_date: `${body.lock_date}T00:00:00.000Z` }) };
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(settings) });
         return;
       }
@@ -135,6 +140,26 @@ for (const width of [1280, 375]) {
       // Editing the prefix drops the message, it belonged to the old series.
       await prefix.fill('RE-{YYYY}-');
       await expect(fieldError).toBeHidden();
+      expect(problems).toEqual([]);
+    });
+
+    test('AUT-3468: changing only the prefix sends the shown free number and saves', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
+      const patchPayloads: unknown[] = [];
+      await openFinanceSettings(page, patchPayloads, { settings: { next_invoice_number: 79 }, patchOk: true });
+
+      const prefix = page.getByLabel(DE_SETTINGS.finance.invoicing.prefix);
+      await prefix.fill('RE-2026-');
+      await expect(page.getByTestId('invoice-number-preview')).toHaveText('Nächste Rechnung: RE-2026-0079');
+      await page.getByRole('button', { name: DE_SETTINGS.finance.saveChanges }).click();
+
+      await expect(page.getByText(deSettings.finance.toast.updated)).toBeVisible();
+      expect(patchPayloads).toEqual([{ invoice_prefix: 'RE-2026-', next_invoice_number: 79 }]);
+      await expect(prefix).toHaveValue('RE-2026-');
+      await testInfo.attach(`finance-prefix-only-saved-de-${width}`, {
+        body: await page.screenshot({ fullPage: true, animations: 'disabled' }),
+        contentType: 'image/png',
+      });
       expect(problems).toEqual([]);
     });
 
