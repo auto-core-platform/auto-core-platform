@@ -353,7 +353,14 @@ test.describe('Leaving a sales order with unsaved changes (AUT-3358)', () => {
     })
 
     await dialog.getByRole('button', { name: stayLabel }).click()
-    await expect(page.locator('#line-1-quantity')).toBeFocused()
+    const quantity = page.locator('#line-1-quantity')
+    await expect(quantity).toBeFocused()
+    await expect(quantity).toHaveValue('')
+    // Focused is not visible: the field must sit above the bottom navigation that covers the viewport edge.
+    const field = (await quantity.boundingBox())!
+    const nav = (await page.getByRole('navigation', { name: deNav.phoneNav.aria }).boundingBox())!
+    expect(field.y).toBeGreaterThanOrEqual(0)
+    expect(field.y + field.height).toBeLessThanOrEqual(nav.y)
     await expect(page.locator('#line-0-price')).toHaveValue('99')
     await expect(page).toHaveURL(new RegExp(`/sales-orders/${ORDER_ID}$`))
     expect(patches).toHaveLength(0)

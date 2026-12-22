@@ -55,7 +55,10 @@ export function useSalesOrderLeaveGuard(
         onCloseAutoFocus={(event) => {
           if (!focusId.current) return
           event.preventDefault()
-          document.getElementById(focusId.current)?.focus()
+          const field = document.getElementById(focusId.current)
+          // Centred: a plain focus() scrolls only to the viewport edge, behind the phone's bottom navigation.
+          field?.scrollIntoView?.({ block: 'center' })
+          field?.focus({ preventScroll: true })
         }}
       >
         <AlertDialogHeader>
