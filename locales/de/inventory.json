@@ -628,8 +628,8 @@
       "kept": "{{sku}} @ {{location}}: {{quantity}} wartet auf Verbindung",
       "notSent": "Keine Verbindung. Nicht gespeichert.",
       "discard": "Verwerfen",
-      "hintLabel": "Info zu wartenden Mengen",
-      "hint": "Wartende Mengen bleiben auf diesem Gerät. Gesendet werden sie, sobald diese Zählung mit Verbindung offen ist."
+      "waitingHintLabel": "Info zu wartenden Mengen",
+      "waitingHint": "Wartende Mengen bleiben auf diesem Gerät. Gesendet werden sie, sobald diese Zählung mit Verbindung offen ist."
     }
   },
   "stockTransfers": {

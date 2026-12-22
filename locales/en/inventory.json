@@ -628,8 +628,8 @@
       "kept": "{{sku}} @ {{location}}: {{quantity}} waiting for connection",
       "notSent": "No connection. Not saved.",
       "discard": "Discard",
-      "hintLabel": "About waiting quantities",
-      "hint": "Waiting quantities stay on this device. They are sent once this stocktake is open with a connection."
+      "waitingHintLabel": "About waiting quantities",
+      "waitingHint": "Waiting quantities stay on this device. They are sent once this stocktake is open with a connection."
     }
   },
   "stockTransfers": {

@@ -68,7 +68,7 @@ export function InventoryCountEntryQueueNotice({ countId, items, offline, onDisc
     <div className="space-y-2 rounded-md border border-warning bg-muted/40 p-3 text-sm" role="status" data-testid="inventory-count-queue">
       <div className="flex items-center gap-1.5">
         <Headline waiting={items.length - failed} failed={failed} offline={offline} />
-        <InfoHint label={t('inventoryCounts.queue.hintLabel')}>{t('inventoryCounts.queue.hint')}</InfoHint>
+        <InfoHint label={t('inventoryCounts.queue.waitingHintLabel')}>{t('inventoryCounts.queue.waitingHint')}</InfoHint>
       </div>
       {items.length === 0 ? null : (
         <ul className="divide-y divide-border">
