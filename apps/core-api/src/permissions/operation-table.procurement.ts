@@ -11,7 +11,8 @@ import type { OperationTable } from './operation-types.js';
 /**
  * Role decision (AUT-3257, replaces AUT-1521): ACCOUNTING captures, edits, copies, deletes drafts, attaches the
  * document, posts, cancels and pays purchase invoices. SALES captures and posts but no longer pays or cancels
- * payments, so one person cannot take an invented bill to payment alone.
+ * payments, so a SALES member cannot take an invented bill to payment alone. ACCOUNTING can do so by product
+ * decision.
  * Role decision (AUT-1826, extended by AUT-3257): ACCOUNTING reads vendors (list, detail, payables, invoices, bank
  * history, unbilled receipts), creates them (with the duplicate check) and updates them (vendor.update: bank and tax
  * data, but also contact data, payment terms, brands and activate/deactivate). Delete stays with back office.

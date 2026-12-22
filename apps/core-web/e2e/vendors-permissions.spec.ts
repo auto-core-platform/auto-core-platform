@@ -16,13 +16,14 @@ const json = (body: unknown) => ({ status: 200, contentType: 'application/json',
 async function mockAccountingFlow(page: Page) {
   const errors = collectFlowErrors(page)
   const vendor = createMockVendor({ id: 'vendor-acc', name: 'Nordstern Ersatzteile GmbH' })
-  await mockVendorDetailApi(page, [vendor], { deleteMode: 'refuse' })
+  const rows = [vendor]
+  await mockVendorDetailApi(page, rows, { deleteMode: 'refuse' })
   let brandRequests = 0
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => {
     brandRequests += 1
     return route.fulfill({ status: 403, contentType: 'application/json', body: '{}' })
   })
-  return { errors, brandRequests: () => brandRequests }
+  return { errors, rows, brandRequests: () => brandRequests }
 }
 
 async function openAs(page: Page, role: 'ACCOUNTING' | 'DEMO', path: string) {
@@ -69,7 +70,9 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => {
         if (route.request().method() !== 'POST') return route.fallback()
         posted.push(route.request().postDataJSON())
-        return route.fulfill({ status: 201, json: createMockVendor({ id: 'vendor-new', name: 'Stadtwerke' }) })
+        const created = createMockVendor({ id: 'vendor-new', name: 'Stadtwerke' })
+        flow.rows.unshift(created)
+        return route.fulfill({ status: 201, json: created })
       })
       const result = await openAs(page, 'ACCOUNTING', '/vendors')
       await page.locator('[data-action-id="vendor.create"]').click()
@@ -79,6 +82,9 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await dialog.getByRole('button', { name: 'Lieferant speichern' }).click()
       await expect.poll(() => posted.length).toBe(1)
       await expect(dialog).toHaveCount(0)
+      await expect(page.getByText('Eintrag wird angelegt…')).toHaveCount(0)
+      await expect(page.getByText('Stadtwerke').filter({ visible: true }).first()).toBeVisible()
+      await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Lieferant angelegt' })).toHaveCSS('opacity', '1')
       expect(result.consoleErrors).toEqual([])
       expect(flow.errors).toEqual([])
       expect(flow.brandRequests()).toBe(0)

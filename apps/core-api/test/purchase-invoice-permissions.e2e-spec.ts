@@ -1,11 +1,13 @@
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantMemberRole } from '@prisma/client';
+import { Readable } from 'node:stream';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { AuthService } from '../src/auth/auth.service.js';
+import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
@@ -20,6 +22,30 @@ jest.setTimeout(60000);
 
 const BILLS = '/api/purchase-invoices';
 
+/** In-memory stand-in for the two storage calls of the bill document. */
+function memoryStorage() {
+  const objects = new Map<string, { body: Buffer; contentType: string }>();
+  return {
+    publishImmutableObject: (params: {
+      key: string;
+      body: Buffer;
+      contentType: string;
+    }) => {
+      objects.set(params.key, params);
+      return Promise.resolve();
+    },
+    getPdfStream: ({ key }: { key: string }) => {
+      const object = objects.get(key);
+      if (!object) return Promise.reject(new Error(`no object ${key}`));
+      return Promise.resolve({
+        stream: Readable.from([object.body]),
+        contentType: object.contentType,
+        contentLength: object.body.length,
+      });
+    },
+  };
+}
+
 /**
  * AUT-1520: PurchaseInvoiceController and VendorUnbilledController enforce the operation table.
  * AUT-1521: ACCOUNTING reads, posts, cancels and pays; unbilled receipts open since AUT-1826.
@@ -32,6 +58,7 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   let tenant: Awaited<ReturnType<typeof createTestTenant>>;
   let vendorId: string;
   let invoiceId: string;
+  let previousBucket: string | undefined;
   const bearers = {} as Record<
     'OWNER' | 'ADMIN' | 'SALES' | 'ACCOUNTING' | 'TECH',
     string
@@ -60,9 +87,14 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   };
 
   beforeAll(async () => {
+    previousBucket = process.env.INVOICE_PDF_BUCKET;
+    process.env.INVOICE_PDF_BUCKET = 'e2e-purchase-documents';
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(PdfStorage)
+      .useValue(memoryStorage())
+      .compile();
     app = moduleFixture.createNestApplication();
     app.setGlobalPrefix('api');
     app.useGlobalPipes(createGlobalValidationPipe());
@@ -126,6 +158,8 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   afterAll(async () => {
     await cleanupTestTenantGraph(prisma, tenant.tenantId);
     await teardownTestApp(app);
+    if (previousBucket === undefined) delete process.env.INVOICE_PDF_BUCKET;
+    else process.env.INVOICE_PDF_BUCKET = previousBucket;
   });
 
   type Method = 'get' | 'post' | 'patch' | 'delete';
@@ -233,12 +267,31 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
       ).expect(200);
     });
 
-    it('is admitted to the document routes past the guard', async () => {
+    it('uploads a document and downloads the same bytes', async () => {
       const auth = bearers.ACCOUNTING;
       const { id } = await create('acc-doc');
-      // No file: the request passes the guard and fails in validation, not with 403.
-      await call('post', `${BILLS}/${id}/document`, auth).expect(400);
+      const file = Buffer.from('%PDF-1.4 miete');
       await call('get', `${BILLS}/${id}/document`, auth).expect(404);
+      await request(app.getHttpServer())
+        .post(`${BILLS}/${id}/document`)
+        .set('Authorization', auth)
+        .attach('file', file, 'miete.pdf')
+        .expect(200);
+      const detail = await call('get', `${BILLS}/${id}`, auth).expect(200);
+      expect(detail.body.document).toMatchObject({
+        filename: 'miete.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: file.length,
+      });
+      const download = await call('get', `${BILLS}/${id}/document`, auth)
+        .buffer(true)
+        .parse((res, done) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => done(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(download.body).toEqual(file);
     });
 
     it('creates, updates, removes a line and deletes a draft', async () => {

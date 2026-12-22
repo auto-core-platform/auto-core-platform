@@ -46,10 +46,31 @@ async function mockDetail(page: Page, status: 'DRAFT' | 'POSTED') {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json({ data: [VENDOR], total: 1, page: 1, pageSize: 20 })))
 }
 
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
+type SentBill = { vendorInvoiceNumber: string; items: { description: string; quantity: number; unitPrice: number; taxRate: number }[] }
+
+/** The bill as the API returns it for what the form sent. */
+function storedBill(id: string, status: 'DRAFT' | 'POSTED', sent: SentBill) {
+  const lines = sent.items.map((item, index) => ({
+    id: `line-${index}`,
+    description: item.description,
+    quantity: String(item.quantity),
+    unit_price: String(item.unitPrice),
+    tax_rate: item.taxRate,
+    line_total: (item.quantity * item.unitPrice).toFixed(2),
+  }))
+  const total = sent.items.reduce((sum, item) => sum + item.quantity * item.unitPrice * (1 + item.taxRate / 100), 0).toFixed(2)
+  return { ...bill(status), id, vendor_invoice_number: sent.vendorInvoiceNumber, lines, total_amount: total, paid_amount: '0.00', open_amount: total, payments: [] }
+}
+
 /** Stateful backend of a bill captured from scratch; counts the requests ACCOUNTING has no right to make. */
 async function mockCapture(page: Page) {
-  const state = { created: [] as unknown[], uploads: 0, refused: [] as string[] }
-  const draft = { ...bill('DRAFT'), id: 'bill-new', vendor_invoice_number: 'MIETE-01', paid_amount: '0.00', open_amount: '100.00', payments: [] }
+  const state = { created: [] as SentBill[], uploads: 0, refused: [] as string[] }
+  const view = () => ({
+    ...storedBill('bill-new', 'DRAFT', state.created[0]),
+    document: state.uploads ? { filename: 'miete.png', contentType: 'image/png', sizeBytes: PNG.length, uploadedAt: new Date().toISOString() } : null,
+  })
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname
     if (path.startsWith('/api/inventory') || path.startsWith('/api/brands')) state.refused.push(path)
@@ -59,14 +80,15 @@ async function mockCapture(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/v-1/unbilled-receipts'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
-    state.created.push(route.request().postDataJSON())
-    return route.fulfill(json(draft))
+    state.created.push(route.request().postDataJSON() as SentBill)
+    return route.fulfill(json(view()))
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/bill-new/document'), (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'image/png', body: PNG })
     state.uploads += 1
-    return route.fulfill(json({}))
+    return route.fulfill(json(view().document))
   })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/bill-new'), (route) => route.fulfill(json(draft)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/bill-new'), (route) => route.fulfill(json(view())))
   return state
 }
 
@@ -93,20 +115,31 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await expect(page.getByText('„Miete“ als freie Position hinzufügen (Enter)')).toBeVisible()
       await search.press('Enter')
       const row = page.getByRole('row').filter({ has: page.locator('input[value="Miete"]') })
-      await row.getByRole('spinbutton').nth(1).fill('100')
-      await page.locator('input[type="file"]').setInputFiles({ name: 'miete.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
-      await expect(page.getByText('miete.pdf')).toBeVisible()
+      await row.getByRole('textbox', { name: deFinance.columns.unitCost }).fill('100')
+      await page.locator('input[type="file"]').setInputFiles({ name: 'miete.png', mimeType: 'image/png', buffer: PNG })
+      await expect(page.getByText('miete.png')).toBeVisible()
       await testInfo.attach(`purchase-bills-accounting-capture-form-${label}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
       await page.getByRole('button', { name: deFinance.actions.createDraft }).click()
 
       await expect(page).toHaveURL(/\/purchase-bills\/bill-new$/)
       await expect(page.locator('input[value="MIETE-01"]')).toBeVisible()
+      const line = page.locator('input[value="Miete"]')
+      await expect(line).toBeVisible()
+      const panel = page.getByRole('region', { name: deFinance.purchaseBills.document.title })
+      await expect(panel.getByText('miete.png')).toBeVisible()
+      await expect(panel.getByRole('img')).toBeVisible()
+      // Toasts are fixed-position and would cover the captured areas.
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 10_000 })
       expect(state.created).toHaveLength(1)
+      expect(state.created[0]).toMatchObject({ vendorInvoiceNumber: 'MIETE-01', items: [{ description: 'Miete', unitPrice: 100 }] })
       expect(state.uploads).toBe(1)
       expect(state.refused).toEqual([])
       expect(result.consoleErrors).toEqual([])
+      await line.evaluate((element) => element.scrollIntoView({ block: 'center' }))
       await testInfo.attach(`purchase-bills-accounting-captured-draft-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await panel.getByText('miete.png').evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await testInfo.attach(`purchase-bills-accounting-captured-document-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('ACCOUNTING copies a cancelled bill as a draft', async ({ page }, testInfo) => {
@@ -148,12 +181,43 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
 
     test('ACCOUNTING corrects and posts a draft', async ({ page }, testInfo) => {
       await mockDetail(page, 'DRAFT')
+      const state = {
+        status: 'DRAFT' as 'DRAFT' | 'POSTED',
+        sent: { vendorInvoiceNumber: 'UIA-ER-DRAFT', items: [{ description: LINES[0].description, quantity: 2, unitPrice: 50, taxRate: 20 }] } as SentBill,
+        patched: [] as SentBill[],
+      }
+      const view = () => storedBill('bill-DRAFT', state.status, state.sent)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/bill-DRAFT'), (route) => {
+        if (route.request().method() === 'PATCH') {
+          state.sent = route.request().postDataJSON() as SentBill
+          state.patched.push(state.sent)
+        }
+        return route.fulfill(json(view()))
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/bill-DRAFT/post'), (route) => {
+        state.status = 'POSTED'
+        return route.fulfill(json(view()))
+      })
       const result = await openAs(page, 'ACCOUNTING', '/purchase-bills/bill-DRAFT')
-      await expect(page.locator('input[value="UIA-ER-DRAFT"]')).toBeEditable()
-      await expect(page.getByRole('button', { name: deFinance.actions.postBill })).toBeEnabled()
-      await expect(page.getByRole('button', { name: deFinance.purchaseBills.delete.menu })).toBeVisible()
-      expect(result.consoleErrors).toEqual([])
+      await page.getByLabel(deFinance.purchaseBills.form.vendorBillNumber).fill('UIA-ER-KORR')
+      const row = page.getByRole('row').filter({ has: page.locator(`input[value="${LINES[0].description}"]`) })
+      await row.getByRole('textbox', { name: deFinance.columns.unitCost }).fill('60')
+      await expect
+        .poll(() => state.patched.at(-1))
+        .toMatchObject({ vendorInvoiceNumber: 'UIA-ER-KORR', items: [{ unitPrice: 60 }] })
       await testInfo.attach(`purchase-bills-accounting-draft-edit-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: deFinance.actions.postBill }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: deFinance.actions.postBill }).click()
+
+      await expect(page.getByRole('button', { name: deFinance.actions.markAsPaid })).toBeVisible()
+      await expect(page.getByRole('button', { name: deFinance.actions.postBill })).toHaveCount(0)
+      await expect(page.getByText('UIA-ER-KORR').first()).toBeVisible()
+      await expect(page.getByText(/144,00/).first()).toBeVisible()
+      expect(state.status).toBe('POSTED')
+      expect(result.consoleErrors).toEqual([])
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 10_000 })
+      await testInfo.attach(`purchase-bills-accounting-corrected-posted-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('SALES is offered no payment on a posted bill', async ({ page }, testInfo) => {
