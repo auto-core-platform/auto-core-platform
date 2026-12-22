@@ -3,6 +3,7 @@ import { CircleDot, ClipboardList, Clock, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { matchPath, useLocation, useNavigate } from 'react-router-dom'
 
+import { useAuthSession } from '@/api/auth-session'
 import { useMechanicQueue, type MechanicQueueItem } from '@/api/mechanic'
 import { useTyrePrepareEnabled } from '@/api/tyre-prepare'
 import { APP_ROUTE_PATHS, MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -27,7 +28,9 @@ export function MechanicPhoneNav({ onOpenSearch }: { onOpenSearch: () => void })
   const navigate = useNavigate()
   const [punchOpen, setPunchOpen] = useState(false)
   const [pickOpen, setPickOpen] = useState(false)
-  const { data: queue } = useMechanicQueue()
+  // The queue is per site; a session without one would only get a 422 (AUT-3224).
+  const hasNoSite = useAuthSession().data?.activeSiteId === null
+  const { data: queue } = useMechanicQueue({ enabled: !hasNoSite })
   const tyrePrepareEnabled = useTyrePrepareEnabled()
   const finding = getFindingTarget(queue?.data ?? [], matchPath(MECHANIC_ROUTE_PATHS.taskDetail, pathname)?.params.taskId)
   const openFinding = () => {
