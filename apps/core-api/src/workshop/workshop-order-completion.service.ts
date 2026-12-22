@@ -137,11 +137,11 @@ export class WorkshopOrderCompletionService {
     let queuedOutboxId: string | null = null;
     const completion = await this.prisma.$transaction(async (tx) => {
       // AUT-3188: all task rows first, so the order completion lock never waits on a later task row.
+      // No siteId: that variant also locks the order row (planCompletion already checked the ids).
       await lockWorkshopRows({
         tx,
         tableName: 'workshop_tasks',
         tenantId,
-        siteId: expectedSiteId,
         ids: taskIdsToComplete,
       });
 

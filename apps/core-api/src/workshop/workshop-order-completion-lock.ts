@@ -10,6 +10,11 @@ type BoundExecuteRaw = (
  * task as DONE (READ COMMITTED) and completes the order. Take it after the task row lock and before
  * reading sibling tasks. It is an advisory lock, not an order row lock: line writers lock the order row
  * before the task rows, which would deadlock with a completion holding its task row.
+ *
+ * The office task update already holds the order row here (its site-scoped task lock joins the order),
+ * while a mechanic's last completion takes this lock first and then writes the order row. So take it
+ * only when the task really changes to DONE: then a concurrent mechanic sees it open and leaves the
+ * order row alone.
  */
 export async function lockOrderForTaskCompletion(
   tx: Prisma.TransactionClient,
