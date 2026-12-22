@@ -125,6 +125,7 @@ describe('useDebouncedAutoSave on leave', () => {
     const { result, unmount } = render({ save, ...options })
     act(() => void result.current.triggerAutoSave('33'))
     if (discard) act(() => result.current.clearPendingSave())
+    expect(tabCloseIsHeld()).toBe(false)
 
     unmount()
     await settle()

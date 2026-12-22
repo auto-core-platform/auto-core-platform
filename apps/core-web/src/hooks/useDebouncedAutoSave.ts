@@ -258,7 +258,8 @@ export function useDebouncedAutoSave<TSnapshot>({
     const track = trackRef.current
     track.left = false
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!hasUnsavedChanges(track)) return
+      // Where the hook does not save on leave, the component guards tab close itself.
+      if (!leaveRef.current.saveOnLeave || !hasUnsavedChanges(track)) return
       event.preventDefault()
       event.returnValue = ''
     }
