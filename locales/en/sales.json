@@ -281,6 +281,8 @@
         "back": "Back",
         "submit": "Cancel order",
         "done": "Order cancelled",
+        "hasInvoice": "The order already has an invoice and cannot be cancelled.",
+        "linesUnsaved": "Lines not saved – correct them first.",
         "cardTitle": "Cancellation reason"
       },
       "releasePicks": "Reset picking",

@@ -205,6 +205,14 @@ describe('CustomFieldsGdprService', () => {
     expect(pkg.contact_points).toHaveLength(1);
     expect(pkg.consent_events).toHaveLength(1);
     expect(pkg.sales_orders).toHaveLength(1);
+    expect(prisma.salesOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          cancel_reason: true,
+          cancelled_at: true,
+        }),
+      }),
+    );
     expect(pkg.workshop_orders).toHaveLength(1);
     expect(pkg.invoices).toHaveLength(1);
     expect(pkg.customer_notes).toHaveLength(1);

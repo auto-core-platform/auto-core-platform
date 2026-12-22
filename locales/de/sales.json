@@ -281,6 +281,8 @@
         "back": "Abbrechen",
         "submit": "Auftrag stornieren",
         "done": "Auftrag storniert",
+        "hasInvoice": "Auftrag hat bereits eine Rechnung und kann nicht storniert werden.",
+        "linesUnsaved": "Positionen nicht gespeichert – zuerst korrigieren.",
         "cardTitle": "Stornogrund"
       },
       "releasePicks": "Kommissionierung zurücksetzen",

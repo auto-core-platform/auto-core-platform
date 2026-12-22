@@ -289,6 +289,34 @@ describe('Cancelling a sales order without an invoice (AUT-3360, e2e)', () => {
     );
   });
 
+  it('does not cancel an order of a site the member is not authorized for', async () => {
+    const { orderId } = await confirmedOrder(1);
+    const legalEntity = await tenantPrisma().legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId },
+    });
+    const otherSite = await tenantPrisma().site.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        legal_entity_id: legalEntity.id,
+        code: 'SITE-B',
+        name: 'Site B',
+        timezone: 'Europe/Vienna',
+        slot_minutes: 30,
+        holiday_country_iso: 'AT',
+        is_active: true,
+      },
+    });
+    await tenantPrisma().salesOrder.update({
+      where: { id: orderId },
+      data: { site_id: otherSite.id },
+    });
+
+    await cancel(orderId).expect(404);
+
+    expect((await orderRow(orderId)).status).toBe('CONFIRMED');
+    expect(await stockAt(await komId())).toEqual({ onHand: 1, reserved: 1 });
+  });
+
   it('does not let another tenant cancel the order', async () => {
     const { orderId } = await confirmedOrder(1);
 

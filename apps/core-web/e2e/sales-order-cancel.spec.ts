@@ -4,7 +4,6 @@ import { createMockSalesOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { pageOverflow } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
-import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 
@@ -41,6 +40,7 @@ async function mockOrder(page: Page, options: { reject?: string } = {}) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}/cancel`), async (route) => {
     cancels.push(route.request().postDataJSON())
     if (options.reject) {
+      order = { ...confirmedOrder(), invoice: { id: 'inv-1', invoice_number: null, draft_number: 'RE-D-7', status: 'DRAFT' } }
       await route.fulfill({ status: 400, json: { statusCode: 400, code: options.reject, message: 'Order already has an invoice' } })
       return
     }
@@ -96,7 +96,7 @@ for (const { language, sales } of [
   })
 }
 
-test('WHEN the order got an invoice meanwhile THEN a translated error shows and nothing is cancelled', async ({ page }, testInfo) => {
+test('WHEN the order got an invoice meanwhile THEN the dialog closes and the invoice shows', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await setSession(page)
   await mockOrder(page, { reject: 'SALES_ORDER_HAS_INVOICE' })
@@ -106,10 +106,30 @@ test('WHEN the order got an invoice meanwhile THEN a translated error shows and 
   await dialogOf(page).getByLabel(deSales.orders.detail.cancel.reasonLabel).fill(REASON)
   await dialogOf(page).getByRole('button', { name: deSales.orders.detail.cancel.submit, exact: true }).click()
 
-  await expect(page.locator('[data-sonner-toast]').first()).toContainText(deErrors.codes.SALES_ORDER_HAS_INVOICE)
-  await expect(dialogOf(page)).toBeVisible()
+  const toast = page.locator('[data-sonner-toast]').first()
+  await expect(toast).toContainText(deSales.orders.detail.cancel.hasInvoice)
+  await expect(dialogOf(page)).toHaveCount(0)
+  await expect(page.getByTestId('sales-order-invoice-card')).toBeVisible()
+  await expect(page.locator(ACTION)).toHaveCount(0)
   await expect(page.getByTestId('sales-order-cancelled-card')).toHaveCount(0)
+  await expect(toast).toHaveCSS('opacity', '1')
   await testInfo.attach('sales-order-cancel-rejected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('WHEN a line is invalid THEN cancelling says so in the dialog and sends nothing', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await setSession(page)
+  const cancels = await mockOrder(page)
+  await page.goto(`/sales-orders/${ORDER_ID}`)
+
+  await page.locator('#line-0-description').fill('')
+  await page.locator(ACTION).click()
+  await dialogOf(page).getByLabel(deSales.orders.detail.cancel.reasonLabel).fill(REASON)
+  await dialogOf(page).getByRole('button', { name: deSales.orders.detail.cancel.submit, exact: true }).click()
+
+  await expect(dialogOf(page).getByRole('alert')).toHaveText(deSales.orders.detail.cancel.linesUnsaved)
+  expect(cancels).toEqual([])
+  await testInfo.attach('sales-order-cancel-invalid-line-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN Cmd+K runs "Stornieren" on the order THEN the dialog asks for the reason', async ({ page }, testInfo) => {

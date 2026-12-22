@@ -269,10 +269,10 @@ export function useCancelSalesOrder() {
                 body: JSON.stringify({ reason }),
             })
             await throwIfSalesResponseNotOk(response, 'Failed to cancel sales order')
-            return orderId
         },
-        onSuccess: (orderId) => {
-            // Cursor lists never refetch (ADR-0035): write the new status into their rows.
+        // Also after a refusal: the order may have been invoiced or cancelled meanwhile.
+        // Cursor lists never refetch (ADR-0035): write the new status into their rows.
+        onSettled: (_data, _error, { orderId }) => {
             void syncSalesOrderListStatus(queryClient, orderId)
         },
     })

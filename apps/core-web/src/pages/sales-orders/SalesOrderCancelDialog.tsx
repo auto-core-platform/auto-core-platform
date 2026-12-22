@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Textarea } from '@/components/ui/textarea'
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
+import { getErrorCode } from '@/lib/error-utils'
 import { flushOrderEdits } from './sales-order-edit-flush'
 
 const REASON_MAX = 500
@@ -24,27 +25,40 @@ function SalesOrderCancelContent({ order, onClose }: { order: SalesOrder; onClos
   const reasonHintId = useId()
   const [reason, setReason] = useState('')
   const cancel = useCancelSalesOrder()
+  const [submitting, setSubmitting] = useState(false)
+  const [linesUnsaved, setLinesUnsaved] = useState(false)
   const missingReason = reason.trim() === '' ? t('orders.detail.cancel.reasonRequired') : null
 
-  const submit = async () => {
-    // Pending line edits are saved first, so the cancelled order keeps what the customer wanted.
-    if (!(await flushOrderEdits(order.id))) return
+  const sendCancel = async () => {
     try {
       await cancel.mutateAsync({ orderId: order.id, reason: reason.trim() })
       toast.success(t('orders.detail.cancel.done'))
       onClose()
     } catch (error: unknown) {
-      toast.error(translateSalesApiError(t, error))
+      const code = getErrorCode(error)
+      const invoiced = code === 'SALES_ORDER_HAS_INVOICE'
+      toast.error(invoiced ? t('orders.detail.cancel.hasInvoice') : translateSalesApiError(t, error))
+      // The order moved on: the reloaded page shows its invoice or cancellation.
+      if (invoiced || code === 'SALES_ORDER_CANCELLED') onClose()
     }
+  }
+
+  const submit = async () => {
+    setSubmitting(true)
+    // Pending line edits are saved first, so the cancelled order keeps what the customer wanted.
+    const saved = await flushOrderEdits(order.id)
+    setLinesUnsaved(!saved)
+    if (saved) await sendCancel()
+    setSubmitting(false)
   }
 
   return (
     <DialogContent data-testid="sales-order-cancel-dialog">
       <DialogHeader>
-        <DialogTitle className="flex items-center gap-2">
-          {t('orders.detail.cancel.title', { orderNumber: order.order_number })}
+        <div className="flex items-center gap-2">
+          <DialogTitle>{t('orders.detail.cancel.title', { orderNumber: order.order_number })}</DialogTitle>
           <InfoHint label={t('orders.detail.cancel.hintLabel')}>{t('orders.detail.cancel.effect')}</InfoHint>
-        </DialogTitle>
+        </div>
       </DialogHeader>
       <div className="space-y-2">
         <Label htmlFor={reasonId} className={REQUIRED_LABEL_CLASS}>
@@ -60,6 +74,11 @@ function SalesOrderCancelContent({ order, onClose }: { order: SalesOrder; onClos
           value={reason}
           onChange={(event) => setReason(event.target.value)}
         />
+        {linesUnsaved && (
+          <p role="alert" className="text-sm text-destructive">
+            {t('orders.detail.cancel.linesUnsaved')}
+          </p>
+        )}
       </div>
       <DialogFooter className="gap-2 max-sm:flex-col">
         <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={onClose}>
@@ -67,7 +86,7 @@ function SalesOrderCancelContent({ order, onClose }: { order: SalesOrder; onClos
         </Button>
         <div className="flex flex-col gap-1 sm:items-end">
           <SubmitButtonPending
-            pending={cancel.isPending}
+            pending={submitting}
             label={t('orders.detail.cancel.submit')}
             className="max-sm:min-h-11"
             disabled={missingReason !== null}
