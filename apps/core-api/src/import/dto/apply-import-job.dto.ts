@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsArray, IsBoolean, IsNumber, IsOptional } from 'class-validator';
+import { IsArray, IsBoolean, IsNumber, IsOptional, Max } from 'class-validator';
 
 export class ApplyImportJobDto {
   @ApiPropertyOptional({
@@ -37,6 +37,7 @@ export class ApplyImportJobDto {
   @IsOptional()
   @IsArray()
   @IsNumber({}, { each: true })
+  @Max(1_000_000, { each: true })
   accepted_loss_row_numbers?: number[];
 
   @ApiPropertyOptional({
