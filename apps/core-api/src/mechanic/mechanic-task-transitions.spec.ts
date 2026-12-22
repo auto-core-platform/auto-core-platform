@@ -503,6 +503,7 @@ describe('mechanic-task-transitions', () => {
         type: 'CAMPAIGN',
         title: 'Airbag inflator',
         external_ref: 'CAMP-1',
+        due_date: null,
         status: 'OPEN',
         resolved_at: null,
         resolved_workshop_order_id: 'order-1',

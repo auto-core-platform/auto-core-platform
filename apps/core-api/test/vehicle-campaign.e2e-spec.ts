@@ -37,6 +37,10 @@ describe('Manual recalls and campaigns (e2e)', () => {
     });
   }
 
+  /** A year after the vehicle record, so the day follows the test clock. */
+  const dueYear = (vehicle: { createdAt: Date }) =>
+    vehicle.createdAt.getUTCFullYear() + 1;
+
   const create = (
     tenant: typeof tenantA,
     vehicleId: string,
@@ -54,14 +58,15 @@ describe('Manual recalls and campaigns (e2e)', () => {
 
   it('creates a recall with its due date, lists it as open action and audits it', async () => {
     const vehicle = await newVehicle();
+    const due = `${dueYear(vehicle)}-03-31`;
     const res = await create(tenantA, vehicle.id, {
       external_ref: '  SYN-OPEN  ',
-      due_date: '2031-03-31',
+      due_date: due,
     }).expect(201);
     expect(res.body).toMatchObject({
       type: 'RECALL',
       external_ref: 'SYN-OPEN',
-      due_date: '2031-03-31',
+      due_date: due,
       source: 'MANUAL',
       status: 'OPEN',
     });
@@ -82,7 +87,7 @@ describe('Manual recalls and campaigns (e2e)', () => {
     expect(audit).toHaveLength(1);
     expect(audit[0]).toMatchObject({
       action: 'CREATE',
-      after: { external_ref: 'SYN-OPEN', due_date: '2031-03-31' },
+      after: { external_ref: 'SYN-OPEN', due_date: due },
     });
   });
 
@@ -118,7 +123,7 @@ describe('Manual recalls and campaigns (e2e)', () => {
     for (const body of [
       { external_ref: '   ' },
       { type: 'WARNING' },
-      { due_date: '2031-02-30' },
+      { due_date: `${dueYear(vehicle)}-02-30` },
     ]) {
       await create(tenantA, vehicle.id, body).expect(400);
     }

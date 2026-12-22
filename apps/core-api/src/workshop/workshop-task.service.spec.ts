@@ -311,6 +311,7 @@ describe('WorkshopTaskService', () => {
       body: null,
       status: 'OPEN',
       external_ref: 'CAMP-1',
+      due_date: null,
       resolved_at: null,
       resolved_workshop_order_id: 'wo-1',
     };
