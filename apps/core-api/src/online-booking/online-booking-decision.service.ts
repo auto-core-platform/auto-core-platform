@@ -267,7 +267,29 @@ function historyOutcome(row: HistoryRow): {
   };
 }
 
+function isoOrNull(date: Date | null): string | null {
+  return date?.toISOString() ?? null;
+}
+
+/**
+ * AUT-3791: an attached request has no appointment of its own, so its one slot is the customer's wish, even if the
+ * accept also carried another window.
+ */
+function historySlots(row: HistoryRow, attached: boolean) {
+  if (attached) {
+    return {
+      slotStartAt: isoOrNull(row.requested_start_at ?? row.scheduled_start_at),
+      requestedStartAt: null,
+    };
+  }
+  return {
+    slotStartAt: isoOrNull(row.scheduled_start_at),
+    requestedStartAt: isoOrNull(row.requested_start_at),
+  };
+}
+
 function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
+  const attached = row.order === null && row.attached_order !== null;
   return {
     id: row.id,
     customerName: row.customer_name,
@@ -275,7 +297,7 @@ function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
     plate: row.plate,
     vehicleLabel: row.vehicle_label,
     appointmentTypeName: row.appointment_type.name,
-    slotStartAt: row.scheduled_start_at?.toISOString() ?? null,
+    ...historySlots(row, attached),
     ...historyOutcome(row),
     decidedAt: (
       row.decided_at ??
@@ -284,7 +306,7 @@ function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
     ).toISOString(),
     orderId: (row.order ?? row.attached_order)?.id ?? null,
     orderNumber: (row.order ?? row.attached_order)?.order_number ?? null,
-    attached: row.order === null && row.attached_order !== null,
+    attached,
     decidedByName: decidedByName(row.decided_by),
   };
 }
@@ -343,6 +365,18 @@ function resolveWindow(
     throw new BadRequestException('The end must be after the start.');
   }
   return next;
+}
+
+/** AUT-3791: a moved start remembers what the customer asked for; the same start stays an ordinary confirmation. */
+function keepRequestedStart(
+  request: HeldRequest,
+  next: WindowOverride,
+): WindowOverride & { requested_start_at?: Date } {
+  const moved =
+    next.scheduled_start_at.getTime() !== request.scheduled_start_at.getTime();
+  return moved
+    ? { ...next, requested_start_at: request.scheduled_start_at }
+    : next;
 }
 
 function isHeld<T extends WorkshopBookingRequest>(
@@ -865,8 +899,9 @@ export class OnlineBookingDecisionService {
         throw slotTaken();
       }
     }
-    await this.storeWindow(tx, tenantId, siteId, request.id, next);
-    return { ...request, ...next };
+    const change = keepRequestedStart(request, next);
+    await this.storeWindow(tx, tenantId, siteId, request.id, change);
+    return { ...request, ...change };
   }
 
   private async storeWindow(
@@ -874,7 +909,7 @@ export class OnlineBookingDecisionService {
     tenantId: string,
     siteId: string,
     requestId: string,
-    next: WindowOverride,
+    next: Prisma.WorkshopBookingRequestUncheckedUpdateManyInput,
   ): Promise<void> {
     await tx.workshopBookingRequest.updateMany({
       where: { id: requestId, tenant_id: tenantId, site_id: siteId },
