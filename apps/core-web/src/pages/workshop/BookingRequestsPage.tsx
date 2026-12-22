@@ -253,11 +253,28 @@ function RequestList({
   )
 }
 
-/** The search hits, soonest hold first, and the clock that keeps their remaining time true. */
-function useVisibleRequests(items: RequestItem[], q: string) {
+/** All open requests, the search hits soonest hold first, and the clock that keeps their remaining time true. */
+function useVisibleRequests(data: RequestItem[] | undefined, q: string) {
+  const items = useMemo(() => data ?? [], [data])
   const now = useNowTick()
   const visibleItems = useMemo(() => sortByHoldExpiry(filterBookingRequests(items, q), now), [items, q, now])
-  return { now, visibleItems }
+  return { items, now, visibleItems }
+}
+
+/** The Sperrvermerk on decided requests: who can carry one (Cmd+K) and how it is set or lifted. */
+function useRetentionHoldActions(q: string, enabled: boolean) {
+  const { t } = useTranslation('workshop')
+  const history = useBookingRequestHistory(q, { enabled })
+  const hold = useSetBookingRetentionHold()
+  const setRetentionHold = (id: string, value: boolean) =>
+    hold.mutate(
+      { id, hold: value },
+      {
+        onSuccess: () => toast.success(t(value ? 'bookingRequests.holdSet' : 'bookingRequests.holdLifted')),
+        onError: (error) => toast.error(getErrorMessage(error, t('bookingRequests.holdFailed'))),
+      },
+    )
+  return { decided: decidedHoldItems(history.data?.pages.flatMap((page) => page.items) ?? []), setRetentionHold }
 }
 
 export default function BookingRequestsPage() {
@@ -268,17 +285,15 @@ export default function BookingRequestsPage() {
   const requests = useBookingRequests()
   const flow = useAcceptFlow()
   const reject = useRejectBookingRequest()
-  const history = useBookingRequestHistory(view.q, { enabled: view.tab === 'done' })
-  const hold = useSetBookingRetentionHold()
+  const retention = useRetentionHoldActions(view.q, view.tab === 'done')
   const { rejectId, draft, setDraft, open: openReject, close: closeReject } = useRejectDraft()
 
-  const items = useMemo(() => requests.data ?? [], [requests.data])
-  const { now, visibleItems } = useVisibleRequests(items, view.q)
+  const { items, now, visibleItems } = useVisibleRequests(requests.data, view.q)
   const actions = useMemo(() => createBookingRequestActions(t), [t])
   const record: BookingRequestsActionRecord = {
     id: 'booking-requests',
     requests: items.map((item) => ({ id: item.id, label: bookingRequestLabel(item) })),
-    decided: decidedHoldItems(history.data?.pages.flatMap((page) => page.items) ?? []),
+    decided: retention.decided,
   }
   const runContext: BookingRequestActionContext = {
     navigate,
@@ -286,14 +301,7 @@ export default function BookingRequestsPage() {
       accept: flow.openAccept,
       reschedule: flow.openReschedule,
       reject: openReject,
-      setRetentionHold: (id, value) =>
-        hold.mutate(
-          { id, hold: value },
-          {
-            onSuccess: () => toast.success(t(value ? 'bookingRequests.holdSet' : 'bookingRequests.holdLifted')),
-            onError: (error) => toast.error(getErrorMessage(error, t('bookingRequests.holdFailed'))),
-          },
-        ),
+      setRetentionHold: retention.setRetentionHold,
     },
   }
   // A Cmd+K link waits for the list, so the id finds its request.

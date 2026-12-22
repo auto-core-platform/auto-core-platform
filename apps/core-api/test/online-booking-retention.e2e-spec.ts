@@ -240,6 +240,12 @@ describe('Retention of online booking requests (AUT-3782 e2e)', () => {
     await teardownTestApp(app, basePrisma);
   });
 
+  async function expectUntouched(unverified: string, decided: string) {
+    expect(await find(main, unverified)).not.toBeNull();
+    expect((await find(main, decided))?.customer_name).toBe('Erika Beispiel');
+    expect((await mailOf(main, decided)).body).toBe('Hallo Erika');
+  }
+
   it('a new tenant has nothing to review and is approved from the start', async () => {
     const res = await api(adminToken).get('retention').expect(200);
     expect(res.body).toMatchObject({
@@ -269,9 +275,7 @@ describe('Retention of online booking requests (AUT-3782 e2e)', () => {
     });
     await service.run();
 
-    expect(await find(main, unverified)).not.toBeNull();
-    expect((await find(main, decided))?.customer_name).toBe('Erika Beispiel');
-    expect((await mailOf(main, decided)).body).toBe('Hallo Erika');
+    await expectUntouched(unverified, decided);
 
     const status = await api(salesToken).get('retention').expect(200);
     expect(status.body).toMatchObject({
@@ -388,9 +392,7 @@ describe('Retention of online booking requests (AUT-3782 e2e)', () => {
 
     await service.run();
 
-    expect(await find(main, unverified)).not.toBeNull();
-    expect((await find(main, decided))?.customer_name).toBe('Erika Beispiel');
-    expect((await mailOf(main, decided)).body).toBe('Hallo Erika');
+    await expectUntouched(unverified, decided);
 
     await api(salesToken)
       .post(`requests/${decided}/retention-hold`, { hold: false })
