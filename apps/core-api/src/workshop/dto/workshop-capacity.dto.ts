@@ -242,6 +242,23 @@ export class WorkshopCapacityCellDto {
   orders!: WorkshopCapacityOrderDto[];
 }
 
+export class WorkshopCapacityOpenOrdersDto {
+  @ApiProperty({ example: 5.4, description: 'Planned hours of these orders.' })
+  totalHours!: number;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description:
+      'On Saturday and Sunday: the first open day whose day and week totals include these hours. Null otherwise.',
+  })
+  countedOnDate!: string | null;
+
+  @ApiProperty({ type: [WorkshopCapacityOrderDto] })
+  orders!: WorkshopCapacityOrderDto[];
+}
+
 export class WorkshopCapacityBayDto {
   @ApiProperty()
   id!: string;
@@ -336,4 +353,12 @@ export class WorkshopCapacityWeekDto {
       'Active orders without a mechanic, one cell per day (no capacity of their own).',
   })
   unassignedMechanic!: WorkshopCapacityCellDto[];
+
+  @ApiPropertyOptional({
+    type: () => WorkshopCapacityOpenOrdersDto,
+    nullable: true,
+    description:
+      'Only for the week after the current one: cars still on the floor or overdue that have no planned day in it.',
+  })
+  openFromThisWeek?: WorkshopCapacityOpenOrdersDto | null;
 }

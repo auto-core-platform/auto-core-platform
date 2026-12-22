@@ -15799,6 +15799,19 @@ export interface components {
             name: string;
             days: components["schemas"]["WorkshopCapacityMechanicCellDto"][];
         };
+        WorkshopCapacityOpenOrdersDto: {
+            /**
+             * @description Planned hours of these orders.
+             * @example 5.4
+             */
+            totalHours: number;
+            /**
+             * Format: date
+             * @description On Saturday and Sunday: the first open day whose day and week totals include these hours. Null otherwise.
+             */
+            countedOnDate: string | null;
+            orders: components["schemas"]["WorkshopCapacityOrderDto"][];
+        };
         WorkshopCapacityWeekDto: {
             timezone: string;
             /** Format: date */
@@ -15817,6 +15830,8 @@ export interface components {
             mechanics: components["schemas"]["WorkshopCapacityMechanicDto"][];
             /** @description Active orders without a mechanic, one cell per day (no capacity of their own). */
             unassignedMechanic: components["schemas"]["WorkshopCapacityCellDto"][];
+            /** @description Only for the week after the current one: cars still on the floor or overdue that have no planned day in it. */
+            openFromThisWeek?: components["schemas"]["WorkshopCapacityOpenOrdersDto"] | null;
         };
         RegisterIntakeDto: {
             /** @description Required when plate is missing */

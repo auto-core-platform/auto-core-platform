@@ -1530,6 +1530,11 @@
       "unassignedMechanic": "No mechanic",
       "captionMechanic": "Booked and available hours per mechanic and day for the selected week"
     },
+    "openOrders": {
+      "title_one": "Still open from this week: {{count}} order · {{hours}}",
+      "title_other": "Still open from this week: {{count}} orders · {{hours}}",
+      "countedOn": "Counted on {{date}}"
+    },
     "dayView": {
       "days": "Days of the week"
     },

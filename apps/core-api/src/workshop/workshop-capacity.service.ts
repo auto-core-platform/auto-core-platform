@@ -21,6 +21,7 @@ import {
   buildCapacityBays,
   buildCapacityDays,
   buildCapacityTotals,
+  buildOpenFromThisWeek,
   buildUnassignedCells,
   CAPACITY_DAY_COUNT,
   holdToCapacitySource,
@@ -128,9 +129,12 @@ export class WorkshopCapacityService {
       addIsoDays(weekStart, CAPACITY_DAY_COUNT),
     );
 
-    // Earlier starts are only needed when the week shows today: toCapacityOrderRow
-    // carries them over to it; other weeks keep the lower bound.
-    const plannedStartFilter = dates.includes(today)
+    // Earlier starts are only needed when the week shows today (carried over to it)
+    // or is the coming week (AUT-3826: still-open line); others keep the lower bound.
+    const needsEarlierStarts =
+      dates.includes(today) ||
+      weekStart === addIsoDays(isoMondayOnOrBefore(today), 7);
+    const plannedStartFilter = needsEarlierStarts
       ? { lt: to }
       : { gte: from, lt: to };
 
@@ -225,6 +229,12 @@ export class WorkshopCapacityService {
         }),
       ),
     ].flatMap((order) => toCapacityOrderRows(order, week));
+    const { countedRows, openFromThisWeek } = buildOpenFromThisWeek(
+      orders,
+      week,
+    );
+    // AUT-3826: still-open cars load the day totals only, no bay or mechanic cell.
+    const totalRows = [...orderRows, ...countedRows];
     // Orders on a deactivated bay keep their own (inactive) row: never lost.
     const knownBayIds = new Set(bays.map((bay) => bay.id));
     const retiredBayIds = [
@@ -277,10 +287,11 @@ export class WorkshopCapacityService {
       timezone,
       today,
       weekStart,
-      days: buildCapacityDays(dayInputs, orderRows, bays.length, staffing),
+      openFromThisWeek,
+      days: buildCapacityDays(dayInputs, totalRows, bays.length, staffing),
       totals: buildCapacityTotals(
         dayInputs,
-        orderRows,
+        totalRows,
         bays.length,
         today,
         staffing,

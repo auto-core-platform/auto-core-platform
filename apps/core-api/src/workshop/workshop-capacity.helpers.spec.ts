@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import {
   buildCapacityBays,
   buildCapacityDays,
+  buildOpenFromThisWeek,
   buildCapacityTotals,
   buildUnassignedCells,
   holdToCapacitySource,
@@ -1045,5 +1046,121 @@ describe('workshop-capacity.helpers', () => {
       });
       expect(noMechanic[0].orders).toEqual([]);
     });
+  });
+});
+
+describe('buildOpenFromThisWeek (AUT-3826)', () => {
+  const nextWeek = [
+    '2026-10-19',
+    '2026-10-20',
+    '2026-10-21',
+    '2026-10-22',
+    '2026-10-23',
+    '2026-10-24',
+    '2026-10-25',
+  ];
+  const window = (today: string, closed: string[] = []) => ({
+    timezone: 'Europe/Vienna',
+    today,
+    dates: nextWeek,
+    hoursFor: (date: string) =>
+      closed.includes(date) ? closedHours : weekdayHours,
+  });
+  const source = (
+    number: string,
+    status: string,
+    start: string | null,
+    end: string | null = null,
+  ): CapacitySourceOrder => ({
+    id: number,
+    order_number: number,
+    status,
+    bay_id: 'bay-1',
+    mechanic_id: null,
+    scheduled_start_at: start ? new Date(start) : null,
+    scheduled_end_at: end ? new Date(end) : null,
+    vehicle: { plate: 'W-1' },
+    tasks: [{ line_items: [{ quantity: new Prisma.Decimal('1.5') }] }],
+  });
+  const numbers = (result: ReturnType<typeof buildOpenFromThisWeek>) =>
+    result.openFromThisWeek?.orders.map((order) => order.orderNumber);
+
+  const orders = [
+    source('OVERDUE', 'SCHEDULED', '2026-10-13T06:00:00.000Z'),
+    source('WORKING', 'IN_PROGRESS', '2026-10-16T06:00:00.000Z'),
+    source('WALK-IN', 'INTAKE', null),
+    source('SUNDAY', 'SCHEDULED', '2026-10-18T06:00:00.000Z'),
+    source(
+      'RUNS-ON',
+      'IN_PROGRESS',
+      '2026-10-16T06:00:00.000Z',
+      '2026-10-19T10:00:00.000Z',
+    ),
+    source('NEXT', 'SCHEDULED', '2026-10-20T06:00:00.000Z'),
+    {
+      ...source('HOLD', 'SCHEDULED', '2026-10-13T06:00:00.000Z'),
+      onlineHold: true,
+    },
+  ];
+
+  it('lists on-floor and overdue cars without a day in the coming week, not counted on a weekday', () => {
+    const result = buildOpenFromThisWeek(orders, window('2026-10-15'));
+
+    expect(numbers(result)).toEqual(['WALK-IN', 'OVERDUE', 'WORKING']);
+    expect(result.openFromThisWeek).toMatchObject({
+      totalHours: 4.5,
+      countedOnDate: null,
+    });
+    expect(result.countedRows).toEqual([]);
+  });
+
+  it('counts the hours on the first open day at the weekend, skipping a closed Monday', () => {
+    const result = buildOpenFromThisWeek(
+      orders,
+      window('2026-10-17', ['2026-10-19']),
+    );
+
+    expect(result.openFromThisWeek?.countedOnDate).toBe('2026-10-20');
+    expect(result.countedRows.map((row) => row.localDate)).toEqual([
+      '2026-10-20',
+      '2026-10-20',
+      '2026-10-20',
+    ]);
+  });
+
+  it('counts nothing when the coming week has no open day', () => {
+    const result = buildOpenFromThisWeek(
+      orders,
+      window('2026-10-18', nextWeek),
+    );
+
+    expect(result.openFromThisWeek?.countedOnDate).toBeNull();
+    expect(result.countedRows).toEqual([]);
+  });
+
+  it('never lists an order that the shown week already counts', () => {
+    const listed = numbers(
+      buildOpenFromThisWeek(orders, window('2026-10-18')),
+    ) as string[];
+    const inGrid = orders
+      .flatMap((order) => toCapacityOrderRows(order, window('2026-10-18')))
+      .map((row) => row.orderNumber);
+
+    expect(inGrid).toEqual(expect.arrayContaining(['RUNS-ON', 'NEXT']));
+    expect(listed.filter((number) => inGrid.includes(number))).toEqual([]);
+    expect(listed).toContain('OVERDUE');
+    // Planned for today (Sunday) and not yet accepted: not overdue yet.
+    expect(listed).not.toContain('SUNDAY');
+  });
+
+  it('is null without open cars and for every week but the coming one', () => {
+    expect(
+      buildOpenFromThisWeek([], window('2026-10-18')).openFromThisWeek,
+    ).toBeNull();
+    for (const today of ['2026-10-19', '2026-10-09']) {
+      expect(
+        buildOpenFromThisWeek(orders, window(today)).openFromThisWeek,
+      ).toBeNull();
+    }
   });
 });
