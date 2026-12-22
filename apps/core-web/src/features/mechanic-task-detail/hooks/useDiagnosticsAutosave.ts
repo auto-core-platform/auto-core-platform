@@ -58,17 +58,16 @@ export function useDiagnosticsAutosave({
   const [retryable, setRetryable] = useState(false)
 
   useEffect(() => {
-    notesValueRef.current = notesValue
-  }, [notesValue])
-
-  useEffect(() => {
     setNotesInitialized(false)
+    notesValueRef.current = ''
     setNotesValue('')
   }, [taskId])
 
   useEffect(() => {
     if (initialNotes === undefined || notesInitialized) return
     const serverNotes = initialNotes ?? ''
+    // Ref first: a flush before the next render must not read an empty field and wipe the server notes.
+    notesValueRef.current = serverNotes
     setNotesValue(serverNotes)
     setNotesInitialized(true)
     serverNotesRef.current = serverNotes

@@ -34,6 +34,15 @@ async function mockServer(page: Page, taskStatus: 'IN_PROGRESS' | 'NOT_STARTED' 
     updatedAt: '2026-04-28T10:00:00.000Z',
   })
   const api = (path: string) => AutoCorePage.apiRouteMatcher(path)
+  for (const path of ['/api/me/sites', '/api/saved-views', '/api/vehicles/v1/notices']) {
+    await page.route(api(path), (route) => route.fulfill(json([])))
+  }
+  for (const path of ['/api/mechanic/queue', '/api/tyre-sets/by-vehicle/v1']) {
+    await page.route(api(path), (route) => route.fulfill(json({ data: [] })))
+  }
+  await page.route(api('/api/hr/me/clock'), (route) =>
+    route.fulfill(json({ state: 'CLOCKED_IN', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
+  )
   await page.route(api(`/api/mechanic/tasks/${TASK_ID}`), (route) => route.fulfill(json(task())))
   await page.route(api(`/api/mechanic/tasks/${TASK_ID}/diagnostics`), (route) => {
     if (server.connectionLost) return route.abort('connectionfailed')
@@ -93,6 +102,11 @@ test.describe('Mechanic diagnosis note is not lost (AUT-3187)', () => {
     test(`${action.name} right after typing stores the note first`, async ({ page }, testInfo) => {
       const server = await mockServer(page, action.taskStatus)
       const field = await openTask(page)
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
+      page.on('requestfailed', (request) => errors.push(request.url()))
+      page.on('response', (response) => response.status() >= 400 && errors.push(response.url()))
 
       await field.fill(NOTE)
       await action.run(page)
@@ -101,6 +115,7 @@ test.describe('Mechanic diagnosis note is not lost (AUT-3187)', () => {
       expect(server.notes).toBe(NOTE)
       await expect(page.getByRole('alertdialog')).toHaveCount(0)
       await expect(page.getByText(texts.saveState.saving)).toHaveCount(0)
+      expect(errors).toEqual([])
       await testInfo.attach(`mechanic-notes-${action.name}-saved-de-375`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -157,7 +172,6 @@ test.describe('Mechanic diagnosis note is not lost (AUT-3187)', () => {
 
   test('leaving the page saves the note at once', async ({ page }) => {
     const server = await mockServer(page)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
     const field = await openTask(page)
 
     await field.fill(NOTE)

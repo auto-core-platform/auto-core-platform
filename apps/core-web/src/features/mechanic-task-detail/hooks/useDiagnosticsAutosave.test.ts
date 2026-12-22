@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as mechanicApi from '@/api/mechanic'
 import { DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS, useDiagnosticsAutosave } from './useDiagnosticsAutosave'
@@ -215,6 +216,16 @@ describe('useDiagnosticsAutosave: open notes are not lost (AUT-3187)', () => {
     expect(result.current.saveState).toBe('saved')
     await elapse(DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
     expect(mutateAsync).toHaveBeenCalledTimes(1)
+  })
+
+  it('never wipes the server notes when the effects run twice on mount', async () => {
+    renderHook(() => useDiagnosticsAutosave({ taskId: TASK_ID, initialNotes: 'On the server' }), {
+      wrapper: StrictMode,
+    })
+
+    await elapse(NOTES_SAVE_RETRY_MS)
+
+    expect(mutateAsync).not.toHaveBeenCalled()
   })
 
   it('flush without a change sends nothing', async () => {
