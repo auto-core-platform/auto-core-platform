@@ -851,6 +851,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_EMAIL_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_EMAIL_TAKEN": {
       "public": true,
       "params": [
@@ -2270,6 +2274,14 @@
     "INVOICE_NOT_ISSUED": {
       "public": true,
       "params": []
+    },
+    "INVOICE_NUMBER_ALREADY_USED": {
+      "public": true,
+      "params": [
+        "takenNumber",
+        "nextFreeNumber",
+        "legalEntityId"
+      ]
     },
     "INVOICE_ORDER_NOT_COMPLETED": {
       "public": true,
@@ -4341,6 +4353,15 @@
       "public": true,
       "params": []
     },
+    "STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku",
+        "assigned",
+        "requested"
+      ]
+    },
     "TASK_ALREADY_COMPLETED": {
       "public": true,
       "params": []
@@ -4916,6 +4937,10 @@
       "params": [
         "maxYear"
       ]
+    },
+    "VEHICLE_SALE_CUSTOMER_BLOCKED": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
       "public": true,

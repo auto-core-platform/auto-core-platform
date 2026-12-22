@@ -175,6 +175,39 @@ describe('Legal entity seller identity (e2e)', () => {
     });
   });
 
+  it('keeps the other admin IBAN on a phone-only PATCH and audits only the phone (AUT-3391)', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantA.tenantId);
+    const entity = await tenantPrisma.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenantA.tenantId },
+    });
+    const patch = (body: Record<string, string>) =>
+      request(app.getHttpServer())
+        .patch(`/legal-entities/${entity.id}`)
+        .set('Authorization', authHeader(tenantA))
+        .send(body)
+        .expect(200);
+
+    await patch({ iban: 'DE89 3704 0044 0532 0130 00' });
+    await request(app.getHttpServer())
+      .patch(`/legal-entities/${entity.id}`)
+      .set('Authorization', authHeader(tenantB))
+      .send({ phone: '+43 1 999' })
+      .expect(404);
+    const response = await patch({ phone: '+43 316 123456' });
+
+    expect(response.body).toMatchObject({
+      iban: 'DE89370400440532013000',
+      phone: '+43 316 123456',
+    });
+    const audits = await tenantPrisma.auditLog.findMany({
+      where: { tenant_id: tenantA.tenantId, entity_type: 'LegalEntity', entity_id: entity.id },
+    });
+    const phoneAudit = audits.filter((row) => JSON.stringify(row.after).includes('+43 316 123456'));
+    expect(phoneAudit).toHaveLength(1);
+    expect(phoneAudit[0].changed_fields).toContain('phone');
+    expect(phoneAudit[0].changed_fields).not.toContain('iban');
+  });
+
   it('forbids non-admin members from updating seller settings', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantA.tenantId);
     const entity = await tenantPrisma.legalEntity.findFirstOrThrow({

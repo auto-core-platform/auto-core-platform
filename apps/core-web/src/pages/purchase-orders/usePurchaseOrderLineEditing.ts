@@ -4,6 +4,13 @@ import { toast } from "sonner";
 import { useUpdatePOItem } from "@/api/purchase-orders";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave";
+import { formatQuantity, formatQuantityInput } from "@/lib/format";
+import { checkQuantity } from "./quantity-input";
+
+/** The typed text of the line editor; the stored quantity stays valid for its own line. */
+function readLineQuantity(item: PurchaseOrderItem, text: string) {
+  return checkQuantity(text, item.catalog_item?.unit, Number(item.quantity));
+}
 
 export function usePurchaseOrderLineEditing(
   po: PurchaseOrder | undefined,
@@ -46,7 +53,7 @@ export function usePurchaseOrderLineEditing(
         updates: { quantity: snapshot.quantity },
       })
       if (confirmSave) {
-        toast.success(t("purchaseOrders.detail.toast.quantityUpdated", { qty: snapshot.quantity }))
+        toast.success(t("purchaseOrders.detail.toast.quantityUpdated", { qty: formatQuantity(snapshot.quantity) }))
       }
     },
     [id, confirmSave, t],
@@ -58,14 +65,13 @@ export function usePurchaseOrderLineEditing(
     shouldSave: (snapshot) => Number.isFinite(snapshot.quantity) && snapshot.quantity > 0,
   })
 
-  const editingQtyInvalid =
-    editingItemId !== null &&
-    editingQty.trim() !== "" &&
-    !(Number.isFinite(Number(editingQty)) && Number(editingQty) > 0);
+  const editingItem = po?.items.find((item: PurchaseOrderItem) => item.id === editingItemId);
+  const editingQtyError =
+    editingItem && editingQty.trim() !== "" ? readLineQuantity(editingItem, editingQty).error : null;
 
   const startEditing = (item: PurchaseOrderItem) => {
     setEditingItemId(item.id);
-    setEditingQty(item.quantity.toString());
+    setEditingQty(formatQuantityInput(item.quantity));
   };
 
   const cancelEditing = () => {
@@ -75,27 +81,25 @@ export function usePurchaseOrderLineEditing(
 
   const changeEditingQty = (item: PurchaseOrderItem, value: string) => {
     setEditingQty(value)
-    const qty = Number(value)
-    if (!Number.isFinite(qty) || qty <= 0) return
-    if (qty === item.quantity) return
+    const qty = readLineQuantity(item, value).value
+    // While typing "1.000" an earlier "1" may still wait: drop it when the text now means no change.
+    if (qty === null || qty === item.quantity) return clearPendingSave()
     // A sent order already reached the vendor: save only on commit, not for every pause while typing.
     if (confirmSave) return
     triggerAutoSave({ itemId: item.id, quantity: qty })
   };
 
   const commitEditingQty = (itemId: string) => {
-    const qty = Number(editingQty);
-    if (!Number.isFinite(qty) || qty <= 0) return;
-
-    if (!po) return;
-
-    const item = po.items.find((i: PurchaseOrderItem) => i.id === itemId);
+    const item = po?.items.find((i: PurchaseOrderItem) => i.id === itemId);
     if (!item) return;
+
+    const qty = readLineQuantity(item, editingQty).value;
+    if (qty === null) return;
 
     if (qty < item.quantity_received) {
       toast.error(t("purchaseOrders.detail.toast.invalidQuantity"), {
         description: t("purchaseOrders.detail.toast.cannotReduceBelowReceived", {
-          received: item.quantity_received,
+          received: formatQuantity(item.quantity_received),
         }),
       });
       clearPendingSave();
@@ -109,7 +113,7 @@ export function usePurchaseOrderLineEditing(
   };
 
   const blurEditingQty = (item: PurchaseOrderItem) => {
-    if (editingQty && editingQty !== item.quantity.toString()) {
+    if (editingQty && editingQty !== formatQuantityInput(item.quantity)) {
       commitEditingQty(item.id);
     } else {
       cancelEditing();
@@ -118,16 +122,17 @@ export function usePurchaseOrderLineEditing(
 
   // Returns undefined when there is nothing to flush so callers can skip awaiting.
   const flushPendingEdit = () => {
-    const quantity = Number(editingQty);
-    if (editingItemId && Number.isFinite(quantity) && quantity > 0) {
-      return triggerAutoSave({ itemId: editingItemId, quantity }, { immediate: true });
+    if (!editingItem) return;
+    const quantity = readLineQuantity(editingItem, editingQty).value;
+    if (quantity !== null) {
+      return triggerAutoSave({ itemId: editingItem.id, quantity }, { immediate: true });
     }
   };
 
   return {
     editingItemId,
     editingQty,
-    editingQtyInvalid,
+    editingQtyError,
     editingQtyInputRef,
     saveStatus,
     startEditing,
