@@ -646,6 +646,8 @@ export class PurchaseInvoiceService {
       vendorInvoiceNumber: source.vendor_invoice_number,
       invoiceDate: source.invoice_date.toISOString(),
       dueDate: source.due_date.toISOString(),
+      skontoDeadline: source.skonto_deadline?.toISOString(),
+      skontoPercent: source.skonto_percent?.toNumber(),
       documentTotal: source.document_total
         ? Number(source.document_total)
         : null,
