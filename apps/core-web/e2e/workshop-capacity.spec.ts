@@ -1450,20 +1450,18 @@ test.describe('AUT-3824 bay cells count the occupied time', () => {
     const errors = collectAllFlowErrors(page)
     await openOccupancyWeek(page)
     const mondayOf = (bay: string) => page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: bay }) }).getByRole('cell').first()
-    const shot = async (bay: string, name: string) =>
-      testInfo.attach(name, { body: await mondayOf(bay).screenshot(), contentType: 'image/png' })
 
     await expect(mondayOf('Bay 1')).toContainText(free('1,5 h'))
-    await shot('Bay 1', 'capacity-occupied-appointment-de-1280')
+    await testInfo.attach('capacity-occupied-appointment-de-1280', { body: await mondayOf('Bay 1').screenshot(), contentType: 'image/png' })
 
     await expect(mondayOf('Bay 2')).toContainText(C.cell.fullyBooked)
     await expect(mondayOf('Bay 2').getByRole('link', { name: /im Planer planen/ })).toHaveCount(0)
-    await shot('Bay 2', 'capacity-multiday-middle-day-de-1280')
+    await testInfo.attach('capacity-multiday-middle-day-de-1280', { body: await mondayOf('Bay 2').screenshot(), contentType: 'image/png' })
 
     await expect(mondayOf('Bay 3')).toContainText(C.cell.overbooked.replace('{{hours}}', '1,5 h'))
     await expect(mondayOf('Bay 3')).toContainText(free('7,5 h'))
     await expect(page.getByTestId('capacity-space-hint')).toHaveText(C.cell.spaceHint.replace('{{bays}}', 'Bay 1 (1,5 h)'))
-    await shot('Bay 3', 'capacity-overload-space-hint-de-1280')
+    await testInfo.attach('capacity-overload-space-hint-de-1280', { body: await mondayOf('Bay 3').screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 
