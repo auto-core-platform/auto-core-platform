@@ -479,6 +479,13 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  // AUT-3750: taking a handover back needs the same right as recording it.
+  'WorkshopOrderHandoverController.revert': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopOrderRescheduleNoticeController.record': op(
     'workshop.order.update',
     BACK_OFFICE,

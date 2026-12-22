@@ -1,5 +1,5 @@
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { BoardHandoverHost } from './BoardHandoverHost'
@@ -34,6 +34,15 @@ const conflict = () =>
   })
 
 describe('work order action run context: assign mechanic (Cmd+K and peek)', () => {
+  // "bis 12.12." drops the year only while the leave ends in the running year.
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T08:00:00.000Z'))
+  })
+  afterAll(() => {
+    vi.useRealTimers()
+  })
+
   beforeEach(async () => {
     vi.clearAllMocks()
     await registerGermanUiForTests()
@@ -52,6 +61,7 @@ describe('work order action run context: assign mechanic (Cmd+K and peek)', () =
     expect(assignMutateAsync).toHaveBeenLastCalledWith({
       orderId: 'order-1',
       mechanicId: 'mech-2',
+      expectedMechanicId: 'mech-1',
       handover: 'OPEN_TASKS_ONLY',
     })
     expect(toast.success).toHaveBeenCalledTimes(1)
@@ -73,7 +83,7 @@ describe('work order action run context: assign mechanic (Cmd+K and peek)', () =
   })
 
   it.each([
-    ['mech-3', 'Dora Urlaub ist abwesend (Urlaub bis 12.12.2026). Zugewiesen.'],
+    ['mech-3', 'Dora Urlaub: Abwesend bis 12.12. – zugewiesen'],
     ['mech-4', 'Cem Spaet ist abwesend (noch nicht da). Zugewiesen.'],
   ])('warns after assigning to the absent mechanic %s', async (mechanicId, message) => {
     assignMutateAsync.mockResolvedValue({})

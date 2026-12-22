@@ -150,7 +150,8 @@
       "prefixInvalid": "Max. 20 Zeichen: Buchstaben, Ziffern, - _ / . und {YYYY}.",
       "nextNumberInvalid": "Nächste Nummer muss mindestens 1 sein.",
       "prefixHintLabel": "Hinweis zum Jahresplatzhalter",
-      "prefixPlaceholder": "RE-{YYYY}-"
+      "prefixPlaceholder": "RE-{YYYY}-",
+      "nextNumberTooHigh": "Höchstens 999999999."
     },
     "saveChanges": "Änderungen speichern",
     "toast": {
@@ -215,6 +216,12 @@
       "title": "Kostenvoranschlag",
       "label": "Rückfrage ab Mehrkosten",
       "info": "Brutto über der freigegebenen Summe. Ab diesem Wert braucht es die Zustimmung des Kunden. Neue Arbeiten brauchen sie immer."
+    },
+    "jumpDialog": {
+      "title": "Nummern überspringen?",
+      "skipped": "{{skipped}} Nummern werden übersprungen.",
+      "change": "Nächste Nummer: {{from}} → {{to}}",
+      "confirm": "Überspringen"
     }
   },
   "revenueGroups": {
@@ -2060,6 +2067,7 @@
       },
       "invalidFieldsNotSaved": "Ungültige Felder werden nicht gespeichert.",
       "errors": {
+        "nameRequired": "Name eingeben.",
         "paymentTermsDaysRequired": "Zahlungsziel (Tage) ist erforderlich.",
         "paymentTermsDaysRange": "Bitte geben Sie eine ganze Zahl zwischen 0 und 365 ein."
       },
@@ -2512,6 +2520,10 @@
       "csvColumn": "CSV-Spalte",
       "required": "Pflicht",
       "mapAria": "Zuordnung für {{field}}",
+      "columnPosition": "{{header}} (Spalte {{position}})",
+      "reused": "Spalte mehrfach verwendet",
+      "skipped_one": "{{count}} Spalte wird nicht übernommen: {{columns}}",
+      "skipped_other": "{{count}} Spalten werden nicht übernommen: {{columns}}",
       "missingRequired": "Pflichtfelder zuordnen: {{fields}}",
       "options": {
         "updateExisting": "Bestehende aktualisieren",
@@ -2554,12 +2566,18 @@
         "inUse": "E-Mail gehört schon zu {{name}}",
         "inUseWithId": "E-Mail gehört schon zu {{name}} ({{id}})",
         "legend": "Kunde in Zeile {{row}}",
+        "legend_vendor": "Lieferant in Zeile {{row}}",
         "own": "Eigener Kunde",
+        "own_vendor": "Eigener Lieferant",
         "same": "Derselbe Kunde",
+        "same_vendor": "Derselbe Lieferant",
         "withoutEmail": "Ohne E-Mail importiert",
+        "withoutEmail_vendor": "Als eigener Lieferant",
         "rename": "Name: {{from}} → {{to}}",
         "sameRenames": "Derselbe Kunde: {{from}} → {{to}}",
-        "sameKeeps": "Derselbe Kunde: {{from}} bleibt, nicht {{to}}"
+        "sameRenames_vendor": "Derselbe Lieferant: {{from}} → {{to}}",
+        "sameKeeps": "Derselbe Kunde: {{from}} bleibt, nicht {{to}}",
+        "sameKeeps_vendor": "Derselbe Lieferant: {{from}} bleibt, nicht {{to}}"
       },
       "title": "4. Testlauf-Bericht",
       "stale": {

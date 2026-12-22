@@ -11,6 +11,7 @@ import {
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsInt32 } from '../../common/decorators/is-int32.decorator.js';
+import { MAX_NEXT_INVOICE_NUMBER } from '../finance-invoice-prefix.helpers.js';
 
 type FinanceSettingsContext = {
   lock_date?: string | null;
@@ -34,6 +35,7 @@ export class UpdateFinanceSettingsDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(MAX_NEXT_INVOICE_NUMBER)
   next_invoice_number?: number;
 
   @ApiPropertyOptional()

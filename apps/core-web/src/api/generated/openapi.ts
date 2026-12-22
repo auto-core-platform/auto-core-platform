@@ -4490,7 +4490,7 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopController_handOverVehicle"];
-        delete?: never;
+        delete: operations["WorkshopController_revertVehicleHandover"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6877,6 +6877,23 @@ export interface paths {
         put?: never;
         /** Add a remark or warning to a vehicle */
         post: operations["VehicleNoticeController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{vehicleId}/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign a recall or campaign to a vehicle */
+        post: operations["VehicleNoticeController_createCampaign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12756,8 +12773,12 @@ export interface components {
             accountNumber: string | null;
             matchedOn: ("name" | "email")[];
         };
+        VendorExpectedDto: {
+            contacts?: Record<string, never>[];
+        };
         UpdateVendorDto: {
             contacts?: components["schemas"]["VendorContactDto"][];
+            expected?: components["schemas"]["VendorExpectedDto"];
         };
         VendorPayablesDto: {
             /** @description Open amount of all posted bills */
@@ -12987,7 +13008,7 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "INTERVAL_FROM_INSPECTION";
+        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "ANNUAL_VEHICLE" | "INTERVAL_FROM_INSPECTION";
         PickerlNextSuggestionDto: {
             /**
              * @description Inspection date (UTC)
@@ -13141,6 +13162,8 @@ export interface components {
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
+            /** @description Pickerl due every year (AUT-3664). */
+            pickerl_annual?: boolean;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -13276,6 +13299,8 @@ export interface components {
             date: string;
             /** Format: date-time */
             due_date: string;
+            /** @description True when the due date was set by hand; otherwise it is computed from the issue day. */
+            due_date_manual?: boolean;
             /**
              * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
              * @example 2026-11-30T00:00:00.000Z
@@ -13394,6 +13419,8 @@ export interface components {
             date: string;
             /** Format: date-time */
             due_date: string;
+            /** @description True when the due date was set by hand; otherwise it is computed from the issue day. */
+            due_date_manual?: boolean;
             /**
              * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
              * @example 2026-11-30T00:00:00.000Z
@@ -13503,6 +13530,8 @@ export interface components {
             date: string;
             /** Format: date-time */
             due_date: string;
+            /** @description True when the due date was set by hand; otherwise it is computed from the issue day. */
+            due_date_manual?: boolean;
             /**
              * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
              * @example 2026-11-30T00:00:00.000Z
@@ -15284,6 +15313,11 @@ export interface components {
             invoice?: components["schemas"]["SalesOrderInvoiceSummaryDto"] | null;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description Version of the order; send it back as `expectedUpdatedAt`.
+             */
+            updatedAt?: string;
         };
         SalesOrderPaginatedResponseDto: {
             data: components["schemas"]["SalesOrderResponseDto"][];
@@ -15325,6 +15359,11 @@ export interface components {
             siteId?: string;
             /** Format: uuid */
             expectedSiteId?: string;
+            /**
+             * Format: date-time
+             * @description updatedAt of the order as the client loaded it. A save based on an older version is rejected with 409 SALES_ORDER_STALE.
+             */
+            expectedUpdatedAt?: string;
         };
         ReleaseSalesOrderPicksDto: {
             /**
@@ -15673,7 +15712,7 @@ export interface components {
             /** @example 9.5 */
             capacityHours: number;
             /**
-             * @description Planned hours of all active orders that day, including orders without a bay.
+             * @description Planned hours of all open and finished orders that day, including orders without a bay. Cancelled orders do not count.
              * @example 6.5
              */
             bookedHours: number;
@@ -15730,7 +15769,7 @@ export interface components {
             orderId: string;
             orderNumber: string;
             /** @enum {string} */
-            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
             /**
              * @description ONLINE_HOLD: a verified online request holds the bay (orderId is the request id, orderNumber empty).
              * @enum {string}
@@ -15831,11 +15870,11 @@ export interface components {
             days: components["schemas"]["WorkshopCapacityDayDto"][];
             totals: components["schemas"]["WorkshopCapacityTotalsDto"];
             bays: components["schemas"]["WorkshopCapacityBayDto"][];
-            /** @description Active orders without a bay, one cell per day (no capacity of their own). */
+            /** @description Open and finished orders without a bay, one cell per day (no capacity of their own). */
             unassigned: components["schemas"]["WorkshopCapacityCellDto"][];
             /** @description One row per mechanic of the site: hours from the work schedule, leave as absence. */
             mechanics: components["schemas"]["WorkshopCapacityMechanicDto"][];
-            /** @description Active orders without a mechanic, one cell per day (no capacity of their own). */
+            /** @description Open and finished orders without a mechanic, one cell per day (no capacity of their own). */
             unassignedMechanic: components["schemas"]["WorkshopCapacityCellDto"][];
         };
         RegisterIntakeDto: {
@@ -15897,6 +15936,8 @@ export interface components {
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
+            /** @description Pickerl due every year (AUT-3664). */
+            pickerl_annual?: boolean;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -15987,6 +16028,8 @@ export interface components {
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
+            /** @description Pickerl due every year (AUT-3664). */
+            pickerl_annual?: boolean;
             emission_class?: string | null;
             customer: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -16063,6 +16106,8 @@ export interface components {
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
+            /** @description Pickerl due every year (AUT-3664). */
+            pickerl_annual?: boolean;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -16316,6 +16361,10 @@ export interface components {
              * @enum {string}
              */
             handover?: "ALL" | "OPEN_TASKS_ONLY";
+            /** @description Mechanic the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check. */
+            expectedMechanicId?: string | null;
+            /** @description Bay the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check. */
+            expectedBayId?: string | null;
         };
         /** @enum {string} */
         WorkshopOrderPurpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
@@ -16470,12 +16519,18 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        WorkshopOrderBookingRequesterDto: {
+            name: string;
+            phone: string | null;
+        };
         WorkshopOrderOnlineBookingRequestDto: {
             /** Format: date-time */
             receivedAt: string;
             appointmentTypeName: string;
             message: string | null;
             vehicleLabel: string | null;
+            /** @description AUT-3778: name and number of the request when either differs from the order customer. */
+            requester: components["schemas"]["WorkshopOrderBookingRequesterDto"] | null;
         };
         WorkshopInvoiceSummaryDto: {
             id: string;
@@ -20074,6 +20129,8 @@ export interface components {
             nova_class?: "NOT_SET" | "STANDARD" | "ELECTRIC_EXEMPT" | "OTHER" | null;
             /** @description Emission class (e.g. Euro 6d) */
             emission_class?: string | null;
+            /** @description Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t). */
+            pickerl_annual?: boolean;
             make: string;
             model: string;
             year: number;
@@ -20165,6 +20222,8 @@ export interface components {
             nova_class?: "NOT_SET" | "STANDARD" | "ELECTRIC_EXEMPT" | "OTHER" | null;
             /** @description Emission class (e.g. Euro 6d) */
             emission_class?: string | null;
+            /** @description Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t). */
+            pickerl_annual?: boolean;
             make?: string;
             model?: string;
             year?: number;
@@ -20395,6 +20454,14 @@ export interface components {
             type: components["schemas"]["VehicleNoticeManualType"];
             title: string;
             body?: string | null;
+        };
+        CreateVehicleCampaignDto: {
+            type: components["schemas"]["VehicleActionNoticeType"];
+            /** @description Campaign code of the manufacturer, once per vehicle. */
+            external_ref: string;
+            title: string;
+            /** Format: date */
+            due_date?: string | null;
         };
         UpdateVehicleNoticeDto: {
             title?: string;
@@ -21596,6 +21663,11 @@ export interface components {
             sku: string | null;
             /** @example Oil Filter */
             name: string | null;
+            /**
+             * @description Unit of the part; decides whole pieces vs. decimals.
+             * @example pcs
+             */
+            unit: string | null;
             /** @example 5.000 */
             requestedQty: string;
             /** @example 5.000 */
@@ -22918,7 +22990,7 @@ export interface components {
              */
             accepted_row_numbers?: number[];
             /**
-             * @description Customer import rows to merge into the customer that already holds their email
+             * @description Customer or vendor import rows to merge into the record that already holds their email
              * @example [
              *       3
              *     ]
@@ -24190,6 +24262,8 @@ export interface components {
             createCustomer?: boolean;
             /** @description A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set. */
             newCustomerCompany?: boolean;
+            /** @description AUT-3778: overwrite the existing customer's phone with the requested one. Needs customer.update; ignored when attaching or creating a customer. */
+            savePhoneToCustomer?: boolean;
             /**
              * Format: uuid
              * @description Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.
@@ -33721,6 +33795,25 @@ export interface operations {
             };
         };
     };
+    WorkshopController_revertVehicleHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopOrderRescheduleNoticeController_record: {
         parameters: {
             query?: never;
@@ -38420,6 +38513,52 @@ export interface operations {
             };
             /** @description Role may not modify notices */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleNoticeController_createCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleCampaignDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleNoticeResponseDto"];
+                };
+            };
+            /** @description Role may not create campaigns */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vehicle was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code already assigned to the vehicle */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

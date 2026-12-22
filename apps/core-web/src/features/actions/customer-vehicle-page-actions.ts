@@ -12,7 +12,7 @@ import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-picker
 import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canCreateVehicle, canEditVehicle, canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent } from './action-role-predicates'
+import { canCreateVehicle, canCreateVehicleCampaign, canEditVehicle, canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, buildActionDialogHref } from './use-action-dialog-param'
 
@@ -224,6 +224,7 @@ export function createVehiclePageActions(t: TFunction<'vehicles'>) {
     startService: dialogAction(ids.vehicleStartService, t('detail.serviceOrder'), vehiclePath, canOpenVehicle, Wrench),
     changeCustomer: dialogAction(ids.vehicleChangeCustomer, t('detail.changeCustomer'), vehiclePath, canEditVehicle),
     addParty: dialogAction(ids.vehicleAddParty, t('parties.add'), vehiclePath, canManageVehicleParties, Plus),
+    addCampaign: dialogAction(ids.vehicleCampaignAdd, t('campaign.add'), vehiclePath, canCreateVehicleCampaign, Plus),
     addNotice: dialogAction(ids.vehicleNoticeAdd, t('notices.add'), vehiclePath, canManageVehicleParties, Plus),
     back,
     copyVin,

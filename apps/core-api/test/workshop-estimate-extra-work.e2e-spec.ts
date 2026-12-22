@@ -498,7 +498,7 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
     const sql = readFileSync(
       join(
         process.cwd(),
-        'prisma/migrations/20261222200000_aut3871_overrun_threshold_default_10/migration.sql',
+        'prisma/migrations/20261223200000_aut3871_overrun_threshold_default_10/migration.sql',
       ),
       'utf8',
     );

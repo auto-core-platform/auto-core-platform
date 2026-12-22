@@ -3047,6 +3047,8 @@ model Vehicle {
   parties                         VehicleParty[]
   notices                         VehicleNotice[]
   custom_fields                   Json                            @default("{}")
+  /// AUT-3664: inspected every year (taxi, ambulance, class N, bus, trailer over 3.5 t).
+  pickerl_annual                  Boolean                         @default(false) @map("pickerl_annual")
   /// AUT-1820: month index (year*12+month-1) of the latest inspection record's sticker expiry; null without a record. Kept by DB triggers, see migration aut1820.
   pickerl_record_month_idx        Int?                            @map("pickerl_record_month_idx")
   /// AUT-1820: Pickerl status is forced to UNKNOWN (manual records of one day disagree, open exchange conflict or unresolved negative result). Kept by DB triggers.

@@ -330,6 +330,11 @@
     "backTo": "Back to {{name}}",
     "close": "Close",
     "backFailed": "Could not switch. Please reload the page.",
-    "bodyUnknown": "You now work in another dealership. Nothing was saved. Your input is kept."
+    "bodyUnknown": "You now work in another dealership. Nothing was saved. Your input is kept.",
+    "movedTitle": "Dealership switched",
+    "movedBody": "You now work in {{active}}. Loading discards your input.",
+    "movedBodyUnknown": "You now work in another dealership. Loading discards your input.",
+    "load": "Load {{name}}",
+    "reload": "Reload"
   }
 }
