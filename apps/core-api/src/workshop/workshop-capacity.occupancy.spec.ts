@@ -163,16 +163,25 @@ describe('workshop-capacity.occupancy (AUT-3824)', () => {
     expect(monday).toMatchObject({ bookedHours: 2, freeHours: 7.5 });
   });
 
-  it('holds the bay all day for an overdue order still on the floor', () => {
-    const [, tuesday] = cells(
-      [
-        order('2026-10-12T06:00:00Z', '2026-10-12T08:00:00Z', '1', {
-          status: 'IN_PROGRESS',
-        }),
-      ],
-      { today: '2026-10-13', now: new Date('2026-10-13T08:00:00Z') },
-    );
+  // 61 and more days back the day walk from the planned start ends before today.
+  it.each(['2026-10-12', '2026-08-13', '2026-06-01'])(
+    'holds the bay all day without overload for an order on the floor planned on %s',
+    (plannedDay) => {
+      const [, tuesday] = cells(
+        [
+          order(`${plannedDay}T06:00:00Z`, `${plannedDay}T08:00:00Z`, '6', {
+            status: 'IN_PROGRESS',
+          }),
+        ],
+        { today: '2026-10-13', now: new Date('2026-10-13T08:00:00Z') },
+      );
 
-    expect(tuesday).toMatchObject({ bookedHours: 9.5, freeHours: 0 });
-  });
+      expect(tuesday).toMatchObject({
+        bookedHours: 9.5,
+        freeHours: 0,
+        isOverbooked: false,
+        overloadHours: 0,
+      });
+    },
+  );
 });

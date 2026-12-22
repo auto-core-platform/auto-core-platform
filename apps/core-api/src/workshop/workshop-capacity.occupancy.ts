@@ -28,9 +28,14 @@ export function withBayOccupancy(
   week: CapacityWindow,
   now: Date,
 ): CapacityOrderRow[] {
+  const today = syntheticWindow(
+    week.timezone,
+    week.today,
+    week.hoursFor(week.today),
+  );
   const held = floorOccupancy(
     { ...order, status: order.status as WorkshopOrderStatus },
-    syntheticWindow(week.timezone, week.today, week.hoursFor(week.today)),
+    today,
     now,
   );
   if (!held) {
@@ -44,8 +49,14 @@ export function withBayOccupancy(
       week.hoursFor(date),
       date < week.today ? planned : held.window,
     );
+  // Before today only the planned appointment counts, so the gap between its end
+  // and today is not walked: the day walk is capped and would lose today.
+  const heldFromToday = {
+    start: held.window.start > today.start ? held.window.start : today.start,
+    end: held.window.end,
+  };
   const total = occupiedHours(
-    coveredDates([planned, held.window], week).flatMap(onDay),
+    coveredDates([planned, heldFromToday], week).flatMap(onDay),
   );
   // An appointment outside the opening hours has no standing time to compare with.
   const excess = total.isZero()
@@ -69,13 +80,16 @@ function plannedWindow(order: CapacitySourceOrder): TimeWindow | null {
   return start && end ? { start, end } : null;
 }
 
-/** Local dates from the earliest start to the latest end of the windows. */
+/** Local dates the windows touch, each once; an empty window touches none. */
 function coveredDates(windows: TimeWindow[], week: CapacityWindow): string[] {
-  const start = new Date(Math.min(...windows.map((w) => w.start.getTime())));
-  const end = new Date(Math.max(...windows.map((w) => w.end.getTime())));
-  return occupiedDates(
-    formatLocalDate(start, week.timezone),
-    { scheduled_start_at: start, scheduled_end_at: end },
-    week,
-  );
+  const dates = windows
+    .filter(({ start, end }) => start < end)
+    .flatMap(({ start, end }) =>
+      occupiedDates(
+        formatLocalDate(start, week.timezone),
+        { scheduled_start_at: start, scheduled_end_at: end },
+        week,
+      ),
+    );
+  return [...new Set(dates)];
 }
