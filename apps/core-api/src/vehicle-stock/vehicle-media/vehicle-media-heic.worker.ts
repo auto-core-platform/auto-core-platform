@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module';
 import sharp from 'sharp';
 
 type HeicImage = {
@@ -11,9 +10,12 @@ type HeicImage = {
   }>;
 };
 
-// The package ships no types, so it is loaded with the shape used here.
-const decodeHeic = createRequire(import.meta.url)('heic-decode') as {
-  all: (input: { buffer: Uint8Array }) => Promise<HeicImage[]>;
+// The package ships no types, so it is loaded with the shape used here. The
+// specifier is a plain string so that TypeScript does not look for them.
+const HEIC_DECODE_PACKAGE: string = 'heic-decode';
+
+type HeicDecodeModule = {
+  default: { all: (input: { buffer: Uint8Array }) => Promise<HeicImage[]> };
 };
 
 export type HeicWorkerRequest = { bytes: Buffer; maxPixels: number };
@@ -27,6 +29,10 @@ process.once('message', (message: HeicWorkerRequest) => {
 
 async function convert({ bytes, maxPixels }: HeicWorkerRequest): Promise<void> {
   try {
+    // Loaded here so the message listener above is registered without delay.
+    const { default: decodeHeic } = (await import(
+      HEIC_DECODE_PACKAGE
+    )) as HeicDecodeModule;
     const [image] = await decodeHeic.all({ buffer: bytes });
     if (image.width * image.height > maxPixels) {
       send({ type: 'error', reason: 'too_many_pixels' });
