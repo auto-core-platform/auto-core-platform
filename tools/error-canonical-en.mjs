@@ -856,8 +856,6 @@ export const CANONICAL_EN_MESSAGES = {
   SETTLEMENT_NOTHING_OUTSTANDING: 'Nothing is outstanding on this invoice.',
   INVOICE_PAYMENT_TERMS_MISSING:
     'No payment term is set for the customer or the business. Please add a payment term.',
-  PURCHASE_RECEIPT_LOCATION_REQUIRED:
-    'Please choose a storage bin for this item. It is no longer reserved for an order.',
   PURCHASE_RECEIPT_LOCATION_UNAVAILABLE:
     'The chosen storage bin is not available at this site. Please choose another bin.',
   RECEIPT_GENERAL_BIN_CONFLICT:
