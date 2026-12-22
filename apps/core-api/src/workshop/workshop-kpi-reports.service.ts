@@ -488,66 +488,90 @@ function addAttendance(
   accumulator.missingAttendanceDays += day.missing ? 1 : 0;
 }
 
-/** Adds the productive share of scheduled time at the site; returns productive employees without a site on some day. */
-function addAvailableMinutes(
-  buckets: ReportBuckets,
+type AvailabilityContext = {
+  buckets: ReportBuckets;
   data: Pick<
     ReportData,
     'employees' | 'schedules' | 'leaveRequests' | 'holidays'
-  >,
+  >;
+  leaveAllocations: Map<string, number>;
+  attendance: KpiAttendanceIndex | null;
+  asOf: AsOf;
+};
+
+/** One employee day at the report site; true when a productive day has no site in the schedule. */
+function addAvailableDay(
+  context: AvailabilityContext,
+  employee: { id: string; name: string },
+  date: string,
+): boolean {
+  const { buckets, data, asOf } = context;
+  const percent = stateOn(buckets, employee.id, date)?.productive_percent ?? 0;
+  if (percent === 0) return false;
+  const schedule = resolveSchedule(data.schedules, employee.id, date);
+  if (!schedule?.site_id) return true;
+  const siteId = buckets.query.siteId;
+  if (schedule.site_id !== siteId) return false;
+  buckets.reportMechanicIds.add(employee.id);
+  const leaveMinutes = context.leaveAllocations.get(
+    `${employee.id}:${siteId}:${date}`,
+  );
+  const scheduledMinutes = availableMinutesOnDate(
+    employee.name,
+    schedule,
+    date,
+    leaveMinutes,
+    data.holidays,
+    asOf,
+  );
+  const accumulator = bucketFor(
+    buckets,
+    employee.id,
+    periodForDate(buckets.query, date),
+  );
+  if (!accumulator) return false;
+  accumulator.availableMinutes += Math.round(
+    (scheduledMinutes * percent) / 100,
+  );
+  addAttendance(
+    accumulator,
+    context.attendance,
+    employee.id,
+    date,
+    scheduledMinutes,
+    leaveMinutes,
+    percent,
+  );
+  return false;
+}
+
+/** Adds the productive share of scheduled time at the site; returns productive employees without a site on some day. */
+function addAvailableMinutes(
+  buckets: ReportBuckets,
+  data: AvailabilityContext['data'],
   dates: string[],
   attendance: KpiAttendanceIndex | null,
   lastClockedDates: ReadonlyMap<string, string>,
   asOf: AsOf,
 ): Set<string> {
-  const siteId = buckets.query.siteId;
-  const leaveAllocations = leaveMinutesByEmployeeDate(
-    data.leaveRequests,
-    data.schedules,
-  );
+  const context: AvailabilityContext = {
+    buckets,
+    data,
+    leaveAllocations: leaveMinutesByEmployeeDate(
+      data.leaveRequests,
+      data.schedules,
+    ),
+    attendance,
+    asOf,
+  };
   const employeesMissingSite = new Set<string>();
   for (const employee of data.employees) {
     // Inactive mechanics keep target hours only up to their last clocked day, so target and booked hours cover the same days.
     const lastClocked = lastClockedDates.get(employee.id);
     for (const date of targetDatesFor(employee, dates, lastClocked)) {
-      const percent =
-        stateOn(buckets, employee.id, date)?.productive_percent ?? 0;
-      if (percent === 0) continue;
-      const schedule = resolveSchedule(data.schedules, employee.id, date);
-      if (!schedule || !schedule.site_id) {
+      if (addAvailableDay(context, employee, date)) {
         employeesMissingSite.add(employee.id);
-        continue;
       }
-      if (schedule.site_id !== siteId) continue;
-      buckets.reportMechanicIds.add(employee.id);
-      const leaveMinutes = leaveAllocations.get(
-        `${employee.id}:${siteId}:${date}`,
-      );
-      const scheduledMinutes = availableMinutesOnDate(
-        employee.name,
-        schedule,
-        date,
-        leaveMinutes,
-        data.holidays,
-        asOf,
-      );
-      const minutes = Math.round((scheduledMinutes * percent) / 100);
-      const accumulator = bucketFor(
-        buckets,
-        employee.id,
-        periodForDate(buckets.query, date),
-      );
-      if (!accumulator) continue;
-      accumulator.availableMinutes += minutes;
-      addAttendance(
-        accumulator,
-        attendance,
-        employee.id,
-        date,
-        scheduledMinutes,
-        leaveMinutes,
-        percent,
-      );
     }
   }
   return employeesMissingSite;
