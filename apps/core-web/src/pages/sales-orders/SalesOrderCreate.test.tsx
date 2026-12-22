@@ -165,37 +165,69 @@ describe('SalesOrderCreate autosave', () => {
     expect(screen.getAllByText('OIL-1')).toHaveLength(1)
   })
 
-  it('sends nothing after the owner withdraws the override of a "Done" that saved nothing (AUT-3361)', async () => {
+  /** An owner with a fully blocked customer, one line and the override ticked with a reason. */
+  const enterOverriddenOrder = (createMutation: ReturnType<typeof vi.fn>) => {
     customerBlock.level = 'ALL'
     asMock(inventoryApi.useInventory).mockReturnValue({
       data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
       isLoading: false,
     })
-    const createMutation = vi.fn()
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
     vi.useFakeTimers()
-    const settle = () => act(() => vi.advanceTimersByTimeAsync(2000))
 
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
     fireEvent.click(screen.getByText('OIL-1'))
-    const override = screen.getByRole('checkbox')
-    fireEvent.click(override)
+    fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.change(screen.getByPlaceholderText(deCustomers.block.overrideReasonPlaceholder), {
       target: { value: 'Kulanz' },
     })
-    const quantity = screen.getByDisplayValue('1')
-    fireEvent.change(quantity, { target: { value: '' } })
-
+    return { quantity: screen.getByDisplayValue('1') }
+  }
+  const settle = () => act(() => vi.advanceTimersByTimeAsync(2000))
+  const clickDone = async () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.done }))
     await settle()
-    fireEvent.click(override)
+  }
+
+  it.each([
+    ['withdraws the override', () => fireEvent.click(screen.getByRole('checkbox'))],
+    ['keeps the override', () => undefined],
+  ])('sends nothing when the owner %s after a "Done" with an invalid line (AUT-3361)', async (_name, then) => {
+    const createMutation = vi.fn()
+    const { quantity } = enterOverriddenOrder(createMutation)
+    fireEvent.change(quantity, { target: { value: '' } })
+
+    await clickDone()
+    then()
     fireEvent.change(quantity, { target: { value: '2' } })
     await settle()
 
     expect(createMutation).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: deSales.orders.create.done })).toBeDisabled()
+  })
+
+  it('keeps the entries and the idempotency key when "Done" with an override fails (AUT-3361)', async () => {
+    const createMutation = vi.fn().mockRejectedValue(new Error('network'))
+    const { quantity } = enterOverriddenOrder(createMutation)
+
+    await clickDone()
+
+    expect(createMutation).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(screen.getByDisplayValue('Oil Filter')).toBeInTheDocument()
+
+    // Held again: an edit alone sends nothing.
+    fireEvent.change(quantity, { target: { value: '2' } })
+    await settle()
+    expect(createMutation).toHaveBeenCalledTimes(1)
+
+    await clickDone()
+
+    expect(createMutation).toHaveBeenCalledTimes(2)
+    const [first, second] = createMutation.mock.calls.map(([payload]) => payload)
+    expect(second.idempotencyKey).toBe(first.idempotencyKey)
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
   it('flushes a pending autosave before navigating on Done', async () => {

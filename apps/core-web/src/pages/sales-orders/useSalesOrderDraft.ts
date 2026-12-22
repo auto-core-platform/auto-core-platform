@@ -96,9 +96,12 @@ function hasUnsaved(values: SalesOrderForm, lastSaved: string | null, toPayload:
   return JSON.stringify(toPayload(values)) !== lastSaved
 }
 
-/** "Done": saves now, then opens the stored order (or the list when nothing was stored). */
+/**
+ * "Done": saves now, then opens the stored order (or the list when there was nothing to store). Entries the server
+ * did not take stay on the page; the failed save has already said why.
+ */
 async function finishDraft(
-  deps: Pick<FlushDeps, 'markInvalid' | 'triggerAutoSave'> & {
+  deps: FlushDeps & {
     navigate: (to: string) => void
     orderIdRef: { current: string | null }
   },
@@ -109,6 +112,7 @@ async function finishDraft(
     return
   }
   await deps.triggerAutoSave(snapshot, { immediate: true })
+  if (deps.hasUnsavedEntries()) return
   deps.navigate(deps.orderIdRef.current ? `/sales-orders/${deps.orderIdRef.current}` : '/sales-orders')
 }
 
@@ -203,10 +207,13 @@ export function useSalesOrderDraft(
 
   useAutoSaveOnChange(form, triggerAutoSave, markInvalid, JSON.stringify({ customerId, vehicleId, notes, items }))
 
-  const finish = () =>
-    finishDraft({ markInvalid, triggerAutoSave, navigate, orderIdRef }, { customer_id: customerId, vehicle_id: vehicleId, notes, items })
-
   const hasUnsavedEntries = () => hasUnsaved(form.getValues(), lastSavedRef.current, toPayload)
+
+  const finish = () =>
+    finishDraft(
+      { markInvalid, triggerAutoSave, hasUnsavedEntries, navigate, orderIdRef },
+      { customer_id: customerId, vehicle_id: vehicleId, notes, items },
+    )
 
   const flush = () => flushDraft(form, { markInvalid, triggerAutoSave, hasUnsavedEntries })
 
