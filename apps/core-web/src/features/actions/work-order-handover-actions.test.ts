@@ -18,11 +18,16 @@ describe('work order handover action (AUT-2650)', () => {
     expect(ids('ADMIN', 'COMPLETED')).toEqual([ENTITY_ACTION_IDS.workOrderVehicleHandover])
   })
 
+  it('is still offered once the order is invoiced (AUT-3325)', () => {
+    expect(ids('SALES', 'INVOICED')).toEqual([ENTITY_ACTION_IDS.workOrderVehicleHandover])
+    expect(ids('SALES', 'INVOICED', '2026-12-14T18:22:00.000Z')).toEqual([])
+  })
+
   it('is not offered to TECH', () => {
     expect(ids('TECH', 'COMPLETED')).toEqual([])
   })
 
-  it.each(['SCHEDULED', 'INTAKE', 'IN_PROGRESS', 'INVOICED', 'CANCELLED'])('is not offered on a %s order', (status) => {
+  it.each(['SCHEDULED', 'INTAKE', 'IN_PROGRESS', 'CANCELLED'])('is not offered on a %s order', (status) => {
     expect(ids('SALES', status)).toEqual([])
   })
 

@@ -170,5 +170,42 @@ for (const viewport of VIEWPORTS) {
       await testInfo.attach(`vehicle-handover-board-section-empty-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
+
+    test('WHEN an invoiced car is on the board THEN the pickup card hands it over and it leaves the column (AUT-3738)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      let handedOver = false
+      const completed = {
+        id: ORDER_ID,
+        orderNumber: 'WO-2026-0096',
+        customer: null,
+        vehicle: { id: 'veh-1', make: 'Skoda', model: 'Octavia', year: 2020, plate: 'W-1234AB' },
+        completedAt: '2026-12-14T17:00:00.000Z',
+        status: 'INVOICED',
+        invoiceState: 'OPEN',
+      }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill(json({ mechanics: [], bays: [] })))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+        route.fulfill(json({ data: [], completed: handedOver ? [] : [completed] })),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/handover`), async (route) => {
+        handedOver = true
+        await route.fulfill(json({ orderId: ORDER_ID, vehicleHandedOverAt: HANDED_OVER_AT, vehicleHandedOverBy: 'user-1' }))
+      })
+      await new AutoCorePage(page, 'Board').navigate('/workshop/board')
+
+      const card = page.getByTestId(`board-completed-card-${ORDER_ID}`)
+      await expect(card).toBeVisible()
+      await expect(page.getByTestId(`board-completed-invoice-${ORDER_ID}`)).toHaveText('Rechnung offen')
+      await card.scrollIntoViewIfNeeded()
+      await testInfo.attach(`vehicle-handover-board-invoiced-card-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await card.getByRole('button', { name: ACTION }).click()
+      await expect(card).toHaveCount(0)
+      await expect(page.getByTestId('board-column-completed')).toContainText('Keine fertigen Autos')
+      await testInfo.attach(`vehicle-handover-board-invoiced-done-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
   })
 }

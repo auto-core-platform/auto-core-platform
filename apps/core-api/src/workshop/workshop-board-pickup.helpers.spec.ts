@@ -27,7 +27,15 @@ describe('boardPickupWhere (AUT-3738)', () => {
       vehicle_handed_over_at: null,
       OR: [
         { status: 'COMPLETED' },
-        { status: 'INVOICED', updatedAt: { gte: HANDOVER_TRACKING_SINCE } },
+        {
+          status: 'INVOICED',
+          invoices: {
+            some: {
+              status: { not: 'DRAFT' },
+              date: { gte: HANDOVER_TRACKING_SINCE },
+            },
+          },
+        },
       ],
     });
   });

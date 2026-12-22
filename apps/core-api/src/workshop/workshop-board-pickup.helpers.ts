@@ -3,8 +3,9 @@ import type { Prisma } from '@prisma/client';
 import { BoardInvoiceState } from './dto/board-response.dto.js';
 
 /**
- * The handover can be recorded since AUT-2650. An order invoiced and untouched before that has no
- * handover date although the car is long gone, so it counts as collected.
+ * The handover can be recorded since AUT-2650. An order invoiced before that has no handover date
+ * although the car is long gone, so it counts as collected. Judged by the invoice date: issuing sets
+ * it and later writes to the order (e.g. a job card PDF) leave it alone.
  */
 export const HANDOVER_TRACKING_SINCE = new Date('2026-12-18T00:00:00.000Z');
 
@@ -16,7 +17,12 @@ export function boardPickupWhere(): Prisma.WorkshopOrderWhereInput {
       { status: WorkshopOrderStatus.COMPLETED },
       {
         status: WorkshopOrderStatus.INVOICED,
-        updatedAt: { gte: HANDOVER_TRACKING_SINCE },
+        invoices: {
+          some: {
+            status: { not: InvoiceStatus.DRAFT },
+            date: { gte: HANDOVER_TRACKING_SINCE },
+          },
+        },
       },
     ],
   };

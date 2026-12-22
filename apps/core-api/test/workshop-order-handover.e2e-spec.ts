@@ -165,14 +165,19 @@ describe('Workshop order vehicle handover (AUT-2650 e2e)', () => {
     ).not.toContain(orderId);
   });
 
-  async function addInvoice(orderId: string, status: InvoiceStatus) {
+  async function addInvoice(
+    orderId: string,
+    status: InvoiceStatus,
+    date = new Date(),
+  ) {
     await prisma.invoice.create({
       data: {
         tenant_id: tenantId,
         customer_id: customerId,
         workshop_order_id: orderId,
         status,
-        due_date: new Date(),
+        date,
+        due_date: date,
         total_net: 100,
         total_tax: 20,
         total_gross: 120,
@@ -206,22 +211,32 @@ describe('Workshop order vehicle handover (AUT-2650 e2e)', () => {
     },
   );
 
-  it('treats an order invoiced before handover tracking as collected (AUT-3738)', async () => {
+  it('keeps an order invoiced before handover tracking out, also after a later write (AUT-3738)', async () => {
     const orderId = await createOrder('INVOICED');
+    await addInvoice(
+      orderId,
+      'PAID',
+      new Date(HANDOVER_TRACKING_SINCE.getTime() - 1),
+    );
     await prisma.workshopOrder.update({
       where: { id: orderId },
-      data: { updatedAt: new Date(HANDOVER_TRACKING_SINCE.getTime() - 1) },
+      data: { updatedAt: new Date() },
     });
     expect(await pickupRow(orderId)).toBeUndefined();
   });
 
-  it.each([
-    'SCHEDULED',
-    'INTAKE',
-    'IN_PROGRESS',
-    'INVOICED',
-    'CANCELLED',
-  ] as const)(
+  it('hands over an INVOICED order with an issued invoice and removes it from the pickup section (AUT-3738)', async () => {
+    const orderId = await createOrder('INVOICED');
+    await addInvoice(orderId, 'ISSUED');
+    expect(await pickupRow(orderId)).toMatchObject({ invoiceState: 'OPEN' });
+    await api()
+      .post(`/api/workshop/orders/${orderId}/handover`)
+      .set(auth())
+      .expect(200);
+    expect(await pickupRow(orderId)).toBeUndefined();
+  });
+
+  it.each(['SCHEDULED', 'INTAKE', 'IN_PROGRESS', 'CANCELLED'] as const)(
     'refuses the handover of a %s order with 409 and a code',
     async (status) => {
       const orderId = await createOrder(status);

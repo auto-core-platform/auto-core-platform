@@ -20,9 +20,9 @@ export type WorkOrderHandoverActionContext = {
   page?: { handOver?: (orderId: string) => void }
 }
 
-/** A COMPLETED order that was not handed over yet; invoice and payment never matter (AUT-2650). */
+/** A COMPLETED or INVOICED order that was not handed over yet; payment never matters (AUT-2650, AUT-3325). */
 export function canHandOverVehicle(record: WorkOrderHandoverActionRecord): boolean {
-  return record.orderStatus === 'COMPLETED' && !record.handedOverAt
+  return (record.orderStatus === 'COMPLETED' || record.orderStatus === 'INVOICED') && !record.handedOverAt
 }
 
 /** "Fahrzeug übergeben" on the order header, the pickup card of the board and in Cmd+K (AUT-2650). */
