@@ -3075,6 +3075,28 @@
       "updated": "Eigenes Feld aktualisiert.",
       "archived": "Eigenes Feld archiviert.",
       "unarchived": "Eigenes Feld wiederhergestellt."
+    },
+    "removal": {
+      "used": {
+        "CUSTOMER_one": "{{count}} Kunde hat „{{value}}“.",
+        "CUSTOMER_other": "{{count}} Kunden haben „{{value}}“.",
+        "VEHICLE_one": "{{count}} Fahrzeug hat „{{value}}“.",
+        "VEHICLE_other": "{{count}} Fahrzeuge haben „{{value}}“."
+      },
+      "choice": "Vorhandene Werte „{{value}}“",
+      "keep": "Behalten, nicht mehr anbieten",
+      "moveTo": "Umstellen auf „{{option}}“",
+      "counting": "Anzahl wird geladen.",
+      "countFailed": "Anzahl konnte nicht geladen werden."
+    },
+    "archive": {
+      "title": "„{{label}}“ archivieren?",
+      "affected": {
+        "CUSTOMER_one": "{{count}} Kunde hat einen Wert. Er wird ausgeblendet, nicht gelöscht.",
+        "CUSTOMER_other": "{{count}} Kunden haben einen Wert. Er wird ausgeblendet, nicht gelöscht.",
+        "VEHICLE_one": "{{count}} Fahrzeug hat einen Wert. Er wird ausgeblendet, nicht gelöscht.",
+        "VEHICLE_other": "{{count}} Fahrzeuge haben einen Wert. Er wird ausgeblendet, nicht gelöscht."
+      }
     }
   },
   "onlineBooking": {
