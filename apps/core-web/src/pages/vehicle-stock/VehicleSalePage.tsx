@@ -279,7 +279,7 @@ export default function VehicleSalePage() {
 
       <VehicleSaleTaxPreview sale={existing} vehicle={vehicle} />
       <VehicleSaleTradeInSummary sale={existing} />
-      <VehicleSaleLeaveGuard draft={draft} locked={locked} />
+      <VehicleSaleLeaveGuard draft={draft} tradeInRef={tradeInRef} locked={locked} />
     </div>
   )
 }

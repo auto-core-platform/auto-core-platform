@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
+  CLEARABLE_PURCHASE_FIELDS,
   useCreateVehiclePurchase,
   useUpdateVehiclePurchase,
   type CreateVehiclePurchaseInput,
+  type PatchVehiclePurchaseInput,
 } from '@/api/vehicle-stock'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -68,6 +70,12 @@ function useSaveQueue() {
   return { enqueue, isBusy }
 }
 
+/** The form sends its whole state, so an optional field it no longer holds was cleared. */
+function toPurchaseUpdate(data: CreateVehiclePurchaseInput): PatchVehiclePurchaseInput {
+  const cleared = CLEARABLE_PURCHASE_FIELDS.filter((field) => data[field] === undefined)
+  return { ...data, ...Object.fromEntries(cleared.map((field) => [field, null])) }
+}
+
 /** Creates the purchase on its first save and updates it afterwards. */
 function usePurchaseStore(routePurchaseId: string) {
   const navigate = useNavigate()
@@ -87,7 +95,7 @@ function usePurchaseStore(routePurchaseId: string) {
   const send = useCallback(
     async (data: CreateVehiclePurchaseInput) => {
       if (purchaseIdRef.current) {
-        await updatePurchase({ id: purchaseIdRef.current, data })
+        await updatePurchase({ id: purchaseIdRef.current, data: toPurchaseUpdate(data) })
         return
       }
       const created = await createPurchase(data)

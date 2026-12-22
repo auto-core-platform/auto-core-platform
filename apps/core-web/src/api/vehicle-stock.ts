@@ -441,7 +441,23 @@ export type CreateVehiclePurchaseInput = {
   location_id?: string
 }
 
-export type PatchVehiclePurchaseInput = Partial<CreateVehiclePurchaseInput>
+/** Optional vehicle fields a draft update can clear with `null`; a missing field stays unchanged. */
+export const CLEARABLE_PURCHASE_FIELDS = [
+  'plate',
+  'color',
+  'mileage',
+  'first_registration_date',
+  'fuel_type',
+  'power_kw',
+  'registration_certificate_no',
+  'key_number',
+] as const
+
+type ClearablePurchaseField = (typeof CLEARABLE_PURCHASE_FIELDS)[number]
+
+export type PatchVehiclePurchaseInput = Partial<Omit<CreateVehiclePurchaseInput, ClearablePurchaseField>> & {
+  [Field in ClearablePurchaseField]?: CreateVehiclePurchaseInput[Field] | null
+}
 
 export type PatchVehicleStockInput = {
   location_id?: string | null

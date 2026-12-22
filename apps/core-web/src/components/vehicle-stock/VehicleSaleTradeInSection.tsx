@@ -22,6 +22,7 @@ import {
   type TradeInDraft,
   type TradeInField,
 } from '@/lib/vehicle-sale-trade-in'
+import { tradeInUnsaved, type TradeInUnsaved } from './trade-in-unsaved'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
 const VALIDATION_MESSAGE_ID = 'trade-in-validation-message'
@@ -31,6 +32,8 @@ export type VehicleSaleTradeInHandle = {
    * is incomplete or the save fails, so the sale is not invoiced without a trade-in the user has entered.
    */
   flush: () => Promise<void>
+  /** What is on the form but not stored: the page asks or saves before it is left. */
+  unsaved: () => TradeInUnsaved
 }
 
 /** Runs tasks one after another. A failed task does not block the tasks queued after it. */
@@ -42,6 +45,8 @@ function runInOrder<T>(queue: { current: Promise<void> }, task: () => Promise<T>
   )
   return run
 }
+
+type TradeInSnapshot = { saleId: string; input: VehicleSaleTradeInInput; serialized: string; draft: string }
 
 export type TradeInSummary = { make: string; model: string; purchase_price: number }
 
@@ -76,6 +81,10 @@ export function VehicleSaleTradeInSection({
   // Hydrate from the server once per trade-in, so autosave responses never overwrite typing.
   const hydratedPurchaseId = useRef<string | null | undefined>(undefined)
   const lastSavedSerialized = useRef<string | null>(null)
+  // The form as last loaded or saved, and the last refused save: they tell an open edit from a stored one.
+  const savedDraft = useRef(JSON.stringify(draft))
+  const lastFailedSerialized = useRef<string | null>(null)
+  const savingCount = useRef(0)
   const saveTimer = useRef<number | null>(null)
   // Saves and removals share this queue, so an autosave, a finalize flush and a removal never interleave.
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
@@ -89,6 +98,7 @@ export function VehicleSaleTradeInSection({
     hydratedPurchaseId.current = purchaseId
     const hydrated = tradeInDraftFromPurchase(purchase)
     setDraft(hydrated)
+    savedDraft.current = JSON.stringify(hydrated)
     // A stored trade-in is already saved: seeding the last-saved value stops autosave from rewriting it on open.
     const stored = buildTradeInInput(hydrated, salePrice)
     lastSavedSerialized.current = stored.status === 'valid' ? JSON.stringify(stored.input) : null
@@ -107,26 +117,32 @@ export function VehicleSaleTradeInSection({
     )
   }, [currentMake, currentModel, currentAllowance, onCurrentChange])
 
-  const saveTradeIn = (snapshot: { saleId: string; input: VehicleSaleTradeInInput; serialized: string }) =>
-    runInOrder(saveQueue, async () => {
+  const saveTradeIn = (snapshot: TradeInSnapshot) => {
+    savingCount.current += 1
+    return runInOrder(saveQueue, async () => {
       if (snapshot.serialized === lastSavedSerialized.current) return
       setSaveStatus('saving')
       try {
         const sale = await upsertTradeIn({ id: snapshot.saleId, data: snapshot.input })
         hydratedPurchaseId.current = sale.trade_in_purchase?.id ?? null
         lastSavedSerialized.current = snapshot.serialized
+        savedDraft.current = snapshot.draft
         setSaveStatus('saved')
       } catch (error) {
+        lastFailedSerialized.current = snapshot.serialized
         setSaveStatus('error')
         throw error
       }
+    }).finally(() => {
+      savingCount.current -= 1
     })
+  }
 
   useEffect(() => {
     if (!canEdit || result.status !== 'valid') return
     const serialized = JSON.stringify(result.input)
     if (serialized === lastSavedSerialized.current) return
-    const snapshot = { saleId, input: result.input, serialized }
+    const snapshot = { saleId, input: result.input, serialized, draft: JSON.stringify(draft) }
     const handle = window.setTimeout(() => {
       saveTimer.current = null
       saveTradeIn(snapshot).catch((error) => toast.error(getErrorMessage(error, t('sale.tradeIn.saveFailed'))))
@@ -165,8 +181,18 @@ export function VehicleSaleTradeInSection({
         if (purchase) throw new Error(t('sale.tradeIn.storedIncomplete'))
         return
       }
-      await saveTradeIn({ saleId, input: result.input, serialized: JSON.stringify(result.input) })
+      const serialized = JSON.stringify(result.input)
+      await saveTradeIn({ saleId, input: result.input, serialized, draft: JSON.stringify(draft) })
     },
+    unsaved: () =>
+      tradeInUnsaved({
+        input: result.status === 'valid' ? JSON.stringify(result.input) : null,
+        edited: JSON.stringify(draft) !== savedDraft.current,
+        canEdit,
+        editable: editable && saleId !== '',
+        busy: savingCount.current > 0 || pendingRemoval.current !== null,
+        lastFailed: lastFailedSerialized.current,
+      }),
   }))
 
   const handleRemoveTradeIn = async () => {

@@ -25,22 +25,23 @@ async function mockCustomers(page: Page) {
 }
 
 /** Records what reaches the API; `refuse` answers every save with a 400. */
-async function openPurchase(page: Page, { refuse = false } = {}) {
+async function openPurchase(page: Page, { refuse = false, fields = {} as Record<string, unknown> } = {}) {
   const calls: string[] = [];
-  let stored = draftPurchase(PURCHASE_ID, { vin: 'WVWZZZ1JZXW000001', purchase_price: 10000 });
+  let stored = draftPurchase(PURCHASE_ID, { vin: 'WVWZZZ1JZXW000001', purchase_price: 10000, ...fields });
   await mockPurchaseBase(page);
   await mockCustomers(page);
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-purchases/${PURCHASE_ID}`), (route) => {
     if (route.request().method() !== 'PATCH') return fulfill(route, stored);
     if (refuse) return fulfill(route, { statusCode: 400, code: REFUSAL_CODE, message: 'refused' }, 400);
-    const { purchase_price } = route.request().postDataJSON() as { purchase_price: number };
-    calls.push(`save ${purchase_price}`);
-    stored = { ...stored, purchase_price };
+    const update = route.request().postDataJSON() as { purchase_price: number };
+    calls.push(`save ${update.purchase_price}`);
+    stored = { ...stored, ...update };
     return fulfill(route, stored);
   });
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-purchases/${PURCHASE_ID}/receive`), (route) => {
     calls.push(`receive ${stored.purchase_price}`);
-    return fulfill(route, { ...stored, status: 'RECEIVED', vehicle_id: null });
+    stored = { ...stored, status: 'RECEIVED' };
+    return fulfill(route, stored);
   });
   await new AutoCorePage(page, p.title).navigate(`/vehicle-stock/purchases/${PURCHASE_ID}`);
   await expect(page.getByLabel(p.purchasePrice)).toHaveValue('10000');
@@ -70,7 +71,20 @@ const stockVehicle = {
   workshop_orders: [],
 };
 
-async function openSale(page: Page, { refuse = false } = {}) {
+const storedTradeIn = {
+  id: 'trade-in-1',
+  purchase_price: 5000,
+  vin: 'WVWZZZ1JZXW000002',
+  make: 'Fiat',
+  model: '500',
+  year: 2015,
+  mileage: 90000,
+  first_registration_date: null,
+  plate: null,
+  color: null,
+};
+
+async function openSale(page: Page, { refuse = false, tradeIn = false } = {}) {
   const calls: string[] = [];
   const buyer = { id: 'buyer-1', type: 'PRIVATE', first_name: 'Test', last_name: 'Customer', email: null };
   let stored = {
@@ -87,7 +101,7 @@ async function openSale(page: Page, { refuse = false } = {}) {
     gewaehrleistung_note: null,
     garantie_months: null,
     garantie_terms: null,
-    trade_in_purchase: null,
+    trade_in_purchase: tradeIn ? storedTradeIn : null,
     customer: buyer,
   };
   await mockNoEmployees(page);
@@ -112,10 +126,26 @@ async function openSale(page: Page, { refuse = false } = {}) {
     stored = { ...stored, sale_price };
     return fulfill(route, stored);
   });
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/trade-in`), (route) => {
+    if (refuse) return fulfill(route, { statusCode: 400, code: REFUSAL_CODE, message: 'refused' }, 400);
+    const { allowance } = route.request().postDataJSON() as { allowance: number };
+    calls.push(`trade-in ${allowance}`);
+    stored = { ...stored, trade_in_purchase: { ...storedTradeIn, purchase_price: allowance } };
+    return fulfill(route, stored);
+  });
   await new AutoCorePage(page, s.title).navigate(`/vehicle-stock/sales/${SALE_ID}`);
   await expect(page.getByLabel(s.salePriceGross)).toHaveValue('14990');
   return calls;
 }
+
+/** Loads the record again, so the screenshot shows what was stored. */
+async function reopen(page: Page, record: string, price: string, value: string) {
+  await new AutoCorePage(page, p.title).navigate(record);
+  await expect(page.getByLabel(price)).toHaveValue(value);
+  await page.getByLabel(price).scrollIntoViewIfNeeded();
+}
+
+const toast = (page: Page, text: string) => page.locator('[data-sonner-toast]').filter({ hasText: text });
 
 const sidebarCustomers = (page: Page) => page.locator('a[href="/customers"]').first();
 
@@ -131,8 +161,8 @@ async function searchToCustomers(page: Page) {
 }
 
 const sides = [
-  { side: 'purchase', open: openPurchase, price: p.purchasePrice, path: /\/vehicle-stock\/purchases\/purchase-1/, back: p.backAria, typed: '9000' },
-  { side: 'sale', open: openSale, price: s.salePriceGross, path: /\/vehicle-stock\/sales\/sale-1/, back: s.backToVehicleAria, typed: '13500' },
+  { side: 'purchase', record: `/vehicle-stock/purchases/${PURCHASE_ID}`, open: openPurchase, price: p.purchasePrice, path: /\/vehicle-stock\/purchases\/purchase-1/, back: p.backAria, typed: '9000' },
+  { side: 'sale', record: `/vehicle-stock/sales/${SALE_ID}`, open: openSale, price: s.salePriceGross, path: /\/vehicle-stock\/sales\/sale-1/, back: s.backToVehicleAria, typed: '13500' },
 ];
 
 const badRequest = (side: string): ExpectedApiError => ({
@@ -140,7 +170,7 @@ const badRequest = (side: string): ExpectedApiError => ({
   urlSuffix: side === 'purchase' ? `/vehicle-purchases/${PURCHASE_ID}` : `/vehicle-sales/${SALE_ID}`,
 });
 
-for (const { side, open, price, path, back, typed } of sides) {
+for (const { side, record, open, price, path, back, typed } of sides) {
   test.describe(`Vehicle ${side}: the last price is saved on leaving (AUT-3571)`, () => {
     test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -152,8 +182,9 @@ for (const { side, open, price, path, back, typed } of sides) {
       await expect(page).toHaveURL(/\/customers/);
       expect(calls).toEqual([`save ${typed}`]);
       await expect(page.getByRole('alertdialog')).toHaveCount(0);
-      await testInfo.attach(`aut3571-${side}-menu-saved-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
       expect(errors).toEqual([]);
+      await reopen(page, record, price, typed);
+      await testInfo.attach(`aut3571-${side}-menu-saved-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     test('WHEN Strg+K leads away right after typing THEN the price is saved', async ({ page }, testInfo) => {
@@ -163,8 +194,9 @@ for (const { side, open, price, path, back, typed } of sides) {
       await searchToCustomers(page);
       await expect(page).toHaveURL(/\/customers/);
       expect(calls).toEqual([`save ${typed}`]);
-      await testInfo.attach(`aut3571-${side}-strgk-saved-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
       expect(errors).toEqual([]);
+      await reopen(page, record, price, typed);
+      await testInfo.attach(`aut3571-${side}-strgk-saved-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     test('WHEN the back button is used right after typing THEN the price is saved', async ({ page }, testInfo) => {
@@ -173,6 +205,7 @@ for (const { side, open, price, path, back, typed } of sides) {
       await page.getByRole('button', { name: back }).click();
       await expect(page).not.toHaveURL(path);
       expect(calls).toEqual([`save ${typed}`]);
+      await reopen(page, record, price, typed);
       await testInfo.attach(`aut3571-${side}-back-button-saved-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
@@ -229,10 +262,38 @@ test.describe('Vehicle purchase: Einbuchen uses the shown price (AUT-3571)', () 
     const calls = await openPurchase(page);
     await page.getByLabel(p.purchasePrice).fill('8000');
     await page.getByRole('button', { name: p.receive }).click();
-    await expect(page.getByText(p.receivedSuccess)).toBeVisible();
+    await expect(page.getByText('Empfangen', { exact: true })).toBeVisible();
     expect(calls).toEqual(['save 8000', 'receive 8000']);
-    await testInfo.attach('aut3571-purchase-receive-new-price-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    // Tall enough for status, price and message at once, clear of the bottom bar.
+    await page.setViewportSize({ width: 375, height: 1400 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.getByLabel(p.purchasePrice)).toBeInViewport();
+    await expect(toast(page, p.receivedSuccess)).toHaveCSS('opacity', '1');
     expect(errors).toEqual([]);
+    await testInfo.attach('aut3571-purchase-receive-new-price-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN an optional field is cleared and Einbuchen is clicked at once THEN it is received empty', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    const calls = await openPurchase(page, { fields: { plate: 'W-123' } });
+    await expect(page.getByLabel(p.plate, { exact: true })).toHaveValue('W-123');
+    const saved = page.waitForRequest((request) => request.method() === 'PATCH');
+    await page.getByLabel(p.plate, { exact: true }).fill('');
+    await page.getByRole('button', { name: p.receive }).click();
+    expect((await saved).postDataJSON()).toMatchObject({ plate: null });
+    await expect(page.getByText('Empfangen', { exact: true })).toBeVisible();
+    await expect(page.getByLabel(p.plate, { exact: true })).toHaveValue('');
+    expect(calls).toEqual(['save 10000', 'receive 10000']);
+    await page.setViewportSize({ width: 375, height: 1400 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(errors).toEqual([]);
+    await testInfo.attach('aut3571-purchase-receive-cleared-plate-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    });
   });
 
   test('WHEN saving is refused on Einbuchen THEN nothing is received and the reason is shown', async ({ page }, testInfo) => {
@@ -240,10 +301,15 @@ test.describe('Vehicle purchase: Einbuchen uses the shown price (AUT-3571)', () 
     const calls = await openPurchase(page, { refuse: true });
     await page.getByLabel(p.purchasePrice).fill('8000');
     await page.getByRole('button', { name: p.receive }).click();
-    await expect(page.getByText(REFUSAL).first()).toBeVisible();
+    const message = toast(page, REFUSAL);
+    await expect(message).toHaveCSS('opacity', '1');
+    await expect(message).toBeInViewport({ ratio: 1 });
     expect(calls).toEqual([]);
-    await testInfo.attach('aut3571-purchase-receive-save-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     expect(errors).toEqual([]);
+    await testInfo.attach('aut3571-purchase-receive-save-refused-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    });
   });
 
   test('WHEN the price is emptied and Einbuchen is clicked THEN the old price is not received', async ({ page }, testInfo) => {
@@ -253,5 +319,42 @@ test.describe('Vehicle purchase: Einbuchen uses the shown price (AUT-3571)', () 
     await expect(page.getByText(p.missingHint.replace('{{fields}}', p.purchasePrice)).first()).toBeVisible();
     expect(calls).toEqual([]);
     await testInfo.attach('aut3571-purchase-receive-price-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+test.describe('Vehicle sale: the trade-in is saved on leaving (AUT-3571)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('WHEN the allowance is changed and a menu link is clicked at once THEN it is saved', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    const calls = await openSale(page, { tradeIn: true });
+    const allowance = page.getByLabel(s.tradeIn.allowanceLabel);
+    await expect(allowance).toHaveValue('5000');
+    await allowance.fill('4000');
+    await sidebarCustomers(page).click();
+    await expect(page).toHaveURL(/\/customers/);
+    expect(calls).toEqual(['trade-in 4000']);
+    expect(errors).toEqual([]);
+    await reopen(page, `/vehicle-stock/sales/${SALE_ID}`, s.tradeIn.allowanceLabel, '4000');
+    await testInfo.attach('aut3571-sale-trade-in-saved-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN saving the trade-in is refused on leaving THEN a dialog names the reason', async ({ page }, testInfo) => {
+    const errors = trackErrors(page, { status: 400, urlSuffix: '/trade-in' });
+    await openSale(page, { tradeIn: true, refuse: true });
+    await page.getByLabel(s.tradeIn.allowanceLabel).fill('4000');
+    await sidebarCustomers(page).click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText(p.leave.title);
+    await expect(dialog).toContainText(REFUSAL);
+    await expect(page).toHaveURL(/\/vehicle-stock\/sales\/sale-1/);
+    expect(errors).toEqual([]);
+    await testInfo.attach('aut3571-sale-trade-in-refused-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 });

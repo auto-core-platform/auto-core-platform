@@ -23,6 +23,7 @@ const normalizeVin = ({ value }: { value: unknown }) =>
     ? value.replace(/[\s-]+/g, '').toUpperCase()
     : value;
 
+/** A missing field stays unchanged; `null` clears an optional vehicle field. */
 export class PatchVehiclePurchaseDto {
   @ApiPropertyOptional({ enum: VehiclePurchaseSellerType })
   @IsOptional()
@@ -72,50 +73,50 @@ export class PatchVehiclePurchaseDto {
   @IsString()
   engine_code?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
-  plate?: string;
+  plate?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
-  color?: string;
+  color?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: Number, nullable: true })
   @Type(() => Number)
   @IsOptional()
   @IsInt()
   @Min(0)
-  mileage?: number;
+  mileage?: number | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
-  key_number?: string;
+  key_number?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
-  registration_certificate_no?: string;
+  registration_certificate_no?: string | null;
 
-  @ApiPropertyOptional({ type: String, format: 'date' })
+  @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
   @IsOptional()
   @IsDateString()
-  first_registration_date?: string;
+  first_registration_date?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
-  fuel_type?: string;
+  fuel_type?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: Number, nullable: true })
   @Type(() => Number)
   @IsOptional()
   @IsInt()
   @Min(1)
   @Max(2000)
-  power_kw?: number;
+  power_kw?: number | null;
 
   @ApiPropertyOptional()
   @Type(() => Number)
