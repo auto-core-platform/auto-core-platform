@@ -995,6 +995,30 @@ describe('WorkshopPickPartsService', () => {
     },
   );
 
+  it('counts returned parts as missing again in the Fehlmenge (AUT-3125)', async () => {
+    arrangeShortagePick({ lineQuantity: 4, reservations: [], freeStock: 2 });
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+      {
+        id: 'line-1',
+        catalog_item_id: 'item-1',
+        quantity: new Prisma.Decimal(4),
+        parts_reservations: [
+          reservationRow({
+            status: PartsReservationStatus.STAGED,
+            quantity: new Prisma.Decimal(2),
+            quantity_received: new Prisma.Decimal(2),
+            quantity_staged: new Prisma.Decimal(1),
+            quantity_returned: new Prisma.Decimal(1),
+          }),
+        ],
+      },
+    ]);
+
+    const result = await service.getPickAvailability('wo-1');
+
+    expect(result.lines[0]).toMatchObject({ remaining: '3', shortage: '1' });
+  });
+
   it('does not offer to release a partly received, staged slice (AUT-2762)', async () => {
     arrangeShortagePick({ lineQuantity: 4, reservations: [], freeStock: 20 });
     mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
@@ -1020,6 +1044,46 @@ describe('WorkshopPickPartsService', () => {
 
     expect(result.lines[0]).toMatchObject({ ordered: '4', releasable: '0' });
   });
+
+  it.each([
+    ['in the tote', PartsReservationStatus.STAGED, 1, 0],
+    ['issued', PartsReservationStatus.FULFILLED, 0, 1],
+  ])(
+    'counts the delivered part of a cancelled order (%s) as delivered, not as ordered (AUT-3283)',
+    async (_name, status, staged, consumed) => {
+      arrangeShortagePick({ lineQuantity: 4, reservations: [], freeStock: 0 });
+      mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+        {
+          id: 'line-1',
+          catalog_item_id: 'item-1',
+          quantity: new Prisma.Decimal(4),
+          parts_reservations: [
+            reservationRow({
+              kind: PartsReservationKind.REQUISITION,
+              status,
+              quantity: new Prisma.Decimal(1),
+              quantity_received: new Prisma.Decimal(1),
+              quantity_staged: new Prisma.Decimal(staged),
+              quantity_consumed: new Prisma.Decimal(consumed),
+              location_id: null,
+              purchase_order_item: {
+                purchase_order: { id: 'po-1', order_number: 'PO-2026-0021' },
+              },
+            }),
+          ],
+        },
+      ]);
+
+      const result = await service.getPickAvailability('wo-1');
+
+      expect(result.lines[0]).toMatchObject({
+        remaining: '3',
+        shortage: '3',
+        ordered: '0',
+        purchaseOrder: null,
+      });
+    },
+  );
 
   it.each([
     ['uncovered quantity', 2, 0, ['wo-1']],
@@ -1193,7 +1257,11 @@ describe('WorkshopPickPartsService', () => {
 
     expect(mockAtpService.reserveOnHand).toHaveBeenCalledTimes(1);
     expect(mockAtpService.reserveOnHand).toHaveBeenCalledWith(
-      { stockId: 'stock-default', quantity: new Prisma.Decimal(2) },
+      {
+        stockId: 'stock-default',
+        quantity: new Prisma.Decimal(2),
+        siteId: 'site-1',
+      },
       mockPrisma,
     );
     expect(mockPrisma.partsReservation.create).toHaveBeenCalledWith({

@@ -630,10 +630,18 @@ for (const viewport of [
     })
 
     async function inviteExisting(page: Page, member: { role: 'OWNER' | 'ADMIN'; isActive: boolean }) {
+      const listed: MockMember = {
+        id: 'member-1',
+        userId: 'user-1',
+        email: 'chef@bestand.example',
+        displayName: null,
+        createdAt: NOW,
+        ...member,
+      }
       await mockPlatform(page, {
         platformRole: 'SUPER_ADMIN',
         initial: [tenantRow('tenant-4', 'Autohaus Bestand', 'autohaus-bestand', 1)],
-        members: [{ id: 'member-1', userId: 'user-1', email: 'chef@bestand.example', displayName: null, createdAt: NOW, ...member }],
+        members: [listed],
         inviteError: {
           status: 409,
           code: 'TENANT_MEMBER_ALREADY_EXISTS',
@@ -642,7 +650,9 @@ for (const viewport of [
       })
       const actions: string[] = []
       await page.route(/\/members\/member-1\/(resend-invite|reactivate)$/, async (route) => {
-        actions.push(new URL(route.request().url()).pathname.split('/').at(-1)!)
+        const action = new URL(route.request().url()).pathname.split('/').at(-1)!
+        actions.push(action)
+        if (action === 'reactivate') listed.isActive = true
         await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ emailSent: true }) })
       })
       await page.goto('/platform/tenants')
@@ -705,6 +715,9 @@ for (const viewport of [
 
       await expect(notice.getByRole('button', { name: T.existingMember.resend })).toBeVisible()
       expect(actions).toEqual(['reactivate'])
+      const row = page.getByTestId('platform-tenant-member')
+      await expect(row.getByText(T.members.active, { exact: true })).toBeVisible()
+      await expect(row.getByText(deEnums.tenantMemberRole.ADMIN, { exact: true })).toBeVisible()
       await testInfo.attach(`platform-tenant-reactivated-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

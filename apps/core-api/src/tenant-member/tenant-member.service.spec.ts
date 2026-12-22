@@ -952,6 +952,7 @@ describe('TenantMemberService', () => {
       where: { id: 'membership-1', tenant_id: 'tenant-a' },
       data: {
         role: TenantMemberRole.TECH,
+        can_collect_payment: false,
         is_active: false,
       },
       include: { user: true },
@@ -1305,6 +1306,7 @@ describe('TenantMemberService', () => {
       lastName: 'Verkauf',
       role: TenantMemberRole.SALES,
       isActive: false,
+      canCollectPayment: false,
       invitationStatus: null,
       createdAt: new Date(0),
       updatedAt: new Date(0),

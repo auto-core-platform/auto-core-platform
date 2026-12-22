@@ -4,7 +4,12 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
+import {
+  CostBearer,
+  InvoiceStatus,
+  Prisma,
+  SalesOrderStatus,
+} from '@prisma/client';
 import {
   assertOrderInvoiceable,
   buildDraftInvoiceLineItem,
@@ -320,16 +325,45 @@ export async function executeRegenerateDraftInvoice(
   });
 }
 
+/** The draft to discard: it must come from an order, and a sales draft from one of the caller's sites. */
+async function findDiscardableDraft(
+  tx: Prisma.TransactionClient,
+  params: { tenantId: string; invoiceId: string; authorizedSiteIds: string[] },
+) {
+  const invoice = await tx.invoice.findFirst({
+    where: { id: params.invoiceId, tenant_id: params.tenantId },
+    select: {
+      id: true,
+      status: true,
+      site_id: true,
+      workshop_order_id: true,
+      sales_order_id: true,
+    },
+  });
+  const otherSite =
+    invoice?.sales_order_id &&
+    !params.authorizedSiteIds.includes(invoice.site_id ?? '');
+  if (!invoice || otherSite) throw new NotFoundException('Invoice not found');
+  if (!invoice.workshop_order_id && !invoice.sales_order_id) {
+    throw new BadRequestException('Invoice is not linked to an order');
+  }
+  if (invoice.status !== InvoiceStatus.DRAFT) {
+    throw invoiceNotDraft();
+  }
+  return invoice;
+}
+
 /**
- * AUT-2422: discards a workshop draft (never an issued invoice). Reservations belong to the order
- * lines, not to the draft, so none is left without a line and none needs releasing here.
+ * AUT-2422 / AUT-3316: discards a workshop or sales draft (never an issued invoice). Reservations
+ * and picks belong to the order lines, not to the draft, so none needs releasing here.
+ * Creating a sales draft confirms a DRAFT order, so a CONFIRMED order goes back to DRAFT.
  */
 export async function executeDiscardDraftInvoice(
   tx: Prisma.TransactionClient,
-  params: { tenantId: string; invoiceId: string },
+  params: { tenantId: string; invoiceId: string; authorizedSiteIds: string[] },
 ) {
   const { tenantId, invoiceId } = params;
-  const draft = await findDraft(tx, tenantId, invoiceId);
+  const draft = await findDiscardableDraft(tx, params);
   const deleted = await tx.invoice.deleteMany({
     where: {
       id: invoiceId,
@@ -339,6 +373,16 @@ export async function executeDiscardDraftInvoice(
   });
   if (deleted.count !== 1) {
     throw new ConflictException('Invoice was already transitioned');
+  }
+  if (draft.sales_order_id) {
+    await tx.salesOrder.updateMany({
+      where: {
+        id: draft.sales_order_id,
+        tenant_id: tenantId,
+        status: SalesOrderStatus.CONFIRMED,
+      },
+      data: { status: SalesOrderStatus.DRAFT },
+    });
   }
   return { id: draft.id, discarded: true as const };
 }

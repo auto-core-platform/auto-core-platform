@@ -54,7 +54,7 @@ describe('PlatformTenantInviteSection with an existing member (AUT-3222)', () =>
     await inviteExisting('ADMIN', 'true')
     fireEvent.click(screen.getByRole('button', { name: T.existingMember.resend }))
 
-    await vi.waitFor(() => expect(toast.error).toHaveBeenCalled())
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(T.existingMember.resendFailed))
     expect(toast.success).not.toHaveBeenCalled()
   })
 

@@ -30,6 +30,10 @@ import {
   assertScheduleDateFree,
   assertScheduleVersionNotStarted,
 } from './hr-work-schedule.conflicts.js';
+import {
+  HrWorkScheduleLeaveConversion,
+  type LeaveConversion,
+} from './hr-work-schedule.leave-conversion.js';
 import { assertValidScheduleDays } from './hr-work-schedule.validation.js';
 
 @Injectable()
@@ -40,6 +44,7 @@ export class HrWorkScheduleWriter {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly settingsService: WorkshopSettingsService,
+    private readonly leaveConversion: HrWorkScheduleLeaveConversion,
   ) {}
 
   private async today(tenantId: string): Promise<Date> {
@@ -75,6 +80,43 @@ export class HrWorkScheduleWriter {
     }
   }
 
+  async previewLeaveConversion(
+    employeeId: string,
+    dto: CreateEmployeeWorkScheduleDto,
+    scheduleId?: string,
+  ): Promise<LeaveConversion> {
+    this.identityService.assertOwnerAdmin();
+    assertValidScheduleDays(dto.days);
+    const tenantId = await this.tenantContext.getTenantId();
+    await assertScheduleEmployeeExists(this.prisma, employeeId, tenantId);
+    return this.leaveConversion.preview(
+      tenantId,
+      employeeId,
+      toScheduleDateOnly(dto.effectiveFrom),
+      dto.days.map(toScheduleDayRow),
+      scheduleId
+        ? await this.plannedEditId(tenantId, employeeId, scheduleId, dto)
+        : undefined,
+    );
+  }
+
+  /** Mirrors `assertPlannedWeekStable`: the id when the PATCH would be checked as a planned version. */
+  private async plannedEditId(
+    tenantId: string,
+    employeeId: string,
+    scheduleId: string,
+    dto: CreateEmployeeWorkScheduleDto,
+  ): Promise<string | undefined> {
+    const existing = await this.findScheduleOrThrow(
+      employeeId,
+      scheduleId,
+      tenantId,
+    );
+    const move = await this.planMove(tenantId, existing, dto.effectiveFrom);
+    const today = move?.today ?? (await this.today(tenantId));
+    return existing.effective_from <= today && !move ? undefined : existing.id;
+  }
+
   async updateForEmployee(
     employeeId: string,
     scheduleId: string,
@@ -94,6 +136,13 @@ export class HrWorkScheduleWriter {
       await assertAuthorizedScheduleSite(this.siteContext, targetSiteId);
     }
     const move = await this.planMove(tenantId, existing, dto.effectiveFrom);
+    await this.assertPlannedWeekStable(
+      tenantId,
+      employeeId,
+      existing,
+      dto,
+      move,
+    );
 
     try {
       const updated = await this.prisma.$transaction((transaction) =>
@@ -131,6 +180,14 @@ export class HrWorkScheduleWriter {
       effectiveFrom,
       today,
     });
+
+    await this.leaveConversion.applyOnCreate(
+      transaction,
+      tenantId,
+      employeeId,
+      effectiveFrom,
+      dto.days.map(toScheduleDayRow),
+    );
 
     return transaction.employeeWorkSchedule.create({
       data: {
@@ -206,6 +263,26 @@ export class HrWorkScheduleWriter {
     );
     await this.prisma.employeeWorkSchedule.deleteMany({
       where: { id: scheduleId, tenant_id: tenantId, employee_id: employeeId },
+    });
+  }
+
+  /** A version that has not started cannot be converted on its date, so it must keep its neighbours' weekly minutes. */
+  private async assertPlannedWeekStable(
+    tenantId: string,
+    employeeId: string,
+    existing: ScheduleWithDays,
+    dto: UpdateEmployeeWorkScheduleDto,
+    move: { effectiveFrom: Date; today: Date } | null,
+  ): Promise<void> {
+    const today = move?.today ?? (await this.today(tenantId));
+    if (existing.effective_from <= today && !move) return;
+    await this.leaveConversion.assertWeekStable(this.prisma, {
+      tenantId,
+      employeeId,
+      effectiveFrom: move?.effectiveFrom ?? existing.effective_from,
+      days: dto.days.map(toScheduleDayRow),
+      excludeScheduleId: existing.id,
+      checkPredecessor: true,
     });
   }
 

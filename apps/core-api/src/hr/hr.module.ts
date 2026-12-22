@@ -12,6 +12,7 @@ import { HrLeaveRecalcService } from './hr-leave-recalc.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
 import { HrWorkScheduleReader } from './hr-work-schedule-reader.service.js';
 import { HrWorkScheduleSeeder } from './hr-work-schedule-seeder.service.js';
+import { HrWorkScheduleLeaveConversion } from './hr-work-schedule.leave-conversion.js';
 import { HrWorkScheduleWriter } from './hr-work-schedule-writer.service.js';
 import { HrWorkScheduleService } from './hr-work-schedule.service.js';
 import { HrWorkdayService } from './hr-workday.service.js';
@@ -28,6 +29,7 @@ import { HrController } from './hr.controller.js';
     HrAttendanceSchedulerService,
     HrWorkScheduleReader,
     HrWorkScheduleWriter,
+    HrWorkScheduleLeaveConversion,
     HrWorkScheduleSeeder,
     HrWorkScheduleService,
     HrWorkdayService,

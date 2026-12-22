@@ -494,7 +494,7 @@ export class TenantMemberService {
     );
     const row = await tx.tenantMember.update({
       where: { id, tenant_id: tenantId },
-      data: buildMembershipUpdateData(dto),
+      data: buildMembershipUpdateData(dto, existingMembership.role),
       include: { user: true },
     });
     await advanceScopeEpoch(tx, {

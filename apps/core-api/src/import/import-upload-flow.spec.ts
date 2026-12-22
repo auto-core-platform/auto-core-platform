@@ -118,6 +118,107 @@ describe('ImportUploadFlow', () => {
     });
   });
 
+  describe('background number format with a padded price header (AUT-3475)', () => {
+    const csv = 'external_id;code;name;Stundensatz \nPG-1;A;Standard;1.200\n';
+    const mappingJson = {
+      external_id: 'external_id',
+      code: 'code',
+      name: 'name',
+      hourly_rate: 'Stundensatz',
+    };
+    const upload = (optionsJson: Record<string, unknown>) =>
+      c.uploadFlow.createDryRunFromUpload(
+        dryRunParams(ImportEntityType.LABOR_PRICE_GROUP, csv, {
+          mappingJson,
+          optionsJson,
+        }),
+      );
+
+    beforeEach(() => {
+      process.env.IMPORT_SYNC_MAX_FILE_BYTES = '40';
+      process.env.CLOUD_TASKS_TARGET_BASE_URL = 'http://127.0.0.1:3000/api/';
+      h.cloudTasks.isEnabled.mockReturnValue(true);
+      h.cloudTasks.enqueueImportWorker.mockResolvedValue(undefined);
+      h.fileStorage.openReadStream.mockImplementation(() =>
+        Readable.from([Buffer.from(csv)]),
+      );
+      h.fileStorage.deleteUpload.mockResolvedValue(undefined);
+      h.prisma.importJob.findFirst.mockResolvedValue(
+        importJobRecord({ status: ImportJobStatus.APPLYING }),
+      );
+    });
+
+    afterEach(() => {
+      delete process.env.IMPORT_SYNC_MAX_FILE_BYTES;
+      delete process.env.CLOUD_TASKS_TARGET_BASE_URL;
+    });
+
+    it('refuses a doubtful value and deletes the stored upload', async () => {
+      await expect(upload({})).rejects.toMatchObject({
+        response: {
+          code: 'IMPORT_AMBIGUOUS_NUMBER_FORMAT',
+          value: '1.200',
+          column: 'Stundensatz',
+        },
+      });
+
+      expect(h.fileStorage.deleteUpload).toHaveBeenCalled();
+      expect(h.prisma.importJob.create).not.toHaveBeenCalled();
+    });
+
+    it('notes the column on the job after the choice and keeps the headers verbatim', async () => {
+      await upload({ ambiguous_number_reading: 'thousands' });
+
+      expect(h.prisma.importJob.create.mock.calls[0][0].data).toMatchObject({
+        options_json: expect.objectContaining({
+          thousands_dot_fields: ['hourly_rate'],
+          upload: expect.objectContaining({
+            headers: ['external_id', 'code', 'name', 'Stundensatz '],
+          }),
+        }),
+      });
+    });
+
+    it.each([
+      [5, '1.200;90'],
+      [6, '90;1.200'],
+    ])(
+      'checks the repeated column picked at position %i of a re-imported error report (AUT-3483)',
+      async (position, prices) => {
+        const report = `row_no;external_id;code;name;Stundensatz;Stundensatz;error_field;error_message;error_code\n1;PG-1;A;Standard;${prices};;;\n`;
+        h.fileStorage.openReadStream.mockImplementation(() =>
+          Readable.from([Buffer.from(report)]),
+        );
+        const uploadReport = (optionsJson: Record<string, unknown>) =>
+          c.uploadFlow.createDryRunFromUpload(
+            dryRunParams(ImportEntityType.LABOR_PRICE_GROUP, report, {
+              mappingJson: {
+                ...mappingJson,
+                hourly_rate: `Stundensatz (Spalte ${position})`,
+              },
+              optionsJson,
+            }),
+          );
+
+        await expect(uploadReport({})).rejects.toMatchObject({
+          response: {
+            code: 'IMPORT_AMBIGUOUS_NUMBER_FORMAT',
+            value: '1.200',
+            column: `Stundensatz (Spalte ${position})`,
+          },
+        });
+        await uploadReport({ ambiguous_number_reading: 'thousands' });
+
+        const created = h.prisma.importJob.create.mock.calls.at(-1)?.[0];
+        expect(created).toMatchObject({
+          data: {
+            options_json: { thousands_dot_fields: ['hourly_rate'] },
+          },
+        });
+      },
+    );
+  });
+
   it('rejects a non-admin stored upload before the entity-type check', async () => {
     h.tenantContext.getAuthenticatedUser.mockReturnValue({
       userId: ACTOR_AUTH_UID,

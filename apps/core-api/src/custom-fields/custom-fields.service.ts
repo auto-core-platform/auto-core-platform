@@ -20,6 +20,12 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import { assertArt9FieldSafety } from './art9-guard.js';
+import {
+  applyOptionChange,
+  loadCustomFieldUsage,
+  type OptionChange,
+  type OptionReplacement,
+} from './custom-field-options.js';
 import { displayUpdateData, searchableFor } from './custom-field-search.js';
 import {
   CUSTOM_FIELDS_DISABLED_CODE,
@@ -53,6 +59,9 @@ function escapeCsvCell(value: string | boolean): string {
   }
   return safe;
 }
+
+// One batch of converted SELECT values can write row by row (distinct JSON per record).
+const CONVERSION_TRANSACTION = { maxWait: 5_000, timeout: 30_000 };
 
 @Injectable()
 export class CustomFieldsService {
@@ -168,12 +177,7 @@ export class CustomFieldsService {
     }
   }
 
-  async updateDefinition(id: string, dto: UpdateCustomFieldDefinitionDto) {
-    assertTenantAdmin(this.tenantContext);
-    const tenantId = await this.tenantContext.getTenantId();
-    const actorUserId =
-      this.tenantContext.getAuthenticatedUser()?.userId ?? null;
-
+  private async requireDefinition(id: string, tenantId: string) {
     const existing = await this.prisma.customFieldDefinition.findFirst({
       where: { id, tenant_id: tenantId },
     });
@@ -183,6 +187,69 @@ export class CustomFieldsService {
         message: `Custom field definition ${id} not found.`,
       });
     }
+    return existing;
+  }
+
+  async getUsage(id: string) {
+    assertTenantAdmin(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    const definition = await this.requireDefinition(id, tenantId);
+    const { entity, key } = definition;
+    return loadCustomFieldUsage(
+      this.prisma,
+      { tenantId, entity, key },
+      definition,
+    );
+  }
+
+  /** Stored values follow the change of the SELECT options in the same transaction. */
+  private async retireOptions(
+    tx: Prisma.TransactionClient,
+    existing: {
+      tenant_id: string;
+      entity: CustomFieldEntity;
+      key: string;
+      options: unknown;
+      retired_options: unknown;
+    },
+    nextOptions: unknown,
+    replacements: OptionReplacement[] = [],
+  ): Promise<{
+    data: {
+      options?: string[];
+      retired_options?: string[] | typeof Prisma.DbNull;
+    };
+    replaced: OptionChange['replaced'];
+  }> {
+    if (!Array.isArray(nextOptions)) {
+      return { data: {}, replaced: [] };
+    }
+    const change = await applyOptionChange(
+      tx,
+      {
+        tenantId: existing.tenant_id,
+        entity: existing.entity,
+        key: existing.key,
+      },
+      existing,
+      nextOptions as string[],
+      replacements,
+    );
+    return {
+      data: {
+        options: change.options,
+        retired_options: change.retired ?? Prisma.DbNull,
+      },
+      replaced: change.replaced,
+    };
+  }
+
+  async updateDefinition(id: string, dto: UpdateCustomFieldDefinitionDto) {
+    assertTenantAdmin(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    const actorUserId =
+      this.tenantContext.getAuthenticatedUser()?.userId ?? null;
+    const existing = await this.requireDefinition(id, tenantId);
 
     if (dto.label !== undefined) {
       assertArt9FieldSafety(dto.label, existing.key, dto.confirmNoArt9);
@@ -212,6 +279,12 @@ export class CustomFieldsService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      const retired = await this.retireOptions(
+        tx,
+        existing,
+        nextOptions,
+        dto.option_replacements,
+      );
       const updated = await tx.customFieldDefinition.update({
         where: { id: existing.id },
         data: {
@@ -234,6 +307,7 @@ export class CustomFieldsService {
             : {}),
           ...(dto.archived !== undefined ? { archived: dto.archived } : {}),
           ...displayUpdateData(existing.type, dto),
+          ...retired.data,
           ...(dto.sort_order !== undefined
             ? { sort_order: dto.sort_order }
             : {}),
@@ -250,14 +324,19 @@ export class CustomFieldsService {
           action: AuditLogAction.UPDATE,
           actorUserId,
           before: normalizedBefore,
-          after: normalizedAfter,
+          after:
+            retired.replaced.length > 0
+              ? Object.assign({}, normalizedAfter, {
+                  option_replacements: retired.replaced,
+                })
+              : normalizedAfter,
           diff,
         },
         tx,
       );
 
       return updated;
-    });
+    }, CONVERSION_TRANSACTION);
   }
 
   async reorderDefinitions(dto: ReorderCustomFieldDefinitionsDto) {
@@ -427,6 +506,7 @@ export class CustomFieldsService {
         key: true,
         type: true,
         options: true,
+        retired_options: true,
         archived: true,
         searchable: true,
       },

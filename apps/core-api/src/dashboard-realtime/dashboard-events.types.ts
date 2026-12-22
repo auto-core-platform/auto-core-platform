@@ -70,11 +70,15 @@ export type DashboardEntityUpdatedPayload = DashboardEntityUpdatedFields & {
 };
 
 export interface AuthClaimsUpdatedPayload {
+  /** AUT-3221: set when the user switched tenant. */
+  activeTenantId?: string;
   reason: 'membership-updated';
   timestamp: string;
 }
 
 export interface SiteContextUpdatedPayload {
+  /** AUT-3221: set when the event comes from a tenant change, not from a site switch. */
+  switchedTenantId?: string;
   siteId: string | null;
   timestamp: string;
 }

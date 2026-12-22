@@ -11,7 +11,7 @@ const MAX_SUGGESTIONS = 8;
 
 /**
  * AUT-1484: catalog suggestions while a mechanic types a part request. Tenant scoped, availability
- * is derived from the active site only, and no prices or quantities leave the server (ADR-0014 §6.3).
+ * is derived from the order's site only, and no prices or quantities leave the server (ADR-0014 §6.3).
  */
 @Injectable()
 export class MechanicPartSuggestionService {

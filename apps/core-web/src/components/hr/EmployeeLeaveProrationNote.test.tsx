@@ -9,7 +9,7 @@ import { EmployeeLeaveProrationNote, getLeaveProration } from './EmployeeLeavePr
 registerGermanUiForTests()
 afterEach(cleanup)
 
-const base = { leaveBalanceYear: 2026, entitledLeaveMinutes: 3850, avgMinutes: 462 }
+const base = { leaveBalanceYear: 2026, annualLeaveMinutes: 11550, avgMinutes: 462 }
 
 describe('getLeaveProration', () => {
   it('prorates by full months from the hire month in the balance year', () => {
@@ -33,8 +33,15 @@ describe('EmployeeLeaveProrationNote', () => {
     )
   })
 
+  it('shows the share of the annual allowance after a schedule change', () => {
+    render(<EmployeeLeaveProrationNote {...base} annualLeaveMinutes={5647} avgMinutes={240} hiredOn='2026-07-01' />)
+    expect(screen.getByTestId('employee-leave-proration')).toHaveTextContent(
+      'Anteilig 2026: 6 von 12 Monaten (ab 01.07.2026) = 11,8 Tage',
+    )
+  })
+
   it('names the start of the entitlement for a future hire', () => {
-    render(<EmployeeLeaveProrationNote {...base} entitledLeaveMinutes={0} hiredOn='2027-01-04' />)
+    render(<EmployeeLeaveProrationNote {...base} hiredOn='2027-01-04' />)
     expect(screen.getByTestId('employee-leave-proration')).toHaveTextContent('Anspruch beginnt am 04.01.2027')
   })
 
@@ -51,7 +58,7 @@ describe('EmployeeLeaveProrationNote in English', () => {
   })
 
   it('shows the hire date in the English format', () => {
-    render(<EmployeeLeaveProrationNote {...base} entitledLeaveMinutes={0} hiredOn='2027-01-04' />)
+    render(<EmployeeLeaveProrationNote {...base} hiredOn='2027-01-04' />)
     expect(screen.getByTestId('employee-leave-proration')).toHaveTextContent('Entitlement starts on 04/01/2027')
   })
 })
