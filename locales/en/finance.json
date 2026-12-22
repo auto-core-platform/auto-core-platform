@@ -782,6 +782,7 @@
       "suggestionCost": "Cost {{amount}}",
       "suggestionCostUnknown": "Cost unknown",
       "unitCostRequired": "Enter the purchase cost for the marked lines",
+      "amountUnreadableBlocked": "Fix the invalid amount, then save again",
       "dueBeforeInvoiceDate": "Due date is before the bill date",
       "ofDelivered": "of {{max}}",
       "overDeliveryBlocked": "Quantity exceeds delivery: fix lines, then post",
