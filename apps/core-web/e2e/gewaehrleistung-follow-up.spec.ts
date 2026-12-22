@@ -176,7 +176,10 @@ test.describe('Gewährleistung fällig: Bearbeitungsstand (AUT-1769)', () => {
           ],
         }),
       )
-      await mockFollowUps(page)
+      const { rows } = await mockFollowUps(page)
+      rows.forEach((row, index) =>
+        Object.assign(row, { site: index === 0 ? { id: 'site-graz', name: 'Graz' } : { id: 'e2e-site-id', name: 'Wien' } }),
+      )
       const errors = collectBrowserErrors(page)
       await open(page, width)
       await page.getByLabel(deVehicles.gewaehrleistungDue.siteAria).selectOption('ALL')
@@ -191,6 +194,7 @@ test.describe('Gewährleistung fällig: Bearbeitungsstand (AUT-1769)', () => {
 
       const row = rowLocator(page, width).filter({ hasText: 'W-FU1' })
       await expect(row.getByText(followUp.stand.IN_PROGRESS, { exact: true })).toBeVisible()
+      await expect(row.getByText('Graz', { exact: true })).toBeVisible()
       await attach(testInfo, `gewaehrleistung-follow-up-all-sites-de-${width}`, page)
       expect(errors).toEqual([])
     })
