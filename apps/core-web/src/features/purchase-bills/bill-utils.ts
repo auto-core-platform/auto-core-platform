@@ -59,8 +59,15 @@ export function taxRateOptions(
 }
 
 /** Non-domestic codes carry no domestic VAT on the bill: the rate follows. */
-export function taxCodeUpdates(taxCode: PurchaseTaxCode): Pick<BillLine, 'taxCode'> & Partial<BillLine> {
-  return taxCode === 'DOMESTIC' ? { taxCode } : { taxCode, taxRate: 0 }
+export function taxCodeUpdates(
+  taxCode: PurchaseTaxCode,
+  exportTaxRate?: BillLine['exportTaxRate'],
+): Pick<BillLine, 'taxCode'> & Partial<BillLine> {
+  if (taxCode === 'INTRA_COMMUNITY' || taxCode === 'REVERSE_CHARGE') {
+    // A chosen 7 % survives a switch between IG and § 13b.
+    return { taxCode, taxRate: 0, exportTaxRate: exportTaxRate ?? 19 }
+  }
+  return taxCode === 'DOMESTIC' ? { taxCode, exportTaxRate: null } : { taxCode, taxRate: 0, exportTaxRate: null }
 }
 export const AUTO_SAVE_DEBOUNCE_MS = 750
 
@@ -233,7 +240,14 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     // Prisma Decimal arrives as a JSON string ("20"); the DTO needs a number.
     taxRate: parseNumber(String(line.tax_rate), DEFAULT_TAX_RATE),
     taxCode: line.tax_code ?? DEFAULT_TAX_CODE,
+    ...exportTaxRateOf(line.export_tax_rate),
   }))
+}
+
+/** Like `tax_rate`, the stored reference rate arrives as a string ("7"). */
+function exportTaxRateOf(value: unknown): Pick<BillLine, 'exportTaxRate'> {
+  const rate = Number(value)
+  return rate === 19 || rate === 7 ? { exportTaxRate: rate } : {}
 }
 
 export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
@@ -244,6 +258,7 @@ export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
     unitPrice: Number(line.unitCost),
     taxRate: Number(line.taxRate),
     taxCode: line.taxCode,
+    ...(line.exportTaxRate != null ? { exportTaxRate: line.exportTaxRate } : {}),
   }))
 }
 
