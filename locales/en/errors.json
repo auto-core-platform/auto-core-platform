@@ -959,6 +959,8 @@
     "SENDER_NOT_CONFIGURED": "The sender address is not configured",
     "SENT_RANGE_INVALID": "Choose a valid sent period: both days as YYYY-MM-DD, start not after end.",
     "SESSION_NOT_FOUND": "This command has expired. Please enter it again.",
+    "SETTLEMENT_AMOUNT_EXCEEDS_OUTSTANDING": "The amount exceeds the open amount.",
+    "SETTLEMENT_AMOUNT_INVALID": "The amount must be greater than zero.",
     "SETTLEMENT_AMOUNT_MISMATCH": "Settlement amount mismatch.",
     "SETTLEMENT_NOTHING_OUTSTANDING": "Nothing is outstanding on this invoice.",
     "SETTLEMENT_NOT_IN_SLICE": "Settlement not in slice.",
