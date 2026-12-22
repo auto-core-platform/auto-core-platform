@@ -149,12 +149,38 @@ describe('Vendor import with a shared e-mail (e2e)', () => {
         select: { name: true, email: true },
       }),
     ).toEqual([{ name: 'Ganz andere Firma KG', email }]);
+  });
 
-    // The re-import stays on the own supplier despite the shared e-mail.
+  it('stays on the own supplier when the same file is imported again', async () => {
     await apply((await dryRun(otherFirm)).id);
+    await apply((await dryRun(otherFirm)).id);
+
     expect(
       await db().vendor.count({ where: { tenant_id: tenant.tenantId } }),
     ).toBe(2);
+    expect((await holder()).name).toBe('Teile Müller GmbH');
+  });
+
+  it('reports a conflict when supplier number and account number differ', async () => {
+    await apply((await dryRun(otherFirm)).id);
+    const job = await dryRun([
+      'L9',
+      'Ganz andere Firma KG',
+      '70001',
+      email,
+      '',
+      '',
+    ]);
+    const rows = await request(app.getHttpServer())
+      .get(`/api/imports/${job.id}/rows`)
+      .set('Authorization', adminHeader)
+      .expect(200);
+
+    expect(rows.body.data[0]).toMatchObject({
+      action: 'ERROR',
+      errors: [expect.objectContaining({ code: 'NATURAL_KEY_CONFLICT' })],
+    });
+    expect((await holder()).name).toBe('Teile Müller GmbH');
   });
 
   it('updates the holder on "same supplier" and keeps values behind blank cells', async () => {
