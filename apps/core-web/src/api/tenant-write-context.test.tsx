@@ -130,6 +130,19 @@ describe('TenantContextMismatchDialog', () => {
     await waitFor(() => expect(clear).toHaveBeenCalledTimes(1))
   })
 
+  it('WHEN the notice is open and the typed field leaves the page THEN a later report still asks and resets nothing (AUT-3221)', async () => {
+    const { clear } = await renderDialog()
+    // Not rendered by React, so it can leave the page on its own.
+    const field = document.body.appendChild(document.createElement('input'))
+    fireEvent.input(field, { target: { value: 'WVWZZZ' } })
+    await refuse('GET')
+    await screen.findByRole('alertdialog', { name: 'Autohaus gewechselt' })
+    field.remove()
+    await refuse('GET')
+    expect(screen.getByRole('alertdialog', { name: 'Autohaus gewechselt' })).toBeTruthy()
+    expect(clear).not.toHaveBeenCalled()
+  })
+
   it('WHEN a field outside a form holds input THEN the notice asks first (AUT-3221)', async () => {
     const { clear } = await renderDialog()
     fireEvent.input(screen.getByLabelText('Fahrgestellnummer'), { target: { value: 'WVWZZZ' } })

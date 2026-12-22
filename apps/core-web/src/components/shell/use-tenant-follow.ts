@@ -18,6 +18,8 @@ export function useTenantFollow(shownTenantId: string, shownSiteId: string | nul
   const queryClient = useQueryClient()
   const [notice, setNotice] = React.useState<TenantNotice | null>(null)
   const following = React.useRef(false)
+  /** An open "moved" notice is the user's to answer: a later report must not reload underneath it. */
+  const asking = React.useRef(false)
 
   const follow = React.useCallback(async () => {
     if (following.current) return
@@ -33,9 +35,14 @@ export function useTenantFollow(shownTenantId: string, shownSiteId: string | nul
 
   React.useEffect(() => {
     const onMoved = (activeTenantId: string | null) => {
-      if (activeTenantId === shownTenantId) setNotice(null)
-      else if (!hasUnsavedInput()) void follow()
-      else setNotice((current) => (current?.kind === 'write' ? current : { kind: 'moved', activeTenantId }))
+      if (activeTenantId === shownTenantId) {
+        asking.current = false
+        setNotice(null)
+      } else if (!asking.current && !hasUnsavedInput()) void follow()
+      else {
+        asking.current = true
+        setNotice((current) => (current?.kind === 'write' ? current : { kind: 'moved', activeTenantId }))
+      }
     }
 
     /** `CONTEXT_MISMATCH`: read the session again and reload when the page shows another tenant or site. */
@@ -52,5 +59,10 @@ export function useTenantFollow(shownTenantId: string, shownSiteId: string | nul
     })
   }, [follow, shownSiteId, shownTenantId])
 
-  return { notice, dismiss: () => setNotice(null), follow }
+  const dismiss = () => {
+    asking.current = false
+    setNotice(null)
+  }
+
+  return { notice, dismiss, follow }
 }

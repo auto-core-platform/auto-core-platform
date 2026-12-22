@@ -889,6 +889,11 @@ describe('LoanerVehiclesService', () => {
       plannedFrom: '2026-12-21T07:00:00.000Z',
       plannedTo: '2026-12-22T16:00:00.000Z',
     };
+    // The planned end must not lie in the past: pin "now" before the fixed booking dates.
+    beforeEach(() =>
+      setLoanerNowForTests(new Date('2026-12-20T00:00:00.000Z')),
+    );
+    afterEach(() => setLoanerNowForTests(undefined));
 
     function build(order: object | null, existing?: object) {
       const create = jest.fn().mockResolvedValue({ id: 'new-booking' });
