@@ -42,6 +42,7 @@ import {
 import { PurchaseLeaveDialog, usePurchaseLeaveGuard } from './use-purchase-leave-guard'
 import { usePurchaseRequiredState } from './use-purchase-required-state'
 import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAction'
+import { PurchaseReversalPanel } from './PurchaseReversalPanel'
 import { PurchaseVinField, usePurchaseVinInStock } from './PurchaseVinField'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
 
@@ -276,6 +277,8 @@ export default function VehiclePurchasePage() {
       />
 
       <PurchaseMissingHint hint={missingHint} />
+
+      <PurchaseReversalPanel purchaseId={purchaseId} purchase={existing} draft={payload} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <label className="space-y-1 text-sm">

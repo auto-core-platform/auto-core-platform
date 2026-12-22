@@ -14,6 +14,7 @@ import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.
 import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
+import { VehiclePurchaseReversalService } from './vehicle-purchase-reversal.service.js';
 import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 import { VehicleCostVisibility } from './vehicle-cost-visibility.js';
@@ -64,6 +65,7 @@ import {
     VehicleLedgerService,
     VehicleCostService,
     VehiclePurchaseService,
+    VehiclePurchaseReversalService,
     VehicleSaleService,
     VehicleSaleTransitionService,
     VehicleSaleFinalizeService,

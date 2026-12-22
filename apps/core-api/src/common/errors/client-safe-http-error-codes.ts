@@ -577,6 +577,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_SALE_REVERSAL_TRADE_IN',
   'VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK',
   'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD',
+  'VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED',
+  'VEHICLE_PURCHASE_REVERSAL_TRADE_IN',
+  'VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD',
+  'VEHICLE_PURCHASE_REVERSAL_IN_PREP',
+  'VEHICLE_PURCHASE_REVERSAL_RESERVED',
   // Selling a reserved vehicle to someone else: the sale page names the reserving customer.
   'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.

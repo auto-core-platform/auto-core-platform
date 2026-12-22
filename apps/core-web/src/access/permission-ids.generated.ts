@@ -301,6 +301,7 @@ export type PermissionId =
   | 'vehicle_purchase.delete'
   | 'vehicle_purchase.read'
   | 'vehicle_purchase.receive'
+  | 'vehicle_purchase.reverse'
   | 'vehicle_purchase.update'
   | 'vehicle_sale.contract.generate'
   | 'vehicle_sale.create'

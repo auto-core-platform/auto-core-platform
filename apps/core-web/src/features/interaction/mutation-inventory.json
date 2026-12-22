@@ -439,6 +439,12 @@
       "serverConfirmedReason": "Purchase patches change price, tax treatment and cost basis, which the server recalculates and validates against the lock date."
     },
     {
+      "operationId": "vehicle-stock.purchase.reverse",
+      "owningHook": "useReverseVehiclePurchase",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling a received purchase posts a counter entry, removes the vehicle from stock and checks the lock date."
+    },
+    {
       "operationId": "vehicle-stock.purchase.receive",
       "owningHook": "useReceiveVehiclePurchase",
       "classification": "server-confirmed",

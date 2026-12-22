@@ -790,6 +790,11 @@ const DEFINITIONS = [
     'Fahrzeugankauf übernehmen',
     'Receive vehicle purchase',
   ],
+  [
+    'vehicle_purchase.reverse',
+    'Eingebuchten Ankauf stornieren',
+    'Reverse received vehicle purchase',
+  ],
   ['vehicle_purchase.update', 'Fahrzeugankauf ändern', 'Edit vehicle purchase'],
   [
     'vehicle_sale.contract.generate',
