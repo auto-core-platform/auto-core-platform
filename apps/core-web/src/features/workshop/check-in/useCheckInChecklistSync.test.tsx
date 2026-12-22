@@ -7,6 +7,12 @@ import { createCheckInSendTurn } from './check-in-send'
 import { useCheckInChecklistSync } from './useCheckInChecklistSync'
 
 const mutateAsync = vi.fn(async () => ({}))
+const loadStored = vi.fn()
+
+vi.mock('./check-in-offline-store', () => ({
+  loadCheckInChecklistAnswers: (...args: unknown[]) => loadStored(...args),
+  saveCheckInChecklistAnswers: vi.fn(),
+}))
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 vi.mock('@/api/workshop-check-in', () => ({
@@ -52,4 +58,29 @@ describe('useCheckInChecklistSync', () => {
     })
     expect(turn.revision(1)).toBe(2)
   })
+
+  it('sends the answers kept on the device after a reload', async () => {
+    mutateAsync.mockClear()
+    loadStored.mockResolvedValue({
+      answers: { a: { passed: true, seen: { passed: null, notes: null } } },
+      serverBaseRevision: 1,
+    })
+    const queryClient = new QueryClient()
+    const scope = { userId: 'u', tenantId: 't', siteId: 's', orderId: 'order-1', checkInId: 'c' }
+    renderHook(() => useCheckInChecklistSync({ orderId: 'order-1', turn: createCheckInSendTurn(), scope }), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    })
+
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledExactlyOnceWith({
+        orderId: 'order-1',
+        expectedRevision: 1,
+        items: [{ id: 'a', passed: true }],
+      }),
+    )
+    expect(loadStored).toHaveBeenCalledTimes(1)
+  })
 })
+

@@ -37,6 +37,26 @@ type Options = {
   onRevisionConflict?: () => void
 }
 
+type StoredAnswers = NonNullable<Awaited<ReturnType<typeof loadCheckInChecklistAnswers>>>
+
+/** Reads the answers kept on the device, once per check-in scope. */
+function useStoredChecklistAnswers(scope: CheckInOfflineScope | null, onStored: (stored: StoredAnswers) => void) {
+  const scopeRef = useRef(scope)
+  const onStoredRef = useRef(onStored)
+  useEffect(() => {
+    scopeRef.current = scope
+    onStoredRef.current = onStored
+  })
+
+  const scopeKey = scope ? Object.values(scope).join('/') : null
+  useEffect(() => {
+    if (!scopeKey || !scopeRef.current) return
+    void loadCheckInChecklistAnswers(scopeRef.current).then((stored) => {
+      if (stored) onStoredRef.current(stored)
+    })
+  }, [scopeKey])
+}
+
 /**
  * Reception checklist answers: kept on the device while the server cannot be reached and sent in turn with the
  * draft and the photos (AUT-3901).
@@ -135,22 +155,12 @@ export function useCheckInChecklistSync({ orderId, turn, scope, onRevisionConfli
   })
   useOnBackOnline(() => void flushRef.current(), UNSENT_RETRY_MS)
 
-  const scopeKey = scope ? Object.values(scope).join('/') : null
-  const scopeRef = useRef(scope)
-  useEffect(() => {
-    scopeRef.current = scope
-  }, [scope])
-
-  useEffect(() => {
-    if (!scopeKey || !scopeRef.current) return
-    void loadCheckInChecklistAnswers(scopeRef.current).then((stored) => {
-      if (!stored) return
-      baseRef.current = stored.serverBaseRevision
-      answersRef.current = { ...stored.answers, ...answersRef.current }
-      setAnswers(answersRef.current)
-      void flushRef.current()
-    })
-  }, [scopeKey])
+  useStoredChecklistAnswers(scope, (stored) => {
+    baseRef.current = stored.serverBaseRevision
+    answersRef.current = { ...stored.answers, ...answersRef.current }
+    setAnswers(answersRef.current)
+    void flushRef.current()
+  })
 
   const save = useCallback(
     async (answered: Array<{ id: string; passed?: boolean; notes?: string }>, serverItems: WorkshopCheckInInspection['items']) => {
