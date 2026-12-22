@@ -2514,8 +2514,8 @@
     },
     "dryRun": {
       "emailMatch": {
-        "hint": "E-Mail gehört schon zu {{name}}",
-        "hintWithId": "E-Mail gehört schon zu {{name}} ({{id}})",
+        "inUse": "E-Mail gehört schon zu {{name}}",
+        "inUseWithId": "E-Mail gehört schon zu {{name}} ({{id}})",
         "legend": "Kunde in Zeile {{row}}",
         "own": "Eigener Kunde",
         "same": "Derselbe Kunde",

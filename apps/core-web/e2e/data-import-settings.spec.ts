@@ -408,7 +408,7 @@ test.describe('Data import settings wizard', () => {
     await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
 
     const match = page.getByTestId('dry-run-email-match-1')
-    const hint = emailMatch.hintWithId.replace('{{name}}', 'Anna Mayr').replace('{{id}}', 'K1')
+    const hint = emailMatch.inUseWithId.replace('{{name}}', 'Anna Mayr').replace('{{id}}', 'K1')
     await expect(match.getByText(hint)).toBeVisible()
     await expect(match.getByRole('radio', { name: emailMatch.own })).toBeChecked()
     await expect(page.getByTestId('dry-run-name-change-1')).toHaveText(

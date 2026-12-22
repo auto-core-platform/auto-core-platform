@@ -56,11 +56,11 @@ export function DataImportRowNameInfo(props: { row: ImportJobRow; choice?: SameC
         <div data-testid={`dry-run-email-match-${props.row.row_no}`}>
           <p>
             {emailMatch.externalId
-              ? t('dataImport.dryRun.emailMatch.hintWithId', {
+              ? t('dataImport.dryRun.emailMatch.inUseWithId', {
                   name: emailMatch.name,
                   id: emailMatch.externalId,
                 })
-              : t('dataImport.dryRun.emailMatch.hint', { name: emailMatch.name })}
+              : t('dataImport.dryRun.emailMatch.inUse', { name: emailMatch.name })}
           </p>
           {choice ? (
             <SameCustomerRadios rowNo={props.row.row_no} choice={choice} />

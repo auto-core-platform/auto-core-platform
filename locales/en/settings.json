@@ -2514,8 +2514,8 @@
     },
     "dryRun": {
       "emailMatch": {
-        "hint": "Email already belongs to {{name}}",
-        "hintWithId": "Email already belongs to {{name}} ({{id}})",
+        "inUse": "Email already belongs to {{name}}",
+        "inUseWithId": "Email already belongs to {{name}} ({{id}})",
         "legend": "Customer in row {{row}}",
         "own": "Own customer",
         "same": "Same customer",
