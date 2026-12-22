@@ -56,6 +56,7 @@ import {
 } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { amountToText } from '@/lib/amount-input'
+import { readInteger } from '@/lib/euro-input'
 import { formatCurrency } from '@/lib/format'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { MarginRulePreviewCard } from '@/components/settings/MarginRulePreviewCard'
@@ -78,7 +79,7 @@ const ROUNDING_STRATEGIES: readonly MarginRoundingStrategy[] = [
 
 interface RuleFormData {
   name: string
-  priority: number
+  priority: string
   brand_id: number | null
   revenue_group_id: number | null
   cost_min: string
@@ -91,7 +92,7 @@ interface RuleFormData {
 
 const DEFAULT_FORM_DATA: RuleFormData = {
   name: '',
-  priority: 0,
+  priority: '0',
   brand_id: null,
   revenue_group_id: null,
   cost_min: '',
@@ -186,7 +187,7 @@ export function MarginRulesTab() {
 
   const openCreateDialog = () => {
     setEditingRule(null)
-    setFormData({ ...DEFAULT_FORM_DATA, priority: nextFreePriority(rules) })
+    setFormData({ ...DEFAULT_FORM_DATA, priority: String(nextFreePriority(rules)) })
     setMarkupError(false)
     setPriorityError(false)
     setSubmitted(false)
@@ -197,7 +198,7 @@ export function MarginRulesTab() {
     setEditingRule(rule)
     setFormData({
       name: rule.name,
-      priority: rule.priority,
+      priority: String(rule.priority),
       brand_id: rule.brand_id ?? null,
       revenue_group_id: rule.revenue_group_id ?? null,
       cost_min: amountToText(rule.cost_min),
@@ -232,7 +233,8 @@ export function MarginRulesTab() {
     }
 
     setSubmitted(true)
-    if (Number.isNaN(formData.priority)) {
+    const priority = readInteger(formData.priority)
+    if (Number.isNaN(priority)) {
       setPriorityError(true)
       return
     }
@@ -245,7 +247,7 @@ export function MarginRulesTab() {
       return
     }
 
-    if (isPriorityTaken(rules, formData.priority, editingRule)) {
+    if (isPriorityTaken(rules, priority, editingRule)) {
       setPriorityError(true)
       return
     }
@@ -276,7 +278,7 @@ export function MarginRulesTab() {
       if (editingRule) {
         const payload: UpdateMarginRulePayload = {
           name: formData.name.trim(),
-          priority: formData.priority,
+          priority: readInteger(formData.priority),
           brand_id: formData.brand_id,
           revenue_group_id: formData.revenue_group_id,
           ...costs,
@@ -290,7 +292,7 @@ export function MarginRulesTab() {
       } else {
         const payload: CreateMarginRulePayload = {
           name: formData.name.trim(),
-          priority: formData.priority,
+          priority: readInteger(formData.priority),
           brand_id: formData.brand_id,
           revenue_group_id: formData.revenue_group_id,
           ...costs,
@@ -448,7 +450,7 @@ export function MarginRulesTab() {
                   aria-invalid={priorityError}
                   aria-describedby={describedBy(priorityError, 'rule-priority-error')}
                 />
-                <PriorityFieldError show={priorityError} priority={formData.priority} />
+                <PriorityFieldError show={priorityError} priority={readInteger(formData.priority)} />
               </div>
 
               <div className="space-y-2">

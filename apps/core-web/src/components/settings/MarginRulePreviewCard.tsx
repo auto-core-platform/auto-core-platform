@@ -132,7 +132,10 @@ export function MarginRulePreviewCard({
                 id="preview-cost"
                 className="min-h-11"
                 value={cost}
-                onValueChange={setCost}
+                onValueChange={(text) => {
+                  setCostError(false);
+                  setCost(text);
+                }}
                 showError={submitted}
                 aria-invalid={costError || undefined}
               />

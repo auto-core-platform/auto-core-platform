@@ -235,6 +235,25 @@ describe('MarginRulesTab', () => {
     })
   })
 
+  it('AUT-3494: opens stored cost bounds formatted and saves them unchanged', async () => {
+    updateMutation.mutateAsync.mockResolvedValue({})
+    ;(marginRulesApi.useMarginRules as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: [{ ...mockRules[0], cost_min: '10.00', cost_max: '1200.00' }],
+      isLoading: false,
+    })
+    renderTab()
+    fireEvent.click(screen.getByRole('button', { name: /Bearbeiten/i }))
+    expect(screen.getByLabelText(/Von \(€\)/i)).toHaveValue('10,00')
+    expect(screen.getByLabelText(/Bis unter/i)).toHaveValue('1.200,00')
+    fireEvent.click(screen.getByRole('button', { name: /Änderungen speichern/i }))
+    await waitFor(() =>
+      expect(updateMutation.mutateAsync).toHaveBeenCalledWith({
+        id: 'rule-1',
+        data: expect.objectContaining({ cost_min: 10, cost_max: 1200 }),
+      }),
+    )
+  })
+
   it('opens delete confirmation and deletes rule', async () => {
     deleteMutation.mutateAsync.mockResolvedValue({ success: true })
     renderTab()

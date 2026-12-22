@@ -53,6 +53,15 @@ describe("MarginRulePreviewCard", () => {
     );
   });
 
+  it("drops the empty-cost message once the cost is edited", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+    fireEvent.change(screen.getByLabelText(copy.cost), {
+      target: { value: "abc" },
+    });
+    expect(screen.queryByText(copy.costInvalid)).not.toBeInTheDocument();
+  });
+
   it("flags an unreadable RRP instead of dropping it", () => {
     renderCard();
     fireEvent.change(screen.getByLabelText(copy.cost), {

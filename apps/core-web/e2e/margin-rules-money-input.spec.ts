@@ -152,7 +152,10 @@ for (const { language, width } of [
       await cost.press('Tab')
       await expect(cost).toHaveValue('1.200,00')
       await page.getByRole('button', { name: copy.preview.submit }).click()
-      await expect(page.getByRole('status', { name: copy.preview.resultLabel })).toBeVisible()
+      const result = page.getByRole('status', { name: copy.preview.resultLabel })
+      await expect(result).toBeVisible()
+      // Centred, so the result is not behind the bottom bar of the phone layout.
+      await result.evaluate((element) => element.scrollIntoView({ block: 'center' }))
       expect(posts).toEqual([{ cost: 1200 }])
       await shot(page, testInfo, `aut-3494-preview-${language}-${width}`)
       expect(errors).toEqual([])

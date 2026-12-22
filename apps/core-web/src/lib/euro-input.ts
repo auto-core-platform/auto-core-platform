@@ -57,3 +57,8 @@ export function parseLocalizedAmount(raw: string, language: string): number | nu
 export function parseIntegerInput(raw: string): number | null {
   return parseEuroInteger(raw.trim())
 }
+
+/** Number behind a whole-number field: 0 when empty, NaN when unreadable. */
+export function readInteger(text: string): number {
+  return text.trim() ? (parseIntegerInput(text) ?? Number.NaN) : 0
+}
