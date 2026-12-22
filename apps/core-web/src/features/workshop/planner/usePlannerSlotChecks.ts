@@ -64,7 +64,7 @@ export function usePlannerSlotChecks({
   return { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours }
 }
 
-export type PlannerSubmitReason = 'vehicle' | 'noCustomer' | 'bay' | 'window' | 'collision'
+export type PlannerSubmitReason = 'vehicle' | 'noCustomer' | 'bay' | 'windowMissing' | 'window' | 'collision'
 
 /**
  * Why the create sheet cannot submit yet (first user-fixable reason), or null when it can: it needs a vehicle with a
@@ -84,6 +84,7 @@ export function plannerSubmitReason(input: {
   if (!orderId && !vehicleSelected) return 'vehicle'
   if (!orderId && !customerId) return 'noCustomer'
   if (!bayId) return 'bay'
-  if (!startAt || !endAt || new Date(endAt) <= new Date(startAt)) return 'window'
+  if (!startAt || !endAt) return 'windowMissing'
+  if (new Date(endAt) <= new Date(startAt)) return 'window'
   return bayCollision ? 'collision' : null
 }

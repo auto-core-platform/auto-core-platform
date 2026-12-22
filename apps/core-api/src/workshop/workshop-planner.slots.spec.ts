@@ -237,6 +237,31 @@ describe('workshop-planner.slots', () => {
       }
     });
 
+    it('starts the first 30-minute slot after a booking that opens the day (AUT-3828)', () => {
+      const [first] = findWorkshopSlots({
+        timeZone: TZ,
+        slotMinutes: 30,
+        durationMinutes: 30,
+        range: {
+          from: new Date('2026-08-24T00:00:00.000Z'),
+          to: new Date('2026-08-25T00:00:00.000Z'),
+        },
+        bays: [{ id: 'bay-1', sort_order: 0 }],
+        holidays: [],
+        openingHours: [...OPENINGS],
+        orders: [
+          order({
+            id: 'wo-1',
+            bay_id: 'bay-1',
+            scheduled_start_at: new Date('2026-08-24T05:30:00.000Z'),
+            scheduled_end_at: new Date('2026-08-24T08:00:00.000Z'),
+          }),
+        ],
+        now: new Date('2026-08-23T10:00:00.000Z'),
+      });
+      expect(first.startAt).toEqual(new Date('2026-08-24T08:00:00.000Z'));
+    });
+
     it('offers a slot immediately after an adjacent booking ends', () => {
       const slots = findWorkshopSlots({
         timeZone: TZ,

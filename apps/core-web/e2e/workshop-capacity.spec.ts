@@ -1217,7 +1217,7 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
   test('WHEN a free cell is clicked THEN the planner opens on that day with the bay preselected', async ({ page }, testInfo) => {
     const errors = collectAllFlowErrors(page)
     await setupShellRoutes(page)
-    await setupCapacityRoutes(page, [])
+    await setupSlotRoutes(page, [], { ...FREE_SLOTS, slots: [] })
     await setupPlannerRoutes(page)
     await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
 
@@ -1408,6 +1408,70 @@ test.describe('AUT-2522: capacity shows the week total once', () => {
       await testInfo.attach(`capacity-week-total-once-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(consoleErrors).toEqual([])
       expect(failedResponses).toEqual([])
+    })
+  }
+})
+
+test.describe('AUT-3828 planning from a capacity cell', () => {
+  // Bay 1 on Monday of the demo week is booked in the morning; the server answers with the first free time after it.
+  const CELL_DAY = '2026-10-12'
+  const FIRST_FREE = { bayId: 'bay-demo-1', bayName: 'Bay 1', startAt: '2026-10-12T11:00:00.000Z', endAt: '2026-10-12T11:30:00.000Z' }
+  const P = DE_WORKSHOP.planner
+
+  async function planFromCell(page: Page) {
+    const requested: string[] = []
+    await setupShellRoutes(page)
+    await setupSlotRoutes(page, requested, { ...FREE_SLOTS, durationMinutes: 30, slots: [FIRST_FREE] })
+    await setupPlannerRoutes(page)
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+    await page.locator(`a[href*="date=${CELL_DAY}"][href*="bayId=bay-demo-1"]`).filter({ visible: true }).click()
+    const sheet = page.getByRole('dialog')
+    await expect(sheet.getByRole('combobox').filter({ hasText: 'Bay 1' })).toBeVisible()
+    return { sheet, requested }
+  }
+
+  for (const width of [375, 1280]) {
+    test(`WHEN "Planen" is clicked in a cell THEN day, bay and first free time are set without an error at ${width}px`, async ({ page }, testInfo) => {
+      const errors = collectAllFlowErrors(page)
+      await page.setViewportSize({ width, height: 812 })
+      const { sheet, requested } = await planFromCell(page)
+
+      await expect(sheet.locator('#planner-start')).toHaveValue('12.10.2026')
+      await expect(sheet.locator('#planner-start-time')).toHaveValue('13:00')
+      await expect(sheet.locator('#planner-end-time')).toHaveValue('13:30')
+      expect(requested[0]).toContain(`fromDate=${CELL_DAY}`)
+      expect(requested[0]).toContain('bayId=bay-demo-1')
+      await expect(sheet.getByTestId('disabled-reason').filter({ visible: true })).toHaveText(P.createSheet.reason.vehicle)
+      await expect(sheet.getByText(P.createSheet.reason.window)).toHaveCount(0)
+      expect(errors).toEqual([])
+      await attach(page, testInfo, `capacity-plan-prefilled-de-${width}`)
+
+      const twoHours = sheet.getByRole('button', { name: P.createSheet.durationHours.replace('{{hours}}', '2'), exact: true })
+      await expect(twoHours).toBeEnabled()
+      await twoHours.click()
+      await expect(sheet.locator('#planner-end-time')).toHaveValue('15:00')
+      await attach(page, testInfo, `capacity-plan-duration-picked-de-${width}`)
+    })
+  }
+
+  for (const [state, slots, status] of [
+    ['empty', [{ ...FIRST_FREE, startAt: '2026-10-13T06:00:00.000Z', endAt: '2026-10-13T06:30:00.000Z' }], 200],
+    ['error', [], 500],
+  ] as const) {
+    test(`WHEN the free-time lookup is ${state} THEN the times stay empty and the reason asks for them`, async ({ page }, testInfo) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-gw'), (route) =>
+        route.fulfill({ json: { id: 'veh-gw', make: 'VW', model: 'Golf', year: 2020, plate: 'DEMO-GW-2Y', customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' } } }),
+      )
+      await setupSlotRoutes(page, [], status === 200 ? { ...FREE_SLOTS, slots } : { message: 'boom' }, status)
+      await setupPlannerRoutes(page)
+      await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${CELL_DAY}&bayId=bay-demo-1&action=create&vehicleId=veh-gw`)
+
+      const sheet = page.getByRole('dialog')
+      await expect(sheet.getByTestId('planner-selected-vehicle')).toBeVisible()
+      await expect(sheet.getByTestId('disabled-reason').filter({ visible: true, hasText: P.createSheet.reason.windowMissing })).toBeVisible()
+      await expect(sheet.locator('#planner-start')).toHaveValue('')
+      await expect(sheet.getByText(P.createSheet.reason.window)).toHaveCount(0)
+      await attach(page, testInfo, `capacity-plan-lookup-${state}-de-1280`)
     })
   }
 })

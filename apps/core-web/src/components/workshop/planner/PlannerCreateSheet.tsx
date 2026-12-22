@@ -12,6 +12,7 @@ import {
 } from '@/api/workshop'
 import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
 import { usePlannerNoticeTask } from '@/features/workshop/planner/usePlannerNoticeTask'
+import { usePlannerFreeTimeSuggestion } from '@/features/workshop/planner/usePlannerFreeTimeSuggestion'
 import { PlannerSubmitButton } from '@/components/workshop/planner/PlannerSubmitButton'
 import { PlannerVehicleSearch } from '@/components/workshop/planner/PlannerVehicleSearch'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
@@ -52,6 +53,8 @@ export type PlannerCreatePrefill = {
   bayId?: string
   scheduledStartAt?: string
   scheduledEndAt?: string
+  /** Day of a link without a time: the first free time of `bayId` on that day is filled in. */
+  suggestDate?: string
   /** Vehicle (and its customer) to preselect; loaded tenant-scoped, ignored with a toast when unknown. */
   vehicleId?: string
   /** Prefills "Gemeldetes Problem". */
@@ -114,6 +117,7 @@ export function PlannerCreateSheet({
     if (!open || !prefill) return
     applyPlannerPrefill(prefill, { setBayId, setStartAt, setEndAt, setReportedIssue })
   }, [open, prefill])
+  usePlannerFreeTimeSuggestion({ open, prefill, bayId, startAt, endAt, setStartAt, setEndAt })
 
   const { order: scheduledOrder, mechanicId: orderMechanicId } = usePlannerScheduledOrder(scheduledOrderId, {
     setMechanicId,
