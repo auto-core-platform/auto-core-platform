@@ -65,6 +65,11 @@ import {
 } from './dto/find-purchase-invoices-query.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 
+/** A repeated query parameter arrives as an array, whatever the declared type says: treated as not sent. */
+function singleQueryValue(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
 @UseGuards(PermissionGuard)
 @Controller('purchase-invoices')
 export class PurchaseInvoiceController {
@@ -146,11 +151,11 @@ export class PurchaseInvoiceController {
     @Query('amount') amount?: string,
   ) {
     return this.service.checkDuplicate(
-      vendorId ?? '',
-      vendorInvoiceNumber ?? '',
-      excludeId,
-      invoiceDate,
-      amount,
+      singleQueryValue(vendorId) ?? '',
+      singleQueryValue(vendorInvoiceNumber) ?? '',
+      singleQueryValue(excludeId),
+      singleQueryValue(invoiceDate),
+      singleQueryValue(amount),
     );
   }
 
