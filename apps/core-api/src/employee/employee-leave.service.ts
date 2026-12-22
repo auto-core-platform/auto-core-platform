@@ -8,6 +8,7 @@ import {
 } from '../hr/hr-work-schedule.time.js';
 import {
   ACTIVE_LEAVE_STATUSES,
+  currentYearAllowanceChange,
   entitledAllowanceMinutes,
 } from '../hr/hr-leave.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -199,10 +200,12 @@ export class EmployeeLeaveService {
     return this.scheduleService.defaultAnnualLeaveMinutes(avgMinutes);
   }
 
+  /** `previousAnnualMinutes`: the annual allowance before this edit, read under the employee's leave lock. */
   async updateCurrentYearLeaveBalance(
     transaction: Prisma.TransactionClient,
     tenantId: string,
     employeeId: string,
+    previousAnnualMinutes: number,
     annualLeaveMinutes: number,
   ): Promise<void> {
     const currentYear = await this.getCurrentLocalYear(tenantId);
@@ -221,7 +224,12 @@ export class EmployeeLeaveService {
         allowance_minutes: annualLeaveMinutes,
         carryover_minutes: 0,
       },
-      update: { allowance_minutes: annualLeaveMinutes },
+      update: {
+        allowance_minutes: currentYearAllowanceChange(
+          previousAnnualMinutes,
+          annualLeaveMinutes,
+        ),
+      },
     });
   }
 }

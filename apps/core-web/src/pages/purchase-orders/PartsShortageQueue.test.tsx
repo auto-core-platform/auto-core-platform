@@ -8,18 +8,48 @@ import * as requisitionApi from '@/api/parts-requisitions'
 import * as vendorApi from '@/api/vendors'
 import type { PartsShortage } from '@/api/types'
 import PartsShortageQueue from './PartsShortageQueue'
+import type { StockTransferCreateDialog } from '@/pages/stock-transfers/StockTransferCreateDialog'
 
 registerGermanUiForTests()
 
 const navigateMock = vi.hoisted(() => vi.fn())
+const currentRole = vi.hoisted(() => ({ value: 'ADMIN' as 'ADMIN' | 'TECH' }))
+const createTransfer = vi.hoisted(() => vi.fn())
+const invalidateQueries = vi.hoisted(() => vi.fn())
 vi.mock('@/api/parts-requisitions', async () => {
   const actual = await vi.importActual<typeof import('@/api/parts-requisitions')>('@/api/parts-requisitions')
   return { ...actual, usePartsShortages: vi.fn(), useOrderShortages: vi.fn(), useReserveShortage: vi.fn() }
 })
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
-  return { useAccess: () => accessForRole('ADMIN') }
+  return { useAccess: () => accessForRole(currentRole.value) }
 })
+vi.mock('@/api/stock-transfers', async () => ({
+  ...(await vi.importActual<typeof import('@/api/stock-transfers')>('@/api/stock-transfers')),
+  useCreateStockTransfer: () => ({ mutateAsync: createTransfer }),
+}))
+vi.mock('@tanstack/react-query', async () => ({
+  ...(await vi.importActual<typeof import('@tanstack/react-query')>('@tanstack/react-query')),
+  useQueryClient: () => ({ invalidateQueries }),
+}))
+// The dialog has its own tests; here it matters what the queue hands to it and does with the request.
+vi.mock('@/pages/stock-transfers/StockTransferCreateDialog', () => ({
+  StockTransferCreateDialog: ({ prefill, notice, onCreate, onOpenChange }: Parameters<typeof StockTransferCreateDialog>[0]) => (
+    <div role="dialog">
+      {notice}
+      <pre data-testid="prefill">{JSON.stringify(prefill)}</pre>
+      <button
+        type="button"
+        onClick={() => {
+          onCreate({ draft: { fromSiteId: '', toSiteId: '', lines: [], context: { note: '', neededBy: '', workshopOrderId: '' } }, fromSiteId: 'site-vie', toSiteId: 'site-grz', lines: [{ catalogItemId: 'cat-1', requestedQty: 2 }], workshopOrderId: 'wo-3', fromSiteName: 'Wien', toSiteName: 'Graz' })
+          onOpenChange(false)
+        }}
+      >
+        submit
+      </button>
+    </div>
+  ),
+}))
 vi.mock('@/api/vendors')
 vi.mock('react-router-dom', async () => ({
   ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
@@ -54,6 +84,9 @@ const brakePads: PartsShortage = {
   openOrders: [],
   catalogItemBrandId: 7,
   catalogItemBrandName: 'VW',
+  catalogItemUnit: 'pcs',
+  otherSiteStock: [],
+  openTransfers: [],
 }
 const freeText: PartsShortage = {
   ...brakePads,
@@ -79,6 +112,7 @@ describe('PartsShortageQueue', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    currentRole.value = 'ADMIN'
     mutate = vi.fn()
     asMock(requisitionApi.useOrderShortages).mockReturnValue({ mutate, isPending: false })
     reserveMutate = vi.fn()
@@ -359,6 +393,118 @@ describe('PartsShortageQueue', () => {
       setShortages({ data: [freeText] })
       renderPage()
       expect(screen.queryByTestId('shortage-stock')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('other sites and open transfers (AUT-3545)', () => {
+    const inWien: PartsShortage = {
+      ...brakePads,
+      shortageQuantity: '2.000',
+      scheduledStartAt: null,
+      otherSiteStock: [{ siteId: 'site-vie', siteName: 'Wien', freeQuantity: '5' }],
+    }
+    const onTheWay: PartsShortage = {
+      ...inWien,
+      openTransfers: [{ transferId: 'tr-18', transferNumber: 'TR-2026-0018', fromSiteName: 'Wien', status: 'SHIPPED', quantity: '2' }],
+    }
+    const transferButton = () => screen.getByRole('button', { name: /BP-1.*aus Wien umlagern/ })
+
+    it('shows the free stock of the other site and opens the prefilled request in one click', () => {
+      setShortages({ data: [inWien] })
+      renderPage()
+      expect(screen.getByTestId('shortage-other-site')).toHaveTextContent('Wien: 5 frei')
+      fireEvent.click(transferButton())
+      expect(JSON.parse(screen.getByTestId('prefill').textContent ?? '')).toEqual({
+        fromSiteId: 'site-vie',
+        part: { id: 'cat-1', sku: 'BP-1', name: 'Bremsbeläge vorne', unit: 'pcs' },
+        quantity: '2',
+        context: { note: '', neededBy: '', workshopOrderId: 'wo-3' },
+        workshopOrder: { id: 'wo-3', number: 'WO-2026-0003' },
+      })
+      expect(screen.queryByTestId('transfer-already-open')).not.toBeInTheDocument()
+    })
+
+    it('counts the open transfer as expected, links it and no longer preselects the line for ordering', () => {
+      setShortages({ data: [onTheWay] })
+      renderPage()
+      expect(screen.getByTestId('shortage-transfer')).toHaveTextContent('2 unterwegs aus Wien · TR-2026-0018')
+      expect(screen.getByRole('link', { name: 'TR-2026-0018' })).toHaveAttribute('href', '/stock-transfers/tr-18')
+      expect(screen.getByRole('checkbox')).not.toBeChecked()
+    })
+
+    const refetch = (view: ReturnType<typeof renderPage>, data: PartsShortage[]) => {
+      setShortages({ data })
+      view.rerender(
+        <MemoryRouter>
+          <PartsShortageQueue />
+        </MemoryRouter>,
+      )
+    }
+
+    it('keeps a line the user unticked unticked when the refetch brings a covering transfer', () => {
+      setShortages({ data: [inWien] })
+      const view = renderPage()
+      fireEvent.click(screen.getByRole('checkbox'))
+      refetch(view, [onTheWay])
+      expect(screen.getByTestId('shortage-transfer')).toBeInTheDocument()
+      expect(screen.getByRole('checkbox')).not.toBeChecked()
+    })
+
+    it('keeps a covered line the user ticked ticked when its transfer disappears and comes back', () => {
+      setShortages({ data: [onTheWay] })
+      const view = renderPage()
+      fireEvent.click(screen.getByRole('checkbox'))
+      refetch(view, [inWien])
+      expect(screen.getByRole('checkbox')).toBeChecked()
+      refetch(view, [onTheWay])
+      expect(screen.getByRole('checkbox')).toBeChecked()
+    })
+
+    it('hints at the open transfer when the same part is requested a second time', () => {
+      setShortages({ data: [onTheWay] })
+      renderPage()
+      fireEvent.click(transferButton())
+      const hint = screen.getByTestId('transfer-already-open')
+      expect(hint).toHaveTextContent(text.transferAlreadyOpen)
+      expect(hint).toHaveTextContent('TR-2026-0018')
+    })
+
+    it('shows neither stock of other sites nor transfers when there are none', () => {
+      setShortages({ data: [brakePads] })
+      renderPage()
+      expect(screen.queryByTestId('shortage-other-site')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('shortage-transfer')).not.toBeInTheDocument()
+    })
+
+    it('sends the request with the workshop order, stays on the queue and reloads it', async () => {
+      createTransfer.mockResolvedValue({ transferNumber: 'TR-2026-0031' })
+      setShortages({ data: [inWien] })
+      renderPage()
+      fireEvent.click(transferButton())
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }))
+      await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith('Umlagerung TR-2026-0031 angefordert'))
+      expect(createTransfer).toHaveBeenCalledWith(expect.objectContaining({ fromSiteId: 'site-vie', toSiteId: 'site-grz', workshopOrderId: 'wo-3' }))
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['parts-requisitions', 'shortages'] })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(navigateMock).not.toHaveBeenCalled()
+    })
+
+    it('reports a refused request with the transfer error message', async () => {
+      createTransfer.mockRejectedValue(new Error('x'))
+      setShortages({ data: [inWien] })
+      renderPage()
+      fireEvent.click(transferButton())
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }))
+      await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(text.transferFailed))
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+
+    it('offers no transfer button to a mechanic profile', () => {
+      currentRole.value = 'TECH'
+      setShortages({ data: [inWien] })
+      renderPage()
+      expect(screen.getByTestId('shortage-other-site')).toHaveTextContent('Wien: 5 frei')
+      expect(screen.queryByRole('button', { name: /umlagern/ })).not.toBeInTheDocument()
     })
   })
 })
