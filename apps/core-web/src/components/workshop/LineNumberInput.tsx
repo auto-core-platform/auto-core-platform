@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { useReportInvalidLineField } from '@/features/workshop/invalid-line-fields'
@@ -39,6 +40,13 @@ function useFieldText(kind: LineNumberKind, value: number | null, refusedValue: 
   return [text, setText] as const
 }
 
+/** The translated reason of an invalid entry; a value above the column size names the limit. */
+function entryErrorText(kind: LineNumberKind, error: LineNumberError | null, t: TFunction<'workshop'>): string | null {
+  if (!error) return null
+  if (error !== 'tooLarge') return t(`taskLineEditor.error.${error}`)
+  return t(`taskLineEditor.limit.${kind}`, { max: formatNumber(LINE_ITEM_LIMITS[kind], { maximumFractionDigits: 3 }) })
+}
+
 /** A line number field: saves on blur or Enter, an invalid entry stays visible with an error at the field. */
 export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, serverError, refusedValue, onRevert }: LineNumberInputProps) {
   const { t } = useTranslation('workshop')
@@ -58,10 +66,7 @@ export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, s
     else if (serverError) onRevert?.()
   }
 
-  const errorText = error === 'tooLarge'
-    ? t(`taskLineEditor.limit.${kind}`, { max: formatNumber(LINE_ITEM_LIMITS[kind], { maximumFractionDigits: 3 }) })
-    : error && t(`taskLineEditor.error.${error}`)
-  const message = errorText || (serverError ?? null)
+  const message = entryErrorText(kind, error, t) ?? serverError ?? null
   useReportInvalidLineField(inputId, Boolean(message))
 
   return (

@@ -198,6 +198,12 @@ function useSendRecipient(customer: BodyProps['customer']) {
   return { email, needsConfirmation, isLoading: customerQuery.isLoading }
 }
 
+/** The link can be mailed to a known address that the customer confirmed, now or earlier. */
+function canSendByEmail(recipient: ReturnType<typeof useSendRecipient>, emailConfirmed: boolean): boolean {
+  if (recipient.isLoading || recipient.email.length === 0) return false
+  return !recipient.needsConfirmation || emailConfirmed
+}
+
 /** One send button; it reads "Wird gesendet…" while its own channel is working. */
 function SendChannelButton({
   channel,
@@ -284,8 +290,15 @@ function SendAmount({ version, totalGross }: { version: number; totalGross: stri
 }
 
 /** Blocks sending while the lines are invalid or unsaved; "Go to field" closes the dialog and focuses the field. */
-function useDialogSendGate(totalRefreshing: boolean, onClose: () => void) {
+function useDialogSendGate({
+  totalGross = null,
+  totalRefreshing = false,
+  busy,
+  onClose,
+}: Pick<BodyProps, 'totalGross' | 'totalRefreshing' | 'onClose'> & { busy: boolean }) {
   const gate = useEstimateSendGate(totalRefreshing)
+  // While a send runs, the buttons read "Wird gesendet…" and need no second reason.
+  const reason = busy ? null : gate.reason
   const jumpRequested = useRef(false)
   const jump = () => {
     jumpRequested.current = true
@@ -297,10 +310,11 @@ function useDialogSendGate(totalRefreshing: boolean, onClose: () => void) {
     focusInvalidLineField()
   }
   return {
-    ...gate,
+    reason,
+    shownTotal: gate.saving ? null : totalGross,
     jump: gate.invalid ? jump : undefined,
     onCloseAutoFocus,
-    reasonId: disabledReasonDescribedBy(SEND_BLOCKED_REASON_ID, gate.reason),
+    reasonId: disabledReasonDescribedBy(SEND_BLOCKED_REASON_ID, reason),
   }
 }
 
@@ -309,20 +323,21 @@ function EstimateSendDialogBody({
   customer,
   workshopOrderId,
   isSending,
-  totalGross = null,
-  totalRefreshing = false,
+  totalGross,
+  totalRefreshing,
   onSend,
   onClose,
 }: BodyProps) {
   const { t } = useTranslation('workshop')
   const [emailConfirmed, setEmailConfirmed] = useState(false)
-  const { email, needsConfirmation, isLoading } = useSendRecipient(customer)
+  const recipient = useSendRecipient(customer)
+  const { email, needsConfirmation } = recipient
   const autosign = useEstimateAutosignOptions(version.id, version.id !== PENDING_REVISION_ID)
   const alongside = useEstimatePrivacyAlongside(customer?.id, workshopOrderId, autosign.options?.legalEntityId, autosign.options !== null)
   const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend: alongside.after(onSend) })
   const busy = working !== null || isSending
-  const canEmail = !busy && email.length > 0 && !isLoading && (!needsConfirmation || emailConfirmed)
-  const gate = useDialogSendGate(totalRefreshing, onClose)
+  const canEmail = !busy && canSendByEmail(recipient, emailConfirmed)
+  const gate = useDialogSendGate({ totalGross, totalRefreshing, busy, onClose })
 
   return (
     <DialogContent onCloseAutoFocus={gate.onCloseAutoFocus}>
@@ -332,13 +347,13 @@ function EstimateSendDialogBody({
       </DialogHeader>
 
       <div className='space-y-4 text-sm'>
-        <SendAmount version={version.version} totalGross={gate.saving ? null : totalGross} />
+        <SendAmount version={version.version} totalGross={gate.shownTotal} />
         <SendRecipientSummary email={email} />
         {needsConfirmation && <EmailConfirmation checked={emailConfirmed} disabled={busy} onChange={setEmailConfirmed} />}
         <AutosignTabletChoice autosign={autosign} disabled={busy} />
         <EstimatePrivacyAlongsideHint alongside={alongside} disabled={busy} />
         {error && <SendErrorAlert message={error} missingFields={missingFields} customerId={customer?.id} />}
-        {!busy && <EstimateSendBlockedReason id={SEND_BLOCKED_REASON_ID} reason={gate.reason} onJump={gate.jump} />}
+        <EstimateSendBlockedReason id={SEND_BLOCKED_REASON_ID} reason={gate.reason} onJump={gate.jump} />
       </div>
 
       <SendFooter autosign={autosign} working={working} busy={busy} canEmail={canEmail} blockedReasonId={gate.reasonId} onSend={handleSend} onClose={onClose} />
