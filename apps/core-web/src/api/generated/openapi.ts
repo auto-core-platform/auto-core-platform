@@ -9441,7 +9441,7 @@ export interface paths {
         /** Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING) */
         get: operations["SettlementController_getSettlement"];
         put?: never;
-        /** Record full settlement for an issued invoice (OWNER/ADMIN) */
+        /** Record a cash or card payment, full or part, on an issued invoice (OWNER/ADMIN) */
         post: operations["SettlementController_recordSettlement"];
         delete?: never;
         options?: never;
@@ -23468,7 +23468,7 @@ export interface components {
             /** @enum {string} */
             method: "BANK_TRANSFER" | "CASH" | "CARD";
             /** @enum {string} */
-            status: "SETTLED" | "REVERSED";
+            status: "SETTLED" | "SETTLED_EXTERNAL" | "REVERSED";
             amount: string;
             currency: string;
             /**
@@ -23503,6 +23503,11 @@ export interface components {
             idempotencyKey: string;
             /** @enum {string} */
             method: "CASH" | "CARD";
+            /**
+             * @description EUR, up to the open amount. Omit to collect the whole open amount.
+             * @example 700.00
+             */
+            amount?: string;
             externalReceiptNumber?: string;
             /** Format: date */
             externalReceiptDate?: string;
