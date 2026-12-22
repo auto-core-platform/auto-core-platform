@@ -269,7 +269,13 @@
       "readyOn": "fertig seit {{date}}, {{time}}",
       "openOrder": "Auftrag {{orderNumber}} öffnen",
       "hintAria": "Hinweis zu „Fertig – abholbereit“",
-      "info": "Abgeschlossen, noch nicht abgerechnet. Nicht zuweisbar.",
+      "info": "Fertig, noch nicht übergeben. Nicht zuweisbar.",
+      "invoice": {
+        "NONE": "Keine Rechnung",
+        "DRAFT": "Entwurf",
+        "OPEN": "Rechnung offen",
+        "PAID": "Bezahlt"
+      },
       "open": "Öffnen"
     },
     "search": {
@@ -819,7 +825,10 @@
       "durationHours": "{{hours}} h",
       "durationDay": "Ganzer Tag",
       "durationNeedsStart": "Zuerst Startzeit wählen.",
-      "durationMinutes": "{{minutes}} min"
+      "durationMinutes": "{{minutes}} min",
+      "unknownBayTitle": "Arbeitsplatz nicht verfügbar",
+      "unknownBayDescription": "Nicht an {{site}}. Anderen wählen oder Standort wechseln.",
+      "unknownBayDescriptionNoSite": "Nicht an diesem Standort. Anderen Arbeitsplatz wählen."
     },
     "tyre": {
       "urgent": "Dringend",
@@ -1195,6 +1204,7 @@
     "onlineRequest": "Online-Anfrage vom {{date}}",
     "onlineRequestType": "Terminart: {{type}}",
     "onlineRequestMessage": "Kundennachricht: {{message}}",
+    "onlineRequestRequester": "Angefragt von {{who}}",
     "onlineRequestVehicle": "Kundenangabe Fahrzeug: {{vehicle}}",
     "startCheckIn": "Fahrzeugannahme",
     "orderInfo": "Auftragsinfo",
@@ -1572,6 +1582,7 @@
       "occupiedSince": "Belegt seit {{date}}",
       "hoursAppointment": "lt. Termin",
       "noLaborTime": "Keine Vorgabezeit",
+      "done": "Fertig",
       "details": {
         "open": "Details zu {{order}}",
         "start": "Start",
@@ -1620,6 +1631,14 @@
       "done": "Auftrag verschoben",
       "failed": "Verschieben fehlgeschlagen",
       "occupied": "Arbeitsplatz zu dieser Zeit belegt"
+    },
+    "switchAndPlan": {
+      "title": "Zu {{site}} wechseln und planen?",
+      "message": "{{site}} wird Ihr aktiver Standort.",
+      "confirm": "Wechseln und planen",
+      "cancel": "Abbrechen",
+      "pending": "Standort wird gewechselt …",
+      "failed": "Standort konnte nicht gewechselt werden."
     }
   },
   "catalog": {
@@ -3317,6 +3336,7 @@
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
     "candidatesHint": "Gleiche Telefonnummer oder gleicher Name und Kennzeichen:",
+    "savePhone": "Neue Nummer beim Kunden speichern",
     "newCustomerCompany": "Neukunde ist eine Firma",
     "candidateBlocked": "Gesperrt",
     "acceptConfirm": "Annehmen",
@@ -3364,6 +3384,7 @@
     "attach": "Zum Auftrag hinzufügen",
     "attachReleased": "Auftrag behält Termin {{orderSlot}}, Wunschtermin {{wishSlot}} wird freigegeben.",
     "attachReleasedNoSlot": "Wunschtermin {{wishSlot}} wird freigegeben.",
+    "slotRequested": "Wunschtermin",
     "slotReleased": "Wunschtermin (freigegeben)",
     "attachTitle": "Zum Auftrag hinzufügen?",
     "attachConfirm": "Hinzufügen",
@@ -3554,10 +3575,15 @@
       "defaultBinHint": "Herkunftsplatz fehlt oder inaktiv – Standardplatz gewählt.",
       "loadingParts": "Bereitgelegte Teile werden geladen …",
       "previewError": "Bereitgelegte Teile konnten nicht geladen werden.",
-      "missingBinReason": "Lagerplatz für bereitgelegte Teile wählen."
+      "missingBinReason": "Lagerplatz für bereitgelegte Teile wählen.",
+      "notify": "Kunde per E-Mail absagen",
+      "message": "Nachricht (optional)",
+      "loadingReason": "Wird geladen …",
+      "loadErrorReason": "Laden fehlgeschlagen. Dialog neu öffnen."
     },
     "toast": {
       "cancelled": "Auftrag storniert",
+      "cancelledNotified": "Auftrag storniert, Absage wird gesendet",
       "failed": "Stornieren fehlgeschlagen"
     }
   },

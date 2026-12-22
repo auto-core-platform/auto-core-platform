@@ -1,9 +1,13 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { ImportJobRow } from '@/api/imports'
+import deSettings from '../../../../../../locales/de/settings.json'
 
+import type { SameCustomerChoice } from './data-import-email-match'
 import { DataImportDryRunRows } from './data-import-dry-run-rows'
+
+const de = deSettings.dataImport.dryRun.emailMatch
 
 function row(rowNo: number, normalized: Record<string, unknown> | null): ImportJobRow {
   return {
@@ -17,7 +21,11 @@ function row(rowNo: number, normalized: Record<string, unknown> | null): ImportJ
   } as unknown as ImportJobRow
 }
 
-function renderRows(entityType: 'LABOR_OPERATION' | 'CUSTOMER', rows: ImportJobRow[]) {
+function renderRows(
+  entityType: 'LABOR_OPERATION' | 'CUSTOMER' | 'VENDOR',
+  rows: ImportJobRow[],
+  sameCustomer?: SameCustomerChoice,
+) {
   render(
     <DataImportDryRunRows
       rows={rows}
@@ -27,6 +35,7 @@ function renderRows(entityType: 'LABOR_OPERATION' | 'CUSTOMER', rows: ImportJobR
       acceptAllPriceJumps={false}
       acceptedRowNumbers={[]}
       onToggleRowAcceptance={() => undefined}
+      sameCustomer={sameCustomer}
     />,
   )
 }
@@ -58,5 +67,26 @@ describe('DataImportDryRunRows shared email (AUT-3476)', () => {
     renderRows('CUSTOMER', [row(1, {})])
     expect(screen.queryByTestId('dry-run-email-match-1')).toBeNull()
     expect(screen.queryByTestId('dry-run-name-change-1')).toBeNull()
+  })
+})
+
+describe('DataImportDryRunRows supplier e-mail (AUT-3705)', () => {
+  const match = {
+    email_match: { name: 'Teile Müller GmbH', account_number: '70001', selectable: true },
+    name_change: { from: 'Teile Müller GmbH', to: 'Ganz andere Firma KG' },
+  }
+
+  it('names the holder with its account number and offers the supplier choice', () => {
+    const onChange = vi.fn()
+    renderRows('VENDOR', [row(1, match)], { rowNumbers: [], onChange, renames: true })
+
+    const hint = screen.getByTestId('dry-run-email-match-1')
+    expect(hint.textContent).toContain('Teile Müller GmbH (70001)')
+    expect(screen.getByRole('radio', { name: de.own_vendor })).toBeChecked()
+    expect(screen.getByTestId('dry-run-name-change-1').textContent).toContain(
+      'Teile Müller GmbH → Ganz andere Firma KG',
+    )
+    fireEvent.click(screen.getByRole('radio', { name: de.same_vendor }))
+    expect(onChange).toHaveBeenCalledWith(1, true)
   })
 })

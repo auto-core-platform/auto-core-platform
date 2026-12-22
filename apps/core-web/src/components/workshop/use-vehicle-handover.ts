@@ -4,11 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { boardKeys, workshopKeys } from '@/api/workshop'
 import { handOverWorkshopVehicle, revertWorkshopVehicleHandover } from '@/api/workshop-ready-email'
+import { canRevertVehicleHandover } from '@/features/actions/work-order-handover-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { toastSuccessWithUndo } from '@/lib/toast-actions'
 
 export type VehicleHandoverVariables = {
   orderId: string
+  /** Decides whether the toast offers the undo: an invoiced order refuses it. */
+  orderStatus: string
   /** Plate (or make and model) named in the toast, so a wrong car is noticed. */
   vehicleLabel: string
 }
@@ -51,8 +54,13 @@ export function useVehicleHandover() {
   return useMutation({
     mutationKey: [...workshopKeys.all, 'vehicle-handover'],
     mutationFn: ({ orderId }: VehicleHandoverVariables) => handOverWorkshopVehicle(orderId),
-    onSuccess: async (_result, { orderId, vehicleLabel }) => {
-      toastSuccessWithUndo(t('handover.success', { vehicle: vehicleLabel }), t('handover.undo'), () => revert(orderId))
+    onSuccess: async (_result, { orderId, orderStatus, vehicleLabel }) => {
+      const message = t('handover.success', { vehicle: vehicleLabel })
+      if (canRevertVehicleHandover({ orderId, orderStatus, handedOverAt: new Date() })) {
+        toastSuccessWithUndo(message, t('handover.undo'), () => revert(orderId))
+      } else {
+        toast.success(message)
+      }
       await refresh(orderId)
     },
     onError: (error: unknown) => {
