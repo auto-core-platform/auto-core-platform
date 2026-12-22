@@ -9,7 +9,8 @@ import { deSales } from '@/test/de-sales'
 import { SalesOrderLinesEditor } from './SalesOrderLinesEditor'
 
 vi.mock('@/api/sales-orders')
-vi.mock('@/api/inventory', () => ({ useInventory: () => ({ data: { data: [] }, isError: false }) }))
+const noParts = () => ({ data: { data: [] }, isError: false })
+vi.mock('@/api/inventory', () => ({ useInventory: () => noParts(), useSalesOrderParts: () => noParts() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
