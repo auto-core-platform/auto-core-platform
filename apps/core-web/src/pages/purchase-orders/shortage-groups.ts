@@ -1,5 +1,7 @@
 import type { PartsShortage, Vendor } from '@/api/types'
 import { parseEuroInput } from '@/lib/euro-input'
+import { formatLocalDateInZone } from '@/lib/format'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n'
 
 export type ShortageGroup = {
   /** Vehicle-make brand the requisition sheet is raised for; null when the make is not linked to a brand (still orderable). */
@@ -21,6 +23,19 @@ export function shortageGroupKey(brandId: number | null, make: string) {
 /** The free stock of the active site already covers the whole shortage: no reason to buy it again. */
 export function isCoveredByStock(shortage: PartsShortage) {
   return Number(shortage.freeQuantity) >= Number(shortage.shortageQuantity)
+}
+
+/** Open stock transfers of the order already bring the whole shortage: no reason to buy it either (AUT-3545). */
+export function isCoveredByTransfer(shortage: PartsShortage) {
+  const expected = shortage.openTransfers.reduce((sum, transfer) => sum + Number(transfer.quantity), 0)
+  return expected >= Number(shortage.shortageQuantity)
+}
+
+/** The appointment day as "needed by" date of a transfer; empty when there is none or it is past. */
+export function transferNeededBy(scheduledStartAt: string | null, now: Date = new Date()): string {
+  if (!scheduledStartAt) return ''
+  const day = formatLocalDateInZone(new Date(scheduledStartAt), DEFAULT_TIME_ZONE)
+  return day >= formatLocalDateInZone(now, DEFAULT_TIME_ZONE) ? day : ''
 }
 
 /** One bin alone covers the shortage, so it can be reserved in one step. */

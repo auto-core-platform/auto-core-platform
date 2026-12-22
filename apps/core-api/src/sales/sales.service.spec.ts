@@ -44,6 +44,7 @@ describe('SalesService', () => {
       createMany: jest.fn(),
     },
     invoice: {
+      count: jest.fn().mockResolvedValue(0),
       updateMany: jest.fn(),
       findFirst: jest.fn(),
     },

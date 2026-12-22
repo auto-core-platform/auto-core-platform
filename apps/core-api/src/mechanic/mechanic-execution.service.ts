@@ -1,3 +1,4 @@
+import { PICKERL_TEMPLATE_CODE } from '../workshop/workshop-pickerl.helpers.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   findLatestMechanicFinding,
@@ -44,6 +45,7 @@ import { listBlockingPartLineIds } from '../parts-requisition/parts-requisition.
 import { buildPartRequestedNotification } from './mechanic-part-request.notification.js';
 import { buildWaitingCustomerNotification } from './mechanic-waiting-customer.notification.js';
 import {
+  assertOrderNotCancelled,
   assertTaskAccessible,
   assertTaskAccessibleAndNotDone,
   mechanicSiteWhere,
@@ -240,6 +242,16 @@ export class MechanicExecutionService {
           },
         },
         bay: { select: { id: true, name: true } },
+        inspections: {
+          where: {
+            tenant_id: tenantId,
+            inspection_template: {
+              tenant_id: tenantId,
+              code: PICKERL_TEMPLATE_CODE,
+            },
+          },
+          select: { id: true },
+        },
         line_items: {
           select: {
             id: true,
@@ -261,6 +273,7 @@ export class MechanicExecutionService {
       mechanicId,
       await this.siteAccess.memberSiteIds(),
     );
+    assertOrderNotCancelled(task.workshop_order.status, taskId);
 
     const openLaborEntry = await this.prisma.laborEntry.findFirst({
       where: {
@@ -780,7 +793,6 @@ export class MechanicExecutionService {
             mechanic_id: true,
             bay_id: true,
             site_id: true,
-            tasks: { select: { id: true, status: true } },
           },
         },
         bay: { select: { id: true, name: true } },
@@ -805,10 +817,6 @@ export class MechanicExecutionService {
     });
 
     const orderId = task.workshop_order_id;
-    const remainingTaskIds = task.workshop_order.tasks
-      .filter((t) => t.id !== taskId && t.status !== WorkshopTaskStatus.DONE)
-      .map((t) => t.id);
-    const allOtherTasksDone = remainingTaskIds.length === 0;
 
     // AUT-2624: completing the last task never mails the customer; the advisor chooses that explicitly.
     await this.prisma.$transaction(async (tx) => {
@@ -822,7 +830,6 @@ export class MechanicExecutionService {
           taskId,
           orderId,
           openEntryId: openEntry?.id ?? null,
-          allOtherTasksDone,
         },
       );
     });

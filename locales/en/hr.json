@@ -186,6 +186,11 @@
   "clock": {
     "pageTitle": "Time Clock",
     "employee": "Employee",
+    "inactiveSuffix": "inactive",
+    "employeeNotFound": {
+      "title": "Employee not found",
+      "placeholder": "Choose employee"
+    },
     "unavailable": "Unavailable",
     "todayTimeline": "Today's timeline",
     "todayTimelineHint": "Events are shown in the tenant's local time.",
@@ -345,6 +350,7 @@
   },
   "punchBar": {
     "clockIn": "Come to work",
+    "clockInInactive": "Inactive: clock-in disabled",
     "clockInOnLeave": "Leave booked: clock-in not possible.",
     "pause": "Pause",
     "doctor": "Doctor",
@@ -386,6 +392,23 @@
       "palette": "Leave request",
       "sectionLabel": "Leave approval",
       "reserved": "Reserved: {{amount}}"
+    },
+    "dashboard": {
+      "title": "Leave requests",
+      "cancelled_one": "{{count}} approved leave cancelled",
+      "cancelled_other": "{{count}} approved leaves cancelled"
+    },
+    "notices": {
+      "approved": "Leave approved",
+      "rejected": "Leave rejected",
+      "updated": "Leave updated",
+      "cancelledByOffice": "Leave cancelled",
+      "cancelledByEmployeeTitle_one": "{{count}} approved leave cancellation",
+      "cancelledByEmployeeTitle_other": "{{count}} approved leave cancellations",
+      "reason": "Reason: {{reason}}",
+      "markRead": "Mark as read",
+      "markReadFailed": "Could not dismiss notice",
+      "sectionAria": "Leave notices"
     },
     "bookLeave": "+ Leave",
     "myLeave": "My leave {{year}}",
@@ -567,6 +590,15 @@
     "latestDocHint": "Latest document reference is stored in authorized storage only (not downloadable here)."
   },
   "workSchedule": {
+    "leavePreview": {
+      "summary": "Leave left before {{before}}, after {{after}}",
+      "rule": "Leave is kept in weeks; the rest is converted on the effective date.",
+      "blocked": "With other weekly hours, create it on the effective date.",
+      "neighbourConflict": "Weekly hours do not match the previous or next version.",
+      "ruleLabel": "Conversion note",
+      "loading": "Calculating preview …",
+      "failed": "Preview unavailable"
+    },
     "title": "Work schedule",
     "currentFrom": "Current version from {{date}}",
     "noVersion": "No schedule version yet.",

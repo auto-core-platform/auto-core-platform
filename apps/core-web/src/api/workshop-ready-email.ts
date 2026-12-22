@@ -22,6 +22,12 @@ export async function recordWorkshopReadyPhoneInformed(orderId: string): Promise
 
 export type WorkshopVehicleHandover = components['schemas']['WorkshopOrderHandoverDto']
 
+/** Takes the handover back (AUT-3750). Idempotent. */
+export async function revertWorkshopVehicleHandover(orderId: string): Promise<void> {
+  const response = await fetchWithAuth(`/api/workshop/orders/${orderId}/handover`, { method: 'DELETE' })
+  if (!response.ok) await throwApiResponseError(response, 'Reverting the vehicle handover failed')
+}
+
 /** The customer took the car (AUT-2650). Idempotent: a repeated call returns the first handover. */
 export async function handOverWorkshopVehicle(orderId: string): Promise<WorkshopVehicleHandover> {
   const response = await fetchWithAuth(`/api/workshop/orders/${orderId}/handover`, { method: 'POST' })

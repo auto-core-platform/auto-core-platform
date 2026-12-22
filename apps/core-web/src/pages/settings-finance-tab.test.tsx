@@ -230,6 +230,7 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
         invoice_prefix: "RE-2027-",
+        next_invoice_number: mockSettings.next_invoice_number,
       });
     });
   });
@@ -358,6 +359,88 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     ).not.toBeInTheDocument();
   });
 
+  // AUT-3469
+  const typeNextNumber = (value: string) => {
+    fireEvent.change(
+      screen.getByLabelText(deSettings.finance.invoicing.nextNumber),
+      { target: { value } },
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: deSettings.finance.saveChanges }),
+    );
+  };
+
+  it("saves a jump over 100 numbers only after confirming old and new number", async () => {
+    render(<FinanceTabHarness canEdit={true} />);
+    typeNextNumber("1423");
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("422 Nummern werden übersprungen.");
+    expect(dialog).toHaveTextContent("Nächste Nummer: 1001 → 1423");
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: deSettings.finance.jumpDialog.confirm,
+      }),
+    );
+    await waitFor(() => {
+      expect(mockMutateAsync).toHaveBeenCalledWith({
+        invoice_prefix: "RE-2026-",
+        next_invoice_number: 1423,
+      });
+    });
+  });
+
+  it("saves nothing when the jump is cancelled", async () => {
+    render(<FinanceTabHarness canEdit={true} />);
+    typeNextNumber("900501");
+    await screen.findByRole("alertdialog");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Abbrechen" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    );
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("asks for the jump first and then for a changed lock date", async () => {
+    mockSettings.lock_date = null;
+    render(<FinanceTabHarness canEdit={true} />);
+    fireEvent.change(
+      screen.getByLabelText(deSettings.finance.fiscal.lockDate),
+      { target: { value: "31.10.2026" } },
+    );
+    typeNextNumber("2000");
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: deSettings.finance.jumpDialog.confirm,
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: deSettings.finance.lockDialog.confirm,
+      }),
+    );
+    await waitFor(() => {
+      expect(mockMutateAsync).toHaveBeenCalledWith({
+        invoice_prefix: "RE-2026-",
+        next_invoice_number: 2000,
+        lock_date: "2026-10-31",
+      });
+    });
+  });
+
+  it("rejects a next number above the limit at the field", () => {
+    render(<FinanceTabHarness canEdit={true} />);
+    typeNextNumber("2147483647");
+    expect(
+      screen.getByText(deSettings.finance.invoicing.nextNumberTooHigh),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+  });
+
   // AUT-1639: a lock date today or later is rejected at the field and never sent
   it.each([
     { label: "today", typed: "06.12.2026" },
@@ -451,6 +534,7 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
         invoice_prefix: "RE-X-",
+        next_invoice_number: mockSettings.next_invoice_number,
       });
     });
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();

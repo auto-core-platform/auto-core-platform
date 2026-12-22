@@ -76,10 +76,14 @@ export function salesOrderDetailQueryOptions(id: string) {
     }
 }
 
-export function useSalesOrder(id: string) {
+/** How often the open detail page asks for changes of other people. */
+const LIVE_REFETCH_MS = 10_000
+
+export function useSalesOrder(id: string, options?: { live?: boolean }) {
     return useQuery<SalesOrder>({
         ...salesOrderDetailQueryOptions(id),
         enabled: !!id,
+        ...(options?.live ? { staleTime: 0, refetchInterval: LIVE_REFETCH_MS } : {}),
     })
 }
 
@@ -126,7 +130,7 @@ export function useUpdateSalesOrder() {
                 body: JSON.stringify(data),
                 signal,
             })
-            if (!response.ok) throw new Error('Failed to update sales order')
+            await throwIfSalesResponseNotOk(response, 'Failed to update sales order')
             return response.json() as Promise<SalesOrder>
         },
         onSuccess: (data) => {

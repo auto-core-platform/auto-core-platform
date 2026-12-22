@@ -20,8 +20,8 @@ import { formatCurrency } from '@/lib/utils'
 import { InfoHint } from '@/components/ui/info-hint'
 import { formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { getBillLineLimitError, getOverDelivery, isUnitCostRequired, lineNetAmount, parseNumber } from '../bill-utils'
-import { PurchaseBillPriceDeviation } from './PurchaseBillPriceDeviation'
+import { getBillLineLimitError, getOverDelivery, lineNetAmount, parseNumber } from '../bill-utils'
+import { PurchaseBillUnitCostInput } from './PurchaseBillUnitCostInput'
 import type { PurchaseBillFormModel } from '../form-model'
 import { usePurchaseBillLineActions } from '../hooks/usePurchaseBillFormActions'
 import { RegistryActionButton, RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
@@ -200,18 +200,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                     )}
                   </TableCell>
                   <TableCell data-label={t('columns.unitCost')} className="@max-3xl:p-0 @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">
-                    <Input
-                      type="number"
-                      value={line.unitCost > 0 || !isUnitCostRequired(line) ? line.unitCost : ''}
-                      required={isUnitCostRequired(line)}
-                      aria-invalid={isUnitCostRequired(line) && !(line.unitCost > 0)}
-                      aria-label={t('columns.unitCost')}
-                      className="@max-3xl:min-h-11 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
-                      onChange={(event) =>
-                        form.updateLine(line.tempId, { unitCost: parseNumber(event.target.value) })
-                      }
-                    />
-                    <PurchaseBillPriceDeviation line={line} />
+                    <PurchaseBillUnitCostInput line={line} onChange={(updates) => form.updateLine(line.tempId, updates)} />
                   </TableCell>
                   <PurchaseBillTaxCells
                     line={line}

@@ -15,6 +15,7 @@ describe('HrLeaveService', () => {
   const mockPrisma = {
     employee: {
       findFirst: jest.fn(),
+      findFirstOrThrow: jest.fn(),
       updateMany: jest.fn(),
     },
     employeeLeaveBalance: {
@@ -29,6 +30,15 @@ describe('HrLeaveService', () => {
       create: jest.fn(),
       update: jest.fn(),
       aggregate: jest.fn(),
+    },
+    leaveNotice: {
+      create: jest.fn().mockResolvedValue({ id: 'notice-1' }),
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    notificationOutbox: {
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     user: { findFirst: jest.fn() },
     tenant: {
@@ -67,6 +77,8 @@ describe('HrLeaveService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.leaveNotice.create.mockResolvedValue({ id: 'notice-1' });
+    mockPrisma.notificationOutbox.createMany.mockResolvedValue({ count: 1 });
     service = new HrLeaveService(
       mockPrisma as any,
       mockTenantContext as any,
@@ -1043,34 +1055,45 @@ describe('HrLeaveService', () => {
       jest.useRealTimers();
     });
 
-    it('allows an employee to cancel own future leave', async () => {
-      mockTenantContext.getAuthenticatedUser.mockReturnValue({
-        role: 'SALES',
-      });
-      mockIdentityService.resolveMe.mockResolvedValue({ id: 'emp-1' });
-      mockPrisma.leaveRequest.findFirst.mockResolvedValue({
-        id: 'leave-1',
-        employee_id: 'emp-1',
-        start_on: new Date('2026-12-01T00:00:00.000Z'),
-        status: LeaveRequestStatus.BOOKED,
-      });
-      mockPrisma.leaveRequest.update.mockResolvedValue({
-        id: 'leave-1',
-        employee_id: 'emp-1',
-        start_on: new Date('2026-12-01T00:00:00.000Z'),
-        end_on: new Date('2026-12-05T00:00:00.000Z'),
-        status: LeaveRequestStatus.CANCELLED,
-        leave_type: 'VACATION',
-        minutes_charged: 2850,
-        note: null,
-        created_by_user_id: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+    it.each([LeaveRequestStatus.BOOKED, LeaveRequestStatus.REQUESTED])(
+      'allows an employee to cancel own future %s leave',
+      async (status) => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          role: 'SALES',
+        });
+        mockIdentityService.resolveMe.mockResolvedValue({ id: 'emp-1' });
+        mockPrisma.leaveRequest.findFirst.mockResolvedValue({
+          id: 'leave-1',
+          employee_id: 'emp-1',
+          start_on: new Date('2026-12-01T00:00:00.000Z'),
+          status,
+        });
+        mockPrisma.leaveRequest.update.mockResolvedValue({
+          id: 'leave-1',
+          employee_id: 'emp-1',
+          start_on: new Date('2026-12-01T00:00:00.000Z'),
+          end_on: new Date('2026-12-05T00:00:00.000Z'),
+          status: LeaveRequestStatus.CANCELLED,
+          leave_type: 'VACATION',
+          minutes_charged: 2850,
+          note: null,
+          created_by_user_id: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
 
-      const result = await service.cancelLeave('leave-1');
-      expect(result.status).toBe('CANCELLED');
-    });
+        const result = await service.cancelLeave('leave-1');
+        expect(mockPrisma.leaveRequest.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: {
+              status: LeaveRequestStatus.CANCELLED,
+              cancel_reason: null,
+            },
+          }),
+        );
+        expect(result.status).toBe('CANCELLED');
+      },
+    );
 
     it.each([
       ['a trimmed reason', { reason: '  Krankheit ' }, 'Krankheit'],
@@ -1279,10 +1302,38 @@ describe('HrLeaveService', () => {
         updatedAt: new Date(),
       });
       mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.employee.findFirstOrThrow.mockResolvedValue({
+        annual_leave_minutes: 12875,
+      });
       mockPrisma.leaveRequest.aggregate.mockResolvedValue({
         _sum: { minutes_charged: booked },
       });
     };
+
+    it('locks the employee before reading the default allowance it writes', async () => {
+      arrange(15450, 0);
+      // A conversion rescaled the default between the first read and the lock.
+      mockPrisma.employee.findFirstOrThrow.mockResolvedValue({
+        annual_leave_minutes: 6000,
+      });
+
+      await service.patchLeaveBalance('emp-1', {
+        year: 2026,
+        carryoverMinutes: 1000,
+      });
+
+      const locked = mockPrisma.employee.updateMany.mock.invocationCallOrder[0];
+      for (const next of [
+        mockPrisma.employee.findFirstOrThrow,
+        mockPrisma.employeeLeaveBalance.upsert,
+      ]) {
+        expect(locked).toBeLessThan(next.mock.invocationCallOrder[0]);
+      }
+      expect(
+        mockPrisma.employeeLeaveBalance.upsert.mock.calls[0][0].create
+          .allowance_minutes,
+      ).toBe(6000);
+    });
 
     it('updates balance and writes employee annual_leave_minutes if year is current year', async () => {
       arrange(15450, 2850);
@@ -1595,6 +1646,12 @@ describe('HrLeaveService', () => {
             });
           }),
         },
+        leaveNotice: {
+          create: jest.fn().mockResolvedValue({ id: 'notice-1' }),
+        },
+        notificationOutbox: {
+          createMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
       };
       mockPrisma.$transaction.mockImplementationOnce(
         (cb: (t: unknown) => unknown) => cb(tx),
@@ -1848,6 +1905,12 @@ describe('HrLeaveService', () => {
                   ...data,
                 }),
               ),
+          },
+          leaveNotice: {
+            create: jest.fn().mockResolvedValue({ id: 'notice-1' }),
+          },
+          notificationOutbox: {
+            createMany: jest.fn().mockResolvedValue({ count: 1 }),
           },
           tenant: {
             findUnique: jest

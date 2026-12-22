@@ -11,6 +11,34 @@ export class ShortageOpenOrderDto {
   quantity!: string;
 }
 
+export class ShortageOtherSiteStockDto {
+  @ApiProperty({ format: 'uuid' })
+  siteId!: string;
+
+  @ApiProperty({ example: 'Wien' })
+  siteName!: string;
+
+  @ApiProperty({ type: String, example: '5' })
+  freeQuantity!: string;
+}
+
+export class ShortageOpenTransferDto {
+  @ApiProperty({ format: 'uuid' })
+  transferId!: string;
+
+  @ApiProperty({ example: 'TR-2026-0018' })
+  transferNumber!: string;
+
+  @ApiProperty({ example: 'Wien' })
+  fromSiteName!: string;
+
+  @ApiProperty({ enum: ['REQUESTED', 'APPROVED', 'SHIPPED'] })
+  status!: 'REQUESTED' | 'APPROVED' | 'SHIPPED';
+
+  @ApiProperty({ type: String, example: '2' })
+  quantity!: string;
+}
+
 export class PartsShortageResponseDto {
   @ApiProperty({ format: 'uuid' })
   workshopOrderId!: string;
@@ -130,4 +158,25 @@ export class PartsShortageResponseDto {
 
   @ApiProperty({ type: [ShortageOpenOrderDto] })
   openOrders!: ShortageOpenOrderDto[];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Stock unit of the catalog article.',
+  })
+  catalogItemUnit!: string | null;
+
+  @ApiProperty({
+    type: [ShortageOtherSiteStockDto],
+    description:
+      'Free stock of the item at the other sites of the same legal entity (stock above zero only).',
+  })
+  otherSiteStock!: ShortageOtherSiteStockDto[];
+
+  @ApiProperty({
+    type: [ShortageOpenTransferDto],
+    description:
+      'Requested, approved or shipped stock transfers of the item to the active site for this workshop order.',
+  })
+  openTransfers!: ShortageOpenTransferDto[];
 }

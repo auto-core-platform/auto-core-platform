@@ -1,6 +1,6 @@
-import { PackageCheck } from 'lucide-react'
+import { ArrowRightLeft, PackageCheck } from 'lucide-react'
 
-import { canCreatePartsReservation } from './action-role-predicates'
+import { canCreatePartsReservation, canCreateStockTransfer } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { sanitizeActionIdSegment } from './work-order-row-actions'
 
@@ -28,6 +28,33 @@ export function createPartsShortageReserveAction(
       label: entry.label,
       icon: PackageCheck,
       run: (_record, context) => context.reserve(entry.lineItemId),
+    })),
+    run: () => {},
+  }
+}
+
+type PartsShortageTransferState = { label: string; entries: readonly { key: string; label: string }[] }
+
+export function partsShortageTransferActionId(key: string): string {
+  return `${ENTITY_ACTION_IDS.partsShortageTransfer}.${sanitizeActionIdSegment(key)}`
+}
+
+/** "Umlagern": pick a shortage line and another site that has the part, and open the prefilled request (AUT-3545). */
+export function createPartsShortageTransferAction(
+  state: PartsShortageTransferState,
+): EntityActionDefinition<Record<string, never>, { transfer: (key: string) => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.partsShortageTransfer,
+    kind: 'dialog',
+    label: state.label,
+    icon: ArrowRightLeft,
+    isAllowed: canCreateStockTransfer,
+    isEnabled: () => state.entries.length > 0,
+    children: state.entries.map((entry) => ({
+      id: partsShortageTransferActionId(entry.key),
+      label: entry.label,
+      icon: ArrowRightLeft,
+      run: (_record, context) => context.transfer(entry.key),
     })),
     run: () => {},
   }
