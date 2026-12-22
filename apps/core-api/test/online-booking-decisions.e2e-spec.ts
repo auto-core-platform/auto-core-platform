@@ -1536,9 +1536,14 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const stored = await prisma.workshopOrder.findFirstOrThrow({
       where: { id: order.id, tenant_id: tenantId },
     });
+    const asked = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    // AUT-3778: the name and number differ from the order's customer, so the note carries them.
     expect(stored.notes).toBe(
-      'Existing note\nOnline-Buchungsanfrage: Hour: Brake noise',
+      `Existing note\nOnline-Buchungsanfrage: Hour: Brake noise · Angefragt von Erika Beispiel · ${asked.phone}`,
     );
+    expect(stored.callback_phone).toBe(asked.phone);
     expect(await holdsOnBay(window)).toBe(0);
     // AUT-2713: the order keeps its appointment, the order id is stored on the request, and the unique order link stays empty.
     expect(stored.scheduled_start_at?.toISOString()).toBe(
@@ -1624,6 +1629,106 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       403,
     );
     await expectStatus(id, 'HELD');
+  });
+
+  /** AUT-3778: a returning customer with an old number who books with a new one. */
+  async function returningCustomer(firstName = 'Erika') {
+    const { id } = await heldRequest({ phone: '+43 699 11122233' });
+    const customer = await prisma.customer.create({
+      data: withPhoneDigits({
+        tenant_id: tenantId,
+        first_name: firstName,
+        last_name: 'Beispiel',
+        email: `hold-${id}@example.com`,
+        phone: '0664 7654321',
+      }),
+    });
+    const stored = () =>
+      prisma.customer.findFirstOrThrow({
+        where: { id: customer.id, tenant_id: tenantId },
+      });
+    return { id, customer, stored };
+  }
+
+  const orderDetail = async (orderId: string) =>
+    (
+      await request(app.getHttpServer())
+        .get(`/api/workshop/orders/${orderId}`)
+        .set(headers(salesToken))
+        .expect(200)
+    ).body as {
+      callback_phone: string | null;
+      onlineBookingRequest: { requester: object | null };
+    };
+
+  it('AUT-3778: WHEN a known customer books with a new number THEN the order carries it as callback number and shows the requester, and the customer record stays', async () => {
+    const { id, stored } = await returningCustomer('Petra');
+
+    const res = await post(salesToken, `${id}/accept`).expect(200);
+
+    const detail = await orderDetail((res.body as { orderId: string }).orderId);
+    expect(detail.callback_phone).toBe('+43 699 11122233');
+    expect(detail.onlineBookingRequest.requester).toEqual({
+      name: 'Erika Beispiel',
+      phone: '+43 699 11122233',
+    });
+    expect((await stored()).phone).toBe('0664 7654321');
+  });
+
+  it('AUT-3778: WHEN the advisor ticks save number THEN the customer phone and its search digits change with an audit entry', async () => {
+    const { id, customer, stored } = await returningCustomer();
+
+    await post(salesToken, `${id}/accept`, {
+      savePhoneToCustomer: true,
+    }).expect(200);
+
+    expect(await stored()).toMatchObject({
+      phone: '+43 699 11122233',
+      phone_digits: '069911122233',
+    });
+    const audit = await prisma.auditLog.findFirst({
+      where: {
+        tenant_id: tenantId,
+        entity_type: 'Customer',
+        entity_id: customer.id,
+      },
+    });
+    // The audit log masks the number itself.
+    expect(audit).toMatchObject({ action: 'UPDATE' });
+  });
+
+  it('AUT-3778 role matrix: WHEN a mechanic sends save number THEN 403 and the customer phone stays', async () => {
+    const { id, stored } = await returningCustomer();
+
+    await post(techToken, `${id}/accept`, { savePhoneToCustomer: true }).expect(
+      403,
+    );
+
+    expect((await stored()).phone).toBe('0664 7654321');
+    await expectStatus(id, 'HELD');
+  });
+
+  it('AUT-3778: WHEN attaching to an order with a callback number THEN it is kept and the new number is in the note', async () => {
+    const plate = `G${randomUUID().slice(0, 6).toUpperCase()}`;
+    const order = await liveOrderFor(plate);
+    await prisma.workshopOrder.updateMany({
+      where: { id: order.id, tenant_id: tenantId },
+      data: { callback_phone: '0660 1112223' },
+    });
+    const { id } = await heldRequest({
+      plateNormalized: plate,
+      phone: '+43 699 11122233',
+    });
+
+    await post(salesToken, `${id}/accept`, {
+      attachToOrderId: order.id,
+    }).expect(200);
+
+    const stored = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: order.id, tenant_id: tenantId },
+    });
+    expect(stored.callback_phone).toBe('0660 1112223');
+    expect(stored.notes).toContain('+43 699 11122233');
   });
 
   it('Anti-criterion: the decision and expiry services call no mail provider directly', () => {

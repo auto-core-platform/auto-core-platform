@@ -52810,6 +52810,22 @@
           "updatedAt"
         ]
       },
+      "WorkshopOrderBookingRequesterDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ]
+      },
       "WorkshopOrderOnlineBookingRequestDto": {
         "type": "object",
         "properties": {
@@ -52827,13 +52843,24 @@
           "vehicleLabel": {
             "type": "string",
             "nullable": true
+          },
+          "requester": {
+            "nullable": true,
+            "description": "AUT-3778: name and number of the request when either differs from the order customer.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderBookingRequesterDto"
+              }
+            ]
           }
         },
         "required": [
           "receivedAt",
           "appointmentTypeName",
           "message",
-          "vehicleLabel"
+          "vehicleLabel",
+          "requester"
         ]
       },
       "WorkshopInvoiceSummaryDto": {
@@ -77693,6 +77720,10 @@
           "newCustomerCompany": {
             "type": "boolean",
             "description": "A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set."
+          },
+          "savePhoneToCustomer": {
+            "type": "boolean",
+            "description": "AUT-3778: overwrite the existing customer's phone with the requested one. Needs customer.update; ignored when attaching or creating a customer."
           },
           "bayId": {
             "type": "string",
