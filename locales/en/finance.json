@@ -420,7 +420,7 @@
     "externalReversal": {
       "title": "Reverse payment",
       "hintLabel": "Cash register hint",
-      "hint": "Also reverse it in the cash register.",
+      "registerHint": "Also reverse it in the cash register.",
       "reversed": "Payment reversed.",
       "failed": "The payment could not be reversed."
     },

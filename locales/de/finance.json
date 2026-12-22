@@ -420,7 +420,7 @@
     "externalReversal": {
       "title": "Zahlung stornieren",
       "hintLabel": "Hinweis zur Registrierkasse",
-      "hint": "In der Registrierkasse ebenfalls stornieren.",
+      "registerHint": "In der Registrierkasse ebenfalls stornieren.",
       "reversed": "Zahlung storniert.",
       "failed": "Die Zahlung konnte nicht storniert werden."
     },

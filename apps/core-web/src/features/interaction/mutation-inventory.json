@@ -627,6 +627,13 @@
       "serverConfirmedReason": "Cancelling a fiscal receipt is a fiscal cancellation. The server confirms it."
     },
     {
+      "operationId": "invoice.settlement.reverse",
+      "owningHook": "useReverseExternalSettlement",
+      "sourceFile": "api/useTransferPayments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A reversal reopens the invoice and writes an audit entry. The server checks role, reason and period lock; the card marks it only after the server confirmed it."
+    },
+    {
       "operationId": "purchase-invoice.create",
       "owningHook": "useCreatePurchaseInvoice",
       "sourceFile": "api/usePurchaseInvoices.ts",

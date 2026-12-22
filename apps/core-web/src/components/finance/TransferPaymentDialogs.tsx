@@ -229,7 +229,7 @@ export function ReverseExternalSettlementDialog({ invoiceId, paymentId, onClose 
       key={paymentId ?? 'none'}
       open={paymentId !== null}
       title={t('settlement.externalReversal.title')}
-      hint={{ label: t('settlement.externalReversal.hintLabel'), text: t('settlement.externalReversal.hint') }}
+      hint={{ label: t('settlement.externalReversal.hintLabel'), text: t('settlement.externalReversal.registerHint') }}
       pending={reverse.isPending}
       onClose={onClose}
       onSubmit={(reason) => {
