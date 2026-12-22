@@ -50,10 +50,39 @@ export type VendorMatchContext = {
   vendorByAccountNumber: Map<string, string>;
   vendorsByEmail: Map<string, VendorEmailHolder[]>;
   vendorById: Map<string, VendorSnapshot>;
+  /** Stored vendors that a row of this file already targets. */
+  claimedVendorIds: Set<string>;
   brandByName: Map<string, { id: number; name: string }>;
   externalIdSeenInFile: Map<string, number>;
   accountNumberSeenInFile: Map<string, number>;
 };
+
+/** Account numbers compare like the unique index: trimmed and case-insensitive. */
+export function vendorAccountKey(accountNumber: string): string {
+  return accountNumber.trim().toUpperCase();
+}
+
+/**
+ * Claims the vendors that rows name by supplier or account number, before any row is planned:
+ * an e-mail-only row must not update such a vendor silently, whatever the row order.
+ */
+export function claimNumberedVendors(
+  records: ReadonlyArray<Record<string, string>>,
+  mapping: Record<string, string>,
+  context: VendorMatchContext,
+): void {
+  for (const record of records) {
+    const ids = [
+      context.mappingByExternalId.get(cell(record, mapping, 'external_id')),
+      context.vendorByAccountNumber.get(
+        vendorAccountKey(cell(record, mapping, 'account_number')),
+      ),
+    ];
+    for (const id of ids) {
+      if (id) context.claimedVendorIds.add(id);
+    }
+  }
+}
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const COUNTRY_PATTERN = /^[A-Z]{2}$/;
@@ -284,7 +313,10 @@ function resolveExistingVendorId(
     },
     {
       field: 'account_number',
-      id: context.vendorByAccountNumber.get(row.account_number) ?? null,
+      id:
+        context.vendorByAccountNumber.get(
+          vendorAccountKey(row.account_number),
+        ) ?? null,
     },
   ];
   const matched = candidates.filter(
@@ -294,7 +326,11 @@ function resolveExistingVendorId(
     const holders = row.email
       ? context.vendorsByEmail.get(row.email.toLowerCase())
       : undefined;
-    const byEmail = resolveVendorEmailHolder(row.name, holders ?? []);
+    const byEmail = resolveVendorEmailHolder(
+      row.name,
+      holders ?? [],
+      context.claimedVendorIds,
+    );
     return {
       entityId: byEmail.entityId,
       conflictError: null,
@@ -367,6 +403,11 @@ export function planVendorDryRunRow(
       email_match: vendorEmailMatch(emailHolder, row.email),
       ...vendorNameChange(emailHolder.name, row.name),
     });
+  }
+  if (entityId) {
+    context.claimedVendorIds.add(entityId);
+    // Connects the rows of one vendor across background dry-run batches.
+    Object.assign(payload, { target_vendor_id: entityId });
   }
   if (!entityId) {
     return {

@@ -24,17 +24,22 @@ function nameKey(name: string): string {
 
 /**
  * Account and supplier numbers decide; an e-mail alone is only a hint. It updates a holder
- * silently only when the name is the same and the holder has no account number yet. Every
- * other holder is returned for the "own supplier" or "same supplier" choice.
+ * silently only when the name is the same, the holder has no account number yet and no other
+ * row of the file targets it. Every other holder is returned for the "own supplier" or "same
+ * supplier" choice.
  */
 export function resolveVendorEmailHolder(
   name: string,
   holders: readonly VendorEmailHolder[],
+  claimedVendorIds: ReadonlySet<string>,
 ): { entityId: string | null; holder: VendorEmailHolder | null } {
   const sameName = holders.filter(
     (holder) => nameKey(holder.name) === nameKey(name),
   );
-  const unnumbered = sameName.find((holder) => !holder.account_number?.trim());
+  const unnumbered = sameName.find(
+    (holder) =>
+      !holder.account_number?.trim() && !claimedVendorIds.has(holder.id),
+  );
   if (unnumbered) {
     return { entityId: unnumbered.id, holder: null };
   }

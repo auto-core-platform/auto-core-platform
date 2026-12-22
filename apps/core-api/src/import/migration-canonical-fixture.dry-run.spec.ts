@@ -131,6 +131,7 @@ describe('migration-csv-v1 fixture dry-run totals', () => {
       vendorByAccountNumber: new Map(),
       vendorsByEmail: new Map(),
       vendorById: new Map(),
+      claimedVendorIds: new Set(),
       brandByName: new Map(),
       externalIdSeenInFile: new Map(),
       accountNumberSeenInFile: new Map(),

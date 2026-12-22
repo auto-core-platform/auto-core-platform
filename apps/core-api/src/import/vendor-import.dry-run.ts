@@ -1,6 +1,6 @@
 import { ImportEntityType } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import type { ParsedCsv } from './csv-parse.util.js';
+import { rowToRecord, type ParsedCsv } from './csv-parse.util.js';
 import { errorRow } from './canonical-csv-cell.util.js';
 import {
   guardDryRunGroupCap,
@@ -10,8 +10,10 @@ import { planParsedCsvRowsWithBudget } from './import-dry-run-plan-budget.js';
 import type { ImportDryRunInput } from './import-type-handler.js';
 import type { DryRunRowResult } from './import.types.js';
 import {
+  claimNumberedVendors,
   normalizeVendorRow,
   planVendorDryRunRow,
+  vendorAccountKey,
   type VendorMatchContext,
   type VendorSnapshot,
 } from './vendor-import.logic.js';
@@ -61,7 +63,10 @@ async function loadVendorMatchContext(
 
   for (const vendor of vendors) {
     if (vendor.account_number) {
-      vendorByAccountNumber.set(vendor.account_number, vendor.id);
+      vendorByAccountNumber.set(
+        vendorAccountKey(vendor.account_number),
+        vendor.id,
+      );
     }
     if (vendor.email) {
       const key = vendor.email.trim().toLowerCase();
@@ -92,6 +97,7 @@ async function loadVendorMatchContext(
     vendorByAccountNumber,
     vendorsByEmail,
     vendorById,
+    claimedVendorIds: new Set(),
     brandByName: indexBrandsForImport(brands),
     externalIdSeenInFile: new Map(),
     accountNumberSeenInFile: new Map(),
@@ -135,6 +141,11 @@ export async function planVendorDryRun(
     prisma,
     input.tenantId,
     input.sourceSystem,
+  );
+  claimNumberedVendors(
+    parsed.rows.map((row) => rowToRecord(parsed.headers, row)),
+    input.mapping,
+    context,
   );
   const oversized = oversizedRowNosFromParsedCsv(
     parsed,

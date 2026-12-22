@@ -2,9 +2,11 @@ import { ImportRowAction } from '@prisma/client';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import {
   normalizeVendorRow,
+  claimNumberedVendors,
   planVendorDryRunRow,
   type VendorMatchContext,
 } from './vendor-import.logic.js';
+import type { ImportJobOptions } from './import.types.js';
 
 function emptyVendorContext(
   brands: Array<{ id: number; name: string; normalized_name: string }> = [
@@ -25,6 +27,7 @@ function emptyVendorContext(
     vendorByAccountNumber: new Map(),
     vendorsByEmail: new Map(),
     vendorById: new Map(),
+    claimedVendorIds: new Set(),
     brandByName,
     externalIdSeenInFile: new Map(),
     accountNumberSeenInFile: new Map(),
@@ -322,7 +325,7 @@ describe('vendor-import.logic shared e-mail (AUT-3705)', () => {
     email,
     address_street: 'Werkstraße 1',
     address_zip: '1010',
-    address_city: 'Wien',
+    address_city: 'Wien' as string | null,
     address_country: 'AT',
     brand_ids: [1],
   };
@@ -347,7 +350,8 @@ describe('vendor-import.logic shared e-mail (AUT-3705)', () => {
   function plan(
     context: VendorMatchContext,
     record: Record<string, string>,
-    options = { update_existing: true },
+    options: ImportJobOptions = { update_existing: true },
+    rowNo = 1,
   ) {
     const normalized = normalizeVendorRow(
       {
@@ -361,7 +365,7 @@ describe('vendor-import.logic shared e-mail (AUT-3705)', () => {
       context,
     );
     return planVendorDryRunRow(
-      1,
+      rowNo,
       normalized.row!,
       context,
       options,
@@ -427,9 +431,9 @@ describe('vendor-import.logic shared e-mail (AUT-3705)', () => {
 
   it('shows no rename when only empty fields are filled', () => {
     const planned = plan(
-      contextWith({ address_city: null as unknown as string }),
+      contextWith({ address_city: null }),
       { account_number: '70001', address_city: 'Graz' },
-      { update_existing: true, fill_empty_only: true } as never,
+      { update_existing: true, fill_empty_only: true },
     );
 
     expect(planned.action).toBe(ImportRowAction.UPDATE);
@@ -449,4 +453,59 @@ describe('vendor-import.logic shared e-mail (AUT-3705)', () => {
       expect(planned.entity_id).toBe('vendor-1');
     },
   );
+
+  const branch = (externalId: string, accountNumber: string) => ({
+    external_id: externalId,
+    name: 'Teile Müller GmbH',
+    account_number: accountNumber,
+  });
+
+  it('updates one unnumbered holder only once when two rows share its e-mail', () => {
+    const context = contextWith({ account_number: null });
+
+    const first = plan(context, branch('L1', '70001'));
+    const second = plan(context, branch('L2', '70002'), undefined, 2);
+
+    expect(first.action).toBe(ImportRowAction.UPDATE);
+    expect(second.action).toBe(ImportRowAction.CREATE);
+    expect(second.entity_id).toBeNull();
+    expect(second.warnings.map((w) => w.code)).toEqual(['VENDOR_EMAIL_IN_USE']);
+    expect(second.normalized).toMatchObject({
+      email_match: { vendor_id: 'vendor-1', selectable: true },
+    });
+  });
+
+  it.each(['number row first', 'e-mail row first'])(
+    'asks for a choice when another row names the holder by supplier number (%s)',
+    (order) => {
+      const context = contextWith({ account_number: null });
+      context.mappingByExternalId.set('L1', 'vendor-1');
+      const numbered = branch('L1', '70001');
+      const byEmail = branch('L2', '70002');
+      claimNumberedVendors([byEmail, numbered], IDENTITY_MAPPING, context);
+
+      const records =
+        order === 'number row first'
+          ? [numbered, byEmail]
+          : [byEmail, numbered];
+      const planned = records.map((record, index) =>
+        plan(context, record, undefined, index + 1),
+      );
+
+      expect(planned[records.indexOf(numbered)]?.entity_id).toBe('vendor-1');
+      expect(planned[records.indexOf(byEmail)]?.action).toBe(
+        ImportRowAction.CREATE,
+      );
+    },
+  );
+
+  it('matches an account number regardless of case', () => {
+    const context = contextWith({ account_number: null });
+    context.vendorByAccountNumber.set('AB-1', 'vendor-1');
+
+    const planned = plan(context, { account_number: 'ab-1' });
+
+    expect(planned.action).toBe(ImportRowAction.UPDATE);
+    expect(planned.entity_id).toBe('vendor-1');
+  });
 });
