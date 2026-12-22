@@ -96,7 +96,11 @@ describe('Manual recalls and campaigns (e2e)', () => {
       expect(res.body.code).toBe('VEHICLE_NOTICE_CAMPAIGN_DUPLICATE');
     }
     // `_` is a literal, not a wildcard, and another vehicle may carry the same code.
-    await create(tenantA, vehicle.id, { external_ref: 'SYNXR1' }).expect(201);
+    const campaign = await create(tenantA, vehicle.id, {
+      type: 'CAMPAIGN',
+      external_ref: 'SYNXR1',
+    }).expect(201);
+    expect(campaign.body.type).toBe('CAMPAIGN');
     await create(tenantA, other.id, {}).expect(201);
   });
 
