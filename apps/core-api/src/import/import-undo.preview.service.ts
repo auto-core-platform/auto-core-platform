@@ -31,6 +31,7 @@ import {
   hasUndoableRows,
   resolveImportUndoBaseline,
 } from './import-undo.helpers.js';
+import { importVehicleOwners } from './import-undo-vehicle-owner.js';
 import { noUndoableRowsReason } from './import-undo-plan.js';
 import type { ImportJobTotals } from './import.types.js';
 
@@ -384,6 +385,7 @@ export class ImportUndoPreviewService {
         .map((row) => row.entity_id)
         .filter((id): id is string => Boolean(id)),
       effectiveAppliedAt,
+      importVehicleOwners(rows),
     );
     for (const row of rows) {
       counts.total++;

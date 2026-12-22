@@ -11,6 +11,7 @@ import {
   type UndoBlockedReasonCode,
   type UndoGuardPrismaClient,
 } from './import-undo.types.js';
+import { importVehicleOwners } from './import-undo-vehicle-owner.js';
 
 export const SUPPLIER_PRICE_LIST_ENTITY_TYPE = 'SUPPLIER_PRICE_LIST';
 
@@ -95,6 +96,7 @@ export async function planUndoRows(
     params.entityType,
     entityIds,
     params.appliedAt,
+    importVehicleOwners(rows),
   );
   return rows.map((row) => planUndoRow(row, params, eligibility));
 }

@@ -5,6 +5,10 @@ import {
   type UndoEntityRecord,
   type UndoGuardPrismaClient,
 } from './import-undo.types.js';
+import {
+  isUntouchedImportOwner,
+  type ImportVehicleOwners,
+} from './import-undo-vehicle-owner.js';
 
 const LEAWAY_MS = 1000;
 
@@ -33,6 +37,9 @@ export function isDocOrFinancialImport(entityType: string): boolean {
 export function isUndoSupportedEntityType(entityType: string): boolean {
   return SUPPORTED_UNDO_ENTITY_TYPES.has(entityType);
 }
+
+/** What the import wrote around its own rows; those links do not block their undo. */
+type ImportedLinks = { owners: ImportVehicleOwners; appliedAt: Date };
 
 type RefRow = Record<string, string | null>;
 
@@ -76,6 +83,7 @@ export async function checkEntitiesUndoEligibility(
   entityType: string,
   entityIds: string[],
   appliedAt: Date,
+  importOwners: ImportVehicleOwners = new Map(),
 ): Promise<Map<string, ImportUndoEligibility>> {
   const ids = [...new Set(entityIds.filter(Boolean))];
   if (ids.length === 0) {
@@ -97,6 +105,7 @@ export async function checkEntitiesUndoEligibility(
     tenantId,
     entityType,
     ids,
+    { owners: importOwners, appliedAt },
   );
   const audits = await findModificationAudits(
     client,
@@ -154,10 +163,11 @@ async function collectReferenceBlocks(
   tenantId: string,
   entityType: string,
   ids: string[],
+  imported: ImportedLinks,
 ): Promise<Map<string, ImportUndoEligibility>> {
   const idSet = new Set(ids);
   const blockedBy = new Map<string, ImportUndoEligibility>();
-  for (const check of buildRefChecks(client, tenantId, entityType)) {
+  for (const check of buildRefChecks(client, tenantId, entityType, imported)) {
     for (const row of await check.load(ids)) {
       const ownerId = ownerOf(row, check.owners, idSet);
       if (!ownerId || blockedBy.has(ownerId)) {
@@ -231,12 +241,13 @@ function buildRefChecks(
   client: UndoGuardPrismaClient,
   tenantId: string,
   entityType: string,
+  imported: ImportedLinks,
 ): BatchedRefCheck[] {
   switch (entityType) {
     case 'CUSTOMER':
       return customerRefChecks(client, tenantId);
     case 'VEHICLE':
-      return vehicleRefChecks(client, tenantId);
+      return vehicleRefChecks(client, tenantId, imported);
     case 'LABOR_OPERATION':
       return [
         refCheck(
@@ -361,6 +372,7 @@ function customerRefChecks(
 function vehicleRefChecks(
   client: UndoGuardPrismaClient,
   tenantId: string,
+  imported: ImportedLinks,
 ): BatchedRefCheck[] {
   const byVehicle = (
     type: string,
@@ -450,8 +462,21 @@ function vehicleRefChecks(
     byVehicle(
       'vehicleParty',
       UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_PARTY,
-      (ids) =>
-        client.vehicleParty.findMany({ where: vehicleWhere(ids), select }),
+      async (ids) => {
+        const parties = await client.vehicleParty.findMany({
+          where: vehicleWhere(ids),
+        });
+        return parties
+          .filter(
+            (party) =>
+              !isUntouchedImportOwner(
+                party,
+                imported.owners,
+                imported.appliedAt,
+              ),
+          )
+          .map(({ id, vehicle_id }) => ({ id, vehicle_id }));
+      },
     ),
     byVehicle(
       'vehicleNotice',

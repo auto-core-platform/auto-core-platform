@@ -2633,6 +2633,7 @@
       "loadFailed": "Could not load import history.",
       "notApplied": "Not applied",
       "currentSnapshot": "Current snapshot",
+      "partiallyUndone": "Partially undone ({{open}} open)",
       "anonymousUser": "Unknown",
       "rowAria": "Import {{file}}",
       "totals": "New {{create}} · Updated {{update}} · Skipped {{skip}} · Errors {{error}}",
