@@ -261,7 +261,25 @@ function isoOrNull(date: Date | null): string | null {
   return date?.toISOString() ?? null;
 }
 
+/**
+ * AUT-3791: an attached request has no appointment of its own, so its one slot is the customer's wish, even if the
+ * accept also carried another window.
+ */
+function historySlots(row: HistoryRow, attached: boolean) {
+  if (attached) {
+    return {
+      slotStartAt: isoOrNull(row.requested_start_at ?? row.scheduled_start_at),
+      requestedStartAt: null,
+    };
+  }
+  return {
+    slotStartAt: isoOrNull(row.scheduled_start_at),
+    requestedStartAt: isoOrNull(row.requested_start_at),
+  };
+}
+
 function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
+  const attached = row.order === null && row.attached_order !== null;
   return {
     id: row.id,
     customerName: row.customer_name,
@@ -269,8 +287,7 @@ function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
     plate: row.plate,
     vehicleLabel: row.vehicle_label,
     appointmentTypeName: row.appointment_type.name,
-    slotStartAt: isoOrNull(row.scheduled_start_at),
-    requestedStartAt: isoOrNull(row.requested_start_at),
+    ...historySlots(row, attached),
     ...historyOutcome(row),
     decidedAt: (
       row.decided_at ??
@@ -279,7 +296,7 @@ function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
     ).toISOString(),
     orderId: (row.order ?? row.attached_order)?.id ?? null,
     orderNumber: (row.order ?? row.attached_order)?.order_number ?? null,
-    attached: row.order === null && row.attached_order !== null,
+    attached,
     decidedByName: decidedByName(row.decided_by),
   };
 }
@@ -651,6 +668,8 @@ export class OnlineBookingDecisionService {
           siteId,
           request,
           dto.attachToOrderId,
+          // The customer's own wish, before any window override rewrote the request.
+          claimed.scheduled_start_at,
           now,
         );
       }
@@ -731,7 +750,7 @@ export class OnlineBookingDecisionService {
 
   /**
    * The requested plate already has a live order: the request is closed as accepted without a second order. Its
-   * wish goes into the order notes and the mail names the order's appointment. The hold is released with the
+   * wish goes into the order notes and the mail names the order's appointment and the dropped time. The hold is released with the
    * status change, like any other accept.
    */
   private async attachToOrder(
@@ -740,6 +759,7 @@ export class OnlineBookingDecisionService {
     siteId: string,
     request: HeldRequest,
     orderId: string,
+    wishAt: Date,
     now: Date,
   ): Promise<{
     orderId: string;
@@ -787,11 +807,14 @@ export class OnlineBookingDecisionService {
       tenantId,
       siteId,
       requestId: request.id,
-      // An appointment that has passed is not announced; the mail then names no time.
-      startAt:
-        order.scheduled_start_at && order.scheduled_start_at > now
-          ? order.scheduled_start_at
-          : null,
+      attached: {
+        // An appointment that has passed is not announced; the time is then still to be agreed.
+        appointmentAt:
+          order.scheduled_start_at && order.scheduled_start_at > now
+            ? order.scheduled_start_at
+            : null,
+        wishAt,
+      },
     });
     return { orderId: order.id, orderNumber: order.order_number, mail };
   }

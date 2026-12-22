@@ -111,17 +111,22 @@ describe('OnlineBookingNotificationService', () => {
     expect(text).toContain('nicht möglich');
   });
 
-  it('AUT-3791: WHEN the request joins an order THEN the order appointment is not presented as a counter-proposal', async () => {
+  it('AUT-3777: an attached request names the dropped wish and confirms no appointment', async () => {
+    // A stored requested start (attach with another slot, API only) must not turn it into the moved-time mail.
     tx.workshopBookingRequest.findFirst.mockResolvedValue(
       requestRow({ requested_start_at: new Date('2026-12-13T13:00:00Z') }),
     );
     await service.enqueueAcceptedInTx(tx as never, {
       ...IDS,
-      startAt: new Date('2026-12-16T08:00:00Z'),
+      attached: {
+        appointmentAt: null,
+        wishAt: new Date('2027-01-12T08:00:00Z'),
+      },
     });
-    const { text } = outbox.enqueueInTx.mock.calls[0][1].email;
-    expect(text).toContain('ist bestätigt');
-    expect(text).not.toContain('nicht möglich');
+    const { email } = outbox.enqueueInTx.mock.calls[0][1];
+    expect(email.text).toContain('12. Jänner 2027 um 09:00 entfällt');
+    expect(email.subject).not.toContain('Terminbestätigung');
+    expect(email.text).not.toContain('stattdessen');
   });
 
   it('sends the English template for an English request', async () => {

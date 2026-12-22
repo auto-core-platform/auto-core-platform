@@ -81,7 +81,9 @@
       "cancel": "To cancel or change it, call us or reply to this email.",
       "note": "This confirms an appointment, not a repair order.",
       "addedSubject": "Your request at {{workshop}}",
-      "addedIntro": "Your request was added to your existing order at {{workshop}}. We will agree on the time with you."
+      "addedIntro": "Your request was added to your existing order at {{workshop}}. We will agree on the time with you.",
+      "addedToAppointment": "We will take care of {{type}} at your appointment on {{when}}.",
+      "wishDropped": "Your requested time on {{when}} no longer applies."
     },
     "rejected": {
       "subject": "Your appointment request at {{workshop}}",

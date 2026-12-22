@@ -60,7 +60,7 @@ export function QuantityCell({
           })}
           {...fieldInvalidProps(errorId, editingQtyError)}
           value={editingQty}
-          onChange={(e) => changeEditingQty(item, e.target.value)}
+          onChange={(e) => changeEditingQty(e.target.value)}
           onBlur={() => blurEditingQty(item)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
