@@ -247,7 +247,7 @@ describe('goods receipt reversal and correction (e2e, AUT-3287)', () => {
     ]);
     await receive(order.id, [{ itemId: order.itemIds[0], quantity: 2 }]);
     const [receipt] = await receiptsOf(order.id);
-    await reverse(order.id, receipt.id).expect(201);
+    await reverse(order.id, receipt.id).expect(204);
 
     const response = await api()
       .delete(`/api/purchase-orders/${order.id}/items/${order.itemIds[0]}`)
