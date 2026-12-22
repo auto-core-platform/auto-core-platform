@@ -24,6 +24,9 @@ import {
   type CheckInZoneId,
 } from './check-in-zones'
 import { CheckInVehicleSketch } from './CheckInVehicleSketch'
+import { CheckInRejectedPhotos } from './CheckInRejectedPhotos'
+import type { CheckInQueuedPhotoRecord } from './check-in-offline-store'
+import { DisabledReason } from '@/components/ui/disabled-reason'
 
 const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp'
 
@@ -41,6 +44,8 @@ type Props = {
   onQueuePhoto: (file: File, clientUploadId: string) => Promise<void>
   pendingUploadIds: string[]
   onRetryUploads: () => void
+  rejectedPhotos: CheckInQueuedPhotoRecord[]
+  onRemoveRejected: () => void
 }
 
 export function CheckInConditionStep({
@@ -57,6 +62,8 @@ export function CheckInConditionStep({
   onQueuePhoto,
   pendingUploadIds,
   onRetryUploads,
+  rejectedPhotos,
+  onRemoveRejected,
 }: Props) {
   const { t } = useTranslation('workshop')
   const [isCapturing, setIsCapturing] = useState(false)
@@ -86,12 +93,9 @@ export function CheckInConditionStep({
       const preview = URL.createObjectURL(file)
       previewUrlsRef.current.add(preview)
       onRegisterPreview(clientUploadId, preview)
-      setSelectedMediaIds((previous) =>
-        previous.includes(clientUploadId)
-          ? previous
-          : [...previous, clientUploadId],
-      )
       await onQueuePhoto(file, clientUploadId)
+      // Selected only once it is queued, so a marker never points at a photo nobody holds.
+      setSelectedMediaIds((previous) => [...previous, clientUploadId])
       onMediaUploaded({
         id: clientUploadId,
         purpose: 'CHECK_IN',
@@ -125,7 +129,7 @@ export function CheckInConditionStep({
       zone_id: zoneId,
       type: damageType,
       note: note.trim(),
-      media_ids: selectedMediaIds,
+      media_ids: selectedMediaIds.filter((id) => !rejectedIds.has(id)),
     }
     onPatch({ damage_markers: [...draft.damage_markers, marker] })
     setNote('')
@@ -140,7 +144,8 @@ export function CheckInConditionStep({
     )
   }
 
-  const allMedia = media
+  const rejectedIds = new Set(rejectedPhotos.map((photo) => photo.clientUploadId))
+  const allMedia = media.filter((item) => !rejectedIds.has(item.id))
   const markedZoneIds = new Set(draft.damage_markers.map((marker) => marker.zone_id))
 
   return (
@@ -190,6 +195,11 @@ export function CheckInConditionStep({
             />
           </div>
         )}
+        <CheckInRejectedPhotos
+          orderId={orderId}
+          photos={rejectedPhotos}
+          onRemove={onRemoveRejected}
+        />
         {allMedia.length > 0 && (
           <ul className="flex flex-wrap gap-3" aria-label={t('checkIn.media.galleryAria')}>
             {allMedia.map((item) => {
@@ -282,12 +292,17 @@ export function CheckInConditionStep({
               data-action-exempt="ui-state"
               type="button"
               className="min-h-11"
-              disabled={readOnly}
+              disabled={readOnly || isCapturing}
+              aria-describedby={isCapturing ? 'check-in-add-marker-reason' : undefined}
               onClick={addMarker}
               data-testid="check-in-add-marker"
             >
               {t('checkIn.actions.addDamageMarker')}
             </Button>
+            <DisabledReason
+              id="check-in-add-marker-reason"
+              reason={isCapturing ? t('checkIn.media.addMarkerBlocked') : null}
+            />
           </div>
           <ul className="space-y-2" aria-label={t('checkIn.damageListAria')}>
             {draft.damage_markers.length === 0 ? (

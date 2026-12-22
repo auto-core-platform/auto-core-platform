@@ -86,6 +86,24 @@ export function buildUpdatePayload(
   }
 }
 
+/** Drops photo links from the damage markers; returns the same snapshot when there are none. */
+export function withoutMediaIds(
+  snapshot: CheckInDraftSnapshot,
+  mediaIds: readonly string[],
+): CheckInDraftSnapshot {
+  const dropped = new Set(mediaIds)
+  if (!snapshot.damage_markers.some((marker) => marker.media_ids.some((id) => dropped.has(id)))) {
+    return snapshot
+  }
+  return {
+    ...snapshot,
+    damage_markers: snapshot.damage_markers.map((marker) => ({
+      ...marker,
+      media_ids: marker.media_ids.filter((id) => !dropped.has(id)),
+    })),
+  }
+}
+
 export function hasVehicleValues(snapshot: CheckInDraftSnapshot): boolean {
   return snapshot.odometer !== null && snapshot.fuel_level !== null
 }

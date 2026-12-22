@@ -2877,6 +2877,8 @@
       "backToOrder": "Zum Auftrag",
       "retry": "Erneut versuchen",
       "retryCreatePalette": "Annahme erneut anlegen",
+      "removeRejectedPhotos": "Foto entfernen",
+      "removeRejectedPhotosPalette": "Nicht lesbare Fotos entfernen",
       "retryUploadsPalette": "Foto-Upload erneut versuchen",
       "addDamageMarker": "Schaden hinzufügen"
     },
@@ -2889,6 +2891,10 @@
       "pendingUpload": "Upload ausstehend",
       "pendingUploads_one": "{{count}} Upload ausstehend",
       "pendingUploads_other": "{{count}} Uploads ausstehend",
+      "rejected_one": "Foto nicht lesbar, bitte neu aufnehmen",
+      "rejected_other": "{{count}} Fotos nicht lesbar, bitte neu aufnehmen",
+      "rejectedAlt": "Nicht lesbares Foto",
+      "addMarkerBlocked": "Foto wird noch verarbeitet.",
       "galleryAria": "Aufnahmen dieser Annahme",
       "selectPhoto": "Foto {{id}} auswählen",
       "pending": "Wird verarbeitet…"

@@ -14,6 +14,12 @@ import {
   upsertQueuedPhoto,
   type CheckInQueuedPhotoRecord,
 } from './check-in-offline-store'
+import {
+  inCheckInWriteLane,
+  latestCheckInRevision,
+  noteCheckInRevision,
+  resetCheckInWriteLanes,
+} from './check-in-write-lane'
 
 export type PhotoQueueUploadContext = {
   scope: CheckInOfflineScope
@@ -24,6 +30,7 @@ export type PhotoQueueUploadContext = {
   isPaused: () => boolean
   onAuthError?: () => void
   onUploadConflict?: () => void
+  onRejected?: () => void
 }
 
 const retryTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -68,6 +75,7 @@ export function resetCheckInPhotoQueueProcessorLocks(): void {
   processingScopeKeys.clear()
   pendingRerunByScope.clear()
   inFlightUploadIdsByScope.clear()
+  resetCheckInWriteLanes()
 }
 
 function scheduleQueueRetry(
@@ -118,6 +126,13 @@ function isUploadConflict(error: unknown): boolean {
   return readErrorCode(error) === 'CHECK_IN_CONFLICT'
 }
 
+/** The API will never accept these bytes: retrying cannot help, the photo must be retaken. */
+function isRejectedUploadError(error: unknown): boolean {
+  return (
+    readErrorCode(error) === 'CHECK_IN_MEDIA_INVALID' || readHttpStatus(error) === 413
+  )
+}
+
 function isRetryableUploadError(error: unknown): boolean {
   if (!error || typeof error !== 'object') {
     return true
@@ -139,7 +154,7 @@ function pickNextRunnable(
 ): CheckInQueuedPhotoRecord[] {
   const now = Date.now()
   return items
-    .filter((item) => item.status !== 'uploading')
+    .filter((item) => item.status !== 'uploading' && item.status !== 'rejected')
     .filter((item) => !item.nextRetryAt || item.nextRetryAt <= now)
     .sort((left, right) => left.createdAt - right.createdAt)
 }
@@ -154,6 +169,66 @@ export function canScheduleAutomaticCheckInPhotoRetry(
   attempts: number,
 ): boolean {
   return attempts <= CHECK_IN_OFFLINE_UPLOAD_RETRY_DELAYS_MS.length
+}
+
+/** Sends one photo in the write lane, with the newest revision this tab knows. */
+async function uploadQueuedPhoto(
+  item: CheckInQueuedPhotoRecord,
+  context: PhotoQueueUploadContext,
+  knownRevision: number,
+) {
+  const { orderId, checkInId } = context.scope
+  const file = new File([item.blob], item.fileName, { type: item.mimeType })
+  return inCheckInWriteLane(checkInId, async () => {
+    const expectedRevision = latestCheckInRevision(
+      checkInId,
+      Math.max(knownRevision, context.getExpectedRevision()),
+    )
+    const result = await uploadWorkshopCheckInMedia(orderId, {
+      file,
+      clientUploadId: item.clientUploadId,
+      expectedRevision,
+      purpose: 'CHECK_IN',
+    })
+    const revision = result.httpStatus === 201 ? expectedRevision + 1 : expectedRevision
+    noteCheckInRevision(checkInId, revision)
+    return { ...result, revision }
+  })
+}
+
+/**
+ * Errors that no automatic retry can solve. `stop` ends the pass (sign-in or revision
+ * conflict), `next` parks a refused photo until the advisor removes it, null: retry later.
+ */
+async function settleFinalUploadError(
+  item: CheckInQueuedPhotoRecord,
+  error: unknown,
+  context: PhotoQueueUploadContext,
+): Promise<'stop' | 'next' | null> {
+  const park = (status: 'failed' | 'rejected', lastErrorCode: string | null) =>
+    upsertQueuedPhoto({
+      ...item,
+      status,
+      attempts: item.attempts + 1,
+      nextRetryAt: null,
+      lastErrorCode,
+    })
+  if (isAuthUploadError(error)) {
+    await park('failed', `HTTP_${readHttpStatus(error) ?? 401}`)
+    context.onAuthError?.()
+    return 'stop'
+  }
+  if (isUploadConflict(error)) {
+    await park('failed', 'CHECK_IN_CONFLICT')
+    context.onUploadConflict?.()
+    return 'stop'
+  }
+  if (isRejectedUploadError(error)) {
+    await park('rejected', readErrorCode(error))
+    context.onRejected?.()
+    return 'next'
+  }
+  return null
 }
 
 export async function processCheckInPhotoQueue(
@@ -188,21 +263,13 @@ export async function processCheckInPhotoQueue(
       trackInFlightUpload(scopeKey, item.clientUploadId, true)
 
       try {
-        const file = new File([item.blob], item.fileName, { type: item.mimeType })
-        const { media, httpStatus } = await uploadWorkshopCheckInMedia(
-          context.scope.orderId,
-          {
-            file,
-            clientUploadId: item.clientUploadId,
-            expectedRevision: revision,
-            purpose: 'CHECK_IN',
-          },
-        )
+        const uploaded = await uploadQueuedPhoto(item, context, revision)
+        const { media, httpStatus } = uploaded
+        revision = uploaded.revision
         await deleteQueuedPhoto(item.clientUploadId)
         context.onUploaded(media)
 
         if (httpStatus === 201) {
-          revision += 1
           context.onRevisionChange(revision)
         } else {
           const refreshed = await context.onRefreshRevision()
@@ -211,30 +278,9 @@ export async function processCheckInPhotoQueue(
           }
         }
       } catch (error: unknown) {
-        if (isAuthUploadError(error)) {
-          const status = readHttpStatus(error) ?? 401
-          await upsertQueuedPhoto({
-            ...item,
-            status: 'failed',
-            attempts: item.attempts + 1,
-            nextRetryAt: null,
-            lastErrorCode: `HTTP_${status}`,
-          })
-          context.onAuthError?.()
-          return
-        }
-
-        if (isUploadConflict(error)) {
-          await upsertQueuedPhoto({
-            ...item,
-            status: 'failed',
-            attempts: item.attempts + 1,
-            nextRetryAt: null,
-            lastErrorCode: 'CHECK_IN_CONFLICT',
-          })
-          context.onUploadConflict?.()
-          return
-        }
+        const final = await settleFinalUploadError(item, error, context)
+        if (final === 'stop') return
+        if (final === 'next') continue
 
         const attempts = item.attempts + 1
         const retryDelay = nextRetryDelayMs(attempts)

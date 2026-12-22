@@ -15,7 +15,9 @@ import {
   type CheckInOrderPrefill,
   snapshotsEqual,
   type CheckInDraftSnapshot,
+  withoutMediaIds,
 } from './check-in-draft'
+import { inCheckInWriteLane, latestCheckInRevision, noteCheckInRevision } from './check-in-write-lane'
 import { useCheckInDraftHydration } from './useCheckInDraftHydration'
 import { isQuotaExceededError } from './check-in-offline-quota'
 
@@ -29,7 +31,12 @@ type Options = {
     dirty: boolean,
     announce?: boolean,
   ) => Promise<void>
-  onServerDraftSaved?: (snapshot: CheckInDraftSnapshot) => Promise<void>
+  onServerDraftSaved?: (
+    snapshot: CheckInDraftSnapshot,
+    options?: { photoLinksHeld?: boolean },
+  ) => Promise<void>
+  /** Photos still waiting or rejected: their links are not sent, so they cannot block the save. */
+  listUnsentPhotoIds?: () => Promise<string[]>
   orderPrefill?: CheckInOrderPrefill
 }
 
@@ -40,6 +47,7 @@ export function useCheckInDraftAutosave({
   onRevisionConflict,
   persistDraftLocally,
   onServerDraftSaved,
+  listUnsentPhotoIds,
   orderPrefill,
 }: Options) {
   const { t } = useTranslation('workshop')
@@ -54,6 +62,7 @@ export function useCheckInDraftAutosave({
   const hydrateFromServerRef = useRef(false)
   const recordRef = useRef(record)
   const onRevisionConflictRef = useRef(onRevisionConflict)
+  const listUnsentPhotoIdsRef = useRef(listUnsentPhotoIds)
 
   useEffect(() => {
     updateDraftRef.current = updateDraft
@@ -62,7 +71,9 @@ export function useCheckInDraftAutosave({
     readOnlyRef.current = readOnly
     recordRef.current = record
     onRevisionConflictRef.current = onRevisionConflict
+    listUnsentPhotoIdsRef.current = listUnsentPhotoIds
   }, [
+    listUnsentPhotoIds,
     onRevisionConflict,
     onServerDraftSaved,
     persistDraftLocally,
@@ -96,16 +107,23 @@ export function useCheckInDraftAutosave({
         }
       }
       try {
-        const result = await updateDraftRef.current.mutateAsync({
-          orderId,
-          body: buildUpdatePayload(revisionRef.current, snapshot),
+        const saved = await inCheckInWriteLane(currentRecord.id, async () => {
+          if (signal.aborted) return null
+          const held = (await listUnsentPhotoIdsRef.current?.()) ?? []
+          const sent = withoutMediaIds(snapshot, held)
+          const result = await updateDraftRef.current.mutateAsync({
+            orderId,
+            body: buildUpdatePayload(latestCheckInRevision(currentRecord.id, revisionRef.current), sent),
+          })
+          noteCheckInRevision(currentRecord.id, result.revision)
+          return { result, photoLinksHeld: sent !== snapshot }
         })
-        if (signal.aborted) {
+        if (!saved || signal.aborted) {
           return
         }
-        revisionRef.current = result.revision
+        revisionRef.current = saved.result.revision
         lastSavedRef.current = snapshot
-        await onServerDraftSavedRef.current?.(snapshot)
+        await onServerDraftSavedRef.current?.(snapshot, { photoLinksHeld: saved.photoLinksHeld })
       } catch (error: unknown) {
         if (persistDraftLocallyRef.current) {
           try {
@@ -218,6 +236,17 @@ export function useCheckInDraftAutosave({
     [triggerAutoSave],
   )
 
+  /** After a photo upload: save again so that the server gets the marker's link to it. */
+  const resendPhotoLinks = useCallback(() => {
+    setDraft((current) => {
+      if (current?.damage_markers.some((marker) => marker.media_ids.length > 0)) {
+        lastSavedRef.current = { ...current, damage_markers: [] }
+        void triggerAutoSave(current)
+      }
+      return current
+    })
+  }, [triggerAutoSave])
+
   const flushBeforeNavigate = useCallback(async () => {
     if (!draft || readOnly) {
       return revisionRef.current
@@ -243,6 +272,7 @@ export function useCheckInDraftAutosave({
     replaceDraft,
     patchDraft,
     patchCondition,
+    resendPhotoLinks,
     saveStatus,
     flushBeforeNavigate,
     readOnlyMessage: readOnly ? t('checkIn.completedBanner') : null,

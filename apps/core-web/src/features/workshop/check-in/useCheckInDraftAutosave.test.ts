@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
+import { resetCheckInWriteLanes } from './check-in-write-lane'
 import type { WorkshopCheckIn } from '@/api/workshop-check-in'
 
 const mutateAsync = vi.fn()
@@ -42,6 +43,8 @@ const baseRecord = {
 } as unknown as WorkshopCheckIn
 
 describe('useCheckInDraftAutosave', () => {
+  beforeEach(() => resetCheckInWriteLanes())
+
   it('replaces local draft with server values after CHECK_IN_CONFLICT', async () => {
     mutateAsync
       .mockRejectedValueOnce({ code: 'CHECK_IN_CONFLICT', message: 'stale' })

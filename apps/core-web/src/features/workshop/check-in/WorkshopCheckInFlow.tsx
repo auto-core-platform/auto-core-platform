@@ -34,7 +34,7 @@ import { CheckInReviewStep } from './CheckInReviewStep'
 import { CheckInFooterReasonLine, checkInCompletionGate } from './CheckInFooterReason'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInConflictDialog } from './CheckInConflictDialog'
-import { draftFromCheckIn, orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
+import { draftFromCheckIn, orderPrefillFrom, withoutMediaIds, type CheckInDraftSnapshot } from './check-in-draft'
 import { buildUpdatePayload } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
 import { updateWorkshopCheckInDraft } from '@/api/workshop-check-in'
@@ -45,6 +45,7 @@ import {
   savePendingCheckInCreate,
 } from './check-in-offline-store'
 import { useCheckInOffline } from './useCheckInOffline'
+import { splitQueuedPhotos } from './check-in-queued-photos'
 import { useAuthSession } from '@/api/auth-session'
 
 const STEPS = ['vehicle', 'condition', 'review'] as const
@@ -256,12 +257,14 @@ function CheckInConflictDialogHost({
     const fresh = await checkInQuery.refetch()
     if (!snapshot || !fresh.data) return
     try {
+      const sent = withoutMediaIds(snapshot, await offline.listUnsentPhotoIds())
       const updated = await updateWorkshopCheckInDraft(orderId, {
-        ...buildUpdatePayload(fresh.data.revision, snapshot),
+        ...buildUpdatePayload(fresh.data.revision, sent),
       })
-      replaceDraft(draftFromCheckIn(updated), updated.revision)
+      const photoLinksHeld = sent !== snapshot
+      replaceDraft(photoLinksHeld ? snapshot : draftFromCheckIn(updated), updated.revision)
       localDraftRef.current = null
-      await offline.markDraftSynced(snapshot)
+      await offline.markDraftSynced(snapshot, { photoLinksHeld })
       await checkInQuery.refetch()
     } catch (error: unknown) {
       toast.error(describeWorkshopCheckInError(error))
@@ -367,8 +370,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   )
 
   const onServerDraftSaved = useCallback(
-    async (syncedSnapshot: CheckInDraftSnapshot) => {
-      await offlineRef.current?.markDraftSynced(syncedSnapshot)
+    async (syncedSnapshot: CheckInDraftSnapshot, options?: { photoLinksHeld?: boolean }) => {
+      await offlineRef.current?.markDraftSynced(syncedSnapshot, options)
     },
     [],
   )
@@ -397,8 +400,14 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     [checkInQuery.data?.status],
   )
 
+  const listUnsentPhotoIds = useCallback(
+    async () => (await offlineRef.current?.listUnsentPhotoIds()) ?? [],
+    [],
+  )
+
   const {
     draft,
+    resendPhotoLinks,
     replaceDraft,
     patchDraft,
     patchCondition,
@@ -411,6 +420,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     onRevisionConflict,
     persistDraftLocally,
     onServerDraftSaved,
+    listUnsentPhotoIds,
     orderPrefill: orderPrefillFrom(orderQuery.data),
   })
 
@@ -439,9 +449,14 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           : [...previous, media],
       )
       void mediaQuery.refetch()
+      resendPhotoLinks()
     },
-    [mediaQuery.refetch],
+    [mediaQuery.refetch, resendPhotoLinks],
   )
+
+  const onPhotoRejected = useCallback(() => {
+    toast.error(t('checkIn.media.rejected', { count: 1 }))
+  }, [t])
 
   const onUploadConflict = useCallback(() => {
     localDraftRef.current = latestDraftRef.current
@@ -461,7 +476,15 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     onRefreshRevision,
     onPhotoUploaded,
     onUploadConflict,
+    onPhotoRejected,
   })
+  const { waitingPhotoIds, rejectedPhotos } = splitQueuedPhotos(offline.queuedPhotos)
+  const rejectedPhotoIds = rejectedPhotos.map((photo) => photo.clientUploadId)
+  const removeRejectedPhotos = async () => {
+    await offline.removePhotos(rejectedPhotoIds)
+    setSessionMedia((previous) => previous.filter((item) => !rejectedPhotoIds.includes(item.id)))
+    if (draft) patchDraft({ damage_markers: withoutMediaIds(draft, rejectedPhotoIds).damage_markers })
+  }
   const { localPreviewUrls, registerPreview, onEnqueuePhoto: handleEnqueueTyrePhoto } = useCheckInTyrePhotos(offline.enqueuePhoto)
   useEffect(() => {
     refetchCheckInRef.current = checkInQuery.refetch
@@ -797,10 +820,10 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           onQueuePhoto={async (file, clientUploadId) => {
             await offline.enqueuePhoto(file, clientUploadId)
           }}
-          pendingUploadIds={offline.queuedPhotos.map(
-            (photo) => photo.clientUploadId,
-          )}
+          pendingUploadIds={waitingPhotoIds}
           onRetryUploads={offline.retryFailedUploads}
+          rejectedPhotos={rejectedPhotos}
+          onRemoveRejected={() => void removeRejectedPhotos()}
         />
       )}
       <CheckInTyreStep
@@ -811,7 +834,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         onFormStateChange={setTyreFormState}
         mediaList={mediaQuery.data}
         localPreviewUrls={localPreviewUrls}
-        queuedUploadIds={offline.queuedPhotos.map((photo) => photo.clientUploadId)}
+        queuedUploadIds={waitingPhotoIds}
         onEnqueuePhoto={handleEnqueueTyrePhoto}
       />
       {step === 'review' && (
@@ -819,7 +842,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           orderId={orderId}
           orderNumber={orderQuery.data.order_number ?? orderId}
           vehicleLabel={vehicleLabel}
-          draft={draft}
+          draft={withoutMediaIds(draft, rejectedPhotoIds)}
           record={checkInQuery.data}
           readOnly={readOnly}
           signedByName={signedByName}
