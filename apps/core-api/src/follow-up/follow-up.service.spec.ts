@@ -155,7 +155,7 @@ describe('FollowUpService sale scope (AUT-3658)', () => {
         followUpEntry: { findMany: async () => [] },
       } as never,
       { getTenantId: async () => 'tenant-1' } as never,
-      {} as never,
+      { getSiteId: async () => 'site-1' } as never,
       {} as never,
       {} as never,
       { listAuthorizedSiteIds: async () => ['site-1', 'site-2'] } as never,
