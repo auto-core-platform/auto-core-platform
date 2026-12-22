@@ -112,7 +112,7 @@ describe('Vehicle stock trading (e2e)', () => {
       mileage: 1000,
       key_number: 'K-1',
       registration_certificate_no: 'ZB-1',
-      first_registration_date: '2016-03-01',
+      first_registration_date: new Date().toISOString().slice(0, 10),
       fuel_type: 'DIESEL',
       power_kw: 110,
     };
