@@ -8,6 +8,11 @@ import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 const PHONE = { width: 375, height: 812 }
 const EAN = '4009026100261'
 
+// AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
+test.beforeEach(async ({ page }) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill({ json: [] }))
+})
+
 /** `siblings` are further parts whose number contains the searched text. */
 async function openSearch(page: Page, { delayMs = 0, siblings = [] as string[] } = {}) {
   const customer = createMockCustomer({ id: 'cust-scan-1', first_name: 'Ada', last_name: 'Lovelace' })
