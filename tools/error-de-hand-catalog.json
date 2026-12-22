@@ -461,6 +461,7 @@
   "IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS": "Der Stand enthält fehlerhafte Zeilen und wird nicht übernommen. Korrigieren Sie die Datei und spielen Sie sie ganz neu ein.",
   "IMPORT_POSSIBLE_DUPLICATE": "Ein Datensatz mit diesem Namen ist möglicherweise bereits vorhanden. Bitte prüfen Sie mögliche Duplikate.",
   "IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE": "Die Preisänderung muss bestätigt werden. Bitte prüfen Sie die betroffenen Zeilen und bestätigen Sie die neuen Preise.",
+  "IMPORT_AMBIGUOUS_NUMBER_FORMAT": "Zahlenformat unklar: „{{value}}“ in Spalte „{{column}}“. Bitte wählen Sie die Bedeutung.",
   "IMPORT_ROW_LIMIT_EXCEEDED": "Die Datei enthält zu viele Zeilen. Bitte teilen Sie sie in kleinere Dateien auf.",
   "IMPORT_ROW_STALE": "Die Daten dieser Zeile haben sich geändert. Bitte führen Sie den Testlauf erneut aus.",
   "IMPORT_SKU_REQUIRED": "Die Artikelnummer fehlt. Bitte ergänzen Sie sie in dieser Zeile.",

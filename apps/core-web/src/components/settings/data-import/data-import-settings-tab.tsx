@@ -116,6 +116,7 @@ export function DataImportSettingsTab() {
               isDryRunPending={model.dryRun.isPending}
               uploadProgressPercent={model.dryRun.uploadProgressPercent}
               canRunDryRun={model.canRunDryRun}
+              numberFormat={model.dryRun.numberFormat}
               onBack={() => model.wizard.setStep(2)}
             />
           ) : null}

@@ -3,6 +3,7 @@ import { Loader2, Save } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
@@ -24,6 +25,7 @@ import {
 
 import { DataImportCustomFieldsSection } from './data-import-custom-fields-section'
 import { DataImportMappingTable } from './data-import-mapping-table'
+import { DataImportNumberFormat, type DataImportNumberFormatProps } from './data-import-number-format'
 import type { ImportEntityTypeUi, ImportFieldDefinition } from './import-field-labels'
 import type { ImportWizardOptions } from './import-wizard-logic'
 
@@ -67,12 +69,21 @@ export type DataImportMappingStepProps = {
   isDryRunPending: boolean
   uploadProgressPercent: number | null
   canRunDryRun: boolean
+  numberFormat: {
+    question: DataImportNumberFormatProps['question'] | null
+    isUnanswered: boolean
+    choose: DataImportNumberFormatProps['onChoose']
+  }
   onBack: () => void
 }
 
 /** Wizard step 3: column mapping, import options and the preview of the uploaded file. */
 export function DataImportMappingStep(props: DataImportMappingStepProps) {
   const { t } = useTranslation(['settings', 'common'])
+
+  const numberReason = props.numberFormat.isUnanswered
+    ? t('dataImport.numberFormat.reason')
+    : null
 
   const handleStandardMappingChange = (fieldKey: string, csvColumn: string) => {
     if (csvColumn) {
@@ -252,20 +263,31 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
+      {props.numberFormat.question ? (
+        <DataImportNumberFormat
+          question={props.numberFormat.question}
+          onChoose={props.numberFormat.choose}
+        />
+      ) : null}
+
+      <div className="flex flex-wrap items-start gap-2">
         <Button type="button" variant="outline" onClick={props.onBack}>
           {t('dataImport.mapping.back')}
         </Button>
-        <Button
-          type="button"
-          disabled={!props.canRunDryRun}
-          onClick={props.onRunDryRun}
-        >
-          {props.isDryRunPending ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : null}
-          {t('dataImport.mapping.runDryRun')}
-        </Button>
+        <div className="space-y-1">
+          <Button
+            type="button"
+            disabled={!props.canRunDryRun || props.numberFormat.isUnanswered}
+            aria-describedby={disabledReasonDescribedBy('import-dry-run-reason', numberReason)}
+            onClick={props.onRunDryRun}
+          >
+            {props.isDryRunPending ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : null}
+            {t('dataImport.mapping.runDryRun')}
+          </Button>
+          <DisabledReason id="import-dry-run-reason" reason={numberReason} />
+        </div>
       </div>
     </section>
   )

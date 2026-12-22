@@ -446,6 +446,8 @@ export const CANONICAL_EN_MESSAGES = {
     'A record with this name may already exist. Check for duplicates.',
   IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE:
     'The price change needs approval. Check the affected rows and approve the new prices.',
+  IMPORT_AMBIGUOUS_NUMBER_FORMAT:
+    'Unclear number format: “{{value}}” in column “{{column}}”. Choose how it is meant.',
   IMPORT_ROW_LIMIT_EXCEEDED:
     'The file contains too many rows. Split it into smaller files.',
   IMPORT_ROW_STALE:

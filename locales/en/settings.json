@@ -2465,6 +2465,11 @@
       "back": "Back",
       "continue": "Continue"
     },
+    "numberFormat": {
+      "question": "{{value}}: do you mean {{first}} or {{second}}?",
+      "scope": "Column “{{column}}”. Your choice applies to the file.",
+      "reason": "Choose the number format first."
+    },
     "mapping": {
       "title": "3. Column mapping",
       "savedProfile": "Saved profile",

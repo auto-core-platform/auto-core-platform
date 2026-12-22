@@ -42,6 +42,7 @@ export type ImportWizardOptions = {
   accepted_row_numbers?: number[]
   price_jump_threshold_percent?: number
   vendor_id?: string
+  ambiguous_number_reading?: 'thousands' | 'decimal'
 }
 
 export const IMPORT_ROWS_PAGE_LIMIT = 200
@@ -105,9 +106,11 @@ async function readErrorPayload(response: Response): Promise<{
   message?: string
   code?: string
   leaseExpiresAt?: string | null
+  value?: string
+  column?: string
 } | undefined> {
   return (await response.json().catch(() => undefined)) as
-    | { message?: string; code?: string; leaseExpiresAt?: string | null }
+    | { message?: string; code?: string; leaseExpiresAt?: string | null; value?: string; column?: string }
     | undefined
 }
 
@@ -120,13 +123,22 @@ async function throwImportResponseError(response: Response, fallback: string): P
       data?: {
         code?: string
         leaseExpiresAt?: string | null
+        value?: string
+        column?: string
       }
     }
   }
   error.status = response.status
   error.response = {
     status: response.status,
-    data: payload ? { code: payload.code, leaseExpiresAt: payload.leaseExpiresAt } : undefined,
+    data: payload
+      ? {
+          code: payload.code,
+          leaseExpiresAt: payload.leaseExpiresAt,
+          value: payload.value,
+          column: payload.column,
+        }
+      : undefined,
   }
   throw error
 }

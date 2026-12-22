@@ -2465,6 +2465,11 @@
       "back": "Zurück",
       "continue": "Weiter"
     },
+    "numberFormat": {
+      "question": "{{value}}: gemeint {{first}} oder {{second}}?",
+      "scope": "Spalte „{{column}}“. Die Auswahl gilt für die Datei.",
+      "reason": "Bitte zuerst das Zahlenformat wählen."
+    },
     "mapping": {
       "title": "3. Spaltenzuordnung",
       "savedProfile": "Gespeichertes Profil",

@@ -1578,6 +1578,13 @@
       "public": true,
       "params": []
     },
+    "IMPORT_AMBIGUOUS_NUMBER_FORMAT": {
+      "public": true,
+      "params": [
+        "value",
+        "column"
+      ]
+    },
     "IMPORT_AMBIGUOUS_VENDOR": {
       "public": true,
       "params": []

@@ -10,6 +10,7 @@ import type { ImportEntityTypeUi } from './import-field-labels'
 import { uploadImportFileDirectly } from './import-direct-upload-client'
 import { usesDirectImportUpload } from './import-upload-limit'
 import type { ImportWizardOptions } from './import-wizard-logic'
+import { useImportNumberFormat } from './use-import-number-format'
 
 function effectiveOptions(params: {
   entityType: ImportEntityTypeUi
@@ -37,11 +38,13 @@ export function useImportDryRunAction(params: {
   runDryRun: () => Promise<void>
   isPending: boolean
   uploadProgressPercent: number | null
+  numberFormat: ReturnType<typeof useImportNumberFormat>
 } {
   const { t } = useTranslation(['settings', 'common'])
   const mutation = useImportDryRun()
   const [isDirectPending, setIsDirectPending] = React.useState(false)
   const [uploadProgressPercent, setUploadProgressPercent] = React.useState<number | null>(null)
+  const numberFormat = useImportNumberFormat(params.file, params.mapping)
   const requestCounter = React.useRef(0)
   const selection = React.useRef({
     sourceSystem: params.sourceSystem,
@@ -65,11 +68,15 @@ export function useImportDryRunAction(params: {
     }
 
     const file = params.file
-    const options = effectiveOptions({
-      entityType: params.entityType,
-      options: params.options,
-      configuredThreshold: params.configuredThreshold,
-    })
+    const reading = numberFormat.question?.reading
+    const options = {
+      ...effectiveOptions({
+        entityType: params.entityType,
+        options: params.options,
+        configuredThreshold: params.configuredThreshold,
+      }),
+      ...(reading ? { ambiguous_number_reading: reading } : {}),
+    }
     const direct = usesDirectImportUpload(file)
     const requestedSource = params.sourceSystem.trim()
     const requestId = ++requestCounter.current
@@ -109,6 +116,7 @@ export function useImportDryRunAction(params: {
       }
       params.onDryRunJob(job)
     } catch (error) {
+      if (numberFormat.askFrom(error)) return
       toast.error(getErrorMessage(error, t('dataImport.toast.dryRunFailed')))
     } finally {
       setIsDirectPending(false)
@@ -120,5 +128,6 @@ export function useImportDryRunAction(params: {
     runDryRun,
     isPending: mutation.isPending || isDirectPending,
     uploadProgressPercent,
+    numberFormat,
   }
 }

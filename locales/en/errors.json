@@ -383,6 +383,7 @@
     "IDEMPOTENCY_KEY_REUSED": "This Idempotency-Key was already used with different data.",
     "IDEMPOTENCY_MISMATCH": "Idempotency mismatch.",
     "IMPLAUSIBLE_MEASUREMENT": "Implausible measurement.",
+    "IMPORT_AMBIGUOUS_NUMBER_FORMAT": "Unclear number format: “{{value}}” in column “{{column}}”. Choose how it is meant.",
     "IMPORT_AMBIGUOUS_VENDOR": "The supplier could not be matched unambiguously. Select the correct supplier.",
     "IMPORT_APPLY_FAILED": "This row could not be imported. Try importing it again.",
     "IMPORT_APPLY_INTERRUPTED": "The import was interrupted. Restart it to continue.",
