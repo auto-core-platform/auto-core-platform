@@ -75,6 +75,14 @@ export class UpdateTenantMemberDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Right to collect cash and card payments; only kept for SALES members.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  canCollectPayment?: boolean;
 }
 
 export class ListTenantMembersQueryDto {
@@ -130,6 +138,9 @@ export class TenantMemberResponseDto {
 
   @ApiProperty()
   isActive!: boolean;
+
+  @ApiProperty()
+  canCollectPayment!: boolean;
 
   @ApiProperty({
     enum: ['INVITED', 'ACCEPTED'],

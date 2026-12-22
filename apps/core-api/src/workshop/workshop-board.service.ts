@@ -470,6 +470,7 @@ export class WorkshopBoardService {
         })),
         scheduledStartAt: order.scheduled_start_at,
         scheduledEndAt: order.scheduled_end_at,
+        pickupPromisedAt: order.pickup_promised_at,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
       };
@@ -500,6 +501,7 @@ export class WorkshopBoardService {
         id: true,
         order_number: true,
         updatedAt: true,
+        pickup_promised_at: true,
         customer: {
           select: {
             id: true,
@@ -537,6 +539,7 @@ export class WorkshopBoardService {
         : null,
       vehicle: order.vehicle,
       completedAt: order.updatedAt,
+      pickupPromisedAt: order.pickup_promised_at,
     }));
   }
 

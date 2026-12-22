@@ -1,6 +1,6 @@
 import { CustomerHistoryMetaDto } from '../../customer/dto/customer-detail-response.dto.js';
 import { VehicleOpenNoticeDto } from './vehicle-notice.dto.js';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   PickerlContactChannel,
   PickerlContactOutcome,
@@ -144,6 +144,12 @@ export class VehicleResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   nova_class?: string | null;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description: 'Pickerl due every year (AUT-3664).',
+  })
+  pickerl_annual?: boolean;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   emission_class?: string | null;

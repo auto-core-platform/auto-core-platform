@@ -255,6 +255,62 @@ describe('Workshop Board Assign (e2e)', () => {
     expect(res.body.code).toBe('WORKSHOP_BOARD_MECHANIC_WRONG_ROLE');
   });
 
+  it('returns the promised pickup on the board, limited to tenant and site (AUT-3739)', async () => {
+    const basePrisma = app.get<PrismaService>(PrismaService);
+    const promised = new Date(Date.now() - 90 * 60_000);
+    const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    const otherSite = await prisma.site.findFirstOrThrow({
+      where: { tenant_id: tenantId, code: 'GRZ' },
+    });
+    const base = {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      vehicle_id: vehicleId,
+      odometer: 1,
+      fuel_level: 1,
+      pickup_promised_at: promised,
+    };
+    const done = await prisma.workshopOrder.create({
+      data: { ...base, site_id: siteId, order_number: `WO-DONE-${Date.now()}`, status: 'COMPLETED' },
+    });
+    const elsewhere = await prisma.workshopOrder.create({
+      data: { ...base, site_id: otherSite.id, order_number: `WO-GRZ-${Date.now()}`, status: 'INTAKE' },
+    });
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { pickup_promised_at: promised },
+    });
+    const foreignTenant = await createTestTenant(basePrisma, 'board-pickup-other');
+    try {
+      const res = await request(app.getHttpServer())
+        .get('/api/workshop/board/active')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      const open = res.body.data.find((o: { id: string }) => o.id === orderId);
+      expect(open.pickupPromisedAt).toBe(promised.toISOString());
+      expect(res.body.completed).toEqual([
+        expect.objectContaining({ id: done.id, pickupPromisedAt: promised.toISOString() }),
+      ]);
+      expect(res.body.data.map((o: { id: string }) => o.id)).not.toContain(elsewhere.id);
+
+      const foreign = await request(app.getHttpServer())
+        .get('/api/workshop/board/active')
+        .set('Authorization', `Bearer ${createTestAuthToken(app.get(AuthService), foreignTenant)}`)
+        .expect(200);
+      expect(foreign.body).toEqual({ data: [], completed: [] });
+    } finally {
+      await cleanupTestTenantGraph(basePrisma, foreignTenant.tenantId);
+      await prisma.workshopOrder.deleteMany({
+        where: { id: { in: [done.id, elsewhere.id] }, tenant_id: tenantId },
+      });
+      await prisma.workshopOrder.update({
+        where: { id: orderId },
+        data: { pickup_promised_at: null },
+      });
+    }
+  });
+
   it('rejects an unknown order with 404 and a code (AUT-1871)', async () => {
     const res = await request(app.getHttpServer())
       .patch('/api/workshop/board/assign')
