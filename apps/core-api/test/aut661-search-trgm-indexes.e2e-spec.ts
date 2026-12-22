@@ -90,6 +90,27 @@ function collectPlanNodes(root: PlanNode): {
   return { nodeTypes, indexNames };
 }
 
+/**
+ * Removes the bulk seed with raw SQL, as it was inserted. The shared cleanup deletes through the audited client,
+ * which writes one audit row per record and can exceed Prisma's 5 s transaction timeout for thousands of rows.
+ */
+async function deleteSeededRows(prisma: PrismaService, tenantId: string) {
+  // Referencing tables first.
+  for (const table of [
+    'tyre_sets',
+    'invoices',
+    'workshop_orders',
+    'catalog_items',
+    'vehicles',
+    'customers',
+  ]) {
+    await prisma.$executeRawUnsafe(
+      `DELETE FROM "${table}" WHERE "tenant_id" = $1`,
+      tenantId,
+    );
+  }
+}
+
 describe('AUT-661 pg_trgm and GIN trigram indexes (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -111,6 +132,7 @@ describe('AUT-661 pg_trgm and GIN trigram indexes (e2e)', () => {
     if (app) {
       try {
         if (tenant) {
+          await deleteSeededRows(prisma, tenant.tenantId);
           await cleanupTestTenantGraph(prisma, tenant.tenantId);
         }
       } finally {
