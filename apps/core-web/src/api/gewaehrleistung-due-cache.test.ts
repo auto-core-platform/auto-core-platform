@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
-import { dropGewaehrleistungDueLists } from './gewaehrleistung-due-cache'
 import { vehicleGewaehrleistungKeys } from './vehicle-stock'
+import { dropGewaehrleistungDueLists } from './workshop'
 
 describe('dropGewaehrleistungDueLists (AUT-3663)', () => {
   it('drops lists that are not on screen and only marks a visible one outdated', () => {
