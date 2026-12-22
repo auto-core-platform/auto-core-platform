@@ -189,10 +189,12 @@
       "confirm": "Stornieren",
       "confirmCorrect": "Stornieren & korrigieren",
       "hintLabel": "Folgen des Stornos",
-      "consequences": "Bucht gegen und nimmt das Auto aus dem Bestand; das Kennzeichen wird geleert. Gebuchte Fremd- und Werkstattkosten werden nicht in einen neuen Ankauf übernommen.",
+      "consequences": "Bucht gegen und nimmt das Auto aus dem Bestand; das Kennzeichen wird geleert. Gebuchte Fremd- und Werkstattkosten, Ausstattung und Inserat werden nicht in einen neuen Ankauf übernommen.",
       "done": "Ankauf storniert",
       "failed": "Storno fehlgeschlagen",
       "draftFailed": "Storniert, aber kein neuer Entwurf angelegt",
+      "draftIncomplete": "Angaben unvollständig, Korrektur nicht möglich",
+      "statusFailed": "Status nicht geladen. Seite neu laden.",
       "blocked": {
         "tradeIn": "Inzahlungnahme: im Fahrzeugverkauf ändern",
         "sold": "Fahrzeug verkauft oder nicht mehr im Bestand",

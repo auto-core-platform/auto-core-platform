@@ -9,7 +9,6 @@ import {
   Prisma,
   VehicleInventoryRole,
   VehicleLedgerEntryType,
-  VehiclePartyRole,
   VehiclePurchaseStatus,
   VehicleRecordSource,
   VehicleSaleStatus,
@@ -28,11 +27,10 @@ import {
   partyWriteContext,
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
-import { dayToDate } from '../vehicle/vehicle-party-date.util.js';
 import { withPlateNormalized } from '../vehicle/vehicle-plate.util.js';
+import { VEHICLE_IDENTITY_RESET } from '../vehicle/vehicle-identity.util.js';
 import { deactivateVehicleListingsOnSale } from '../vehicle/listing/vehicle-listing-sale-deactivate.js';
 import { Autoscout24DmsListingPushService } from '../vehicle/listing-export/autoscout24-dms/autoscout24-dms-listing-push.service.js';
-import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import {
@@ -185,6 +183,7 @@ export class VehiclePurchaseReversalService {
     return findPurchaseReversalBlock({
       status: purchase.status,
       acquisition_kind: purchase.acquisition_kind,
+      received_at: purchase.received_at,
       vehicle: purchase.vehicle,
       salesSinceReceipt,
     });
@@ -247,12 +246,21 @@ export class VehiclePurchaseReversalService {
         tax_scheme: null,
         location_id: null,
         plate: null,
+        // Removing a plate resets the identity derived from it, as every plate change does.
+        ...(vehicle.plate
+          ? { ...VEHICLE_IDENTITY_RESET, identity_resolution_token: null }
+          : {}),
       }),
     });
     if (removed.count === 0) {
       throw blockedException(VEHICLE_PURCHASE_REVERSAL_BLOCKED.vehicleSold);
     }
-    await this.restoreOwner(tx, tenantId, vehicle.id, purchase.received_at!);
+    await this.restoreOwner(
+      tx,
+      tenantId,
+      vehicle.id,
+      purchase.previous_owner_customer_id,
+    );
     await this.postCounterEntry(tx, tenantId, purchase, reason);
     await this.auditService.recordTenantMutation(
       {
@@ -272,18 +280,25 @@ export class VehiclePurchaseReversalService {
     );
   }
 
-  /** The owner the stock intake ended gets the vehicle back; otherwise it has none. */
+  /** The owner the stock intake cleared gets the vehicle back; otherwise it has none. */
   private async restoreOwner(
     tx: Prisma.TransactionClient,
     tenantId: string,
     vehicleId: string,
-    receivedAt: Date,
+    previousOwnerId: string | null,
   ): Promise<void> {
+    // The customer can have been deleted since the intake.
+    const customer = previousOwnerId
+      ? await tx.customer.findFirst({
+          where: { id: previousOwnerId, tenant_id: tenantId },
+          select: { id: true },
+        })
+      : null;
     await setOwnerInTx(
       tx,
       partyWriteContext(tenantId),
       vehicleId,
-      await findOwnerEndedByIntake(tx, tenantId, vehicleId, receivedAt),
+      customer?.id ?? null,
       VehicleRecordSource.MANUAL,
     );
   }
@@ -315,44 +330,6 @@ export class VehiclePurchaseReversalService {
       tx,
     );
   }
-}
-
-/** Window around the receipt in which its own audit rows are written. */
-const INTAKE_WINDOW_MS = 10_000;
-
-async function findOwnerEndedByIntake(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  vehicleId: string,
-  receivedAt: Date,
-): Promise<string | null> {
-  const ended = await tx.vehicleParty.findFirst({
-    where: {
-      tenant_id: tenantId,
-      vehicle_id: vehicleId,
-      role: VehiclePartyRole.OWNER,
-      valid_to: dayToDate(viennaIsoDay(receivedAt)),
-    },
-    orderBy: { createdAt: 'desc' },
-    select: { customer_id: true },
-  });
-  if (ended) return ended.customer_id;
-  // An owner assigned on the intake day is withdrawn, not ended: only its audit row keeps it.
-  const withdrawn = await tx.auditLog.findFirst({
-    where: {
-      tenant_id: tenantId,
-      entity_type: 'VehicleParty',
-      action: AuditLogAction.DELETE,
-      before: { path: ['vehicle_id'], equals: vehicleId },
-      occurred_at: {
-        gte: new Date(receivedAt.getTime() - INTAKE_WINDOW_MS),
-        lte: new Date(receivedAt.getTime() + INTAKE_WINDOW_MS),
-      },
-    },
-    select: { before: true },
-  });
-  const before = withdrawn?.before as { customer_id?: string } | undefined;
-  return before?.customer_id ?? null;
 }
 
 function blockedException(

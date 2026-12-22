@@ -9,7 +9,8 @@ import {
  * AUT-3576: a received purchase is cancelled by a counter booking; nothing is deleted.
  * Rules (tested in vehicle-purchase.reversal.spec.ts):
  * - only a RECEIVED direct purchase (a trade-in belongs to its sale),
- * - only while the vehicle of this purchase is unsold and still in dealer stock,
+ * - only while the vehicle is unsold and still in the stock cycle this purchase opened (a later
+ *   intake or a sale take-back starts a new one),
  * - open preparation or reservation must be closed first (a sale draft has no cancel action, so it does
  *   not block; it can no longer be finalized once the vehicle left stock),
  * - the period of the receipt must be open (checked by the service: FISCAL_PERIOD_LOCKED).
@@ -28,10 +29,12 @@ export type VehiclePurchaseReversalRuleCode =
 export type VehiclePurchaseReversalFacts = {
   status: VehiclePurchaseStatus;
   acquisition_kind: VehicleAcquisitionKind;
+  received_at: Date | null;
   vehicle: {
     inventory_role: VehicleInventoryRole;
     stock_status: VehicleStockStatus | null;
     reserved_for_customer_id: string | null;
+    stock_received_at: Date | null;
   } | null;
   /** Invoiced or reversed sales of the vehicle since this receipt. */
   salesSinceReceipt: number;
@@ -54,7 +57,11 @@ export function findPurchaseReversalBlock(
     vehicle.inventory_role !== VehicleInventoryRole.CUSTOMER &&
     vehicle.stock_status !== null &&
     vehicle.stock_status !== VehicleStockStatus.SOLD;
-  if (!inStock || facts.salesSinceReceipt > 0) {
+  // The intake sets both dates to the same value.
+  const sameCycle =
+    inStock &&
+    vehicle.stock_received_at?.getTime() === facts.received_at?.getTime();
+  if (!sameCycle || facts.salesSinceReceipt > 0) {
     return blocked.vehicleSold;
   }
   if (vehicle.stock_status === VehicleStockStatus.IN_PREP) {

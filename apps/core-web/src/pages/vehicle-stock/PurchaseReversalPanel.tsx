@@ -88,7 +88,7 @@ export function PurchaseReversalPanel({ purchaseId, purchase, draft }: Props) {
   const { t } = useTranslation('vehicleStock')
   const access = useActionAccess()
   const visible = purchase?.status === 'RECEIVED' && can(access, 'vehicle_purchase.reverse')
-  const { data: status } = useVehiclePurchaseReversal(purchaseId, visible)
+  const { data: status, isError: statusFailed } = useVehiclePurchaseReversal(purchaseId, visible)
   const [open, setOpen] = useState(false)
   const { submit, pending } = useCancelPurchase(purchaseId, draft, () => setOpen(false))
 
@@ -102,7 +102,7 @@ export function PurchaseReversalPanel({ purchaseId, purchase, draft }: Props) {
   usePublishCurrentRecordActions('vehicle_purchase', record, definitions, runContext, access, t('purchase.title'))
 
   if (!visible) return null
-  const reason = blockedReason(t, status?.blockedCode)
+  const reason = statusFailed ? t('purchase.reversal.statusFailed') : blockedReason(t, status?.blockedCode)
 
   return (
     <div className="mt-4 flex flex-col items-start gap-1">
@@ -116,7 +116,7 @@ export function PurchaseReversalPanel({ purchaseId, purchase, draft }: Props) {
         aria-describedby={disabledReasonDescribedBy(REASON_ID, reason)}
       />
       <DisabledReason id={REASON_ID} reason={reason} />
-      <PurchaseReversalDialog open={open} pending={pending} onOpenChange={setOpen} onSubmit={(request) => void submit(request)} />
+      <PurchaseReversalDialog open={open} pending={pending} canCorrect={draft !== null} onOpenChange={setOpen} onSubmit={(request) => void submit(request)} />
     </div>
   )
 }

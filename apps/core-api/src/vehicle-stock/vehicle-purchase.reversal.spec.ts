@@ -4,14 +4,17 @@ import {
   type VehiclePurchaseReversalFacts,
 } from './vehicle-purchase.reversal.js';
 
+const receivedAt = new Date('2026-12-01T10:00:00.000Z');
 const vehicle = {
   inventory_role: 'USED' as const,
   stock_status: 'IN_STOCK' as const,
   reserved_for_customer_id: null,
+  stock_received_at: receivedAt,
 };
 const facts: VehiclePurchaseReversalFacts = {
   status: 'RECEIVED',
   acquisition_kind: 'DIRECT',
+  received_at: receivedAt,
   vehicle,
   salesSinceReceipt: 0,
 };
@@ -38,6 +41,15 @@ describe('findPurchaseReversalBlock (AUT-3576)', () => {
       },
     ],
     ['VEHICLE_SOLD', { vehicle: { ...vehicle, stock_status: 'SOLD' } }],
+    [
+      'VEHICLE_SOLD',
+      {
+        vehicle: {
+          ...vehicle,
+          stock_received_at: new Date('2026-12-02T10:00:00.000Z'),
+        },
+      },
+    ],
     ['IN_PREP', { vehicle: { ...vehicle, stock_status: 'IN_PREP' } }],
     ['RESERVED', { vehicle: { ...vehicle, stock_status: 'RESERVED' } }],
     ['RESERVED', { vehicle: { ...vehicle, reserved_for_customer_id: 'c1' } }],

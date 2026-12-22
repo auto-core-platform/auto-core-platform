@@ -189,10 +189,12 @@
       "confirm": "Cancel purchase",
       "confirmCorrect": "Cancel & correct",
       "hintLabel": "What cancelling does",
-      "consequences": "Counter-books and takes the car out of stock; the licence plate is cleared. Booked external and workshop costs are not carried over to a new purchase.",
+      "consequences": "Counter-books and takes the car out of stock; the licence plate is cleared. Booked external and workshop costs, equipment and the listing are not carried over to a new purchase.",
       "done": "Purchase cancelled",
       "failed": "Cancellation failed",
       "draftFailed": "Cancelled, but no new draft was created",
+      "draftIncomplete": "Data incomplete, correction not possible",
+      "statusFailed": "Status not loaded. Reload the page.",
       "blocked": {
         "tradeIn": "Trade-in: change it on the vehicle sale",
         "sold": "Vehicle sold or no longer in stock",

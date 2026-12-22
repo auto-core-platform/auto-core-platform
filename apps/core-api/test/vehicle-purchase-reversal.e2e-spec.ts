@@ -5,6 +5,7 @@ import { GlobalExceptionFilter } from '../src/common/index.js';
 import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
 import {
   createVehicleStockSuite,
+  creditInvoiceInFull,
   disposeVehicleStockSuite,
   fiscalLockDate,
   vin,
@@ -61,7 +62,11 @@ describe('Vehicle purchase reversal (e2e)', () => {
 
   const http = () => suite.app.getHttpServer();
   const owner = () => `Bearer ${suite.authToken}`;
-  const reverse = (id: string, auth = owner(), body: object = { reason: 'x' }) =>
+  const reverse = (
+    id: string,
+    auth = owner(),
+    body: object = { reason: 'x' },
+  ) =>
     request(http())
       .post(`/api/vehicle-purchases/${id}/reverse`)
       .set('Authorization', auth)
@@ -119,6 +124,15 @@ describe('Vehicle purchase reversal (e2e)', () => {
       vehicle_purchase_id: id,
       notes: 'Tippfehler beim Preis',
     });
+    const audit = await suite.prisma.auditLog.findFirstOrThrow({
+      where: {
+        entity_type: 'VehiclePurchase',
+        entity_id: id,
+        action: 'UPDATE',
+      },
+      orderBy: { occurred_at: 'desc' },
+    });
+    expect(audit.after).toMatchObject({ reason: 'Tippfehler beim Preis' });
     await request(http())
       .get(`/api/vehicle-stock/${vehicleId}`)
       .set('Authorization', owner())
@@ -129,29 +143,76 @@ describe('Vehicle purchase reversal (e2e)', () => {
     expect(await ledger(vehicleId)).toHaveLength(2);
   });
 
-  it('gives the vehicle back to the owner it had before the stock intake', async () => {
-    const tag = vin('REV3576B');
+  const patchOwner = (vehicleId: string, customerId: string | null) =>
+    request(http())
+      .patch(`/api/vehicles/${vehicleId}`)
+      .set('Authorization', owner())
+      .send({ customer_id: customerId })
+      .expect(200);
+
+  /** A customer vehicle whose owner has had it since an earlier day. */
+  const ownedSinceEarlier = async (tag: string) => {
     const created = await request(http())
       .post('/api/vehicles')
       .set('Authorization', owner())
       .send({
-        vin: tag,
+        vin: vin(tag),
         make: 'Volkswagen',
         model: 'Golf',
         year: 2018,
         customer_id: suite.sellerCustomerId,
       })
       .expect(201);
-    const existing = { id: created.body.id as string };
-    const { id } = await receive('REV3576B', 'CUSTOMER');
-    expect((await vehicleOf(existing.id)).customer_id).toBeNull();
+    const vehicleId = created.body.id as string;
+    await suite.prisma.vehicleParty.updateMany({
+      where: { tenant_id: suite.tenantId, vehicle_id: vehicleId },
+      data: { valid_from: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
+    });
+    return vehicleId;
+  };
 
-    await reverse(id).expect(201);
+  it.each([
+    ['assigned on the receipt day', 'REV3576J', 'same-day'],
+    ['since an earlier day', 'REV3576K', 'earlier'],
+    ['changed on the receipt day', 'REV3576L', 'changed'],
+    ['cleared on the receipt day', 'REV3576M', 'cleared'],
+  ])(
+    'restores exactly the owner at intake: %s',
+    async (_label, tag, history) => {
+      let vehicleId: string;
+      let expected: string | null = suite.sellerCustomerId;
+      if (history === 'same-day') {
+        const created = await request(http())
+          .post('/api/vehicles')
+          .set('Authorization', owner())
+          .send({
+            vin: vin(tag),
+            make: 'Volkswagen',
+            model: 'Golf',
+            year: 2018,
+            customer_id: suite.sellerCustomerId,
+          })
+          .expect(201);
+        vehicleId = created.body.id as string;
+      } else {
+        vehicleId = await ownedSinceEarlier(tag);
+      }
+      if (history === 'changed') {
+        await patchOwner(vehicleId, suite.buyerId);
+        expected = suite.buyerId;
+      }
+      if (history === 'cleared') {
+        await patchOwner(vehicleId, null);
+        expected = null;
+      }
+      const { id } = await receive(tag, 'VENDOR');
+      expect((await vehicleOf(vehicleId)).customer_id).toBeNull();
 
-    expect((await vehicleOf(existing.id)).customer_id).toBe(
-      suite.sellerCustomerId,
-    );
-  });
+      await reverse(id).expect(201);
+
+      expect((await vehicleOf(vehicleId)).customer_id).toBe(expected);
+    },
+  );
 
   it('requires a reason', async () => {
     const { id, vehicleId } = await receive('REV3576C', 'VENDOR');
@@ -191,8 +252,7 @@ describe('Vehicle purchase reversal (e2e)', () => {
     const refused = await request(http())
       .post(`/api/vehicle-sales/${sale.body.id}/finalize`)
       .set('Authorization', owner());
-    expect(refused.status).toBeGreaterThanOrEqual(400);
-    expect(refused.status).toBeLessThan(500);
+    expect(refused.status).toBe(409);
     expect(await ledger(vehicleId)).toHaveLength(2);
   });
 
@@ -209,6 +269,28 @@ describe('Vehicle purchase reversal (e2e)', () => {
     );
     const sold = await reverse(id).expect(409);
     expect(sold.body.code).toBe('VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD');
+  });
+
+  it('refuses a corrected purchase once an older draft sold the car and it came back', async () => {
+    const first = await receive('REV3576N', 'VENDOR');
+    const sale = await draftSale(first.vehicleId);
+    await reverse(first.id).expect(201);
+    const second = await receive('REV3576N', 'VENDOR');
+    expect(second.vehicleId).toBe(first.vehicleId);
+
+    const sold = await request(http())
+      .post(`/api/vehicle-sales/${sale.body.id}/finalize`)
+      .set('Authorization', owner())
+      .expect(201);
+    await creditInvoiceInFull(suite, sold.body.invoice.id as string);
+    await request(http())
+      .post(`/api/vehicle-sales/${sale.body.id}/reverse`)
+      .set('Authorization', owner())
+      .expect(201);
+    expect((await vehicleOf(second.vehicleId)).stock_status).toBe('IN_STOCK');
+
+    const refused = await reverse(second.id).expect(409);
+    expect(refused.body.code).toBe('VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD');
   });
 
   it('refuses a locked period and changes nothing', async () => {

@@ -242,3 +242,29 @@ export async function disposeVehicleStockSuite({
   }
   await teardownTestApp(app, basePrisma);
 }
+
+/** Credits a finalized vehicle sale invoice in full, the precondition for a take-back. */
+export async function creditInvoiceInFull(
+  { app, prisma, authToken }: VehicleStockSuite,
+  invoiceId: string,
+) {
+  const auth = `Bearer ${authToken}`;
+  const committed = await prisma.invoice.findFirstOrThrow({
+    where: { id: invoiceId },
+    select: { date: true },
+  });
+  const credit = await request(app.getHttpServer())
+    .post(`/api/invoices/${invoiceId}/credit-notes`)
+    .set('Authorization', auth)
+    .send({
+      date: committed.date.toISOString().slice(0, 10),
+      reason: 'Rücktritt',
+      mode: 'FULL',
+    })
+    .expect(201);
+  await request(app.getHttpServer())
+    .post(`/api/credit-notes/${credit.body.id}/finalize`)
+    .set('Authorization', auth)
+    .send({ expectedVersion: 1, idempotencyKey: `full-credit-${invoiceId}` })
+    .expect(201);
+}
