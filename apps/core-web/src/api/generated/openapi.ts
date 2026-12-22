@@ -4440,7 +4440,7 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopController_handOverVehicle"];
-        delete?: never;
+        delete: operations["WorkshopController_revertVehicleHandover"];
         options?: never;
         head?: never;
         patch?: never;
@@ -33502,6 +33502,25 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkshopOrderHandoverDto"];
                 };
+            };
+        };
+    };
+    WorkshopController_revertVehicleHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
