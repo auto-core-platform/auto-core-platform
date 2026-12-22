@@ -37,7 +37,7 @@ import { CheckInConflictDialog } from './CheckInConflictDialog'
 import { draftFromCheckIn, orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { buildUpdatePayload } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
-import { checkInPhotoState } from './check-in-review-photos'
+import { checkInPhotoState, liveSessionMedia, withoutMissingPhotos } from './check-in-review-photos'
 import { updateWorkshopCheckInDraft } from '@/api/workshop-check-in'
 import {
   buildOrderOfflineScopeKey,
@@ -173,6 +173,7 @@ function useCheckInTyrePhotos(enqueueOfflinePhoto: (file: File, id: string) => P
   }, [])
 
   const registerPreview = (mediaId: string, objectUrl: string) => {
+    previewUrlsRef.current.add(objectUrl)
     setLocalPreviewUrls((previous) => ({ ...previous, [mediaId]: objectUrl }))
   }
 
@@ -258,7 +259,7 @@ function CheckInConflictDialogHost({
     if (!snapshot || !fresh.data) return
     try {
       const updated = await updateWorkshopCheckInDraft(orderId, {
-        ...buildUpdatePayload(fresh.data.revision, snapshot),
+        ...buildUpdatePayload(fresh.data.revision, withoutMissingPhotos(snapshot, offline.queuedPhotos)),
       })
       replaceDraft(draftFromCheckIn(updated), updated.revision)
       localDraftRef.current = null
@@ -413,6 +414,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     persistDraftLocally,
     onServerDraftSaved,
     orderPrefill: orderPrefillFrom(orderQuery.data),
+    toServerSnapshot: (snapshot) => withoutMissingPhotos(snapshot, offlineRef.current?.queuedPhotos ?? []),
   })
 
   const onApplyLocalDraft = useCallback(
@@ -555,8 +557,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const vehicleLabel = formatVehicleLabel(orderQuery.data?.vehicle)
   const signaturePreviewUrl = getSignaturePreviewUrl(mediaQuery.data, signatureMediaId)
   const checkInMedia = useMemo(
-    () => getCheckInMediaList(mediaQuery.isError, mediaQuery.data, sessionMedia),
-    [mediaQuery.isError, mediaQuery.data, sessionMedia],
+    () => getCheckInMediaList(mediaQuery.isError, mediaQuery.data, liveSessionMedia(sessionMedia, offline.queuedPhotos)),
+    [mediaQuery.isError, mediaQuery.data, sessionMedia, offline.queuedPhotos],
   )
 
   if (checkInQuery.isError) {

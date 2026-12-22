@@ -1,0 +1,127 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
+import type { WorkshopCheckInMedia } from '@/api/workshop-check-in'
+import { WorkshopCheckInFlow } from './WorkshopCheckInFlow'
+
+const mocks = vi.hoisted(() => {
+  const record = {
+    id: 'check-in-1', status: 'DRAFT', revision: 1, signature_media_id: 'signature-1', signed_by_name: 'pilot customer',
+    condition_json: {}, damage_markers_json: [], items_left: '', key_count: 1, warning_lights: [], odometer: 87000, fuel_level: 50,
+  }
+  return {
+    record,
+    update: vi.fn(),
+    complete: vi.fn(),
+    order: { data: { id: 'order-1', status: 'INTAKE', order_number: 'WO-SYNTH-3918' } },
+    query: { data: record, refetch: vi.fn(async () => ({ data: record })) },
+    media: { data: [], refetch: vi.fn() },
+    queue: { photos: [] as Array<{ clientUploadId: string; status: string; nextRetryAt: null }> },
+  }
+})
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: 'ADMIN' } }) }))
+vi.mock('@/api/workshop', () => ({ useWorkshopOrder: () => mocks.order, useGenerateWorkshopPdf: () => vi.fn() }))
+vi.mock('@/api/workshop-check-in', () => ({
+  useWorkshopCheckIn: () => mocks.query,
+  useWorkshopCheckInMedia: () => mocks.media,
+  useWorkshopCheckInInspection: () => ({ data: undefined }),
+  useCreateWorkshopCheckIn: () => ({ mutateAsync: vi.fn() }),
+  useUpdateWorkshopCheckInDraft: () => ({ mutateAsync: mocks.update }),
+  useCompleteWorkshopCheckIn: () => ({ mutateAsync: mocks.complete, isPending: false }),
+  useUploadWorkshopCheckInMedia: () => ({ mutateAsync: vi.fn() }),
+}))
+vi.mock('./useCheckInOffline', () => ({
+  useCheckInOffline: () => ({
+    queuedPhotos: mocks.queue.photos,
+    persistDraftLocally: async () => undefined,
+    markDraftSynced: async () => undefined,
+    discardLocalDraft: async () => { mocks.queue.photos = [] },
+  }),
+}))
+vi.mock('./CheckInVehicleStep', () => ({ CheckInVehicleStep: () => null }))
+vi.mock('./CheckInConditionStep', () => ({
+  CheckInConditionStep: ({ onPatch, onMediaUploaded }: {
+    onPatch: (patch: object) => void
+    onMediaUploaded: (media: WorkshopCheckInMedia) => void
+  }) => (
+    <>
+      <button type="button" data-testid="mock-mark" onClick={() => onPatch({ damage_markers: [{ id: 'm', zone_id: 'ROOF', type: 'DENT', note: '', media_ids: ['lost'] }] })}>mark</button>
+      <button type="button" data-testid="mock-capture" onClick={() => onMediaUploaded({ id: 'lost', purpose: 'CHECK_IN', mime_type: 'image/png', size_bytes: 1, processing_status: 'PENDING' })}>capture</button>
+    </>
+  ),
+}))
+vi.mock('@/features/tyre-report/TyreMeasurementSection', () => ({ TyreMeasurementSection: () => null }))
+vi.mock('./CheckInReviewStep', () => ({
+  CheckInReviewStep: ({ onAcknowledgedChange, media }: { onAcknowledgedChange: (value: boolean) => void; media: WorkshopCheckInMedia[] }) => (
+    <div data-testid="check-in-step-review">
+      <output data-testid="mock-media">{media.map((item) => item.id).join(',')}</output>
+      <button type="button" data-testid="mock-acknowledge" onClick={() => onAcknowledgedChange(true)}>ack</button>
+    </div>
+  ),
+}))
+vi.mock('./CheckInSaveIndicator', () => ({ CheckInSaveIndicator: () => null }))
+vi.mock('./CheckInConflictDialog', () => ({
+  CheckInConflictDialog: ({ onDiscardLocal }: { onDiscardLocal: () => void }) => (
+    <button type="button" data-testid="mock-discard" onClick={onDiscardLocal}>discard</button>
+  ),
+}))
+
+beforeEach(() => {
+  mocks.queue.photos = [{ clientUploadId: 'lost', status: 'failed', nextRetryAt: null }]
+  mocks.update.mockResolvedValue({ revision: 2 })
+  mocks.complete.mockResolvedValue({})
+})
+afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+async function openCondition() {
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
+    <WorkshopCheckInFlow orderId="order-1" />
+  </MemoryRouter></QueryClientProvider>)
+  fireEvent.click(screen.getByTestId('check-in-next'))
+  await screen.findByTestId('mock-mark')
+}
+
+async function openReview() {
+  fireEvent.click(screen.getByTestId('check-in-next'))
+  await screen.findByTestId('check-in-step-review')
+  fireEvent.click(screen.getByTestId('mock-acknowledge'))
+}
+
+describe('check-in completion with photos (AUT-3918)', () => {
+  it('saves a marker whose photo upload gave up, without the photo, before completing', async () => {
+    await openCondition()
+    fireEvent.click(screen.getByTestId('mock-mark'))
+    await openReview()
+    fireEvent.click(screen.getByTestId('check-in-complete'))
+    await waitFor(() => expect(mocks.complete).toHaveBeenCalledTimes(1))
+    const lastSave = mocks.update.mock.calls.at(-1)?.[0]
+    expect(lastSave.body.damage_markers).toEqual([{ id: 'm', zone_id: 'ROOF', type: 'DENT', note: '', media_ids: [] }])
+    expect(mocks.update.mock.invocationCallOrder.at(-1)).toBeLessThan(mocks.complete.mock.invocationCallOrder[0])
+  })
+
+  it('does not complete when the final draft save fails', async () => {
+    mocks.update.mockRejectedValue(new Error('rejected'))
+    await openCondition()
+    fireEvent.click(screen.getByTestId('mock-mark'))
+    await openReview()
+    const savesBefore = mocks.update.mock.calls.length
+    fireEvent.click(screen.getByTestId('check-in-complete'))
+    await waitFor(() => expect(mocks.update.mock.calls.length).toBeGreaterThan(savesBefore))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(mocks.complete).not.toHaveBeenCalled()
+  })
+
+  it('forgets a never-uploaded photo once the local draft is discarded', async () => {
+    await openCondition()
+    fireEvent.click(screen.getByTestId('mock-capture'))
+    fireEvent.click(screen.getByTestId('check-in-next'))
+    await screen.findByTestId('check-in-step-review')
+    expect(screen.getByTestId('mock-media')).toHaveTextContent('lost')
+    fireEvent.click(screen.getByTestId('mock-discard'))
+    await waitFor(() => expect(screen.getByTestId('mock-media')).toBeEmptyDOMElement())
+  })
+})

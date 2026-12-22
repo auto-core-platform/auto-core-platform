@@ -2944,6 +2944,7 @@
       "signatureImageAlt": "Captured signature",
       "completedAt": "Completed on {{date}}",
       "noDamage": "No damage recorded",
+      "photoAlt": "Photo",
       "photosAria": "Photos without damage",
       "photoState": {
         "waiting": "Not uploaded yet",

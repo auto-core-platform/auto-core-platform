@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { createRetryCheckInUploadsAction } from '@/features/actions/page-control-actions'
 import { CheckInRegistryButton } from './CheckInRegistryButton'
 import { useTranslation } from 'react-i18next'
@@ -66,16 +66,6 @@ export function CheckInConditionStep({
   const [damageType, setDamageType] = useState<CheckInDamageType>('SCRATCH')
   const [note, setNote] = useState('')
   const [selectedMediaIds, setSelectedMediaIds] = useState<string[]>([])
-  const previewUrlsRef = useRef<Set<string>>(new Set())
-
-  useEffect(() => {
-    return () => {
-      for (const url of previewUrlsRef.current) {
-        URL.revokeObjectURL(url)
-      }
-      previewUrlsRef.current.clear()
-    }
-  }, [])
 
   const handleCapture = async (file: File) => {
     if (readOnly) {
@@ -84,9 +74,8 @@ export function CheckInConditionStep({
     const clientUploadId = generateId()
     setIsCapturing(true)
     try {
-      const preview = URL.createObjectURL(file)
-      previewUrlsRef.current.add(preview)
-      onRegisterPreview(clientUploadId, preview)
+      // The flow owns the URL: step 3 still shows it after this step is gone.
+      onRegisterPreview(clientUploadId, URL.createObjectURL(file))
       setSelectedMediaIds((previous) =>
         previous.includes(clientUploadId)
           ? previous
@@ -126,7 +115,8 @@ export function CheckInConditionStep({
       zone_id: zoneId,
       type: damageType,
       note: note.trim(),
-      media_ids: selectedMediaIds,
+      // A selected photo can be gone meanwhile (discarded draft, failed capture).
+      media_ids: selectedMediaIds.filter((id) => isCapturing || media.some((item) => item.id === id)),
     }
     onPatch({ damage_markers: [...draft.damage_markers, marker] })
     setNote('')

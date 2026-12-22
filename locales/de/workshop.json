@@ -2944,6 +2944,7 @@
       "signatureImageAlt": "Erfasste Unterschrift",
       "completedAt": "Abgeschlossen am {{date}}",
       "noDamage": "Keine Schäden aufgenommen",
+      "photoAlt": "Foto",
       "photosAria": "Fotos ohne Schaden",
       "photoState": {
         "waiting": "Noch nicht hochgeladen",

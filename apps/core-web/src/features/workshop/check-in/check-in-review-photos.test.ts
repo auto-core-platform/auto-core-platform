@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { CheckInQueuedPhotoRecord } from './check-in-offline-store'
 import { checkInFooterReason } from './check-in-complete-blocker'
-import { checkInPhotoBlock, pendingCheckInPhotos, unassignedPhotoIds } from './check-in-review-photos'
+import {
+  checkInPhotoBlock,
+  liveSessionMedia,
+  pendingCheckInPhotos,
+  unassignedPhotoIds,
+  withoutMissingPhotos,
+} from './check-in-review-photos'
 
 const queued = (clientUploadId: string, status: string, nextRetryAt: number | null) =>
   ({ clientUploadId, status, nextRetryAt }) as CheckInQueuedPhotoRecord
@@ -28,6 +34,20 @@ describe('check-in review photos (AUT-3918)', () => {
     const media = ['marked', 'free', 'fresh'].map((id) => ({ id, purpose: 'CHECK_IN' as const, mime_type: 'image/png', size_bytes: 1 }))
     const markers = [{ id: 'm', zone_id: 'ROOF' as const, type: 'DENT' as const, note: '', media_ids: ['marked'] }]
     expect(unassignedPhotoIds(media, { fresh: 'waiting', queuedOnly: 'waiting' }, markers)).toEqual(['free', 'fresh', 'queuedOnly'])
+  })
+
+  it('drops only given-up photos from a marker and keeps the marker', () => {
+    const snapshot = { damage_markers: [{ id: 'm', media_ids: ['gone', 'sending', 'saved'] }] } as unknown as Parameters<typeof withoutMissingPhotos>[0]
+    const sent = withoutMissingPhotos(snapshot, [queued('gone', 'failed', null), queued('sending', 'uploading', null)])
+    expect(sent.damage_markers).toEqual([{ id: 'm', media_ids: ['sending', 'saved'] }])
+    expect(withoutMissingPhotos(snapshot, [])).toBe(snapshot)
+  })
+
+  it('forgets a local photo that is neither queued nor confirmed', () => {
+    const entry = (id: string, processing_status: 'PENDING' | 'READY') =>
+      ({ id, processing_status, purpose: 'CHECK_IN' as const, mime_type: 'image/png', size_bytes: 1 })
+    const entries = [entry('discarded', 'PENDING'), entry('queued', 'PENDING'), entry('done', 'READY')]
+    expect(liveSessionMedia(entries, [queued('queued', 'queued', null)]).map((item) => item.id)).toEqual(['queued', 'done'])
   })
 
   it('names missing fields before waiting photos', () => {

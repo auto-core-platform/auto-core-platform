@@ -27,7 +27,7 @@ export function CheckInReviewThumbnails({
             {src ? (
               <img
                 src={src}
-                alt={t('checkIn.review.markerPhotoAlt')}
+                alt={t('checkIn.review.photoAlt')}
                 className="h-20 w-20 rounded-md border object-cover"
               />
             ) : (

@@ -56,7 +56,7 @@ describe('CheckInReviewStep shows what the signed record contains (AUT-3918)', (
     expect(screen.getByText('Winter')).toBeInTheDocument()
     expect(screen.getByText('Steinschlag')).toBeInTheDocument()
     expect(screen.getByText('Keine Schäden aufgenommen')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Schadensfoto' })).toHaveAttribute('src', 'blob:p1')
+    expect(screen.getByRole('img', { name: 'Foto' })).toHaveAttribute('src', 'blob:p1')
   })
 
   it('labels queued photos while the check-in is open, but not on the completed record', () => {

@@ -31,7 +31,11 @@ type Options = {
   ) => Promise<void>
   onServerDraftSaved?: (snapshot: CheckInDraftSnapshot) => Promise<void>
   orderPrefill?: CheckInOrderPrefill
+  /** Drops what the server would reject from the payload; the local draft keeps it for a later retry. */
+  toServerSnapshot?: (snapshot: CheckInDraftSnapshot) => CheckInDraftSnapshot
 }
+
+const unchanged = (snapshot: CheckInDraftSnapshot) => snapshot
 
 export function useCheckInDraftAutosave({
   orderId,
@@ -41,6 +45,7 @@ export function useCheckInDraftAutosave({
   persistDraftLocally,
   onServerDraftSaved,
   orderPrefill,
+  toServerSnapshot = unchanged,
 }: Options) {
   const { t } = useTranslation('workshop')
   const updateDraft = useUpdateWorkshopCheckInDraft()
@@ -48,6 +53,7 @@ export function useCheckInDraftAutosave({
   const onServerDraftSavedRef = useRef(onServerDraftSaved)
   const persistDraftLocallyRef = useRef(persistDraftLocally)
   const readOnlyRef = useRef(readOnly)
+  const toServerSnapshotRef = useRef(toServerSnapshot)
   const [draft, setDraft] = useState<CheckInDraftSnapshot | null>(null)
   const lastSavedRef = useRef<CheckInDraftSnapshot | null>(null)
   const revisionRef = useRef(1)
@@ -62,12 +68,14 @@ export function useCheckInDraftAutosave({
     readOnlyRef.current = readOnly
     recordRef.current = record
     onRevisionConflictRef.current = onRevisionConflict
+    toServerSnapshotRef.current = toServerSnapshot
   }, [
     onRevisionConflict,
     onServerDraftSaved,
     persistDraftLocally,
     readOnly,
     record,
+    toServerSnapshot,
     updateDraft,
   ])
 
@@ -96,15 +104,17 @@ export function useCheckInDraftAutosave({
         }
       }
       try {
+        const sent = toServerSnapshotRef.current(snapshot)
         const result = await updateDraftRef.current.mutateAsync({
           orderId,
-          body: buildUpdatePayload(revisionRef.current, snapshot),
+          body: buildUpdatePayload(revisionRef.current, sent),
         })
         if (signal.aborted) {
           return
         }
         revisionRef.current = result.revision
-        lastSavedRef.current = snapshot
+        // What the server holds: a dropped photo link is sent again once its upload succeeded.
+        lastSavedRef.current = sent
         await onServerDraftSavedRef.current?.(snapshot)
       } catch (error: unknown) {
         if (persistDraftLocallyRef.current) {
@@ -223,7 +233,10 @@ export function useCheckInDraftAutosave({
       return revisionRef.current
     }
     await triggerAutoSave(draft, { immediate: true })
-    return revisionRef.current
+    // `undefined` = the server does not hold this draft, so it must not be completed.
+    const saved = lastSavedRef.current
+    const stored = saved !== null && snapshotsEqual(saved, toServerSnapshotRef.current(draft))
+    return stored ? revisionRef.current : undefined
   }, [draft, readOnly, triggerAutoSave])
 
   const replaceDraft = useCallback(
