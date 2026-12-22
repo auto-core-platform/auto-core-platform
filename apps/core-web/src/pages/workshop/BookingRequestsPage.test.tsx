@@ -56,7 +56,7 @@ const request: BookingRequestItem = {
   openOrder: null,
 }
 
-const openOrder = { id: 'order-9', orderNumber: 'WO-2026-0010', scheduledStartAt: '2026-12-07T09:00:00.000Z' }
+const openOrder = { id: 'order-9', orderNumber: 'WO-2026-0010', scheduledStartAt: '2026-12-07T09:00:00.000Z', separateAllowed: false }
 
 const exactMatch: BookingRequestMatch = {
   customerStatus: 'MATCHED',
@@ -415,6 +415,26 @@ describe('BookingRequestsPage', () => {
     )
     expect(link.getAttribute('href')).toBe('/workshop/orders/order-9')
     expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual([copy.attach, copy.reject])
+  })
+
+  it('AUT-3776: offers a separate appointment next to an open order of another day and accepts without attaching', async () => {
+    mockList({ data: [{ ...request, openOrder: { ...openOrder, separateAllowed: true } }] })
+    const { accept } = mockMutations()
+    renderPage()
+    const card = screen.getByTestId('booking-request-card')
+    expect(within(card).getByTestId('booking-request-open-order').getAttribute('href')).toBe('/workshop/orders/order-9')
+    expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      copy.acceptSeparate,
+      copy.attach,
+      copy.reschedule,
+      copy.reject,
+    ])
+    fireEvent.click(within(card).getByRole('button', { name: copy.acceptSeparate }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.textContent).toContain(copy.acceptTitle)
+    fireEvent.click(await within(dialog).findByRole('button', { name: copy.acceptConfirm }))
+    await waitFor(() => expect(accept).toHaveBeenCalledTimes(1))
+    expect((accept.mock.calls[0]?.[0] as { data: Record<string, unknown> }).data).not.toHaveProperty('attachToOrderId')
   })
 
   it('attaches to the open order after the confirm dialog, without a customer or vehicle choice', async () => {

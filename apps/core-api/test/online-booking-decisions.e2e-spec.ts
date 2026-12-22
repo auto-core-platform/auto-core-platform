@@ -1446,6 +1446,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     plateNormalized: string,
     status: WorkshopOrderStatus = 'SCHEDULED',
     withStart = true,
+    startAt?: Date,
   ) {
     const customer = await prisma.customer.create({
       data: { tenant_id: tenantId, first_name: 'Max', last_name: 'Mustermann' },
@@ -1461,7 +1462,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         plate_normalized: plateNormalized,
       },
     });
-    const start = nextWindow().start;
+    const start = startAt ?? nextWindow().start;
     return prisma.workshopOrder.create({
       data: {
         tenant_id: tenantId,
@@ -1484,8 +1485,9 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
 
   it('AUT-1890: WHEN the plate has a live order THEN the list names it, and accept without attach still answers 409 VEHICLE_HAS_ACTIVE_ORDER', async () => {
     const plate = `A${randomUUID().slice(0, 6).toUpperCase()}`;
-    const order = await liveOrderFor(plate);
-    const { id } = await heldRequest({ plateNormalized: plate });
+    const { id, window } = await heldRequest({ plateNormalized: plate });
+    // AUT-3776: only an order on the requested day blocks a second one.
+    const order = await liveOrderFor(plate, 'SCHEDULED', true, window.start);
     const free = await heldRequest();
 
     const list = await request(app.getHttpServer())
@@ -1499,6 +1501,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       id: order.id,
       orderNumber: order.order_number,
       scheduledStartAt: order.scheduled_start_at?.toISOString(),
+      separateAllowed: false,
     });
     expect(items.find((item) => item.id === free.id)?.openOrder).toBeNull();
 
@@ -1511,6 +1514,45 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       orderId: order.id,
     });
     await expectStatus(id, 'HELD');
+  });
+
+  it('AUT-3776: WHEN the car is in the shop today and the request is for another day THEN the card names the order and accept books a second appointment', async () => {
+    const plate = `G${randomUUID().slice(0, 6).toUpperCase()}`;
+    const order = await liveOrderFor(plate, 'INTAKE', false);
+    const { id, window } = await heldRequest({ plateNormalized: plate });
+
+    const list = await request(app.getHttpServer())
+      .get('/api/online-booking/requests')
+      .set(headers(salesToken))
+      .expect(200);
+    const items = (
+      list.body as { items: Array<{ id: string; openOrder: unknown }> }
+    ).items;
+    expect(items.find((item) => item.id === id)?.openOrder).toEqual({
+      id: order.id,
+      orderNumber: order.order_number,
+      scheduledStartAt: null,
+      separateAllowed: true,
+    });
+
+    const res = await post(salesToken, `${id}/accept`, {
+      customerId: order.customer_id,
+      vehicleId: order.vehicle_id,
+    }).expect(200);
+    const orders = await prisma.workshopOrder.findMany({
+      where: { tenant_id: tenantId, vehicle_id: order.vehicle_id },
+      select: { id: true, status: true, scheduled_start_at: true },
+    });
+    expect(orders).toHaveLength(2);
+    expect(orders.find((row) => row.id === order.id)?.status).toBe('INTAKE');
+    const second = orders.find(
+      (row) => row.id === (res.body as { orderId: string }).orderId,
+    );
+    expect(second?.status).toBe('SCHEDULED');
+    expect(second?.scheduled_start_at?.toISOString()).toBe(
+      window.start.toISOString(),
+    );
+    await expectStatus(id, 'ACCEPTED');
   });
 
   it('AUT-1890: WHEN an advisor attaches the request to the live order THEN it is ACCEPTED, no second order exists, the wish is in the notes, the hold is released and the mail names the order appointment', async () => {

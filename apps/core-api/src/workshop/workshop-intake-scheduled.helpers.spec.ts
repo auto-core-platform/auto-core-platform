@@ -1,5 +1,9 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { resolveScheduledOrderTarget } from './workshop-intake-scheduled.helpers.js';
+import {
+  assertNoLiveOrderOnDays,
+  liveOrderSharesDay,
+  resolveScheduledOrderTarget,
+} from './workshop-intake-scheduled.helpers.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -116,5 +120,126 @@ describe('resolveScheduledOrderTarget', () => {
         vehicleId: 'v',
       }),
     ).toBeNull();
+  });
+});
+
+describe('a second appointment next to a live order (AUT-3776)', () => {
+  const now = new Date('2026-12-22T09:00:00Z');
+  const at = (iso: string) => new Date(iso);
+  const window = (start: string, end: string) => ({
+    start: at(start),
+    end: at(end),
+  });
+  const order = (
+    status: 'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS',
+    start: string | null,
+    end: string | null = null,
+  ) => ({
+    status,
+    scheduled_start_at: start ? at(start) : null,
+    scheduled_end_at: end ? at(end) : null,
+  });
+  const shares = (live: ReturnType<typeof order>, start: string, end: string) =>
+    liveOrderSharesDay(live, window(start, end), 'Europe/Vienna', now);
+
+  it('keeps a running order and a later day apart', () => {
+    expect(
+      shares(order('INTAKE', null), '2027-01-12T08:00Z', '2027-01-12T09:00Z'),
+    ).toBe(false);
+  });
+
+  it('a running order takes up today, and the days up to its planned end', () => {
+    const running = order(
+      'IN_PROGRESS',
+      '2026-12-20T08:00Z',
+      '2026-12-24T12:00Z',
+    );
+    expect(shares(running, '2026-12-22T14:00Z', '2026-12-22T15:00Z')).toBe(
+      true,
+    );
+    expect(shares(running, '2026-12-24T14:00Z', '2026-12-24T15:00Z')).toBe(
+      true,
+    );
+    expect(shares(running, '2026-12-25T08:00Z', '2026-12-25T09:00Z')).toBe(
+      false,
+    );
+  });
+
+  it('an overdue running order still takes up today', () => {
+    const overdue = order('INTAKE', '2026-12-10T08:00Z', '2026-12-10T12:00Z');
+    expect(shares(overdue, '2026-12-22T14:00Z', '2026-12-22T15:00Z')).toBe(
+      true,
+    );
+    expect(shares(overdue, '2026-12-23T08:00Z', '2026-12-23T09:00Z')).toBe(
+      false,
+    );
+  });
+
+  it('a planned order blocks its own days only, in the site time zone', () => {
+    // 23:30 UTC on 11.01. is already 12.01. in Vienna.
+    const planned = order(
+      'SCHEDULED',
+      '2027-01-11T23:30Z',
+      '2027-01-12T00:30Z',
+    );
+    expect(shares(planned, '2027-01-12T08:00Z', '2027-01-12T09:00Z')).toBe(
+      true,
+    );
+    expect(shares(planned, '2027-01-11T08:00Z', '2027-01-11T09:00Z')).toBe(
+      false,
+    );
+  });
+
+  it('an end at midnight does not reach into the next day', () => {
+    const planned = order(
+      'SCHEDULED',
+      '2027-01-11T20:00Z',
+      '2027-01-11T23:00Z',
+    );
+    expect(shares(planned, '2027-01-12T08:00Z', '2027-01-12T09:00Z')).toBe(
+      false,
+    );
+  });
+
+  it('a planned order without a start counts as today', () => {
+    const open = order('SCHEDULED', null);
+    expect(shares(open, '2026-12-22T14:00Z', '2026-12-22T15:00Z')).toBe(true);
+    expect(shares(open, '2027-01-12T08:00Z', '2027-01-12T09:00Z')).toBe(false);
+  });
+
+  it('asks only the live orders of this tenant, site and vehicle', async () => {
+    const findMany = jest.fn().mockResolvedValue([] as never);
+    const tx = { workshopOrder: { findMany } } as never;
+
+    await assertNoLiveOrderOnDays(tx, 'tenant-1', 'site-1', {
+      vehicleId: 'veh-1',
+    });
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          site_id: 'site-1',
+          vehicle_id: 'veh-1',
+          status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
+        },
+      }),
+    );
+  });
+
+  it('blocks every live order when the new order has no window', async () => {
+    const tx = {
+      workshopOrder: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ id: 'o-1', order_number: 'WO-1' }] as never),
+      },
+    } as never;
+
+    await expect(
+      assertNoLiveOrderOnDays(tx, 'tenant-1', 'site-1', { vehicleId: 'veh-1' }),
+    ).rejects.toMatchObject({
+      response: { code: 'VEHICLE_HAS_ACTIVE_ORDER', orderId: 'o-1' },
+    });
   });
 });

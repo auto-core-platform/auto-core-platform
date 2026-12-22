@@ -232,6 +232,7 @@ export function BookingAcceptDialog({
   target,
   label,
   reschedule,
+  separate = false,
   slot,
   onSlot,
   pending,
@@ -243,6 +244,8 @@ export function BookingAcceptDialog({
   target: BookingRequestItem | undefined
   label: string
   reschedule: boolean
+  /** AUT-3776: a second appointment next to the plate's live order, so nothing is attached. */
+  separate?: boolean
   slot: RescheduleSlot | null
   onSlot: (slot: RescheduleSlot | null) => void
   pending: boolean
@@ -252,7 +255,7 @@ export function BookingAcceptDialog({
   onConfirm: (payload: AcceptBookingRequestPayload) => void
 }) {
   const { t } = useTranslation('workshop')
-  const attachTo = reschedule ? null : (target?.openOrder ?? null)
+  const attachTo = reschedule || separate ? null : (target?.openOrder ?? null)
   return (
     <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto" aria-describedby="booking-accept-label">
