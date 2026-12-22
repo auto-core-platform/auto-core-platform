@@ -7,7 +7,7 @@ import type { Vendor } from '@/api/types'
 
 /** AUT-3701: saves send only the changed fields, with the values they were based on. */
 
-export function changedFields<P extends object>(draft: P, base: P) {
+export function diffVendorFields<P extends object>(draft: P, base: P) {
   const data: Partial<P> = {}
   const expected: Partial<P> = {}
   for (const key of Object.keys(draft) as Array<keyof P>) {

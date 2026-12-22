@@ -9,7 +9,7 @@ import deFinance from '../../../../../locales/de/finance.json'
 import { VendorAddressCard } from './VendorAddressCard'
 import { VendorBankCard } from './VendorBankCard'
 import { VendorContactDetails } from './vendor-contact-details'
-import { changedFields } from './vendor-concurrent-edit'
+import { diffVendorFields } from './vendor-concurrent-edit'
 import type { VendorContactsSave } from './vendor-contacts-draft'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
@@ -62,8 +62,8 @@ afterEach(() => vi.clearAllMocks())
 
 describe('changed fields only (AUT-3701)', () => {
   it('lists only the changed fields with their former values', () => {
-    expect(changedFields({ a: '1', b: '3' }, { a: '1', b: '2' })).toEqual({ data: { b: '3' }, expected: { b: '2' }, isEmpty: false })
-    expect(changedFields({ a: '1' }, { a: '1' }).isEmpty).toBe(true)
+    expect(diffVendorFields({ a: '1', b: '3' }, { a: '1', b: '2' })).toEqual({ data: { b: '3' }, expected: { b: '2' }, isEmpty: false })
+    expect(diffVendorFields({ a: '1' }, { a: '1' }).isEmpty).toBe(true)
   })
 
   it('WHEN only the BIC is changed THEN no IBAN is sent', async () => {

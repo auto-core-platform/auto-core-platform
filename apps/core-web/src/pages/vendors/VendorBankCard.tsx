@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatDateTime } from '@/lib/format/display'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
-import { changedFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
+import { diffVendorFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
 import { VendorConflictNotice } from './VendorConflictNotice'
 import {
   toBankDraft,
@@ -64,7 +64,7 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    const changes = changedFields(toBankPayload(draft), toBankPayload(base))
+    const changes = diffVendorFields(toBankPayload(draft), toBankPayload(base))
     const found = validateVendorBankChanges(changes.data)
     if (Object.keys(found).length > 0) {
       setErrors(found)

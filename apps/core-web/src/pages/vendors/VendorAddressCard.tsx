@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorCode, getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
-import { changedFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
+import { diffVendorFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
 import { VendorConflictNotice } from './VendorConflictNotice'
 import {
   ADDRESS_FIELD_BY_PAYLOAD_KEY,
@@ -76,7 +76,7 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
     event.preventDefault()
     setFieldError(null)
     conflicts.clear()
-    const changes = changedFields(toAddressPayload(draft), toAddressPayload(base))
+    const changes = diffVendorFields(toAddressPayload(draft), toAddressPayload(base))
     if (changes.isEmpty) {
       toast.info(t('vendors.detail.conflict.noChanges'))
       return

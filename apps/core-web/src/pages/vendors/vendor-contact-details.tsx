@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Vendor } from '@/api/types'
 import { isVendorEmailRefused, vendorEmailSchema } from './vendor-email-field'
-import { changedFields, useVendorConflict } from './vendor-concurrent-edit'
+import { diffVendorFields, useVendorConflict } from './vendor-concurrent-edit'
 import { VendorConflictNotice } from './VendorConflictNotice'
 import {
   buildContactsPayload,
@@ -91,7 +91,7 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
     setEmailError(emailOk ? null : invalid)
     setRowEmailErrors(rowErrors)
     if (!emailOk || Object.keys(rowErrors).length > 0) return
-    const changes = changedFields(
+    const changes = diffVendorFields(
       buildContactsPayload(email, phone, rows),
       buildContactsPayload(base.email, base.phone, base.rows),
     )
