@@ -251,7 +251,7 @@ function LineRow({
             control={form.control}
             name={`items.${index}.line_discount_value`}
             render={({ field }) => (
-              <div className="min-w-0 flex-1">
+              <div className="w-full min-w-0">
                 <LineDecimalInput
                   {...field}
                   kind="price"
