@@ -14602,6 +14602,28 @@
         "tags": [
           "Workshop"
         ]
+      },
+      "delete": {
+        "operationId": "WorkshopController_revertVehicleHandover",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
       }
     },
     "/api/workshop/orders/{id}/reschedule-notice": {
