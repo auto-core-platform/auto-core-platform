@@ -42,8 +42,10 @@ export function ShopSuppliesCard({
 
   const errors = validateShopSupplies(form, language)
   const hasErrors = Boolean(errors.percent || errors.capNet)
+  // Nothing is flagged before the first edit.
+  const shown = touched ? errors : {}
   const update = <K extends keyof ShopSuppliesForm>(key: K, value: ShopSuppliesForm[K]) => {
-    setDraft((current) => ({ ...(current ?? form), [key]: value }))
+    setDraft({ ...form, [key]: value })
   }
 
   const save = async (event: React.FormEvent) => {
@@ -86,13 +88,13 @@ export function ShopSuppliesCard({
             id="shop-supplies-percent"
             inputMode="decimal"
             value={form.percent}
-            aria-invalid={Boolean(errors.percent) && touched}
-            aria-describedby={errors.percent && touched ? 'shop-supplies-percent-error' : undefined}
+            aria-invalid={Boolean(shown.percent)}
+            aria-describedby={shown.percent ? 'shop-supplies-percent-error' : undefined}
             onChange={(event) => update('percent', event.target.value)}
           />
-          {errors.percent && touched ? (
+          {shown.percent ? (
             <p id="shop-supplies-percent-error" className="text-sm text-destructive">
-              {t(`legalEntities.shopSupplies.errors.percent.${errors.percent}`)}
+              {t(`legalEntities.shopSupplies.errors.percent.${shown.percent}`)}
             </p>
           ) : null}
         </div>
@@ -117,11 +119,11 @@ export function ShopSuppliesCard({
             id="shop-supplies-cap"
             inputMode="decimal"
             value={form.capNet}
-            aria-invalid={Boolean(errors.capNet) && touched}
-            aria-describedby={errors.capNet && touched ? 'shop-supplies-cap-error' : undefined}
+            aria-invalid={Boolean(shown.capNet)}
+            aria-describedby={shown.capNet ? 'shop-supplies-cap-error' : undefined}
             onChange={(event) => update('capNet', event.target.value)}
           />
-          {errors.capNet && touched ? (
+          {shown.capNet ? (
             <p id="shop-supplies-cap-error" className="text-sm text-destructive">
               {t('legalEntities.shopSupplies.errors.capNet.range')}
             </p>
