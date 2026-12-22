@@ -654,7 +654,7 @@ export class TyreStorageService {
         ? dto.plannedSwapOn
           ? new Date(dto.plannedSwapOn)
           : null
-        : dto.season
+        : dto.season && dto.season !== existing.season
           ? derivePlannedSwapOn(season, settings, this.clock.now())
           : existing.planned_swap_on;
 

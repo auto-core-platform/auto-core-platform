@@ -246,6 +246,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrderTasksController.returnStagedPartLine': op(
+    'workshop.task.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrderTasksController.updateTask': op(
     'workshop.task.update',
     BACK_OFFICE_DEMO,
