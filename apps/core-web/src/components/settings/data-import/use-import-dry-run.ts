@@ -61,6 +61,13 @@ export function useImportDryRunAction(params: {
     }
   })
 
+  // The source can change or be deleted while the upload is in flight; a late
+  // result must not restore a job the operator can no longer apply.
+  const isSuperseded = (requestId: number, requestedSource: string) =>
+    requestId !== requestCounter.current ||
+    selection.current.sourceSystem.trim() !== requestedSource ||
+    !selection.current.configuredSources.includes(requestedSource)
+
   const runDryRun = async () => {
     if (!params.file) {
       toast.error(t('dataImport.toast.selectCsv'))
@@ -106,15 +113,7 @@ export function useImportDryRunAction(params: {
             mapping: params.mapping,
             options,
           })
-      // The source can change or be deleted while the upload is in flight; a
-      // late result must not restore a job the operator can no longer apply.
-      if (
-        requestId !== requestCounter.current ||
-        selection.current.sourceSystem.trim() !== requestedSource ||
-        !selection.current.configuredSources.includes(requestedSource)
-      ) {
-        return
-      }
+      if (isSuperseded(requestId, requestedSource)) return
       params.onDryRunJob(job)
     } catch (error) {
       if (numberFormat.askFrom(error)) return
