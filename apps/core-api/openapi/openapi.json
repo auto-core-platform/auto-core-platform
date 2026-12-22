@@ -30466,6 +30466,55 @@
         ]
       }
     },
+    "/api/invoices/{id}/settlement/{paymentId}/reverse": {
+      "post": {
+        "operationId": "SettlementController_reverseExternalSettlement",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseTransferPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reverse a cash or card payment of an external cash register with a reason (OWNER/ADMIN)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
     "/api/invoices/{id}/credit-payouts": {
       "post": {
         "operationId": "SettlementController_recordCreditPayout",
@@ -75261,6 +75310,7 @@
             "type": "string",
             "enum": [
               "SETTLED",
+              "SETTLED_EXTERNAL",
               "REVERSED"
             ]
           },
@@ -75279,7 +75329,7 @@
           "reference": {
             "type": "string",
             "nullable": true,
-            "description": "Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN."
+            "description": "Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN."
           },
           "manual": {
             "type": "boolean",
@@ -75288,6 +75338,11 @@
           "reversalReason": {
             "type": "string",
             "nullable": true
+          },
+          "reversedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the user who reversed a cash or card payment."
           }
         },
         "required": [
@@ -75343,7 +75398,7 @@
             ]
           },
           "bankPayments": {
-            "description": "Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total.",
+            "description": "Payment history: all bank allocations plus external and reversed cash/card payments. Sum SETTLED entries for the active bank payment total.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BankPaymentHistoryItemDto"

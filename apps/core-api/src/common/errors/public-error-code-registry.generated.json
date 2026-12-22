@@ -4002,6 +4002,10 @@
       "public": true,
       "params": []
     },
+    "SETTLEMENT_NOT_REVERSIBLE": {
+      "public": true,
+      "params": []
+    },
     "SIGNATURE_CLIENT_REQUIRED": {
       "public": true,
       "params": []

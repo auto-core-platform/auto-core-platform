@@ -1,7 +1,11 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useRecordTransferPayment, useReverseTransferPayment } from '@/api/useTransferPayments'
+import {
+  useRecordTransferPayment,
+  useReverseExternalSettlement,
+  useReverseTransferPayment,
+} from '@/api/useTransferPayments'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import {
@@ -129,10 +133,11 @@ type ReasonDialogProps = {
   onClose: () => void
   /** Called with the trimmed, non-empty reason. */
   onSubmit: (reason: string) => void
+  hint?: { label: string; text: string }
 }
 
 /** Dialog that asks for a required reason before a reversal (shared by transfers and credit bookings). */
-export function ReasonDialog({ open, title, pending, onClose, onSubmit }: ReasonDialogProps) {
+export function ReasonDialog({ open, title, pending, onClose, onSubmit, hint }: ReasonDialogProps) {
   const { t } = useTranslation('finance')
   const ids = { reason: useId(), hint: useId() }
   const [text, setText] = useState('')
@@ -150,7 +155,10 @@ export function ReasonDialog({ open, title, pending, onClose, onSubmit }: Reason
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <div className="space-y-1">
-          <Label htmlFor={ids.reason} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.reason')}</Label>
+          <div className="flex items-center gap-1">
+            <Label htmlFor={ids.reason} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.reason')}</Label>
+            {hint ? <InfoHint label={hint.label}>{hint.text}</InfoHint> : null}
+          </div>
           <Textarea
             id={ids.reason}
             aria-required
@@ -205,6 +213,35 @@ export function ReverseTransferDialog({ invoiceId, paymentId, onClose }: Reverse
               onClose()
             },
             onError: (error) => toast.error(getErrorMessage(error, t('settlement.transfer.reverseFailed'))),
+          },
+        )
+      }}
+    />
+  )
+}
+
+/** Storno of a cash or card payment with an external receipt; the register has to be reversed by hand (AUT-3319). */
+export function ReverseExternalSettlementDialog({ invoiceId, paymentId, onClose }: ReverseProps) {
+  const { t } = useTranslation('finance')
+  const reverse = useReverseExternalSettlement(invoiceId)
+  return (
+    <ReasonDialog
+      key={paymentId ?? 'none'}
+      open={paymentId !== null}
+      title={t('settlement.externalReversal.title')}
+      hint={{ label: t('settlement.externalReversal.hintLabel'), text: t('settlement.externalReversal.hint') }}
+      pending={reverse.isPending}
+      onClose={onClose}
+      onSubmit={(reason) => {
+        if (!paymentId) return
+        reverse.mutate(
+          { paymentId, reason },
+          {
+            onSuccess: () => {
+              toast.success(t('settlement.externalReversal.reversed'))
+              onClose()
+            },
+            onError: (error) => toast.error(getErrorMessage(error, t('settlement.externalReversal.failed'))),
           },
         )
       }}

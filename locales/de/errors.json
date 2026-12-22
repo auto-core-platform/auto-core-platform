@@ -957,6 +957,7 @@
     "SETTLEMENT_AMOUNT_MISMATCH": "Abrechnungsbetrag stimmt nicht überein.",
     "SETTLEMENT_NOTHING_OUTSTANDING": "Bei dieser Rechnung ist nichts offen.",
     "SETTLEMENT_NOT_IN_SLICE": "Abrechnung liegt nicht im Slice.",
+    "SETTLEMENT_NOT_REVERSIBLE": "Nur eine Bar- oder Kartenzahlung mit externem Kassenbeleg kann hier storniert werden.",
     "SIGNATURE_CLIENT_REQUIRED": "Bitte das Tablet wählen, auf dem der Kunde unterschreibt.",
     "SIGNATURE_CUSTOMER_ERASED": "Der Kunde ist gelöscht. Keine neue Unterschrift möglich.",
     "SIGNATURE_LINK_EMAIL_INCOMPLETE": "Für den Unterschriftslink fehlt die E-Mail-Adresse des Kunden.",

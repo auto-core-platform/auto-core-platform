@@ -50,6 +50,10 @@ import {
 import { hashSettlementRecordRequest } from './settlement-request-hash.js';
 import { SETTLEMENT_ERROR_CODES } from './settlement.constants.js';
 import { mapSettlementResponse } from './settlement.mapper.js';
+import {
+  loadReversalActorNames,
+  toPaymentHistoryItem,
+} from './payment-history.js';
 import type { RecordSettlementDto } from './dto/record-settlement.dto.js';
 import type { ReconcileSettlementDto } from './dto/record-settlement.dto.js';
 import type { CancelFiscalReceiptDto } from './dto/record-settlement.dto.js';
@@ -127,7 +131,8 @@ export class SettlementService {
         },
       }),
       this.prisma.payment.findMany({
-        // History: every bank allocation plus reversed payments of any method (cash/card Storno, AUT-2542).
+        // History: every bank allocation plus reversed payments of any method (cash/card Storno, AUT-2542)
+        // and external cash/card payments, which can be reversed there (AUT-3319).
         where: {
           ...paymentScope,
           OR: [
@@ -137,7 +142,11 @@ export class SettlementService {
                 in: [PaymentMethod.CREDIT_REFUND, PaymentMethod.CREDIT_OFFSET],
               },
             },
-            { status: PaymentStatus.REVERSED },
+            {
+              status: {
+                in: [PaymentStatus.SETTLED_EXTERNAL, PaymentStatus.REVERSED],
+              },
+            },
           ],
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -148,6 +157,7 @@ export class SettlementService {
           amount: true,
           currency: true,
           external_receipt_date: true,
+          external_receipt_number: true,
           bank_transaction_id: true,
           transfer_date: true,
           transfer_reference: true,
@@ -169,42 +179,15 @@ export class SettlementService {
       ).toFixed(2),
     };
     if (!bankPayments.length) return settlement;
+    const reversedBy = await loadReversalActorNames(
+      this.prisma,
+      tenantId,
+      bankPayments,
+    );
     return {
       ...settlement,
-      bankPayments: bankPayments.map(
-        ({
-          bank_transaction,
-          bank_transaction_id,
-          external_receipt_date,
-          transfer_date,
-          transfer_reference,
-          reversal_reason,
-          ...allocation
-        }) => {
-          // A bank transfer without a statement row was recorded by hand (AUT-2640).
-          const creditMovement =
-            allocation.method === PaymentMethod.CREDIT_REFUND ||
-            allocation.method === PaymentMethod.CREDIT_OFFSET;
-          const manual =
-            creditMovement ||
-            (allocation.method === PaymentMethod.BANK_TRANSFER &&
-              bank_transaction_id === null);
-          return {
-            ...allocation,
-            amount: allocation.amount.toFixed(2),
-            manual,
-            bookingDate:
-              (
-                bank_transaction?.booking_date ??
-                transfer_date ??
-                external_receipt_date
-              )
-                ?.toISOString()
-                .slice(0, 10) ?? null,
-            reference: bank_transaction?.bank_ref ?? transfer_reference ?? null,
-            reversalReason: manual ? reversal_reason : null,
-          };
-        },
+      bankPayments: bankPayments.map((row) =>
+        toPaymentHistoryItem(row, reversedBy.get(row.id)),
       ),
     };
   }
@@ -642,6 +625,8 @@ export class SettlementService {
           }),
           external_receipt_number: params.dto.externalReceiptNumber,
           external_receipt_date: new Date(params.dto.externalReceiptDate!),
+          // Status to restore when the payment is reversed (AUT-3319).
+          bank_reopen_status: params.invoice.status,
         },
       });
       await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {

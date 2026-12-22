@@ -375,7 +375,8 @@
       "reversed": "Reversed",
       "sourceTransfer": "Bank transfer (manual)",
       "reverse": "Reverse",
-      "reversalReason": "Reason: {{reason}}"
+      "reversalReason": "Reason: {{reason}}",
+      "reversedBy": "Reversed by {{name}}"
     },
     "fiscalOff": "Payment via bank reconciliation",
     "adminOnly": "Payment by cashier/admin",
@@ -415,6 +416,13 @@
       "reconcileFinished": "Reconcile finished — check payment status.",
       "cancellationSubmitted": "Cancellation submitted — reconcile if needed.",
       "recorded": "Settlement recorded"
+    },
+    "externalReversal": {
+      "title": "Reverse payment",
+      "hintLabel": "Cash register hint",
+      "hint": "Also reverse it in the cash register.",
+      "reversed": "Payment reversed.",
+      "failed": "The payment could not be reversed."
     },
     "transfer": {
       "record": "Record transfer",

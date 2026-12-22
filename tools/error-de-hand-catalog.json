@@ -792,6 +792,7 @@
   "SESSION_NOT_FOUND": "Dieser Werkstattbefehl ist abgelaufen. Bitte formulieren Sie ihn neu.",
   "SETTLEMENT_AMOUNT_MISMATCH": "Abrechnungsbetrag stimmt nicht überein.",
   "SETTLEMENT_NOTHING_OUTSTANDING": "Bei dieser Rechnung ist nichts offen.",
+  "SETTLEMENT_NOT_REVERSIBLE": "Nur eine Bar- oder Kartenzahlung mit externem Kassenbeleg kann hier storniert werden.",
   "SETTLEMENT_NOT_IN_SLICE": "Abrechnung liegt nicht im Slice.",
   "SITE_MISMATCH": "Der genannte Standort ist nicht der aktive Standort.",
   "SOURCE_CONFLICT": "Mehrere Katalogversionen überschneiden sich. Manuelle Klärung erforderlich.",

@@ -93,7 +93,7 @@ export function mapFiscalReceiptSummary(
   };
 }
 
-function userDisplayName(
+export function userDisplayName(
   user: Pick<User, 'firstName' | 'lastName' | 'email'> | null,
 ): string | null {
   if (!user) return null;

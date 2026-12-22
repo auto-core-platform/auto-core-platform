@@ -10,6 +10,7 @@ import type { BankPaymentHistoryItem, SettlementResponse } from '@/api/useInvoic
 
 const recordMutate = vi.hoisted(() => vi.fn())
 const reverseMutate = vi.hoisted(() => vi.fn())
+const reverseExternalMutate = vi.hoisted(() => vi.fn())
 let currentAccess: Access = accessForRole('OWNER')
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => currentAccess }))
@@ -22,6 +23,7 @@ vi.mock('@/api/useCreditMovements', () => ({
 vi.mock('@/api/useTransferPayments', () => ({
   useRecordTransferPayment: () => ({ mutate: recordMutate, isPending: false }),
   useReverseTransferPayment: () => ({ mutate: reverseMutate, isPending: false }),
+  useReverseExternalSettlement: () => ({ mutate: reverseExternalMutate, isPending: false }),
 }))
 
 afterEach(() => {
@@ -172,5 +174,33 @@ describe('customer credit actions in the payments card (AUT-2945)', () => {
     expect(within(offset).getByText(deFinance.settlement.credit.sourceOffset)).toBeInTheDocument()
     fireEvent.click(within(payout).getByTestId('reverse-transfer'))
     expect(screen.getByText(deFinance.settlement.credit.reverseTitle)).toBeInTheDocument()
+  })
+})
+
+describe('Storno of external cash and card payments (AUT-3319)', () => {
+  const cash = (over: Partial<BankPaymentHistoryItem> = {}): BankPaymentHistoryItem =>
+    manual({ id: 'c1', method: 'CASH', status: 'SETTLED_EXTERNAL', manual: false, reference: 'KB-1', ...over })
+
+  it('reverses with the trimmed reason and shows the cash register hint', () => {
+    currentAccess = accessForRole('ADMIN')
+    card(withPayments([cash()]))
+    fireEvent.click(screen.getByTestId('reverse-settlement'))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText(deFinance.settlement.externalReversal.hintLabel)).toBeInTheDocument()
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: ' Falsche Rechnung ' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.settlement.transfer.reverseSubmit }))
+    expect(reverseExternalMutate).toHaveBeenCalledWith({ paymentId: 'c1', reason: 'Falsche Rechnung' }, expect.anything())
+  })
+
+  it('offers no Storno without the cash right', () => {
+    currentAccess = accessForRole('ACCOUNTING')
+    card(withPayments([cash()]))
+    expect(screen.queryByTestId('reverse-settlement')).not.toBeInTheDocument()
+  })
+
+  it('keeps reason and person on the reversed row', () => {
+    card(withPayments([cash({ status: 'REVERSED', reversalReason: 'Falsche Rechnung', reversedByName: 'Anna Admin' })]))
+    expect(screen.getByText('Grund: Falsche Rechnung · Storniert von Anna Admin')).toBeInTheDocument()
+    expect(screen.queryByTestId('reverse-settlement')).not.toBeInTheDocument()
   })
 })

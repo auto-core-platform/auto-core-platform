@@ -193,6 +193,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'SettlementController.reverseExternalSettlement': op(
+    'invoice.settlement.record',
+    ADMINS,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'SettlementController.recordTransferPayment': op(
     'invoice.transfer.record',
     ADMINS_ACCOUNTING,
