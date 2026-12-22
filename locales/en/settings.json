@@ -2062,6 +2062,7 @@
       },
       "invalidFieldsNotSaved": "Invalid fields are not saved.",
       "errors": {
+        "nameRequired": "Enter a name.",
         "paymentTermsDaysRequired": "Payment terms (days) is required.",
         "paymentTermsDaysRange": "Please enter a whole number between 0 and 365."
       },

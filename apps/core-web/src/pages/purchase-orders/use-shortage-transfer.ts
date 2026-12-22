@@ -1,3 +1,4 @@
+import { formatQuantityInput } from '@/lib/format'
 import { useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -35,7 +36,7 @@ export function shortageTransferPrefill({ shortage, site }: ShortageTransferTarg
       name: shortage.description,
       unit: shortage.catalogItemUnit ?? undefined,
     },
-    quantity: String(Number(shortage.shortageQuantity)),
+    quantity: formatQuantityInput(shortage.shortageQuantity),
     context: { note: '', neededBy: transferNeededBy(shortage.scheduledStartAt), workshopOrderId: shortage.workshopOrderId },
     workshopOrder: { id: shortage.workshopOrderId, number: shortage.workshopOrderNumber },
   }
