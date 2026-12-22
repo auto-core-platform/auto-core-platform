@@ -536,8 +536,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     };
     this.logger.error(JSON.stringify(logPayload), exception.stack);
 
+    // Prisma texts quote the failing query including tenant ids, so no environment sends them.
     const message =
-      process.env.NODE_ENV === 'production'
+      process.env.NODE_ENV === 'production' ||
+      exception.name.startsWith('PrismaClient')
         ? this.serverErrorMessage(context.requestId)
         : exception.message;
     return {

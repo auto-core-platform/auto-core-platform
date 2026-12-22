@@ -2726,6 +2726,12 @@
         "partial": "Import teilweise rückgängig gemacht ({{blockedCount}} Datensätze blockiert).",
         "started": "Import wird rückgängig gemacht.",
         "failed": "Import konnte nicht rückgängig gemacht werden."
+      },
+      "prices": {
+        "title": "Preise",
+        "cost": "EK",
+        "retail": "VK",
+        "removed": "Neuer Artikel wird entfernt"
       }
     }
   },

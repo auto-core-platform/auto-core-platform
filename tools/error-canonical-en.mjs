@@ -406,6 +406,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The dry-run has expired. Upload the file again and run the dry-run again.',
   IMPORT_JOB_NOT_FOUND:
     'The import was not found. Open an existing import or upload the file again.',
+  IMPORT_JOB_UNDO_FAILED: 'The import could not be undone. Nothing was changed.',
   IMPORT_JOB_PURGED:
     'The prepared import data was deleted. Upload the file again and run the dry-run again.',
   IMPORT_JOB_STALE:

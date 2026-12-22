@@ -18,6 +18,8 @@ export const GUARD_MODELS = [
   'inventoryTransaction',
   'invoiceItem',
   'purchaseOrderItem',
+  'salesOrderItem',
+  'importJobRow',
   'auditLog',
   'customerConsent',
   'customerContactPoint',

@@ -45,6 +45,7 @@ const GUARD_MODELS = [
   'inventoryTransaction',
   'invoiceItem',
   'purchaseOrderItem',
+  'salesOrderItem',
   'auditLog',
   'customerConsent',
   'customerContactPoint',
@@ -241,13 +242,18 @@ function applyJobUpdate(
 }
 
 function selectRows(db: FakeDb, where: Record<string, unknown>, take?: number) {
-  const actions = (where.action as { in?: ImportRowAction[] } | undefined)?.in;
+  const actionFilter = where.action as
+    ImportRowAction | { in: ImportRowAction[] } | undefined;
+  const actions =
+    typeof actionFilter === 'string' ? [actionFilter] : actionFilter?.in;
+  const entityIds = (where.entity_id as { in?: string[] } | undefined)?.in;
   const cursor = (where.row_no as { gt?: number } | undefined)?.gt;
   const undoneFilter = where.undone_at as { not?: null } | null | undefined;
   const entityIdFilter = where.entity_id as { not?: null } | null | undefined;
   const rows = db.rows
     .filter((row) => {
       if (actions && !actions.includes(row.action)) return false;
+      if (entityIds && !entityIds.includes(row.entity_id ?? '')) return false;
       if (undoneFilter === null && row.undone_at !== null) return false;
       if (undoneFilter && 'not' in undoneFilter && row.undone_at === null) {
         return false;
@@ -268,15 +274,15 @@ function selectHistories(
   take?: number,
 ) {
   const cursor = (where.id as { gt?: string } | undefined)?.gt;
-  const oldCostFilter = where.old_cost as { not?: null } | undefined;
+  const oldPriceFilter = where.OR as unknown[] | undefined;
   const histories = db.histories
     .filter((history) => {
       if (history.tenant_id !== where.tenant_id) return false;
       if (history.import_job_id !== where.import_job_id) return false;
       if (
-        oldCostFilter &&
-        'not' in oldCostFilter &&
-        history.old_cost === null
+        oldPriceFilter &&
+        history.old_cost === null &&
+        history.old_retail === null
       ) {
         return false;
       }
@@ -511,6 +517,20 @@ function createHarness(
     count: jest.fn(
       async ({ where }: { where: Record<string, unknown> }) =>
         selectRows(db, where).length,
+    ),
+    updateMany: jest.fn(
+      async ({
+        where,
+        data,
+      }: {
+        where: { entity_id: string };
+        data: { undone_at: Date };
+      }) => {
+        for (const row of db.rows) {
+          if (row.entity_id === where.entity_id) row.undone_at = data.undone_at;
+        }
+        return { count: 1 };
+      },
     ),
     update: jest.fn(
       async ({
@@ -1351,10 +1371,14 @@ describe('ImportUndoService', () => {
         throw new Error(rawMessage);
       });
 
-      const job = await harness.service.undoJob(JOB_ID);
+      await expect(harness.service.undoJob(JOB_ID)).rejects.toMatchObject({
+        response: {
+          code: 'IMPORT_JOB_UNDO_FAILED',
+          message: 'The import could not be undone; nothing was changed',
+        },
+      });
 
-      expect(job.status).toBe(ImportJobStatus.APPLIED);
-      expect(JSON.stringify(job)).not.toContain('violates not-null constraint');
+      expect(harness.db.job.status).toBe(ImportJobStatus.APPLIED);
       expect(harness.undoOutcome()?.blocked_reasons).toEqual({
         'cust-1': UNDO_BLOCKED_REASONS.ROW_ERROR,
       });
@@ -1406,13 +1430,20 @@ describe('ImportUndoService', () => {
       histories: FakeHistory[],
       entities: Record<string, Record<string, unknown>>,
       refs: Record<string, Record<string, unknown>[]> = {},
+      createdIds: string[] = [],
     ) {
       return createHarness({
         entityType: ImportEntityType.SUPPLIER_PRICE_LIST,
         // A price list apply stages one UPDATE row per changed entry, like the
         // generic dry-run staging does; the purge gate checks their presence.
         rows: histories.map((history, index) =>
-          makeRow(index + 1, ImportRowAction.UPDATE, history.catalog_item_id),
+          makeRow(
+            index + 1,
+            createdIds.includes(history.catalog_item_id)
+              ? ImportRowAction.CREATE
+              : ImportRowAction.UPDATE,
+            history.catalog_item_id,
+          ),
         ),
         histories,
         entities,
@@ -1425,6 +1456,80 @@ describe('ImportUndoService', () => {
       id,
       tenant_id: TENANT_ID,
       updatedAt: BEFORE_APPLIED_AT,
+    });
+
+    const editedLater = (id: string) => ({
+      entity_id: id,
+      occurred_at: new Date(BEFORE_APPLIED_AT.getTime() + 365 * 86_400_000),
+    });
+
+    it('restores prices of an article that is already on invoices', async () => {
+      const harness = priceHarness(
+        [makeHistory(1, 'item-1', 15)],
+        { 'item-1': catalogItem('item-1') },
+        {
+          invoiceItem: [{ id: 'ii-1', catalog_item_id: 'item-1' }],
+          inventoryTransaction: [{ id: 'it-1', item_id: 'item-1' }],
+        },
+      );
+
+      const job = await harness.service.undoJob(JOB_ID);
+
+      expect(job.status).toBe(ImportJobStatus.UNDONE);
+      expect(harness.db.updatedEntities).toEqual([
+        { id: 'item-1', data: { cost_price: 15, retail_price: 35 } },
+      ]);
+    });
+
+    it('removes an article the import created that has no movements', async () => {
+      const harness = priceHarness(
+        [makeHistory(1, 'item-new', null)],
+        { 'item-new': catalogItem('item-new') },
+        {},
+        ['item-new'],
+      );
+
+      const job = await harness.service.undoJob(JOB_ID);
+
+      expect(job.status).toBe(ImportJobStatus.UNDONE);
+      expect(harness.db.deletedEntityIds).toEqual(['item-new']);
+      expect(harness.undoOutcome()).toMatchObject({ deleted: 1, blocked: 0 });
+      expect(harness.db.rows[0].undone_at).not.toBeNull();
+    });
+
+    it('keeps a created article that has a stock movement', async () => {
+      const harness = priceHarness(
+        [makeHistory(1, 'item-new', null)],
+        { 'item-new': catalogItem('item-new') },
+        { inventoryTransaction: [{ id: 'it-1', item_id: 'item-new' }] },
+        ['item-new'],
+      );
+
+      const job = await harness.service.undoJob(JOB_ID);
+
+      expect(job.status).toBe(ImportJobStatus.APPLIED);
+      expect(harness.db.deletedEntityIds).toEqual([]);
+      expect(harness.undoOutcome()?.blocked_reasons).toEqual({
+        'item-new': UNDO_BLOCKED_REASONS.DOWNSTREAM_STOCK_MOVEMENT,
+      });
+    });
+
+    it('answers with an error when no price could be written back', async () => {
+      const harness = priceHarness([makeHistory(1, 'item-1', 15)], {
+        'item-1': catalogItem('item-1'),
+      });
+      const doubles = harness.prisma as unknown as {
+        catalogItem: { updateMany: jest.Mock };
+      };
+      doubles.catalogItem.updateMany.mockImplementation(() => {
+        throw new Error('write failed');
+      });
+
+      await expect(harness.service.undoJobHttp(JOB_ID)).rejects.toMatchObject({
+        response: { code: 'IMPORT_JOB_UNDO_FAILED' },
+      });
+      expect(harness.db.job.status).toBe(ImportJobStatus.APPLIED);
+      expect(harness.db.histories).toHaveLength(1);
     });
 
     it('restores prices and deletes the history row', async () => {
@@ -1449,7 +1554,7 @@ describe('ImportUndoService', () => {
           makeHistory(2, 'item-blocked', 16),
         ],
         { 'item-blocked': catalogItem('item-blocked') },
-        { invoiceItem: [{ id: 'ii-1', catalog_item_id: 'item-blocked' }] },
+        { auditLog: [editedLater('item-blocked')] },
       );
 
       const job = await harness.service.undoJob(JOB_ID);
@@ -1460,7 +1565,7 @@ describe('ImportUndoService', () => {
         restored: 0,
         blocked: 1,
         blocked_reasons: {
-          'item-blocked': UNDO_BLOCKED_REASONS.DOWNSTREAM_INVOICE,
+          'item-blocked': UNDO_BLOCKED_REASONS.MODIFIED_SINCE_IMPORT,
         },
       });
       expect(harness.db.updatedEntities).toEqual([]);
@@ -1479,7 +1584,7 @@ describe('ImportUndoService', () => {
           'item-ok-1': catalogItem('item-ok-1'),
           'item-ok-2': catalogItem('item-ok-2'),
         },
-        { invoiceItem: [{ id: 'ii-1', catalog_item_id: 'item-blocked' }] },
+        { auditLog: [editedLater('item-blocked')] },
       );
 
       const job = await withEnv({ IMPORT_UNDO_BATCH_SIZE: '1' }, () =>
@@ -1508,11 +1613,7 @@ describe('ImportUndoService', () => {
           'item-c': catalogItem('item-c'),
         },
         {
-          invoiceItem: [
-            { id: 'ii-1', catalog_item_id: 'item-a' },
-            { id: 'ii-2', catalog_item_id: 'item-b' },
-            { id: 'ii-3', catalog_item_id: 'item-c' },
-          ],
+          auditLog: ['item-a', 'item-b', 'item-c'].map(editedLater),
         },
       );
 

@@ -22430,6 +22430,12 @@ export interface components {
             conflicts: number;
             blocked: number;
         };
+        ImportUndoPriceChangeDto: {
+            currentCost: number | null;
+            currentRetail: number | null;
+            previousCost: number | null;
+            previousRetail: number | null;
+        };
         ImportUndoRowPreviewDto: {
             rowNumber: number;
             entityType: string;
@@ -22441,6 +22447,8 @@ export interface components {
             reason?: string;
             references?: string[];
             displayName?: string;
+            /** @description Supplier price lists only: prices now and after the undo */
+            priceChange?: components["schemas"]["ImportUndoPriceChangeDto"];
         };
         ImportUndoPreviewResponseDto: {
             jobId: string;

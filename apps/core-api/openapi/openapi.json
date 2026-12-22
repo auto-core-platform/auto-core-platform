@@ -72729,6 +72729,33 @@
           "blocked"
         ]
       },
+      "ImportUndoPriceChangeDto": {
+        "type": "object",
+        "properties": {
+          "currentCost": {
+            "type": "number",
+            "nullable": true
+          },
+          "currentRetail": {
+            "type": "number",
+            "nullable": true
+          },
+          "previousCost": {
+            "type": "number",
+            "nullable": true
+          },
+          "previousRetail": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "currentCost",
+          "currentRetail",
+          "previousCost",
+          "previousRetail"
+        ]
+      },
       "ImportUndoRowPreviewDto": {
         "type": "object",
         "properties": {
@@ -72768,6 +72795,14 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "priceChange": {
+            "description": "Supplier price lists only: prices now and after the undo",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportUndoPriceChangeDto"
+              }
+            ]
           }
         },
         "required": [
