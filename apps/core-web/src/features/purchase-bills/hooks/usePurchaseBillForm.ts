@@ -24,6 +24,7 @@ import {
   hasMissingUnitCost,
   hasOverDelivery,
   hasUnreadableAmount,
+  isUnreadableAmount,
   isDueBeforeInvoiceDate,
   purchaseCostOf,
   serverBillTotals,
@@ -206,6 +207,12 @@ export function removeReceiptLines(
   return currentLines.filter((line) => line.receiptId !== receiptId)
 }
 
+/** Merging a part again only fills a missing cost, together with the field text; unreadable text stays to be corrected. */
+function stagedCostUpdates(line: BillLine, stagedCost: number): Partial<BillLine> {
+  if (line.unitCost > 0 || isUnreadableAmount(line.unitCostText)) return {}
+  return { unitCost: stagedCost, unitCostText: undefined }
+}
+
 export function addOrMergeStagedItem(
   currentLines: BillLine[],
   stagedItem: StagedBillItem,
@@ -224,11 +231,7 @@ export function addOrMergeStagedItem(
     next[existingManualLineIndex] = {
       ...next[existingManualLineIndex],
       quantity: next[existingManualLineIndex].quantity + qty,
-      // keep a cost the user already entered; only fill in a missing one
-      unitCost:
-        next[existingManualLineIndex].unitCost > 0
-          ? next[existingManualLineIndex].unitCost
-          : stagedItem.unitCost,
+      ...stagedCostUpdates(next[existingManualLineIndex], stagedItem.unitCost),
     }
     return next
   }

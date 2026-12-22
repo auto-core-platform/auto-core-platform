@@ -10,7 +10,7 @@ import {
   getRequiredFieldErrors,
 } from './usePurchaseBillForm'
 import type { BillLine } from '../types'
-import { hasMissingUnitCost, isUnitCostRequired } from '../bill-utils'
+import { hasMissingUnitCost, isUnitCostRequired, unitCostInputValue, unitCostUpdates } from '../bill-utils'
 
 const uploadMock = vi.hoisted(() => vi.fn())
 vi.mock('@/api/purchase-invoice-document', () => ({ uploadNewPurchaseInvoiceDocument: uploadMock }))
@@ -39,6 +39,21 @@ describe('addOrMergeStagedItem (AUT-1523)', () => {
     const [first] = addOrMergeStagedItem([], staged(0), 1)
     const [merged] = addOrMergeStagedItem([first], staged(17), 1)
     expect(merged.unitCost).toBe(17)
+  })
+
+  it('shows the filled-in cost after the price field was cleared (AUT-3252)', () => {
+    const [first] = addOrMergeStagedItem([], staged(17), 1)
+    const cleared: BillLine[] = [{ ...first, ...unitCostUpdates('') }]
+    const [merged] = addOrMergeStagedItem(cleared, staged(17), 1)
+    expect(merged.unitCost).toBe(17)
+    expect(unitCostInputValue(merged)).toBe('17')
+  })
+
+  it('keeps unreadable cost text so it still has to be corrected (AUT-3252)', () => {
+    const [first] = addOrMergeStagedItem([], staged(17), 1)
+    const unreadable: BillLine[] = [{ ...first, ...unitCostUpdates('12,3x') }]
+    const [merged] = addOrMergeStagedItem(unreadable, staged(17), 1)
+    expect(merged).toMatchObject({ quantity: 2, unitCost: 0, unitCostText: '12,3x' })
   })
 })
 
