@@ -13,7 +13,7 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { PurchaseInvoiceStatus } from '@prisma/client';
+import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 
 describe('PurchaseInvoiceService', () => {
   let service: PurchaseInvoiceService;
@@ -1052,6 +1052,8 @@ describe('PurchaseInvoiceService', () => {
         invoice_date: new Date('2026-10-01T00:00:00.000Z'),
         due_date: new Date('2026-10-31T00:00:00.000Z'),
         document_total: '120.00',
+        skonto_deadline: new Date('2027-01-03T00:00:00.000Z'),
+        skonto_percent: new Prisma.Decimal('3.00'),
         lines: [
           {
             purchase_order_item_id: 'poi-1',
@@ -1101,6 +1103,8 @@ describe('PurchaseInvoiceService', () => {
         vendor_invoice_number: 'ER-17',
         status: PurchaseInvoiceStatus.DRAFT,
         document_total: 120,
+        skonto_deadline: new Date('2027-01-03T00:00:00.000Z'),
+        skonto_percent: 3,
       });
       expect(data.lines.create).toHaveLength(2);
       expect(mockPrisma.purchaseOrderItem.updateMany).toHaveBeenCalledWith({

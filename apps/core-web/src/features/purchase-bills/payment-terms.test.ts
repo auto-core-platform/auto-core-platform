@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeDueDate, computeSkonto, DEFAULT_PAYMENT_TERM_DAYS, skontoFromSnapshot } from './payment-terms'
+import { billFormSkonto, computeDueDate, computeSkonto, DEFAULT_PAYMENT_TERM_DAYS, skontoFromSnapshot } from './payment-terms'
 
 describe('computeDueDate (AUT-1537)', () => {
   it('adds the vendor payment term to the invoice date, not to today', () => {
@@ -33,6 +33,32 @@ describe('computeSkonto (AUT-1537)', () => {
     expect(computeSkonto('2026-12-08', null, 100)).toBeNull()
     expect(computeSkonto('2026-12-08', { payment_term_days: 30 }, 100)).toBeNull()
     expect(computeSkonto('2026-12-08', { ...terms, skonto_percent: '0' }, 100)).toBeNull()
+  })
+})
+
+describe('billFormSkonto (AUT-3255)', () => {
+  const terms = { skonto_days: 14, skonto_percent: '2.00' }
+  const saved = { vendorId: 'v1', invoiceDate: '2026-12-08', deadline: '2027-01-03T00:00:00.000Z', percent: '3.00' }
+  const same = { vendorId: 'v1', invoiceDate: '2026-12-08' }
+
+  it('shows the stored Skonto, not the vendor terms', () => {
+    expect(billFormSkonto(saved, same, terms, 1200)).toEqual({ deadline: '2027-01-03', percent: 3, amount: 36 })
+  })
+
+  it('keeps a saved bill without Skonto empty', () => {
+    expect(billFormSkonto({ ...saved, deadline: null, percent: null }, same, terms, 1200)).toBeNull()
+    expect(billFormSkonto({ ...saved, percent: '0' }, same, terms, 1200)).toBeNull()
+  })
+
+  it.each([
+    ['supplier', { ...same, vendorId: 'v2' }],
+    ['invoice date', { ...same, invoiceDate: '2026-12-09' }],
+  ])('takes the vendor terms after a changed %s', (_field, form) => {
+    expect(billFormSkonto(saved, form, terms, 100)?.percent).toBe(2)
+  })
+
+  it('takes the vendor terms for a new bill', () => {
+    expect(billFormSkonto(undefined, same, terms, 100)).toEqual({ deadline: '2026-12-22', percent: 2, amount: 2 })
   })
 })
 
