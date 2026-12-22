@@ -66,7 +66,10 @@ for (const width of WIDTHS) {
       await expect(page.getByTestId('sale-preview-margin-vat')).toContainText('1.000,00')
       await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
       await expectNoPageScroll(page)
-      await attach(page, testInfo, `sale-margin-vat-preview-de-${width}`)
+      await testInfo.attach(`sale-margin-vat-preview-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
     })
 
     test('WHEN no purchase price is recorded THEN invoicing is disabled with its reason', async ({ page }, testInfo) => {
@@ -80,7 +83,10 @@ for (const width of WIDTHS) {
       await expect(page.getByTestId('disabled-reason')).toHaveText(saleText.purchasePriceMissing)
       await expect(finalize).toHaveAccessibleDescription(saleText.purchasePriceMissing)
       await expectNoPageScroll(page)
-      await attach(page, testInfo, `sale-purchase-price-missing-de-${width}`)
+      await testInfo.attach(`sale-purchase-price-missing-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
     })
   })
 }
@@ -122,7 +128,10 @@ for (const width of WIDTHS) {
         expect(csv).toContain(value)
       }
       await expectNoPageScroll(page)
-      await attach(page, testInfo, `vat-corrections-download-de-${width}`)
+      await testInfo.attach(`vat-corrections-download-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
     })
 
     test('WHEN no sale is affected THEN a message says so', async ({ page }, testInfo) => {
@@ -130,7 +139,10 @@ for (const width of WIDTHS) {
       await page.goto('/vehicle-stock/reports')
       await button(page).click()
       await expect(page.getByText(reports.vatCorrectionsEmpty)).toBeVisible()
-      await attach(page, testInfo, `vat-corrections-empty-de-${width}`)
+      await testInfo.attach(`vat-corrections-empty-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
     })
 
     test('WHEN loading the list fails THEN an error shows', async ({ page }, testInfo) => {
@@ -138,7 +150,10 @@ for (const width of WIDTHS) {
       await page.goto('/vehicle-stock/reports')
       await button(page).click()
       await expect(page.getByText(reports.exportFailed)).toBeVisible()
-      await attach(page, testInfo, `vat-corrections-error-de-${width}`)
+      await testInfo.attach(`vat-corrections-error-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
     })
   })
 }
