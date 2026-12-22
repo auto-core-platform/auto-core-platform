@@ -342,7 +342,8 @@ export type VehiclePurchase = {
   first_registration_date: string | null
   fuel_type: string | null
   power_kw: number | null
-  purchase_price: string | number
+  /** Absent without `vehicle_stock.cost.read` once the purchase is no longer a draft. */
+  purchase_price?: string | number
   location_id: string | null
   vehicle_id: string | null
   customer?: {

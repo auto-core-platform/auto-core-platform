@@ -295,6 +295,113 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
     });
   });
 
+  describe('Einstand outside the stock routes (AUT-3578)', () => {
+    const COST_TEXT = /stock_cost_basis|purchase_price/;
+
+    const salesPurchase = (tag: string) =>
+      call('post', '/api/vehicle-purchases', bearers.SALES, {
+        seller_type: 'VENDOR',
+        vendor_id: suite.vendorId,
+        vin: vin(tag),
+        make: 'Volkswagen',
+        model: 'Golf',
+        year: 2018,
+        purchase_price: 9000,
+      }).expect(201);
+
+    it.each([
+      ['GET /vehicles', () => '/api/vehicles?pageSize=50', 'stock_cost_basis'],
+      [
+        'GET /vehicles/:id',
+        () => `/api/vehicles/${vehicleId}`,
+        'purchase_price',
+      ],
+      [
+        'GET /vehicle-purchases',
+        () => '/api/vehicle-purchases?pageSize=50',
+        'purchase_price',
+      ],
+    ])('%s omits it for SALES and keeps it for ADMIN', async (_n, url, key) => {
+      const sales = await call('get', url(), bearers.SALES).expect(200);
+      const text = JSON.stringify(sales.body);
+      expect(text).toContain(vin('PERM1'));
+      expect(text).not.toMatch(COST_TEXT);
+      const admin = await call('get', url(), bearers.ADMIN).expect(200);
+      expect(JSON.stringify(admin.body)).toContain(key);
+    });
+
+    it('GET /vehicle-purchases/:id of a received purchase omits the price for SALES only', async () => {
+      const purchase = await suite.prisma.vehiclePurchase.findFirstOrThrow({
+        where: { tenant_id: suite.tenantId, vehicle_id: vehicleId },
+      });
+      const url = `/api/vehicle-purchases/${purchase.id}`;
+      const sales = await call('get', url, bearers.SALES).expect(200);
+      expect(sales.body.id).toBe(purchase.id);
+      expect(sales.body).not.toHaveProperty('purchase_price');
+      const admin = await call('get', url, bearers.ADMIN).expect(200);
+      expect(admin.body).toHaveProperty('purchase_price');
+    });
+
+    it('lets SALES record a purchase, see the draft price and lose it on receive', async () => {
+      const created = await salesPurchase('SALESEK');
+      expect(Number(created.body.purchase_price)).toBe(9000);
+      const url = `/api/vehicle-purchases/${created.body.id}`;
+      const patched = await call('patch', url, bearers.SALES, {
+        purchase_price: 9500,
+      }).expect(200);
+      expect(Number(patched.body.purchase_price)).toBe(9500);
+      const draft = await call('get', url, bearers.SALES).expect(200);
+      expect(Number(draft.body.purchase_price)).toBe(9500);
+
+      const received = await call(
+        'post',
+        `${url}/receive`,
+        bearers.SALES,
+      ).expect(201);
+      expect(JSON.stringify(received.body)).not.toMatch(COST_TEXT);
+      const after = await call('get', url, bearers.SALES).expect(200);
+      expect(after.body).not.toHaveProperty('purchase_price');
+    });
+
+    it.each(['SALES', 'ADMIN'] as const)(
+      'POST costs and reverse return the amount only with the permission (%s)',
+      async (role) => {
+        const { received } = await suite.createAndReceive({
+          vin: vin(`CST${role}`),
+          sellerType: 'VENDOR',
+        });
+        const url = `${STOCK}/${received.vehicle_id as string}/costs`;
+        const created = await call('post', url, bearers[role], {
+          category: 'TRANSPORT',
+          amount: 250,
+          notes: 'Synthetic transport',
+        }).expect(201);
+        const reversed = await call(
+          'post',
+          `${url}/${created.body.id as string}/reverse`,
+          bearers[role],
+        ).expect(201);
+        for (const res of [created, reversed]) {
+          if (role === 'ADMIN') {
+            expect(res.body).toHaveProperty('amount');
+          } else {
+            expect(res.body).not.toHaveProperty('amount');
+            expect(JSON.stringify(res.body)).not.toMatch(COST_TEXT);
+          }
+        }
+      },
+    );
+
+    it('does not serve a purchase or vehicle of another tenant', async () => {
+      const foreign = `Bearer ${suite.otherAuthToken}`;
+      await call('get', `/api/vehicles/${vehicleId}`, foreign).expect(404);
+      const list = await call('get', '/api/vehicle-purchases', foreign).expect(
+        200,
+      );
+      expect(list.body.data).toEqual([]);
+    });
+  });
+
   describe('role SALES', () => {
     it.each(salesRoutes)('keeps access to $name', async (route) => {
       await call(
