@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -27,10 +27,12 @@ import {
   findReceiveIssues,
   getTransferAccess,
   hasInvalidBookingQty,
+  hasInvalidSplitQty,
 } from './stock-transfer-detail-logic'
 import type { ReceiveLineIssues, TransferAccess } from './stock-transfer-detail-logic'
 import { buildMemberSiteIdSet, getLinesMissingShipSourceBins } from './stock-transfer-permissions'
 import { formatLocationLabel } from '@/lib/location-label'
+import type { SplitRow } from './ship-source-options'
 
 type QtyByLine = Record<string, string>
 
@@ -108,6 +110,7 @@ export function useTransferLineInputs() {
   const [returnQtyByLine, setReturnQtyByLine] = useState<QtyByLine>({})
   const [destLocationByLine, setDestLocationByLine] = useState<QtyByLine>({})
   const [sourceLocationByLine, setSourceLocationByLine] = useState<QtyByLine>({})
+  const [splitByLine, setSplitByLine] = useState<Record<string, SplitRow[]>>({})
   const [receiveIssues, setReceiveIssues] = useState<ReceiveLineIssues>({})
   const [lineError, setLineError] = useState<TransferLineError | null>(null)
 
@@ -119,6 +122,13 @@ export function useTransferLineInputs() {
     returnQtyByLine,
     destLocationByLine,
     sourceLocationByLine,
+    splitByLine,
+    // An empty list records that the user went back to one bin, so no split is proposed again.
+    setSplit: useCallback(
+      (lineId: string, rows: SplitRow[]) =>
+        setSplitByLine((current) => ({ ...current, [lineId]: rows })),
+      [],
+    ),
     setApproveQty: lineSetter(setApproveQtyByLine),
     receiveIssues,
     setReceiveIssues,
@@ -216,14 +226,19 @@ export function useFulfilmentActions(
         toast.error(t('inventory:stockTransfers.detail.toast.switchSiteBeforeShip'))
         return
       }
-      if (getLinesMissingShipSourceBins(transfer, inputs.sourceLocationByLine).length > 0) {
+      const { sourceLocationByLine, splitByLine } = inputs
+      if (hasInvalidSplitQty(transfer, splitByLine)) {
+        toast.error(t('inventory:stockTransfers.detail.toast.qtyInvalid'))
+        return
+      }
+      if (getLinesMissingShipSourceBins(transfer, sourceLocationByLine, splitByLine).length > 0) {
         toast.error(t('inventory:stockTransfers.detail.toast.selectSourceBins'))
         return
       }
       return runAction(t('inventory:stockTransfers.detail.toast.shipped'), failed, () =>
         shipMutation.mutateAsync({
           expectedVersion: transfer.version,
-          lines: buildShipLines(transfer, inputs.sourceLocationByLine),
+          lines: buildShipLines(transfer, sourceLocationByLine, splitByLine),
         }),
         inputs.setLineError,
       )

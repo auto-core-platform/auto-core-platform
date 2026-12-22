@@ -693,6 +693,18 @@
       },
       "confirmSourceBin": "Quell-Lagerplatz bestätigen",
       "noSourceStock": "Kein Bestand an diesem Standort",
+      "split": {
+        "part": "{{qty}} aus {{code}}",
+        "start": "Aufteilen",
+        "add": "Fach hinzufügen",
+        "single": "Nur ein Fach",
+        "remove": "Fach {{number}} entfernen",
+        "binLabel": "Lagerplatz {{number}}",
+        "qtyLabel": "Menge Fach {{number}}",
+        "assigned": "{{assigned}} von {{requested}} zugeteilt",
+        "pickBin": "Fach wählen",
+        "shipBlocked": "Fächer prüfen: {{assigned}} von {{requested}} zugeteilt"
+      },
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} Stk.",
       "receiveQtyPlaceholder": "Empfangsmenge",
       "destinationBin": "Ziel-Lagerplatz",

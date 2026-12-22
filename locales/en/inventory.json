@@ -693,6 +693,18 @@
       },
       "confirmSourceBin": "Confirm source bin",
       "noSourceStock": "No stock at this site",
+      "split": {
+        "part": "{{qty}} from {{code}}",
+        "start": "Split",
+        "add": "Add bin",
+        "single": "One bin only",
+        "remove": "Remove bin {{number}}",
+        "binLabel": "Bin {{number}}",
+        "qtyLabel": "Quantity bin {{number}}",
+        "assigned": "{{assigned}} of {{requested}} assigned",
+        "pickBin": "Pick bin",
+        "shipBlocked": "Check bins: {{assigned}} of {{requested}} assigned"
+      },
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} pcs",
       "receiveQtyPlaceholder": "Receive qty",
       "destinationBin": "Destination bin",

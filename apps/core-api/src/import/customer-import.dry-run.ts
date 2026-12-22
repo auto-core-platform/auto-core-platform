@@ -135,6 +135,8 @@ async function loadCustomerMatchContext(
     duplicateNameKeys,
     externalIdSeenInFile: new Map<string, number>(),
     emailSeenInFile: new Map<string, number>(),
+    emailHoldersInFile: new Map(),
+    externalIdByEntityId,
     priceGroupCodes: priceGroups
       ? new Set(priceGroups.map((g) => g.code))
       : undefined,

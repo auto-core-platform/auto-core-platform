@@ -92,6 +92,7 @@ const baseLine: TransferLine = {
   fromBinName: null,
   toBinCode: null,
   toBinName: null,
+  sourceBins: null,
   availableQty: null,
   availableByBin: null,
 }
@@ -1158,13 +1159,26 @@ describe('StockTransferDetail', () => {
     it('preselects the default bin of the article over a larger bin', async () => {
       setup({
         transfer: { status: 'APPROVED' },
-        lines: [{ ...baseLine }],
+        lines: [{ ...baseLine, approvedQty: '3.000' }],
         defaultLocationIds: ['bin-2'],
       })
       renderPage()
 
       await waitFor(() =>
         expect(within(lineRow()).getByRole('combobox')).toHaveTextContent('A-2 — Regal 2 · 3 Stk.'),
+      )
+    })
+
+    it('preselects the one bin that covers the quantity over a too small default bin (AUT-3547)', async () => {
+      setup({
+        transfer: { status: 'APPROVED' },
+        lines: [{ ...baseLine }],
+        defaultLocationIds: ['bin-2'],
+      })
+      renderPage()
+
+      await waitFor(() =>
+        expect(within(lineRow()).getByRole('combobox')).toHaveTextContent('A-1 — Regal 1 · 8 Stk.'),
       )
     })
 
@@ -1380,7 +1394,7 @@ describe('StockTransferDetail', () => {
         ],
       })
       // The form is pre-filled again from the (mocked, unchanged) open quantity.
-      expect(within(lineRow('SKU-1')).getByPlaceholderText(detail.receiveQtyPlaceholder)).toHaveValue('3')
+      await waitFor(() => expect(within(lineRow('SKU-1')).getByPlaceholderText(detail.receiveQtyPlaceholder)).toHaveValue('3'))
     })
 
     it('AUT-1675: fixes the destination bin after the first receive and sends it for the rest', async () => {
@@ -1652,6 +1666,22 @@ describe('StockTransferDetail', () => {
           expect.objectContaining({ lines: [{ id: 'line-1', receiveQty: 1200, destLocationId: 'bin-1' }] }),
         ),
       )
+    })
+
+    it('WHEN a bin split holds "2,5" pieces THEN the field says why and nothing is shipped', async () => {
+      const mutations = setup({ transfer: { status: 'APPROVED' }, lines: [{ ...baseLine, approvedQty: '10.000' }] })
+      renderPage()
+
+      const split = await screen.findByTestId('ship-split')
+      const quantity = (number: number) =>
+        within(split).getByLabelText(detail.split.qtyLabel.replace('{{number}}', String(number)))
+      fireEvent.change(quantity(1), { target: { value: '7,5' } })
+      fireEvent.change(quantity(2), { target: { value: '2,5' } })
+      fireEvent.click(screen.getByRole('button', { name: actions.ship }))
+
+      expect(within(split).getAllByText(deInventory.quantityField.notWhole)).toHaveLength(2)
+      expect(toast.error).toHaveBeenCalledWith(detail.toast.qtyInvalid)
+      expect(mutations.ship.mutateAsync).not.toHaveBeenCalled()
     })
 
     it.each([

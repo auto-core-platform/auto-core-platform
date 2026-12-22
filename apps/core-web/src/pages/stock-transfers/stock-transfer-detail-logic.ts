@@ -15,6 +15,7 @@ import {
   hasShipMembership,
   resolveShipSourceLocationId,
 } from './stock-transfer-permissions'
+import type { SplitRow } from './ship-source-options'
 import { outstandingQty } from './stock-transfer-progress'
 
 export interface TransferViewer {
@@ -74,13 +75,25 @@ export function getTransferAccess(
 export function buildShipLines(
   transfer: StockTransfer,
   sourceLocationByLine: Record<string, string>,
+  splitByLine: Record<string, SplitRow[]> = {},
 ) {
   return transfer.lines
     .filter((line) => Number(line.approvedQty) > 0)
-    .map((line) => ({
-      id: line.id,
-      sourceLocationId: resolveShipSourceLocationId(line, sourceLocationByLine)!,
-    }))
+    .map((line) => {
+      const split = splitByLine[line.id]
+      return split?.length
+        ? {
+            id: line.id,
+            sources: split.map((row) => ({
+              locationId: row.locationId,
+              quantity: parseGermanQuantity(row.quantity),
+            })),
+          }
+        : {
+            id: line.id,
+            sourceLocationId: resolveShipSourceLocationId(line, sourceLocationByLine)!,
+          }
+    })
 }
 
 export function buildReceiveLines(
@@ -140,6 +153,13 @@ export function bookingQtyIssue(text: string, unit: string | null | undefined) {
 export function hasInvalidBookingQty(transfer: StockTransfer, qtyByLine: Record<string, string>) {
   return transfer.lines.some(
     (line) => outstandingQty(line) > 0 && bookingQtyIssue(qtyByLine[line.id] ?? '', line.unit) !== null,
+  )
+}
+
+/** True when a row of a bin split holds a quantity the part cannot be shipped in, e.g. half a piece. */
+export function hasInvalidSplitQty(transfer: StockTransfer, splitByLine: Record<string, SplitRow[]>) {
+  return transfer.lines.some((line) =>
+    (splitByLine[line.id] ?? []).some((row) => bookingQtyIssue(row.quantity, line.unit) !== null),
   )
 }
 
