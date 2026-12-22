@@ -384,6 +384,11 @@
     "yearRequired": "Enter a year",
     "co2OutOfRange": "Enter CO₂ as a whole number from 0 to 600"
   },
+  "pickerlAnnual": {
+    "label": "Due every year (taxi, ambulance, class N truck/van, bus, trailer over 3.5 t)",
+    "classInfoAria": "Vehicle class hint",
+    "classInfo": "The class is on the registration certificate."
+  },
   "pickerlSection": {
     "warnings": {
       "MANUAL_EXPIRY_AMBIGUITY": "Several manual inspections on the same day with different sticker validity.",
@@ -431,6 +436,7 @@
     "taskCompleteFailed": "Could not complete the task",
     "reason": {
       "toleranceMonthKept": "Within tolerance: month stays {{month}}",
+      "annualVehicle": "Due every year: 1 year",
       "annualByAge": "Vehicle {{years}}+ years old: yearly",
       "interval_one": "Next inspection in {{count}} year",
       "interval_other": "Next inspection in {{count}} years"
