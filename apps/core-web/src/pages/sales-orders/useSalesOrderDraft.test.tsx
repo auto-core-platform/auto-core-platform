@@ -241,3 +241,38 @@ describe('toSalesOrderPayload', () => {
     expect(toSalesOrderPayload({ ...base, vehicle_id: '' }).vehicle_id).toBeNull()
   })
 })
+
+describe('useSalesOrderDraft leaving the detail page (AUT-3358)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const setup = () => {
+    const update = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn() })
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: update })
+    const view = renderHook(() => {
+      const form = useForm<SalesOrderForm>({
+        defaultValues: { customer_id: 'cust-1', notes: '', items: [{ ...row, order_item_id: 'line-1' }] },
+      })
+      const draft = useSalesOrderDraft(form, toSalesOrderPayload, 'so-1')
+      return { form, draft }
+    })
+    act(() => {
+      view.result.current.form.setValue('items.0.quantity', 7)
+    })
+    return { ...view, update }
+  }
+
+  it('sends a pending edit when the page is left', async () => {
+    const { unmount, update } = setup()
+    unmount()
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+  })
+
+  it('sends nothing after the entries were discarded', async () => {
+    const { result, unmount, update } = setup()
+    act(() => result.current.draft.discard())
+    unmount()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(update).not.toHaveBeenCalled()
+  })
+})

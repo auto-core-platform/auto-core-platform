@@ -143,6 +143,7 @@ import {
   createPurchaseBillRemoveLineAction,
   createSalesOrderFinishAction,
   createSalesOrderRemoveLineAction,
+  createSalesOrderRetrySaveAction,
   createSaveCurrentViewAction,
   createWorkOrderCreateAction,
 } from './page-control-actions'
@@ -290,6 +291,7 @@ describe('entity action registry helpers', () => {
       createPurchaseBillRemoveLineAction(passthroughT as TFunction<'finance'>),
       createSalesOrderFinishAction(passthroughT as TFunction<'sales'>),
       createSalesOrderRemoveLineAction(passthroughT as TFunction<'sales'>),
+      createSalesOrderRetrySaveAction(passthroughT as TFunction<'sales'>),
       ...Object.values(createAgentProposalDecisionActions(passthroughT as TFunction<'agent'>)),
       createAddCurrentListToDashboardAction(passthroughT as TFunction<'common'>),
       createDashboardWidgetRemoveAction(passthroughT as TFunction<'common'>),

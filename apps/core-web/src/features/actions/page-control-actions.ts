@@ -148,6 +148,18 @@ export function createSalesOrderFinishAction(
   )
 }
 
+/** `salesOrder.retrySave`: sends the lines of the order again after a failed save. */
+export function createSalesOrderRetrySaveAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return createFormAction(
+    ENTITY_ACTION_IDS.salesOrderRetrySave,
+    t('orders.detail.retrySave'),
+    RotateCw,
+    (access) => can(access, 'sales.order.update'),
+  )
+}
+
 /** `savedView.saveCurrent`: "Save as sidebar view" of the current list. */
 export function createSaveCurrentViewAction(
   t: TFunction<'common'>,

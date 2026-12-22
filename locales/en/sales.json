@@ -283,7 +283,14 @@
       "lockedHint": "Lines can no longer be changed once invoiced. Corrections go through a credit note.",
       "discountLine": "Discount {{value}}",
       "subtotal": "Subtotal",
-      "discountTotal": "Total discount"
+      "discountTotal": "Total discount",
+      "retrySave": "Save again",
+      "leave": {
+        "title": "Changes not saved",
+        "line": "Line {{line}}, {{reason}}",
+        "quantityMissing": "Quantity missing",
+        "saveFailed": "Saving failed"
+      }
     },
     "create": {
       "backAria": "Go back",

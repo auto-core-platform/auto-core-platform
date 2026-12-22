@@ -283,7 +283,14 @@
       "lockedHint": "Positionen sind nach der Rechnung nicht mehr änderbar. Änderungen laufen über eine Gutschrift.",
       "discountLine": "Rabatt {{value}}",
       "subtotal": "Zwischensumme",
-      "discountTotal": "Rabatt gesamt"
+      "discountTotal": "Rabatt gesamt",
+      "retrySave": "Erneut speichern",
+      "leave": {
+        "title": "Änderungen nicht gespeichert",
+        "line": "Zeile {{line}}, {{reason}}",
+        "quantityMissing": "Menge fehlt",
+        "saveFailed": "Speichern fehlgeschlagen"
+      }
     },
     "create": {
       "backAria": "Zurück",

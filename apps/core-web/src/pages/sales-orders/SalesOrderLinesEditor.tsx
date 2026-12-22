@@ -11,6 +11,8 @@ import { SalesOrderLinesCard, toSalesOrderPayload } from './SalesOrderCreate'
 import { orderItemsToForm, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
 import { registerOrderFlush } from './sales-order-edit-flush'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
+import { useSalesOrderLeaveGuard } from './useSalesOrderLeaveGuard'
+import { SalesOrderRetrySaveButton } from './SalesOrderRetrySaveButton'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
 /** Order lines stay editable until an invoice exists for the order. */
@@ -36,7 +38,9 @@ export function SalesOrderLinesEditor({
     defaultValues: { customer_id: order.customer.id, notes: '', items: orderItemsToForm(order.items) },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const { saveStatus, flush, hasUnsavedEntries } = useSalesOrderDraft(form, toItemsPayload, order.id)
+  const draft = useSalesOrderDraft(form, toItemsPayload, order.id)
+  const { saveStatus, flush, hasUnsavedEntries } = draft
+  const leaveDialog = useSalesOrderLeaveGuard(form, draft)
   const blocked = saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid'
   useEffect(() => registerOrderFlush(order.id, flush))
   useEffect(() => {
@@ -62,7 +66,9 @@ export function SalesOrderLinesEditor({
     <div className="space-y-2">
       <div className="flex items-center justify-end gap-2">
         <DocumentSaveIndicator status={saveStatus} />
+        {saveStatus === 'error' && <SalesOrderRetrySaveButton onRetry={() => void flush()} />}
       </div>
+      {leaveDialog}
       <SalesOrderLinesCard
         form={form}
         lines={lines}

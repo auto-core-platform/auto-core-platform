@@ -21,7 +21,8 @@ export function useUnsavedLeaveGuard(hasUnsaved: () => boolean, ask: Ask) {
     latest.current = { hasUnsaved, ask }
   })
   const bypass = useRef(false)
-  const restoring = useRef(false)
+  /** Set while the history position is restored; asks once the restore arrived, so `go(delta)` cannot overtake it. */
+  const restoring = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
@@ -57,8 +58,10 @@ export function useUnsavedLeaveGuard(hasUnsaved: () => boolean, ask: Ask) {
     let currentIdx = historyIndex(window.history.state)
     const onPop = (event: PopStateEvent) => {
       if (restoring.current) {
-        restoring.current = false
+        const ask = restoring.current
+        restoring.current = null
         event.stopImmediatePropagation()
+        ask()
         return
       }
       const nextIdx = historyIndex(event.state)
@@ -69,12 +72,12 @@ export function useUnsavedLeaveGuard(hasUnsaved: () => boolean, ask: Ask) {
       }
       event.stopImmediatePropagation()
       const delta = currentIdx !== null && nextIdx !== null ? nextIdx - currentIdx : -1
-      restoring.current = true
+      restoring.current = () =>
+        latest.current.ask(() => {
+          bypass.current = true
+          window.history.go(delta)
+        })
       window.history.go(-delta)
-      latest.current.ask(() => {
-        bypass.current = true
-        window.history.go(delta)
-      })
     }
     return registerPopStateInterceptor(onPop)
   }, [])
