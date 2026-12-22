@@ -112,4 +112,26 @@ describe('Vehicle notice permissions (AUT-1799)', () => {
       );
     }
   });
+
+  const CREATE_CAMPAIGN: Route = {
+    handler: 'createCampaign',
+    method: 'POST',
+    path: '/api/vehicles/v1/campaigns',
+  };
+
+  it.each(['OWNER', 'ADMIN', 'SALES'])(
+    'lets %s create a recall or campaign (AUT-3665)',
+    async (role) => {
+      await expect(canActivate(role, CREATE_CAMPAIGN)).resolves.toBe(true);
+    },
+  );
+
+  it.each(['TECH', 'ACCOUNTING', 'DEMO'])(
+    'denies %s the creation of a recall or campaign with 403 (AUT-3665)',
+    async (role) => {
+      await expect(canActivate(role, CREATE_CAMPAIGN)).rejects.toThrow(
+        ForbiddenException,
+      );
+    },
+  );
 });

@@ -1,4 +1,5 @@
 import type { ImportEntityTypeUi, ImportFieldDefinition } from './import-field-labels'
+import { importColumnHeading } from './import-columns'
 import { importFieldHeaderLabelCandidates } from './import-field-labels'
 
 function normalizeHeader(value: string): string {
@@ -13,7 +14,7 @@ function normalizeHeader(value: string): string {
 }
 
 function headerMatchesAlias(header: string, alias: string): boolean {
-  const normalizedHeader = normalizeHeader(header)
+  const normalizedHeader = normalizeHeader(importColumnHeading(header))
   const normalizedAlias = normalizeHeader(alias)
   return (
     normalizedHeader === normalizedAlias ||
