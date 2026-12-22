@@ -246,6 +246,18 @@ describe('Push role default at delivery (e2e)', () => {
     const queued = await requestPart('RD-DEFAULT');
     expect(queued.recipient_user_id).toBe(advisorUserId);
 
+    const team = await api()
+      .get('/api/v1/push/team')
+      .set('Authorization', adminHeader)
+      .expect(200);
+    expect(team.body).toContainEqual(
+      expect.objectContaining({
+        name: 'Push RD Advisor',
+        activeEvents: ['WORKSHOP_PART_REQUESTED'],
+        source: 'ROLE_DEFAULT',
+      }),
+    );
+
     const delivered = await deliver(queued.id);
 
     expect(delivered).toMatchObject({
