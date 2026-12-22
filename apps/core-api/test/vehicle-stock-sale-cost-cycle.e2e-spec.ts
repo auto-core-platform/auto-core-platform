@@ -135,6 +135,8 @@ describe('Vehicle sale cost basis per acquisition (e2e)', () => {
       vin: carVin,
       sellerType: 'CUSTOMER',
       price: 11000,
+      // Bought back from its owner; any other seller needs an overwrite confirmation.
+      extra: { customer_id: suite.buyerId },
     });
     expect(second.received.vehicle_id).toBe(vehicleId);
     await bookCost(vehicleId, 250, viennaDay(1));
