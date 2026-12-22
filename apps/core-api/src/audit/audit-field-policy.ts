@@ -103,6 +103,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'is_owner',
     'is_demo',
     'authorization_version',
+    'can_collect_payment',
     ...TIMESTAMPS,
   ],
   VehicleParty: ['role', 'valid_from', 'valid_to', 'source', ...TIMESTAMPS],

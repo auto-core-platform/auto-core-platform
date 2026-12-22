@@ -661,6 +661,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HR_WORK_SCHEDULE_VERSION_STARTED',
   'VEHICLE_VIN_DUPLICATE',
   'VENDOR_ACCOUNT_NUMBER_TAKEN',
+  'VENDOR_CHANGED_CONFLICT',
   'CUSTOMER_BILL_TO_CHAIN',
   'CUSTOMER_BILL_TO_NOT_FOUND',
   'CUSTOMER_RETENTION_BLOCKS_DELETE',
@@ -1232,6 +1233,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_VIN_INVALID',
   'WORKSHOP_ORDER_CLOSED',
   'WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED',
+  'WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED',
   'WORKSHOP_ORDER_NOT_COMPLETED',
   'WORKSHOP_ORDER_NOT_OPEN',
   'WORKSHOP_TASK_CHANGED',
@@ -1530,6 +1532,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   VEHICLE_VIN_DUPLICATE: ['existingVehicleId', 'existingVehicleLabel'],
   // Names the vendor of the same tenant that already uses the account number (AUT-1833).
   VENDOR_ACCOUNT_NUMBER_TAKEN: ['existingVendorId', 'existingVendorName'],
+  // Names who changed the vendor and which fields (AUT-3701).
+  VENDOR_CHANGED_CONFLICT: ['changedBy', 'fields'],
   PLATFORM_TENANT_SLUG_TAKEN: ['existingTenantName', 'suggestedSlug'],
   // Highest issued invoice number of the sequence, so the field can name it (AUT-1652).
   INVOICE_NEXT_NUMBER_TOO_LOW: ['highestIssued'],

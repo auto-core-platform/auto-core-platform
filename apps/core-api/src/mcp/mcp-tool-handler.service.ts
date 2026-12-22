@@ -8,6 +8,7 @@ import type {
 import { McpWritePipelineService } from './mcp-write-pipeline.service.js';
 import type { McpWriteExecution } from './mcp-write-pipeline.service.js';
 import { capMcpToolPayload } from './mcp-output.util.js';
+import { VehicleCostVisibility } from '../vehicle-stock/vehicle-cost-visibility.js';
 import { summarizeMcpDocumentPdfForLog } from './mcp-document-read.mapper.js';
 import { McpReadToolService } from './mcp-read-tool.service.js';
 import {
@@ -40,6 +41,7 @@ export class McpToolHandlerService {
   private readonly writePipeline: McpWritePipelineService;
   private readonly pendingActionExecutors: PendingActionExecutorService;
   private readonly readTools: McpReadToolService;
+  private readonly costVisibility: VehicleCostVisibility;
 
   // Fields are assigned in the body rather than declared as parameter properties: cohesion analysis
   // otherwise counts the constructor as a separate component and flags the whole class as low-cohesion.
@@ -48,11 +50,13 @@ export class McpToolHandlerService {
     writePipeline: McpWritePipelineService,
     pendingActionExecutors: PendingActionExecutorService,
     readTools: McpReadToolService,
+    costVisibility: VehicleCostVisibility,
   ) {
     this.agentActionLog = agentActionLog;
     this.writePipeline = writePipeline;
     this.pendingActionExecutors = pendingActionExecutors;
     this.readTools = readTools;
+    this.costVisibility = costVisibility;
   }
 
   async executeTool(
@@ -79,7 +83,10 @@ export class McpToolHandlerService {
       },
     );
 
-    return capMcpToolPayload(record.workResult);
+    // Redact before capping: a truncated preview is a string and can no longer be filtered (AUT-3578).
+    return capMcpToolPayload(
+      await this.costVisibility.redact(record.workResult),
+    );
   }
 
   private async executeWriteTool(
@@ -100,7 +107,7 @@ export class McpToolHandlerService {
       parsed,
       context,
     );
-    return capMcpToolPayload(result);
+    return capMcpToolPayload(await this.costVisibility.redact(result));
   }
 
   async recordInvalidWriteArguments(

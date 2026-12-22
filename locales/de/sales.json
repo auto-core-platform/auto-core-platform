@@ -141,6 +141,11 @@
       "salesOrder": "Kundenauftrag"
     },
     "draft": {
+      "discard": "Entwurf verwerfen",
+      "discardTitle": "Entwurf verwerfen?",
+      "discardDescription": "Der Entwurf wird gelöscht. Der Auftrag ist danach wieder frei.",
+      "discarded": "Entwurf verworfen",
+      "discardFailed": "Entwurf konnte nicht verworfen werden",
       "notFound": "Rechnung nicht gefunden",
       "loading": "Rechnungsentwurf wird geladen…",
       "loadFailed": "Rechnung konnte nicht geladen werden",

@@ -1,15 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { todayInputValue } from '@/lib/date-utils'
 import { useVehicleSaleBuyer } from './useVehicleSaleBuyer'
-import {
-  buildVehicleSaleDraftFacts,
-  customerFromSale,
-  storedSaleFormValues,
-} from './vehicle-sale-draft'
+import { buildVehicleSaleDraftFacts } from './vehicle-sale-draft'
 import { useVehicleSalePrice } from './useVehicleSalePrice'
 import { useVehicleSaleGarantie } from './useVehicleSaleGarantie'
 import { useVehicleSaleSeller } from './useVehicleSaleSeller'
+import { useVehicleSaleHydration } from './useVehicleSaleHydration'
 
 export type VehicleSaleForm = ReturnType<typeof useVehicleSaleForm>
 
@@ -29,7 +26,6 @@ export function useVehicleSaleForm(
   const [warrantyNote, setWarrantyNote] = useState('')
   const { garantieMonthsInput, setGarantieMonthsInput, garantieTerms, setGarantieTerms, garantie, changeGarantieMonths } = useVehicleSaleGarantie()
   const seller = useVehicleSaleSeller(existing)
-  const hydratedSaleId = useRef<string | null>(null)
 
   // Only a consumer buyer can agree to a shortened Gewährleistung.
   const changeBuyerIsConsumer = (isConsumer: boolean) => {
@@ -45,20 +41,18 @@ export function useVehicleSaleForm(
     changeBuyerIsConsumer,
   )
 
-  useEffect(() => {
-    if (!existing || hydratedSaleId.current === existing.id) return
-    hydratedSaleId.current = existing.id
-    const stored = storedSaleFormValues(existing)
-    setSalePrice(stored.salePrice)
-    setContractDate(stored.contractDate)
-    setHandoverDate(stored.handoverDate)
-    setBuyerIsConsumer(stored.buyerIsConsumer)
-    setShorteningNegotiated(stored.shorteningNegotiated)
-    setWarrantyNote(stored.warrantyNote)
-    setGarantieMonthsInput(stored.garantieMonthsInput)
-    setGarantieTerms(stored.garantieTerms)
-    if (existing.customer) setCustomer(customerFromSale(existing.customer))
-  }, [existing, setCustomer, setSalePrice, setGarantieMonthsInput, setGarantieTerms])
+  const adoptSale = useVehicleSaleHydration(existing, {
+    setSalePrice,
+    setContractDate,
+    setHandoverDate,
+    setBuyerIsConsumer,
+    setShorteningNegotiated,
+    setWarrantyNote,
+    setGarantieMonthsInput,
+    setGarantieTerms,
+    setCustomer,
+    adoptSellerSale: seller.adoptSale,
+  })
 
   const priceNumber = Number(salePrice)
   const facts = useMemo(() => buildVehicleSaleDraftFacts({
@@ -76,6 +70,7 @@ export function useVehicleSaleForm(
   }), [vehicleId, customerId, seller.sellerId, priceNumber, contractDate, handoverDate, buyerIsConsumer, shorteningNegotiated, warrantyNote, garantie.value, garantieTerms])
 
   return {
+    adoptSale,
     customer,
     selectCustomer,
     buyerBlock,
