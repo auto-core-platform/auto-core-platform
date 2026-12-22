@@ -69,6 +69,8 @@ const tenantRow = {
 
 const mockTenantMembers = {
   inviteIntoTenantAsPlatformAdmin: jest.fn(),
+  resendInviteAsPlatformAdmin: jest.fn(),
+  resolveMemberInvitationStatuses: jest.fn(),
 };
 
 describe('Platform tenant DTO validation', () => {
@@ -185,6 +187,9 @@ describe('PlatformAdminService', () => {
     it('lists only the target tenant members, owners and admins first', async () => {
       mockSystemPrisma.tenant.findFirst.mockResolvedValue({ id: 'tenant-2' });
       const createdAt = new Date('2026-01-01T00:00:00Z');
+      mockTenantMembers.resolveMemberInvitationStatuses.mockResolvedValue(
+        new Map([['fb-u1', 'INVITED']]),
+      );
       mockSystemPrisma.tenantMember.findMany.mockResolvedValue([
         {
           id: 'm1',
@@ -196,6 +201,7 @@ describe('PlatformAdminService', () => {
             email: 'tech@x.at',
             firstName: null,
             lastName: null,
+            firebaseUid: 'fb-u1',
           },
         },
         {
@@ -223,6 +229,7 @@ describe('PlatformAdminService', () => {
         isActive: false,
       });
       expect(result[1].displayName).toBeNull();
+      expect(result.map((m) => m.invitationStatus)).toEqual([null, 'INVITED']);
     });
 
     it('answers PLATFORM_TENANT_NOT_FOUND for an unknown tenant', async () => {
@@ -281,6 +288,37 @@ describe('PlatformAdminService', () => {
       ).rejects.toMatchObject({
         response: { code: 'PLATFORM_TENANT_INACTIVE' },
       });
+    });
+
+    it.each([
+      ['an unknown', null, 'PLATFORM_TENANT_NOT_FOUND'],
+      [
+        'an inactive',
+        { id: 'tenant-2', is_active: false },
+        'PLATFORM_TENANT_INACTIVE',
+      ],
+    ])('rejects a resend into %s tenant', async (_name, tenant, code) => {
+      mockSystemPrisma.tenant.findFirst.mockResolvedValue(tenant);
+
+      await expect(
+        service.resendInvite('tenant-2', 'member-1', caller),
+      ).rejects.toMatchObject({ response: { code } });
+      expect(
+        mockTenantMembers.resendInviteAsPlatformAdmin,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('resends within the explicit target tenant', async () => {
+      mockSystemPrisma.tenant.findFirst.mockResolvedValue({
+        id: 'tenant-2',
+        is_active: true,
+      });
+
+      await service.resendInvite('tenant-2', 'member-1', caller);
+
+      expect(
+        mockTenantMembers.resendInviteAsPlatformAdmin,
+      ).toHaveBeenCalledWith('tenant-2', 'member-1', caller);
     });
 
     it('rejects roles other than OWNER and ADMIN in the DTO', async () => {
