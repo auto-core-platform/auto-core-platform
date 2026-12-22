@@ -164,7 +164,7 @@ describe('WorkshopBoard', () => {
             mechanicId: null,
             bayId: null,
             stagingLocationId: null,
-            partsStatus: 'WAITING',
+            partsStatus: 'SHORTAGE',
             tasks: [],
             createdAt: '2026-04-27T00:00:00.000Z',
             updatedAt: '2026-04-27T00:00:00.000Z',
@@ -268,7 +268,7 @@ describe('WorkshopBoard', () => {
     expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-9', mechanicId: 'mech-2', expectedMechanicId: 'mech-inactive' })
   })
 
-  it('WHEN ?view=status THEN five status lanes show, waiting holds the parts-waiting order, nothing is assignable', () => {
+  it('WHEN ?view=status THEN five status lanes show, waiting holds the parts-shortage order, nothing is assignable', () => {
     render(
       <QueryClientProvider client={createQueryClient()}>
         <MemoryRouter initialEntries={['/workshop/board?view=status']}>

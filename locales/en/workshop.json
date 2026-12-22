@@ -193,7 +193,7 @@
       "done": "Done"
     },
     "statusWaitingHintAria": "Waiting hint",
-    "statusWaitingHint": "Waiting: parts missing or not picked, or customer approval open.",
+    "statusWaitingHint": "Waiting: estimate pending, parts missing, or paused for parts or customer. Appointments stay in Scheduled.",
     "unassigned": "Unassigned",
     "presence": {
       "present": "in since {{time}}",
@@ -628,6 +628,13 @@
     "tasksToggle": "Show or hide tasks",
     "runningSince": "Running since {{time}} ({{name}})",
     "paused": "Paused: {{reason}}",
+    "waitingReason": "Reason: {{reasons}}",
+    "waitingReasons": {
+      "estimatePending": "estimate pending",
+      "partsMissing": "parts missing",
+      "pausedParts": "paused: parts",
+      "pausedCustomer": "paused: customer"
+    },
     "pauseReasons": {
       "WAITING_PARTS": "waiting for parts",
       "WAITING_CUSTOMER": "waiting for customer",
