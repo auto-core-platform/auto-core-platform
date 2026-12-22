@@ -3505,6 +3505,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_ITEM_HAS_RECEIPTS": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_ITEM_NOT_FOUND": {
       "public": true,
       "params": []

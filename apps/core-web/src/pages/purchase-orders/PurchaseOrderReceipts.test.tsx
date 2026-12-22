@@ -36,16 +36,31 @@ const receipt = (over: Partial<PurchaseReceipt> = {}): PurchaseReceipt => ({
   ...over,
 })
 
+/** The 409 the API answers when the goods are used up meanwhile. */
+const refusal = () =>
+  Object.assign(new Error('Conflict'), { status: 409, data: { code: 'PURCHASE_RECEIPT_REVERSAL_CONSUMED' } })
+const refusalText = 'Die Ware dieses Wareneingangs ist schon verbraucht, reserviert oder umgelagert.'
+
 const reverse = vi.fn()
 const correct = vi.fn()
 
 function renderCard(data: PurchaseReceipt[], url = '/purchase-orders/po-1') {
-  vi.mocked(purchaseOrderApi.usePurchaseOrderReceipts).mockReturnValue({ data, isLoading: false, isError: false } as never)
-  return render(
+  const serve = (next: PurchaseReceipt[]) =>
+    vi.mocked(purchaseOrderApi.usePurchaseOrderReceipts).mockReturnValue({ data: next, isLoading: false, isError: false } as never)
+  serve(data)
+  const card = () => (
     <MemoryRouter initialEntries={[url]}>
       <PurchaseOrderReceipts po={po as never} />
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+  const view = render(card())
+  return {
+    /** A refetch brought new receipts. */
+    refetch: (next: PurchaseReceipt[]) => {
+      serve(next)
+      view.rerender(card())
+    },
+  }
 }
 
 beforeEach(() => {
@@ -77,15 +92,64 @@ describe('goods receipt reversal and correction (AUT-3287)', () => {
   })
 
   it('keeps the dialog open and shows the server refusal', async () => {
-    reverse.mockRejectedValue(new Error('Die Ware ist schon verbraucht.'))
+    reverse.mockRejectedValue(refusal())
     renderCard([receipt()])
     fireEvent.click(screen.getByRole('button', { name: receipts.reverse }))
     const dialog = screen.getByTestId('po-reverse-receipt-dialog')
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Falsch' } })
     fireEvent.click(within(dialog).getByRole('button', { name: receipts.reverse }))
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(refusalText))
     expect(screen.getByTestId('po-reverse-receipt-dialog')).toBeInTheDocument()
+  })
+
+  const second = () => receipt({ id: 'r2', delivery_note_number: 'LS-4712' })
+  const consumed = () => receipt({ reversal_block: 'PURCHASE_RECEIPT_REVERSAL_CONSUMED' })
+
+  it('keeps the refused receipt in the dialog and never moves to another one', async () => {
+    const view = renderCard([receipt(), second()])
+    reverse.mockImplementation(async () => {
+      view.refetch([consumed(), second()])
+      throw refusal()
+    })
+    fireEvent.click(screen.getAllByRole('button', { name: receipts.reverse })[0])
+    const dialog = screen.getByTestId('po-reverse-receipt-dialog')
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Falsch' } })
+    const submit = within(dialog).getByRole('button', { name: receipts.reverse })
+    fireEvent.click(submit)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(refusalText))
+    expect(within(dialog).getByText(receipts.block.PURCHASE_RECEIPT_REVERSAL_CONSUMED)).toBeInTheDocument()
+    expect(within(dialog).getByRole('combobox')).toHaveTextContent('LS-4711')
+    expect(within(dialog).getByRole('textbox')).toHaveValue('Falsch')
+    expect(submit).toBeDisabled()
+    fireEvent.click(submit)
+    expect(reverse.mock.calls.map(([call]) => call.receiptId)).toEqual(['r1'])
+  })
+
+  it('pins the preselected only receipt when a refetch blocks it and brings another', () => {
+    const view = renderCard([receipt()], '/purchase-orders/po-1?action=purchaseOrder.reverseReceipt')
+    const dialog = screen.getByTestId('po-reverse-receipt-dialog')
+    view.refetch([consumed(), second()])
+    expect(within(dialog).getByRole('combobox')).toHaveTextContent('LS-4711')
+    expect(within(dialog).getByRole('button', { name: receipts.reverse })).toBeDisabled()
+  })
+
+  it('keeps the input of a correction when its receipt is reversed meanwhile', () => {
+    const view = renderCard([receipt(), second()])
+    fireEvent.click(screen.getAllByRole('button', { name: receipts.correct })[0])
+    const dialog = screen.getByTestId('po-correct-receipt-dialog')
+    fireEvent.change(within(dialog).getByDisplayValue('LS-4711'), { target: { value: 'LS-9' } })
+    view.refetch([
+      receipt({
+        reversal_block: 'PURCHASE_RECEIPT_ALREADY_REVERSED',
+        reversed: { at: '2026-12-02T09:00:00.000Z', reason: 'Falsch', by: null },
+      }),
+      second(),
+    ])
+    expect(within(dialog).getByDisplayValue('LS-9')).toBeInTheDocument()
+    expect(within(dialog).getByText(receipts.block.PURCHASE_RECEIPT_ALREADY_REVERSED)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: receipts.save })).toBeDisabled()
   })
 
   it.each([

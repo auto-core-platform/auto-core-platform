@@ -34,20 +34,32 @@ import { receiptQuantitiesLabel } from "./receipt-labels";
 
 export type ReceiptDialogProps = {
   po: PurchaseOrder;
-  /** The receipts the dialog may act on. */
+  /** All receipts of the order; the dialog offers those it may act on. */
   receipts: PurchaseReceipt[];
   /** Preselected receipt (row button); from Cmd+K the member picks one. */
   receiptId?: string;
   onClose: () => void;
 };
 
-function useSelectedReceipt(receipts: PurchaseReceipt[], receiptId: string | undefined) {
+/**
+ * The chosen receipt stays in the dialog when it stops being eligible (refused, or changed by a
+ * colleague): the dialog never moves to another receipt on its own.
+ */
+function useSelectedReceipt(
+  receipts: PurchaseReceipt[],
+  eligible: (receipt: PurchaseReceipt) => boolean,
+  receiptId: string | undefined,
+) {
   const [selected, setSelected] = useState(receiptId);
-  const receipt =
-    receipts.find((candidate) => candidate.id === selected) ??
-    (receipts.length === 1 ? receipts[0] : undefined);
-  return { receipt, setSelected };
+  const options = receipts.filter((candidate) => eligible(candidate) || candidate.id === selected);
+  // Nothing chosen yet and only one possible: that one is the choice from now on.
+  if (selected === undefined && options.length === 1) setSelected(options[0].id);
+  const receipt = options.find((candidate) => candidate.id === selected);
+  return { receipt, options, setSelected };
 }
+
+const isReversible = (receipt: PurchaseReceipt) => receipt.reversal_block === null;
+const isCorrectable = (receipt: PurchaseReceipt) => !receipt.reversed;
 
 function ReceiptSelect({
   po,
@@ -152,13 +164,15 @@ export function ReverseReceiptDialog({ po, receipts, receiptId, onClose }: Recei
   const { t } = useTranslation("finance");
   const reasonId = useId();
   const [reason, setReason] = useState("");
-  const { receipt, setSelected } = useSelectedReceipt(receipts, receiptId);
+  const { receipt, options, setSelected } = useSelectedReceipt(receipts, isReversible, receiptId);
   const reverse = useReverseReceipt();
   const missing = !receipt
     ? t("purchaseOrders.detail.receipts.receiptRequired")
-    : reason.trim() === ""
-      ? t("purchaseOrders.detail.receipts.reasonRequired")
-      : null;
+    : receipt.reversal_block
+      ? t(`purchaseOrders.detail.receipts.block.${receipt.reversal_block}`)
+      : reason.trim() === ""
+        ? t("purchaseOrders.detail.receipts.reasonRequired")
+        : null;
 
   const submit = async () => {
     if (!receipt) return;
@@ -184,11 +198,11 @@ export function ReverseReceiptDialog({ po, receipts, receiptId, onClose }: Recei
         </>
       }
     >
-      {receipts.length === 0 ? (
+      {options.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("purchaseOrders.detail.receipts.none")}</p>
       ) : (
         <div className="space-y-4">
-          <ReceiptSelect po={po} receipts={receipts} value={receipt?.id} onChange={setSelected} />
+          <ReceiptSelect po={po} receipts={options} value={receipt?.id} onChange={setSelected} />
           <div className="grid gap-2">
             <Label htmlFor={reasonId} className={REQUIRED_LABEL_CLASS}>
               {t("purchaseOrders.detail.receipts.reasonLabel")}
@@ -246,11 +260,13 @@ function CorrectionForm({
   const [values, setValues] = useState(() => valuesOf(receipt));
   const correct = useCorrectReceipt();
   const changes = changedFields(receipt, values);
-  const disabledReason = !values.receivedOn
-    ? t("purchaseOrders.detail.receipts.dateRequired")
-    : Object.keys(changes).length === 0
-      ? t("purchaseOrders.detail.receipts.noChange")
-      : null;
+  const disabledReason = receipt.reversed
+    ? t("purchaseOrders.detail.receipts.block.PURCHASE_RECEIPT_ALREADY_REVERSED")
+    : !values.receivedOn
+      ? t("purchaseOrders.detail.receipts.dateRequired")
+      : Object.keys(changes).length === 0
+        ? t("purchaseOrders.detail.receipts.noChange")
+        : null;
 
   const submit = async () => {
     try {
@@ -314,18 +330,18 @@ function CorrectionForm({
 /** Corrects delivery note number, date and note without touching stock (AUT-3287). */
 export function CorrectReceiptDialog({ po, receipts, receiptId, onClose }: ReceiptDialogProps) {
   const { t } = useTranslation("finance");
-  const { receipt, setSelected } = useSelectedReceipt(receipts, receiptId);
+  const { receipt, options, setSelected } = useSelectedReceipt(receipts, isCorrectable, receiptId);
   return (
     <ReceiptDialogShell
       testId="po-correct-receipt-dialog"
       onClose={onClose}
       title={t("purchaseOrders.detail.receipts.correctTitle")}
     >
-      {receipts.length === 0 ? (
+      {options.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("purchaseOrders.detail.receipts.none")}</p>
       ) : (
-        receipts.length > 1 && (
-          <ReceiptSelect po={po} receipts={receipts} value={receipt?.id} onChange={setSelected} />
+        options.length > 1 && (
+          <ReceiptSelect po={po} receipts={options} value={receipt?.id} onChange={setSelected} />
         )
       )}
       {receipt && <CorrectionForm key={receipt.id} po={po} receipt={receipt} onClose={onClose} />}

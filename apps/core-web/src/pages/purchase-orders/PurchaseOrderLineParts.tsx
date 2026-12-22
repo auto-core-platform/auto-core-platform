@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
+import { usePurchaseOrderReceipts } from "@/api/purchase-orders";
 import type { PurchaseOrderItem } from "@/api/types";
 import { can } from "@/access/access";
 import { useAccess } from "@/access/use-access";
@@ -97,7 +98,7 @@ export function DeleteItemButton({
   label: string;
   /** No delete for lines that cannot change (completed order). */
   disabled: boolean;
-  /** Received lines keep their record: no delete icon. */
+  /** Lines with received goods or a receipt, also a reversed one, keep their record: no delete icon. */
   isReceived: boolean;
   onDelete: (itemId: string) => void;
 }) {
@@ -152,6 +153,13 @@ export interface LineViewProps {
   editing: PurchaseOrderLineEditing;
   editable: boolean;
   onDelete: (itemId: string) => void;
+  /** A goods receipt names this line, also a reversed one. */
+  hasReceipts: boolean;
+}
+
+export function useReceiptedItemIds(orderId: string): ReadonlySet<string> {
+  const { data: receipts = [] } = usePurchaseOrderReceipts(orderId);
+  return new Set(receipts.flatMap((receipt) => receipt.lines.map((line) => line.purchase_order_item_id)));
 }
 
 /** SKU, name and received flag of a line, shared by the table row and the phone card. */

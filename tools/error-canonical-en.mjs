@@ -882,6 +882,8 @@ export const CANONICAL_EN_MESSAGES = {
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
   PURCHASE_ORDER_CANCELLED_READ_ONLY:
     "This purchase order is cancelled and can no longer be changed. Create a new order instead.",
+  PURCHASE_ORDER_ITEM_HAS_RECEIPTS:
+    'A line with a goods receipt cannot be deleted, also after a reversal.',
   PURCHASE_ORDER_LAST_ITEM_USE_CANCEL:
     "The last line of a sent purchase order cannot be deleted. Cancel the order instead.",
   PURCHASE_ORDER_SENT_USE_CANCEL:

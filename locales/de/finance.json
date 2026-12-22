@@ -698,6 +698,7 @@
         "reversedDone": "Wareneingang zurückgenommen",
         "correctedDone": "Beleg geändert",
         "block": {
+          "PURCHASE_RECEIPT_ALREADY_REVERSED": "Gesperrt: bereits zurückgenommen",
           "PURCHASE_RECEIPT_REVERSAL_INVOICED": "Gesperrt: Ware ist bereits berechnet",
           "PURCHASE_RECEIPT_REVERSAL_CONSUMED": "Gesperrt: Ware verbraucht oder umgelagert",
           "PURCHASE_RECEIPT_REVERSAL_UNLINKED": "Gesperrt: älterer Eingang ohne Lagerbuchung",

@@ -97,6 +97,10 @@ async function mockOrderPage(page: Page, initial: MockReceipt[]) {
     const body = route.request().postDataJSON() as { reason: string };
     server.writes.push({ method: route.request().method(), path: "reverse", body });
     if (server.refusal) {
+      // Like the server: the next read carries the reason for the refusal.
+      server.receipts = server.receipts.map((row) =>
+        row.id === "r1" ? { ...row, reversal_block: server.refusal } : row,
+      );
       return route.fulfill({ status: 409, json: { statusCode: 409, code: server.refusal } });
     }
     server.receipts = server.receipts.map((row) =>
@@ -300,6 +304,8 @@ test.describe("AUT-3287: take back and correct a goods receipt", () => {
     await expect(page.getByText(message)).toBeVisible();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("textbox")).toHaveValue("Doppelt gebucht");
+    await expect(dialog.getByText(receipts.block.PURCHASE_RECEIPT_REVERSAL_CONSUMED, { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: receipts.reverse })).toBeDisabled();
     await attach(testInfo, "goods-receipt-reversal-refused-de-1280", await page.screenshot({ animations: "disabled" }));
   });
 

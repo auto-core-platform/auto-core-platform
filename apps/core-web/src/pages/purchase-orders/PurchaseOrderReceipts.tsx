@@ -80,7 +80,7 @@ export function PurchaseOrderReceipts({ po }: { po: PurchaseOrder }) {
       {dialogs.open?.kind === "reverse" && (
         <ReverseReceiptDialog
           po={po}
-          receipts={receipts.filter((receipt) => receipt.reversal_block === null)}
+          receipts={receipts}
           receiptId={dialogs.open.receiptId}
           onClose={dialogs.close}
         />
@@ -88,7 +88,7 @@ export function PurchaseOrderReceipts({ po }: { po: PurchaseOrder }) {
       {dialogs.open?.kind === "correct" && (
         <CorrectReceiptDialog
           po={po}
-          receipts={receipts.filter((receipt) => !receipt.reversed)}
+          receipts={receipts}
           receiptId={dialogs.open.receiptId}
           onClose={dialogs.close}
         />

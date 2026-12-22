@@ -238,6 +238,27 @@ describe('goods receipt reversal and correction (e2e, AUT-3287)', () => {
     expect(Number(line.quantity_received)).toBe(0);
   });
 
+  it('keeps a line whose receipt was reversed: it cannot be deleted', async () => {
+    const first = await seedArticle(world);
+    const second = await seedArticle(world);
+    const order = await seedPurchaseOrder(world, [
+      { itemId: first.id, quantity: 2, unitCost: 10 },
+      { itemId: second.id, quantity: 2, unitCost: 10 },
+    ]);
+    await receive(order.id, [{ itemId: order.itemIds[0], quantity: 2 }]);
+    const [receipt] = await receiptsOf(order.id);
+    await reverse(order.id, receipt.id).expect(201);
+
+    const response = await api()
+      .delete(`/api/purchase-orders/${order.id}/items/${order.itemIds[0]}`)
+      .set(auth())
+      .expect(409);
+
+    expect(response.body.code).toBe('PURCHASE_ORDER_ITEM_HAS_RECEIPTS');
+    expect(Number((await lineOf(order.itemIds[0])).quantity_received)).toBe(0);
+    expect((await receiptsOf(order.id))[0].lines).toHaveLength(1);
+  });
+
   it('is locked once the goods are billed', async () => {
     const { part, order, lineId, receipt } = await received();
     await world.tp().purchaseOrderItem.updateMany({

@@ -31,7 +31,7 @@ function Figure({
   );
 }
 
-function LineCard({ orderId, item, highlighted, popped, editing, editable, onDelete }: LineViewProps) {
+function LineCard({ orderId, item, highlighted, popped, editing, editable, onDelete, hasReceipts }: LineViewProps) {
   const { t } = useTranslation("finance");
   const { sku, name, isReceived } = useLineLabels(item);
 
@@ -52,7 +52,7 @@ function LineCard({ orderId, item, highlighted, popped, editing, editable, onDel
           itemId={item.id}
           label={`${sku} ${name}`}
           disabled={isReceived || !editable}
-          isReceived={isReceived}
+          isReceived={isReceived || hasReceipts}
           onDelete={onDelete}
         />
       </div>
@@ -86,6 +86,7 @@ export function PurchaseOrderLineCards({
   editing,
   editable,
   onDelete,
+  receiptedItemIds,
 }: {
   po: PurchaseOrder;
   highlightedRowId: string | null;
@@ -93,6 +94,7 @@ export function PurchaseOrderLineCards({
   editing: PurchaseOrderLineEditing;
   editable: boolean;
   onDelete: (itemId: string) => void;
+  receiptedItemIds: ReadonlySet<string>;
 }) {
   if (po.items.length === 0) return null;
   return (
@@ -107,6 +109,7 @@ export function PurchaseOrderLineCards({
           editing={editing}
           editable={editable}
           onDelete={onDelete}
+          hasReceipts={receiptedItemIds.has(item.id)}
         />
       ))}
     </ul>

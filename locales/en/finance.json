@@ -698,6 +698,7 @@
         "reversedDone": "Goods receipt reversed",
         "correctedDone": "Receipt updated",
         "block": {
+          "PURCHASE_RECEIPT_ALREADY_REVERSED": "Locked: already reversed",
           "PURCHASE_RECEIPT_REVERSAL_INVOICED": "Locked: goods already billed",
           "PURCHASE_RECEIPT_REVERSAL_CONSUMED": "Locked: goods used or moved",
           "PURCHASE_RECEIPT_REVERSAL_UNLINKED": "Locked: older receipt without stock link",
