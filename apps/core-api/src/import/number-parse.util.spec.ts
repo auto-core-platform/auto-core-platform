@@ -1,4 +1,4 @@
-import { parseGermanNumber } from './number-parse.util.js';
+import { parseGermanNumber, parseVehicleMileage } from './number-parse.util.js';
 
 describe('parseGermanNumber', () => {
   it('parses German numbers with dot as thousand separator and comma as decimal', () => {
@@ -53,5 +53,38 @@ describe('parseGermanNumber', () => {
     expect(parseGermanNumber('12.34.56')).toBeNull();
     expect(parseGermanNumber(Number.NaN)).toBeNull();
     expect(parseGermanNumber(Number.POSITIVE_INFINITY)).toBeNull();
+  });
+});
+
+describe('parseVehicleMileage', () => {
+  it.each([
+    ['125000', 125000],
+    ['125.000', 125000],
+    ['125 000', 125000],
+    ['125\u00A0000', 125000],
+    ['125.000 km', 125000],
+    ['125000km', 125000],
+    ['125 000 KM', 125000],
+    ['1.250.000', 1250000],
+    ['0', 0],
+    ['2147483647', 2147483647],
+  ])('reads %j as %d', (raw, expected) => {
+    expect(parseVehicleMileage(raw)).toBe(expected);
+  });
+
+  it.each([
+    'abc',
+    '-50',
+    '1250,5',
+    '125,000',
+    '125000.5',
+    '12.50',
+    '1250.000',
+    '125.000 000',
+    'km',
+    '125.000 mi',
+    '2147483648',
+  ])('rejects %j', (raw) => {
+    expect(parseVehicleMileage(raw)).toBeNull();
   });
 });

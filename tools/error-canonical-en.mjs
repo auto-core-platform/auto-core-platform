@@ -505,6 +505,8 @@ export const CANONICAL_EN_MESSAGES = {
     'A value is invalid. Check the values and their format in this row.',
   IMPORT_INVALID_SOURCE_KEY:
     'Invalid source key. Use only lowercase letters, digits, hyphens and underscores.',
+  IMPORT_MILEAGE_INVALID:
+    'The mileage is invalid. Enter whole kilometers of 0 or more, such as 125000.',
   IMPORT_VALUE_REQUIRED:
     'A required value is missing. Fill in the missing value for this row.',
   IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED:

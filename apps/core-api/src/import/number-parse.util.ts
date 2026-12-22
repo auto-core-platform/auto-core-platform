@@ -120,3 +120,22 @@ export function parseGermanNumber(
 
   return isNegative ? -num : num;
 }
+
+const MAX_VEHICLE_MILEAGE = 2147483647;
+
+/**
+ * Whole kilometers for the vehicle import: plain digits or groups of three
+ * split by dot or space, with an optional "km" suffix.
+ * Decimals, negative values and anything else are null.
+ */
+export function parseVehicleMileage(raw: string): number | null {
+  const digits = raw
+    .trim()
+    .replace(/\s*km$/i, '')
+    .replace(/\s+/g, ' ');
+  if (!/^(\d+|\d{1,3}(\.\d{3})+|\d{1,3}( \d{3})+)$/.test(digits)) {
+    return null;
+  }
+  const value = Number(digits.replace(/[. ]/g, ''));
+  return value <= MAX_VEHICLE_MILEAGE ? value : null;
+}

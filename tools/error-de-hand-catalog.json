@@ -431,6 +431,7 @@
   "IMPORT_INVALID_MAPPING": "Die Spaltenzuordnung ist ungültig. Bitte ordnen Sie alle Pflichtfelder zu.",
   "IMPORT_INVALID_RETAIL_PRICE": "Der Verkaufspreis ist ungültig. Bitte geben Sie einen Betrag ab null ein.",
   "IMPORT_INVALID_SOURCE_KEY": "Der Quellenschlüssel ist ungültig. Bitte verwenden Sie nur Kleinbuchstaben, Ziffern, Bindestriche und Unterstriche.",
+  "IMPORT_MILEAGE_INVALID": "Der Kilometerstand ist ungültig. Bitte geben Sie ganze Kilometer ab 0 ein, etwa 125000.",
   "IMPORT_INVALID_STANDARD_AW": "Der Arbeitswert ist ungültig. Bitte geben Sie eine Zahl ab null ein.",
   "IMPORT_INVALID_SUPPORTED_BRANDS": "Die Markenliste ist ungültig. Bitte prüfen Sie die Angaben.",
   "IMPORT_JOB_ALREADY_APPLIED": "Dieser Import wurde bereits übernommen. Bitte laden Sie für einen neuen Import eine neue Datei hoch.",
