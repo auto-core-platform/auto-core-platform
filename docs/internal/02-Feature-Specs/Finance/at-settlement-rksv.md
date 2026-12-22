@@ -94,7 +94,7 @@ On-site cash and card are the Barumsatz case named in the cancelled AUT-363 note
 
 In scope: the state model, the one sign/retrieve/cancel contract, idempotency, timeout reconciliation, the legal-entity mode, the minimal invoice action, and the fixture file.
 
-Out of scope: a full POS, a second provider, a live payment or a live fiskaly call, cash-drawer counting, partial or mixed tenders, bank transfer, FX, DEP7 export scheduling, SCU and cash-register creation inside ACP, monthly and yearly close receipts, training receipts, printing a new Rechnung PDF, and reopening AUT-363 or any other cancelled human gate.
+Out of scope: a full POS, a second provider, a live payment or a live fiskaly call, cash-drawer counting, bank transfer (part and mixed payments came with AUT-3318), FX, DEP7 export scheduling, SCU and cash-register creation inside ACP, monthly and yearly close receipts, training receipts, printing a new Rechnung PDF, and reopening AUT-363 or any other cancelled human gate.
 
 ### Mode behavior
 
@@ -202,7 +202,7 @@ This slice sends `vat_rate` `STANDARD` only when every snapshot line has tax rat
 | `SETTLED` | `REVERSED` | The one cancellation receipt is stored with `200`. The payment id does not change |
 | — | `SETTLED_EXTERNAL` | `REQUIRED_EXTERNAL_KASSE` number and date stored |
 
-`REJECTED` does not set `PAID`. A new settlement command may start only when the invoice is `ISSUED` and no payment is `PENDING`, `UNKNOWN`, `SETTLED`, or `SETTLED_EXTERNAL`. `PENDING` is unfinished, not abandoned: reconcile it. Do not delete it and do not open a second payment beside it.
+`REJECTED` does not set `PAID`. A new settlement command may start only when the invoice is still settleable with an open amount, no payment is `PENDING` or `UNKNOWN`, and no fiscal receipt of the invoice (cancellation included) is `PENDING` or `UNKNOWN`. The same holds for manual transfers, bank allocation and credit offsets (AUT-3318). `PENDING` is unfinished, not abandoned: reconcile it. Do not delete it and do not open a second payment beside it.
 
 ### Invoice
 
@@ -274,7 +274,7 @@ Realtime: add `PAYMENT` and `FISCAL_RECEIPT` to `SUPPORTED_ENTITY_TYPES` and to 
 
 The cash desk collects the outstanding amount, the same value bank reconciliation uses: invoice gross minus `FINALIZED` credit notes minus `SETTLED` and `SETTLED_EXTERNAL` payments, never below zero (`computeInvoiceBalance(...).outstanding`). `DRAFT` and `VOID` credit notes and `REVERSED` payments do not count.
 
-- Outstanding above 0: the payment `amount`, the RKSV sign body amount and the request hash all use that value. The invoice moves `ISSUED` to `PAID`. There are no partial-payment statuses.
+- Outstanding above 0: the payment `amount`, the RKSV sign body amount and the request hash all use that value. The invoice moves `ISSUED` to `PAID`. There are no partial-payment statuses. AUT-3318 (split payment): a cash or card request may carry `amount` up to the outstanding value; that amount is signed and stored, the invoice moves to `PAID` only when nothing is outstanding, and several payments per invoice are allowed. Only a `PENDING` or `UNKNOWN` payment blocks the next one.
 - Outstanding 0 (full credit note, or already paid) or below 0 (credit notes plus payments exceed the gross): `422` `SETTLEMENT_NOTHING_OUTSTANDING`. No payment row and no fiscal receipt are written. Refunds after a collected payment are out of scope.
 - The amount is read again inside the write transaction, after the finance-settings lock (and the fiscal-register lock on the ACP path). A credit note finalized after the first read changes the collected amount or refuses the request.
 - A replay with the same idempotency key is matched against the amount that request collected, not the current outstanding value, so it still returns the original payment after the invoice is paid.

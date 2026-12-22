@@ -10657,6 +10657,59 @@
         ]
       }
     },
+    "/api/sales-orders/{id}/parts": {
+      "get": {
+        "operationId": "SalesOrderController_searchParts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/InventoryItemResponseDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "summary": "Part search with stock and bins of the order's site (AUT-3362)",
+        "tags": [
+          "SalesOrder"
+        ]
+      }
+    },
     "/api/sales-orders/{id}/release-picks": {
       "post": {
         "operationId": "SalesOrderController_releasePicks",
@@ -30611,7 +30664,7 @@
             }
           }
         },
-        "summary": "Record full settlement for an issued invoice (OWNER/ADMIN)",
+        "summary": "Record a cash or card payment, full or part, on an issued invoice (OWNER/ADMIN)",
         "tags": [
           "Settlement"
         ]
@@ -48723,6 +48776,11 @@
           },
           "order_number": {
             "type": "string"
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The site the order belongs to; its stock is booked there."
           },
           "status": {
             "allOf": [
@@ -75786,6 +75844,7 @@
             "type": "string",
             "enum": [
               "SETTLED",
+              "SETTLED_EXTERNAL",
               "REVERSED"
             ]
           },
@@ -75893,6 +75952,11 @@
               "CASH",
               "CARD"
             ]
+          },
+          "amount": {
+            "type": "string",
+            "example": "700.00",
+            "description": "EUR, up to the open amount. Omit to collect the whole open amount."
           },
           "externalReceiptNumber": {
             "type": "string",

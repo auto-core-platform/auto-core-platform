@@ -1378,6 +1378,8 @@ function LegalEntitySellerForm({
     shouldSave: (snapshot) =>
       snapshot.name.trim().length > 0 &&
       getPaymentTermsDaysError(snapshot.paymentTermsDays, t) === null,
+    // useAutoSaveLeaveGuard saves or asks before this form goes away (AUT-3390).
+    saveOnLeave: false,
   })
 
   const fieldErrors: SellerFieldErrors = { ...serverErrors, ...validateSellerFields(form, entity.country_iso) }
