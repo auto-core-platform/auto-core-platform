@@ -8,14 +8,20 @@ import { useSimilarBillConfirm } from './useSimilarBillConfirm'
 vi.mock('@/api/client')
 
 const similar = { id: 'bill-8', vendorInvoiceNumber: 'RE-2026/001', invoiceDate: '2026-03-02', totalAmount: 120 }
-const input = { vendorId: 'vendor-1', vendorInvoiceNumber: 'RE 2026 001', invoiceDate: '2026-03-02', amount: 120 }
+const input = {
+  vendorId: 'vendor-1',
+  vendorInvoiceNumber: 'RE 2026 001',
+  invoiceDate: '2026-03-02',
+  documentTotal: '120,00',
+  lines: [],
+}
 
 const answerWith = (body: object, ok = true) =>
   vi.mocked(fetchWithAuth).mockResolvedValue({ ok, status: ok ? 200 : 500, json: async () => body } as Response)
 
 function renderConfirm() {
   const client = new QueryClient()
-  return renderHook(() => useSimilarBillConfirm(), {
+  return renderHook(() => useSimilarBillConfirm(input), {
     wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
   })
 }
@@ -27,7 +33,7 @@ describe('useSimilarBillConfirm (AUT-3253)', () => {
     answerWith({ duplicate: null, similar: null })
     const { result } = renderConfirm()
 
-    await expect(result.current.confirm(input)).resolves.toBe(true)
+    await expect(result.current.confirm()).resolves.toBe(true)
     expect(vi.mocked(fetchWithAuth).mock.calls[0][0]).toContain('amount=120')
     expect(result.current.match).toBeNull()
   })
@@ -38,7 +44,7 @@ describe('useSimilarBillConfirm (AUT-3253)', () => {
 
     let confirmed!: Promise<boolean>
     act(() => {
-      confirmed = result.current.confirm(input)
+      confirmed = result.current.confirm()
     })
     await waitFor(() => expect(result.current.match).toEqual(similar))
     act(() => result.current.answer(createAnyway))
@@ -51,6 +57,6 @@ describe('useSimilarBillConfirm (AUT-3253)', () => {
     answerWith({}, false)
     const { result } = renderConfirm()
 
-    await expect(result.current.confirm(input)).resolves.toBe(true)
+    await expect(result.current.confirm()).resolves.toBe(true)
   })
 })
