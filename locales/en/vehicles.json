@@ -143,7 +143,14 @@
       "vin": "VIN",
       "plate": "License plate"
     },
-    "newEstimate": "New estimate"
+    "newEstimate": "New estimate",
+    "history": {
+      "invoicesCount": "{{shown}} of {{total}} invoices",
+      "ordersCount": "{{shown}} of {{total}} orders",
+      "loadMore": "Load more",
+      "invoicesLoadFailed": "Could not load more invoices.",
+      "ordersLoadFailed": "Could not load more orders."
+    }
   },
   "pickerlDue": {
     "title": "Pickerl due",

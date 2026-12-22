@@ -10,6 +10,7 @@ import {
 } from './mcp-tool-handler.spec.support.js';
 import { McpToolHandlerService } from './mcp-tool-handler.service.js';
 import type { McpWritePipelineService } from './mcp-write-pipeline.service.js';
+import { passThroughCostVisibility } from './mcp-cost-visibility.spec.support.js';
 
 const INVOICE_ID = '00000000-0000-4000-8000-0000000000f1';
 
@@ -29,12 +30,29 @@ describe('McpToolHandlerService invoice reads', () => {
     };
     const unused = {} as never;
 
-    const readTools = new McpReadToolService(unused, unused, invoiceReads as unknown as McpInvoiceReadService, unused, unused, unused, unused, unused, unused, unused, unused, unused, unused, unused, unused);
+    const readTools = new McpReadToolService(
+      unused,
+      unused,
+      invoiceReads as unknown as McpInvoiceReadService,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+    );
     handler = new McpToolHandlerService(
       agentActionLog as unknown as AgentActionLogService,
       {} as unknown as McpWritePipelineService,
       unused,
       readTools,
+      passThroughCostVisibility,
     );
   });
 
@@ -55,7 +73,12 @@ describe('McpToolHandlerService invoice reads', () => {
   it('passes the parsed list filters and cursor to the invoice read service', async () => {
     await handler.executeTool(
       'list_invoices',
-      { status: 'FINALIZED', from: '2026-09-01', to: '2026-09-30', pageSize: 5 },
+      {
+        status: 'FINALIZED',
+        from: '2026-09-01',
+        to: '2026-09-30',
+        pageSize: 5,
+      },
       context,
     );
 
@@ -94,7 +117,11 @@ describe('McpToolHandlerService invoice reads', () => {
 
   it('rejects a get_invoice call without a UUID before any read', async () => {
     await expect(
-      handler.executeTool('get_invoice', { invoice_id: 'RE-2026-0001' }, context),
+      handler.executeTool(
+        'get_invoice',
+        { invoice_id: 'RE-2026-0001' },
+        context,
+      ),
     ).rejects.toBeInstanceOf(ZodError);
     expect(invoiceReads.getInvoice).not.toHaveBeenCalled();
   });

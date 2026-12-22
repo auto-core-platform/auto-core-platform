@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { VEHICLE_NOTICES_QUERY_ROOT } from './vehicle-notice-query-root'
 import { requestVehicleJson, vehicleKeys } from './vehicles'
 import { workshopKeys } from './workshop'
 import type { components } from './generated/openapi'
@@ -28,7 +29,7 @@ export type OpenNoticeFilters = {
 }
 
 export const vehicleNoticeKeys = {
-  all: ['vehicle-notices'] as const,
+  all: VEHICLE_NOTICES_QUERY_ROOT,
   forVehicle: (vehicleId: string) => [...vehicleNoticeKeys.all, 'vehicle', vehicleId] as const,
   list: (vehicleId: string, status?: 'OPEN') => [...vehicleNoticeKeys.forVehicle(vehicleId), status ?? 'all'] as const,
   open: (filters: OpenNoticeFilters) => [...vehicleNoticeKeys.all, 'open', filters] as const,

@@ -27,6 +27,7 @@ describe('Settlement cancellation failures', () => {
       siteContext,
       dashboardRealtime as never,
       provider,
+      { resolveUser: jest.fn() } as never,
     );
   }
 

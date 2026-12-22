@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { MemberRoleField, MemberStatusToggle } from './team-member-confirm'
 
+import { MemberPaymentRight } from './MemberPaymentRight'
 import { MemberSitesSection } from './MemberSitesSection'
 import { getDisplayName, type TeamMemberAccess } from '@/access/team-member-access'
 
@@ -20,6 +21,7 @@ type TeamMemberSheetContentProps = {
   isPending: boolean
   onRoleChange: (role: TenantMemberRole) => void
   onToggleActive: () => void
+  onMemberSaved: (member: TenantMember) => void
   onResend: () => void
   isResending: boolean
 }
@@ -31,6 +33,7 @@ export function TeamMemberSheetContent({
   isPending,
   onRoleChange,
   onToggleActive,
+  onMemberSaved,
   onResend,
   isResending,
 }: TeamMemberSheetContentProps) {
@@ -50,6 +53,8 @@ export function TeamMemberSheetContent({
         isPending={isPending}
         onRoleChange={onRoleChange}
       />
+
+      <MemberPaymentRight member={member} locked={access.locked} onSaved={onMemberSaved} />
 
       <MemberSitesSection member={member} locked={access.locked} />
 
