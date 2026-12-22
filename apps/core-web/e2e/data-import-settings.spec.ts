@@ -1127,6 +1127,8 @@ test.describe('AUT-3483: columns the import leaves out', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await installSettingsShellMocks(page)
     const mocks = await installImportMocks(page, { job })
+    // The `?*` glob of the shared mocks does not match this query, so the request would leave the browser.
+    await page.route(/\/api\/imports\/mapping-profiles\?/, (route) => route.fulfill({ json: { data: [] } }))
     await page.goto('/settings/data-import')
     await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
     await page.setInputFiles('#import-file', {
