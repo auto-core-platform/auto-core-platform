@@ -239,6 +239,7 @@
       "breadcrumbFallback": "Sales order",
       "backAria": "Back to sales orders",
       "createdOn": "Created on {{date}}",
+      "site": "Site {{name}}",
       "scannerCode": "Scanner code",
       "createInvoice": "Create Invoice",
       "createInvoiceTitle": "Create invoice draft?",
