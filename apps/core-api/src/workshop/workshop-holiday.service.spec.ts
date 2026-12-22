@@ -178,6 +178,35 @@ describe('WorkshopHolidayService', () => {
       expect(result.name).toBe('Umbenannt');
       expect(mockPrisma.workshopHoliday.update).toHaveBeenCalledTimes(1);
       expect(mockPrisma.workshopHoliday.create).not.toHaveBeenCalled();
+      expect(leaveRecalc.notify).not.toHaveBeenCalled();
+    });
+
+    it('update re-charges the old and the new date and adds up the result', async () => {
+      mockPrisma.workshopHoliday.findFirst.mockResolvedValue(existing);
+      mockPrisma.workshopHoliday.update.mockResolvedValue(existing);
+      leaveRecalc.notify.mockResolvedValue({
+        recalculatedLeaves: 1,
+        refundedMinutes: 510,
+        skippedLeaves: 0,
+      });
+      const before = existing.observed_on.toISOString().slice(0, 10);
+
+      const result = await service.updateHoliday('h-1', {
+        observedOn: '2031-03-12',
+        repeatsAnnually: false,
+      });
+
+      expect(leaveRecalc.notify).toHaveBeenCalledWith(
+        '2031-03-12',
+        '2031-03-12',
+      );
+      expect(leaveRecalc.notify).toHaveBeenCalledTimes(2);
+      expect(before).not.toBe('2031-03-12');
+      expect(result.leaveRecalc).toEqual({
+        recalculatedLeaves: 2,
+        refundedMinutes: 1020,
+        skippedLeaves: 0,
+      });
     });
 
     it('update keeps 29.02. in a leap year valid', async () => {

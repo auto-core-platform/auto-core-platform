@@ -23,6 +23,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import {
   UpdateWorkshopSettingsDto,
   WorkshopOpeningHourDto,
+  SaveWorkshopSettingsResponseDto,
   WorkshopSettingsResponseDto,
 } from './dto/workshop-settings.dto.js';
 import {
@@ -32,6 +33,8 @@ import {
   isOpenWindowValid,
   isValidIanaTimeZone,
 } from './workshop-hours.defaults.js';
+import { recalcChangedClosedWeekdays } from './workshop-closed-weekdays.js';
+import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 
 type SiteWithHours = Site & {
   openingHours: WorkshopOpeningHour[];
@@ -50,6 +53,7 @@ export class WorkshopSettingsService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly holidayHooks: WorkshopHolidayChangeHooks,
   ) {}
 
   async getSettings(): Promise<WorkshopSettingsResponseDto> {
@@ -59,7 +63,7 @@ export class WorkshopSettingsService {
 
   async updateSettings(
     dto: UpdateWorkshopSettingsDto,
-  ): Promise<WorkshopSettingsResponseDto> {
+  ): Promise<SaveWorkshopSettingsResponseDto> {
     this.assertTenantAdminAccess();
     this.assertValidUpdate(dto);
 
@@ -103,7 +107,14 @@ export class WorkshopSettingsService {
       });
     });
 
-    return this.toResponse(updated);
+    const leaveRecalc = await recalcChangedClosedWeekdays(
+      this.holidayHooks,
+      updated.timezone,
+      existing.openingHours,
+      updated.openingHours,
+    );
+
+    return { ...this.toResponse(updated), leaveRecalc };
   }
 
   /**

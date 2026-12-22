@@ -140,7 +140,10 @@ export function WorkshopHoursSettingsPanel() {
     commitSettingsTabMutation({
       mutateAsync: updateSettingsMutation.mutateAsync,
       payload,
-      onSaved: (saved) => setFormState(settingsToFormState(saved)),
+      onSaved: (saved) => {
+        setFormState(settingsToFormState(saved))
+        toastLeaveRecalc(t, saved.leaveRecalc)
+      },
       successMessage: t('workshopHours.toast.saved'),
       failureMessage: t('workshopHours.toast.saveFailed'),
     })

@@ -148,6 +148,8 @@ export function useUpdateWorkshopTaskChecklist() {
 
 export type WorkshopSettingsResponse =
   components['schemas']['WorkshopSettingsResponseDto']
+export type SaveWorkshopSettingsResponse =
+  components['schemas']['SaveWorkshopSettingsResponseDto']
 export type UpdateWorkshopSettingsPayload =
   components['schemas']['UpdateWorkshopSettingsDto']
 export type WorkshopHoliday = components['schemas']['WorkshopHolidayDto']
@@ -197,11 +199,13 @@ export function useUpdateWorkshopSettings() {
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update workshop settings')
       }
-      return response.json() as Promise<WorkshopSettingsResponse>
+      return response.json() as Promise<SaveWorkshopSettingsResponse>
     },
     onSuccess: (settings) => {
       queryClient.setQueryData(workshopKeys.settings(), settings)
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      // A changed rest day re-charges vacation, so HR leave data is stale as well.
+      queryClient.invalidateQueries({ queryKey: workshopKeys.hrLeaveAll() })
     },
   })
 }
@@ -270,12 +274,9 @@ export function useUpdateWorkshopHoliday() {
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update holiday')
       }
-      return response.json() as Promise<WorkshopHoliday>
+      return response.json() as Promise<CreateWorkshopHolidayResponse>
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workshopKeys.holidaysAll() })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
-    },
+    onSuccess: invalidateHolidayData(queryClient),
   })
 }
 
