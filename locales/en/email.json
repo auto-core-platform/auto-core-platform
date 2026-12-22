@@ -95,6 +95,10 @@
         "ONLINE_BOOKING_DISABLED": "Online booking is currently unavailable."
       }
     },
+    "cancelled": {
+      "subject": "Appointment cancelled: {{when}}",
+      "intro": "Your appointment at {{workshop}} has been cancelled."
+    },
     "otp": {
       "subject": "Your confirmation code for {{workshop}}",
       "intro": "Your confirmation code for the appointment request at {{workshop}} is:",

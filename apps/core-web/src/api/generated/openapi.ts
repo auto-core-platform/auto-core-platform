@@ -16627,8 +16627,14 @@ export interface components {
             /** @enum {string} */
             resolutionSource: "origin" | "default" | "none";
         };
+        CancelWorkshopOrderCustomerNoticeDto: {
+            /** @description Address the confirmation was sent to. */
+            email: string;
+        };
         CancelWorkshopOrderPreviewResponseDto: {
             stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
+            /** @description Set when the order has a confirmed online booking and a future appointment. */
+            customerNotice: components["schemas"]["CancelWorkshopOrderCustomerNoticeDto"] | null;
         };
         CancelWorkshopOrderReturnLocationDto: {
             /** Format: uuid */
@@ -16644,6 +16650,10 @@ export interface components {
             returnLocationId?: string;
             /** @description Per-reservation return bin overrides for staged parts. */
             returnLocations?: components["schemas"]["CancelWorkshopOrderReturnLocationDto"][];
+            /** @description Email the cancellation to the customer whose online booking was confirmed (AUT-3784). Refused with 422 when that mail cannot be written. */
+            notifyCustomer?: boolean;
+            /** @description Staff message added to the cancellation email. */
+            customerMessage?: string;
         };
         CreateWorkshopTaskDto: {
             title: string;

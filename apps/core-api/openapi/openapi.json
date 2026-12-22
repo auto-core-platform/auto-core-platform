@@ -53756,6 +53756,18 @@
           "resolutionSource"
         ]
       },
+      "CancelWorkshopOrderCustomerNoticeDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Address the confirmation was sent to."
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
       "CancelWorkshopOrderPreviewResponseDto": {
         "type": "object",
         "properties": {
@@ -53764,10 +53776,21 @@
             "items": {
               "$ref": "#/components/schemas/CancelWorkshopOrderPreviewItemDto"
             }
+          },
+          "customerNotice": {
+            "nullable": true,
+            "description": "Set when the order has a confirmed online booking and a future appointment.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderCustomerNoticeDto"
+              }
+            ]
           }
         },
         "required": [
-          "stagedParts"
+          "stagedParts",
+          "customerNotice"
         ]
       },
       "CancelWorkshopOrderReturnLocationDto": {
@@ -53801,6 +53824,15 @@
             "items": {
               "$ref": "#/components/schemas/CancelWorkshopOrderReturnLocationDto"
             }
+          },
+          "notifyCustomer": {
+            "type": "boolean",
+            "description": "Email the cancellation to the customer whose online booking was confirmed (AUT-3784). Refused with 422 when that mail cannot be written."
+          },
+          "customerMessage": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Staff message added to the cancellation email."
           }
         }
       },

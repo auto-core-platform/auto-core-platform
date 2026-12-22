@@ -12,6 +12,7 @@ import { isPlainEmailAddress } from '../notifications/email/email-address.js';
 import type { EmailDraft } from '../notifications/notification-outbox.email-columns.js';
 import {
   renderOnlineBookingAcceptedEmail,
+  renderOnlineBookingCancelledEmail,
   renderOnlineBookingRejectedEmail,
   type OnlineBookingRejectionReason,
 } from './online-booking-emails.js';
@@ -166,6 +167,39 @@ export class OnlineBookingNotificationService {
     });
   }
 
+  /**
+   * AUT-3784: staff cancelled the order that came from this accepted request. Sent even with online booking switched
+   * off: the customer holds a confirmation for an appointment that no longer exists.
+   */
+  async enqueueCancelledInTx(
+    tx: Prisma.TransactionClient,
+    input: {
+      tenantId: string;
+      siteId: string;
+      requestId: string;
+      orderId: string;
+      startAt: Date;
+      note?: string;
+    },
+  ): Promise<OnlineBookingEmailResult> {
+    return this.enqueueInTx(tx, input, {
+      eventType: NotificationEventType.WORKSHOP_APPOINTMENT_CANCELLED,
+      statuses: [WorkshopBookingRequestStatus.ACCEPTED],
+      allowWhenFlagOff: true,
+      workshopOrderId: input.orderId,
+      render: (row, locale, recipient) =>
+        renderOnlineBookingCancelledEmail({
+          recipientEmail: recipient,
+          locale,
+          workshop: workshopFacts(row),
+          appointmentTypeName: row.appointment_type.name,
+          startAt: input.startAt,
+          timeZone: row.site.timezone,
+          note: input.note,
+        }),
+    });
+  }
+
   /** Wakes the sender worker for a newly written row. Call it after the transaction committed. */
   async wakeUp(result: OnlineBookingEmailResult, tenantId: string) {
     if (result.status !== 'queued' || !result.created) return;
@@ -187,6 +221,7 @@ export class OnlineBookingNotificationService {
         recipient: string,
       ) => EmailDraft | null;
       payload?: Prisma.InputJsonObject;
+      workshopOrderId?: string;
     },
   ): Promise<OnlineBookingEmailResult> {
     const eligible = await this.loadEligibleRequest(tx, input, spec);
@@ -205,6 +240,7 @@ export class OnlineBookingNotificationService {
       recipientKey: `online-booking-request:${row.id}`,
       sourceEntityType: 'WorkshopBookingRequest',
       sourceEntityId: row.id,
+      workshopOrderId: spec.workshopOrderId,
       email: draft,
       payload: { request_id: row.id, ...spec.payload },
     });
