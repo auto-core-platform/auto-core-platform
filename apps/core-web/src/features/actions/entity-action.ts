@@ -105,6 +105,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderReadyPhoneInformed: 'workOrder.readyPhoneInformed',
   workOrderResendReadyEmail: 'workOrder.resendReadyEmail',
   workOrderVehicleHandover: 'workOrder.vehicleHandover',
+  workOrderVehicleHandoverRevert: 'workOrder.vehicleHandoverRevert',
   workOrderInformRescheduledCustomer: 'workOrder.informRescheduledCustomer',
   workOrderCreateEstimate: 'workOrder.createEstimate',
   workOrderReviseEstimate: 'workOrder.reviseEstimate',
