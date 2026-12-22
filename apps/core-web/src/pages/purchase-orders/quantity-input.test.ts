@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkQuantity, parseQuantityInput } from "./quantity-input";
-import { readReceiveQuantities, hasInvalidQuantity, quantityTexts } from "./receive-quantities";
+import { readReceiveQuantity, readReceiveQuantities, hasInvalidQuantity, quantityTexts } from "./receive-quantities";
 import type { PurchaseOrderItem } from "@/api/types";
 
 describe("parseQuantityInput", () => {
@@ -30,11 +30,11 @@ describe("parseQuantityInput", () => {
 });
 
 describe("checkQuantity", () => {
-  it.each(["pcs", "set", undefined])("WHEN a fraction is typed for a %s part THEN it is refused", (unit) => {
+  it.each(["pcs", "Stk", "Stück", " set ", undefined])("WHEN a fraction is typed for a %s part THEN it is refused", (unit) => {
     expect(checkQuantity("2,5", unit)).toEqual({ value: null, error: "quantityWholeOnly" });
   });
 
-  it.each(["l", "m", "kg"])("WHEN a fraction is typed for a %s part THEN it is accepted", (unit) => {
+  it.each(["l", "m", "kg", "Liter", "LTR"])("WHEN a fraction is typed for a %s part THEN it is accepted", (unit) => {
     expect(checkQuantity("2,5", unit)).toEqual({ value: 2.5, error: null });
   });
 
@@ -61,6 +61,11 @@ describe("receive fields", () => {
 
   it("WHEN one field is unreadable THEN the whole receipt is blocked", () => {
     expect(hasInvalidQuantity(readReceiveQuantities(items, { a: "5", b: "x" }))).toBe(true);
+  });
+
+  it("WHEN a piece line still holds a fraction THEN receiving it is refused at the field, as the API would", () => {
+    const [legacy] = [{ id: "c", quantity: 2.5, quantity_received: 0 }] as PurchaseOrderItem[];
+    expect(readReceiveQuantity(legacy, "2,5").error).toBe("quantityWholeOnly");
   });
 
   it("WHEN the rest is filled in THEN the text uses the comma without grouping", () => {

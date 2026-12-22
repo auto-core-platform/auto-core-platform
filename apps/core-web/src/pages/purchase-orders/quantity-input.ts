@@ -1,4 +1,4 @@
-import { isFractionalUnit } from "@/features/workshop/pick-units";
+import { isWholeNumberUnit } from "@/lib/inventory-unit";
 
 /** German notation: "1.000" is one thousand (dots group thousands), the comma starts up to 3 decimals. */
 const GERMAN = /^(?:\d+|[1-9]\d{0,2}(?:\.\d{3})+)?(?:,\d{0,3})?$/;
@@ -24,7 +24,7 @@ export type QuantityCheck = { value: number; error: null } | { value: null; erro
 export function checkQuantity(raw: string, unit: string | null | undefined, accepted?: number): QuantityCheck {
   const value = parseQuantityInput(raw);
   if (value === null || value <= 0) return { value: null, error: "quantityInvalid" };
-  if (!isFractionalUnit(unit) && !Number.isInteger(value) && value !== accepted) {
+  if (isWholeNumberUnit(unit) && !Number.isInteger(value) && value !== accepted) {
     return { value: null, error: "quantityWholeOnly" };
   }
   return { value, error: null };

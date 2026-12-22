@@ -8,14 +8,14 @@ const PO_ID = "po-receive-all";
 const VENDOR_ID = "vendor-receive-all";
 const D = DE_FINANCE.purchaseOrders.detail.receiveDialog;
 
-function line(id: string, sku: string, quantity: number, received: number) {
+function line(id: string, sku: string, quantity: number, received: number, unit = "pcs") {
   return {
     id,
     catalog_item_id: `cat-${id}`,
     quantity,
     quantity_received: received,
     unit_cost: 10,
-    catalog_item: { sku, name: `Teil ${sku}` },
+    catalog_item: { sku, name: `Teil ${sku}`, unit },
   };
 }
 
@@ -27,7 +27,7 @@ async function openDialog(page: import("@playwright/test").Page, receiveBodies: 
     status: "PARTIAL",
     vendor_id: VENDOR_ID,
     vendor,
-    items: [line("i1", "SKU-1", 10, 4), line("i2", "SKU-2", 2.5, 1.2), line("i3", "SKU-3", 3, 3)],
+    items: [line("i1", "SKU-1", 10, 4), line("i2", "SKU-2", 2.5, 1.2, "l"), line("i3", "SKU-3", 3, 3)],
   });
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(po) }),

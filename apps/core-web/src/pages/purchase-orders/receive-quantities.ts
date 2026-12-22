@@ -29,7 +29,7 @@ export function readReceiveQuantity(
   text: string,
 ): { quantity: number; error: QuantityError | null } {
   if (text.trim() === "" || parseQuantityInput(text) === 0) return { quantity: 0, error: null };
-  const { value, error } = checkQuantity(text, item.catalog_item?.unit, openRemainder(item));
+  const { value, error } = checkQuantity(text, item.catalog_item?.unit);
   return { quantity: value ?? Number.NaN, error };
 }
 
