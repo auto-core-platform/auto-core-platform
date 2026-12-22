@@ -2239,7 +2239,11 @@ describe('MechanicExecutionService', () => {
         });
 
         expect(mockAtp.reserveOnHand).toHaveBeenCalledWith(
-          { stockId: 'stock-1', quantity: new Prisma.Decimal(2) },
+          {
+            stockId: 'stock-1',
+            quantity: new Prisma.Decimal(2),
+            siteId: 'site-1',
+          },
           mockPrisma,
         );
         expect(mockPrisma.partsReservation.create).toHaveBeenCalledWith({
