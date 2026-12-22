@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import deNav from '../../../locales/de/nav.json' with { type: 'json' };
 import enNav from '../../../locales/en/nav.json' with { type: 'json' };
 import { AutoCorePage } from './pom/AutoCorePage';
@@ -46,13 +46,13 @@ async function openWithoutSite(page: Page, options: { setup?: Setup; role?: stri
   };
 }
 
-async function shot(page: Page, name: string) {
+async function shot(page: Page, testInfo: TestInfo, name: string) {
   await page.waitForLoadState('networkidle');
-  await test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' });
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
 }
 
 test.describe('AUT-3224: first sign-in without a site', () => {
-  test('WHEN the owner of a new tenant opens any site page THEN the same welcome leads to setup in one click', async ({ page }) => {
+  test('WHEN the owner of a new tenant opens any site page THEN the same welcome leads to setup in one click', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await openWithoutSite(page);
 
@@ -60,7 +60,7 @@ test.describe('AUT-3224: first sign-in without a site', () => {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1, name: deNav.siteSetup.title })).toBeVisible();
       await expect(page.getByRole('link', { name: deNav.siteSetup.createCompany })).toBeVisible();
-      await shot(page, `first-sign-in-welcome${path.replace(/\//g, '-')}-de-1280`);
+      await shot(page, testInfo, `first-sign-in-welcome${path.replace(/\//g, '-')}-de-1280`);
     }
     expect(errors).toEqual([]);
 
@@ -70,7 +70,7 @@ test.describe('AUT-3224: first sign-in without a site', () => {
     await expect(page.getByRole('heading', { name: deNav.siteSetup.title })).toHaveCount(0);
   });
 
-  test('WHEN the company exists THEN the next step is the site, on a phone too', async ({ page }) => {
+  test('WHEN the company exists THEN the next step is the site, on a phone too', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width: 375, height: 812 });
     await openWithoutSite(page, { setup: { ...EMPTY_TENANT, hasLegalEntity: true }, role: 'ADMIN' });
@@ -80,12 +80,12 @@ test.describe('AUT-3224: first sign-in without a site', () => {
     await expect(action).toBeVisible();
     expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await expect(page.getByText(deNav.siteSetup.done)).toHaveCount(1);
-    await shot(page, 'first-sign-in-site-step-de-375');
+    await shot(page, testInfo, 'first-sign-in-site-step-de-375');
     expect(errors).toEqual([]);
     await expect(action).toHaveAttribute('href', '/settings/sites');
   });
 
-  test('WHEN sites exist but none is assigned THEN the owner gets the assign button, not the welcome', async ({ page }) => {
+  test('WHEN sites exist but none is assigned THEN the owner gets the assign button, not the welcome', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await openWithoutSite(page, { setup: { hasSite: true, hasLegalEntity: true, contacts: ['Olga Owner'] } });
     await page.goto('/workshop/orders');
@@ -93,11 +93,11 @@ test.describe('AUT-3224: first sign-in without a site', () => {
     await expect(page.getByRole('heading', { name: deNav.siteSwitcher.noSiteAvailable })).toBeVisible();
     await expect(page.getByRole('link', { name: deNav.siteSetup.assignTeam })).toHaveAttribute('href', '/settings/sites');
     await expect(page.getByRole('heading', { name: deNav.siteSetup.title })).toHaveCount(0);
-    await shot(page, 'first-sign-in-unassigned-owner-de-1280');
+    await shot(page, testInfo, 'first-sign-in-unassigned-owner-de-1280');
     expect(errors).toEqual([]);
   });
 
-  test('WHEN a member without setup rights signs in to a new tenant THEN the text names the contact', async ({ page }) => {
+  test('WHEN a member without setup rights signs in to a new tenant THEN the text names the contact', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width: 375, height: 812 });
     await openWithoutSite(page, { role: 'SALES' });
@@ -106,11 +106,11 @@ test.describe('AUT-3224: first sign-in without a site', () => {
     await expect(page.getByRole('heading', { name: deNav.siteSetup.pending })).toBeVisible();
     await expect(page.getByText(deNav.siteSetup.contact.replace('{{names}}', 'Olga Owner'))).toBeVisible();
     await expect(page.getByRole('main').getByRole('link')).toHaveCount(0);
-    await shot(page, 'first-sign-in-pending-member-de-375');
+    await shot(page, testInfo, 'first-sign-in-pending-member-de-375');
     expect(errors).toEqual([]);
   });
 
-  test('WHEN a member without rights has no assigned site THEN they are told whom to ask', async ({ page }) => {
+  test('WHEN a member without rights has no assigned site THEN they are told whom to ask', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await openWithoutSite(page, { role: 'SALES', setup: { hasSite: true, hasLegalEntity: true, contacts: [] } });
     await page.goto('/inventory');
@@ -120,11 +120,11 @@ test.describe('AUT-3224: first sign-in without a site', () => {
       page.getByText(deNav.siteSetup.contact.replace('{{names}}', deNav.siteSetup.contactFallback)),
     ).toBeVisible();
     await expect(page.getByRole('link', { name: deNav.siteSetup.assignTeam })).toHaveCount(0);
-    await shot(page, 'first-sign-in-unassigned-member-de-1280');
+    await shot(page, testInfo, 'first-sign-in-unassigned-member-de-1280');
     expect(errors).toEqual([]);
   });
 
-  test('WHEN a mechanic signs in to a new tenant THEN the mechanic view shows the same text', async ({ page }) => {
+  test('WHEN a mechanic signs in to a new tenant THEN the mechanic view shows the same text', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width: 375, height: 812 });
     await openWithoutSite(page, { role: 'TECH' });
@@ -132,22 +132,22 @@ test.describe('AUT-3224: first sign-in without a site', () => {
 
     await expect(page.getByRole('heading', { name: deNav.siteSetup.pending })).toBeVisible();
     await expect(page.getByText(deNav.siteSetup.contact.replace('{{names}}', 'Olga Owner'))).toBeVisible();
-    await shot(page, 'first-sign-in-pending-mechanic-de-375');
+    await shot(page, testInfo, 'first-sign-in-pending-mechanic-de-375');
     expect(errors).toEqual([]);
   });
 
-  test('WHEN the setup state cannot load THEN an error offers a retry', async ({ page }) => {
+  test('WHEN the setup state cannot load THEN an error offers a retry', async ({ page }, testInfo) => {
     const mock = await openWithoutSite(page, { setupFails: true });
     await page.goto('/dashboard');
 
     await expect(page.getByRole('alert')).toContainText(deNav.siteSwitcher.sitesLoadFailed);
-    await shot(page, 'first-sign-in-load-failed-de-1280');
+    await shot(page, testInfo, 'first-sign-in-load-failed-de-1280');
     mock.recover();
     await page.getByRole('alert').getByRole('button').click();
     await expect(page.getByRole('heading', { name: deNav.siteSetup.title })).toBeVisible();
   });
 
-  test('WHEN the language is English THEN the welcome is English', async ({ page }) => {
+  test('WHEN the language is English THEN the welcome is English', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'));
     await openWithoutSite(page);
@@ -155,7 +155,7 @@ test.describe('AUT-3224: first sign-in without a site', () => {
 
     await expect(page.getByRole('heading', { name: enNav.siteSetup.title })).toBeVisible();
     await expect(page.getByRole('link', { name: enNav.siteSetup.createCompany })).toBeVisible();
-    await shot(page, 'first-sign-in-welcome-en-1280');
+    await shot(page, testInfo, 'first-sign-in-welcome-en-1280');
     expect(errors).toEqual([]);
   });
 });
