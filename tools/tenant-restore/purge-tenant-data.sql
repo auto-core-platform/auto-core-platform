@@ -653,6 +653,7 @@ VALUES
   ('purchase_receipts', 'purchase_orders', 'tenant_id,purchase_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('purchase_receipts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_receipts', 'users', 'received_by_user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('purchase_receipts', 'users', 'reversed_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('push_devices', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('push_devices', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
   ('push_preferences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
