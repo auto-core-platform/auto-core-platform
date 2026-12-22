@@ -1,11 +1,14 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { deSales } from '@/test/de-sales'
 import { InvoiceDraftHeader } from './InvoiceDraftHeader'
+
+const discardMock = vi.hoisted(() => ({ discard: vi.fn(), isPending: false }))
+vi.mock('./useDiscardSalesDraft', () => ({ useDiscardSalesDraft: () => discardMock }))
 
 type HeaderProps = ComponentProps<typeof InvoiceDraftHeader>
 
@@ -18,8 +21,7 @@ const headerProps = (overrides: Partial<HeaderProps> = {}): HeaderProps => ({
   isValid: true,
   isFinalizeBusy: false,
   onFinalize: vi.fn(),
-  isDiscardBusy: false,
-  onDiscard: vi.fn(),
+  onBeforeDiscard: vi.fn(),
   ...overrides,
 })
 
@@ -92,17 +94,23 @@ describe('InvoiceDraftHeader', () => {
 describe('InvoiceDraftHeader discard (AUT-3316)', () => {
   const discardButton = () => screen.queryByRole('button', { name: deSales.invoices.draft.discard })
 
-  it('asks before it discards the draft', async () => {
-    const onDiscard = vi.fn()
-    renderHeader({ onDiscard })
+  beforeEach(() => {
+    discardMock.discard.mockReset()
+    discardMock.isPending = false
+  })
+
+  it('asks before it drops the pending save and discards the draft', async () => {
+    const onBeforeDiscard = vi.fn()
+    renderHeader({ onBeforeDiscard })
     render(<EntityActionConfirmHost />)
 
     fireEvent.click(discardButton()!)
 
-    expect(onDiscard).not.toHaveBeenCalled()
+    expect(discardMock.discard).not.toHaveBeenCalled()
     const dialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialog).getByRole('button', { name: deSales.invoices.draft.discard }))
-    expect(onDiscard).toHaveBeenCalledTimes(1)
+    expect(onBeforeDiscard).toHaveBeenCalledTimes(1)
+    expect(discardMock.discard).toHaveBeenCalledWith(expect.objectContaining({ id: 'inv-1' }))
   })
 
   it('offers no discard to a read role', () => {
@@ -120,7 +128,8 @@ describe('InvoiceDraftHeader discard (AUT-3316)', () => {
   })
 
   it('disables discard while it runs', () => {
-    renderHeader({ isDiscardBusy: true })
+    discardMock.isPending = true
+    renderHeader()
 
     expect(discardButton()).toBeDisabled()
   })

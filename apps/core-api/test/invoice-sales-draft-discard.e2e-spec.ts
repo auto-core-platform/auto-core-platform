@@ -60,6 +60,11 @@ describe('Sales invoice draft discard (e2e, AUT-3316)', () => {
     return { orderId, invoiceId: draft.body.id as string };
   }
 
+  const discard = (invoiceId: string, bearer?: string) =>
+    auth(api().delete(`/api/invoices/${invoiceId}`), bearer);
+  const invoiceRows = (invoiceId: string) =>
+    prisma.invoice.count({ where: { id: invoiceId } });
+
   const orderStatus = async (orderId: string) =>
     (await prisma.salesOrder.findFirstOrThrow({ where: { id: orderId } }))
       .status;
@@ -67,9 +72,9 @@ describe('Sales invoice draft discard (e2e, AUT-3316)', () => {
   it('WHEN a sales draft is discarded THEN the order can be edited and invoiced again', async () => {
     const { orderId, invoiceId } = await createDraft();
 
-    await auth(api().delete(`/api/invoices/${invoiceId}`)).expect(200);
+    await discard(invoiceId).expect(200);
 
-    expect(await prisma.invoice.count({ where: { id: invoiceId } })).toBe(0);
+    expect(await invoiceRows(invoiceId)).toBe(0);
     expect(await orderStatus(orderId)).toBe('DRAFT');
     await auth(api().patch(`/api/sales-orders/${orderId}`))
       .send({
@@ -93,7 +98,7 @@ describe('Sales invoice draft discard (e2e, AUT-3316)', () => {
   it('WHEN the draft of a new order is discarded THEN the order can be deleted', async () => {
     const { orderId, invoiceId } = await createDraft();
 
-    await auth(api().delete(`/api/invoices/${invoiceId}`)).expect(200);
+    await discard(invoiceId).expect(200);
     await auth(api().delete(`/api/sales-orders/${orderId}`)).expect(200);
 
     expect(await prisma.salesOrder.count({ where: { id: orderId } })).toBe(0);
@@ -105,7 +110,7 @@ describe('Sales invoice draft discard (e2e, AUT-3316)', () => {
       .send({ status: 'IN_PROGRESS' })
       .expect(200);
 
-    await auth(api().delete(`/api/invoices/${invoiceId}`)).expect(200);
+    await discard(invoiceId).expect(200);
 
     expect(await orderStatus(orderId)).toBe('IN_PROGRESS');
   });
@@ -116,12 +121,10 @@ describe('Sales invoice draft discard (e2e, AUT-3316)', () => {
       .send({})
       .expect(200);
 
-    const refused = await auth(
-      api().delete(`/api/invoices/${invoiceId}`),
-    ).expect(409);
+    const refused = await discard(invoiceId).expect(409);
 
     expect(refused.body.code).toBe('INVOICE_NOT_DRAFT');
-    expect(await prisma.invoice.count({ where: { id: invoiceId } })).toBe(1);
+    expect(await invoiceRows(invoiceId)).toBe(1);
     expect(await orderStatus(orderId)).toBe('INVOICED');
   });
 
@@ -139,11 +142,9 @@ describe('Sales invoice draft discard (e2e, AUT-3316)', () => {
       'ACCOUNTING',
     );
 
-    await auth(api().delete(`/api/invoices/${invoiceId}`), accounting).expect(
-      403,
-    );
+    await discard(invoiceId, accounting).expect(403);
 
-    expect(await prisma.invoice.count({ where: { id: invoiceId } })).toBe(1);
+    expect(await invoiceRows(invoiceId)).toBe(1);
   });
 
   it('returns 404 to another tenant and keeps the draft', async () => {
@@ -156,11 +157,9 @@ describe('Sales invoice draft discard (e2e, AUT-3316)', () => {
       'ADMIN',
     );
 
-    await auth(api().delete(`/api/invoices/${invoiceId}`), otherOwner).expect(
-      404,
-    );
+    await discard(invoiceId, otherOwner).expect(404);
 
-    expect(await prisma.invoice.count({ where: { id: invoiceId } })).toBe(1);
+    expect(await invoiceRows(invoiceId)).toBe(1);
     expect(await orderStatus(orderId)).toBe('CONFIRMED');
   });
 });
