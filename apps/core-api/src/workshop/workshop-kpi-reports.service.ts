@@ -258,6 +258,7 @@ function workshopOrderSelect(tenantId: string) {
               type: true,
               quantity: true,
               cost_bearer: true,
+              customer_share_pct: true,
             },
           },
         },

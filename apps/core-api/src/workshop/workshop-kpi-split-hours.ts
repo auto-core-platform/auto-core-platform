@@ -1,4 +1,9 @@
-import { CostBearer, CreditNoteStatus, Prisma } from '@prisma/client';
+import {
+  CostBearer,
+  CreditNoteStatus,
+  InvoiceStatus,
+  Prisma,
+} from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { effectiveLineCostBearer } from '../invoices/invoice-split.helpers.js';
 
@@ -23,6 +28,7 @@ type SplitOrder = {
       type: string;
       quantity: Prisma.Decimal;
       cost_bearer?: CostBearer | null;
+      customer_share_pct?: Prisma.Decimal | null;
     }>;
   }>;
 };
@@ -36,7 +42,11 @@ type NetLine = {
 type SplitItem = NetLine & {
   id: string;
   workshop_task_line_item_id: string | null;
-  invoice: { total_net: Prisma.Decimal; items: NetLine[] };
+  invoice: {
+    status: InvoiceStatus;
+    total_net: Prisma.Decimal;
+    items: NetLine[];
+  };
   credit_note_items: Array<{
     quantity: Prisma.Decimal;
     snapshot: Prisma.JsonValue;
@@ -50,14 +60,20 @@ function lineNet(line: NetLine): Prisma.Decimal {
   return line.line_total ?? line.quantity.mul(line.unit_price);
 }
 
-/** Order hours of every labor line that a cost bearer split can spread over invoices. */
+/** A share of 0 or 100 % (or none) leaves one payer and so one ordinary invoice. */
+function hasTwoPayers(share: Prisma.Decimal | null | undefined): boolean {
+  return !!share && share.gt(0) && share.lt(100);
+}
+
+/** Order hours of every labor line that a cost bearer split spreads over two invoices. */
 function splitLineHours(orders: SplitOrder[]): Map<string, Prisma.Decimal> {
   const hours = new Map<string, Prisma.Decimal>();
   for (const task of orders.flatMap((order) => order.tasks)) {
     for (const line of task.line_items) {
       if (
         line.type === 'LABOR' &&
-        effectiveLineCostBearer(task, line) === CostBearer.GOODWILL
+        effectiveLineCostBearer(task, line) === CostBearer.GOODWILL &&
+        hasTwoPayers(line.customer_share_pct)
       ) {
         hours.set(line.id, line.quantity);
       }
@@ -78,7 +94,11 @@ function documentLineNet(item: SplitItem): Prisma.Decimal {
     : net.mul(item.invoice.total_net).dividedBy(lines).toDecimalPlaces(2);
 }
 
-/** Id of the credit note that completes the credit of this item, with its date. */
+/**
+ * Id of the credit note that completes the credit of this item, with its date.
+ * Amount-only credits (price reductions) count too: once the whole net is paid
+ * back, the line is no longer billed, whatever the credited quantity.
+ */
 function fullyCreditedBy(item: SplitItem) {
   const net = documentLineNet(item);
   let quantity = ZERO;
@@ -98,8 +118,10 @@ function fullyCreditedBy(item: SplitItem) {
 }
 
 /**
- * The work was done once: crediting one of the invoices keeps the hours. Only the
- * credit note that leaves no invoice of the line billed takes them all back.
+ * A draft sibling holds its share of the hours but books none, so issuing it later
+ * does not change earlier periods. The work was done once: crediting one of the
+ * invoices keeps the hours. Only the credit note that leaves no final invoice of
+ * the line billed takes the booked hours back.
  */
 function addLineShares(
   result: SplitHours,
@@ -107,16 +129,19 @@ function addLineShares(
   hours: Prisma.Decimal,
 ): void {
   const total = items.reduce((sum, item) => sum.plus(lineNet(item)), ZERO);
+  const booked = items.filter(
+    (item) => item.invoice.status !== InvoiceStatus.DRAFT,
+  );
   let distributed = ZERO;
-  for (const item of items) {
+  for (const item of booked) {
     const share = total.isZero()
       ? hours.dividedBy(items.length)
       : hours.mul(lineNet(item)).dividedBy(total);
     result.sold.set(item.id, share);
     distributed = distributed.plus(share);
   }
-  const credits = items.map(fullyCreditedBy).filter((credit) => !!credit);
-  if (credits.length < items.length) return;
+  const credits = booked.map(fullyCreditedBy).filter((credit) => !!credit);
+  if (credits.length === 0 || credits.length < booked.length) return;
   const last = credits.sort((a, b) => b.date.getTime() - a.date.getTime())[0];
   result.credited.set(`${last.id}:${last.itemId}`, distributed);
 }
@@ -142,7 +167,7 @@ export async function loadSplitHours(
       original_invoice: { workshop_order: SplitOrder | null };
     }>;
   },
-  finalStatuses: Prisma.EnumInvoiceStatusFilter['in'],
+  finalStatuses: InvoiceStatus[],
 ): Promise<SplitHours> {
   const result: SplitHours = { sold: new Map(), credited: new Map() };
   const hours = splitLineHours(
@@ -153,12 +178,17 @@ export async function loadSplitHours(
   );
   if (hours.size === 0) return result;
   const netSelect = { quantity: true, unit_price: true, line_total: true };
-  // All invoices of the line, also those outside the report range or month.
+  // All invoices of the line, also drafts and those outside the report range.
   const items: SplitItem[] = await prisma.invoiceItem.findMany({
     where: {
       tenant_id: tenantId,
       workshop_task_line_item_id: { in: [...hours.keys()] },
-      invoice: { is: { tenant_id: tenantId, status: { in: finalStatuses } } },
+      invoice: {
+        is: {
+          tenant_id: tenantId,
+          status: { in: [InvoiceStatus.DRAFT, ...finalStatuses] },
+        },
+      },
     },
     select: {
       id: true,
@@ -166,6 +196,7 @@ export async function loadSplitHours(
       ...netSelect,
       invoice: {
         select: {
+          status: true,
           total_net: true,
           items: { where: { tenant_id: tenantId }, select: netSelect },
         },
@@ -185,11 +216,14 @@ export async function loadSplitHours(
       },
     },
   });
-  for (const [lineId, lineHours] of hours) {
-    const siblings = items.filter(
-      (item) => item.workshop_task_line_item_id === lineId,
-    );
-    if (siblings.length > 0) addLineShares(result, siblings, lineHours);
+  const siblings = new Map<string, SplitItem[]>();
+  for (const item of items) {
+    const lineId = item.workshop_task_line_item_id ?? '';
+    siblings.set(lineId, [...(siblings.get(lineId) ?? []), item]);
+  }
+  for (const [lineId, lineItems] of siblings) {
+    const lineHours = hours.get(lineId);
+    if (lineHours) addLineShares(result, lineItems, lineHours);
   }
   return result;
 }
