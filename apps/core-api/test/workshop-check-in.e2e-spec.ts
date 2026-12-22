@@ -804,6 +804,166 @@ describe('Workshop check-in (e2e)', () => {
     expect(stored.fuel_level).toBe(25);
   });
 
+  async function signCheckIn(params: {
+    suffix: string;
+    vehicleMileage: number;
+    orderValues: { odometer: number; fuel_level: number };
+    signedValues: { odometer: number; fuel_level: number };
+  }) {
+    const first = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+      select: { customer_id: true, site_id: true },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Skoda',
+        model: 'Fabia',
+        year: 2019,
+        vin: `VIN-AUT3904-${params.suffix}-${Date.now()}`,
+        customer_id: first.customer_id,
+        mileage: params.vehicleMileage,
+      },
+    });
+    const order = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        order_number: `WO-AUT3904-${params.suffix}-${Date.now()}`,
+        site_id: first.site_id,
+        customer_id: first.customer_id,
+        vehicle_id: vehicle.id,
+        status: 'INTAKE',
+        ...params.orderValues,
+      },
+    });
+    const base = `/api/workshop/orders/${order.id}/check-in`;
+    const auth = { Authorization: `Bearer ${authToken}` };
+
+    const created = await request(app.getHttpServer())
+      .post(base)
+      .set(auth)
+      .send({ id: `51500000-0000-4000-8000-0000039040${params.suffix}` })
+      .expect(201);
+    const patched = await request(app.getHttpServer())
+      .patch(base)
+      .set(auth)
+      .send({
+        expected_revision: created.body.revision,
+        ...params.signedValues,
+      })
+      .expect(200);
+    const signatureId = `51500000-0000-4000-8000-0000039041${params.suffix}`;
+    const signatureBytes = await sharp({
+      create: {
+        width: 120,
+        height: 60,
+        channels: 4,
+        background: { r: 255, g: 255, b: 255, alpha: 0 },
+      },
+    })
+      .png()
+      .toBuffer();
+    await request(app.getHttpServer())
+      .post(`${base}/media`)
+      .set(auth)
+      .field('client_upload_id', signatureId)
+      .field('purpose', 'CHECK_IN_SIGNATURE')
+      .field('expected_revision', String(patched.body.revision))
+      .attach('file', signatureBytes, {
+        filename: 'signature.png',
+        contentType: 'image/png',
+      })
+      .expect(201);
+    const draft = await request(app.getHttpServer())
+      .get(base)
+      .set(auth)
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`${base}/complete`)
+      .set(auth)
+      .send({
+        expected_revision: draft.body.revision,
+        signature_media_id: signatureId,
+        signed_by_name: 'Signer Example',
+        acknowledgement_version: 'check-in-signature-v1',
+        acknowledgement_locale: 'de',
+        acknowledged: true,
+      })
+      .expect(200);
+
+    const readOrder = await request(app.getHttpServer())
+      .get(`/api/workshop/orders/${order.id}`)
+      .set(auth)
+      .expect(200);
+    const readVehicle = await request(app.getHttpServer())
+      .get(`/api/vehicles/${vehicle.id}`)
+      .set(auth)
+      .expect(200);
+    const protocol = await request(app.getHttpServer())
+      .get(base)
+      .set(auth)
+      .expect(200);
+    return {
+      orderId: order.id,
+      vehicleId: vehicle.id,
+      order: readOrder.body,
+      vehicle: readVehicle.body,
+      protocol: protocol.body,
+    };
+  }
+
+  const auditDiffs = async (entityType: string, entityId: string) =>
+    (
+      await prisma.auditLog.findMany({
+        where: {
+          tenant_id: tenantId,
+          entity_type: entityType,
+          entity_id: entityId,
+          action: 'UPDATE',
+        },
+      })
+    ).map((row) => ({ before: row.before, after: row.after }));
+
+  it('AUT-3904: WHEN km and fuel are corrected and signed THEN order, vehicle and protocol carry them and the audit log has old and new', async () => {
+    const result = await signCheckIn({
+      suffix: '01',
+      vehicleMileage: 120000,
+      orderValues: { odometer: 120000, fuel_level: 50 },
+      signedValues: { odometer: 125000, fuel_level: 75 },
+    });
+
+    expect(result.protocol).toMatchObject({
+      status: 'COMPLETED',
+      odometer: 125000,
+      fuel_level: 75,
+    });
+    expect(result.order).toMatchObject({ odometer: 125000, fuel_level: 75 });
+    expect(result.vehicle.mileage).toBe(125000);
+
+    expect(await auditDiffs('WorkshopOrder', result.orderId)).toContainEqual({
+      before: expect.objectContaining({ odometer: 120000, fuel_level: 50 }),
+      after: expect.objectContaining({ odometer: 125000, fuel_level: 75 }),
+    });
+    expect(await auditDiffs('Vehicle', result.vehicleId)).toContainEqual({
+      before: expect.objectContaining({ mileage: 120000 }),
+      after: expect.objectContaining({ mileage: 125000 }),
+    });
+  });
+
+  it('AUT-3904: WHEN the signed km are below the vehicle record THEN the order takes them and the vehicle is not lowered', async () => {
+    const result = await signCheckIn({
+      suffix: '02',
+      vehicleMileage: 130000,
+      orderValues: { odometer: 130000, fuel_level: 50 },
+      signedValues: { odometer: 125000, fuel_level: 25 },
+    });
+
+    expect(result.order).toMatchObject({ odometer: 125000, fuel_level: 25 });
+    expect(result.protocol.odometer).toBe(125000);
+    expect(result.vehicle.mileage).toBe(130000);
+    expect(await auditDiffs('Vehicle', result.vehicleId)).toEqual([]);
+  });
+
   it('returns 200 with JSON null and application/json when an in-tenant order has no check-in', async () => {
     const res = await request(app.getHttpServer())
       .get(`/api/workshop/orders/${otherOrderId}/check-in`)

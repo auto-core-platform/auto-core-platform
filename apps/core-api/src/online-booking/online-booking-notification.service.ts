@@ -36,6 +36,7 @@ const REQUEST_SELECT = {
   email: true,
   locale: true,
   scheduled_start_at: true,
+  requested_start_at: true,
   appointment_type: { select: { name: true } },
   site: {
     select: {
@@ -133,7 +134,11 @@ export class OnlineBookingNotificationService {
         }
         const startAt = row.scheduled_start_at;
         return startAt
-          ? renderOnlineBookingAcceptedEmail({ ...facts, startAt })
+          ? renderOnlineBookingAcceptedEmail({
+              ...facts,
+              startAt,
+              requestedStartAt: row.requested_start_at,
+            })
           : null;
       },
     });

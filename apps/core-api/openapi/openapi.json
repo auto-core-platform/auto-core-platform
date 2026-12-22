@@ -42582,6 +42582,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "due_date_manual": {
+            "type": "boolean",
+            "description": "True when the due date was set by hand; otherwise it is computed from the issue day."
+          },
           "supply_date_from": {
             "type": "string",
             "nullable": true,
@@ -42909,6 +42913,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "due_date_manual": {
+            "type": "boolean",
+            "description": "True when the due date was set by hand; otherwise it is computed from the issue day."
+          },
           "supply_date_from": {
             "type": "string",
             "nullable": true,
@@ -43205,6 +43213,10 @@
           "due_date": {
             "format": "date-time",
             "type": "string"
+          },
+          "due_date_manual": {
+            "type": "boolean",
+            "description": "True when the due date was set by hand; otherwise it is computed from the issue day."
           },
           "supply_date_from": {
             "type": "string",
@@ -50620,7 +50632,7 @@
           "bookedHours": {
             "type": "number",
             "example": 6.5,
-            "description": "Planned hours of all active orders that day, including orders without a bay."
+            "description": "Planned hours of all open and finished orders that day, including orders without a bay. Cancelled orders do not count."
           },
           "availableHours": {
             "type": "number",
@@ -50731,7 +50743,9 @@
             "enum": [
               "SCHEDULED",
               "INTAKE",
-              "IN_PROGRESS"
+              "IN_PROGRESS",
+              "COMPLETED",
+              "INVOICED"
             ]
           },
           "occupancyKind": {
@@ -51008,7 +51022,7 @@
             }
           },
           "unassigned": {
-            "description": "Active orders without a bay, one cell per day (no capacity of their own).",
+            "description": "Open and finished orders without a bay, one cell per day (no capacity of their own).",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityCellDto"
@@ -51022,7 +51036,7 @@
             }
           },
           "unassignedMechanic": {
-            "description": "Active orders without a mechanic, one cell per day (no capacity of their own).",
+            "description": "Open and finished orders without a mechanic, one cell per day (no capacity of their own).",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityCellDto"
@@ -53221,6 +53235,22 @@
           "updatedAt"
         ]
       },
+      "WorkshopOrderBookingRequesterDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ]
+      },
       "WorkshopOrderOnlineBookingRequestDto": {
         "type": "object",
         "properties": {
@@ -53238,13 +53268,24 @@
           "vehicleLabel": {
             "type": "string",
             "nullable": true
+          },
+          "requester": {
+            "nullable": true,
+            "description": "AUT-3778: name and number of the request when either differs from the order customer.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderBookingRequesterDto"
+              }
+            ]
           }
         },
         "required": [
           "receivedAt",
           "appointmentTypeName",
           "message",
-          "vehicleLabel"
+          "vehicleLabel",
+          "requester"
         ]
       },
       "WorkshopInvoiceSummaryDto": {
@@ -74307,7 +74348,7 @@
             }
           },
           "same_customer_row_numbers": {
-            "description": "Customer import rows to merge into the customer that already holds their email",
+            "description": "Customer or vendor import rows to merge into the record that already holds their email",
             "example": [
               3
             ],
@@ -78197,6 +78238,11 @@
             "type": "string",
             "nullable": true
           },
+          "requestedStartAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "The start the customer asked for, when staff accepted with another one."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -78247,6 +78293,7 @@
           "vehicleLabel",
           "appointmentTypeName",
           "slotStartAt",
+          "requestedStartAt",
           "status",
           "reason",
           "decidedAt",
@@ -78302,6 +78349,10 @@
           "newCustomerCompany": {
             "type": "boolean",
             "description": "A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set."
+          },
+          "savePhoneToCustomer": {
+            "type": "boolean",
+            "description": "AUT-3778: overwrite the existing customer's phone with the requested one. Needs customer.update; ignored when attaching or creating a customer."
           },
           "bayId": {
             "type": "string",
