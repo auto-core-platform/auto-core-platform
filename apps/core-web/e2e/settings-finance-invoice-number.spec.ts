@@ -236,5 +236,66 @@ for (const width of [1280, 375]) {
       });
       expect(problems).toEqual([]);
     });
+
+    test('jump over 100 numbers is confirmed with old and new number and can be taken back', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
+      const patchPayloads: unknown[] = [];
+      await openFinanceSettings(page, patchPayloads, { settings: { next_invoice_number: 501 }, patchOk: true });
+
+      const nextNumber = page.getByLabel(DE_SETTINGS.finance.invoicing.nextNumber);
+      const save = page.getByRole('button', { name: DE_SETTINGS.finance.saveChanges });
+      const dialog = page.getByRole('alertdialog');
+      await nextNumber.fill('900501');
+      await save.click();
+      await expect(dialog).toContainText('900000 Nummern werden übersprungen.');
+      await expect(dialog).toContainText('Nächste Nummer: 501 → 900501');
+      for (const button of await dialog.getByRole('button').all()) {
+        expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      }
+      expect(patchPayloads).toHaveLength(0);
+      await testInfo.attach(`finance-next-number-jump-confirm-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await dialog.getByRole('button', { name: DE_SETTINGS.finance.jumpDialog.confirm }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByTestId('invoice-number-preview')).toHaveText('Nächste Rechnung: RE-2026-900501');
+
+      await nextNumber.fill('501');
+      await save.click();
+      await expect(page.getByTestId('invoice-number-preview')).toHaveText('Nächste Rechnung: RE-2026-0501');
+      await expect(dialog).toBeHidden();
+      expect(patchPayloads).toEqual([
+        { invoice_prefix: 'RE-{YYYY}-', next_invoice_number: 900501 },
+        { invoice_prefix: 'RE-{YYYY}-', next_invoice_number: 501 },
+      ]);
+      await testInfo.attach(`finance-next-number-taken-back-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
+      expect(problems).toEqual([]);
+    });
+
+    test('next number above the limit is rejected at the field and not saved', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
+      const patchPayloads: unknown[] = [];
+      await openFinanceSettings(page, patchPayloads);
+
+      await page.getByLabel(DE_SETTINGS.finance.invoicing.nextNumber).fill('2147483647');
+      await page.getByRole('button', { name: DE_SETTINGS.finance.saveChanges }).click();
+
+      await expect(
+        page.getByRole('alert').filter({ hasText: DE_SETTINGS.finance.invoicing.nextNumberTooHigh }),
+      ).toBeVisible();
+      await expect(page.getByRole('alertdialog')).toBeHidden();
+      await expectInputsAligned(page);
+      expect(patchPayloads).toHaveLength(0);
+      await testInfo.attach(`finance-next-number-too-high-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
+      expect(problems).toEqual([]);
+    });
   });
 }
