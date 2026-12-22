@@ -68,7 +68,7 @@ async function addFreeLine(page: Page) {
   await expect(page.getByText('„Fracht“ als freie Position hinzufügen (Enter)')).toBeVisible();
   await search.press('Enter');
   const row = page.getByRole('row').filter({ has: page.locator('input[value="Fracht"]') });
-  await row.getByRole('spinbutton').nth(1).fill('100');
+  await row.getByRole('textbox', { name: DE_FINANCE.columns.unitCost }).fill('100');
 }
 
 test.describe('AUT-1524: duplicate vendor bill number', () => {
