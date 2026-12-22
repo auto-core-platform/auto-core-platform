@@ -798,6 +798,74 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(updateMutateAsync).toHaveBeenCalledTimes(1)
     })
 
+    const holdSave = () => {
+      let settle = { resolve: () => {}, reject: () => {} }
+      updateMutateAsync.mockReturnValue(
+        new Promise<void>((resolve, reject) => {
+          settle = { resolve: () => resolve(), reject: () => reject(new Error('rejected')) }
+        }),
+      )
+      return { resolve: () => act(async () => settle.resolve()), reject: () => act(async () => settle.reject()) }
+    }
+    const typeQuantity = (value: string) =>
+      fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value } })
+    const markAsSentButton = () => screen.getByRole('button', { name: deFinance.actions.markAsSent })
+
+    it('WHEN the save is rejected THEN the order is not marked as sent until the line was opened again', async () => {
+      const save = holdSave()
+      renderPage()
+      openEditor()
+      typeQuantity('100000')
+      fireEvent.click(markAsSentButton())
+      await save.reject()
+      await advance(0)
+      expect(markAsSentAsync).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith(detail.toast.quantityNotSaved)
+
+      fireEvent.click(markAsSentButton())
+      await advance(0)
+      expect(markAsSentAsync).not.toHaveBeenCalled()
+
+      openEditor()
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { key: 'Escape' })
+      fireEvent.click(markAsSentButton())
+      await advance(0)
+      expect(markAsSentAsync).toHaveBeenCalledWith('po-1')
+    })
+
+    it('WHEN the save fails while the send dialog is open THEN nothing is sent', async () => {
+      const sendAsync = vi.fn().mockResolvedValue({})
+      asMock(purchaseOrderApi.useSendPurchaseOrder).mockReturnValue({ mutateAsync: sendAsync, isPending: false })
+      const save = holdSave()
+      renderPage()
+      openEditor()
+      typeQuantity('6')
+      fireEvent.blur(screen.getByRole('textbox', { name: 'Menge BRK-001' }))
+      fireEvent.click(screen.getByRole('button', { name: deFinance.actions.send }))
+      await save.reject()
+      const dialog = within(screen.getByRole('dialog'))
+      fireEvent.change(dialog.getByLabelText(detail.send.recipient), { target: { value: 'sales@teilehandel.example' } })
+      fireEvent.click(dialog.getByRole('button', { name: detail.send.submit }))
+      await advance(0)
+      expect(sendAsync).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith(detail.toast.quantityNotSaved)
+    })
+
+    it('WHEN mark-as-sent is triggered twice while the save is running THEN it runs once', async () => {
+      const save = holdSave()
+      renderPage()
+      openEditor()
+      typeQuantity('6')
+      fireEvent.click(markAsSentButton())
+      expect(markAsSentButton()).toBeDisabled()
+      act(() => {
+        runPurchaseOrderDetailMarkSent('po-1')
+      })
+      await save.resolve()
+      await advance(0)
+      expect(markAsSentAsync).toHaveBeenCalledTimes(1)
+    })
+
     it('does not autosave an invalid or unchanged quantity', async () => {
       renderPage()
       openEditor()

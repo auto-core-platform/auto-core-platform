@@ -598,6 +598,7 @@
         "updateCostFailed": "Stückkosten konnten nicht gespeichert werden",
         "invalidQuantity": "Ungültige Menge",
         "quantityUpdated": "Menge auf {{qty}} aktualisiert",
+        "quantityNotSaved": "Menge nicht gespeichert. Bitte Position prüfen.",
         "updateItemFailed": "Position konnte nicht aktualisiert werden",
         "itemAdded": "Position zur Bestellung hinzugefügt",
         "addItemFailed": "Position konnte nicht hinzugefügt werden",

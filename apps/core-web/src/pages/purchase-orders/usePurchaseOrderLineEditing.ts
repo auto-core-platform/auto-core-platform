@@ -24,6 +24,9 @@ export function usePurchaseOrderLineEditing(
   /** Saves still running; "send" and "mark as sent" wait for them. */
   const runningSaveRef = useRef<Promise<unknown> | undefined>(undefined);
 
+  /** Lines whose last save failed, until the user opens their quantity again. */
+  const failedSaveRef = useRef(new Set<string>());
+
   const updateItem = useUpdatePOItem();
   const updateItemRef = useRef(updateItem);
 
@@ -50,11 +53,17 @@ export function usePurchaseOrderLineEditing(
   const saveLineQuantity = useCallback(
     async (snapshot: { itemId: string; quantity: number }) => {
       if (!id) return
-      await updateItemRef.current.mutateAsync({
-        orderId: id,
-        itemId: snapshot.itemId,
-        updates: { quantity: snapshot.quantity },
-      })
+      failedSaveRef.current.delete(snapshot.itemId)
+      try {
+        await updateItemRef.current.mutateAsync({
+          orderId: id,
+          itemId: snapshot.itemId,
+          updates: { quantity: snapshot.quantity },
+        })
+      } catch (error: unknown) {
+        failedSaveRef.current.add(snapshot.itemId)
+        throw error
+      }
       if (confirmSave) {
         toast.success(t("purchaseOrders.detail.toast.quantityUpdated", { qty: formatQuantity(snapshot.quantity) }))
       }
@@ -80,6 +89,7 @@ export function usePurchaseOrderLineEditing(
     editingItem && editingQty.trim() !== "" ? readLineQuantity(editingItem, editingQty).error : null;
 
   const startEditing = (item: PurchaseOrderItem) => {
+    failedSaveRef.current.delete(item.id);
     setEditingItemId(item.id);
     setEditingQty(formatQuantityInput(item.quantity));
   };
@@ -124,10 +134,22 @@ export function usePurchaseOrderLineEditing(
     }
   };
 
-  // Commits an open field. Returns undefined when nothing is running so callers can skip awaiting.
+  const hasFailedSave = () => po?.items.some((item: PurchaseOrderItem) => failedSaveRef.current.has(item.id)) ?? false;
+
+  const confirmSaved = async () => {
+    await runningSaveRef.current;
+    if (!hasFailedSave()) return true;
+    toast.error(t("purchaseOrders.detail.toast.quantityNotSaved"));
+    return false;
+  };
+
+  /**
+   * Commits an open field. Resolves `false` when a quantity was not saved, so nothing must be sent.
+   * Returns undefined when there is nothing to wait for, so callers can skip awaiting.
+   */
   const flushPendingEdit = () => {
     if (editingItemId) commitEditingQty(editingItemId);
-    return runningSaveRef.current;
+    if (runningSaveRef.current || hasFailedSave()) return confirmSaved();
   };
 
   return {

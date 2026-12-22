@@ -598,6 +598,7 @@
         "updateCostFailed": "Unit cost could not be saved",
         "invalidQuantity": "Invalid quantity",
         "quantityUpdated": "Quantity updated to {{qty}}",
+        "quantityNotSaved": "Quantity not saved. Please check the line.",
         "updateItemFailed": "Failed to update item",
         "itemAdded": "Item added to PO",
         "addItemFailed": "Failed to add item",

@@ -80,7 +80,11 @@ for (const width of [375, 1280]) {
 
       await page.getByRole("button", { name: DE_FINANCE.actions.send }).click();
       await page.getByLabel(SEND.recipient).fill("sales@teilehandel.example");
-      await page.getByRole("button", { name: SEND.submit, exact: true }).click();
+      const submit = page.getByRole("button", { name: SEND.submit, exact: true });
+      await submit.click();
+      // Busy while the save is held back, so a second click cannot send twice.
+      await expect(submit).toBeDisabled();
+      await expect(submit).toHaveAttribute("aria-busy", "true");
 
       await expect(page.getByText(SEND.sent.replace("{{email}}", "sales@teilehandel.example"))).toBeVisible();
       expect(savedBeforeSend).toBe(true);
@@ -110,6 +114,52 @@ for (const width of [375, 1280]) {
       await expect(quantity).toBeVisible();
       await quantity.scrollIntoViewIfNeeded();
       await testInfo.attach(`po-quantity-saved-before-mark-sent-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+      expect(errors).toEqual([]);
+    });
+
+    test(`WHEN the save is rejected THEN the order is not marked as sent (${width}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page, { status: 400, urlSuffix: "/items/item-1" });
+      const writes = await mockPurchaseOrder(page, { status: "DRAFT", patchStatus: 400 });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_MOCK_ID}/mark-as-sent`), async (route) => {
+        writes.push("mark-as-sent");
+        await route.fulfill({ json: {} });
+      });
+      const input = await openQuantityField(page);
+      await input.fill("100000");
+
+      await page.getByRole("button", { name: DE_FINANCE.actions.markAsSent }).click();
+
+      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.quantityNotSaved)).toBeVisible();
+      await page.waitForTimeout(500);
+      expect(writes).toEqual([{ quantity: 100000 }]);
+      const quantity = page.getByRole("button", { name: "12", exact: true });
+      await quantity.scrollIntoViewIfNeeded();
+      await testInfo.attach(`po-quantity-rejected-not-marked-sent-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+      expect(errors).toEqual([]);
+    });
+
+    test(`WHEN the save fails while the send dialog is open THEN no e-mail is sent (${width}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page, { status: 400, urlSuffix: "/items/item-1" });
+      const writes = await mockPurchaseOrder(page, { status: "DRAFT", patchStatus: 400 });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_MOCK_ID}/items/item-1`), async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.fallback();
+      });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_MOCK_ID}/send`), async (route) => {
+        writes.push("send");
+        await route.fulfill({ json: {} });
+      });
+      const input = await openQuantityField(page);
+      await input.fill("100000");
+
+      await page.getByRole("button", { name: DE_FINANCE.actions.send }).click();
+      await page.getByLabel(SEND.recipient).fill("sales@teilehandel.example");
+      await page.getByRole("button", { name: SEND.submit, exact: true }).click();
+
+      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.quantityNotSaved)).toBeVisible();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      expect(writes).toEqual([{ quantity: 100000 }]);
+      await testInfo.attach(`po-quantity-rejected-not-sent-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
       expect(errors).toEqual([]);
     });
   });
