@@ -402,7 +402,7 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByText('Offen: € 80,00')).toBeVisible()
       await expect(dialog.getByRole('button', { name: 'Erfassen' })).toBeDisabled()
-      await expect(dialog.getByTestId('disabled-reason')).toHaveText('Betrag bis zum offenen Rest eingeben')
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText('Referenz eintragen')
       await testInfo.attach(`aut-2640-transfer-disabled-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await dialog.getByLabel('Betrag (EUR)').fill('60,00')
@@ -432,7 +432,7 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
     await dialog.getByLabel('Betrag (EUR)').fill('80,01')
     await dialog.getByLabel('Referenz', { exact: true }).fill('x')
     await expect(dialog.getByRole('button', { name: 'Erfassen' })).toBeDisabled()
-    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Betrag bis zum offenen Rest eingeben')
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Betrag ist höher als der offene Rest')
     await testInfo.attach('aut-2640-transfer-amount-too-high-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
@@ -486,6 +486,51 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
     await expect(page.getByRole('button', { name: 'Überweisung erfassen' })).toHaveCount(0)
     await testInfo.attach('aut-2640-transfer-paid-no-action-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
+})
+
+test.describe('Transfer amount input (AUT-3321)', () => {
+  const openDialog = async (page: Page, width?: number) => {
+    await open(page, 'ACCOUNTING', { status: 'ISSUED', outstanding: '1200.00', width, permissions: TRANSFER_PERMISSIONS })
+    await page.getByRole('button', { name: 'Überweisung erfassen' }).click()
+    return page.getByRole('dialog')
+  }
+
+  for (const width of WIDTHS) {
+    test(`WHEN the dialog opens at ${width}px THEN the open rest is prefilled and selected on focus`, async ({ page }, testInfo) => {
+      const dialog = await openDialog(page, width)
+      const amount = dialog.getByLabel('Betrag (EUR)')
+      await expect(amount).toHaveValue('1200,00')
+      await amount.click()
+      await expect.poll(() => amount.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0))).toBe('1200,00')
+      await testInfo.attach(`aut-3321-amount-prefilled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const typed of ['1.200,00', '1.200']) {
+    test(`WHEN "${typed}" is recorded THEN 1200.00 is booked`, async ({ page }, testInfo) => {
+      const dialog = await openDialog(page)
+      const posts = await mockTransferApi(page, { outstanding: '0.00', bankPayments: [{ ...manualTransfer(), amount: '1200.00' }] })
+      await dialog.getByLabel('Betrag (EUR)').fill(typed)
+      await dialog.getByLabel('Referenz', { exact: true }).fill('Überweisung 12/2026')
+      await dialog.getByRole('button', { name: 'Erfassen' }).click()
+      await expect(page.getByTestId('invoice-payment-row')).toContainText('1.200,00')
+      expect(posts[0].body).toMatchObject({ amount: '1200.00' })
+      await testInfo.attach(`aut-3321-recorded-${typed === '1.200' ? 'grouped' : 'grouped-cents'}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const [name, typed, reason] of [
+    ['too-high', '1.200,01', 'Betrag ist höher als der offene Rest'],
+    ['format', '1,200.00', 'Format nicht erkannt, z. B. 1.200,00'],
+  ]) {
+    test(`WHEN the amount is ${name} THEN the button stays disabled and says so`, async ({ page }, testInfo) => {
+      const dialog = await openDialog(page, 375)
+      await dialog.getByLabel('Betrag (EUR)').fill(typed)
+      await expect(dialog.getByRole('button', { name: 'Erfassen' })).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText(reason)
+      await testInfo.attach(`aut-3321-amount-${name}-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
 })
 
 const CREDIT_ROUTE = `/api/invoices/${INVOICE_ID}/(credit-payouts|credit-offsets|credit-movements/[^/]+/reverse)$`

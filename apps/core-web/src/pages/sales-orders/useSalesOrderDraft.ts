@@ -197,6 +197,8 @@ export function useSalesOrderDraft(
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
     shouldSave: (snapshot) => !isHeld?.() && canSave(snapshot, orderIdRef.current !== null),
+    // useSaveOnLeave saves a stored order; a new one is only created or discarded by the user.
+    saveOnLeave: false,
   })
 
   useAutoSaveOnChange(form, triggerAutoSave, markInvalid, JSON.stringify({ customerId, vehicleId, notes, items }))

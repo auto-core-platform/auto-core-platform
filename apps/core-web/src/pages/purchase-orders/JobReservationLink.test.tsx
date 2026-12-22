@@ -2,7 +2,8 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import type { PurchaseOrderItem, PurchaseOrderJobReservation } from '@/api/types'
-import { ReceiveTarget, receiveTargetOf } from './JobReservationLink'
+import { MemoryRouter } from 'react-router-dom'
+import { LineJobTarget, ReceiveTarget, receiveTargetOf } from './JobReservationLink'
 
 registerGermanUiForTests()
 
@@ -51,5 +52,31 @@ describe('receive target', () => {
     render(<ReceiveTarget item={noTote} warehouseName='Hauptlager' needsWarehouse={false} />)
     expect(screen.getByTestId('receive-target')).toHaveTextContent('→ Freie Auftragskiste, sonst Lager')
     expect(screen.getByTestId('receive-target')).not.toHaveClass('text-destructive')
+  })
+
+  const line = (status: PurchaseOrderJobReservation['status'], received = 0) =>
+    ({ ...item({ ...job, status }), quantity: 2, quantity_received: received }) as PurchaseOrderItem
+  const renderLine = (value: PurchaseOrderItem) =>
+    render(
+      <MemoryRouter>
+        <LineJobTarget item={value} />
+      </MemoryRouter>,
+    )
+
+  it('AUT-3284: names the job of a reserved line', () => {
+    renderLine(line('ORDERED'))
+    expect(screen.getByRole('link', { name: 'WO-2026-0003' })).toBeInTheDocument()
+  })
+
+  it('AUT-3284: says a released line goes to stock instead of naming the job', () => {
+    renderLine(line('CANCELLED'))
+    expect(screen.getByTestId('job-released')).toHaveTextContent('Nicht mehr für den Auftrag, kommt ins Lager')
+    expect(screen.queryByTestId('job-reservation')).not.toBeInTheDocument()
+    expect(screen.queryByText(/WO-2026-0003/)).not.toBeInTheDocument()
+  })
+
+  it('AUT-3284: says nothing about a released line that is fully received', () => {
+    const { container } = renderLine(line('CANCELLED', 2))
+    expect(container).toBeEmptyDOMElement()
   })
 })

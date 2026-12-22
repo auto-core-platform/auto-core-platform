@@ -58,6 +58,9 @@ describe('MechanicExecutionService', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     (mockPrisma.partsReservation.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.workshopInspectionItem.findMany as jest.Mock).mockResolvedValue(
+      [],
+    );
     (mockPrisma.workshopOrder.findFirst as jest.Mock).mockResolvedValue({
       status: 'INTAKE',
       site_id: 'site-1',

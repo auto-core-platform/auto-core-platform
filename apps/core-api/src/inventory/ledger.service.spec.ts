@@ -314,6 +314,65 @@ describe('LedgerService', () => {
       });
     });
 
+    it('AUT-3154: inserts more than 1,500 rows in chunks and keeps ids and seqs in input order', async () => {
+      mockPrisma.storageLocation.findMany.mockResolvedValue([
+        {
+          id: LOCATION_ID,
+          site_id: SITE_ID,
+          type: LocationType.bin,
+          name: 'Bin 1',
+        },
+      ]);
+      mockPrisma.inventoryStock.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            id: 'stock-new-1',
+            tenant_id: TENANT_ID,
+            catalog_item_id: ITEM_ID,
+            location_id: LOCATION_ID,
+            quantity_on_hand: 3_500,
+            quantity_reserved: 0,
+          },
+        ]);
+      let nextSeq = 0;
+      const chunkSizes: number[] = [];
+      mockPrisma.inventoryTransaction.createManyAndReturn.mockImplementation(
+        ({ data }: { data: unknown[] }) => {
+          chunkSizes.push(data.length);
+          return Promise.resolve(
+            data.map(() => {
+              nextSeq += 1;
+              return { id: `tx-${nextSeq}`, seq: BigInt(nextSeq) };
+            }),
+          );
+        },
+      );
+      const commit = jest.fn().mockResolvedValue(undefined);
+      mockValuationService.prepareAndLockBatch.mockResolvedValue({
+        stampedCostBasisByIndex: [],
+        commit,
+      });
+
+      const ids = await service.recordTransactions(
+        Array.from({ length: 3_500 }, () => ({
+          itemId: ITEM_ID,
+          locationId: LOCATION_ID,
+          quantity: 1,
+          type: TransactionType.PURCHASE_RECEIPT,
+        })),
+      );
+
+      expect(chunkSizes).toEqual([1_500, 1_500, 500]);
+      expect(ids).toEqual(
+        Array.from({ length: 3_500 }, (_, index) => `tx-${index + 1}`),
+      );
+      const [maxSeqByIndex] = commit.mock.calls[0] as [Map<number, bigint>];
+      expect(maxSeqByIndex.size).toBe(3_500);
+      expect(maxSeqByIndex.get(1_500)).toBe(1_501n);
+      expect(maxSeqByIndex.get(3_499)).toBe(3_500n);
+    });
+
     it('should create new stock record when existing stock does not exist', async () => {
       mockPrisma.storageLocation.findMany.mockResolvedValue([
         {

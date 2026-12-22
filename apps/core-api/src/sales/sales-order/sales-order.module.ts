@@ -9,6 +9,7 @@ import { InventoryModule } from '../../inventory/inventory.module.js';
 import { CustomerCreateIdempotencyService } from '../../customer/customer-create-idempotency.service.js';
 import { SalesPickService } from './sales-pick.service.js';
 import { AuditModule } from '../../audit/audit.module.js';
+import { SalesOrderPartsService } from './sales-order-parts.service.js';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { AuditModule } from '../../audit/audit.module.js';
     SalesOrderService,
     SalesOrderListService,
     SalesPickService,
+    SalesOrderPartsService,
     CustomerCreateIdempotencyService,
   ],
   exports: [SalesOrderService, SalesPickService],

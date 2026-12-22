@@ -12,7 +12,14 @@ function matches(row: Row, where: Where = {}): boolean {
       typeof expected === 'object' &&
       !(expected instanceof Date)
     ) {
-      const cond = expected as { not?: unknown; lt?: number; in?: unknown[] };
+      const cond = expected as {
+        not?: unknown;
+        lt?: number;
+        in?: unknown[];
+        startsWith?: string;
+      };
+      if (cond.startsWith !== undefined)
+        return String(actual).startsWith(cond.startsWith);
       if ('not' in cond) return actual !== cond.not;
       if ('lt' in cond) return (actual as number) < (cond.lt as number);
       if ('in' in cond) return (cond.in as unknown[]).includes(actual);
@@ -52,6 +59,8 @@ export function createFinanceFakeTx(options: {
   sites?: Record<string, string>;
   tenantPrefix?: string;
   tenantLockDate?: Date | null;
+  /** Invoice numbers the tenant has already issued. */
+  invoiceNumbers?: string[];
   entityRows?: Array<{
     legal_entity_id: string;
     invoice_prefix: string;
@@ -90,6 +99,13 @@ export function createFinanceFakeTx(options: {
     },
   ]);
   const sequences = table([]);
+  const invoices = table(
+    (options.invoiceNumbers ?? []).map((invoice_number) => ({
+      id: nextId('inv'),
+      tenant_id: tenantId,
+      invoice_number,
+    })),
+  );
 
   const tx = {
     $queryRaw: jest.fn(async () => [{ id: 'fs-1' }]),
@@ -157,6 +173,13 @@ export function createFinanceFakeTx(options: {
         Object.assign(tenantSettings.rows[0], data);
         return { count: 1 };
       }),
+    },
+    invoice: {
+      findMany: invoices.findMany,
+      count: jest.fn(
+        async ({ where }: { where: Where }) =>
+          invoices.rows.filter((row) => matches(row, where)).length,
+      ),
     },
     invoiceSequence: {
       findFirst: sequences.findFirst,
