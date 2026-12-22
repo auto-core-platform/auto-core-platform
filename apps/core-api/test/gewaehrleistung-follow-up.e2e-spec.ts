@@ -407,6 +407,7 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
   });
 
   describe('across sites (AUT-3658)', () => {
+    let grazSiteId: string;
     let grazSaleId: string;
     let foreignSaleId: string;
     let advisorToken: string;
@@ -428,7 +429,7 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
             },
           })
         ).id;
-      const grazSiteId = await createSite('GRZ');
+      grazSiteId = await createSite('GRZ');
       // The advisor has no membership on this site.
       const foreignSiteId = await createSite('LNZ');
       grazSaleId = await seedSale(tenantId, grazSiteId, 4);
@@ -476,6 +477,9 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
       const listed = (await list('&siteId=ALL', advisorToken)).body
         .data as Row[];
       expect(listed.map((r) => r.id)).toContain(grazSaleId);
+      const selected = (await list(`&siteId=${grazSiteId}`, advisorToken)).body
+        .data as Row[];
+      expect(selected.map((r) => r.id)).toEqual([grazSaleId]);
 
       await historyOf(grazSaleId).expect(200, { data: [] });
       await record(
