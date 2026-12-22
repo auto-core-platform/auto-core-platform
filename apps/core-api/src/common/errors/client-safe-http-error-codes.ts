@@ -243,6 +243,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VENDOR_COUNTRY_INVALID',
   // AUT-1828: the vendor payment card shows each bank field issue at its field.
   'VENDOR_VALIDATION_FAILED',
+  'VENDOR_BANK_CONFIRMATION_REQUIRED',
   'VENDOR_IBAN_INVALID',
   'VENDOR_BIC_INVALID',
   // AUT-1834: blank or over-long vendor name / account number (field_issues of VENDOR_VALIDATION_FAILED).

@@ -1120,7 +1120,13 @@
           "bic": "BIC"
         },
         "change": "{{field}} changed on {{date}} by {{actor}}: {{from}} → {{to}}",
-        "unknownActor": "unknown"
+        "unknownActor": "unknown",
+        "readOnlyHint": "Only accounting or admins can change this",
+        "confirmTitle": "Confirmed with the supplier by phone?",
+        "confirmName": "Spoke with",
+        "confirmDate": "Date",
+        "confirmMissing": "Confirmation name and date are missing",
+        "confirmedBy": "Confirmed by phone: {{name}}, {{date}}"
       }
     },
     "dialog": {

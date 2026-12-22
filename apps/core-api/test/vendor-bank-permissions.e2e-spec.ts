@@ -115,7 +115,12 @@ describe('Vendor bank details permissions (AUT-1828 e2e)', () => {
     });
   });
 
-  describe.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'] as const)(
+  const CONFIRMATION = { contactName: 'Frau Huber', confirmedOn: '2020-01-15' };
+  const OTHER_IBAN = 'DE89370400440532013000';
+  const storedIban = async () =>
+    (await prisma.vendor.findFirstOrThrow({ where: { id: vendorId } })).iban;
+
+  describe.each(['OWNER', 'ADMIN', 'ACCOUNTING'] as const)(
     'role %s',
     (role) => {
       it('stores a normalized IBAN and lists the masked change with the actor', async () => {
@@ -138,10 +143,100 @@ describe('Vendor bank details permissions (AUT-1828 e2e)', () => {
         expect(entry?.actorEmail).toEqual(expect.any(String));
         expect(JSON.stringify(res.body)).not.toContain(IBAN);
 
-        await putBank(auth, { iban: null, bic: null }).expect(200);
+        await putBank(auth, {
+          iban: null,
+          bic: null,
+          bankConfirmation: CONFIRMATION,
+        }).expect(200);
       });
     },
   );
+
+  describe('AUT-3702', () => {
+    beforeAll(async () => {
+      await putBank(bearers.OWNER, { iban: IBAN, bic: 'BKAUATWW' }).expect(200);
+    });
+
+    it('refuses SALES to change or clear bank details with 403', async () => {
+      for (const payload of [
+        { iban: OTHER_IBAN, bankConfirmation: CONFIRMATION },
+        { iban: null, bankConfirmation: CONFIRMATION },
+        { bic: null },
+      ]) {
+        await putBank(bearers.SALES, payload).expect(403);
+      }
+      await request(app.getHttpServer())
+        .post('/api/vendors')
+        .set('Authorization', bearers.SALES)
+        .send({ name: 'Sales IBAN', iban: IBAN })
+        .expect(403);
+      expect(await storedIban()).toBe(IBAN);
+    });
+
+    it('lets SALES edit other vendor data and answers masked', async () => {
+      const res = await putBank(bearers.SALES, { name: 'Bank Vendor' }).expect(
+        200,
+      );
+      expect(res.body).toMatchObject({ iban: IBAN_MASKED, bic: 'BKAU****' });
+    });
+
+    it('masks the IBAN for SALES in record and both lists, not for ACCOUNTING', async () => {
+      for (const path of [
+        `/api/vendors/${vendorId}`,
+        '/api/vendors',
+        '/api/vendors?search=Bank',
+      ]) {
+        const sales = await request(app.getHttpServer())
+          .get(path)
+          .set('Authorization', bearers.SALES)
+          .expect(200);
+        expect(JSON.stringify(sales.body)).toContain(IBAN_MASKED);
+        expect(JSON.stringify(sales.body)).not.toContain(IBAN);
+        const accounting = await request(app.getHttpServer())
+          .get(path)
+          .set('Authorization', bearers.ACCOUNTING)
+          .expect(200);
+        expect(JSON.stringify(accounting.body)).toContain(IBAN);
+      }
+    });
+
+    it('requires the phone confirmation to replace or clear a stored IBAN', async () => {
+      for (const payload of [
+        { iban: OTHER_IBAN },
+        { iban: null },
+        {
+          iban: OTHER_IBAN,
+          bankConfirmation: { contactName: ' ', confirmedOn: '2020-01-15' },
+        },
+        {
+          iban: OTHER_IBAN,
+          bankConfirmation: { contactName: 'X', confirmedOn: '2999-01-01' },
+        },
+      ]) {
+        const res = await putBank(bearers.ACCOUNTING, payload).expect(400);
+        expect(res.body).toMatchObject({
+          code: 'VENDOR_BANK_CONFIRMATION_REQUIRED',
+        });
+      }
+      expect(await storedIban()).toBe(IBAN);
+    });
+
+    it('records the confirmation in the bank history', async () => {
+      await putBank(bearers.ACCOUNTING, {
+        iban: OTHER_IBAN,
+        bankConfirmation: CONFIRMATION,
+      }).expect(200);
+      const res = await history(bearers.ACCOUNTING).expect(200);
+      expect((res.body as unknown[])[0]).toMatchObject({
+        field: 'iban',
+        confirmation: CONFIRMATION,
+      });
+      const stored = await prisma.vendorBankConfirmation.findMany({
+        where: { tenant_id: tenant.tenantId, contact_name: 'Frau Huber' },
+      });
+      expect(stored.length).toBeGreaterThan(0);
+    });
+  });
 
   it('answers 404 for the history of a vendor of no tenant', async () => {
     await request(app.getHttpServer())

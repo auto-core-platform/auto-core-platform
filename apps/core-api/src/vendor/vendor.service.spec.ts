@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -8,11 +9,17 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../site/site-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { VendorService } from './vendor.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 
 describe('VendorService', () => {
   let service: VendorService;
 
+  const mockResolver = { resolve: jest.fn() };
+
   const mockPrisma = {
+    vendorBankConfirmation: {
+      findMany: jest.fn(),
+    },
     vendor: {
       create: jest.fn(),
       findUnique: jest.fn(),
@@ -55,8 +62,14 @@ describe('VendorService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         {
           provide: TenantContextService,
-          useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+          useValue: {
+            getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+            getAuthenticatedUser: jest
+              .fn()
+              .mockReturnValue({ userId: 'uid-1', tenantId: 'tenant-1' }),
+          },
         },
+        { provide: PermissionResolver, useValue: mockResolver },
         {
           provide: SiteContextService,
           useValue: {
@@ -71,6 +84,9 @@ describe('VendorService', () => {
     service = module.get<VendorService>(VendorService);
     jest.clearAllMocks();
     mockPrisma.vendor.findMany.mockResolvedValue([]);
+    mockResolver.resolve.mockResolvedValue({
+      permissions: new Set(['vendor.bank.manage']),
+    });
   });
 
   describe('findOne linked records (AUT-1836)', () => {
@@ -142,7 +158,10 @@ describe('VendorService', () => {
       mockPrisma.purchaseOrder.findMany.mockResolvedValue([{ id: 'po-1' }]);
       mockPrisma.purchaseOrder.count.mockResolvedValueOnce(45);
 
-      const openBefore = await service.getOpenOrders('v-1', { page: 2, limit: 20 });
+      const openBefore = await service.getOpenOrders('v-1', {
+        page: 2,
+        limit: 20,
+      });
       mockPrisma.purchaseOrder.count.mockResolvedValueOnce(60);
       const all = await service.getOpenOrders('v-1', {
         page: 1,
@@ -150,7 +169,10 @@ describe('VendorService', () => {
         status: 'all',
       });
       mockPrisma.purchaseOrder.count.mockResolvedValueOnce(45);
-      const openAfter = await service.getOpenOrders('v-1', { page: 2, limit: 20 });
+      const openAfter = await service.getOpenOrders('v-1', {
+        page: 2,
+        limit: 20,
+      });
 
       const [, allCall] = mockPrisma.purchaseOrder.findMany.mock.calls;
       expect(allCall[0].where).toEqual({
@@ -160,7 +182,9 @@ describe('VendorService', () => {
       });
       expect(all.meta.totalCount).toBe(60);
       expect(openAfter.meta).toEqual(openBefore.meta);
-      expect(mockPrisma.purchaseOrder.findMany.mock.calls[2][0].where.status).toEqual({
+      expect(
+        mockPrisma.purchaseOrder.findMany.mock.calls[2][0].where.status,
+      ).toEqual({
         notIn: ['COMPLETED', 'CANCELLED'],
       });
     });
@@ -267,9 +291,24 @@ describe('VendorService', () => {
       expect(mockPrisma.vendor.update).not.toHaveBeenCalled();
     });
 
+    it('refuses bank changes without vendor.bank.manage (AUT-3702)', async () => {
+      mockResolver.resolve.mockResolvedValue({ permissions: new Set() });
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1', iban: null });
+
+      await expect(
+        service.update('v-1', { iban: 'AT611904300234573201' }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        service.create({ ...base, bic: 'BKAUATWW' }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockPrisma.vendor.update).not.toHaveBeenCalled();
+      expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+    });
+
     it('clears the IBAN with null and leaves the BIC alone', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({
         id: 'v-1',
+        iban: null,
         payment_term_days: null,
         skonto_days: null,
         skonto_percent: null,

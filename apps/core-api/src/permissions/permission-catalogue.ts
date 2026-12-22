@@ -884,6 +884,11 @@ const DEFINITIONS = [
     'View stock age report',
   ],
   ['vehicle_stock.update', 'Fahrzeugbestand ändern', 'Edit vehicle stock'],
+  [
+    'vendor.bank.manage',
+    'Lieferanten-Bankdaten verwalten',
+    'Manage vendor bank details',
+  ],
   ['vendor.create', 'Lieferant anlegen', 'Create vendor'],
   ['vendor.delete', 'Lieferant löschen', 'Delete vendor'],
   ['vendor.read', 'Lieferanten ansehen', 'View vendors'],

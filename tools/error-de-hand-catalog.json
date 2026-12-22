@@ -980,6 +980,7 @@
   "VALIDATION_FAILED": "Einige Felder sind ungültig.",
   "VENDOR_VALIDATION_FAILED": "Einige Felder sind ungültig.",
   "VENDOR_IBAN_INVALID": "IBAN ungültig (Prüfziffer).",
+  "VENDOR_BANK_CONFIRMATION_REQUIRED": "Telefonische Bestätigung fehlt: Name und Datum.",
   "VENDOR_BIC_INVALID": "BIC ungültig, z. B. BKAUATWW.",
   "VEHICLE_ALREADY_EXISTS": "Fahrzeug existiert bereits: {{make}} {{model}}, {{plate}}, Halter {{ownerName}}.",
   "VEHICLE_SALE_REVERSAL_NOT_INVOICED": "Nur ein abgerechneter Fahrzeugverkauf kann zurückgenommen werden.",

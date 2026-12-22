@@ -12661,8 +12661,13 @@ export interface components {
             accountNumber: string | null;
             matchedOn: ("name" | "email")[];
         };
+        VendorBankConfirmationDto: {
+            /** @description Day of the phone call, YYYY-MM-DD */
+            confirmedOn: string;
+        };
         UpdateVendorDto: {
             contacts?: components["schemas"]["VendorContactDto"][];
+            bankConfirmation?: components["schemas"]["VendorBankConfirmationDto"];
         };
         VendorPayablesDto: {
             /** @description Open amount of all posted bills */
@@ -12753,6 +12758,11 @@ export interface components {
             data: components["schemas"]["VendorOpenOrderResponseDto"][];
             meta: components["schemas"]["VendorOpenOrdersMetaDto"];
         };
+        VendorBankConfirmationResponseDto: {
+            contactName: string;
+            /** @description Day of the phone call, YYYY-MM-DD */
+            confirmedOn: string;
+        };
         VendorBankChangeResponseDto: {
             /** @enum {string} */
             field: "iban" | "bic";
@@ -12763,6 +12773,7 @@ export interface components {
             actorEmail: string | null;
             /** Format: date-time */
             occurredAt: string;
+            confirmation: components["schemas"]["VendorBankConfirmationResponseDto"] | null;
         };
         CreateInvoiceItemDto: {
             /** Format: uuid */

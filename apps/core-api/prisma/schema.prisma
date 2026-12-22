@@ -2491,6 +2491,8 @@ model Vendor {
   /// AUT-1828 bank details: IBAN stored compact and upper-case, BIC upper-case. Changes are audited.
   iban                String?
   bic                 String?
+  /// AUT-3702: phone confirmation of the current IBAN; null for a first IBAN.
+  bank_confirmation_id String?
   /// AUT-1830 switchboard phone and contact persons: [{ name, role?, phone?, email? }].
   phone               String?
   contacts            Json     @default("[]")
@@ -2512,6 +2514,7 @@ model Vendor {
   purchase_invoices PurchaseInvoice[]
   vehicle_purchases VehiclePurchase[]
   vendorArticles    VendorArticle[]
+  bankConfirmations VendorBankConfirmation[]
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
@@ -7406,6 +7409,21 @@ enum MarginRoundingStrategy {
   ROUND_90
   ROUND_99
   WHOLE_EURO
+}
+
+/// AUT-3702: who confirmed by phone that a supplier's IBAN changed. Referenced by Vendor.bank_confirmation_id and the audit log.
+model VendorBankConfirmation {
+  id            String   @id @default(uuid())
+  tenant_id     String
+  vendor_id     String
+  vendor        Vendor   @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id], onDelete: Cascade)
+  contact_name  String
+  confirmed_on  DateTime @db.Date
+  actor_user_id String?
+  createdAt     DateTime @default(now())
+
+  @@index([tenant_id, vendor_id])
+  @@map("vendor_bank_confirmations")
 }
 
 model VendorArticle {

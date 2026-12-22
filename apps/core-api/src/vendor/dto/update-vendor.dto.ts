@@ -23,6 +23,17 @@ import {
   VendorContactDto,
 } from './create-vendor.dto.js';
 
+export class VendorBankConfirmationDto {
+  @IsString()
+  @MaxLength(200)
+  contactName!: string;
+
+  @ApiProperty({ description: 'Day of the phone call, YYYY-MM-DD' })
+  @IsString()
+  @MaxLength(10)
+  confirmedOn!: string;
+}
+
 export class UpdateVendorDto {
   @TrimmedNonEmptyString(VENDOR_NAME_MAX_LENGTH, VENDOR_TEXT_ERROR_CODES)
   @IsOptional()
@@ -114,6 +125,12 @@ export class UpdateVendorDto {
   @MaxLength(16)
   @IsOptional()
   bic?: string | null;
+
+  @ApiProperty({ type: () => VendorBankConfirmationDto, required: false })
+  @ValidateNested()
+  @Type(() => VendorBankConfirmationDto)
+  @IsOptional()
+  bankConfirmation?: VendorBankConfirmationDto;
 
   @IsBoolean()
   @IsOptional()

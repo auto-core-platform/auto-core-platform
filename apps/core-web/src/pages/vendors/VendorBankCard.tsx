@@ -9,15 +9,21 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { formatDateTime } from '@/lib/format/display'
+import { reportInvalidDateField } from '@/components/ui/date-field'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { formatDate, formatDateTime } from '@/lib/format/display'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import {
   formatIban,
+  isConfirmationComplete,
+  needsIbanConfirmation,
   validateVendorBank,
   vendorBankErrorsFromIssues,
+  type VendorBankConfirmation,
   type VendorBankErrors,
   type VendorBankField,
 } from './vendor-bank'
+import { VendorBankConfirmationFields } from './VendorBankConfirmationFields'
 
 type Draft = Record<VendorBankField, string>
 
@@ -33,6 +39,14 @@ function BankHistory({ vendorId }: { vendorId: string }) {
         from: change.oldValue ?? t('vendors.detail.bank.empty'),
         to: change.newValue ?? t('vendors.detail.bank.empty'),
       })}
+      {change.confirmation ? (
+        <span className='block'>
+          {t('vendors.detail.bank.confirmedBy', {
+            name: change.confirmation.contactName,
+            date: formatDate(change.confirmation.confirmedOn),
+          })}
+        </span>
+      ) : null}
     </li>
   )
   let body
@@ -55,20 +69,33 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
   const [draft, setDraft] = useState<Draft>({ iban: formatIban(vendor.iban), bic: vendor.bic ?? '' })
   const [errors, setErrors] = useState<VendorBankErrors>({})
 
+  const [confirmation, setConfirmation] = useState<VendorBankConfirmation>({ contactName: '', confirmedOn: '' })
+  const needsConfirmation = canEdit && needsIbanConfirmation(vendor.iban, draft.iban)
+  const blockedReason =
+    needsConfirmation && !isConfirmationComplete(confirmation)
+      ? t('vendors.detail.bank.confirmMissing', { ns: 'finance' })
+      : null
+
   const setField = (field: VendorBankField, value: string) => {
     setErrors((previous) => ({ ...previous, [field]: undefined }))
     setDraft((previous) => ({ ...previous, [field]: value }))
   }
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    // A half-typed date keeps the previous value: show it at the field instead of sending that.
+    if (blockedReason || reportInvalidDateField(event.currentTarget)) return
     const found = validateVendorBank(draft)
     if (Object.keys(found).length > 0) {
       setErrors(found)
       return
     }
     try {
-      await updateVendor.mutateAsync({ id: vendor.id, data: { iban: draft.iban, bic: draft.bic } })
+      await updateVendor.mutateAsync({ id: vendor.id, data: {
+        iban: draft.iban,
+        bic: draft.bic,
+        bankConfirmation: needsConfirmation ? confirmation : undefined,
+      } })
       toast.success(t('vendors.detail.bank.saved', { ns: 'finance' }))
     } catch (error: unknown) {
       const issues = vendorBankErrorsFromIssues(normalizeApiError(error)?.violations ?? [])
@@ -115,10 +142,21 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
               )}
             </div>
           ))}
-          {canEdit && (
-            <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
-              {t('vendors.detail.bank.save', { ns: 'finance' })}
-            </Button>
+          {needsConfirmation && <VendorBankConfirmationFields value={confirmation} onChange={setConfirmation} />}
+          {canEdit ? (
+            <div className='grid gap-1'>
+              <Button
+                type='submit'
+                className='max-sm:min-h-11'
+                disabled={updateVendor.isPending || Boolean(blockedReason)}
+                aria-describedby={disabledReasonDescribedBy('vendor-bank-reason', blockedReason)}
+              >
+                {t('vendors.detail.bank.save', { ns: 'finance' })}
+              </Button>
+              <DisabledReason id='vendor-bank-reason' reason={blockedReason} />
+            </div>
+          ) : (
+            <p className='text-sm text-muted-foreground'>{t('vendors.detail.bank.readOnlyHint', { ns: 'finance' })}</p>
           )}
         </form>
         <BankHistory vendorId={vendor.id} />
