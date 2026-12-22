@@ -62,9 +62,18 @@ const COMPLETED = [
 const LATER = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
 const LATER_DAY = formatLocalDateInZone(LATER, 'Europe/Vienna')
 
-const listed = (plate: string) => ({
+/** The day after `LATER`. */
+const EVEN_LATER = new Date(LATER.getTime() + 24 * 60 * 60 * 1000)
+
+const plannedOnLabel = (start: Date) => {
+  const day = formatLocalDateInZone(start, 'Europe/Vienna')
+  return search.plannedOn.replace('{{date}}', `${day.slice(8, 10)}.${day.slice(5, 7)}.`)
+}
+const plannedOnLink = () => screen.queryByRole('link', { name: /geplant/ })
+
+const listed = (plate: string, start = LATER) => ({
   order_number: 'WO-2026-0020',
-  scheduled_start_at: LATER.toISOString(),
+  scheduled_start_at: start.toISOString(),
   customer: { first_name: 'Max', last_name: 'Later', company_name: null },
   vehicle: { plate },
 })
@@ -82,15 +91,24 @@ function LocationProbe() {
 }
 
 function renderBoard(initialEntry = '/workshop/board') {
-  return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const view = render(
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[initialEntry]}>
         <WorkshopBoard />
         <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  return { ...view, client }
 }
+
+/** Waits until the later-day lookup has answered, so "no link" is read from the settled state. */
+const laterDayLookupSettled = (client: QueryClient, status: 'success' | 'error') =>
+  vi.waitFor(() => {
+    const lookup = client.getQueryCache().find({ queryKey: ['workshop', 'board-later-day'], exact: false })
+    expect(lookup?.state).toMatchObject({ status, fetchStatus: 'idle' })
+  })
 
 const card = (id: string) => screen.getByTestId(`board-card-match-${id}`)
 const searchBox = () => screen.getByRole('searchbox', { name: search.label })
@@ -181,11 +199,11 @@ describe('WorkshopBoard search and filters', () => {
   })
 
   it('offers the search over all orders when nothing matches', async () => {
-    renderBoard('/workshop/board?q=W%20999%20ZZ')
+    const { client } = renderBoard('/workshop/board?q=W%20999%20ZZ')
     expect(resultLine()).toHaveTextContent(search.noMatches)
     expect(allOrdersLink()).toHaveAttribute('href', '/workshop/orders?search=W+999+ZZ')
-    await vi.waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
-    expect(screen.queryByRole('link', { name: /geplant/ })).toBeNull()
+    await laterDayLookupSettled(client, 'success')
+    expect(plannedOnLink()).toBeNull()
   })
 
   it('links to the later day of a car that is planned after the board day', async () => {
@@ -200,17 +218,18 @@ describe('WorkshopBoard search and filters', () => {
   })
 
   it('ignores a server hit the board search would not find on that day', async () => {
-    respond([listed('L-1AB')])
+    // The server also hits VIN, make or parts: the earlier hit is another car.
+    respond([listed('L-1AB'), listed('W-10111T', EVEN_LATER)])
     renderBoard('/workshop/board?q=w10111t')
-    await vi.waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
-    expect(screen.queryByRole('link', { name: /geplant/ })).toBeNull()
+    expect(await screen.findByRole('link', { name: plannedOnLabel(EVEN_LATER) })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: plannedOnLabel(LATER) })).toBeNull()
   })
 
   it('keeps the all-orders link when the later-day lookup fails', async () => {
-    respond([], false)
-    renderBoard('/workshop/board?q=w10111t')
-    await vi.waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
-    expect(screen.queryByRole('link', { name: /geplant/ })).toBeNull()
+    respond([listed('W-10111T')], false)
+    const { client } = renderBoard('/workshop/board?q=w10111t')
+    await laterDayLookupSettled(client, 'error')
+    expect(plannedOnLink()).toBeNull()
     expect(allOrdersLink()).toBeInTheDocument()
   })
 
