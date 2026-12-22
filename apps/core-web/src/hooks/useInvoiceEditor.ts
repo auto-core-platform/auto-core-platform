@@ -25,7 +25,7 @@ export interface InvoiceEditorItem {
 /** Discount of one draft line in money; 0 for lines without a stored discount. */
 export function invoiceEditorLineDiscount(item: InvoiceEditorItem): number {
     return calculateDiscountAmount(
-        item.quantity * item.unit_price,
+        item.quantity * item.unit_price || 0,
         item.line_discount_type,
         parseDiscountValue(item.line_discount_value),
     )
@@ -62,7 +62,8 @@ export function useInvoiceEditor() {
         let taxTotal = 0
 
         items.forEach(item => {
-            const lineTotal = item.quantity * item.unit_price - invoiceEditorLineDiscount(item)
+            // A line with unreadable input counts as 0 until it is fixed.
+            const lineTotal = (item.quantity * item.unit_price || 0) - invoiceEditorLineDiscount(item)
             const lineTax = lineTotal * (item.tax_rate / 100)
             subtotal += lineTotal
             taxTotal += lineTax

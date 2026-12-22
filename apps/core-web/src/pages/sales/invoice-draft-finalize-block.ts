@@ -15,7 +15,7 @@ interface FinalizeBlockInput {
   allowedTaxRates: readonly number[]
 }
 
-type LineBlockKey = "description" | "quantity" | "taxRate"
+type LineBlockKey = "description" | "quantity" | "price" | "taxRate"
 
 /** First line problem as a translation key and the 1-based position it belongs to. */
 function lineBlock(items: InvoiceEditorItem[], allowedTaxRates: readonly number[]): { key: LineBlockKey; position: number } | null {
@@ -25,9 +25,11 @@ function lineBlock(items: InvoiceEditorItem[], allowedTaxRates: readonly number[
       ? "description"
       : errors.quantity
         ? "quantity"
-        : invoiceTaxRateInvalid(item.tax_rate, allowedTaxRates)
-          ? "taxRate"
-          : null
+        : errors.price
+          ? "price"
+          : invoiceTaxRateInvalid(item.tax_rate, allowedTaxRates)
+            ? "taxRate"
+            : null
     if (key) return { key, position: index + 1 }
   }
   return null
