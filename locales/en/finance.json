@@ -101,6 +101,8 @@
     "lastRrp": "Last RRP",
     "creditQty": "Credit qty",
     "taxCode": "Tax code",
+    "exportTaxRate": "Export tax rate",
+    "exportTaxRateUnset": "not chosen (19%)",
     "deliveryDate": "Delivery date",
     "openAmount": "Open",
     "overdueAmount": "Overdue"
@@ -156,7 +158,10 @@
       "EXPORT_AMOUNT_UNWRITABLE": "Amount not exportable",
       "PURCHASE_NUMBER_UNWRITABLE": "Invoice number not exportable",
       "PURCHASE_PROFILE_UNSUPPORTED": "Profile has no purchase bills",
-      "PURCHASE_TAX_RATE_UNSUPPORTED": "Tax rate without input tax code"
+      "PURCHASE_TAX_RATE_UNSUPPORTED": "Tax rate without input tax code",
+      "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Older bill with VAT",
+      "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Third-country account missing",
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Tax key IG/§ 13b missing"
     },
     "documentKind": {
       "INVOICE": "Invoice",
@@ -182,7 +187,10 @@
       "EXPORT_AMOUNT_UNWRITABLE": "Negative line: book manually in this profile.",
       "PURCHASE_NUMBER_UNWRITABLE": "Cancel the posted bill and enter it again with a valid number (no “;”, quotes or leading “-”, “+”, “=”, “@”).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Set a purchase expense account in the export profile. BMD has no purchase bills: post manually.",
-      "PURCHASE_TAX_RATE_UNSUPPORTED": "Set the tax code for this rate in the export profile. Otherwise post manually."
+      "PURCHASE_TAX_RATE_UNSUPPORTED": "Set the tax code for this rate in the export profile. Otherwise post manually.",
+      "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Post it manually.",
+      "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Fill in \"Third-country expense account\" in the export profile.",
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "In the export profile, fill in the IG or § 13b field for the rate under \"Purchase tax keys\"."
     },
     "profileGaps": {
       "editProfile": "Edit profile",
@@ -435,7 +443,9 @@
       "reverseFailed": "The transfer could not be reversed.",
       "disabled": {
         "date": "Pick a date (not in the future)",
-        "amount": "Enter an amount up to the open amount",
+        "amount": "Enter an amount",
+        "amountFormat": "Format not recognised, e.g. 1.200,00",
+        "amountTooHigh": "Amount is higher than the open amount",
         "reference": "Enter a reference",
         "reason": "Enter a reason"
       }
@@ -752,6 +762,9 @@
       "vendorBillPlaceholder": "VND-2026-…",
       "duplicateBillNumber": "This vendor already has this bill number",
       "duplicateBillOpen": "Open bill",
+      "similarBill": "Similar bill: {{number}} of {{date}}, {{amount}}",
+      "similarBillTitle": "Similar bill found",
+      "similarBillConfirm": "Create anyway",
       "invoiceDate": "Invoice date",
       "dueDate": "Due date",
       "linesLabel": "Lines",

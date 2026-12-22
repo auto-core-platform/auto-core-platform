@@ -301,6 +301,8 @@
       "addLine": "Position hinzufügen",
       "searchParts": "Teile suchen…",
       "noParts": "Keine Teile gefunden.",
+      "searchingParts": "Teile werden gesucht …",
+      "partSearchFailed": "Teilesuche fehlgeschlagen.",
       "freeLine": "Freie Position hinzufügen",
       "freeLineNamed": "Freie Position „{{text}}“ hinzufügen",
       "lineLabel": "Position {{index}}",

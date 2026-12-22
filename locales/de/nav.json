@@ -25,7 +25,9 @@
     "bookingRequestsOpen_one": "{{count}} offene Buchungsanfrage",
     "bookingRequestsOpen_other": "{{count}} offene Buchungsanfragen",
     "bookingRequestsOpenExpiring_one": "{{count}} offene Buchungsanfrage, eine läuft bald ab",
-    "bookingRequestsOpenExpiring_other": "{{count}} offene Buchungsanfragen, eine läuft bald ab"
+    "bookingRequestsOpenExpiring_other": "{{count}} offene Buchungsanfragen, eine läuft bald ab",
+    "leavePendingRequests_one": "{{count}} offener Urlaubsantrag",
+    "leavePendingRequests_other": "{{count}} offene Urlaubsanträge"
   },
   "phoneNav": {
     "aria": "Schnellzugriff",
