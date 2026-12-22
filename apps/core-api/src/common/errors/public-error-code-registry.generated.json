@@ -4947,15 +4947,7 @@
         "currentMake",
         "newMake",
         "currentModel",
-        "newModel",
-        "currentOwner",
-        "sellerName",
-        "currentPlate",
-        "newPlate",
-        "currentMileage",
-        "newMileage",
-        "// JSON list of { id",
-        "number } of the vehicles open workshop orders (AUT-3577).\n    openOrders"
+        "newModel"
       ]
     },
     "VEHICLE_PURCHASE_VIN_INVALID": {
