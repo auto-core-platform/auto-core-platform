@@ -1,7 +1,7 @@
 import { expect, request, type APIResponse, type Browser, type TestInfo } from '@playwright/test'
 import { E2E_FULLSTACK_API_PORT } from '../../core-api/test/e2e-fullstack/constants.ts'
 import { loadE2eFullstackFixture } from './fixture.ts'
-import { useApiBearerToken } from './harness.ts'
+import { useApiBearerToken as applyApiBearerToken } from './harness.ts'
 import { authHeaders } from './workshop-checkout-invoice.flow.support.ts'
 import commonDe from '../../../locales/de/common.json' with { type: 'json' }
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -41,7 +41,7 @@ export async function openTabletAndOffice(browser: Browser, testInfo: TestInfo, 
     if (response.status() >= 400 && /\/(api|socket\.io)\//.test(response.url()) && !gone) errors.push(`${response.status()}: ${response.url()}`)
   })
 
-  await useApiBearerToken(tablet, fixture.mechanicAuthToken)
+  await applyApiBearerToken(tablet, fixture.mechanicAuthToken)
   // The dev server's realtime token is the owner's: swap it in the Socket.IO connect packet for the mechanic's.
   await tablet.route('**/socket.io/**', async (route) => {
     const body = route.request().postData()
