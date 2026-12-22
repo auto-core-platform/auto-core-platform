@@ -18,10 +18,9 @@ import { executeEntityAction } from '@/features/actions/entity-action'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-actions'
-import { useAutoSaveLeaveGuard } from '@/components/settings/useAutoSaveLeaveGuard'
 import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
 import { usePurchaseAutosave } from './usePurchaseAutosave'
-import { useReceiveAfterSave } from './useReceiveAfterSave'
+import { usePurchaseLeaveAndReceive } from './usePurchaseLeaveAndReceive'
 import { StockDataDiffDialog } from './StockDataDiffDialog'
 import { PurchaseVehicleLookup } from './PurchaseVehicleLookup'
 import { PurchaseYearField } from './PurchaseYearField'
@@ -170,20 +169,16 @@ export default function VehiclePurchasePage() {
     isDraft,
     !payload || Boolean(vinInStockId),
   )
-  const leaveGuard = useAutoSaveLeaveGuard({
-    flush: autosave.flush,
-    hasPendingSave: autosave.hasPendingSave,
-    saveFailed: autosave.saveFailed(),
-    isInputInvalid: () => hasUnsaved,
-  })
   const { receive, stockDiffs, dismissStockDiffs } = useReceiveWithStockDiff(purchaseId, learnFromError)
-  const receiveSaved = useReceiveAfterSave({
-    flush: autosave.flush,
+  const { leaveGuard, receiveSaved } = usePurchaseLeaveAndReceive({
+    autosave,
     receive,
     complete: Boolean(payload),
     form,
-    stored: existing ? buildPurchaseFormFromExisting(existing) : null,
-    incompleteReason: missingHint || t('purchase.saveFailed'),
+    existing,
+    toForm: buildPurchaseFormFromExisting,
+    missingHint,
+    hasUnsaved,
   })
 
   const access = useActionAccess()

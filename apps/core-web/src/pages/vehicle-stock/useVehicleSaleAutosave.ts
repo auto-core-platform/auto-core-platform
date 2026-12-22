@@ -60,9 +60,36 @@ async function saveSaleFacts(
   return null
 }
 
+/** Remembers the last refused save with its reason, and how many saves are queued or running. */
+function useSaveOutcome() {
+  const { t } = useTranslation('vehicleStock')
+  const lastFailedSerialized = useRef<string | null>(null)
+  const inFlight = useRef(0)
+  const [failure, setFailure] = useState<{ serialized: string; reason: string } | null>(null)
+
+  const markSucceeded = useCallback(() => {
+    lastFailedSerialized.current = null
+  }, [])
+  const markFailed = useCallback(
+    (serialized: string, error: unknown) => {
+      lastFailedSerialized.current = serialized
+      setFailure({ serialized, reason: getErrorMessage(error, t('sale.saveFailed')) })
+    },
+    [t],
+  )
+  const track = useCallback((save: Promise<void>) => {
+    inFlight.current += 1
+    const settled = () => {
+      inFlight.current -= 1
+    }
+    void save.then(settled, settled)
+  }, [])
+
+  return { lastFailedSerialized, inFlight, failure, markSucceeded, markFailed, track }
+}
+
 /** Saves run one after another, so an older save never overwrites a newer one. Tracks the saved sale and its status. */
 function useVehicleSaleSaves(routeSaleId: string, existing: VehicleSale | undefined) {
-  const { t } = useTranslation('vehicleStock')
   const navigate = useNavigate()
   const { mutateAsync: createSale } = useCreateVehicleSale()
   const { mutateAsync: updateSale } = useUpdateVehicleSale()
@@ -73,9 +100,7 @@ function useVehicleSaleSaves(routeSaleId: string, existing: VehicleSale | undefi
   const lastSavedSerialized = useRef<string | null>(null)
   const hydratedSaleId = useRef<string | null>(null)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
-  const lastFailedSerialized = useRef<string | null>(null)
-  const inFlight = useRef(0)
-  const [failure, setFailure] = useState<{ serialized: string; reason: string } | null>(null)
+  const { lastFailedSerialized, inFlight, failure, markSucceeded, markFailed, track } = useSaveOutcome()
 
   const persistSaleFacts = useCallback(async (
     saleFacts: VehicleSaleDraftFacts,
@@ -91,24 +116,20 @@ function useVehicleSaleSaves(routeSaleId: string, existing: VehicleSale | undefi
           navigate(`/vehicle-stock/sales/${createdId}`, { replace: true })
         }
         lastSavedSerialized.current = serialized
+        markSucceeded()
         setSaveStatus('saved')
         setShorteningSaveError(null)
       } catch (error) {
-        lastFailedSerialized.current = serialized
-        setFailure({ serialized, reason: getErrorMessage(error, t('sale.saveFailed')) })
+        markFailed(serialized, error)
         setSaveStatus('error')
         setShorteningSaveError(shorteningSaveErrorMessage(error))
         throw error
       }
     })
     saveQueue.current = saveOperation
-    inFlight.current += 1
-    const settled = () => {
-      inFlight.current -= 1
-    }
-    void saveOperation.then(settled, settled)
+    track(saveOperation)
     return saveOperation
-  }, [createSale, updateSale, navigate, t])
+  }, [createSale, updateSale, navigate, markSucceeded, markFailed, track])
 
   useEffect(() => {
     if (!existing || hydratedSaleId.current === existing.id) return

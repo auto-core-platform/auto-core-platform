@@ -2,9 +2,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { useAutoSaveLeaveGuard } from '@/components/settings/useAutoSaveLeaveGuard'
 import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
-import { PurchaseLeaveDialog } from './use-purchase-leave-guard'
+import { VehicleSaleLeaveGuard } from './VehicleSaleLeaveGuard'
 import { Input } from '@/components/ui/input'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import {
@@ -155,12 +154,6 @@ export default function VehicleSalePage() {
     facts: form.facts,
     enabled: !locked && !isVehicleSaleUnsupportedRole(vehicle) && form.hasRequiredFacts && form.garantie.valid,
   })
-  const leaveGuard = useAutoSaveLeaveGuard({
-    flush: draft.flush,
-    hasPendingSave: draft.hasPendingSave,
-    saveFailed: draft.saveFailed(),
-    isInputInvalid: () => !locked && draft.hasUnsavableEdit(),
-  })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
   const buyerLabelId = useId()
@@ -286,12 +279,7 @@ export default function VehicleSalePage() {
 
       <VehicleSaleTaxPreview sale={existing} vehicle={vehicle} />
       <VehicleSaleTradeInSummary sale={existing} />
-      <PurchaseLeaveDialog
-        open={leaveGuard.dialogOpen}
-        reason={draft.failureReason}
-        onCancel={leaveGuard.cancel}
-        onDiscard={leaveGuard.discard}
-      />
+      <VehicleSaleLeaveGuard draft={draft} locked={locked} />
     </div>
   )
 }
