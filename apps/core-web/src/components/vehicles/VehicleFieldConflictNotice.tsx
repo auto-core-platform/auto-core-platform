@@ -53,6 +53,9 @@ export function VehicleFieldConflictNotice({ conflict }: { conflict: VehicleConf
             ? { mine: ownerName(mine), theirs: ownerName(theirs) }
             : { mine: text(field, mine), theirs: text(field, theirs) }
 
+    const hasOwnerRow = conflict.rows.some((row) => row.field === 'customer_id')
+    const hasOtherRows = conflict.rows.some((row) => row.field !== 'customer_id')
+
     return (
         <Alert variant="destructive" data-testid="vehicle-field-conflict" className="space-y-1 text-left">
             <p className="font-medium">{conflict.message}</p>
@@ -61,7 +64,7 @@ export function VehicleFieldConflictNotice({ conflict }: { conflict: VehicleConf
                     <li key={row.field}>{t('dialog.conflict.row', { field: label(row.field), ...values(row) })}</li>
                 ))}
             </ul>
-            {conflict.rows.some((row) => row.field !== 'customer_id') && <p>{t('dialog.conflict.overwrite')}</p>}
+            {hasOtherRows && <p>{t(hasOwnerRow ? 'dialog.conflict.overwriteExceptOwner' : 'dialog.conflict.overwrite')}</p>}
         </Alert>
     )
 }

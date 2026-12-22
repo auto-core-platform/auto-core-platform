@@ -1,5 +1,6 @@
 import {
   IsInt,
+  IsISO8601,
   IsOptional,
   IsString,
   IsUUID,
@@ -59,7 +60,7 @@ export class VehicleExpectedValuesDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
-  @IsString()
+  @IsISO8601({ strict: true })
   @MaxLength(STORED_TEXT_MAX)
   first_registration_date?: string | null;
 

@@ -62,6 +62,7 @@ export function useVehicleDialogSubmit({ vehicleId, baseRef, onOwnerConflict, is
     const isOpenRef = useRef(isOpen)
     const [vinRefusal, setVinRefusal] = useState<VinRefusal | null>(null)
     const [conflict, setConflict] = useState<VehicleConflictState | null>(null)
+    const [isReadingStored, setIsReadingStored] = useState(false)
 
     useEffect(() => {
         isOpenRef.current = isOpen
@@ -102,7 +103,9 @@ export function useVehicleDialogSubmit({ vehicleId, baseRef, onOwnerConflict, is
     }
 
     const showConflict = async (error: unknown, edit: UpdateVehicleDto) => {
+        setIsReadingStored(true)
         const current = await readStoredVehicle(vehicleId)
+        setIsReadingStored(false)
         if (!isOpenRef.current) return
         const rows = current ? acceptStored(current, findFieldConflicts(edit, current)) : []
         setConflict({ message: getErrorMessage(error), rows })
@@ -133,5 +136,5 @@ export function useVehicleDialogSubmit({ vehicleId, baseRef, onOwnerConflict, is
         }
     }
 
-    return { submit, vinRefusal, conflict, isPending: createMutation.isPending || updateMutation.isPending }
+    return { submit, vinRefusal, conflict, isPending: createMutation.isPending || updateMutation.isPending || isReadingStored }
 }

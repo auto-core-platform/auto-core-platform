@@ -226,7 +226,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="vin"
-                                rules={{ validate: (value) => validateVin(value, vehicle?.vin, t) }}
+                                rules={{ validate: (value) => validateVin(value, baseRef.current?.vin, t) }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.vin')}</FormLabel>

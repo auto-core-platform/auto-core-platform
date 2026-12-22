@@ -385,7 +385,8 @@
     "co2OutOfRange": "Enter CO₂ as a whole number from 0 to 600",
       "conflict": {
         "row": "{{field}}: yours “{{mine}}”, saved “{{theirs}}”",
-        "overwrite": "Saving again overwrites."
+        "overwrite": "Saving again overwrites.",
+        "overwriteExceptOwner": "Saving again overwrites, except the owner."
       }
   },
   "pickerlSection": {
