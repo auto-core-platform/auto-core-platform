@@ -396,7 +396,8 @@ export class ImportUploadFlow {
         tenantId: params.tenantId,
         entityType: params.entityType,
         mapping: params.mappingJson,
-        headers: source.headers,
+        // Trimmed like the planners read them; the stored headers stay verbatim.
+        headers: source.headers.map((header) => header.trim()),
         rows: source.rows,
         options: params.options,
       }).finally(() => source.close());
