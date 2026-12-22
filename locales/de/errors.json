@@ -1208,6 +1208,8 @@
     "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": "Dieser Arbeitsplatz ist durch eine Online-Anfrage von {{customerName}} reserviert.",
     "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": "Dieser Arbeitsplatz ist durch eine Online-Anfrage reserviert.",
     "WORKSHOP_BAY_OCCUPIED": "Dieser Arbeitsplatz ist durch {{orderNumber}} belegt.",
+    "WORKSHOP_BOARD_ASSIGNMENT_CHANGED": "{{orderNumber}} wurde inzwischen {{assignee}} zugewiesen.",
+    "WORKSHOP_BOARD_ASSIGNMENT_REMOVED": "Die Zuweisung von {{orderNumber}} wurde inzwischen entfernt.",
     "WORKSHOP_BOARD_BAY_INACTIVE": "Auftrag {{orderNumber}}: Arbeitsplatz ist inaktiv. Board aktualisiert.",
     "WORKSHOP_BOARD_BAY_NOT_FOUND": "Auftrag {{orderNumber}}: Arbeitsplatz nicht gefunden. Board aktualisiert.",
     "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": "Der Auftrag ist schon begonnen. Bitte die Übergabe bestätigen.",

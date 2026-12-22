@@ -926,6 +926,8 @@ export const CANONICAL_EN_MESSAGES = {
   VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED: 'Please select a reason.',
   VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH: 'The workshop order belongs to a different vehicle.',
   VEHICLE_NOTICE_WRITE_FORBIDDEN: 'Your role cannot change notices of this vehicle.',
+  WORKSHOP_BOARD_ASSIGNMENT_CHANGED: '{{orderNumber}} has since been assigned to {{assignee}}.',
+  WORKSHOP_BOARD_ASSIGNMENT_REMOVED: 'The assignment of {{orderNumber}} has since been removed.',
   WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED: 'The order already has started work. Please confirm the handover.',
   WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE: 'This mechanic works at a different site.',
   WORKSHOP_BOARD_ORDER_NOT_FOUND: 'Order {{orderNumber}} no longer exists. Board refreshed.',

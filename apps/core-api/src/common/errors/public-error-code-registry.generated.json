@@ -5147,6 +5147,19 @@
         "endAt"
       ]
     },
+    "WORKSHOP_BOARD_ASSIGNMENT_CHANGED": {
+      "public": true,
+      "params": [
+        "orderNumber",
+        "assignee"
+      ]
+    },
+    "WORKSHOP_BOARD_ASSIGNMENT_REMOVED": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
+    },
     "WORKSHOP_BOARD_BAY_INACTIVE": {
       "public": true,
       "params": []

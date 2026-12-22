@@ -73,7 +73,7 @@ for (const width of [375, 1280]) {
 
     await page.getByTestId(`planner-mechanic-option-${FREE.id}`).click()
 
-    await expect.poll(() => assigns).toEqual([{ orderId: ORDER_ID, mechanicId: FREE.id }])
+    await expect.poll(() => assigns).toEqual([{ orderId: ORDER_ID, mechanicId: FREE.id, expectedMechanicId: SICK.id }])
     await expect(page).toHaveURL(/\/workshop\/planner/)
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     expect(problems).toEqual([])
@@ -149,7 +149,7 @@ for (const width of [375, 1280]) {
 
     await expect.poll(() => patches.length).toBe(1)
     expect(patches[0]).toMatchObject({ scheduledStartAt: '2026-12-07T07:00:00.000Z' })
-    await expect.poll(() => assigns).toEqual([{ orderId: ORDER_ID, mechanicId: FREE.id }])
+    await expect.poll(() => assigns).toEqual([{ orderId: ORDER_ID, mechanicId: FREE.id, expectedMechanicId: SICK.id }])
     expect(problems).toEqual([])
   })
 }
@@ -181,7 +181,7 @@ test('AUT-2069: WHEN "ohne Mechaniker" is chosen THEN the order moves and is una
   await page.getByRole('button', { name: 'Ohne Mechaniker' }).click()
 
   await expect.poll(() => patches.length).toBe(1)
-  await expect.poll(() => assigns).toEqual([{ orderId: ORDER_ID, mechanicId: null }])
+  await expect.poll(() => assigns).toEqual([{ orderId: ORDER_ID, mechanicId: null, expectedMechanicId: SICK.id }])
   await expect(page.getByTestId('planner-move-mechanic-dialog')).toHaveCount(0)
   await testInfo.attach('planner-drop-without-mechanic-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
