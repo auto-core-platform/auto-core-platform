@@ -744,5 +744,9 @@
     "overdueOne": "seit 1 Tag",
     "overdue": "seit {{count}} Tagen",
     "expired": "abgelaufen"
+  },
+  "inputErrors": {
+    "amount": "Betrag ungültig, z. B. 1.200,50",
+    "integer": "Bitte eine ganze Zahl eingeben."
   }
 }

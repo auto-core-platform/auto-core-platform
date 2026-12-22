@@ -10,6 +10,7 @@ import { SettingsSectionHeading } from "@/components/settings/SettingsSectionHea
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { IntegerInput } from "@/components/ui/integer-input"
 import { DateField } from '@/components/ui/date-field'
 import { InfoHint } from "@/components/ui/info-hint"
 import { Label } from "@/components/ui/label"
@@ -248,18 +249,16 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                             <div className="flex min-h-5 items-center">
                                 <Label htmlFor="next_number">{t('finance.invoicing.nextNumber')}</Label>
                             </div>
-                            <Input
+                            <IntegerInput
                                 id="next_number"
-                                type="number"
-                                min={1}
                                 className="min-h-11"
                                 value={formState.next_invoice_number}
                                 disabled={!canEdit}
                                 aria-invalid={form.nextNumberError ? true : undefined}
                                 aria-describedby="next_number-error"
-                                onChange={e => {
+                                onValueChange={nextNumber => {
                                     form.clearNextNumberError()
-                                    setFormState(prev => ({ ...prev, next_invoice_number: parseInt(e.target.value) || 0 }))
+                                    setFormState(prev => ({ ...prev, next_invoice_number: nextNumber }))
                                 }}
                             />
                             {form.nextNumberError ? (

@@ -1,3 +1,4 @@
+import deCommon from '../../../../../locales/de/common.json'
 import deSettings from '../../../../../locales/de/settings.json'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -280,11 +281,11 @@ describe('MarginRulesTab', () => {
   it('rejects a taken priority on submit and offers the next free one by default', () => {
     renderTab()
     fireEvent.click(screen.getByRole('button', { name: /Margenregel/i }))
-    expect(screen.getByRole('spinbutton', { name: /^Priorität/i })).toHaveValue(20)
+    expect(screen.getByRole('textbox', { name: /^Priorität/i })).toHaveValue('20')
 
     fireEvent.change(screen.getByLabelText(/^Bezeichnung/i), { target: { value: 'Gleiche Prio' } })
     fireEvent.change(screen.getByLabelText(/^Aufschlag/i), { target: { value: '20' } })
-    fireEvent.change(screen.getByRole('spinbutton', { name: /^Priorität/i }), { target: { value: '10' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /^Priorität/i }), { target: { value: '10' } })
     fireEvent.click(screen.getByRole('button', { name: /Regel erstellen/i }))
 
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -305,6 +306,54 @@ describe('MarginRulesTab', () => {
     fireEvent.click(screen.getByRole('button', { name: /Änderungen speichern/i }))
     await waitFor(() => expect(updateMutation.mutateAsync).toHaveBeenCalled())
     expect(screen.queryByText(/schon vergeben/)).not.toBeInTheDocument()
+  })
+
+  function openNewRule() {
+    renderTab()
+    fireEvent.click(screen.getByRole('button', { name: /Margenregel/i }))
+    fireEvent.change(screen.getByLabelText(/^Bezeichnung/i), { target: { value: 'Standard' } })
+    fireEvent.change(screen.getByLabelText(/^Aufschlag/i), { target: { value: '12.5' } })
+  }
+  const submitRule = () => fireEvent.click(screen.getByRole('button', { name: /Regel erstellen/i }))
+
+  it.each([
+    ['1.200', 1200, '1.200,00'],
+    ['1200', 1200, '1.200,00'],
+    ['1.200,50', 1200.5, '1.200,50'],
+    ['12,35', 12.35, '12,35'],
+  ])('AUT-3494: cost "%s" is sent as %s and shown as %s', async (typed, sent, shown) => {
+    createMutation.mutateAsync.mockResolvedValue({})
+    openNewRule()
+    const max = screen.getByLabelText(/Bis unter/i)
+    fireEvent.change(max, { target: { value: typed } })
+    fireEvent.blur(max)
+    expect(max).toHaveValue(shown)
+    submitRule()
+    await waitFor(() =>
+      expect(createMutation.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ cost_max: sent, cost_min: null })),
+    )
+  })
+
+  it('AUT-3494: priority "1.200" is sent as 1200', async () => {
+    createMutation.mutateAsync.mockResolvedValue({})
+    openNewRule()
+    fireEvent.change(screen.getByRole('textbox', { name: /^Priorität/i }), { target: { value: '1.200' } })
+    submitRule()
+    await waitFor(() =>
+      expect(createMutation.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ priority: 1200 })),
+    )
+  })
+
+  it.each([
+    [/^Bis unter/i, '12,345', deCommon.inputErrors.amount],
+    [/^Priorität/i, '1,5', deCommon.inputErrors.integer],
+  ])('AUT-3494: unreadable text in %s is flagged and nothing is sent', (label, typed, message) => {
+    openNewRule()
+    fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value: typed } })
+    submitRule()
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByRole('textbox', { name: label })).toHaveAttribute('aria-invalid', 'true')
+    expect(createMutation.mutateAsync).not.toHaveBeenCalled()
   })
 
   it.each([['100', '100'], ['100', '50']])('rejects cost range %s to below %s', (min, max) => {

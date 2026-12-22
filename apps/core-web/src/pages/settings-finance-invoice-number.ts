@@ -35,7 +35,8 @@ export function invoiceFieldState(input: {
   hasNextNumberServerError: boolean
 }): InvoiceFieldState {
   const prefixIssue = invoicePrefixIssue(input.prefix)
-  const nextNumberInvalid = input.nextNumber < 1
+  // Also catches NaN: the field holds no whole number.
+  const nextNumberInvalid = !(input.nextNumber >= 1)
   const issueKey = prefixIssue === 'empty' ? 'finance.invoicing.prefixEmpty' : 'finance.invoicing.prefixInvalid'
   return {
     prefixIssue,

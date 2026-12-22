@@ -40,3 +40,8 @@ export function parseEuroInput(raw: string): number | null {
   const cents = parseEuroToCents(raw)
   return cents === null ? null : cents / 100
 }
+
+/** Whole number typed as "1200" or "1.200" (= 1200), or null when malformed. */
+export function parseIntegerInput(raw: string): number | null {
+  return parseEuroInteger(raw.trim())
+}
