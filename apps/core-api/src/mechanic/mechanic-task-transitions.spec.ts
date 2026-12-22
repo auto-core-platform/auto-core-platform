@@ -289,6 +289,7 @@ describe('mechanic-task-transitions', () => {
       const reservationFindMany = jest.fn().mockResolvedValue([]);
       const mockTx = {
         $queryRaw: jest.fn().mockResolvedValue([]),
+        workshopInspectionItem: { findMany: jest.fn().mockResolvedValue([]) },
         workshopTaskLineItem: { findMany: lineFindMany },
         partsReservation: { findMany: reservationFindMany },
       } as unknown as Prisma.TransactionClient;
@@ -330,6 +331,7 @@ describe('mechanic-task-transitions', () => {
     it('throws TASK_HAS_OPEN_PART_REQUEST for an open free-text request', async () => {
       const mockTx = {
         $queryRaw: jest.fn().mockResolvedValue([]),
+        workshopInspectionItem: { findMany: jest.fn().mockResolvedValue([]) },
         workshopTaskLineItem: {
           findMany: jest.fn().mockResolvedValue([
             {
@@ -373,6 +375,7 @@ describe('mechanic-task-transitions', () => {
     it('closes labor entry if open and marks task DONE', async () => {
       const mockTx = {
         $queryRaw: jest.fn().mockResolvedValue([]),
+        workshopInspectionItem: { findMany: jest.fn().mockResolvedValue([]) },
         workshopTaskLineItem: {
           findMany: jest.fn().mockResolvedValue([]),
         },
@@ -420,6 +423,7 @@ describe('mechanic-task-transitions', () => {
       const store = { appendInTx: jest.fn() };
       const mockTx = {
         $queryRaw: jest.fn().mockResolvedValue([]),
+        workshopInspectionItem: { findMany: jest.fn().mockResolvedValue([]) },
         workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
         partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
         laborEntry: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
@@ -453,6 +457,7 @@ describe('mechanic-task-transitions', () => {
       const store = { appendInTx: jest.fn() };
       const mockTx = {
         $queryRaw: jest.fn().mockResolvedValue([]),
+        workshopInspectionItem: { findMany: jest.fn().mockResolvedValue([]) },
         workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
         partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
         laborEntry: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
@@ -501,6 +506,7 @@ describe('mechanic-task-transitions', () => {
       };
       const mockTx = {
         $queryRaw: jest.fn().mockResolvedValue([]),
+        workshopInspectionItem: { findMany: jest.fn().mockResolvedValue([]) },
         workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
         partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
         workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
@@ -552,6 +558,7 @@ describe('completeLaborAndTask estimate gate (AUT-2405)', () => {
     const laborUpdate = jest.fn().mockResolvedValue({ count: 1 });
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
+      workshopInspectionItem: { findMany: jest.fn().mockResolvedValue([]) },
       workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
       partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
       workshopEstimate: {

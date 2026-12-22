@@ -779,6 +779,10 @@ export const CANONICAL_EN_MESSAGES = {
     '{{mechanicName}} is working on this task. End the time first.',
   WORKSHOP_TASK_PARTS_INCOMPLETE:
     'Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.',
+  WORKSHOP_INSPECTION_ITEMS_OPEN:
+    'Cannot complete: {{open}} checklist points are still open.',
+  WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING:
+    'Cannot complete: every defect needs a note.',
   TASK_HAS_OPEN_PART_REQUEST:
     'Cannot complete: open part request ({{parts}}). Fulfil or cancel it first.',
   WORKSHOP_INVALID_CATALOG_ITEM:
