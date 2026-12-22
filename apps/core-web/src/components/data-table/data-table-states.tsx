@@ -39,6 +39,17 @@ function searchTermOf(searchColumn: string | undefined, columnFilters: ColumnFil
   return typeof fromColumn === 'string' ? fromColumn : (globalFilter ?? '')
 }
 
+function DataTableFilterReset({ label, onReset }: { label?: string; onReset: () => void }) {
+  const { t } = useTranslation('common')
+  return (
+    <EmptyContent>
+      <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onReset}>
+        {label ?? t('dataTable.resetFilters')}
+      </Button>
+    </EmptyContent>
+  )
+}
+
 export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, columnFilters, globalFilter, onApplySearch, onReset }: DataTableEmptyRowProps) {
   const { t } = useTranslation('common')
   const isFiltered = columnFilters.length > 0 || Boolean(globalFilter)
@@ -62,11 +73,7 @@ export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, column
           </EmptyHeader>
           {shown?.action ? <EmptyContent>{shown.action}</EmptyContent> : null}
           {isFiltered && isDefaultMessage && onReset ? (
-            <EmptyContent>
-              <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onReset}>
-                {emptyState?.resetLabel ?? t('dataTable.resetFilters')}
-              </Button>
-            </EmptyContent>
+            <DataTableFilterReset label={emptyState?.resetLabel} onReset={onReset} />
           ) : null}
           {suggestions?.type && term && onApplySearch ? (
             <DataTableSuggestions term={term} onApplySearch={onApplySearch} />
