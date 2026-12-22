@@ -27,11 +27,13 @@ import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
 import { buildVehicleSaleConfirmSummary } from './vehicle-sale-confirm'
+import { saleDeposit } from './sale-deposit'
 import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
 import { useListingPrices } from './useVehicleSalePrice'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
 import {
+  VehicleSaleDepositNotice,
   VehicleSaleNovaPreview,
   VehicleSaleTaxPreview,
   VehicleSaleTradeInSummary,
@@ -159,6 +161,13 @@ export default function VehicleSalePage() {
   const onFinalize = useCallback(() => void invoicing.finalize(draft, tradeInRef), [draft, invoicing])
   // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
   const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
+  const deposit = saleDeposit({
+    sale: existing,
+    vehicle,
+    buyerId: form.customer?.id,
+    price: form.priceNumber,
+    tradeInAllowance: currentTradeIn?.purchase_price,
+  })
   const confirmSummary = useMemo(
     () =>
       buildVehicleSaleConfirmSummary(t, {
@@ -169,9 +178,10 @@ export default function VehicleSalePage() {
         buyerIsConsumer: form.buyerIsConsumer,
         garantieMonths: form.garantie.value,
         tradeIn: currentTradeIn,
+        deposit,
         openNotices,
       }),
-    [t, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn],
+    [t, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn, deposit],
   )
 
   useVehicleSaleRegistryActions({
@@ -256,6 +266,7 @@ export default function VehicleSalePage() {
             />
           </label>
           <VehicleSalePriceNotes form={form} listingPrice={listingPrice} vehicle={vehicle} />
+          <VehicleSaleDepositNotice deposit={deposit} />
           <VehicleSaleWarrantySection
             form={form}
             sale={existing}

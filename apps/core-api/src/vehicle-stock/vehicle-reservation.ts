@@ -1,4 +1,9 @@
-import { AuditLogAction, Prisma, VehicleStockStatus } from '@prisma/client';
+import {
+  AuditLogAction,
+  Prisma,
+  VehicleSaleStatus,
+  VehicleStockStatus,
+} from '@prisma/client';
 import { AUDIT_OMITTED_MARKER } from '../audit/audit-field-policy.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 
@@ -41,6 +46,30 @@ export function customerDisplayName(
     customer.company_name ||
     `${customer.first_name} ${customer.last_name}`.trim()
   );
+}
+
+/**
+ * The deposit paid on a sale: a draft reads the vehicle's reservation for this buyer (a reservation for someone else
+ * blocks the sale), a finalized sale what was frozen then.
+ */
+export function saleReservationDeposit(sale: {
+  status: VehicleSaleStatus;
+  customer_id: string;
+  reservation_deposit_snapshot: Prisma.Decimal | null;
+  vehicle: {
+    reserved_for_customer_id: string | null;
+    reservation_deposit: Prisma.Decimal | null;
+  };
+}): Prisma.Decimal | null {
+  const reserved =
+    sale.vehicle.reserved_for_customer_id === sale.customer_id
+      ? sale.vehicle.reservation_deposit
+      : null;
+  const amount =
+    sale.status === VehicleSaleStatus.DRAFT
+      ? reserved
+      : sale.reservation_deposit_snapshot;
+  return amount && Number(amount) > 0 ? amount : null;
 }
 
 export function reservationSnapshot(row: ReservationRow): ReservationSnapshot {
@@ -175,6 +204,8 @@ export function mapReservationHistory(
     const before = asSnapshot(row.before);
     const after = asSnapshot(row.after);
     const diff = row.diff as { event?: ReservationEvent } | null;
+    // A release names what was held before; every other entry what the reservation holds now.
+    const held = diff?.event === 'RESERVATION_RELEASED' ? before : after;
     return {
       id: row.id,
       occurred_at: row.occurred_at,
@@ -184,6 +215,7 @@ export function mapReservationHistory(
       customer_name: nameOf(after.customer_id ?? before.customer_id),
       previous_customer_name: nameOf(before.customer_id),
       reserved_until: after.reserved_until ?? null,
+      deposit: held.deposit ?? null,
       note: null,
     };
   });

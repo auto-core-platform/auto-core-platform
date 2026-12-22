@@ -47,6 +47,12 @@ describe('StockReservation', () => {
     expect(screen.queryByRole('button', { name: t.release })).not.toBeInTheDocument()
   })
 
+  it('WHEN a journal entry carries a deposit THEN the history names the amount (AUT-3575)', () => {
+    const [entry] = reservedVehicle.reservation_history!
+    renderPanel({ ...reservedVehicle, reservation_history: [{ ...entry, deposit: '1000.00' }] })
+    expect(screen.getByTestId('stock-reservation-history')).toHaveTextContent(/Anzahlung .*1\.000,00/)
+  })
+
   it('WHEN the release question is cancelled THEN nothing is saved', async () => {
     const reserve = renderPanel(reservedVehicle)
     fireEvent.click(screen.getByRole('button', { name: t.release }))

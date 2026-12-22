@@ -285,6 +285,7 @@ export type VehicleReservationEntry = {
   actor_name: string | null
   customer_name: string | null
   previous_customer_name: string | null
+  deposit?: string | null
   reserved_until: string | null
   note: string | null
 }
@@ -406,6 +407,8 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   cost_basis_preview?: string | number
   margin_vat_preview?: string | number
   amount_due_preview?: string | number
+  /** Deposit from the buyer's reservation; kept on the sale after it was invoiced. */
+  reservation_deposit?: string | number | null
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
   /** Vehicle facts the sale needs; readable with `vehicle_sale.read`, without the stock endpoint. */
   vehicle?: VehicleSaleVehicle | null

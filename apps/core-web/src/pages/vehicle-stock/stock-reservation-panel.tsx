@@ -223,9 +223,16 @@ function useEventLabels() {
   }
 }
 
+function useDepositSuffix() {
+  const { t } = useTranslation('vehicleStock')
+  return (deposit: VehicleReservationEntry['deposit']) =>
+    Number(deposit) > 0 ? ` · ${t('reservation.depositLine', { amount: formatCurrency(Number(deposit)) })}` : ''
+}
+
 function ReservationHistory({ entries }: { entries: NonNullable<VehicleStockDetail['reservation_history']> }) {
   const { t } = useTranslation('vehicleStock')
   const eventLabels = useEventLabels()
+  const depositSuffix = useDepositSuffix()
   if (entries.length === 0) return null
   return (
     <div>
@@ -237,6 +244,7 @@ function ReservationHistory({ entries }: { entries: NonNullable<VehicleStockDeta
             {entry.event ? eventLabels(entry)[entry.event] : ''}
             {entry.reserved_until ? ` ${t('reservation.untilShort', { date: formatReservationDay(entry.reserved_until) })}` : ''}
             {entry.actor_name ? ` ${t('reservation.by', { name: entry.actor_name })}` : ''}
+            {depositSuffix(entry.deposit)}
           </li>
         ))}
       </ul>

@@ -237,6 +237,10 @@
       "title": "Verkauf nicht möglich",
       "body": "Neu- und Vorführwagen (Regelbesteuerung) können noch nicht verkauft werden. Verkauft werden nur Gebrauchtfahrzeuge."
     },
+    "deposit": {
+      "rest": "Rest {{amount}}",
+      "notOnInvoice": "Nicht auf der Rechnung: nur den Rest kassieren."
+    },
     "reservedBuyerHint": "Reserviert für {{name}}",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",

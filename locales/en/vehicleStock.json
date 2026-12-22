@@ -237,6 +237,10 @@
       "title": "Sale not possible",
       "body": "New and demo vehicles (standard taxation) cannot be sold yet. Only used vehicles can be sold."
     },
+    "deposit": {
+      "rest": "Remaining {{amount}}",
+      "notOnInvoice": "Not on the invoice: collect only the remainder."
+    },
     "reservedBuyerHint": "Reserved for {{name}}",
     "buyer": "Buyer",
     "salePriceGross": "Sale price (gross)",
