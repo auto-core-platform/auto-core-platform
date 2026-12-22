@@ -21,6 +21,7 @@ export type TransferLineForOutstandingCheck = {
   shipped_qty: Prisma.Decimal;
   received_qty: Prisma.Decimal;
   returned_qty: Prisma.Decimal;
+  lost_qty: Prisma.Decimal;
 };
 
 export function assertCanDeleteLocationBasic(
@@ -70,7 +71,7 @@ export function hasOutstandingTransferQty(
 ): boolean {
   return lines.some((line) => {
     const outstanding = line.shipped_qty.minus(
-      line.received_qty.plus(line.returned_qty),
+      line.received_qty.plus(line.returned_qty).plus(line.lost_qty),
     );
     if (line.source_location_id === locationId) {
       // Frozen future pick or remaining in-transit qty from this bin.
@@ -107,6 +108,7 @@ export async function assertNoOutstandingStockTransfers(
       shipped_qty: true,
       received_qty: true,
       returned_qty: true,
+      lost_qty: true,
     },
   });
 

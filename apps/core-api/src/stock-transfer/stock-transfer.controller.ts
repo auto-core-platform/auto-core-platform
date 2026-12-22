@@ -24,11 +24,13 @@ import {
   ApproveStockTransferDto,
   CancelStockTransferDto,
   CreateStockTransferDto,
+  FoundStockTransferDto,
   ReceiveStockTransferDto,
   RejectStockTransferDto,
   StockTransferOpenStepsQueryDto,
   ReturnStockTransferDto,
   ShipStockTransferDto,
+  WriteOffStockTransferDto,
 } from './dto/stock-transfer.dto.js';
 import {
   StockTransferHistoryEventDto,
@@ -196,5 +198,33 @@ export class StockTransferController {
     @Body() dto: ReturnStockTransferDto,
   ) {
     return this.stockTransferService.returnTransfer(id, dto);
+  }
+
+  @Post(':id/found')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Book "not arrived" quantities back to the source bin as found (from-site membership)',
+  })
+  @ApiOkResponse({ type: StockTransferResponseDto })
+  found(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: FoundStockTransferDto,
+  ) {
+    return this.stockTransferService.found(id, dto);
+  }
+
+  @Post(':id/write-off')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Write "not arrived" quantities off as lost (from-site membership and stock.adjust)',
+  })
+  @ApiOkResponse({ type: StockTransferResponseDto })
+  writeOff(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: WriteOffStockTransferDto,
+  ) {
+    return this.stockTransferService.writeOff(id, dto);
   }
 }

@@ -1,6 +1,13 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { LocationType, Prisma } from '@prisma/client';
+import {
+  LocationType,
+  Prisma,
+  StockAdjustmentReason,
+  StockAdjustmentValueSource,
+  TransactionType,
+} from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import type { InventoryItemMutationsService } from '../inventory/inventory-item-mutations.service.js';
 import {
   LedgerService,
   RecordTransactionParams,
@@ -10,10 +17,21 @@ import { buildTransferLedgerPair } from './stock-transfer-ledger.helpers.js';
 import { TRANSFER_ENABLED_LOCATION_TYPES } from './stock-transfer.constants.js';
 import { StockTransferWithSitesAndLines } from './stock-transfer-serializer.js';
 
+interface SettledTransferLine {
+  id: string;
+  catalog_item_id: string;
+  source_location_id: string | null;
+}
+
+function shipCostKey(line: SettledTransferLine): string {
+  return `${line.catalog_item_id}:${line.source_location_id}`;
+}
+
 @Injectable()
 export class StockTransferLedgerPostingService {
   constructor(
     @Inject(LedgerService) private readonly ledgerService: LedgerService,
+    private readonly itemMutations: InventoryItemMutationsService,
   ) {}
 
   async writeShipLedgerPairs(
@@ -84,11 +102,7 @@ export class StockTransferLedgerPostingService {
     }: {
       transfer: { id: string; from_site_id: string; to_site_id: string };
       movements: Array<{
-        line: {
-          id: string;
-          catalog_item_id: string;
-          source_location_id: string | null;
-        };
+        line: SettledTransferLine;
         quantity: number;
         inLocationId: string;
       }>;
@@ -103,39 +117,15 @@ export class StockTransferLedgerPostingService {
       transfer.from_site_id,
     );
 
-    const shipMovements = await tx.inventoryTransaction.findMany({
-      where: {
-        tenant_id: tenantId,
-        site_id: transfer.from_site_id,
-        stock_transfer_id: transfer.id,
-        type: 'TRANSFER_OUT',
-        OR: movements.flatMap(({ line }) =>
-          line.source_location_id
-            ? [
-                {
-                  item_id: line.catalog_item_id,
-                  location_id: line.source_location_id,
-                },
-              ]
-            : [],
-        ),
-      },
-      orderBy: { seq: 'asc' },
-      select: { item_id: true, location_id: true, cost_basis: true },
-    });
-    const costsBySource = new Map<string, string | null>();
-    for (const movement of shipMovements) {
-      const key = `${movement.item_id}:${movement.location_id}`;
-      if (!costsBySource.has(key)) {
-        costsBySource.set(key, movement.cost_basis?.toString() ?? null);
-      }
-    }
+    const costsBySource = await this.loadShipCosts(
+      tx,
+      tenantId,
+      transfer,
+      movements.map((movement) => movement.line),
+    );
     const transactions: RecordTransactionParams[] = [];
     for (const movement of movements) {
-      const costBasis =
-        costsBySource.get(
-          `${movement.line.catalog_item_id}:${movement.line.source_location_id}`,
-        ) ?? null;
+      const costBasis = costsBySource.get(shipCostKey(movement.line)) ?? null;
       transactions.push(
         ...buildTransferLedgerPair({
           itemId: movement.line.catalog_item_id,
@@ -152,6 +142,139 @@ export class StockTransferLedgerPostingService {
       allowedLocationTypes: TRANSFER_ENABLED_LOCATION_TYPES,
       authorizedSiteIds: [transfer.from_site_id, transfer.to_site_id],
     });
+  }
+
+  /**
+   * AUT-3542: books lost goods out of the in-transit location as a stock
+   * correction (reason SHRINKAGE) that carries value, text and the transfer.
+   */
+  async writeLossAdjustments(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    {
+      transfer,
+      legalEntityId,
+      note,
+      losses,
+    }: {
+      transfer: { id: string; from_site_id: string };
+      legalEntityId: string;
+      note: string;
+      losses: Array<{ line: SettledTransferLine; quantity: number }>;
+    },
+  ): Promise<void> {
+    const transitLocation = await this.getFromSiteTransitLocation(
+      tx,
+      tenantId,
+      transfer.from_site_id,
+    );
+    const shipCosts = await this.loadShipCosts(
+      tx,
+      tenantId,
+      transfer,
+      losses.map((loss) => loss.line),
+    );
+    const transactions: RecordTransactionParams[] = [];
+    for (const { line, quantity } of losses) {
+      const value = await this.resolveLossValue(
+        tx,
+        tenantId,
+        legalEntityId,
+        line,
+        shipCosts.get(shipCostKey(line)) ?? null,
+      );
+      transactions.push({
+        itemId: line.catalog_item_id,
+        locationId: transitLocation.id,
+        quantity: -quantity,
+        type: TransactionType.ADJUSTMENT,
+        referenceId: transfer.id,
+        stockTransferId: transfer.id,
+        reason: StockAdjustmentReason.SHRINKAGE,
+        note,
+        ...value,
+      });
+    }
+    await this.ledgerService.recordTransactions(transactions, tx, {
+      allowedLocationTypes: TRANSFER_ENABLED_LOCATION_TYPES,
+      authorizedSiteIds: [transfer.from_site_id],
+    });
+  }
+
+  /** Same order as a manual correction (average, last purchase price), then the cost it was shipped at. */
+  private async resolveLossValue(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    legalEntityId: string,
+    line: SettledTransferLine,
+    shipCost: string | null,
+  ) {
+    const automatic = await this.itemMutations.resolveAutomaticAdjustmentCost(
+      tx,
+      tenantId,
+      legalEntityId,
+      line.catalog_item_id,
+    );
+    if (automatic.unitCost !== null) {
+      return {
+        costBasis: automatic.unitCost,
+        valueSource: automatic.valueSource,
+      };
+    }
+    const item = await tx.catalogItem.findFirst({
+      where: { tenant_id: tenantId, id: line.catalog_item_id },
+      select: { sku: true, cost_price: true },
+    });
+    const fallback = shipCost ?? item?.cost_price?.toString() ?? null;
+    if (fallback === null) {
+      throw transferError(
+        'STOCK_TRANSFER_LOSS_VALUE_MISSING',
+        'The lost part has no purchase price; set one on the part first.',
+        { lineId: line.id, sku: item?.sku ?? '' },
+      );
+    }
+    return {
+      costBasis: Number(fallback),
+      valueSource: StockAdjustmentValueSource.MANUAL,
+      overrideReason: 'Stock transfer shipping cost',
+    };
+  }
+
+  /** Unit cost each source bin was shipped at, keyed by `shipCostKey`. */
+  private async loadShipCosts(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    transfer: { id: string; from_site_id: string },
+    lines: SettledTransferLine[],
+  ): Promise<Map<string, string | null>> {
+    const shipMovements = await tx.inventoryTransaction.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: transfer.from_site_id,
+        stock_transfer_id: transfer.id,
+        type: 'TRANSFER_OUT',
+        OR: lines.flatMap((line) =>
+          line.source_location_id
+            ? [
+                {
+                  item_id: line.catalog_item_id,
+                  location_id: line.source_location_id,
+                },
+              ]
+            : [],
+        ),
+      },
+      orderBy: { seq: 'asc' },
+      select: { item_id: true, location_id: true, cost_basis: true },
+    });
+    const costs = new Map<string, string | null>();
+    for (const movement of shipMovements) {
+      const key = `${movement.item_id}:${movement.location_id}`;
+      if (!costs.has(key)) {
+        costs.set(key, movement.cost_basis?.toString() ?? null);
+      }
+    }
+    return costs;
   }
 
   async getFromSiteTransitLocation(

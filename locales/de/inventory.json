@@ -27,7 +27,9 @@
     "tyreSet": "Reifensatz",
     "addSet": "Satz hinzufügen",
     "allSets": "Alle Sätze",
-    "dueForSwap": "Fällig zum Wechsel"
+    "dueForSwap": "Fällig zum Wechsel",
+    "foundMissing": "Doch gefunden, zurück ins Regal",
+    "writeOffLoss": "Verlust ausbuchen"
   },
   "supersession": {
     "supersededBy": "Ersetzt durch {{sku}}",
@@ -665,7 +667,8 @@
     },
     "progress": {
       "partial": "Teilweise empfangen",
-      "difference": "Abgeschlossen mit Differenz"
+      "difference": "Abgeschlossen mit Differenz",
+      "clarification": "Klärung offen"
     },
     "detail": {
       "loading": "Umlagerung wird geladen…",
@@ -689,7 +692,9 @@
         "outstanding": "Offen",
         "sourceBin": "Quell-Lagerplatz",
         "destBin": "Ziel-Lagerplatz",
-        "available": "Verfügbar"
+        "available": "Verfügbar",
+        "missing": "In Klärung",
+        "lost": "Verlust"
       },
       "confirmSourceBin": "Quell-Lagerplatz bestätigen",
       "noSourceStock": "Kein Bestand an diesem Standort",
@@ -729,7 +734,9 @@
         "effect": "Die Ware gilt danach als zurück im Quelllager.",
         "hintLabel": "Hinweis zur Rückbuchung",
         "reasonLegend": "Grund",
-        "confirm": "Zurückbuchen"
+        "confirm": "Zurückbuchen",
+        "effectNotArrived": "Die Menge bleibt unterwegs, bis der Absender sie klärt.",
+        "confirmNotArrived": "Klärung öffnen"
       },
       "returnReasons": {
         "TRANSPORT_DAMAGE": "Transportschaden",
@@ -756,7 +763,10 @@
         "switchSiteBeforeReceive": "Wechseln Sie zum Zielstandort, bevor Sie empfangen",
         "enterReceiveQty": "Geben Sie Empfangsmenge und Ziel-Lagerplatz für mindestens eine Position ein",
         "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein",
-        "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen"
+        "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen",
+        "reportedMissing": "Als nicht angekommen gemeldet",
+        "found": "Zurück ins Regal gebucht",
+        "writtenOff": "Verlust ausgebucht"
       },
       "availability": {
         "binsLabel": "Verfügbar je Lagerplatz",
@@ -783,7 +793,8 @@
           "CANCELLED": "Storniert",
           "SHIPPED": "Versendet",
           "RECEIVED": "Empfangen",
-          "RETURNED": "Zurückgebucht"
+          "RETURNED": "Zurückgebucht",
+          "LOST": "Verlust ausgebucht"
         },
         "by": "von {{name}}",
         "lineQty": "{{qty}} × {{label}}"
@@ -793,7 +804,23 @@
       "partialApproval": "Teilmenge",
       "neededBy": "Benötigt bis",
       "workshopOrder": "Werkstattauftrag",
-      "note": "Notiz"
+      "note": "Notiz",
+      "clarification": {
+        "title": "Nicht angekommen",
+        "hintLabel": "Hinweis zur Klärung",
+        "effect": "Nirgends verfügbar, bis {{site}} klärt.",
+        "line": "{{qty}} × {{label}} unterwegs",
+        "waiting": "Wartet auf Klärung durch {{site}}.",
+        "foundEffect": "Die Menge kommt zurück auf den Quell-Lagerplatz.",
+        "writeOffEffect": "Die Menge wird mit Wert als Schwund gebucht.",
+        "note": "Grund *",
+        "confirmFound": "Zurück ins Regal",
+        "blocker": {
+          "qtyRange": "Menge zwischen 0 und offener Menge eingeben",
+          "qtyMissing": "Mindestens eine Menge eingeben",
+          "noteMissing": "Grund eingeben"
+        }
+      }
     },
     "create": {
       "title": "Umlagerung anfordern",
@@ -837,7 +864,8 @@
       "shipFailed": "Umlagerung konnte nicht versandt werden",
       "receiveFailed": "Umlagerung konnte nicht empfangen werden",
       "returnFailed": "Umlagerung konnte nicht zurückgebucht werden",
-      "historyLoadFailed": "Verlauf konnte nicht geladen werden"
+      "historyLoadFailed": "Verlauf konnte nicht geladen werden",
+      "resolveFailed": "Klärung konnte nicht gebucht werden"
     },
     "notices": {
       "requested": "Neue Anfrage {{number}} aus {{site}}",

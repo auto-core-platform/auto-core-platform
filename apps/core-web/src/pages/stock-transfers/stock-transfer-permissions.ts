@@ -140,6 +140,11 @@ export function canReturnTransfer(
   return hasSiteMembership(transfer.toSiteId, memberSiteIds) || isFromAdmin
 }
 
+/** AUT-3542: "not arrived" is resolved by members of the source site; the permission is checked by the action. */
+export function canResolveClarification(transfer: StockTransfer, memberSiteIds: Set<string>) {
+  return transfer.status === 'SHIPPED' && hasSiteMembership(transfer.fromSiteId, memberSiteIds)
+}
+
 export function shouldShowSourceBinDetails(
   fromSiteId: string,
   memberSiteIds: Set<string>,

@@ -7,6 +7,7 @@ import { useStockTransfer } from '@/api/stock-transfers'
 import type { StockTransfer } from '@/api/stock-transfers'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { StockTransferClarificationCard } from './StockTransferClarificationCard'
 import { StockTransferDetailHeader } from './StockTransferDetailHeader'
 import { SiteSwitchHint } from './SiteSwitchHint'
 import { StockTransferHistoryCard } from './StockTransferHistoryCard'
@@ -163,6 +164,7 @@ export default function StockTransferDetail() {
       />
       <SiteSwitchHints transfer={transfer} access={access} />
       <div className="space-y-6">
+        <StockTransferClarificationCard transfer={transfer} access={access} setLineError={inputs.setLineError} />
         <TransferRouteCard transfer={transfer} />
         <StockTransferLinesCard
           transfer={transfer}

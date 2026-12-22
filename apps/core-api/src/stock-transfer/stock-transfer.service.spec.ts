@@ -59,6 +59,8 @@ function buildLine(overrides: Record<string, unknown> = {}) {
     shipped_qty: decimal('0'),
     received_qty: decimal('0'),
     returned_qty: decimal('0'),
+    missing_qty: decimal('0'),
+    lost_qty: decimal('0'),
     ...overrides,
   };
 }
@@ -109,6 +111,7 @@ function buildTransactionClient() {
       create: jest.fn(),
       updateMany: jest.fn(),
       count: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     stockTransferLine: {
       findMany: jest.fn(),
@@ -254,6 +257,7 @@ describe('StockTransferService', () => {
       ledgerService as never,
       realtimeService as never,
       notificationOutbox as never,
+      {} as never,
     );
   });
 
@@ -642,7 +646,7 @@ describe('StockTransferService', () => {
         return: () =>
           service.returnTransfer(transferId, {
             ...version,
-            reason: 'NOT_ARRIVED' as const,
+            reason: 'WRONG_DELIVERY' as const,
             lines: lines.map((line) => ({ id: line.id, returnQty: 1 })),
           }),
       };
@@ -1927,6 +1931,8 @@ describe('StockTransferService', () => {
               buildLine({
                 shipped_qty: decimal('5'),
                 returned_qty: decimal('2'),
+                missing_qty: decimal('0'),
+                lost_qty: decimal('0'),
                 source_location_id: sourceBinId,
               }),
             ],
@@ -1982,6 +1988,8 @@ describe('StockTransferService', () => {
             buildLine({
               shipped_qty: decimal('5'),
               returned_qty: decimal('1'),
+              missing_qty: decimal('0'),
+              lost_qty: decimal('0'),
               source_location_id: sourceBinId,
             }),
           ],
@@ -2008,6 +2016,8 @@ describe('StockTransferService', () => {
             buildLine({
               shipped_qty: decimal('5'),
               returned_qty: decimal('1'),
+              missing_qty: decimal('0'),
+              lost_qty: decimal('0'),
               source_location_id: sourceBinId,
             }),
           ],
@@ -2400,7 +2410,16 @@ describe('StockTransferService', () => {
               from_site_id: fromSiteId,
               status: { in: ['REQUESTED', 'APPROVED'] },
             },
-            { to_site_id: fromSiteId, status: 'SHIPPED' },
+            {
+              from_site_id: fromSiteId,
+              status: 'SHIPPED',
+              lines: { some: { missing_qty: { gt: 0 } } },
+            },
+            {
+              to_site_id: fromSiteId,
+              status: 'SHIPPED',
+              NOT: { lines: { some: { missing_qty: { gt: 0 } } } },
+            },
           ],
         },
       });

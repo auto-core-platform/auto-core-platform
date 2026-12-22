@@ -479,7 +479,17 @@ const qtyColumns = [
   { key: 'shipped', field: 'shippedQty' },
   { key: 'received', field: 'receivedQty' },
   { key: 'returned', field: 'returnedQty' },
+  // AUT-3542: only shown once a line has something under clarification or written off.
+  { key: 'missing', field: 'missingQty' },
+  { key: 'lost', field: 'lostQty' },
 ] as const
+
+function usedQtyColumns(lines: TransferLine[]) {
+  return qtyColumns.filter(
+    (column) =>
+      (column.key !== 'missing' && column.key !== 'lost') || lines.some((line) => Number(line[column.field] ?? 0) > 0),
+  )
+}
 
 function lineSearchText(line: TransferLine): string {
   return [
@@ -500,7 +510,7 @@ function buildLineColumns(
   ctx: LinesContext,
   isPhone: boolean,
 ): ColumnDef<TransferLine>[] {
-  const quantityColumns: ColumnDef<TransferLine>[] = qtyColumns.map((column) => ({
+  const quantityColumns: ColumnDef<TransferLine>[] = usedQtyColumns(ctx.transfer.lines).map((column) => ({
     id: column.key,
     header: t(`stockTransfers.detail.columns.${column.key}`),
     cell: ({ row }) =>

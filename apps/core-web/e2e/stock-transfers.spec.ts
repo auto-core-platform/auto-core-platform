@@ -1154,8 +1154,10 @@ test.describe('Stock Transfer detail at desktop width (AUT-909)', () => {
 
     await expect(page.locator('[data-table-list="true"]')).toHaveCount(0)
     // The availability column only appears while the API sends source-site stock (AUT-1671).
+    // Missing and lost appear only on transfers with a clarification (AUT-3542).
+    const { available, missing, lost } = DE_INVENTORY.stockTransfers.detail.columns
     const columns = Object.values(DE_INVENTORY.stockTransfers.detail.columns).filter(
-      (label) => label !== DE_INVENTORY.stockTransfers.detail.columns.available,
+      (label) => ![available, missing, lost].includes(label),
     )
     const headers = page.getByRole('columnheader')
     await expect(headers).toHaveCount(9)

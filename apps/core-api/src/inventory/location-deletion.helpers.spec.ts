@@ -112,6 +112,8 @@ describe('location-deletion.helpers', () => {
           shipped_qty: new Prisma.Decimal(0),
           received_qty: new Prisma.Decimal(0),
           returned_qty: new Prisma.Decimal(0),
+          missing_qty: new Prisma.Decimal('0'),
+          lost_qty: new Prisma.Decimal('0'),
         },
       ];
       expect(hasOutstandingTransferQty(lines, 'loc-source')).toBe(true);
@@ -126,6 +128,8 @@ describe('location-deletion.helpers', () => {
           shipped_qty: new Prisma.Decimal(5),
           received_qty: new Prisma.Decimal(2),
           returned_qty: new Prisma.Decimal(1),
+          missing_qty: new Prisma.Decimal('0'),
+          lost_qty: new Prisma.Decimal('0'),
         },
       ];
       // outstanding = 5 - (2 + 1) = 2 > 0
@@ -141,6 +145,8 @@ describe('location-deletion.helpers', () => {
           shipped_qty: new Prisma.Decimal(10),
           received_qty: new Prisma.Decimal(7),
           returned_qty: new Prisma.Decimal(0),
+          missing_qty: new Prisma.Decimal('0'),
+          lost_qty: new Prisma.Decimal('0'),
         },
       ];
       expect(hasOutstandingTransferQty(lines, 'loc-dest')).toBe(true);
@@ -155,6 +161,8 @@ describe('location-deletion.helpers', () => {
           shipped_qty: new Prisma.Decimal(10),
           received_qty: new Prisma.Decimal(8),
           returned_qty: new Prisma.Decimal(2),
+          missing_qty: new Prisma.Decimal('0'),
+          lost_qty: new Prisma.Decimal('0'),
         },
       ];
       expect(hasOutstandingTransferQty(lines, 'loc-dest')).toBe(false);
@@ -169,6 +177,8 @@ describe('location-deletion.helpers', () => {
           shipped_qty: new Prisma.Decimal(5),
           received_qty: new Prisma.Decimal(0),
           returned_qty: new Prisma.Decimal(0),
+          missing_qty: new Prisma.Decimal('0'),
+          lost_qty: new Prisma.Decimal('0'),
         },
       ];
       expect(hasOutstandingTransferQty(lines, 'loc-target')).toBe(false);
@@ -187,6 +197,8 @@ describe('location-deletion.helpers', () => {
               shipped_qty: new Prisma.Decimal(0),
               received_qty: new Prisma.Decimal(0),
               returned_qty: new Prisma.Decimal(0),
+              missing_qty: new Prisma.Decimal('0'),
+              lost_qty: new Prisma.Decimal('0'),
             },
           ]),
         },
@@ -216,6 +228,7 @@ describe('location-deletion.helpers', () => {
           shipped_qty: true,
           received_qty: true,
           returned_qty: true,
+          lost_qty: true,
         },
       });
     });

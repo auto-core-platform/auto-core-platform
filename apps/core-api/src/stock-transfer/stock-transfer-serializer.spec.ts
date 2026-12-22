@@ -42,6 +42,8 @@ function buildTransfer(
         shipped_qty: new Prisma.Decimal('0'),
         received_qty: new Prisma.Decimal('0'),
         returned_qty: new Prisma.Decimal('0'),
+        missing_qty: new Prisma.Decimal('0'),
+        lost_qty: new Prisma.Decimal('0'),
       },
     ],
   };

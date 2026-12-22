@@ -8,7 +8,8 @@ export type StockTransferHistoryKind =
   | 'CANCELLED'
   | 'SHIPPED'
   | 'RECEIVED'
-  | 'RETURNED';
+  | 'RETURNED'
+  | 'LOST';
 
 export interface StockTransferHistoryLine {
   sku: string | null;
@@ -56,6 +57,7 @@ export interface HistoryLedgerRow {
   created_by_user_id: string | null;
   item: { sku: string; name: string } | null;
   location: { type: string } | null;
+  note?: string | null;
 }
 
 export interface HistoryUser {
@@ -86,7 +88,8 @@ function auditTransition(
 }
 
 interface SettlementGroup {
-  kind: 'SHIPPED' | 'RECEIVED' | 'RETURNED';
+  kind: 'SHIPPED' | 'RECEIVED' | 'RETURNED' | 'LOST';
+  reason: string | null;
   at: Date;
   userId: string | null;
   lines: StockTransferHistoryLine[];
@@ -98,6 +101,8 @@ function settlementKind(
   transfer: HistoryTransfer,
   row: HistoryLedgerRow,
 ): SettlementKind | null {
+  // AUT-3542: a written-off loss leaves the in-transit location as an adjustment.
+  if (row.type === 'ADJUSTMENT') return 'LOST';
   if (row.location?.type === IN_TRANSIT) return null;
   if (row.type === 'TRANSFER_OUT') {
     return row.site_id === transfer.from_site_id ? 'SHIPPED' : null;
@@ -129,6 +134,7 @@ function settlementGroups(
       kind,
       at: row.createdAt,
       userId: row.created_by_user_id,
+      reason: row.note ?? null,
       lines: [],
     };
     group.lines.push(historyLine(row));
@@ -227,7 +233,7 @@ export function buildStockTransferHistory(
               ? (transfer.received_by_user_id ?? null)
               : null),
         ),
-        reason: null,
+        reason: group.reason,
         lines: group.lines,
       }),
     );

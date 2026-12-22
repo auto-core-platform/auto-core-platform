@@ -8,6 +8,7 @@ import {
 import {
   Prisma,
   StockTransferCommandAction,
+  StockTransferReturnReason,
   StockTransferStatus,
 } from '@prisma/client';
 import type {
@@ -45,6 +46,8 @@ import { StockTransferSiteLockService } from './stock-transfer-site-lock.service
 import { attachLineBins, attachWorkshopOrders } from './stock-transfer-bins.js';
 import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
 import { SerializedStockTransfer } from './stock-transfer-serializer.js';
+import { updateTransferLines } from './stock-transfer-line-updates.js';
+import { unreceivedQty } from './stock-transfer-outstanding.js';
 
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import Decimal = Prisma.Decimal;
@@ -573,9 +576,7 @@ export class StockTransferMutationService {
                 { lineId: update.id, sku: lineSku(line) },
               );
             }
-            const outstanding = line.shipped_qty
-              .minus(line.received_qty)
-              .minus(line.returned_qty);
+            const outstanding = unreceivedQty(line);
             if (outstanding.lt(update.receiveQty)) {
               throw transferError(
                 'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
@@ -765,9 +766,7 @@ export class StockTransferMutationService {
                 { lineId: update.id, sku: lineSku(line) },
               );
             }
-            const unreceived = line.shipped_qty
-              .minus(line.received_qty)
-              .minus(line.returned_qty);
+            const unreceived = unreceivedQty(line);
             if (unreceived.lt(update.returnQty)) {
               throw transferError(
                 'STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED',
@@ -781,20 +780,29 @@ export class StockTransferMutationService {
             }
           }
 
-          await assertSourceBinsValid(
-            tx,
-            access.tenantId,
-            transfer.from_site_id,
-            dto.lines
-              .map(
-                (update) =>
-                  (linesById.get(update.id) as (typeof transfer.lines)[number])
-                    .source_location_id,
-              )
-              .filter((locationId): locationId is string =>
-                Boolean(locationId),
-              ),
-          );
+          // AUT-3542: goods that never arrived are not on any shelf. They stay in
+          // transit until the source site marks them found or writes them off.
+          const notArrived =
+            dto.reason === StockTransferReturnReason.NOT_ARRIVED;
+          if (!notArrived) {
+            await assertSourceBinsValid(
+              tx,
+              access.tenantId,
+              transfer.from_site_id,
+              dto.lines
+                .map(
+                  (update) =>
+                    (
+                      linesById.get(
+                        update.id,
+                      ) as (typeof transfer.lines)[number]
+                    ).source_location_id,
+                )
+                .filter((locationId): locationId is string =>
+                  Boolean(locationId),
+                ),
+            );
+          }
 
           const guarded = await tx.stockTransfer.updateMany({
             where: {
@@ -822,7 +830,9 @@ export class StockTransferMutationService {
                   received_qty: line.received_qty,
                   returned_qty: line.returned_qty,
                 },
-                data: { returned_qty: { increment: update.returnQty } },
+                data: notArrived
+                  ? { missing_qty: { increment: update.returnQty } }
+                  : { returned_qty: { increment: update.returnQty } },
               };
             }),
             (lineId) =>
@@ -834,14 +844,16 @@ export class StockTransferMutationService {
             access.tenantId,
             {
               transfer,
-              movements: dto.lines.map((update) => {
-                const line = linesById.get(update.id)!;
-                return {
-                  line,
-                  quantity: update.returnQty,
-                  inLocationId: line.source_location_id!,
-                };
-              }),
+              movements: notArrived
+                ? []
+                : dto.lines.map((update) => {
+                    const line = linesById.get(update.id)!;
+                    return {
+                      line,
+                      quantity: update.returnQty,
+                      inLocationId: line.source_location_id!,
+                    };
+                  }),
             },
           );
 
@@ -906,44 +918,6 @@ export class StockTransferMutationService {
   ): void {
     if (result.count !== 1) {
       throw new ConflictException(conflictMessage);
-    }
-  }
-}
-
-type TransferLineChange = {
-  lineId: string;
-  guard: Prisma.StockTransferLineWhereInput;
-  data: Prisma.StockTransferLineUncheckedUpdateManyInput;
-};
-
-/**
- * Applies guarded line updates with one updateMany per distinct guard and data, so lines with equal values share a
- * statement. A stale count names the first line of its group; the whole transaction rolls back either way.
- */
-async function updateTransferLines(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  transferId: string,
-  changes: TransferLineChange[],
-  staleMessage: (lineId: string) => string,
-): Promise<void> {
-  const groups = new Map<string, TransferLineChange[]>();
-  for (const change of changes) {
-    const key = JSON.stringify([change.guard, change.data]);
-    groups.set(key, [...(groups.get(key) ?? []), change]);
-  }
-  for (const group of groups.values()) {
-    const result = await tx.stockTransferLine.updateMany({
-      where: {
-        tenant_id: tenantId,
-        transfer_id: transferId,
-        id: { in: group.map((change) => change.lineId) },
-        ...group[0].guard,
-      },
-      data: group[0].data,
-    });
-    if (result.count !== group.length) {
-      throw new ConflictException(staleMessage(group[0].lineId));
     }
   }
 }

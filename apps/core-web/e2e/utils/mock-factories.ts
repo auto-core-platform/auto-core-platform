@@ -757,6 +757,8 @@ export const createMockStockTransfer = (
       shippedQty: '0.000',
       receivedQty: '0.000',
       returnedQty: '0.000',
+      missingQty: '0.000',
+      lostQty: '0.000',
       sourceLocationId: null,
       destLocationId: null,
     },

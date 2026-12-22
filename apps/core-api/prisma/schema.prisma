@@ -1913,6 +1913,8 @@ enum StockTransferReturnReason {
 enum StockTransferCommandAction {
   RECEIVE
   RETURN
+  FOUND
+  WRITE_OFF
 }
 
 model StockTransfer {
@@ -1977,6 +1979,10 @@ model StockTransferLine {
   shipped_qty        Decimal          @default(0) @db.Decimal(10, 3)
   received_qty       Decimal          @default(0) @db.Decimal(10, 3)
   returned_qty       Decimal          @default(0) @db.Decimal(10, 3)
+  /// AUT-3542: reported as not arrived and not resolved yet; the goods stay in transit and are available nowhere.
+  missing_qty        Decimal          @default(0) @db.Decimal(10, 3)
+  /// AUT-3542: written off as lost by the source site.
+  lost_qty           Decimal          @default(0) @db.Decimal(10, 3)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

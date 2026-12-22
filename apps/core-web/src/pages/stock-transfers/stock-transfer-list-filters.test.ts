@@ -12,7 +12,7 @@ import {
 } from './stock-transfer-list-filters'
 
 const row = (status: StockTransfer['status'], fromSiteId = 'wien', toSiteId = 'graz') =>
-  ({ id: `${status}-${fromSiteId}`, status, fromSiteId, toSiteId }) as StockTransfer
+  ({ id: `${status}-${fromSiteId}`, status, fromSiteId, toSiteId, lines: [] as StockTransfer['lines'] }) as StockTransfer
 
 describe('stock transfer list filters', () => {
   it('WHEN no status filter is set THEN completed, rejected and cancelled are hidden', () => {
@@ -32,6 +32,21 @@ describe('stock transfer list filters', () => {
     ['REQUESTED', null, false],
   ] as const)('WHEN a %s transfer is checked for site %s THEN the step is %s', (status, site, expected) => {
     expect(hasStepForSite(row(status), site)).toBe(expected)
+  })
+
+  const withMissing = (missingQty: string) =>
+    ({
+      ...row('SHIPPED'),
+      lines: [{ shippedQty: '2', receivedQty: '0', returnedQty: '0', missingQty, lostQty: '0' }],
+    }) as StockTransfer
+
+  it.each([
+    ['everything reported as not arrived', '2', 'wien', true],
+    ['everything reported as not arrived', '2', 'graz', false],
+    ['part reported as not arrived', '1', 'wien', true],
+    ['part reported as not arrived', '1', 'graz', true],
+  ])('WHEN %s (%s) THEN the step for %s is %s (AUT-3542)', (_case, missing, site, expected) => {
+    expect(hasStepForSite(withMissing(missing), site)).toBe(expected)
   })
 
   it('WHEN the todo filter is on THEN only rows with a step for the active site stay', () => {

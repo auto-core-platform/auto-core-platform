@@ -27,7 +27,9 @@
     "tyreSet": "Tyre set",
     "addSet": "Add set",
     "allSets": "All sets",
-    "dueForSwap": "Due for swap"
+    "dueForSwap": "Due for swap",
+    "foundMissing": "Found it, back on the shelf",
+    "writeOffLoss": "Write off loss"
   },
   "supersession": {
     "supersededBy": "Replaced by {{sku}}",
@@ -665,7 +667,8 @@
     },
     "progress": {
       "partial": "Partially received",
-      "difference": "Completed with difference"
+      "difference": "Completed with difference",
+      "clarification": "Clarification open"
     },
     "detail": {
       "loading": "Loading transfer…",
@@ -689,7 +692,9 @@
         "outstanding": "Open",
         "sourceBin": "Source bin",
         "destBin": "Dest bin",
-        "available": "Available"
+        "available": "Available",
+        "missing": "Unresolved",
+        "lost": "Lost"
       },
       "confirmSourceBin": "Confirm source bin",
       "noSourceStock": "No stock at this site",
@@ -729,7 +734,9 @@
         "effect": "The stock counts as back at the source site.",
         "hintLabel": "Return info",
         "reasonLegend": "Reason",
-        "confirm": "Return stock"
+        "confirm": "Return stock",
+        "effectNotArrived": "The quantity stays in transit until the sender clarifies it.",
+        "confirmNotArrived": "Open clarification"
       },
       "returnReasons": {
         "TRANSPORT_DAMAGE": "Transport damage",
@@ -756,7 +763,10 @@
         "switchSiteBeforeReceive": "Switch your active site to the destination site before receiving",
         "enterReceiveQty": "Enter receive quantity and destination bin for at least one line",
         "enterReturnQty": "Enter return quantity for at least one line",
-        "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals"
+        "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals",
+        "reportedMissing": "Reported as not arrived",
+        "found": "Booked back to the shelf",
+        "writtenOff": "Loss written off"
       },
       "availability": {
         "binsLabel": "Available per bin",
@@ -783,7 +793,8 @@
           "CANCELLED": "Cancelled",
           "SHIPPED": "Shipped",
           "RECEIVED": "Received",
-          "RETURNED": "Returned to stock"
+          "RETURNED": "Returned to stock",
+          "LOST": "Loss written off"
         },
         "by": "by {{name}}",
         "lineQty": "{{qty}} × {{label}}"
@@ -793,7 +804,23 @@
       "partialApproval": "Partial",
       "neededBy": "Needed by",
       "workshopOrder": "Workshop order",
-      "note": "Note"
+      "note": "Note",
+      "clarification": {
+        "title": "Not arrived",
+        "hintLabel": "Clarification info",
+        "effect": "Unavailable until {{site}} clarifies.",
+        "line": "{{qty}} × {{label}} in transit",
+        "waiting": "Waiting for {{site}} to clarify.",
+        "foundEffect": "The quantity returns to the source bin.",
+        "writeOffEffect": "The quantity is booked as shrinkage with its value.",
+        "note": "Reason *",
+        "confirmFound": "Back on the shelf",
+        "blocker": {
+          "qtyRange": "Enter a quantity between 0 and the open one",
+          "qtyMissing": "Enter at least one quantity",
+          "noteMissing": "Enter a reason"
+        }
+      }
     },
     "create": {
       "title": "Request Stock Transfer",
@@ -837,7 +864,8 @@
       "shipFailed": "Failed to ship stock transfer",
       "receiveFailed": "Failed to receive stock transfer",
       "returnFailed": "Failed to return stock transfer",
-      "historyLoadFailed": "Could not load history"
+      "historyLoadFailed": "Could not load history",
+      "resolveFailed": "Could not book the clarification"
     },
     "notices": {
       "requested": "New request {{number}} from {{site}}",

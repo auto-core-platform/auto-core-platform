@@ -54,6 +54,7 @@ import { RevalueUnvaluedAdjustmentsService } from './revalue-unvalued-adjustment
     PermissionResolver,
   ],
   exports: [
+    InventoryItemMutationsService,
     LedgerService,
     InventoryValuationService,
     LocationService,

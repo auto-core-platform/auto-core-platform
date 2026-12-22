@@ -19,6 +19,8 @@ function stepLabel(t: ReturnType<typeof useTranslation<'inventory'[]>>['t'], kin
       return t('inventory:stockTransfers.detail.history.steps.RECEIVED')
     case 'RETURNED':
       return t('inventory:stockTransfers.detail.history.steps.RETURNED')
+    case 'LOST':
+      return t('inventory:stockTransfers.detail.history.steps.LOST')
     default:
       return t('inventory:stockTransfers.detail.history.steps.REQUESTED')
   }
@@ -42,6 +44,7 @@ function HistoryEntry({ event }: { event: StockTransferHistoryEvent }) {
           ? formatDateTime(event.occurredAt)
           : t('inventory:stockTransfers.detail.history.timeUnknown')}
       </p>
+      {event.kind === 'LOST' && event.reason ? <p className="break-words text-sm">{event.reason}</p> : null}
       {event.lines.length > 0 ? (
         <ul className="text-sm text-muted-foreground">
           {event.lines.map((line, index) => (

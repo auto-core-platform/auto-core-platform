@@ -14,6 +14,7 @@ import {
   StockTransferWithSitesAndLines,
 } from './stock-transfer-serializer.js';
 import { attachLineAvailability } from './stock-transfer-availability.js';
+import { unreceivedQty } from './stock-transfer-outstanding.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
 
 @Injectable()
@@ -66,16 +67,51 @@ export class StockTransferQueryService {
     const sourceStatuses: StockTransferStatus[] = access.isAdmin
       ? [StockTransferStatus.REQUESTED, StockTransferStatus.APPROVED]
       : [StockTransferStatus.APPROVED];
-    const count = await this.prisma.stockTransfer.count({
-      where: {
-        tenant_id: access.tenantId,
-        OR: [
-          { from_site_id: siteId, status: { in: sourceStatuses } },
-          { to_site_id: siteId, status: StockTransferStatus.SHIPPED },
-        ],
-      },
-    });
-    return { count };
+    const openClarification = { lines: { some: { missing_qty: { gt: 0 } } } };
+    const [plain, clarified] = await Promise.all([
+      this.prisma.stockTransfer.count({
+        where: {
+          tenant_id: access.tenantId,
+          OR: [
+            { from_site_id: siteId, status: { in: sourceStatuses } },
+            {
+              from_site_id: siteId,
+              status: StockTransferStatus.SHIPPED,
+              ...openClarification,
+            },
+            {
+              to_site_id: siteId,
+              status: StockTransferStatus.SHIPPED,
+              NOT: openClarification,
+            },
+          ],
+        },
+      }),
+      // AUT-3542: the destination still has a step when something besides the clarification is on the way.
+      this.prisma.stockTransfer.findMany({
+        where: {
+          tenant_id: access.tenantId,
+          to_site_id: siteId,
+          status: StockTransferStatus.SHIPPED,
+          ...openClarification,
+        },
+        select: {
+          lines: {
+            select: {
+              shipped_qty: true,
+              received_qty: true,
+              returned_qty: true,
+              missing_qty: true,
+              lost_qty: true,
+            },
+          },
+        },
+      }),
+    ]);
+    const stillArriving = clarified.filter((transfer) =>
+      transfer.lines.some((line) => unreceivedQty(line).gt(0)),
+    );
+    return { count: plain + stillArriving.length };
   }
 
   async detail(id: string): Promise<SerializedStockTransfer> {

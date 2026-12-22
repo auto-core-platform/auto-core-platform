@@ -41,7 +41,7 @@ function toLineError(error: unknown, text: string): TransferLineError | null {
   return lineId ? { lineId, text } : null
 }
 
-async function runAction(
+export async function runAction(
   successMessage: string,
   failureMessage: string,
   action: () => Promise<unknown>,
@@ -259,7 +259,11 @@ export function useFulfilmentActions(
     returnUnreceived: (transfer: StockTransfer, reason: ReturnStockTransferPayload['reason']) => {
       if (returnMutation.isPending) return
       const lines = buildReturnLines(transfer, inputs.returnQtyByLine)
-      return runAction(t('inventory:stockTransfers.detail.toast.returned'), failed, () =>
+      const successMessage =
+        reason === 'NOT_ARRIVED'
+          ? t('inventory:stockTransfers.detail.toast.reportedMissing')
+          : t('inventory:stockTransfers.detail.toast.returned')
+      return runAction(successMessage, failed, () =>
         returnMutation.mutateAsync({
           expectedVersion: transfer.version,
           idempotencyKey: generateId(),

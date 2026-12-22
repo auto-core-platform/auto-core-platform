@@ -32,6 +32,10 @@ export type ReceiveStockTransferPayload =
   components["schemas"]["ReceiveStockTransferDto"];
 export type ReturnStockTransferPayload =
   components["schemas"]["ReturnStockTransferDto"];
+export type FoundStockTransferPayload =
+  components["schemas"]["FoundStockTransferDto"];
+export type WriteOffStockTransferPayload =
+  components["schemas"]["WriteOffStockTransferDto"];
 
 const STOCK_TRANSFER_API = "/api/stock-transfers";
 
@@ -250,6 +254,32 @@ export function useReturnStockTransfer(transferId: string) {
     },
     onSuccess: (transfer) => settleStockTransferMutation(queryClient, transfer),
   });
+}
+
+/** AUT-3542: resolves "not arrived" quantities as found or lost. */
+function useClarificationMutation<TPayload>(transferId: string, outcome: "found" | "write-off") {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: [...stockTransferKeys.all, outcome],
+    mutationFn: async (payload: TPayload) => {
+      const response = await fetchWithAuth(`${STOCK_TRANSFER_API}/${transferId}/${outcome}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      return parseStockTransferResponse(response, i18n.t("inventory:stockTransfers.errors.resolveFailed"));
+    },
+    onSuccess: (transfer) => settleStockTransferMutation(queryClient, transfer),
+  });
+}
+
+export function useFoundStockTransfer(transferId: string) {
+  return useClarificationMutation<FoundStockTransferPayload>(transferId, "found");
+}
+
+export function useWriteOffStockTransfer(transferId: string) {
+  return useClarificationMutation<WriteOffStockTransferPayload>(transferId, "write-off");
 }
 
 export type StockTransferDocumentKind = "packing-slip" | "delivery-note";

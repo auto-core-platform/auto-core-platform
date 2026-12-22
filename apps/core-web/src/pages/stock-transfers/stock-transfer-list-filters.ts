@@ -3,7 +3,7 @@ import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { StockTransfer } from '@/api/stock-transfers'
 import { parseStatusFilterValues } from '@/components/data-table/data-table-status-filter-chips'
 import { splitFilterValue } from '@/components/data-table/data-table-column-meta'
-import { receiptProgress } from './stock-transfer-progress'
+import { missingQty, outstandingQty, receiptProgress } from './stock-transfer-progress'
 import { stockTransferMatchesSearch } from './stock-transfer-search'
 import type { DataTableQueryParams, FilterParam } from '@/hooks/useDataTableQuery'
 
@@ -22,11 +22,21 @@ export function effectiveTransferStatuses(statusFilter: string | undefined): str
   return values.length > 0 ? values : [...OPEN_TRANSFER_STATUSES]
 }
 
-/** Release/ship for the source site, receive for the destination site. */
-export function hasStepForSite(transfer: Pick<StockTransfer, 'status' | 'fromSiteId' | 'toSiteId'>, siteId: string | null) {
+/**
+ * Release/ship for the source site, receive for the destination site. A "not arrived" report is a step of the source
+ * site (AUT-3542); the destination keeps a step only while something else is still on the way.
+ */
+export function hasStepForSite(
+  transfer: Pick<StockTransfer, 'status' | 'fromSiteId' | 'toSiteId' | 'lines'>,
+  siteId: string | null,
+) {
   if (!siteId) return false
   if (transfer.status === 'REQUESTED' || transfer.status === 'APPROVED') return transfer.fromSiteId === siteId
-  return transfer.status === 'SHIPPED' && transfer.toSiteId === siteId
+  if (transfer.status !== 'SHIPPED') return false
+  const clarification = transfer.lines.some((line) => missingQty(line) > 0)
+  if (!clarification) return transfer.toSiteId === siteId
+  if (transfer.fromSiteId === siteId) return true
+  return transfer.toSiteId === siteId && transfer.lines.some((line) => outstandingQty(line) > 0)
 }
 
 export function isTodoFilterActive(filters: readonly Pick<FilterParam, 'field' | 'value'>[]) {

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Ban, Check, PackageCheck, Plus, Printer, RotateCcw, Truck, X, ArrowRightLeft } from 'lucide-react'
+import { Ban, Check, PackageCheck, PackageX, Plus, Printer, RotateCcw, Truck, Undo2, X, ArrowRightLeft } from 'lucide-react'
 
 import { can } from '@/access/access'
 import type { StockTransfer, StockTransferDocumentKind } from '@/api/stock-transfers'
@@ -144,6 +144,47 @@ export function createStockTransferDetailActions(
       isEnabled: (record) => record.access.canReturn && !record.returnPending,
       whenUnavailable: (record) => (record.access.canReturn ? 'disable' : 'hide'),
       run: (record, context) => context.returnUnreceived(record),
+    },
+  ]
+}
+
+export type StockTransferClarificationActionRecord = StockTransfer & {
+  access: TransferAccess
+  resolvePending: boolean
+}
+
+export type StockTransferClarificationActionContext = {
+  openFoundDialog: () => void
+  openWriteOffDialog: () => void
+}
+
+/** "Not arrived" clarification (AUT-3542): found goods go back to the shelf, lost goods are written off. */
+export function createStockTransferClarificationActions(
+  t: TFunction<['inventory', 'common']>,
+): EntityActionDefinition<StockTransferClarificationActionRecord, StockTransferClarificationActionContext>[] {
+  return [
+    {
+      id: ENTITY_ACTION_IDS.stockTransferFound,
+      kind: 'dialog',
+      label: t('inventory:actions.foundMissing'),
+      icon: Undo2,
+      isAllowed: (access) => can(access, 'stock.transfer.return'),
+      isEnabled: (record) => record.access.canResolveClarification && !record.resolvePending,
+      run: (_record, context) => {
+        context.openFoundDialog()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.stockTransferWriteOff,
+      kind: 'dialog',
+      label: t('inventory:actions.writeOffLoss'),
+      icon: PackageX,
+      // Writing off follows the rule for stock corrections.
+      isAllowed: (access) => can(access, 'stock.adjust'),
+      isEnabled: (record) => record.access.canResolveClarification && !record.resolvePending,
+      run: (_record, context) => {
+        context.openWriteOffDialog()
+      },
     },
   ]
 }

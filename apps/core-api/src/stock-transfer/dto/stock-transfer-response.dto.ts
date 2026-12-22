@@ -43,6 +43,15 @@ export class StockTransferLineResponseDto {
   @ApiProperty({ example: '0.000' })
   returnedQty!: string;
 
+  @ApiProperty({
+    example: '0.000',
+    description: 'Reported as not arrived, not resolved yet (AUT-3542).',
+  })
+  missingQty!: string;
+
+  @ApiProperty({ example: '0.000', description: 'Written off as lost.' })
+  lostQty!: string;
+
   @ApiProperty({ type: String, nullable: true })
   sourceLocationId!: string | null;
 
@@ -186,6 +195,7 @@ export class StockTransferHistoryEventDto {
       'SHIPPED',
       'RECEIVED',
       'RETURNED',
+      'LOST',
     ],
   })
   kind!: string;

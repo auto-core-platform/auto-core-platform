@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
+import { InventoryItemMutationsService } from '../inventory/inventory-item-mutations.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -8,20 +9,24 @@ import type {
   ApproveStockTransferDto,
   CancelStockTransferDto,
   CreateStockTransferDto,
+  FoundStockTransferDto,
   ReceiveStockTransferDto,
   RejectStockTransferDto,
   ReturnStockTransferDto,
   ShipStockTransferDto,
+  WriteOffStockTransferDto,
 } from './dto/stock-transfer.dto.js';
 import { SerializedStockTransfer } from './stock-transfer-serializer.js';
 import { wireStockTransferServiceForUnitTest } from './stock-transfer-service.test-wiring.js';
 import { StockTransferMutationService } from './stock-transfer-mutation.service.js';
 import { StockTransferQueryService } from './stock-transfer-query.service.js';
+import type { StockTransferClarificationService } from './stock-transfer-clarification.service.js';
 
 @Injectable()
 export class StockTransferService {
   private readonly queryService: StockTransferQueryService;
   private readonly mutationService: StockTransferMutationService;
+  private readonly clarificationService: StockTransferClarificationService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -29,6 +34,8 @@ export class StockTransferService {
     @Inject(LedgerService) ledgerService: LedgerService,
     realtimeService: DashboardRealtimeService,
     notificationOutbox: NotificationOutboxService,
+    @Inject(InventoryItemMutationsService)
+    itemMutations: InventoryItemMutationsService,
   ) {
     const wired = wireStockTransferServiceForUnitTest(
       prisma,
@@ -36,9 +43,11 @@ export class StockTransferService {
       ledgerService,
       realtimeService,
       notificationOutbox,
+      itemMutations,
     );
     this.queryService = wired.queryService;
     this.mutationService = wired.mutationService;
+    this.clarificationService = wired.clarificationService;
   }
 
   list(): Promise<SerializedStockTransfer[]> {
@@ -97,5 +106,19 @@ export class StockTransferService {
     dto: ReturnStockTransferDto,
   ): Promise<SerializedStockTransfer> {
     return this.mutationService.returnTransfer(id, dto);
+  }
+
+  found(
+    id: string,
+    dto: FoundStockTransferDto,
+  ): Promise<SerializedStockTransfer> {
+    return this.clarificationService.found(id, dto);
+  }
+
+  writeOff(
+    id: string,
+    dto: WriteOffStockTransferDto,
+  ): Promise<SerializedStockTransfer> {
+    return this.clarificationService.writeOff(id, dto);
   }
 }
