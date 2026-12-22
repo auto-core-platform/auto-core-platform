@@ -7,6 +7,8 @@ export const MAX_CUSTOM_FIELD_SELECT_OPTIONS = 50;
 export const MAX_CUSTOM_FIELD_SELECT_OPTION_LENGTH = 100;
 export const MAX_CUSTOM_FIELD_PURPOSE_LENGTH = 500;
 export const MAX_CUSTOM_FIELD_KEY_LENGTH = 64;
+// Records converted per definition update; larger sets take further updates.
+export const CUSTOM_FIELD_CONVERSION_BATCH_SIZE = 500;
 export const DEFAULT_CUSTOM_FIELD_RETENTION_CLASS = 'PARENT_OBJECT';
 
 export const CUSTOM_FIELDS_DISABLED_CODE = 'CUSTOM_FIELDS_DISABLED';
