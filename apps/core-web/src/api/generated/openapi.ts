@@ -3244,6 +3244,23 @@ export interface paths {
         patch: operations["SalesOrderController_update"];
         trace?: never;
     };
+    "/api/sales-orders/{id}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Part search with stock and bins of the order's site (AUT-3362) */
+        get: operations["SalesOrderController_searchParts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-orders/{id}/release-picks": {
         parameters: {
             query?: never;
@@ -9424,7 +9441,7 @@ export interface paths {
         /** Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING) */
         get: operations["SettlementController_getSettlement"];
         put?: never;
-        /** Record full settlement for an issued invoice (OWNER/ADMIN) */
+        /** Record a cash or card payment, full or part, on an issued invoice (OWNER/ADMIN) */
         post: operations["SettlementController_recordSettlement"];
         delete?: never;
         options?: never;
@@ -11977,6 +11994,26 @@ export interface components {
             /** @example 10.000 */
             quantity: string;
         };
+        ShortageOtherSiteStockDto: {
+            /** Format: uuid */
+            siteId: string;
+            /** @example Wien */
+            siteName: string;
+            /** @example 5 */
+            freeQuantity: string;
+        };
+        ShortageOpenTransferDto: {
+            /** Format: uuid */
+            transferId: string;
+            /** @example TR-2026-0018 */
+            transferNumber: string;
+            /** @example Wien */
+            fromSiteName: string;
+            /** @enum {string} */
+            status: "REQUESTED" | "APPROVED" | "SHIPPED";
+            /** @example 2 */
+            quantity: string;
+        };
         PartsShortageResponseDto: {
             /** Format: uuid */
             workshopOrderId: string;
@@ -12038,6 +12075,12 @@ export interface components {
              */
             openOrderQuantity: string;
             openOrders: components["schemas"]["ShortageOpenOrderDto"][];
+            /** @description Stock unit of the catalog article. */
+            catalogItemUnit: string | null;
+            /** @description Free stock of the item at the other sites of the same legal entity (stock above zero only). */
+            otherSiteStock: components["schemas"]["ShortageOtherSiteStockDto"][];
+            /** @description Requested, approved or shipped stock transfers of the item to the active site for this workshop order. */
+            openTransfers: components["schemas"]["ShortageOpenTransferDto"][];
         };
         PartsRequisitionItemDto: {
             /** Format: uuid */
@@ -15106,6 +15149,8 @@ export interface components {
             vehicle?: components["schemas"]["VehicleResponseDto"] | null;
             id: string;
             order_number: string;
+            /** @description The site the order belongs to; its stock is booked there. */
+            site_id?: string | null;
             status: components["schemas"]["SalesOrderStatus"];
             /** @example 100.00 */
             total_amount: string;
@@ -21355,6 +21400,16 @@ export interface components {
             /** @description Opaque token that changes whenever the member authorization or the permission catalogue changes. */
             permissionsVersion: string;
         };
+        StockTransferLineSourceBinDto: {
+            locationId: string;
+            /** @example A01 */
+            code: string;
+            name: string;
+            /** @example 3 */
+            quantity: string;
+            /** @example 0 */
+            returnedQty: string;
+        };
         StockTransferLineBinAvailabilityDto: {
             locationId: string;
             /** @example QA-BIN-MAIN-01 */
@@ -21388,6 +21443,8 @@ export interface components {
             /** @example QA-BIN-GRZ-01 */
             toBinCode: string | null;
             toBinName: string | null;
+            /** @description Bins of a line shipped from several bins; null otherwise. Source-site members only. */
+            sourceBins: components["schemas"]["StockTransferLineSourceBinDto"][] | null;
             /**
              * @description Available at the source site (on hand minus reserved). Only on detail reads of REQUESTED/APPROVED transfers for source-site members.
              * @example 5.000
@@ -21441,6 +21498,11 @@ export interface components {
             name: string | null;
             /** @example 2 */
             quantity: string;
+            /**
+             * @description Source bin of a shipped or returned quantity; source-site members only.
+             * @example A01
+             */
+            binCode: string | null;
         };
         StockTransferHistoryEventDto: {
             id: string;
@@ -21492,9 +21554,16 @@ export interface components {
             expectedVersion: number;
             reason?: string;
         };
+        ShipStockTransferSourceDto: {
+            locationId: string;
+            /** @example 3 */
+            quantity: number;
+        };
         ShipStockTransferLineDto: {
             id: string;
             sourceLocationId?: string;
+            /** @description Split over several source bins; the quantities add up to the approved quantity. Not together with sourceLocationId. */
+            sources?: components["schemas"]["ShipStockTransferSourceDto"][];
         };
         ShipStockTransferDto: {
             expectedVersion: number;
@@ -22678,6 +22747,13 @@ export interface components {
              */
             accepted_row_numbers?: number[];
             /**
+             * @description Customer import rows to merge into the customer that already holds their email
+             * @example [
+             *       3
+             *     ]
+             */
+            same_customer_row_numbers?: number[];
+            /**
              * @description Confirm that an open items file older than the current snapshot replaces it
              * @example true
              */
@@ -23461,7 +23537,7 @@ export interface components {
             /** @enum {string} */
             method: "BANK_TRANSFER" | "CASH" | "CARD";
             /** @enum {string} */
-            status: "SETTLED" | "REVERSED";
+            status: "SETTLED" | "SETTLED_EXTERNAL" | "REVERSED";
             amount: string;
             currency: string;
             /**
@@ -23496,6 +23572,11 @@ export interface components {
             idempotencyKey: string;
             /** @enum {string} */
             method: "CASH" | "CARD";
+            /**
+             * @description EUR, up to the open amount. Omit to collect the whole open amount.
+             * @example 700.00
+             */
+            amount?: string;
             externalReceiptNumber?: string;
             /** Format: date */
             externalReceiptDate?: string;
@@ -31132,6 +31213,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesOrderResponseDto"];
+                };
+            };
+        };
+    };
+    SalesOrderController_searchParts: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
+                        data?: components["schemas"]["InventoryItemResponseDto"][];
+                    };
                 };
             };
         };
