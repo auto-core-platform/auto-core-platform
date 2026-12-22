@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
 import type { InventoryItem } from '@/api/types'
-import { useInventory } from '@/api/inventory'
+import { useInventory, useSalesOrderParts } from '@/api/inventory'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -20,18 +20,27 @@ function pickLocation(item: { default_location?: string | null; warehouse_locati
   return item.default_location ?? (item.quantity_available > 0 ? item.warehouse_location : null)
 }
 
+/** A stored order searches at its own site; a new order at the active site, where it is created. */
+function usePartSearch(openOrderId: string | undefined, search: string, stored: boolean) {
+  const atActiveSite = useInventory({ search, pageSize: 10 }, { enabled: !stored })
+  const atOrderSite = useSalesOrderParts(openOrderId, search)
+  return stored ? atOrderSite : atActiveSite
+}
+
 /** Popover that searches the parts inventory and hands the picked part back. */
 export function SalesOrderItemSearch({
+  orderId,
   onPick,
   onPickFree,
 }: {
+  orderId?: string
   onPick: (item: InventoryItem) => void
   onPickFree: (description: string) => void
 }) {
   const { t } = useTranslation('sales')
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const { data: inventory } = useInventory({ search: query, pageSize: 10 })
+  const { data: inventory, isError, isLoading } = usePartSearch(open ? orderId : undefined, query, Boolean(orderId))
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -48,8 +57,10 @@ export function SalesOrderItemSearch({
             onValueChange={setQuery}
           />
           <CommandList>
-            {inventory?.data.length ? null : (
-              <p className="py-4 text-center text-sm text-muted-foreground">{t('orders.create.noParts')}</p>
+            {inventory?.data.length || isLoading ? null : (
+              <p className="py-4 text-center text-sm text-muted-foreground" role={isError ? 'alert' : undefined}>
+                {t(isError ? 'orders.create.partsError' : 'orders.create.noParts')}
+              </p>
             )}
             <CommandGroup>
               {inventory?.data.map((item) => (
