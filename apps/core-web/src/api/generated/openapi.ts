@@ -18510,6 +18510,8 @@ export interface components {
             scheduledDate?: string | null;
             /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */
             blockedByParts: boolean;
+            /** @description True when the task carries the §57a preparation checklist (independent of the task title). Completion needs a verdict on every point. */
+            hasPickerlChecklist?: boolean;
             /** @description Ids of the media this mechanic uploaded for the task that no finding carries yet. */
             mediaIds?: string[];
             /** @description Ids of the mechanic media that an earlier finding of this task already carries. */

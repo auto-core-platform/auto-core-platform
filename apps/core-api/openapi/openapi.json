@@ -60465,6 +60465,10 @@
             "type": "boolean",
             "description": "True while open part lines or reservations block completing the task (same gate as the complete endpoint)."
           },
+          "hasPickerlChecklist": {
+            "type": "boolean",
+            "description": "True when the task carries the §57a preparation checklist (independent of the task title). Completion needs a verdict on every point."
+          },
           "mediaIds": {
             "description": "Ids of the media this mechanic uploaded for the task that no finding carries yet.",
             "type": "array",
