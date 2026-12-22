@@ -37,7 +37,7 @@ import { CheckInConflictDialog } from './CheckInConflictDialog'
 import { draftFromCheckIn, orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { buildUpdatePayload } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
-import { checkInPhotoBlock, pendingCheckInPhotos } from './check-in-review-photos'
+import { checkInPhotoState } from './check-in-review-photos'
 import { updateWorkshopCheckInDraft } from '@/api/workshop-check-in'
 import {
   buildOrderOfflineScopeKey,
@@ -549,8 +549,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     sessionQuery.data,
   ])
 
-  const pendingPhotos = pendingCheckInPhotos(offline.queuedPhotos)
-  const mediaUnavailable = mediaQuery.isError || mediaQuery.isLoading
+  const photos = checkInPhotoState(offline.queuedPhotos, mediaQuery)
 
   const stepIndex = STEPS.indexOf(step)
   const vehicleLabel = formatVehicleLabel(orderQuery.data?.vehicle)
@@ -641,7 +640,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   }
 
   const { missingFields, nextBlockedByChecklist, reason, completeBlocked } = checkInCompletionGate({
-    photoBlock: checkInPhotoBlock({ pending: pendingPhotos, mediaUnavailable }),
+    photoBlock: photos.block,
     draft,
     requiredChecksOpen,
     acknowledged,
@@ -838,9 +837,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           missing={missingFields}
           media={checkInMedia}
           localPreviewUrls={localPreviewUrls}
-          pendingPhotos={pendingPhotos}
-          mediaUnavailable={mediaQuery.isError}
-          onReloadMedia={() => void mediaQuery.refetch()}
+          {...photos.summary}
         />
       )}
 

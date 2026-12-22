@@ -158,6 +158,10 @@ export function canScheduleAutomaticCheckInPhotoRetry(
   return attempts <= CHECK_IN_OFFLINE_UPLOAD_RETRY_DELAYS_MS.length
 }
 
+function notifyPassSettled(context: PhotoQueueUploadContext): void {
+  context.onPassSettled?.()
+}
+
 export async function processCheckInPhotoQueue(
   context: PhotoQueueUploadContext,
 ): Promise<void> {
@@ -282,7 +286,7 @@ export async function processCheckInPhotoQueue(
     }
   } finally {
     processingScopeKeys.delete(scopeKey)
-    context.onPassSettled?.()
+    notifyPassSettled(context)
     if (pendingRerunByScope.get(scopeKey)) {
       pendingRerunByScope.delete(scopeKey)
       void processCheckInPhotoQueue(context)

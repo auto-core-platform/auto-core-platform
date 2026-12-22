@@ -40,3 +40,19 @@ export function unassignedPhotoIds(
   const ids = new Set([...media.map((item) => item.id), ...Object.keys(pending)])
   return [...ids].filter((id) => !marked.has(id))
 }
+
+/** Everything the flow needs about photos: what blocks completion, and what the summary shows. */
+export function checkInPhotoState(
+  queued: CheckInQueuedPhotoRecord[],
+  mediaQuery: { isError: boolean; isLoading: boolean; refetch: () => unknown },
+) {
+  const pending = pendingCheckInPhotos(queued)
+  return {
+    block: checkInPhotoBlock({ pending, mediaUnavailable: mediaQuery.isError || mediaQuery.isLoading }),
+    summary: {
+      pendingPhotos: pending,
+      mediaUnavailable: mediaQuery.isError,
+      onReloadMedia: () => void mediaQuery.refetch(),
+    },
+  }
+}

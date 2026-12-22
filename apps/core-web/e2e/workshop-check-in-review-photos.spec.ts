@@ -10,7 +10,9 @@ const ORDER_ID = 'ws-check-in-review-photos'
 const review = deWorkshop.checkIn.review
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
-async function openCheckIn(page: Page, onUpload: (route: Route) => unknown) {
+type Accept = (route: Route) => Promise<void>
+
+async function openCheckIn(page: Page, onUpload: (route: Route, accept: Accept) => unknown) {
   let revision = 1
   const uploaded: Array<Record<string, unknown>> = []
   const checkIn = () => ({
@@ -32,9 +34,9 @@ async function openCheckIn(page: Page, onUpload: (route: Route) => unknown) {
   await page.route(route('/check-in/inspection'), (r) => r.fulfill(json({ title: '', items: [] })))
   await page.route(route('/check-in/media'), async (r) => {
     if (r.request().method() !== 'POST') return r.fulfill(json({ data: uploaded }))
-    return onUpload(r)
+    return onUpload(r, accept)
   })
-  const accept = async (r: Route) => {
+  const accept: Accept = async (r) => {
     const id = /name="client_upload_id"\r?\n\r?\n([^\r\n]+)/.exec(r.request().postData() ?? '')?.[1]
     const media = { id, purpose: 'CHECK_IN', mime_type: 'image/jpeg', size_bytes: 1024, preview_url: null, processing_status: 'READY' }
     uploaded.push(media)
@@ -42,7 +44,6 @@ async function openCheckIn(page: Page, onUpload: (route: Route) => unknown) {
     await r.fulfill(json(media, 201))
   }
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
-  return { accept }
 }
 
 async function capturePhoto(page: Page) {
@@ -73,9 +74,7 @@ test.describe('AUT-3918: photos and statements before the signature', () => {
 
   test('WHEN a photo has no damage THEN step 2 says so and step 3 shows it with "Keine Schäden aufgenommen"', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
-    let accept: (r: Route) => Promise<void>
-    const mock = await openCheckIn(page, (r) => accept(r))
-    accept = mock.accept
+    await openCheckIn(page, (r, accept) => accept(r))
     await capturePhoto(page)
     await testInfo.attach('aut-3918-photo-unassigned-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 

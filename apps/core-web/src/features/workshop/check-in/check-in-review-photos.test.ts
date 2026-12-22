@@ -26,7 +26,7 @@ describe('check-in review photos (AUT-3918)', () => {
 
   it('lists uploaded and pending photos that no damage marker shows, once each', () => {
     const media = ['marked', 'free', 'fresh'].map((id) => ({ id, purpose: 'CHECK_IN' as const, mime_type: 'image/png', size_bytes: 1 }))
-    const markers = [{ id: 'm', zone_id: 'ROOF', type: 'DENT' as const, note: '', media_ids: ['marked'] }]
+    const markers = [{ id: 'm', zone_id: 'ROOF' as const, type: 'DENT' as const, note: '', media_ids: ['marked'] }]
     expect(unassignedPhotoIds(media, { fresh: 'waiting', queuedOnly: 'waiting' }, markers)).toEqual(['free', 'fresh', 'queuedOnly'])
   })
 
