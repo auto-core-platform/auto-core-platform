@@ -191,7 +191,7 @@
     "statusDueSoon": "Bald fällig",
     "statusOverdue": "Abgelaufen",
     "statusInGrace": "In Nachfrist",
-    "statusInfo": "Bald fällig: Fälligkeitsmonat läuft (ab 1 Monat vorher). In Nachfrist: Monat vorbei, Toleranz läuft bis „Spätestens bis“. Abgelaufen: keine gültige Plakette mehr, das Fahrzeug darf so nicht fahren.",
+    "statusInfo": "Bald fällig: Fälligkeitsmonat läuft oder steht kurz bevor. In Nachfrist: Monat vorbei, Toleranz läuft bis „Spätestens bis“. Abgelaufen: keine gültige Plakette mehr, das Fahrzeug darf so nicht fahren.",
     "statusInfoAria": "Status erklärt",
     "graceRemaining_one": "noch {{count}} Tag",
     "graceRemaining_other": "noch {{count}} Tage",
@@ -391,6 +391,11 @@
     "yearRequired": "Baujahr angeben",
     "co2OutOfRange": "CO₂ als ganze Zahl von 0 bis 600 angeben"
   },
+  "pickerlAnnual": {
+    "label": "Jährlich fällig (Taxi, Rettung, Lkw/Kastenwagen Klasse N, Bus, Anhänger über 3,5 t)",
+    "classInfoAria": "Hinweis zur Fahrzeugklasse",
+    "classInfo": "Die Klasse steht im Zulassungsschein."
+  },
   "pickerlSection": {
     "warnings": {
       "MANUAL_EXPIRY_AMBIGUITY": "Mehrere manuelle Begutachtungen am selben Tag mit unterschiedlicher Plaketten-Gültigkeit.",
@@ -438,6 +443,7 @@
     "taskCompleteFailed": "Aufgabe konnte nicht abgeschlossen werden",
     "reason": {
       "toleranceMonthKept": "Innerhalb der Toleranz: Monat bleibt {{month}}",
+      "annualVehicle": "Jährlich fällig: 1 Jahr",
       "annualByAge": "Fahrzeug ab {{years}} Jahren: jährlich",
       "interval_one": "Nächste Begutachtung nach {{count}} Jahr",
       "interval_other": "Nächste Begutachtung nach {{count}} Jahren"

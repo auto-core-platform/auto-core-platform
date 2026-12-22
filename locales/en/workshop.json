@@ -615,6 +615,10 @@
     "scheduleOverdueMinutes": "Overdue by {{count}} min",
     "scheduleOverdueHours": "Overdue by {{count}} h",
     "scheduleOverdueDays": "Overdue by {{count}} d",
+    "pickupPromised": "Pickup {{time}}",
+    "promiseOverdueMinutes": "Promise missed by {{count}} min",
+    "promiseOverdueHours": "Promise missed by {{count}} h",
+    "promiseOverdueDays": "Promise missed by {{count}} d",
     "scheduleStartMissed": "Start missed",
     "scheduleWindowAria": "Scheduled {{window}}",
     "laborHours": "{{hours}} h planned",
@@ -3551,8 +3555,12 @@
     "action": "Hand over vehicle",
     "done": "Handed over {{when}}",
     "invoiceOpen": "Invoice open",
-    "success": "Vehicle recorded as handed over.",
-    "error": "Handover could not be saved."
+    "success": "{{vehicle}} handed over.",
+    "error": "Handover could not be saved.",
+    "undo": "Undo",
+    "revert": "Undo handover",
+    "reverted": "Handover undone.",
+    "revertError": "Handover could not be undone."
   },
   "estimateSignature": {
     "title": "Signature (autosign)",

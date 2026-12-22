@@ -615,6 +615,10 @@
     "scheduleOverdueMinutes": "Überfällig seit {{count}} Min.",
     "scheduleOverdueHours": "Überfällig seit {{count}} Std.",
     "scheduleOverdueDays": "Überfällig seit {{count}} Tg.",
+    "pickupPromised": "Abholung {{time}}",
+    "promiseOverdueMinutes": "Zusage seit {{count}} Min. überschritten",
+    "promiseOverdueHours": "Zusage seit {{count}} Std. überschritten",
+    "promiseOverdueDays": "Zusage seit {{count}} Tg. überschritten",
     "scheduleStartMissed": "Start verpasst",
     "scheduleWindowAria": "Termin {{window}}",
     "laborHours": "{{hours}} h Vorgabe",
@@ -3551,8 +3555,12 @@
     "action": "Fahrzeug übergeben",
     "done": "Übergeben {{when}}",
     "invoiceOpen": "Rechnung offen",
-    "success": "Fahrzeug als übergeben vermerkt.",
-    "error": "Übergabe konnte nicht gespeichert werden."
+    "success": "{{vehicle}} übergeben.",
+    "error": "Übergabe konnte nicht gespeichert werden.",
+    "undo": "Rückgängig",
+    "revert": "Übergabe zurücknehmen",
+    "reverted": "Übergabe zurückgenommen.",
+    "revertError": "Übergabe konnte nicht zurückgenommen werden."
   },
   "estimateSignature": {
     "title": "Unterschrift (autosign)",
