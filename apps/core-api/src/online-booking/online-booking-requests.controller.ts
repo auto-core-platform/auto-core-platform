@@ -22,6 +22,11 @@ import {
   BookingRequestMatchResponseDto,
   RejectBookingRequestDto,
 } from './dto/online-booking-requests.dto.js';
+import {
+  BookingRetentionHoldResponseDto,
+  SetBookingRetentionHoldDto,
+} from './dto/online-booking-retention.dto.js';
+import { OnlineBookingRetentionService } from './online-booking-retention.service.js';
 import { OnlineBookingDecisionService } from './online-booking-decision.service.js';
 import { OnlineBookingEnabledGuard } from './online-booking-enabled.guard.js';
 
@@ -29,7 +34,10 @@ import { OnlineBookingEnabledGuard } from './online-booking-enabled.guard.js';
 @UseGuards(PermissionGuard, OnlineBookingEnabledGuard)
 @Controller('online-booking/requests')
 export class OnlineBookingRequestsController {
-  constructor(private readonly decisions: OnlineBookingDecisionService) {}
+  constructor(
+    private readonly decisions: OnlineBookingDecisionService,
+    private readonly retention: OnlineBookingRetentionService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Open (held) booking requests of the active site' })
@@ -87,5 +95,18 @@ export class OnlineBookingRequestsController {
     @Body() dto: RejectBookingRequestDto,
   ) {
     return this.decisions.reject(id, dto);
+  }
+
+  @Post(':id/retention-hold')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Set or lift the Sperrvermerk that keeps a request from retention',
+  })
+  @ApiOkResponse({ type: BookingRetentionHoldResponseDto })
+  setRetentionHold(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: SetBookingRetentionHoldDto,
+  ) {
+    return this.retention.setHold(id, dto.hold);
   }
 }

@@ -3,7 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { useBookingRequests, useRejectBookingRequest, type BookingRequestItem } from '@/api/online-booking'
+import {
+  useBookingRequestHistory,
+  useBookingRequests,
+  useRejectBookingRequest,
+  useSetBookingRetentionHold,
+  type BookingRequestItem,
+} from '@/api/online-booking'
 import type { Access } from '@/access/access'
 import { BookingAcceptDialog } from '@/components/workshop/BookingAcceptDialog'
 import { OpenOrderNotice } from '@/components/workshop/BookingRequestOpenOrder'
@@ -40,7 +46,7 @@ import {
   useNowTick,
 } from '@/features/booking-requests/booking-request-time'
 import { BookingRequestsEmpty, BookingRequestsLoadError } from '@/components/workshop/BookingRequestsStates'
-import { BookingRequestDoneTab, useHistoryView } from './BookingRequestHistory'
+import { BookingRequestDoneTab, decidedHoldItems, useHistoryView } from './BookingRequestHistory'
 import { contactHref } from '@/components/contact/contact-href'
 
 export function bookingRequestLabel(request: Pick<BookingRequestItem, 'customerName' | 'plate' | 'slotStartAt'>): string {
@@ -262,6 +268,8 @@ export default function BookingRequestsPage() {
   const requests = useBookingRequests()
   const flow = useAcceptFlow()
   const reject = useRejectBookingRequest()
+  const history = useBookingRequestHistory(view.q, { enabled: view.tab === 'done' })
+  const hold = useSetBookingRetentionHold()
   const { rejectId, draft, setDraft, open: openReject, close: closeReject } = useRejectDraft()
 
   const items = useMemo(() => requests.data ?? [], [requests.data])
@@ -270,6 +278,7 @@ export default function BookingRequestsPage() {
   const record: BookingRequestsActionRecord = {
     id: 'booking-requests',
     requests: items.map((item) => ({ id: item.id, label: bookingRequestLabel(item) })),
+    decided: decidedHoldItems(history.data?.pages.flatMap((page) => page.items) ?? []),
   }
   const runContext: BookingRequestActionContext = {
     navigate,
@@ -277,6 +286,14 @@ export default function BookingRequestsPage() {
       accept: flow.openAccept,
       reschedule: flow.openReschedule,
       reject: openReject,
+      setRetentionHold: (id, value) =>
+        hold.mutate(
+          { id, hold: value },
+          {
+            onSuccess: () => toast.success(t(value ? 'bookingRequests.holdSet' : 'bookingRequests.holdLifted')),
+            onError: (error) => toast.error(getErrorMessage(error, t('bookingRequests.holdFailed'))),
+          },
+        ),
     },
   }
   // A Cmd+K link waits for the list, so the id finds its request.
@@ -335,7 +352,7 @@ export default function BookingRequestsPage() {
           />
         </TabsContent>
         <TabsContent value="done" className="mt-4 space-y-4">
-          <BookingRequestDoneTab q={view.q} draft={view.draft} onDraft={view.setDraft} />
+          <BookingRequestDoneTab q={view.q} draft={view.draft} onDraft={view.setDraft} buttonProps={buttonProps} />
         </TabsContent>
       </Tabs>
 

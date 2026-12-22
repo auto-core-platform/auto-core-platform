@@ -276,6 +276,8 @@ function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
     orderNumber: (row.order ?? row.attached_order)?.order_number ?? null,
     attached: row.order === null && row.attached_order !== null,
     decidedByName: decidedByName(row.decided_by),
+    retentionHold: row.retention_hold,
+    anonymized: row.anonymized_at !== null,
   };
 }
 

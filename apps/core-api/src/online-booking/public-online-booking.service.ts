@@ -11,6 +11,7 @@ import type {
 } from './dto/public-online-booking.dto.js';
 import {
   ONLINE_BOOKING_NOT_FOUND,
+  ONLINE_BOOKING_RETENTION,
   PUBLIC_SLUG_PATTERN,
 } from './online-booking.constants.js';
 import { isInsideBookingWindow } from './online-booking-limits.js';
@@ -175,6 +176,7 @@ export class PublicOnlineBookingService {
       minLeadHours: limits.minLeadHours,
       holdTtlHours: limits.holdTtlHours,
       emailDeliveryAvailable: isEmailDeliveryAvailable(),
+      retention: ONLINE_BOOKING_RETENTION,
       appointmentTypes: types
         .filter(
           (type) =>

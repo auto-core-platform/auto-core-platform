@@ -24,7 +24,7 @@ import { useVendor } from '@/api/vendors'
 import { useVehicleNotices } from '@/api/vehicle-notices'
 import { selectNoticeTargets } from '@/pages/vehicles/vehicle-notice-model'
 import { useWarrantyClaims } from '@/api/warranty-claims'
-import { useBookingRequests } from '@/api/online-booking'
+import { useBookingRequestHistory, useBookingRequests } from '@/api/online-booking'
 import { useLoanerBooking, useLoanerBookings, useLoanerFleet } from '@/api/loaner-vehicles'
 import { useVehicleStockActionRecord } from '@/features/actions/vehicle-stock-prep-orders'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
@@ -32,6 +32,17 @@ import type { GlobalSearchRecordRef } from './global-search-record-route'
 /** The id of the record when the palette is open on a record of that entity, else an empty id (no fetch). */
 function idOfEntity(recordRef: GlobalSearchRecordRef | null, entity: GlobalSearchRecordRef['entity'], enabled: boolean) {
   return enabled && recordRef?.entity === entity ? recordRef.id : ''
+}
+
+/** Open requests for the decisions and the newest decided ones for the Sperrvermerk, only on the request page. */
+function useBookingRequestPaletteLists(enabled: boolean) {
+  const open = useBookingRequests({ enabled })
+  const decided = useBookingRequestHistory('', { enabled })
+  return {
+    bookingRequests: open.data,
+    isLoadingBookingRequests: open.isLoading,
+    decidedBookingRequests: decided.data?.pages.flatMap((page) => page.items),
+  }
 }
 
 /**
@@ -43,10 +54,9 @@ function usePaletteActionLists(recordRef: GlobalSearchRecordRef | null, enabled:
   const loanerEnabled = enabled && recordRef?.entity === 'loaner_vehicle'
   const loanerFleetQuery = useLoanerFleet(undefined, { enabled: loanerEnabled })
   const loanerBookingsQuery = useLoanerBookings(undefined, { enabled: loanerEnabled })
-  const bookingRequestsQuery = useBookingRequests({ enabled: enabled && recordRef?.entity === 'booking_request' })
+  const bookingRequestLists = useBookingRequestPaletteLists(enabled && recordRef?.entity === 'booking_request')
   return {
-    bookingRequests: bookingRequestsQuery.data,
-    isLoadingBookingRequests: bookingRequestsQuery.isLoading,
+    ...bookingRequestLists,
     warrantyClaims: warrantyClaimsQuery.data?.data,
     loanerFleet: loanerFleetQuery.data?.data,
     loanerBookings: loanerBookingsQuery.data?.data,

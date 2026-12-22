@@ -35,6 +35,7 @@ import { Label } from '@/components/ui/label'
 import { InfoHint } from '@/components/ui/info-hint'
 import { OnlineBookingSitesOverview } from './OnlineBookingSitesOverview'
 import { OnlineBookingRulesCard } from './OnlineBookingRulesCard'
+import { BookingRetentionCard } from './BookingRetentionCard'
 import { AppointmentTypeDialog } from './AppointmentTypeDialog'
 import { customerDurationMinutes } from './appointment-type-duration'
 import { SettingsLoadFailedState, SettingsTabLoadingState } from './settings-tab-shared'
@@ -397,6 +398,7 @@ export function OnlineBookingSettingsTab() {
           <AppointmentTypesCard slotMinutes={settings.slotMinutes} />
         </>
       )}
+      <BookingRetentionCard canManage={canManage} />
     </div>
   )
 }

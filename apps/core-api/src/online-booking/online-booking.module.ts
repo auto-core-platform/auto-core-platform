@@ -14,6 +14,8 @@ import { OnlineBookingOtpDelivery } from './online-booking-otp.js';
 import { OutboxOnlineBookingOtpDelivery } from './online-booking-otp-delivery.service.js';
 import { OnlineBookingNotificationService } from './online-booking-notification.service.js';
 import { OnlineBookingRequestExpiryService } from './online-booking-request-expiry.service.js';
+import { OnlineBookingRetentionController } from './online-booking-retention.controller.js';
+import { OnlineBookingRetentionService } from './online-booking-retention.service.js';
 import { OnlineBookingRequestService } from './online-booking-request.service.js';
 import { OnlineBookingRequestsController } from './online-booking-requests.controller.js';
 import { PublicOnlineBookingController } from './public-online-booking.controller.js';
@@ -33,6 +35,7 @@ import { PublicOnlineBookingService } from './public-online-booking.service.js';
     OnlineBookingController,
     OnlineBookingRequestsController,
     PublicOnlineBookingController,
+    OnlineBookingRetentionController,
     OnlineBookingPublicController,
   ],
   providers: [
@@ -44,6 +47,7 @@ import { PublicOnlineBookingService } from './public-online-booking.service.js';
     OnlineBookingDecisionService,
     OnlineBookingRequestExpiryService,
     OnlineBookingNotificationService,
+    OnlineBookingRetentionService,
     {
       provide: OnlineBookingOtpDelivery,
       useClass: OutboxOnlineBookingOtpDelivery,
@@ -52,6 +56,7 @@ import { PublicOnlineBookingService } from './public-online-booking.service.js';
   exports: [
     OnlineBookingNotificationService,
     OnlineBookingRequestExpiryService,
+    OnlineBookingRetentionService,
   ],
 })
 export class OnlineBookingModule {}

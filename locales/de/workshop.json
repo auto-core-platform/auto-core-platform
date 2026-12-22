@@ -3130,7 +3130,10 @@
     "bookingRequestOption": "{{request}}",
     "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
-    "orderLoanerBook": "Ersatzwagen buchen"
+    "orderLoanerBook": "Ersatzwagen buchen",
+    "bookingRequestRetentionHold": "Sperrvermerk für Buchungsanfrage",
+    "bookingRequestHoldSet": "Sperrvermerk setzen: {{request}}",
+    "bookingRequestHoldLift": "Sperrvermerk aufheben: {{request}}"
   },
   "orderParties": {
     "billToBlocked": "Rechnungsempfänger gesperrt",
@@ -3210,7 +3213,7 @@
       "title": "Datenschutz",
       "controller": "Verantwortlich: {{name}}{{address}}.",
       "purpose": "Zweck: Terminanfrage bearbeiten. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.",
-      "retention": "Speicherung: unbestätigt 7 Tage, sonst bis 90 Tage nach Abschluss.",
+      "retention": "Wir speichern Ihre Anfrage nur so lange wie nötig. Bestätigen Sie die Anfrage nicht, löschen wir sie {{unverifiedDays}} Tage nach Ablauf. Sonst entfernen wir Ihre Daten aus der Anfrage {{decidedDays}} Tage nach der Entscheidung. Wird daraus ein Auftrag, gelten dafür die Fristen des Auftrags.",
       "noMarketing": "Kein Marketing."
     },
     "validation": {
@@ -3389,7 +3392,14 @@
     "historyEmpty": "Noch keine erledigten Anfragen",
     "historyNoMatch": "Keine Treffer",
     "dashboardTitle": "Online-Anfragen",
-    "dashboardNextExpiry": "Läuft ab: {{time}}"
+    "dashboardNextExpiry": "Läuft ab: {{time}}",
+    "anonymized": "Anonymisiert",
+    "holdBadge": "Sperrvermerk",
+    "holdAdd": "Sperrvermerk setzen",
+    "holdLift": "Sperrvermerk aufheben",
+    "holdSet": "Sperrvermerk gesetzt",
+    "holdLifted": "Sperrvermerk aufgehoben",
+    "holdFailed": "Sperrvermerk nicht gespeichert"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",

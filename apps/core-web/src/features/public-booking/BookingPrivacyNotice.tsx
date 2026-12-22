@@ -25,7 +25,7 @@ export function BookingPrivacyNotice({ profile }: { profile: PublicBookingProfil
         })}
       </p>
       <p>{t('publicBooking.privacy.purpose')}</p>
-      <p>{t('publicBooking.privacy.retention')}</p>
+      <p>{t('publicBooking.privacy.retention', profile.retention)}</p>
       <p>{t('publicBooking.privacy.noMarketing')}</p>
     </section>
   )

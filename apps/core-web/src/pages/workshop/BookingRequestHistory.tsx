@@ -13,6 +13,15 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import type { ComponentProps } from 'react'
+import {
+  bookingRequestActionId,
+  type BookingRequestActionContext,
+  type BookingRequestHoldItem,
+  type BookingRequestsActionRecord,
+} from '@/features/actions/booking-request-actions'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { formatDateTime } from '@/lib/format'
 
 const SEARCH_DEBOUNCE_MS = 300
@@ -51,21 +60,57 @@ export function useHistoryView() {
   return { tab, q, draft, setDraft, setTab }
 }
 
-function HistoryCard({ item }: { item: BookingRequestHistoryItem }) {
+type ButtonProps = Omit<ComponentProps<typeof RegistryActionByIdButton<BookingRequestsActionRecord, BookingRequestActionContext>>, 'actionId'>
+
+/** The rows a Sperrvermerk can still protect, named as Cmd+K lists them. */
+export function decidedHoldItems(items: BookingRequestHistoryItem[]): BookingRequestHoldItem[] {
+  return items
+    .filter((item) => !item.anonymized)
+    .map((item) => ({ id: item.id, label: `${item.customerName} · ${item.plate}`, hold: item.retentionHold }))
+}
+
+function HistoryBadges({ item }: { item: BookingRequestHistoryItem }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="flex flex-wrap gap-1">
+      {item.retentionHold ? <Badge variant="outline">{t('bookingRequests.holdBadge')}</Badge> : null}
+      <Badge variant={item.status === 'ACCEPTED' ? 'default' : 'secondary'}>
+        {t(`bookingRequests.status.${item.status}`)}
+      </Badge>
+    </div>
+  )
+}
+
+/** Sets or lifts the Sperrvermerk; an anonymised row has nothing left to keep. */
+function HoldButton({ item, buttonProps }: { item: BookingRequestHistoryItem; buttonProps: ButtonProps }) {
+  const { t } = useTranslation('workshop')
+  if (item.anonymized) return null
+  return (
+    <RegistryActionByIdButton
+      {...buttonProps}
+      actionId={bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestRetentionHold, item.id)}
+      variant="ghost"
+      className="max-md:min-h-11"
+      label={t(item.retentionHold ? 'bookingRequests.holdLift' : 'bookingRequests.holdAdd')}
+    />
+  )
+}
+
+function HistoryCard({ item, buttonProps }: { item: BookingRequestHistoryItem; buttonProps: ButtonProps }) {
   const { t } = useTranslation('workshop')
   return (
     <Card data-testid="booking-request-history-card">
       <CardContent className="space-y-2 pt-6">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="break-words font-medium">{item.customerName}</p>
+            <p className="break-words font-medium">
+              {item.anonymized ? t('bookingRequests.anonymized') : item.customerName}
+            </p>
             <p className="break-words text-sm text-muted-foreground">
               {[item.plate, item.vehicleLabel].filter(Boolean).join(' · ')}
             </p>
           </div>
-          <Badge variant={item.status === 'ACCEPTED' ? 'default' : 'secondary'}>
-            {t(`bookingRequests.status.${item.status}`)}
-          </Badge>
+          <HistoryBadges item={item} />
         </div>
         <dl className="grid gap-1 text-sm">
           <div className="flex flex-wrap gap-x-2">
@@ -101,12 +146,13 @@ function HistoryCard({ item }: { item: BookingRequestHistoryItem }) {
             </Link>
           </Button>
         ) : null}
+        <HoldButton item={item} buttonProps={buttonProps} />
       </CardContent>
     </Card>
   )
 }
 
-function BookingRequestHistory({ q }: { q: string }) {
+function BookingRequestHistory({ q, buttonProps }: { q: string; buttonProps: ButtonProps }) {
   const { t } = useTranslation('workshop')
   const history = useBookingRequestHistory(q)
   if (history.isError && !history.data) {
@@ -134,7 +180,7 @@ function BookingRequestHistory({ q }: { q: string }) {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {items.map((item) => (
-            <HistoryCard key={item.id} item={item} />
+            <HistoryCard key={item.id} item={item} buttonProps={buttonProps} />
           ))}
         </div>
       )}
@@ -149,7 +195,9 @@ export function BookingRequestDoneTab({
   q,
   draft,
   onDraft,
+  buttonProps,
 }: {
+  buttonProps: ButtonProps
   q: string
   draft: string
   onDraft: (value: string) => void
@@ -166,7 +214,7 @@ export function BookingRequestDoneTab({
         maxLength={120}
         data-testid="booking-requests-search"
       />
-      <BookingRequestHistory q={q} />
+      <BookingRequestHistory q={q} buttonProps={buttonProps} />
     </>
   )
 }

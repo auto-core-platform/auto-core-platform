@@ -713,6 +713,21 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'OnlineBookingRequestsController.setRetentionHold': op(
+    'online_booking.request.decide',
+    BACK_OFFICE,
+    'site',
+  ),
+  'OnlineBookingRetentionController.status': op(
+    'online_booking.settings.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'OnlineBookingRetentionController.approve': op(
+    'online_booking.settings.manage',
+    ADMINS,
+    'tenant',
+  ),
   'SearchController.search': op('search.global', EVERY_ROLE, 'site'),
   'SearchController.stream': op('search.global', EVERY_ROLE, 'site'),
 };

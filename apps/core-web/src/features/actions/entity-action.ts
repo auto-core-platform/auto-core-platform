@@ -143,6 +143,7 @@ export const ENTITY_ACTION_IDS = {
   bookingRequestAccept: 'bookingRequest.accept',
   bookingRequestReschedule: 'bookingRequest.reschedule',
   bookingRequestReject: 'bookingRequest.reject',
+  bookingRequestRetentionHold: 'bookingRequest.retentionHold',
   vehicleOpen: 'vehicle.open',
   vehiclePickerlContact: 'vehicle.pickerl.contact',
   gewaehrleistungFollowUp: 'gewaehrleistung.followUp',

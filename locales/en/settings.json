@@ -3190,7 +3190,19 @@
     "turnedOn": "Online booking turned on.",
     "turnedOff": "Online booking turned off.",
     "turnedOffCancelled_one": "Online booking turned off. {{count}} request cancelled.",
-    "turnedOffCancelled_other": "Online booking turned off. {{count}} requests cancelled."
+    "turnedOffCancelled_other": "Online booking turned off. {{count}} requests cancelled.",
+    "retention": {
+      "title": "Data retention",
+      "infoLabel": "About data retention",
+      "info": "Never confirmed requests are deleted {{unverified}} days after they expire, decided ones are anonymised after {{decided}} days. A legal hold on the request prevents this.",
+      "due": "Due: {{toDelete}} to delete, {{toAnonymize}} to anonymise",
+      "approve": "Approve deletion",
+      "approved": "Deletion approved",
+      "confirmTitle": "Approve deletion?",
+      "confirmBody": "Deleted data cannot be restored.",
+      "loadFailed": "Retention not loaded",
+      "approveFailed": "Approval not saved"
+    }
   },
   "tyreStorage": {
     "loadFailed": "Could not load tyre storage settings.",
