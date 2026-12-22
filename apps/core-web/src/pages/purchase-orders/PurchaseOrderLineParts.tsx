@@ -9,7 +9,10 @@ import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { motionDurationMs } from "@/lib/motion-tokens";
-import { JobReservationLink } from "./JobReservationLink";
+import { LineJobTarget } from "./JobReservationLink";
+import { fieldInvalidProps } from "@/components/ui/field-error";
+import { formatQuantity } from "@/lib/format";
+import { QuantityErrorMessage } from "./QuantityError";
 import { lineQuantityName } from "./receive-quantities";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
@@ -29,7 +32,7 @@ export function QuantityCell({
   const {
     editingItemId,
     editingQty,
-    editingQtyInvalid,
+    editingQtyError,
     editingQtyInputRef,
     startEditing,
     cancelEditing,
@@ -45,17 +48,16 @@ export function QuantityCell({
       className="origin-center"
     >
       {!editable ? (
-        <span>{item.quantity}</span>
+        <span>{formatQuantity(item.quantity)}</span>
       ) : editingItemId === item.id ? (
         <Input
           ref={editingQtyInputRef}
-          type="number"
-          min="1"
+          type="text"
+          inputMode="decimal"
           aria-label={t("purchaseOrders.detail.quantityLabel", {
             item: lineQuantityName(item, t("shared.unknownItem")),
           })}
-          aria-invalid={editingQtyInvalid || undefined}
-          aria-describedby={editingQtyInvalid ? errorId : undefined}
+          {...fieldInvalidProps(errorId, editingQtyError)}
           value={editingQty}
           onChange={(e) => changeEditingQty(e.target.value)}
           onBlur={() => blurEditingQty(item)}
@@ -66,7 +68,7 @@ export function QuantityCell({
               cancelEditing();
             }
           }}
-          className="w-16 text-right"
+          className="w-20 text-right"
         />
       ) : (
         <button
@@ -74,13 +76,11 @@ export function QuantityCell({
           onClick={() => startEditing(item)}
           className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-end hover:text-primary"
         >
-          {item.quantity}
+          {formatQuantity(item.quantity)}
         </button>
       )}
-      {editable && editingItemId === item.id && editingQtyInvalid ? (
-        <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">
-          {t("purchaseOrders.detail.quantityInvalid")}
-        </p>
+      {editable && editingItemId === item.id ? (
+        <QuantityErrorMessage id={errorId} error={editingQtyError} className="mt-1" />
       ) : null}
     </motion.div>
   );
@@ -139,7 +139,7 @@ export function ItemNameCell({ item, name }: { item: PurchaseOrderItem; name: st
   return (
     <>
       {name}
-      {item.job_reservation ? <JobReservationLink job={item.job_reservation} /> : null}
+      <LineJobTarget item={item} />
     </>
   );
 }

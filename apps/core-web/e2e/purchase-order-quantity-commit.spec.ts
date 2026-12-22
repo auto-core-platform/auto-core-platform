@@ -9,7 +9,7 @@ const SEND = DE_FINANCE.purchaseOrders.detail.send;
 async function openQuantityField(page: Page) {
   await openPurchaseOrder(page, DE_FINANCE.purchaseOrders.list.create, "PO-2026-0004");
   await page.getByRole("button", { name: "12", exact: true }).click();
-  const input = page.getByRole("spinbutton", { name: "Menge OF-1007-MAH" });
+  const input = page.getByRole("textbox", { name: "Menge OF-1007-MAH" });
   await expect(input).toBeFocused();
   return input;
 }

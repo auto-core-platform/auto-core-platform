@@ -326,6 +326,7 @@ describe('Workshop planner booking (e2e)', () => {
         startOn: '2026-08-24',
         endOn: '2026-08-26',
         leaveId: leave.id,
+        dayPart: 'FULL',
       },
     ]);
 

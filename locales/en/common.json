@@ -19,6 +19,9 @@
     "openInFull": "Open",
     "moreActions": "More actions"
   },
+  "invoiceNumber": {
+    "openSettings": "Open number series"
+  },
   "documentSave": {
     "saving": "Saving…",
     "saved": "All changes saved",
@@ -26,7 +29,10 @@
     "invalid": "Not saved – check entries",
     "checkConnection": "Please check your internet connection.",
     "invalidFields": "Invalid input: {{fields}}",
-    "conflict": "Changed in the meantime – please reload."
+    "conflict": "Changed in the meantime – please reload.",
+    "leaveError": "Change not saved",
+    "leaveInvalid": "Invalid input not saved",
+    "leaveBack": "Back to entry"
   },
   "appVersion": {
     "available": "New version available",
@@ -345,6 +351,10 @@
     "switchSiteFailed": "Failed to switch site.",
     "pushLinkSiteRefused": "The link belongs to a site you do not have access to.",
     "mechanicBadge": "Mechanic",
+    "mechanicNotices": {
+      "newWork": "New work: {{title}}",
+      "partsReady": "Parts are ready: {{title}}"
+    },
     "loading": "Loading…",
     "skipToMainContent": "Skip to main content",
     "authInitTimedOut": {

@@ -537,7 +537,9 @@
       "surplus_other": "Surplus ({{count}} lines)",
       "shortage_one": "Shortage ({{count}} line)",
       "shortage_other": "Shortage ({{count}} lines)",
-      "topDeviations": "Largest deviations"
+      "topDeviations": "Largest deviations",
+      "postingAction": "Posting…",
+      "postingProgress": "Posting differences…"
     },
     "finish": {
       "title": "Report count as done?",
@@ -572,7 +574,8 @@
       "openFailed": "Could not open the stocktake.",
       "completeFailed": "Could not complete the stocktake.",
       "finishFailed": "Could not report as done.",
-      "postFailed": "Could not post the stocktake.",
+      "postFailed": "Posting aborted; nothing was posted. Please try again.",
+      "postOutcomeUnknown": "Posting status unknown. Reload the stocktake and check.",
       "postPreviewFailed": "Preview unavailable.",
       "cancelFailed": "Could not void the count.",
       "entryFailed": "Could not save the count.",
@@ -614,6 +617,22 @@
       "balance": "Balance",
       "differences": "Differences",
       "uncounted": "Uncounted"
+    },
+    "queue": {
+      "offline": "No connection",
+      "waiting_one": "{{count}} quantity waiting",
+      "waiting_other": "{{count}} quantities waiting",
+      "sending_one": "Sending {{count}} quantity",
+      "sending_other": "Sending {{count}} quantities",
+      "failed_one": "{{count}} not saved",
+      "failed_other": "{{count}} not saved",
+      "lineWaiting": "Waiting: {{quantity}}",
+      "lineNotSaved": "Not saved: {{quantity}}",
+      "kept": "{{sku}} @ {{location}}: {{quantity}} waiting for connection",
+      "notSent": "No connection. Not saved.",
+      "discard": "Discard",
+      "waitingHintLabel": "About waiting quantities",
+      "waitingHint": "Waiting quantities stay on this device. They are sent once this stocktake is open with a connection."
     }
   },
   "stockTransfers": {
@@ -674,6 +693,18 @@
       },
       "confirmSourceBin": "Confirm source bin",
       "noSourceStock": "No stock at this site",
+      "split": {
+        "part": "{{qty}} from {{code}}",
+        "start": "Split",
+        "add": "Add bin",
+        "single": "One bin only",
+        "remove": "Remove bin {{number}}",
+        "binLabel": "Bin {{number}}",
+        "qtyLabel": "Quantity bin {{number}}",
+        "assigned": "{{assigned}} of {{requested}} assigned",
+        "pickBin": "Pick bin",
+        "shipBlocked": "Check bins: {{assigned}} of {{requested}} assigned"
+      },
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} pcs",
       "receiveQtyPlaceholder": "Receive qty",
       "destinationBin": "Destination bin",
@@ -979,6 +1010,7 @@
       "binLabel": "Bin label",
       "dimension": "Dimension",
       "dimensionPlaceholder": "245/45 R18",
+      "plannedSwapOn": "Planned swap",
       "success": "Tyre set saved",
       "failed": "Failed to save tyre set"
     },
