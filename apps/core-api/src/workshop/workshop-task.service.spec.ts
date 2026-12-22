@@ -117,6 +117,39 @@ describe('WorkshopTaskService', () => {
     });
   });
 
+  it.each([
+    [WorkshopTaskStatus.IN_PROGRESS, 1],
+    [WorkshopTaskStatus.DONE, 0],
+  ])(
+    'takes the order completion lock for a %s task set to DONE %i times (AUT-3188)',
+    async (currentStatus, locks) => {
+      mockPrisma.workshopTask.findFirst.mockResolvedValue({
+        id: 't-1',
+        status: currentStatus,
+        workshop_order_id: 'wo-1',
+        workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
+      });
+      mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.workshopTask.findMany.mockResolvedValue([
+        { status: WorkshopTaskStatus.DONE },
+      ]);
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+        status: WorkshopOrderStatus.IN_PROGRESS,
+      });
+      mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
+      jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+
+      await service.updateTask('wo-1', 't-1', {
+        status: WorkshopTaskStatus.DONE,
+      });
+
+      const completionLocks = mockPrisma.$executeRaw.mock.calls.filter((call) =>
+        String(call[1]).startsWith('workshop_order_completion:'),
+      );
+      expect(completionLocks).toHaveLength(locks);
+    },
+  );
+
   describe('ready email opt-in (AUT-2624)', () => {
     beforeEach(() => {
       mockPrisma.workshopTask.findFirst.mockResolvedValue({
@@ -311,6 +344,7 @@ describe('WorkshopTaskService', () => {
       body: null,
       status: 'OPEN',
       external_ref: 'CAMP-1',
+      due_date: null,
       resolved_at: null,
       resolved_workshop_order_id: 'wo-1',
     };

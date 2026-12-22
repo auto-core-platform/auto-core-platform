@@ -346,7 +346,8 @@ export type VehiclePurchase = {
   first_registration_date: string | null
   fuel_type: string | null
   power_kw: number | null
-  purchase_price: string | number
+  /** Absent without `vehicle_stock.cost.read` once the purchase is no longer a draft. */
+  purchase_price?: string | number
   location_id: string | null
   vehicle_id: string | null
   customer?: {
@@ -445,7 +446,20 @@ export type CreateVehiclePurchaseInput = {
   location_id?: string
 }
 
-export type PatchVehiclePurchaseInput = Partial<CreateVehiclePurchaseInput>
+/** Optional vehicle details of a purchase; an update clears one by sending `null`. */
+type ClearablePurchaseField =
+  | 'plate'
+  | 'color'
+  | 'mileage'
+  | 'key_number'
+  | 'registration_certificate_no'
+  | 'first_registration_date'
+  | 'fuel_type'
+  | 'power_kw'
+
+export type PatchVehiclePurchaseInput = Partial<Omit<CreateVehiclePurchaseInput, ClearablePurchaseField>> & {
+  [Field in ClearablePurchaseField]?: CreateVehiclePurchaseInput[Field] | null
+}
 
 export type PatchVehicleStockInput = {
   location_id?: string | null

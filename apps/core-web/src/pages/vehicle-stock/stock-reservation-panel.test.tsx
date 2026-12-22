@@ -9,6 +9,7 @@ import { StockReservation } from './stock-reservation-panel'
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/customers', () => ({
+  useCustomer: (id: string) => ({ data: id === 'cust-1' ? { block_level: 'ALL', block_reason: 'Offene Posten' } : undefined }),
   useCustomers: () => ({ data: { data: [{ id: 'cust-9', type: 'PRIVATE', first_name: 'Pilot', last_name: 'Customer' }] } }),
 }))
 
@@ -45,6 +46,13 @@ describe('StockReservation', () => {
     expect(screen.getByText(t.none)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.reserve })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t.release })).not.toBeInTheDocument()
+  })
+
+  it('WHEN the reserving customer is blocked THEN the dialog says so with the reason (AUT-3573)', async () => {
+    renderPanel(reservedVehicle)
+    fireEvent.click(screen.getByRole('button', { name: t.change }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: t.confirm.change.action }))
+    expect(await screen.findByTestId('buyer-blocked')).toHaveTextContent('Kunde gesperrt: Offene Posten')
   })
 
   it('WHEN the release question is cancelled THEN nothing is saved', async () => {
@@ -105,7 +113,7 @@ describe('StockReservation', () => {
     fireEvent.click(screen.getByRole('button', { name: t.change }))
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: t.confirm.change.action }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByLabelText(t.deposit)).toHaveValue('500')
+    expect(within(dialog).getByLabelText(t.deposit)).toHaveValue('500,00')
     fireEvent.click(within(dialog).getByRole('combobox'))
     fireEvent.click(await screen.findByText('Pilot Customer'))
     expect(within(dialog).getByLabelText(t.deposit)).toHaveValue('')

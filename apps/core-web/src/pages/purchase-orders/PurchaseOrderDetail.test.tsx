@@ -156,14 +156,14 @@ describe('PurchaseOrderDetail autosave', () => {
       </QueryClientProvider>,
     )
 
-  it('flushes a pending quantity autosave before marking the PO as sent', async () => {
+  it('commits an open quantity field before marking the PO as sent', async () => {
     vi.useFakeTimers()
     renderPage()
 
     fireEvent.click(screen.getByText('1', { selector: '.cursor-pointer' }))
     const qtyInput = screen
       .getAllByDisplayValue('1')
-      .find((element) => element.getAttribute('min') === '1')
+      .find((element) => element.getAttribute('aria-label') === 'Menge BRK-001')
     expect(qtyInput).toBeDefined()
     fireEvent.change(qtyInput!, {
       target: { value: '5' },
@@ -720,43 +720,157 @@ describe('PurchaseOrderDetail behavior', () => {
     it('opens an editor with the current quantity and closes it on Escape', () => {
       renderPage()
       openEditor()
-      const input = screen.getByRole('spinbutton')
-      expect(input).toHaveValue(1)
+      const input = screen.getByRole('textbox', { name: 'Menge BRK-001' })
+      expect(input).toHaveValue('1')
       fireEvent.keyDown(input, { key: 'Escape' })
-      expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: 'Menge BRK-001' })).not.toBeInTheDocument()
       expect(updateMutateAsync).not.toHaveBeenCalled()
     })
 
     it('closes without saving on blur when the value is unchanged', async () => {
       renderPage()
       openEditor()
-      fireEvent.blur(screen.getByRole('spinbutton'))
+      fireEvent.blur(screen.getByRole('textbox', { name: 'Menge BRK-001' }))
       await advance(1000)
-      expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: 'Menge BRK-001' })).not.toBeInTheDocument()
       expect(updateMutateAsync).not.toHaveBeenCalled()
     })
 
-    it('autosaves a changed quantity after the debounce and shows the saved indicator', async () => {
+    it.each(['DRAFT', 'SENT'])(
+      'WHEN a %s order quantity is typed and Escape is pressed after a long pause THEN nothing is saved and the old value returns',
+      async (status) => {
+        setPo({ ...draftPurchaseOrder, status })
+        renderPage()
+        if (status === 'SENT') unlockOrder()
+        openEditor()
+        fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '55' } })
+        await advance(5000)
+        fireEvent.keyDown(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { key: 'Escape' })
+        await advance(5000)
+        expect(updateMutateAsync).not.toHaveBeenCalled()
+        expect(screen.getByRole('button', { name: '1' })).toBeInTheDocument()
+      },
+    )
+
+    it('saves only the committed value, without intermediate states, and shows the saved indicator', async () => {
       renderPage()
       openEditor()
-      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '4' } })
-
-      await advance(700)
+      fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '5' } })
+      await advance(5000)
+      fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '55' } })
+      await advance(5000)
       expect(updateMutateAsync).not.toHaveBeenCalled()
-      await advance(100)
+
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { key: 'Enter' })
+      await advance(0)
+      expect(updateMutateAsync).toHaveBeenCalledTimes(1)
       expect(updateMutateAsync).toHaveBeenCalledWith({
         orderId: 'po-1',
         itemId: 'item-1',
-        updates: { quantity: 4 },
+        updates: { quantity: 55 },
       })
       expect(screen.getByText(deCommon.documentSave.saved)).toBeInTheDocument()
+    })
+
+    it('closes without saving on Enter when the value is unchanged', async () => {
+      renderPage()
+      openEditor()
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { key: 'Enter' })
+      await advance(0)
+      expect(screen.queryByRole('textbox', { name: 'Menge BRK-001' })).not.toBeInTheDocument()
+      expect(updateMutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('WHEN the field was left and the save still runs THEN mark-as-sent waits for it', async () => {
+      let finishSave: () => void = () => {}
+      updateMutateAsync.mockReturnValue(new Promise<void>((resolve) => { finishSave = resolve }))
+      renderPage()
+      openEditor()
+      fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '6' } })
+      fireEvent.blur(screen.getByRole('textbox', { name: 'Menge BRK-001' }))
+      fireEvent.click(screen.getByRole('button', { name: deFinance.actions.markAsSent }))
+      await advance(1000)
+      expect(markAsSentAsync).not.toHaveBeenCalled()
+
+      await act(async () => finishSave())
+      await advance(0)
+      expect(markAsSentAsync).toHaveBeenCalledWith('po-1')
+      expect(updateMutateAsync).toHaveBeenCalledTimes(1)
+    })
+
+    const holdSave = () => {
+      let settle = { resolve: () => {}, reject: () => {} }
+      updateMutateAsync.mockReturnValue(
+        new Promise<void>((resolve, reject) => {
+          settle = { resolve: () => resolve(), reject: () => reject(new Error('rejected')) }
+        }),
+      )
+      return { resolve: () => act(async () => settle.resolve()), reject: () => act(async () => settle.reject()) }
+    }
+    const typeQuantity = (value: string) =>
+      fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value } })
+    const markAsSentButton = () => screen.getByRole('button', { name: deFinance.actions.markAsSent })
+
+    it('WHEN the save is rejected THEN the order is not marked as sent until the line was opened again', async () => {
+      const save = holdSave()
+      renderPage()
+      openEditor()
+      typeQuantity('100000')
+      fireEvent.click(markAsSentButton())
+      await save.reject()
+      await advance(0)
+      expect(markAsSentAsync).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith(detail.toast.quantityNotSaved)
+
+      fireEvent.click(markAsSentButton())
+      await advance(0)
+      expect(markAsSentAsync).not.toHaveBeenCalled()
+
+      openEditor()
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { key: 'Escape' })
+      fireEvent.click(markAsSentButton())
+      await advance(0)
+      expect(markAsSentAsync).toHaveBeenCalledWith('po-1')
+    })
+
+    it('WHEN the save fails while the send dialog is open THEN nothing is sent', async () => {
+      const sendAsync = vi.fn().mockResolvedValue({})
+      asMock(purchaseOrderApi.useSendPurchaseOrder).mockReturnValue({ mutateAsync: sendAsync, isPending: false })
+      const save = holdSave()
+      renderPage()
+      openEditor()
+      typeQuantity('6')
+      fireEvent.blur(screen.getByRole('textbox', { name: 'Menge BRK-001' }))
+      fireEvent.click(screen.getByRole('button', { name: deFinance.actions.send }))
+      await save.reject()
+      const dialog = within(screen.getByRole('dialog'))
+      fireEvent.change(dialog.getByLabelText(detail.send.recipient), { target: { value: 'sales@teilehandel.example' } })
+      fireEvent.click(dialog.getByRole('button', { name: detail.send.submit }))
+      await advance(0)
+      expect(sendAsync).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith(detail.toast.quantityNotSaved)
+    })
+
+    it('WHEN mark-as-sent is triggered twice while the save is running THEN it runs once', async () => {
+      const save = holdSave()
+      renderPage()
+      openEditor()
+      typeQuantity('6')
+      fireEvent.click(markAsSentButton())
+      expect(markAsSentButton()).toBeDisabled()
+      act(() => {
+        runPurchaseOrderDetailMarkSent('po-1')
+      })
+      await save.resolve()
+      await advance(0)
+      expect(markAsSentAsync).toHaveBeenCalledTimes(1)
     })
 
     it('does not autosave an invalid or unchanged quantity', async () => {
       renderPage()
       openEditor()
-      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '0' } })
-      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '01' } })
+      fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '0' } })
+      fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '01' } })
       await advance(1000)
       expect(updateMutateAsync).not.toHaveBeenCalled()
     })
@@ -764,10 +878,10 @@ describe('PurchaseOrderDetail behavior', () => {
     it.each(['0', '-1'])('WHEN the quantity %s is typed THEN the field shows a message and nothing is saved', async (value) => {
       renderPage()
       openEditor()
-      const input = screen.getByRole('spinbutton', { name: 'Menge BRK-001' })
+      const input = screen.getByRole('textbox', { name: 'Menge BRK-001' })
       fireEvent.change(input, { target: { value } })
       expect(screen.getByRole('alert')).toHaveTextContent(detail.quantityInvalid)
-      const invalid = screen.getByRole('spinbutton', { name: 'Menge BRK-001' })
+      const invalid = screen.getByRole('textbox', { name: 'Menge BRK-001' })
       expect(invalid).toHaveAttribute('aria-invalid', 'true')
       expect(invalid).toHaveAccessibleDescription(detail.quantityInvalid)
       fireEvent.change(invalid, { target: { value: '3' } })
@@ -779,37 +893,37 @@ describe('PurchaseOrderDetail behavior', () => {
     it('saves immediately on blur with a changed value and closes the editor', async () => {
       renderPage()
       openEditor()
-      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '6' } })
-      fireEvent.blur(screen.getByRole('spinbutton'))
+      fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '6' } })
+      fireEvent.blur(screen.getByRole('textbox', { name: 'Menge BRK-001' }))
       await advance(0)
       expect(updateMutateAsync).toHaveBeenCalledWith({
         orderId: 'po-1',
         itemId: 'item-1',
         updates: { quantity: 6 },
       })
-      expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: 'Menge BRK-001' })).not.toBeInTheDocument()
     })
 
     it('saves immediately on Enter', async () => {
       renderPage()
       openEditor()
-      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '7' } })
-      fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' })
+      fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '7' } })
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { key: 'Enter' })
       await advance(0)
       expect(updateMutateAsync).toHaveBeenCalledTimes(1)
       expect(updateMutateAsync).toHaveBeenCalledWith(
         expect.objectContaining({ updates: { quantity: 7 } }),
       )
-      expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: 'Menge BRK-001' })).not.toBeInTheDocument()
     })
 
     it('keeps the editor open and saves nothing for a non-positive quantity on Enter', async () => {
       renderPage()
       openEditor()
-      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '0' } })
-      fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' })
+      fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '0' } })
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { key: 'Enter' })
       await advance(1000)
-      expect(screen.getByRole('spinbutton')).toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: 'Menge BRK-001' })).toBeInTheDocument()
       expect(updateMutateAsync).not.toHaveBeenCalled()
     })
 
@@ -820,18 +934,18 @@ describe('PurchaseOrderDetail behavior', () => {
       })
       renderPage()
       fireEvent.click(screen.getByRole('button', { name: '5' }))
-      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2' } })
-      fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' })
+      fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '2' } })
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { key: 'Enter' })
 
       expect(toast.error).toHaveBeenCalledWith(detail.toast.invalidQuantity, {
         description: 'Menge kann nicht unter 3 (bereits empfangen) reduziert werden',
       })
-      expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: 'Menge BRK-001' })).not.toBeInTheDocument()
       expect(updateMutateAsync).not.toHaveBeenCalled()
     })
 
     it.each(['Enter', 'blur'])(
-      'cancels the pending autosave when %s refuses a quantity below the received one',
+      'saves nothing when %s refuses a quantity below the received one',
       async (trigger) => {
         setPo({
           ...draftPurchaseOrder,
@@ -839,11 +953,11 @@ describe('PurchaseOrderDetail behavior', () => {
         })
         renderPage()
         fireEvent.click(screen.getByRole('button', { name: '5' }))
-        fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2' } })
+        fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '2' } })
         if (trigger === 'Enter') {
-          fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' })
+          fireEvent.keyDown(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { key: 'Enter' })
         } else {
-          fireEvent.blur(screen.getByRole('spinbutton'))
+          fireEvent.blur(screen.getByRole('textbox', { name: 'Menge BRK-001' }))
         }
 
         expect(toast.error).toHaveBeenCalledTimes(1)
@@ -859,8 +973,8 @@ describe('PurchaseOrderDetail behavior', () => {
         renderPage()
         unlockOrder()
         openEditor()
-        fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '4' } })
-        fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' })
+        fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '4' } })
+        fireEvent.keyDown(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { key: 'Enter' })
         await advance(0)
         expect(updateMutateAsync).toHaveBeenCalledWith({
           orderId: 'po-1',
@@ -878,7 +992,7 @@ describe('PurchaseOrderDetail behavior', () => {
         renderPage()
         unlockOrder()
         openEditor()
-        fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '4' } })
+        fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '4' } })
         await advance(1000)
         expect(updateMutateAsync).not.toHaveBeenCalled()
         expect(toast.success).not.toHaveBeenCalled()
@@ -896,9 +1010,9 @@ describe('PurchaseOrderDetail behavior', () => {
         renderPage()
         unlockOrder()
         fireEvent.click(screen.getByRole('button', { name: '10' }))
-        fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2' } })
+        fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '2' } })
         await advance(1000)
-        fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' })
+        fireEvent.keyDown(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { key: 'Enter' })
         await advance(1000)
         expect(toast.error).toHaveBeenCalledTimes(1)
         expect(toast.error).toHaveBeenCalledWith(detail.toast.invalidQuantity, {
@@ -995,7 +1109,7 @@ describe('PurchaseOrderDetail behavior', () => {
     it('does not flush an invalid pending quantity', async () => {
       renderPage()
       openEditor()
-      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '0' } })
+      fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '0' } })
       fireEvent.click(screen.getByRole('button', { name: deFinance.actions.markAsSent }))
       await act(async () => {
         await Promise.resolve()
@@ -1257,16 +1371,14 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(searchInput()).toHaveValue('BRK-002 · Brake disc')
     })
 
-    it.each(['0', 'abc', '-2'])('rejects the quantity "%s" with a toast and no mutation', async (value) => {
+    it.each(['0', 'abc', '-2', ''])('WHEN the quantity "%s" is entered THEN a message shows at the field and nothing is sent', async (value) => {
       renderPage()
       await typeSearch('brk')
       fireEvent.keyDown(searchInput(), { key: 'Enter' })
       fireEvent.change(qtyInput(), { target: { value } })
       fireEvent.click(addButton())
 
-      expect(toast.error).toHaveBeenCalledWith(detail.toast.invalidQuantity, {
-        description: detail.toast.positiveQuantity,
-      })
+      expect(qtyInput()).toHaveAccessibleDescription(detail.quantityInvalid)
       expect(addMutate).not.toHaveBeenCalled()
       expect(updateMutate).not.toHaveBeenCalled()
     })
@@ -1364,7 +1476,7 @@ describe('PurchaseOrderDetail behavior', () => {
     it('submits the positive quantities, shows a success toast and closes on success', () => {
       succeedWith(receiveMutate)
       const dialog = openDialog()
-      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+      fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '1' } })
       fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
 
       expect(receiveMutate).toHaveBeenCalledWith(
@@ -1399,7 +1511,7 @@ describe('PurchaseOrderDetail behavior', () => {
       fireEvent.change(dialog.getByLabelText(detail.receiveDialog.note), {
         target: { value: 'Karton beschädigt' },
       })
-      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+      fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '1' } })
       fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
 
       expect(receiveMutate.mock.calls[0][0]).toEqual({
@@ -1419,7 +1531,7 @@ describe('PurchaseOrderDetail behavior', () => {
 
     it('asks accept or return for a quantity above the rest and blocks the receipt until chosen', () => {
       const dialog = openDialog()
-      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '3' } })
+      fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '3' } })
 
       expect(dialog.getByText('2 Stück mehr als bestellt')).toBeInTheDocument()
       const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
@@ -1434,7 +1546,7 @@ describe('PurchaseOrderDetail behavior', () => {
     ] as const)('sends the %s decision with an over-delivery', (key, decision) => {
       succeedWith(receiveMutate)
       const dialog = openDialog()
-      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '3' } })
+      fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '3' } })
       fireEvent.click(dialog.getByRole('radio', { name: detail.receiveDialog.overDelivery[key] }))
       fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
 
@@ -1450,7 +1562,7 @@ describe('PurchaseOrderDetail behavior', () => {
 
     it('names the open over-delivery decision under the disabled confirm button until one is picked', () => {
       const dialog = openDialog()
-      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '3' } })
+      fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '3' } })
       const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
       const reason = dialog.getByTestId('disabled-reason')
       expect(confirm).toBeDisabled()
@@ -1465,7 +1577,7 @@ describe('PurchaseOrderDetail behavior', () => {
     it('sends no decision and asks for none when the quantity fits the rest', () => {
       succeedWith(receiveMutate)
       const dialog = openDialog()
-      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+      fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '1' } })
 
       expect(dialog.queryByTestId('over-delivery-item-1')).not.toBeInTheDocument()
       fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
@@ -1476,7 +1588,7 @@ describe('PurchaseOrderDetail behavior', () => {
       const dialog = openDialog()
       expect(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })).toBeDisabled()
       expect(dialog.getByTestId('disabled-reason')).toHaveTextContent(detail.receiveDialog.quantityRequired)
-      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+      fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '1' } })
       expect(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })).toBeEnabled()
       expect(dialog.queryByTestId('disabled-reason')).not.toBeInTheDocument()
     })
@@ -1489,7 +1601,7 @@ describe('PurchaseOrderDetail behavior', () => {
     it('blocks the receipt while the warehouses are still loading', () => {
       asMock(locationsApi.useLocations).mockReturnValue({ data: undefined, isLoading: true })
       const dialog = openDialog()
-      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+      fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '1' } })
       expect(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })).toBeDisabled()
     })
 
@@ -1497,7 +1609,7 @@ describe('PurchaseOrderDetail behavior', () => {
       succeedWith(receiveMutate)
       const dialog = openDialog()
       expect(dialog.queryByLabelText(detail.receiveDialog.warehouse)).not.toBeInTheDocument()
-      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+      fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '1' } })
       fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
       expect(receiveMutate.mock.calls[0][0]).not.toHaveProperty('warehouseRootId')
     })
@@ -1522,7 +1634,7 @@ describe('PurchaseOrderDetail behavior', () => {
         succeedWith(receiveMutate)
         const dialog = openDialog()
         expect(dialog.getByRole('combobox')).toHaveTextContent(/WH-VIE-01/)
-        fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+        fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '1' } })
         fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
         expect(receiveMutate.mock.calls[0][0]).toMatchObject({ warehouseRootId: 'wh-parts' })
       })
@@ -1534,7 +1646,7 @@ describe('PurchaseOrderDetail behavior', () => {
         ])
         const dialog = openDialog()
         expect(dialog.getByText(detail.receiveDialog.warehousePlaceholder)).toBeInTheDocument()
-        fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+        fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '1' } })
         const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
         expect(confirm).toBeDisabled()
         expect(dialog.getByText(detail.receiveDialog.warehouseRequired)).toBeInTheDocument()
@@ -1563,7 +1675,7 @@ describe('PurchaseOrderDetail behavior', () => {
         const label = dialog.getByText(detail.receiveDialog.warehouse)
         expect(label.className).toContain("after:content-['*']")
         expect(dialog.getByRole('combobox')).toHaveAttribute('aria-required', 'true')
-        fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+        fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '1' } })
         const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
         const reason = dialog.getByTestId('disabled-reason')
         expect(reason).toHaveTextContent(detail.receiveDialog.warehouseRequired)
@@ -1582,7 +1694,7 @@ describe('PurchaseOrderDetail behavior', () => {
       it('sends the chosen warehouse with the receipt', async () => {
         succeedWith(receiveMutate)
         const dialog = openDialog()
-        fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+        fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '1' } })
         fireEvent.click(dialog.getByRole('combobox'))
         fireEvent.click(await screen.findByRole('option', { name: /WH-VIE-01/ }))
         fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
@@ -1601,7 +1713,7 @@ describe('PurchaseOrderDetail behavior', () => {
     it('reports a failed receipt and keeps the dialog open', () => {
       failWith(receiveMutate)
       const dialog = openDialog()
-      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+      fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '1' } })
       fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
 
       expect(toast.error).toHaveBeenCalledWith(detail.toast.receiveFailed)
@@ -1763,7 +1875,11 @@ describe('PurchaseOrderReceipts', () => {
   }
   const renderReceipts = (query: unknown) => {
     asMock(purchaseOrderApi.usePurchaseOrderReceipts).mockReturnValue(query)
-    return render(<PurchaseOrderReceipts po={po as never} />)
+    return render(
+      <MemoryRouter>
+        <PurchaseOrderReceipts po={po as never} />
+      </MemoryRouter>,
+    )
   }
 
   afterEach(() => cleanup())

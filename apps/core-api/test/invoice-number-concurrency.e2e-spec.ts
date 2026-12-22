@@ -16,7 +16,8 @@ describe('Invoice numbering concurrency (e2e)', () => {
   });
 
   afterAll(async () => {
-    if (originalWriterFlag === undefined) delete process.env.INVOICE_BRANDING_WRITER_ENABLED;
+    if (originalWriterFlag === undefined)
+      delete process.env.INVOICE_BRANDING_WRITER_ENABLED;
     else process.env.INVOICE_BRANDING_WRITER_ENABLED = originalWriterFlag;
     await disposeSalesInvoiceSuite(suite);
   });
@@ -122,9 +123,7 @@ describe('Invoice numbering concurrency (e2e)', () => {
       ),
     );
 
-    expect(responses.map((res) => res.status)).toEqual(
-      Array(count).fill(200),
-    );
+    expect(responses.map((res) => res.status)).toEqual(Array(count).fill(200));
 
     responses.forEach(({ body }, index) => {
       expect(body.draft_number).toMatch(/^RE-D-[1-9]\d*$/);
@@ -142,6 +141,101 @@ describe('Invoice numbering concurrency (e2e)', () => {
     const expectedStart = sequenceNumbers[0];
     expect(sequenceNumbers).toEqual(
       Array.from({ length: count }, (_, idx) => expectedStart + idx),
+    );
+  });
+
+  // AUT-3469: lowering the next number while invoices finalize never hands out a number twice.
+  it('keeps numbers unique when the next number is lowered during parallel finalizations', async () => {
+    const { app, authToken } = suite;
+    const http = () => app.getHttpServer();
+    const auth = `Bearer ${authToken}`;
+    const drafts: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      drafts.push((await createDraftInvoice(`Lowered item ${i + 1}`)).body.id);
+    }
+    const finalize = (id: string) =>
+      request(http())
+        .put(`/api/sales/invoices/${id}/finalize`)
+        .set('Authorization', auth);
+    const first = await finalize(drafts[0]).expect(200);
+    const highest = Number(first.body.invoice_number.split('-').at(-1));
+    const setNext = (value: number) =>
+      request(http())
+        .patch('/api/finance/settings')
+        .set('Authorization', auth)
+        .send({ next_invoice_number: value });
+    await setNext(highest + 500).expect(200);
+
+    const [lowered, ...finalized] = await Promise.all([
+      setNext(highest + 1),
+      ...drafts.slice(1).map(finalize),
+    ]);
+
+    // Either the lowering won the lock, or an invoice was numbered first and blocks it.
+    expect([200, 409]).toContain(lowered.status);
+    expect(finalized.map((res) => res.status)).toEqual(Array(5).fill(200));
+    const numbers = finalized.map((res) => res.body.invoice_number as string);
+    expect(new Set(numbers).size).toBe(5);
+    expect(numbers).not.toContain(first.body.invoice_number);
+  });
+
+  // AUT-3468: a prefix without {YYYY} has its own empty circle next to the issued numbers
+  it('rejects a series that hits issued numbers, explains the taken number at issuance and issues after the named number', async () => {
+    const { app, authToken, prisma, tenantId } = suite;
+    const api = request(app.getHttpServer());
+    const patch = (body: Record<string, unknown>) =>
+      api
+        .patch('/api/finance/settings')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+    const finalize = (id: string) =>
+      api
+        .put(`/api/sales/invoices/${id}/finalize`)
+        .set('Authorization', `Bearer ${authToken}`);
+
+    const issued = await prisma.invoice.findMany({
+      where: { tenant_id: tenantId, invoice_number: { not: null } },
+      select: { invoice_number: true },
+    });
+    const numbers = issued.map((row) => row.invoice_number!).sort();
+    const literalPrefix = numbers[0].replace(/\d+$/, '');
+    const highest = Number(numbers[numbers.length - 1].match(/\d+$/)![0]);
+    const before = await patch({}).expect(200);
+
+    const rejected = await patch({
+      invoice_prefix: literalPrefix,
+      next_invoice_number: 1,
+    }).expect(409);
+    expect(rejected.body).toMatchObject({
+      code: 'INVOICE_NUMBER_ALREADY_USED',
+      takenNumber: numbers[0],
+      nextFreeNumber: String(highest + 1),
+    });
+    const after = await patch({}).expect(200);
+    expect(after.body.invoice_prefix).toBe(before.body.invoice_prefix);
+
+    // A tenant that saved such a series before the check existed.
+    await prisma.legalEntityFinanceSettings.updateMany({
+      where: { tenant_id: tenantId },
+      data: { invoice_prefix: literalPrefix },
+    });
+    const draft = (await createDraftInvoice('Taken number')).body;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const conflict = await finalize(draft.id).expect(409);
+      expect(conflict.body).toMatchObject({
+        code: 'INVOICE_NUMBER_ALREADY_USED',
+        takenNumber: numbers[0],
+        nextFreeNumber: String(highest + 1),
+      });
+    }
+
+    await patch({
+      invoice_prefix: literalPrefix,
+      next_invoice_number: highest + 1,
+    }).expect(200);
+    const finalized = await finalize(draft.id).expect(200);
+    expect(finalized.body.invoice_number).toBe(
+      `${literalPrefix}${String(highest + 1).padStart(4, '0')}`,
     );
   });
 });

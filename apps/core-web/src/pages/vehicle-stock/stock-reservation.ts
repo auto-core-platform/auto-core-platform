@@ -44,7 +44,7 @@ export function reservedCustomerName(customer: VehicleStockRow['reserved_for_cus
 
 export function depositText(deposit: VehicleStockDetail['reservation_deposit']): string {
   if (deposit == null || Number(deposit) === 0) return ''
-  return String(Number(deposit)).replace('.', ',')
+  return String(Number(deposit))
 }
 
 /** The reservation a screen showed when the user decided on a write. */

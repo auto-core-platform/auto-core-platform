@@ -30,7 +30,7 @@ test.describe('Invoice draft layout (AUT-1606)', () => {
             expect(box.height, `${suffix} ${index} height`).toBeGreaterThanOrEqual(44)
           }
         }
-        await expect(page.getByLabel(lines.price, { exact: true }).first()).toHaveValue('50.5')
+        await expect(page.getByLabel(lines.price, { exact: true }).first()).toHaveValue('50,50')
         await expect(page.getByLabel(lines.tax, { exact: true }).first()).toHaveValue('20')
         await expect(page.getByText(/€\s101,00/).first()).toBeVisible()
         await expect(page.getByText('€101.00')).toHaveCount(0)

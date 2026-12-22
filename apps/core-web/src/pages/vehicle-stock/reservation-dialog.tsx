@@ -17,6 +17,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { NumberField } from '@/components/vehicle-stock/NumberField'
+import { BuyerBlockNotice, useBuyerBlock } from './buyer-block'
 import { toReservedCustomer } from './reserved-customer'
 import {
   defaultReservationUntil,
@@ -60,10 +62,10 @@ function useReservationForm(vehicle: VehicleStockDetail) {
     setConflict(null)
   }
 
-  const depositValue = deposit.trim() === '' ? null : Number(deposit.replace(',', '.'))
+  const depositValue = deposit === '' ? null : Number(deposit)
   return {
     seen, customer, pickCustomer, until, setUntil, note, setNote, deposit, setDeposit, depositValue,
-    depositInvalid: depositValue !== null && (!Number.isFinite(depositValue) || depositValue < 0),
+    depositInvalid: Number.isNaN(depositValue),
     conflict, setConflict, rebase,
   }
 }
@@ -99,6 +101,7 @@ export function ReservationDialog({
   const { t } = useTranslation('vehicleStock')
   const form = useReservationForm(vehicle)
   const { customer, conflict } = form
+  const buyerBlock = useBuyerBlock(customer?.id, open)
 
   const submit = async () => {
     if (!customer) return
@@ -129,6 +132,7 @@ export function ReservationDialog({
               {t('reservation.customer')}
             </div>
             <CustomerSearch value={customer} onChange={form.pickCustomer} labelledBy="reservation-customer-label" />
+            <BuyerBlockNotice block={buyerBlock} />
           </div>
           <div>
             <Label htmlFor="reservation-until" className="mb-1 text-xs text-muted-foreground">
@@ -152,13 +156,12 @@ export function ReservationDialog({
             <Label htmlFor="reservation-deposit" className="mb-1 text-xs text-muted-foreground">
               {t('reservation.deposit')}
             </Label>
-            <Input
+            <NumberField
+              kind="amount"
               id="reservation-deposit"
-              inputMode="decimal"
               value={form.deposit}
-              aria-invalid={form.depositInvalid}
               className="h-11 md:h-9"
-              onChange={(event) => form.setDeposit(event.target.value)}
+              onValueChange={form.setDeposit}
             />
           </div>
         </div>
