@@ -145,6 +145,9 @@ describe('mechanic-task-transitions', () => {
         workshopTask: {
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
+        laborEntry: {
+          create: jest.fn().mockResolvedValue({ id: 'entry-1' }),
+        },
       } as unknown as Prisma.TransactionClient;
 
       await expect(

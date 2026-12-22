@@ -65,6 +65,10 @@ import {
   LABOR_ENTRY_NOT_FOUND,
 } from './mechanic-error-codes.js';
 import {
+  rethrowAsRunningLaborConflict,
+  runningLaborConflict,
+} from './mechanic-labor-conflict.js';
+import {
   closeLaborEntryAndTransitionTask,
   closeStuckLaborEntry,
   completeLaborAndTask,
@@ -439,12 +443,8 @@ export class MechanicExecutionService {
       openEntryElsewhere.workshop_task.status !==
         WorkshopTaskStatus.IN_PROGRESS;
     if (openEntryElsewhere && !stuckElsewhere) {
-      throw new ConflictException({
-        code: LABOR_ENTRY_ALREADY_OPEN,
-        message:
-          'The mechanic already has an open labor entry. Use the switch endpoint to change tasks.',
-        runningTaskId: openEntryElsewhere.workshop_task_id,
-      });
+      // AUT-3189: a parallel start of this task can commit after the reads above; it then answers like a running task.
+      throw runningLaborConflict(taskId, openEntryElsewhere.workshop_task_id);
     }
     const stuckEntryIds = [
       ...(stuckOnTarget ? [openEntryForTask.id] : []),
@@ -454,30 +454,38 @@ export class MechanicExecutionService {
     const taskWasAlreadyInProgress =
       task.status === WorkshopTaskStatus.IN_PROGRESS;
 
-    await this.prisma.$transaction(async (tx) => {
-      await ensureMechanicClockedIn(tx, {
-        tenantId,
-        employeeId: mechanicId,
-        clockIn,
-      });
-      for (const openEntryId of stuckEntryIds) {
-        await closeStuckLaborEntry(tx, { tenantId, openEntryId });
-      }
-      await startLaborAndTransitionTask(tx, {
-        tenantId,
-        taskId,
-        mechanicId,
-        taskWasAlreadyInProgress,
-      });
+    await this.prisma
+      .$transaction(async (tx) => {
+        await ensureMechanicClockedIn(tx, {
+          tenantId,
+          employeeId: mechanicId,
+          clockIn,
+        });
+        for (const openEntryId of stuckEntryIds) {
+          await closeStuckLaborEntry(tx, { tenantId, openEntryId });
+        }
+        await startLaborAndTransitionTask(tx, {
+          tenantId,
+          taskId,
+          mechanicId,
+          taskWasAlreadyInProgress,
+        });
 
-      // Ensure the parent order is IN_PROGRESS when work begins.
-      await ensureOrderInProgress(
-        tx,
-        this.domainEventStore,
-        tenantId,
-        task.workshop_order_id,
+        // Ensure the parent order is IN_PROGRESS when work begins.
+        await ensureOrderInProgress(
+          tx,
+          this.domainEventStore,
+          tenantId,
+          task.workshop_order_id,
+        );
+      })
+      .catch((error: unknown) =>
+        rethrowAsRunningLaborConflict(this.prisma, error, {
+          tenantId,
+          mechanicId,
+          taskId,
+        }),
       );
-    });
 
     this.emitTaskUpdated(tenantId, taskId, task.workshop_order.site_id);
 
@@ -597,59 +605,67 @@ export class MechanicExecutionService {
     const targetWasAlreadyInProgress =
       targetTask.status === WorkshopTaskStatus.IN_PROGRESS;
 
-    const pushRowIds = await this.prisma.$transaction(async (tx) => {
-      await ensureMechanicClockedIn(tx, {
-        tenantId,
-        employeeId: mechanicId,
-        clockIn: dto.clockIn === true,
-      });
-      // Close previous labor entry and transition previous task.
-      const previousMoved = await closeLaborEntryAndTransitionTask(tx, {
-        tenantId,
-        openEntryId: openEntry.id,
-        taskId: previousTaskId,
-        pauseReason: dto.previousPauseReason,
-        nextTaskStatus: previousTaskNextStatus,
-      });
-      if (stuckOnTarget) {
-        await closeStuckLaborEntry(tx, {
+    const pushRowIds = await this.prisma
+      .$transaction(async (tx) => {
+        await ensureMechanicClockedIn(tx, {
           tenantId,
-          openEntryId: openEntryForTarget.id,
+          employeeId: mechanicId,
+          clockIn: dto.clockIn === true,
         });
-      }
+        // Close previous labor entry and transition previous task.
+        const previousMoved = await closeLaborEntryAndTransitionTask(tx, {
+          tenantId,
+          openEntryId: openEntry.id,
+          taskId: previousTaskId,
+          pauseReason: dto.previousPauseReason,
+          nextTaskStatus: previousTaskNextStatus,
+        });
+        if (stuckOnTarget) {
+          await closeStuckLaborEntry(tx, {
+            tenantId,
+            openEntryId: openEntryForTarget.id,
+          });
+        }
 
-      // Advisor notice for the shelved task, in the same transaction as its transition (only if it really moved).
-      const waitingRows =
-        previousMoved &&
-        dto.previousPauseReason === LaborPauseReason.WAITING_CUSTOMER
-          ? await this.writeWaitingCustomerNotices(tx, {
-              tenantId,
-              taskId: previousTaskId,
-              workshopOrderId: previousOrderId,
-              siteId: openEntry.workshop_task.workshop_order.site_id,
-              mechanicEmployeeId: mechanicId,
-              laborEntryId: openEntry.id,
-            })
-          : [];
+        // Advisor notice for the shelved task, in the same transaction as its transition (only if it really moved).
+        const waitingRows =
+          previousMoved &&
+          dto.previousPauseReason === LaborPauseReason.WAITING_CUSTOMER
+            ? await this.writeWaitingCustomerNotices(tx, {
+                tenantId,
+                taskId: previousTaskId,
+                workshopOrderId: previousOrderId,
+                siteId: openEntry.workshop_task.workshop_order.site_id,
+                mechanicEmployeeId: mechanicId,
+                laborEntryId: openEntry.id,
+              })
+            : [];
 
-      // Open new labor entry and transition target task.
-      await startLaborAndTransitionTask(tx, {
-        tenantId,
-        taskId,
-        mechanicId,
-        taskWasAlreadyInProgress: targetWasAlreadyInProgress,
-        taskLabel: `Target task ${taskId}`,
-      });
+        // Open new labor entry and transition target task.
+        await startLaborAndTransitionTask(tx, {
+          tenantId,
+          taskId,
+          mechanicId,
+          taskWasAlreadyInProgress: targetWasAlreadyInProgress,
+          taskLabel: `Target task ${taskId}`,
+        });
 
-      // Ensure the parent order is IN_PROGRESS.
-      await ensureOrderInProgress(
-        tx,
-        this.domainEventStore,
-        tenantId,
-        targetTask.workshop_order_id,
+        // Ensure the parent order is IN_PROGRESS.
+        await ensureOrderInProgress(
+          tx,
+          this.domainEventStore,
+          tenantId,
+          targetTask.workshop_order_id,
+        );
+        return waitingRows;
+      })
+      .catch((error: unknown) =>
+        rethrowAsRunningLaborConflict(this.prisma, error, {
+          tenantId,
+          mechanicId,
+          taskId,
+        }),
       );
-      return waitingRows;
-    });
     await this.pushNotifier.wakeUp(tenantId, pushRowIds);
 
     // Emit realtime for both the previous task and the target task.
