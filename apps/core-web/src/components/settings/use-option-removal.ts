@@ -1,8 +1,10 @@
 import * as React from 'react'
 import {
   fetchCustomFieldUsage,
+  useUpdateCustomFieldDefinition,
   type CustomFieldDefinition,
   type CustomFieldOptionReplacement,
+  type UpdateCustomFieldDefinitionPayload,
 } from '@/api/custom-fields'
 
 export type UsedOption = { value: string; count: number }
@@ -10,10 +12,11 @@ export type UsedOption = { value: string; count: number }
 type Question = { signature: string; used: UsedOption[] }
 
 /**
- * AUT-3531: before SELECT options in use are removed, the admin sees how many records hold them.
- * `confirm` returns the conversions to send, or `null` when the question is now on screen first.
+ * Update of a definition. AUT-3531: before SELECT options in use are removed, the admin sees how many
+ * records hold them.
  */
-export function useOptionRemoval() {
+export function useDefinitionUpdate() {
+  const mutation = useUpdateCustomFieldDefinition()
   const [question, setQuestion] = React.useState<Question | null>(null)
   const [targets, setTargets] = React.useState<Record<string, string>>({})
   const [checking, setChecking] = React.useState(false)
@@ -55,7 +58,27 @@ export function useOptionRemoval() {
     }
   }
 
+  /** Saves the definition; `false` when the question about removed options is now on screen first. */
+  const save = async (
+    definition: CustomFieldDefinition,
+    data: UpdateCustomFieldDefinitionPayload,
+    options: string[],
+  ) => {
+    const isSelect = definition.type === 'SELECT'
+    const replacements = isSelect ? await confirm(definition, options) : []
+    if (replacements === null) return false
+    await mutation.mutateAsync({
+      id: definition.id,
+      data: {
+        ...data,
+        ...(isSelect ? { options } : {}),
+        ...(replacements.length > 0 ? { option_replacements: replacements } : {}),
+      },
+    })
+    return true
+  }
+
   const setTarget = (value: string, to: string) => setTargets((current) => ({ ...current, [value]: to }))
 
-  return { questionFor, targets, setTarget, confirm, checking, reset }
+  return { questionFor, targets, setTarget, save, reset, isPending: mutation.isPending || checking }
 }

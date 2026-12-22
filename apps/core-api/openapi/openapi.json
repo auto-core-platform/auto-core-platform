@@ -44689,11 +44689,13 @@
         "properties": {
           "from": {
             "type": "string",
-            "description": "Removed option whose stored values move."
+            "description": "Removed option whose stored values move.",
+            "maxLength": 100
           },
           "to": {
             "type": "string",
-            "description": "One of the new options."
+            "description": "One of the new options.",
+            "maxLength": 100
           }
         },
         "required": [

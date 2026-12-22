@@ -6,7 +6,8 @@ import type { UsedOption } from './use-option-removal'
 
 type Props = {
   entity: CustomFieldEntity
-  used: UsedOption[]
+  /** Removed options in use; `null` while there is nothing to ask. */
+  used: UsedOption[] | null
   options: string[]
   targets: Record<string, string>
   onTarget: (value: string, to: string) => void
@@ -15,6 +16,7 @@ type Props = {
 /** AUT-3531: per removed option in use, convert the stored values or keep them. */
 export function OptionRemovalQuestion({ entity, used, options, targets, onTarget }: Props) {
   const { t } = useTranslation('settings')
+  if (!used) return null
   return (
     <div role="alert" data-testid="option-removal-question" className="space-y-3 rounded-md border border-warning/40 bg-muted/50 p-3">
       {used.map(({ value, count }) => (

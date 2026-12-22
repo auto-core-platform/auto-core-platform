@@ -18,6 +18,7 @@ export const customFieldKeys = {
   all: ['custom-fields'] as const,
   definitions: (entity?: CustomFieldEntity, includeArchived = false) =>
     [...customFieldKeys.all, 'definitions', entity ?? 'ALL', includeArchived] as const,
+  usage: (id: string | undefined) => [...customFieldKeys.all, 'usage', id] as const,
 }
 
 export function useCustomFieldDefinitions(
@@ -54,7 +55,7 @@ export function fetchCustomFieldUsage(id: string, signal?: AbortSignal) {
 /** Always read fresh: the count is shown right before a destructive change. */
 export function useCustomFieldUsage(id: string | undefined) {
   return useQuery<CustomFieldUsage>({
-    queryKey: [...customFieldKeys.all, 'usage', id],
+    queryKey: customFieldKeys.usage(id),
     enabled: id !== undefined,
     staleTime: 0,
     gcTime: 0,

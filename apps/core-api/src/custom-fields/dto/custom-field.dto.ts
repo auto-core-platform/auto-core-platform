@@ -23,6 +23,7 @@ import {
   MAX_CUSTOM_FIELD_PURPOSE_LENGTH,
   MAX_CUSTOM_FIELD_REORDER_IDS,
   MAX_CUSTOM_FIELD_SELECT_OPTIONS,
+  MAX_CUSTOM_FIELD_SELECT_OPTION_LENGTH,
 } from '../custom-fields.constants.js';
 
 function trimString(value: unknown): unknown {
@@ -120,14 +121,22 @@ export class CreateCustomFieldDefinitionDto {
 }
 
 export class CustomFieldOptionReplacementDto {
-  @ApiProperty({ description: 'Removed option whose stored values move.' })
+  @ApiProperty({
+    description: 'Removed option whose stored values move.',
+    maxLength: MAX_CUSTOM_FIELD_SELECT_OPTION_LENGTH,
+  })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(MAX_CUSTOM_FIELD_SELECT_OPTION_LENGTH)
   from!: string;
 
-  @ApiProperty({ description: 'One of the new options.' })
+  @ApiProperty({
+    description: 'One of the new options.',
+    maxLength: MAX_CUSTOM_FIELD_SELECT_OPTION_LENGTH,
+  })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(MAX_CUSTOM_FIELD_SELECT_OPTION_LENGTH)
   to!: string;
 }
 
