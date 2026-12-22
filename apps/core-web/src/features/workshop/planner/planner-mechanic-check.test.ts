@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PlannerBooking } from '@/api/workshop'
 import { checkPlannerMoveMechanic, findMechanicAway, findMechanicOverlap } from './planner-mechanic-check'
 
-const away = [{ employeeId: 'm1', name: 'Florian', startOn: '2026-12-07', endOn: '2026-12-08', leaveId: 'l1' }]
+const away = [{ employeeId: 'm1', name: 'Florian', startOn: '2026-12-07', endOn: '2026-12-08', leaveId: 'l1', dayPart: 'FULL' as const }]
 
 function booking(over: Partial<PlannerBooking>): PlannerBooking {
   return {
@@ -41,6 +41,28 @@ describe('planner mechanic check', () => {
     )
     expect(conflict).toMatchObject({ date: '2026-12-08', bayId: 'b2', mechanicId: 'm1', overlapOrderNumber: null })
     expect(conflict?.away).toBe(away[0])
+  })
+
+  it('allows dropping in the afternoon when leave is only in the morning', () => {
+    const morningAway = [{ ...away[0], startOn: '2026-12-21', endOn: '2026-12-21', dayPart: 'MORNING' as const }]
+    expect(
+      checkPlannerMoveMechanic(
+        booking({}),
+        { bayId: 'b2', startIso: '2026-12-21T13:00:00.000Z', durationMs: 7200000 },
+        [booking({})],
+        morningAway,
+        'Europe/Vienna',
+      ),
+    ).toBeNull()
+    expect(
+      checkPlannerMoveMechanic(
+        booking({}),
+        { bayId: 'b2', startIso: '2026-12-21T08:00:00.000Z', durationMs: 7200000 },
+        [booking({})],
+        morningAway,
+        'Europe/Vienna',
+      )?.away,
+    ).toBe(morningAway[0])
   })
 
   it('flags a double booking and passes a free drop or an unassigned order', () => {

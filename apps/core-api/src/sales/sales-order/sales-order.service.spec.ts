@@ -157,6 +157,7 @@ describe('SalesOrderService', () => {
     status: SalesOrderStatus.DRAFT,
   });
   const revenueGroupDb = {
+    $queryRaw: jest.fn(async () => [{ id: 'site-1', is_active: true }]),
     financeSettings: mockPrisma.financeSettings,
     revenueGroup: mockPrisma.revenueGroup,
     catalogItem: mockPrisma.catalogItem,
@@ -202,6 +203,10 @@ describe('SalesOrderService', () => {
 
     service = module.get<SalesOrderService>(SalesOrderService);
     jest.clearAllMocks();
+    // Row locks: one active site row, or the one locked order row.
+    transactionContext.$queryRaw.mockResolvedValue([
+      { id: 'site-1', is_active: true },
+    ]);
   });
 
   it('does not expose identity resolution state from created sales order vehicles', async () => {
@@ -1203,10 +1208,7 @@ describe('SalesOrderService', () => {
       total_amount: new Prisma.Decimal(20),
       items: [],
     });
-    // The row lock succeeds, the guarded status write finds the order changed.
-    transactionContext.salesOrder.updateMany
-      .mockResolvedValueOnce({ count: 1 })
-      .mockResolvedValueOnce({ count: 0 });
+    transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 0 });
     mockPrisma.$queryRaw.mockResolvedValue([{ id: 'site-1', is_active: true }]);
     mockPrisma.$transaction.mockImplementation(async (callback: any) =>
       callback(transactionContext),
@@ -1238,8 +1240,7 @@ describe('SalesOrderService', () => {
 
     await service.update('so-1', { notes: 'Call customer' });
 
-    // calls[0] is the row lock, calls[1] the field write.
-    const data = transactionContext.salesOrder.updateMany.mock.calls[1][0]
+    const data = transactionContext.salesOrder.updateMany.mock.calls[0][0]
       .data as Record<string, unknown>;
     expect(data).not.toHaveProperty('status');
   });
@@ -1307,7 +1308,7 @@ describe('SalesOrderService', () => {
       mockPrisma.tenantMember.findFirst.mockResolvedValue({ id: 'tm-1' });
       mockPrisma.siteMembership.findFirst.mockResolvedValue({ id: 'sm-2' });
 
-      transactionContext.$queryRaw.mockResolvedValue([
+      transactionContext.$queryRaw.mockResolvedValueOnce([
         { id: 'site-1', is_active: true },
         { id: 'site-2', is_active: true },
       ]);

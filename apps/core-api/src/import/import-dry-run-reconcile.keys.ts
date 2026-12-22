@@ -46,9 +46,31 @@ function trackCustomerKeys(
   groups: Map<string, number[]>,
   row: ImportJobRowReconcileKeySource,
 ): void {
-  const email = normalizedString(row.normalized_json, 'email');
+  // A row planned without the shared e-mail still belongs to its holder's group.
+  const email =
+    normalizedString(row.normalized_json, 'email') ??
+    normalizedString(
+      (row.normalized_json as { email_match?: unknown } | null)?.email_match,
+      'email',
+    );
   if (email) {
     trackKey(groups, `email:${email.toLowerCase()}`, row.row_no);
+  }
+}
+
+function trackVendorKeys(
+  groups: Map<string, number[]>,
+  row: ImportJobRowReconcileKeySource,
+): void {
+  // Rows that target one stored vendor are re-planned together (e-mail-only claims).
+  const vendorId =
+    normalizedString(row.normalized_json, 'target_vendor_id') ??
+    normalizedString(
+      (row.normalized_json as { email_match?: unknown } | null)?.email_match,
+      'vendor_id',
+    );
+  if (vendorId) {
+    trackKey(groups, `vendor:${vendorId}`, row.row_no);
   }
 }
 
@@ -121,6 +143,7 @@ function trackSupplierKeys(
 const ENTITY_ROW_TRACKERS: Partial<Record<ImportEntityType, RowKeyTracker[]>> =
   {
     [ImportEntityType.CUSTOMER]: [trackCustomerKeys],
+    [ImportEntityType.VENDOR]: [trackVendorKeys],
     [ImportEntityType.VEHICLE]: [trackVehicleKeys],
     [ImportEntityType.LABOR_OPERATION]: [trackLaborKeys],
     [ImportEntityType.SUPPLIER_PRICE_LIST]: [trackSupplierKeys],

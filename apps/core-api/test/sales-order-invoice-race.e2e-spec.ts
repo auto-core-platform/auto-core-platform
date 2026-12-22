@@ -4,6 +4,7 @@ import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { waitForBlockedLock } from './helpers/pg-lock-wait.js';
 import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
@@ -37,7 +38,7 @@ describe('Create invoice while the sales order changes (AUT-3357)', () => {
     await teardownTestApp(app, prisma);
   });
 
-  const send = (method: 'post' | 'patch', url: string) =>
+  const send = (method: 'post' | 'patch' | 'put', url: string) =>
     request(app.getHttpServer())
       [method](url)
       .set('Authorization', `Bearer ${authToken}`);
@@ -124,6 +125,39 @@ describe('Create invoice while the sales order changes (AUT-3357)', () => {
     await expectOrderAndDraftEqual(id);
   });
 
+  it('saves a change that names the current order version', async () => {
+    const { id, lineId } = await createOrder();
+    const loaded = await prisma.salesOrder.findFirstOrThrow({ where: { id } });
+
+    await send('patch', `/api/sales-orders/${id}`)
+      .send({
+        expectedUpdatedAt: loaded.updatedAt.toISOString(),
+        items: [{ id: lineId, ...line(500) }],
+      })
+      .expect(200);
+  });
+
+  it(`finalizes while the order status advances, without a deadlock (${RUNS} runs)`, async () => {
+    for (let run = 0; run < RUNS; run += 1) {
+      const { id } = await createOrder();
+      const draft = await send(
+        'post',
+        `/api/sales-orders/${id}/create-invoice`,
+      ).expect(201);
+
+      const [finalized, advanced] = await Promise.all([
+        send('put', `/api/sales/invoices/${draft.body.id}/finalize`),
+        send('patch', `/api/sales-orders/${id}`).send({
+          status: 'IN_PROGRESS',
+        }),
+      ]);
+
+      expect(finalized.status).toBe(200);
+      // Saved first (200), lost the status guard (409), or read INVOICED (400).
+      expect([200, 400, 409]).toContain(advanced.status);
+    }
+  });
+
   it('answers a change that waited behind create-invoice with its own error code', async () => {
     const { id, lineId } = await createOrder();
     let patching: Promise<request.Response> | undefined;
@@ -138,7 +172,7 @@ describe('Create invoice while the sales order changes (AUT-3357)', () => {
         patching = send('patch', `/api/sales-orders/${id}`)
           .send({ items: [{ id: lineId, ...line(500) }] })
           .then((res) => res);
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await waitForBlockedLock(app.get<PrismaService>(PrismaService));
         const order = await tx.salesOrder.findFirstOrThrow({ where: { id } });
         const site = await tx.site.findFirstOrThrow({
           where: { id: order.site_id! },

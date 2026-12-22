@@ -10,7 +10,9 @@ import {
   loadDefaultRevenueGroups,
   revenueGroupColumns,
 } from '../../finance/default-revenue-groups.helpers.js';
+import { lockInvoiceSource } from '../../invoices/invoice-ownership.resolver.js';
 import { computeStandardInvoiceTotals } from '../../invoices/invoice-snapshot-v2.js';
+import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
 import { DOCUMENT_LINE_ORDER } from './document-line-order.js';
 import { buildInvoiceDueDate } from './invoice-line-items.helpers.js';
 import { ensureSalesOrderInvoiceable } from './invoice-sales-order-transition.helpers.js';
@@ -35,21 +37,21 @@ export function orderHasNoItems() {
 
 /**
  * Holds the order row until the transaction ends, so "create invoice" and an
- * order change run one after the other. Touching
- * `updatedAt` takes the lock; every
- * statement after it sees what the previous holder committed.
+ * order change run one after the other; every statement after it sees what the
+ * previous holder committed. It leaves `updatedAt`, the order version, as is.
+ * Callers that need the site lock take it first (finalization's lock order).
  */
 export async function lockSalesOrderRow(
   tx: Prisma.TransactionClient,
-  where: { id: string; tenant_id: string; site_id?: string },
+  tenantId: string,
+  siteIds: readonly string[],
+  salesOrderId: string,
 ): Promise<void> {
-  const { count } = await tx.salesOrder.updateMany({
-    where,
-    data: { updatedAt: new Date() },
+  await lockInvoiceSource(tx, tenantId, siteIds, {
+    sales_order_id: salesOrderId,
+    workshop_order_id: null,
+    vehicle_sale_id: null,
   });
-  if (count === 0) {
-    throw new NotFoundException('Sales order not found');
-  }
 }
 
 /**
@@ -80,11 +82,9 @@ export async function createDraftInvoiceFromOrder(
   params: { tenantId: string; siteId: string; orderId: string },
 ) {
   const { tenantId, siteId, orderId } = params;
-  await lockSalesOrderRow(tx, {
-    id: orderId,
-    tenant_id: tenantId,
-    site_id: siteId,
-  });
+  // The invoice insert needs the site row, so the site is locked before the order.
+  await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+  await lockSalesOrderRow(tx, tenantId, [siteId], orderId);
 
   const order = await tx.salesOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },

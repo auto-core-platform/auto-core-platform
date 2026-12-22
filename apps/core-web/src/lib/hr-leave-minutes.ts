@@ -78,13 +78,32 @@ export function approxLeaveDays(minutes: number, avgMinutesPerWorkday: number): 
 }
 
 /**
+ * Months that count towards the leave allowance of `year`, same rule as the server: 0 before the hire year, from
+ * the hire month on (counted in full) in the hire year, otherwise 12.
+ */
+export function leaveEntitlementMonths(hiredOn: string | null | undefined, year: number): number {
+  const match = hiredOn ? /^(\d{4})-(\d{2})-\d{2}/.exec(hiredOn) : null
+  if (!match) return 12
+  const hireYear = Number(match[1])
+  if (hireYear > year) return 0
+  return hireYear < year ? 12 : 13 - Number(match[2])
+}
+
+/** Share of the annual allowance that `months` of 12 give. */
+export function proratedLeaveMinutes(annualMinutes: number, months: number): number {
+  return Math.round((annualMinutes * months) / 12)
+}
+
+/**
  * Remaining leave minutes after the allowance and/or carryover change (null = unchanged).
- * A pro-rated entitlement (hire year) scales with the new allowance, as the server applies it.
+ * The server applies an allowance edit as a difference, pro rata in the hire year (rounding may differ by 1 minute).
+ * `entitledLeaveMinutes` is no basis for it: after a schedule change it also carries leave booked at the old workday.
  */
 export function projectedLeaveRemaining(
   employee: {
     annualLeaveMinutes: number
-    entitledLeaveMinutes: number
+    hiredOn?: string | null
+    leaveBalanceYear: number
     carryoverMinutes: number
     remainingLeaveMinutes: number
   },
@@ -96,11 +115,8 @@ export function projectedLeaveRemaining(
   if (!allowanceChanged && !carryoverChanged) return null
   let delta = 0
   if (allowanceChanged) {
-    const newEntitled =
-      employee.annualLeaveMinutes > 0
-        ? Math.round((employee.entitledLeaveMinutes * newAllowanceMinutes) / employee.annualLeaveMinutes)
-        : newAllowanceMinutes
-    delta += newEntitled - employee.entitledLeaveMinutes
+    const months = leaveEntitlementMonths(employee.hiredOn, employee.leaveBalanceYear)
+    delta += proratedLeaveMinutes(newAllowanceMinutes - employee.annualLeaveMinutes, months)
   }
   if (carryoverChanged) delta += newCarryoverMinutes - employee.carryoverMinutes
   return employee.remainingLeaveMinutes + delta

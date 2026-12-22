@@ -4,6 +4,10 @@ import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { PartsReservationStatus, PurchaseOrderStatus } from '@prisma/client';
 import { CatalogItemResponseDto } from '../../inventory/dto/inventory-response.dto.js';
 import { VendorResponseDto } from '../../vendor/dto/vendor-response.dto.js';
+import {
+  RECEIPT_REVERSAL_BLOCKS,
+  type ReceiptReversalBlock,
+} from '../purchase-receipt-reversal.plan.js';
 
 export class PurchaseOrderJobReservationDto {
   @ApiProperty({
@@ -184,6 +188,17 @@ export class PurchaseReceiptUserResponseDto {
   name!: string | null;
 }
 
+export class PurchaseReceiptReversedResponseDto {
+  @ApiProperty()
+  at!: Date;
+
+  @ApiProperty({ type: String, nullable: true })
+  reason!: string | null;
+
+  @ApiProperty({ type: () => PurchaseReceiptUserResponseDto, nullable: true })
+  by!: PurchaseReceiptUserResponseDto | null;
+}
+
 export class PurchaseReceiptResponseDto {
   @ApiProperty()
   id!: string;
@@ -205,4 +220,18 @@ export class PurchaseReceiptResponseDto {
 
   @ApiProperty({ type: [PurchaseReceiptLineResponseDto] })
   lines!: PurchaseReceiptLineResponseDto[];
+
+  @ApiProperty({
+    type: () => PurchaseReceiptReversedResponseDto,
+    nullable: true,
+    description: 'Set when the receipt was taken back.',
+  })
+  reversed!: PurchaseReceiptReversedResponseDto | null;
+
+  @ApiProperty({
+    enum: RECEIPT_REVERSAL_BLOCKS,
+    nullable: true,
+    description: 'Why the receipt cannot be reversed; null when it can.',
+  })
+  reversal_block!: ReceiptReversalBlock | null;
 }

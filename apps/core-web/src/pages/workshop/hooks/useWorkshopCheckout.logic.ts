@@ -1,4 +1,5 @@
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
+import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { toast } from 'sonner'
 import { parseDiscountValue } from '@/lib/discount'
 import { formatInvoiceNumber } from '@/lib/format'
@@ -270,6 +271,8 @@ export async function executeIssueInvoiceWithDiscounts(params: {
   override?: { overrideCustomerBlock: true; blockOverrideReason: string }
   /** Receives the missing customer fields of a 422 customer-incomplete answer, instead of the generic toast. */
   onCustomerIncomplete?: (fields: MissingCustomerField[]) => void
+  /** Receives a taken invoice number, which the dialog shows with the way to the settings. */
+  onNumberTaken?: (notice: InvoiceNumberTakenNotice) => void
 }): Promise<boolean> {
   const {
     activeInvoiceId,
@@ -280,6 +283,7 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     issueInvoice,
     override,
     onCustomerIncomplete,
+    onNumberTaken,
   } = params
 
   try {
@@ -305,6 +309,11 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     const missing = getMissingCustomerFields(error)
     if (missing.length > 0 && onCustomerIncomplete) {
       onCustomerIncomplete(missing)
+      return false
+    }
+    const numberTaken = invoiceNumberTakenNotice(error)
+    if (numberTaken && onNumberTaken) {
+      onNumberTaken(numberTaken)
       return false
     }
     toast.error(

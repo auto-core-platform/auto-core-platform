@@ -56,6 +56,7 @@ import {
   assertSalesOrderContentEditable,
   touchesSalesOrderContent,
 } from '../helpers/sales-order-update.helpers.js';
+import { assertSalesOrderNotStale } from '../helpers/sales-order-stale.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
@@ -274,6 +275,14 @@ export class SalesOrderService {
   ): Promise<boolean> {
     assertSalesOrderContentEditable(order, updateDto);
 
+    // Fails early, before line checks that would misread lines the other person removed.
+    await assertSalesOrderNotStale(
+      this.prisma,
+      tenantId,
+      order,
+      updateDto.expectedUpdatedAt,
+    );
+
     if (
       updateDto.expectedSiteId !== undefined &&
       order.site_id &&
@@ -354,7 +363,8 @@ export class SalesOrderService {
       customer_id: updateDto.customer_id,
       vehicle_id: updateDto.vehicle_id,
       notes: updateDto.notes,
-      total_amount: replacement?.totalAmount ?? order.total_amount,
+      // Only a line replacement changes the total: a parallel line save keeps its own.
+      total_amount: replacement?.totalAmount,
     };
 
     if (isRetargeting) {
@@ -369,23 +379,25 @@ export class SalesOrderService {
       nextStatus !== undefined && nextStatus !== order.status;
 
     const touchesContent = touchesSalesOrderContent(order, updateDto);
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
     return this.prisma.$transaction(async (tx) => {
-      // Order row first, sites second: "create invoice" takes them in the same order.
-      await lockSalesOrderRow(tx, { id, tenant_id: tenantId });
-      if (touchesContent) {
-        await assertNotInvoicedMeanwhile(tx, tenantId, id);
-      }
-
+      // Sites first, order row second: the order invoice finalization takes them in.
       if (isRetargeting) {
         await lockSitesAndAssertActive(tx, tenantId, [
           persistedSiteId,
           updateDto.siteId!,
         ]);
-        // Picks sit on the old site's pick location, so they go back to their bins first.
-        await this.salesPicks.releaseForOrder(tx, id);
       } else if (statusChanging) {
         await lockSitesAndAssertActive(tx, tenantId, [persistedSiteId]);
+      }
+      await lockSalesOrderRow(tx, tenantId, authorizedSiteIds, id);
+      if (touchesContent) {
+        await assertNotInvoicedMeanwhile(tx, tenantId, id);
+      }
+      if (isRetargeting) {
+        // Picks sit on the old site's pick location, so they go back to their bins first.
+        await this.salesPicks.releaseForOrder(tx, id);
       }
 
       await persistSalesOrderUpdate(tx, {
@@ -397,6 +409,7 @@ export class SalesOrderService {
         currentSiteId: persistedSiteId,
         isRetargeting,
         touchesContent,
+        expectedUpdatedAt: updateDto.expectedUpdatedAt,
       });
 
       if (replacement) {
