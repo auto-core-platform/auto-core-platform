@@ -90,6 +90,12 @@
       "serverConfirmedReason": "Undoing an issue posts a counter-booking on the ledger once; the server refuses a second undo."
     },
     {
+      "operationId": "workshop.order.line.return-staged-part",
+      "owningHook": "useReturnStagedWorkshopPartLine",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Returning staged parts books a stock transfer and reduces the line; the server decides what is still staged."
+    },
+    {
       "operationId": "workshop.order.create-invoice",
       "owningHook": "useCreateInvoiceFromWorkshopOrder",
       "classification": "server-confirmed",

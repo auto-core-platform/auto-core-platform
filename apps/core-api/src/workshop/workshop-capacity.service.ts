@@ -381,7 +381,12 @@ export class WorkshopCapacityService {
             },
             end_on: { gte: new Date(`${dates[0]}T00:00:00.000Z`) },
           },
-          select: { employee_id: true, start_on: true, end_on: true },
+          select: {
+            employee_id: true,
+            start_on: true,
+            end_on: true,
+            day_part: true,
+          },
         })
       : [];
     return shown.map((mechanic) => ({
@@ -391,6 +396,7 @@ export class WorkshopCapacityService {
         .map((leave) => ({
           startOn: formatUtcDate(leave.start_on),
           endOn: formatUtcDate(leave.end_on),
+          dayPart: leave.day_part,
         })),
     }));
   }
