@@ -180,6 +180,10 @@ for (const { language, width } of [
       await next.press('Tab')
       await expect(next).toHaveValue('1200')
       await page.getByRole('button', { name: finance.saveChanges }).click()
+      // A jump over 100 numbers is confirmed first; the dialog names the number as it was read.
+      const jump = page.getByRole('alertdialog')
+      await expect(jump).toContainText(finance.jumpDialog.change.replace('{{from}}', '11').replace('{{to}}', '1200'))
+      await jump.getByRole('button', { name: finance.jumpDialog.confirm }).click()
       await expect(page.getByText(finance.toast.updated)).toBeVisible()
       expect(patches).toMatchObject([{ next_invoice_number: 1200 }])
       await next.scrollIntoViewIfNeeded()
