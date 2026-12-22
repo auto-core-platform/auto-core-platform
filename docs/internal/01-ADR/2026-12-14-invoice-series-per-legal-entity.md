@@ -1,5 +1,5 @@
 ---
-title: "ADR-0048: Invoice Number Series and Fiscal Lock Date per Legal Entity"
+title: "ADR-0051: Invoice Number Series and Fiscal Lock Date per Legal Entity"
 date: "2026-12-14"
 status: accepted
 deciders: "Engineering Team"
@@ -10,7 +10,7 @@ tags:
   - fiscal-lock
 ---
 
-# ADR-0048: Invoice Number Series and Fiscal Lock Date per Legal Entity
+# ADR-0051: Invoice Number Series and Fiscal Lock Date per Legal Entity
 
 ## Status
 
