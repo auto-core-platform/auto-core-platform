@@ -55,7 +55,7 @@ async function openDraft(
   )
   await page.setViewportSize({ width, height: 900 })
   // Background shell calls have no backend in this spec.
-  for (const path of ['/api/me/sites', '/api/saved-views']) {
+  for (const path of ['/api/me/sites', '/api/saved-views', '/api/hr/leave/pending']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     )

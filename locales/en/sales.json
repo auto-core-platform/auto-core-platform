@@ -297,6 +297,8 @@
       "addLine": "Add line",
       "searchParts": "Search parts...",
       "noParts": "No parts found.",
+      "searchingParts": "Searching parts …",
+      "partSearchFailed": "Part search failed.",
       "freeLine": "Add free line",
       "freeLineNamed": "Add free line “{{text}}”",
       "lineLabel": "line {{index}}",

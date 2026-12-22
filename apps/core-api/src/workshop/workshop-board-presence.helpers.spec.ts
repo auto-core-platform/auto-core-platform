@@ -138,6 +138,33 @@ describe('loadBoardPresence (AUT-1868)', () => {
       presenceStatus: BoardPresenceStatus.NOT_PRESENT,
       presentSince: null,
       leaveUntil: null,
+      leaveDayPart: null,
+    });
+  });
+
+  it('returns leaveDayPart for half-day leave', async () => {
+    const prisma = build(
+      [],
+      [
+        {
+          employee_id: 'half',
+          end_on: new Date('2026-12-10T00:00:00Z'),
+          day_part: 'MORNING',
+        },
+      ],
+    );
+    const result = await loadBoardPresence(
+      prisma as never,
+      't',
+      ['half'],
+      today,
+      true,
+    );
+    expect(result.get('half')).toEqual({
+      presenceStatus: BoardPresenceStatus.ON_LEAVE,
+      presentSince: null,
+      leaveUntil: '2026-12-10',
+      leaveDayPart: 'MORNING',
     });
   });
 
@@ -178,11 +205,13 @@ describe('loadBoardPresence (AUT-1868)', () => {
       presenceStatus: BoardPresenceStatus.UNKNOWN,
       presentSince: null,
       leaveUntil: null,
+      leaveDayPart: null,
     });
     expect(result.get('leave')).toEqual({
       presenceStatus: BoardPresenceStatus.ON_LEAVE,
       presentSince: null,
       leaveUntil: '2026-12-12',
+      leaveDayPart: 'FULL',
     });
   });
 });
