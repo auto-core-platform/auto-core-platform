@@ -175,6 +175,7 @@ export const mcpWave2ReadOutputSchemas: Record<
         present_now: z.boolean(),
         scheduled_hours: z.string(),
         on_leave: z.boolean(),
+        leave_day_part: z.enum(['FULL', 'MORNING', 'AFTERNOON']).nullable(),
       }),
     ),
   }),
