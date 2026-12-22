@@ -15001,6 +15001,11 @@ export interface components {
             invoice?: components["schemas"]["SalesOrderInvoiceSummaryDto"] | null;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description Version of the order; send it back as `expectedUpdatedAt`.
+             */
+            updatedAt?: string;
         };
         SalesOrderPaginatedResponseDto: {
             data: components["schemas"]["SalesOrderResponseDto"][];
@@ -15042,6 +15047,11 @@ export interface components {
             siteId?: string;
             /** Format: uuid */
             expectedSiteId?: string;
+            /**
+             * Format: date-time
+             * @description updatedAt of the order as the client loaded it. A save based on an older version is rejected with 409 SALES_ORDER_STALE.
+             */
+            expectedUpdatedAt?: string;
         };
         ReleaseSalesOrderPicksDto: {
             /**

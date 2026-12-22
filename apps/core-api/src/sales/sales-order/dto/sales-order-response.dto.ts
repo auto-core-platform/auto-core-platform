@@ -125,6 +125,12 @@ export class SalesOrderResponseDto extends CustomerVehicleReferenceDto {
 
   @ApiProperty()
   createdAt!: Date;
+
+  @ApiProperty({
+    required: false,
+    description: 'Version of the order; send it back as `expectedUpdatedAt`.',
+  })
+  updatedAt?: Date;
 }
 
 export class SalesOrderPaginatedResponseDto {

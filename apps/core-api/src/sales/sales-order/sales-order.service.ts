@@ -57,6 +57,7 @@ import {
   assertSalesOrderContentEditable,
   touchesSalesOrderContent,
 } from '../helpers/sales-order-update.helpers.js';
+import { assertSalesOrderNotStale } from '../helpers/sales-order-stale.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
@@ -290,6 +291,14 @@ export class SalesOrderService {
   ): Promise<boolean> {
     assertSalesOrderContentEditable(order, updateDto);
 
+    // Fails early, before line checks that would misread lines the other person removed.
+    await assertSalesOrderNotStale(
+      this.prisma,
+      tenantId,
+      order,
+      updateDto.expectedUpdatedAt,
+    );
+
     if (
       updateDto.expectedSiteId !== undefined &&
       order.site_id &&
@@ -405,6 +414,7 @@ export class SalesOrderService {
         currentSiteId: persistedSiteId,
         isRetargeting,
         touchesContent: touchesSalesOrderContent(order, updateDto),
+        expectedUpdatedAt: updateDto.expectedUpdatedAt,
       });
 
       if (replacement) {

@@ -283,7 +283,26 @@
       "lockedHint": "Positionen sind nach der Rechnung nicht mehr änderbar. Änderungen laufen über eine Gutschrift.",
       "discountLine": "Rabatt {{value}}",
       "subtotal": "Zwischensumme",
-      "discountTotal": "Rabatt gesamt"
+      "discountTotal": "Rabatt gesamt",
+      "conflict": {
+        "title": "Auftrag wurde geändert",
+        "titleBy": "Auftrag wurde von {{name}} geändert",
+        "body": "Neuer Stand geladen, Ihre Eingaben bleiben.",
+        "save": "Meine Änderungen speichern",
+        "changed": "{{line}}: dort {{values}}",
+        "removed": "{{line}}: dort entfernt",
+        "kept": "{{line}}: dort geändert, bleibt",
+        "otherArticle": "anders",
+        "noDiscount": "keiner",
+        "fields": {
+          "description": "Text",
+          "article": "Artikel",
+          "quantity": "Menge",
+          "price": "Preis",
+          "tax": "USt.",
+          "discount": "Rabatt"
+        }
+      }
     },
     "create": {
       "backAria": "Zurück",

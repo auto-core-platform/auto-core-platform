@@ -16,9 +16,13 @@ const LOCALES = [
 
 const ORDER_ID = 'so-picks'
 
+/** One version for the whole run: the stored order only changes when something saves it. */
+const LOADED_AT = new Date().toISOString()
+
 function pickedOrder(picked: { brake: string; wiper: string }) {
   return {
-    ...createMockSalesOrder({ id: ORDER_ID, order_number: 'SO-2026-1001', status: 'CONFIRMED', total_amount: '35.00' }),
+    ...createMockSalesOrder({
+      updatedAt: LOADED_AT, id: ORDER_ID, order_number: 'SO-2026-1001', status: 'CONFIRMED', total_amount: '35.00' }),
     notes: null,
     items: [
       {

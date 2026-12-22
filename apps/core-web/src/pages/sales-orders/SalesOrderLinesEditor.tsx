@@ -10,7 +10,8 @@ import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { SalesOrderLinesCard, toSalesOrderPayload } from './SalesOrderCreate'
 import { orderItemsToForm, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
 import { registerOrderFlush } from './sales-order-edit-flush'
-import { useSalesOrderDraft } from './useSalesOrderDraft'
+import { SalesOrderConflictNotice } from './SalesOrderConflictNotice'
+import { useSyncedSalesOrderDraft } from './useSyncedSalesOrderDraft'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
 /** Order lines stay editable until an invoice exists for the order. */
@@ -36,8 +37,12 @@ export function SalesOrderLinesEditor({
     defaultValues: { customer_id: order.customer.id, notes: '', items: orderItemsToForm(order.items) },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const { saveStatus, flush, hasUnsavedEntries } = useSalesOrderDraft(form, toItemsPayload, order.id)
-  const blocked = saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid'
+  const { saveStatus, flush, hasUnsavedEntries, conflict, saveOwnChanges } = useSyncedSalesOrderDraft(
+    form,
+    toItemsPayload,
+    order,
+  )
+  const blocked = Boolean(conflict) || saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid'
   useEffect(() => registerOrderFlush(order.id, flush))
   useEffect(() => {
     onBlockedChange(blocked)
@@ -63,6 +68,7 @@ export function SalesOrderLinesEditor({
       <div className="flex items-center justify-end gap-2">
         <DocumentSaveIndicator status={saveStatus} />
       </div>
+      {conflict && <SalesOrderConflictNotice conflict={conflict} onSave={saveOwnChanges} />}
       <SalesOrderLinesCard
         form={form}
         lines={lines}

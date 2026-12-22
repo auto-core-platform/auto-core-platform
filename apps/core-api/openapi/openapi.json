@@ -48465,6 +48465,11 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Version of the order; send it back as `expectedUpdatedAt`."
           }
         },
         "required": [
@@ -48596,6 +48601,11 @@
           "expectedSiteId": {
             "type": "string",
             "format": "uuid"
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "updatedAt of the order as the client loaded it. A save based on an older version is rejected with 409 SALES_ORDER_STALE."
           }
         }
       },
