@@ -208,6 +208,41 @@ export class PlatformAdminService {
     dto: InvitePlatformTenantAdminDto,
     actor: AuthenticatedUser,
   ) {
+    const tenantId = await this.requireActiveTenantId(id);
+    return this.tenantMembers.inviteIntoTenantAsPlatformAdmin(
+      tenantId,
+      dto,
+      actor,
+    );
+  }
+
+  async resendMemberInvite(
+    id: string,
+    memberId: string,
+    actor: AuthenticatedUser,
+  ) {
+    const tenantId = await this.requireActiveTenantId(id);
+    return this.tenantMembers.resendInviteAsPlatformAdmin(
+      tenantId,
+      memberId,
+      actor,
+    );
+  }
+
+  async reactivateMember(
+    id: string,
+    memberId: string,
+    actor: AuthenticatedUser,
+  ) {
+    const tenantId = await this.requireActiveTenantId(id);
+    return this.tenantMembers.reactivateAsPlatformAdmin(
+      tenantId,
+      memberId,
+      actor,
+    );
+  }
+
+  private async requireActiveTenantId(id: string): Promise<string> {
     const tenant = await this.systemPrisma.tenant.findFirst({
       where: { id },
       select: { id: true, is_active: true },
@@ -224,11 +259,7 @@ export class PlatformAdminService {
         message: 'Tenant is inactive.',
       });
     }
-    return this.tenantMembers.inviteIntoTenantAsPlatformAdmin(
-      tenant.id,
-      dto,
-      actor,
-    );
+    return tenant.id;
   }
 
   async update(

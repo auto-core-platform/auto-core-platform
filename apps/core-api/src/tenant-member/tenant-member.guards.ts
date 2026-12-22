@@ -6,6 +6,7 @@ export const TENANT_MEMBER_ERROR_CODES = {
   OWNER_ONLY: 'TENANT_MEMBER_OWNER_ONLY',
   LAST_ADMIN: 'TENANT_MEMBER_LAST_ADMIN',
   LAST_OWNER: 'TENANT_MEMBER_LAST_OWNER',
+  ALREADY_EXISTS: 'TENANT_MEMBER_ALREADY_EXISTS',
 } as const;
 
 export interface MembershipTarget {
@@ -93,8 +94,25 @@ export function assertOwnerGrantAllowed(
 }
 
 /**
+ * AUT-3222: an invite never writes to an existing membership. Role changes and reactivation are
+ * separate actions; the params let the client name the member and offer them.
+ */
+export function assertNotAlreadyMember(
+  existing: { id: string; role: TenantMemberRole; is_active: boolean } | null,
+): void {
+  if (!existing) return;
+  throw new ConflictException({
+    code: TENANT_MEMBER_ERROR_CODES.ALREADY_EXISTS,
+    message: 'This person is already a member of the tenant.',
+    memberId: existing.id,
+    role: existing.role,
+    isActive: String(existing.is_active),
+  });
+}
+
+/**
  * Self-lockout, owner escalation and last-admin protection for membership
- * changes (PATCH, DELETE and re-invite of an existing member).
+ * changes (PATCH, DELETE and reactivation).
  */
 export async function assertMembershipChangeAllowed(
   caller: TenantMemberCaller,

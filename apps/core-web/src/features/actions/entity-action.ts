@@ -296,6 +296,8 @@ export const ENTITY_ACTION_IDS = {
   bankTransactionLink: 'bankTransaction.link',
   bankTransactionIgnore: 'bankTransaction.ignore',
   bankTransactionUndo: 'bankTransaction.undo',
+  platformTenantMemberResendInvite: 'platformTenantMember.resendInvite',
+  platformTenantMemberReactivate: 'platformTenantMember.reactivate',
   hrEmployeeCreate: 'hrEmployee.create',
   hrEmployeeDeactivate: 'hrEmployee.deactivate',
   hrLeaveBook: 'hrLeave.book',

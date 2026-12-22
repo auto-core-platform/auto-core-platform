@@ -1059,6 +1059,13 @@
       "serverConfirmedReason": "Inviting a first admin resolves or creates the Firebase user, links the membership to the target tenant and audits it on the server."
     },
     {
+      "operationId": "platform-tenant.memberAction",
+      "owningHook": "usePlatformMemberAction",
+      "sourceFile": "api/platform-tenants.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Resending an invitation sends mail and reactivating restores access; both wait for the server's answer."
+    },
+    {
       "operationId": "settings.site.create",
       "owningHook": "useCreateSite",
       "sourceFile": "api/site-admin.ts",

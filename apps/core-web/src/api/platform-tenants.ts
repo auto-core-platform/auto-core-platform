@@ -163,6 +163,32 @@ export function useInvitePlatformTenantAdmin() {
   });
 }
 
+function usePlatformMemberAction(action: 'resend-invite' | 'reactivate', failureMessage: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationKey: ['platform-tenants', action],
+    mutationFn: ({ tenantId, memberId }: { tenantId: string; memberId: string }) =>
+      fetchJsonWithAuth<components['schemas']['TenantMemberInviteResponseDto']>(
+        `/api/platform/tenants/${tenantId}/members/${memberId}/${action}`,
+        failureMessage,
+        { method: 'POST' },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: platformTenantKeys.all })
+    },
+  })
+}
+
+export function useResendPlatformTenantMemberInvite() {
+  return usePlatformMemberAction('resend-invite', 'Failed to resend invitation')
+}
+
+/** Explicit reactivation of a deactivated member; the role stays (AUT-3222). */
+export function useReactivatePlatformTenantMember() {
+  return usePlatformMemberAction('reactivate', 'Failed to reactivate member')
+}
+
 /** Platform-level session; works without any active tenant membership (AUT-1504). */
 export function usePlatformSession(enabled: boolean) {
   return useQuery<PlatformSession>({

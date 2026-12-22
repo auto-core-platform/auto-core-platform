@@ -111,6 +111,14 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'platform_admin',
     'Platform super-admin only. Invites the first tenant admin into an explicit tenant.',
   ),
+  'PlatformAdminController.resendMemberInvite': classified(
+    'platform_admin',
+    'Platform super-admin only. Resends the open invitation of a member of an explicit tenant.',
+  ),
+  'PlatformAdminController.reactivateMember': classified(
+    'platform_admin',
+    'Platform super-admin only. Reactivates a deactivated member of an explicit tenant.',
+  ),
   'PlatformAdminController.update': classified(
     'platform_admin',
     'Platform super-admin only. Tenant provisioning, outside tenant roles.',

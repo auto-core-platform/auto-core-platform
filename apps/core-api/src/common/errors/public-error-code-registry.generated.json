@@ -4334,6 +4334,14 @@
       "public": true,
       "params": []
     },
+    "TENANT_MEMBER_ALREADY_EXISTS": {
+      "public": true,
+      "params": [
+        "memberId",
+        "role",
+        "isActive"
+      ]
+    },
     "TENANT_MEMBER_IDP_UNAVAILABLE": {
       "public": true,
       "params": []

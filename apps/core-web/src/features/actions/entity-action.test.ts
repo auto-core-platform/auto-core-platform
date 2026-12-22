@@ -1,4 +1,5 @@
 import { createTaskLaborCorrectAction } from './task-labor-correct-actions'
+import { createPlatformTenantMemberActions } from './platform-tenant-member-actions'
 import { createVehicleSaleReverseAction } from './vehicle-sale-reversal-actions'
 import { createMechanicFindingAdoptAction } from './mechanic-finding-actions'
 import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
@@ -372,6 +373,7 @@ describe('entity action registry helpers', () => {
       createWorkshopPartLineTakeFromStockAction({ label: 'Take from stock', entries: [] }),
       createPartsShortageReserveAction({ label: 'Reserve', entries: [] }),
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),
+      ...Object.values(createPlatformTenantMemberActions(passthroughT as TFunction<'platform'>)),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())
