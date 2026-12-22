@@ -27,6 +27,7 @@ import { formatCurrency } from '@/lib/format'
 import {
   parseTransferAmount,
   TRANSFER_REFERENCE_MAX_LENGTH,
+  transferAmountPrefill,
   transferBlocker,
 } from './transfer-payment-form'
 
@@ -43,7 +44,8 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
   const ids = { amount: useId(), reference: useId(), reason: useId() }
   const today = todayInputValue()
   const [date, setDate] = useState(today)
-  const [amount, setAmount] = useState('')
+  const [typedAmount, setAmount] = useState<string | null>(null)
+  const amount = typedAmount ?? transferAmountPrefill(outstanding)
   const [reference, setReference] = useState('')
   const record = useRecordTransferPayment(invoiceId)
   const blocker = transferBlocker({ date, amount, reference }, today, outstanding)
@@ -57,7 +59,7 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
       {
         onSuccess: () => {
           toast.success(t('settlement.transfer.recorded'))
-          setAmount('')
+          setAmount(null)
           setReference('')
           onOpenChange(false)
         },
@@ -91,6 +93,7 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
               aria-required
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
+              onFocus={(event) => event.currentTarget.select()}
             />
           </div>
           <div className="space-y-1">

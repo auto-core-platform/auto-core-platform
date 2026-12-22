@@ -2,6 +2,7 @@ import './instrument.js';
 import type { Server as HttpServer } from 'node:http';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { assertNoEmulatorHostsInProduction } from './auth/assert-no-emulator-hosts.js';
 import { ApiRootModule } from './api-root.module.js';
 import {
   ObserveInstrument,
@@ -24,6 +25,7 @@ import {
 } from './scheduler/scheduled-job-trigger.service.js';
 
 async function bootstrap() {
+  assertNoEmulatorHostsInProduction();
   const env = validateEnv();
   const runtimeDatabaseUrlStatus = inspectRuntimeDatabaseUrls();
   logRuntimeDatabaseUrlStatus(runtimeDatabaseUrlStatus);
