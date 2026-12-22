@@ -3385,6 +3385,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_EXPORT_TAX_KEY_MISSING": {
+      "public": false,
+      "params": []
+    },
     "PURCHASE_FIELD_TOO_LONG": {
       "public": true,
       "params": []
@@ -3398,6 +3402,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_DUPLICATE_NUMBER": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_EXPORT_TAX_RATE_INVALID": {
       "public": true,
       "params": []
     },
@@ -3595,6 +3603,10 @@
       "public": false,
       "params": []
     },
+    "PURCHASE_RATED_LINE_NOT_EXPORTABLE": {
+      "public": false,
+      "params": []
+    },
     "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
       "public": true,
       "params": []
@@ -3619,6 +3631,10 @@
       "params": []
     },
     "PURCHASE_TAX_RATE_UNSUPPORTED": {
+      "public": false,
+      "params": []
+    },
+    "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": {
       "public": false,
       "params": []
     },
@@ -5212,6 +5228,18 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_LINE_HAS_STAGED_PARTS": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_LINE_ITEMS_VERSION_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": {
       "public": true,
       "params": []
@@ -5281,6 +5309,10 @@
       "params": []
     },
     "WORKSHOP_PART_REQUEST_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PART_RETURN_QUANTITY_INVALID": {
       "public": true,
       "params": []
     },
@@ -5413,6 +5445,18 @@
       "params": []
     },
     "WORKSHOP_TASK_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_TASK_HAS_CONSUMED_PARTS": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_TASK_HAS_PARTS_HISTORY": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_TASK_HAS_STAGED_PARTS": {
       "public": true,
       "params": []
     },
