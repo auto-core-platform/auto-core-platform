@@ -106,6 +106,35 @@ for (const delayMs of DELAYS) {
   });
 }
 
+test('WHEN a saved optional purchase field is cleared while a save runs THEN the stored value is empty too', async ({ page }, testInfo) => {
+  const problems = trackErrors(page);
+  await mockPurchaseBase(page);
+  const server = await mockSlowRecord(page, '/api/vehicle-purchases', 'purchase-1', DELAYS[1], (body) =>
+    draftPurchase('purchase-1', body as { vin: string }),
+  );
+  await new AutoCorePage(page, deVehicleStock.purchase.title).navigate('/vehicle-stock/purchases/new');
+
+  const plate = page.getByLabel(deVehicleStock.purchase.plate, { exact: true });
+  await plate.fill('W-123TT');
+  const create = page.waitForRequest((request) => request.method() === 'POST' && request.url().includes('/api/vehicle-purchases'));
+  await fillPurchaseBase(page);
+  await create;
+  // Cleared while the first save, which carried the plate, is still on its way.
+  await plate.fill('');
+
+  const update = await page.waitForRequest((request) => request.method() === 'PATCH');
+  expect(update.postDataJSON()).toMatchObject({ plate: null });
+  await expect.poll(() => server.stored.plate).toBeNull();
+  await expect(page.getByText(deVehicleStock.shared.saved, { exact: true })).toBeVisible();
+  await expect(plate).toHaveValue('');
+  await plate.scrollIntoViewIfNeeded();
+  await testInfo.attach('aut3572-purchase-cleared-field-saved-de-1280', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  });
+  expect(problems).toEqual([]);
+});
+
 const buyer = { id: 'buyer-1', type: 'PRIVATE', first_name: 'Test', last_name: 'Customer', company_name: null, email: null };
 
 /** The reserved stock vehicle a new sale starts from. */

@@ -58539,29 +58539,37 @@
             "type": "string"
           },
           "plate": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "color": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "mileage": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "key_number": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "registration_certificate_no": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "first_registration_date": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "nullable": true
           },
           "fuel_type": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "power_kw": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "purchase_price": {
             "type": "number"

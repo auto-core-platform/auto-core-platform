@@ -52,8 +52,19 @@ describe('usePurchaseAutosave', () => {
     expect(props.onCreated).toHaveBeenCalledWith('purchase-1')
     rerender({ purchaseId: 'purchase-1', payload: payload('Rot') })
     await debounce()
-    expect(updatePurchase).toHaveBeenCalledWith(payload('Rot'))
+    expect(updatePurchase).toHaveBeenCalledWith(expect.objectContaining({ color: 'Rot' }))
     expect(result.current).toBe('saved')
+  })
+
+  it('clears an emptied optional field on update and omits it on create', async () => {
+    createPurchase.mockResolvedValue({ id: 'purchase-1' })
+    const { rerender } = setup()
+    await debounce()
+    expect(createPurchase).toHaveBeenCalledWith(payload('R'))
+
+    rerender({ purchaseId: 'purchase-1', payload: {} as CreateVehiclePurchaseInput })
+    await debounce()
+    expect(updatePurchase).toHaveBeenCalledWith(expect.objectContaining({ color: null, plate: null }))
   })
 
   it('does not repeat a failed save until the input changes', async () => {

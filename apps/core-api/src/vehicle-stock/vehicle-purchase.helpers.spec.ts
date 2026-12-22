@@ -94,6 +94,21 @@ describe('vehicle-purchase.helpers', () => {
       expect(data.vin).toBeNull();
     });
 
+    it('clears optional vehicle details sent as null', () => {
+      const cleared = {
+        plate: null,
+        color: null,
+        mileage: null,
+        key_number: null,
+        registration_certificate_no: null,
+        first_registration_date: null,
+        fuel_type: null,
+        power_kw: null,
+      };
+
+      expect(prepareDraftUpdateData(cleared)).toMatchObject(cleared);
+    });
+
     it('leaves undefined fields as undefined', () => {
       const data = prepareDraftUpdateData({});
 
@@ -102,6 +117,7 @@ describe('vehicle-purchase.helpers', () => {
       expect(data.customer_id).toBeUndefined();
       expect(data.vin).toBeUndefined();
       expect(data.purchase_price).toBeUndefined();
+      expect(data.first_registration_date).toBeUndefined();
     });
   });
 

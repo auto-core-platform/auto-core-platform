@@ -1,7 +1,27 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { useCreateVehiclePurchase, useUpdateVehiclePurchase, type CreateVehiclePurchaseInput } from '@/api/vehicle-stock'
+import {
+  useCreateVehiclePurchase,
+  useUpdateVehiclePurchase,
+  type CreateVehiclePurchaseInput,
+  type PatchVehiclePurchaseInput,
+} from '@/api/vehicle-stock'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
+
+/** An update leaves a missing key unchanged, so an emptied optional field is sent as `null`. */
+function toPurchasePatch(payload: CreateVehiclePurchaseInput): PatchVehiclePurchaseInput {
+  return {
+    ...payload,
+    plate: payload.plate ?? null,
+    color: payload.color ?? null,
+    mileage: payload.mileage ?? null,
+    key_number: payload.key_number ?? null,
+    registration_certificate_no: payload.registration_certificate_no ?? null,
+    first_registration_date: payload.first_registration_date ?? null,
+    fuel_type: payload.fuel_type ?? null,
+    power_kw: payload.power_kw ?? null,
+  }
+}
 
 /**
  * Saves the purchase draft 750 ms after the last change. Only one save runs at a time: input made meanwhile is saved
@@ -57,7 +77,7 @@ export function usePurchaseAutosave({
             lastSavedSerialized.current = serialized
             onCreated(created.id)
           } else {
-            await updatePurchase(payload)
+            await updatePurchase(toPurchasePatch(payload))
             lastSavedSerialized.current = serialized
           }
           setSaveStatus('saved')

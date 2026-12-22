@@ -210,14 +210,17 @@ export function prepareDraftUpdateData(
 
 /** Date-only value the purchase form sends (YYYY-MM-DD); stored as DATE. */
 function registrationDataFromDto(dto: {
-  first_registration_date?: string;
-  fuel_type?: string;
-  power_kw?: number;
+  first_registration_date?: string | null;
+  fuel_type?: string | null;
+  power_kw?: number | null;
 }) {
   return {
+    // `null` clears the stored date; a missing (or empty) value leaves it unchanged.
     first_registration_date: dto.first_registration_date
       ? new Date(`${dto.first_registration_date.slice(0, 10)}T00:00:00.000Z`)
-      : undefined,
+      : dto.first_registration_date === null
+        ? null
+        : undefined,
     fuel_type: dto.fuel_type,
     power_kw: dto.power_kw,
   };
