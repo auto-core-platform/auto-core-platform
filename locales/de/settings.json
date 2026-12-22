@@ -2513,6 +2513,17 @@
       "resume": "Fortsetzen"
     },
     "dryRun": {
+      "emailMatch": {
+        "hint": "E-Mail gehört schon zu {{name}}",
+        "hintWithId": "E-Mail gehört schon zu {{name}} ({{id}})",
+        "legend": "Kunde in Zeile {{row}}",
+        "own": "Eigener Kunde",
+        "same": "Derselbe Kunde",
+        "withoutEmail": "Ohne E-Mail importiert",
+        "rename": "Name: {{from}} → {{to}}",
+        "sameRenames": "Derselbe Kunde: {{from}} → {{to}}",
+        "sameKeeps": "Derselbe Kunde: {{from}} bleibt, nicht {{to}}"
+      },
       "title": "4. Testlauf-Bericht",
       "stale": {
         "title": "Veralteter Testlauf",

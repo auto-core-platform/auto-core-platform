@@ -1,20 +1,23 @@
 import { Logger } from '@nestjs/common';
-import { ImportEntityType } from '@prisma/client';
+import { ImportEntityType, ImportJobStatus } from '@prisma/client';
 import type { DecisionLiveApplyService } from '../decision/decision-live-apply.service.js';
 import type { DecisionUseCaseHooksService } from '../decision/decision-use-case-hooks.service.js';
 import type { RequestContextService } from '../common/services/request-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { applyCustomerImportRow } from './customer-import.apply.js';
 import { planCustomerDryRun } from './customer-import.dry-run.js';
+import { applySameCustomerChoices } from './customer-import.same-customer.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
 import type { RowByRowApplyRunner } from './import-row-apply.runner.js';
 import type { SerializedImportJob } from './import-job.serializer.js';
 import {
   type ImportApplyInput,
+  type ImportApplyJob,
   type ImportApplyPreparation,
   type ImportDryRunInput,
   type ImportTypeHandler,
 } from './import-type-handler.js';
+import type { ImportJobOptions } from './import.types.js';
 import { IMPORT_LOGGER_CONTEXT } from './import.constants.js';
 import type { ParsedCsv } from './csv-parse.util.js';
 import type { DryRunRowResult, ImportJobTotals } from './import.types.js';
@@ -79,8 +82,20 @@ export class CustomerImportHandler implements ImportTypeHandler {
     return totals;
   }
 
-  prepareApply(): Promise<ImportApplyPreparation> {
-    return Promise.resolve({ vendor: null });
+  async prepareApply(input?: {
+    tenantId: string;
+    job: ImportApplyJob;
+    effectiveOptions: ImportJobOptions;
+  }): Promise<ImportApplyPreparation> {
+    if (input?.job.status === ImportJobStatus.DRY_RUN_DONE) {
+      await applySameCustomerChoices(
+        this.prisma,
+        input.tenantId,
+        input.job.id,
+        input.effectiveOptions,
+      );
+    }
+    return { vendor: null };
   }
 
   apply(input: ImportApplyInput): Promise<SerializedImportJob> {

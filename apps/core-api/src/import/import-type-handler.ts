@@ -1,4 +1,9 @@
-import type { ImportEntityType, ImportRowAction, Prisma } from '@prisma/client';
+import type {
+  ImportEntityType,
+  ImportJobStatus,
+  ImportRowAction,
+  Prisma,
+} from '@prisma/client';
 import type { ParsedCsv } from './csv-parse.util.js';
 import type {
   DryRunRowResult,
@@ -20,6 +25,7 @@ export type ImportApplyRow = {
 /** The job fields the apply stage reads. */
 export type ImportApplyJob = {
   id: string;
+  status?: ImportJobStatus;
   source_system: string;
   options_json: Prisma.JsonValue;
   totals_json?: Prisma.JsonValue;

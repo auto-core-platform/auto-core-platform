@@ -374,6 +374,7 @@ export type ApplyImportJobPayload =
         accept_all_price_jumps?: boolean
         accepted_row_numbers?: number[]
         accept_older_snapshot?: boolean
+        same_customer_row_numbers?: number[]
       }
     }
 

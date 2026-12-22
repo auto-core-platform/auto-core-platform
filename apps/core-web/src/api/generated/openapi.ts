@@ -22473,6 +22473,13 @@ export interface components {
              */
             accepted_row_numbers?: number[];
             /**
+             * @description Customer import rows to merge into the customer that already holds their email
+             * @example [
+             *       3
+             *     ]
+             */
+            same_customer_row_numbers?: number[];
+            /**
              * @description Confirm that an open items file older than the current snapshot replaces it
              * @example true
              */

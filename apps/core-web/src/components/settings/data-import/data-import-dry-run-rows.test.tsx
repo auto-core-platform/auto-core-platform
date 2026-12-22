@@ -46,3 +46,17 @@ describe('DataImportDryRunRows labor codes', () => {
     expect(screen.queryByTestId('dry-run-code-1')).toBeNull()
   })
 })
+
+describe('DataImportDryRunRows shared email (AUT-3476)', () => {
+  it('shows old and new name of a renamed customer and no choice', () => {
+    renderRows('CUSTOMER', [row(1, { name_change: { from: 'Anna Mayr', to: 'Anne Mayr' } })])
+    expect(screen.getByTestId('dry-run-name-change-1').textContent).toContain('Anna Mayr → Anne Mayr')
+    expect(screen.queryByRole('radio')).toBeNull()
+  })
+
+  it('shows nothing extra for a row without a shared email or rename', () => {
+    renderRows('CUSTOMER', [row(1, {})])
+    expect(screen.queryByTestId('dry-run-email-match-1')).toBeNull()
+    expect(screen.queryByTestId('dry-run-name-change-1')).toBeNull()
+  })
+})

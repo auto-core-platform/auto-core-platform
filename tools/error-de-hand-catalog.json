@@ -1080,6 +1080,7 @@
   "CATALOG_ITEM_SKU_TOO_LONG": "Die Teilenummer ist zu lang (max. 64 Zeichen).",
   "CATALOG_ITEM_NAME_BLANK": "Die Bezeichnung ist ein Pflichtfeld.",
   "CATALOG_ITEM_NAME_TOO_LONG": "Die Bezeichnung ist zu lang (max. 200 Zeichen).",
+  "CUSTOMER_EMAIL_IN_USE": "Die E-Mail gehört schon zu einem anderen Kunden. Die Zeile wird als eigener Kunde ohne E-Mail angelegt.",
   "CUSTOMER_EMAIL_TAKEN": "Diese E-Mail gehört bereits zu {{existingCustomerName}}.",
   "CUSTOMER_BILL_TO_SELF": "Der Kunde kann nicht sein eigener Rechnungsempfänger sein.",
   "CUSTOMER_BILL_TO_CHAIN": "Der Rechnungsempfänger hat selbst einen Rechnungsempfänger oder ist schon Rechnungsempfänger.",

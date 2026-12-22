@@ -2513,6 +2513,17 @@
       "resume": "Resume"
     },
     "dryRun": {
+      "emailMatch": {
+        "hint": "Email already belongs to {{name}}",
+        "hintWithId": "Email already belongs to {{name}} ({{id}})",
+        "legend": "Customer in row {{row}}",
+        "own": "Own customer",
+        "same": "Same customer",
+        "withoutEmail": "Imported without email",
+        "rename": "Name: {{from}} → {{to}}",
+        "sameRenames": "Same customer: {{from}} → {{to}}",
+        "sameKeeps": "Same customer: {{from}} stays, not {{to}}"
+      },
       "title": "4. Dry-run report",
       "stale": {
         "title": "Stale dry-run",
