@@ -50,7 +50,12 @@ import { useDebouncedAutoSave, type DocumentSaveStatus } from '@/hooks/useDeboun
 import { PurchaseLeaveDialog, usePurchaseLeaveGuard } from '@/pages/vehicle-stock/use-purchase-leave-guard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { i18n } from '@/lib/i18n'
-import { saveSellerSnapshot } from './legal-entity-seller-save'
+import {
+  adoptServerState,
+  changedFields,
+  createSaveQueue,
+  saveSellerSnapshot,
+} from './legal-entity-seller-save'
 import { getSourceCategoryLabel } from './source-category-label'
 import {
   validateSellerFields,
@@ -119,26 +124,8 @@ function toFormState(entity: LegalEntityRecord): SellerFormState {
   }
 }
 
-const SERVER_NORMALIZED_FIELDS = [
-  ['vatId', 'vat_id'],
-  ['iban', 'iban'],
-  ['bic', 'bic'],
-] as const
-
-/** Server compacts UID/IBAN/BIC: take its value over, unless the user kept typing. */
-function adoptServerNormalizedIdentifiers(
-  current: SellerFormState,
-  sent: SellerFormState,
-  result: LegalEntityRecord,
-): SellerFormState {
-  const next = { ...current }
-  for (const [formKey, recordKey] of SERVER_NORMALIZED_FIELDS) {
-    if (current[formKey] === sent[formKey]) {
-      next[formKey] = result[recordKey] ?? ''
-    }
-  }
-  return next
-}
+/** The server compacts UID/IBAN/BIC. */
+const SERVER_NORMALIZED_FIELDS = ['vatId', 'iban', 'bic'] as const
 
 function normalizeOptionalFormString(value: string): string | null {
   const trimmed = value.trim()
@@ -1325,31 +1312,47 @@ function LegalEntitySellerForm({
     previousEntityIdRef.current = entity.id
   }, [entity])
 
+  const [enqueueSave] = React.useState(createSaveQueue)
+
   const saveSellerSettings = React.useCallback(
-    async (snapshot: SellerFormState, signal: AbortSignal) => {
-      const outcome = await saveSellerSnapshot({
-        snapshot,
-        saved: lastSavedFormRef.current,
-        country: entity.country_iso,
-        serverErrors: serverErrorsRef.current,
-        send: (sendable) =>
-          updateMutationRef.current.mutateAsync(buildUpdatePayload(entity.id, sendable)),
-        onServerIssues: (issues) => setServerErrors((current) => ({ ...current, ...issues })),
-      })
-      if (!outcome || signal.aborted) {
-        return
-      }
-      lastSavedFormRef.current = adoptServerNormalizedIdentifiers(
-        outcome.sent,
-        outcome.sent,
-        outcome.result,
-      )
-      setForm((current) =>
-        adoptServerNormalizedIdentifiers(current, outcome.sent, outcome.result),
-      )
-      onSaved(outcome.result)
-    },
-    [entity.country_iso, entity.id, onSaved],
+    (snapshot: SellerFormState, signal: AbortSignal) =>
+      enqueueSave(async () => {
+        const saved = lastSavedFormRef.current
+        const outcome = await saveSellerSnapshot({
+          snapshot,
+          saved,
+          country: entity.country_iso,
+          serverErrors: serverErrorsRef.current,
+          send: async (sendable) => {
+            const changes = changedFields(
+              buildUpdatePayload(entity.id, sendable),
+              buildUpdatePayload(entity.id, saved),
+            )
+            // Only the id left: nothing but surrounding blanks differs.
+            return Object.keys(changes).length > 1 ? updateMutationRef.current.mutateAsync(changes) : null
+          },
+          onServerIssues: (issues) => setServerErrors((current) => ({ ...current, ...issues })),
+        })
+        if (!outcome?.result) {
+          return
+        }
+        const { sent, result } = outcome
+        const adopt = (current: SellerFormState) =>
+          adoptServerState({
+            current,
+            sent,
+            saved,
+            server: toFormState(result),
+            normalized: SERVER_NORMALIZED_FIELDS,
+          })
+        // Also when a newer save is already waiting: the server has stored this one.
+        lastSavedFormRef.current = adopt(sent)
+        setForm(adopt)
+        if (!signal.aborted) {
+          onSaved(result)
+        }
+      }),
+    [enqueueSave, entity.country_iso, entity.id, onSaved],
   )
 
   const paymentTermsDaysError = getPaymentTermsDaysError(form.paymentTermsDays, t)
