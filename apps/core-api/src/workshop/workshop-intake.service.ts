@@ -197,6 +197,7 @@ export class WorkshopIntakeService {
       tenantId,
       siteId,
       id,
+      services.defaultLocations,
     );
     const ready_email_notice = await this.readyEmail.loadNoticeForOrder(
       tenantId,

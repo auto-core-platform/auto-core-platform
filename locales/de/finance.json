@@ -101,6 +101,8 @@
     "lastRrp": "Letzter UVP",
     "creditQty": "Gutschriftmenge",
     "taxCode": "Steuerkennz.",
+    "exportTaxRate": "Export-Steuersatz",
+    "exportTaxRateUnset": "nicht gewählt (19 %)",
     "deliveryDate": "Liefertermin",
     "openAmount": "Offen",
     "overdueAmount": "Überfällig"
@@ -156,7 +158,10 @@
       "EXPORT_AMOUNT_UNWRITABLE": "Betrag nicht exportierbar",
       "PURCHASE_NUMBER_UNWRITABLE": "Rechnungsnummer nicht exportierbar",
       "PURCHASE_PROFILE_UNSUPPORTED": "Profil ohne Eingangsrechnungen",
-      "PURCHASE_TAX_RATE_UNSUPPORTED": "Steuersatz ohne Vorsteuerschlüssel"
+      "PURCHASE_TAX_RATE_UNSUPPORTED": "Steuersatz ohne Vorsteuerschlüssel",
+      "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Ältere Rechnung mit Umsatzsteuer",
+      "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Aufwandskonto Drittland fehlt",
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Steuerschlüssel IG/§ 13b fehlt"
     },
     "documentKind": {
       "INVOICE": "Rechnung",
@@ -182,7 +187,10 @@
       "EXPORT_AMOUNT_UNWRITABLE": "Negative Position: in diesem Profil manuell buchen.",
       "PURCHASE_NUMBER_UNWRITABLE": "Gebuchte Rechnung stornieren und mit gültiger Nummer neu erfassen (kein „;“, „\"“ oder führendes „-“, „+“, „=“, „@“).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Im Exportprofil ein Aufwandskonto für Eingangsrechnungen hinterlegen. BMD unterstützt keine Eingangsrechnungen: manuell buchen.",
-      "PURCHASE_TAX_RATE_UNSUPPORTED": "Im Exportprofil Steuercode für den Satz hinterlegen. Sonst manuell buchen."
+      "PURCHASE_TAX_RATE_UNSUPPORTED": "Im Exportprofil Steuercode für den Satz hinterlegen. Sonst manuell buchen.",
+      "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Manuell buchen.",
+      "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Im Exportprofil das Feld „Aufwandskonto Drittland“ ausfüllen.",
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Im Exportprofil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für den Satz ausfüllen."
     },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",
@@ -435,7 +443,9 @@
       "reverseFailed": "Die Überweisung konnte nicht storniert werden.",
       "disabled": {
         "date": "Datum wählen (nicht in der Zukunft)",
-        "amount": "Betrag bis zum offenen Rest eingeben",
+        "amount": "Betrag eingeben",
+        "amountFormat": "Format nicht erkannt, z. B. 1.200,00",
+        "amountTooHigh": "Betrag ist höher als der offene Rest",
         "reference": "Referenz eintragen",
         "reason": "Grund eintragen"
       }
@@ -501,6 +511,7 @@
       "allVendors": "Alle Lieferanten",
       "brandFilter": "Marke filtern",
       "brandAll": "Alle Marken",
+      "selectedVendor": "Lieferant: {{name}}",
       "noVendors": "Keine Lieferanten angelegt.",
       "noMatch": "Kein Lieferant gefunden.",
       "createButton": "Bestellung anlegen"
@@ -532,7 +543,10 @@
           "PRICE_CHANGED": "EK geändert",
           "GOODS_RECEIVED": "Wareneingang",
           "GOODS_RECEIPT_REVERSED": "Wareneingang storniert",
-          "ORDER_CANCELLED": "Bestellung storniert"
+          "ORDER_CANCELLED": "Bestellung storniert",
+          "RECEIPT_DELIVERY_NOTE_CORRECTED": "Lieferschein-Nr. geändert",
+          "RECEIPT_DATE_CORRECTED": "Eingangsdatum geändert",
+          "RECEIPT_NOTE_CORRECTED": "Eingangsnotiz geändert"
         },
         "afterSent": "Nach Versand geändert",
         "reason": "Grund: {{reason}}"
@@ -568,6 +582,7 @@
       "pdfFailed": "PDF konnte nicht geöffnet werden",
       "quantityLabel": "Menge {{item}}",
       "quantityInvalid": "Menge größer als 0 eingeben",
+      "quantityWholeOnly": "Nur ganze Mengen eingeben",
       "invoices": "Eingangsrechnungen",
       "deleteItem": "Position löschen",
       "editCost": "Stückkosten ändern",
@@ -586,8 +601,8 @@
         "costUpdated": "Stückkosten aktualisiert",
         "updateCostFailed": "Stückkosten konnten nicht gespeichert werden",
         "invalidQuantity": "Ungültige Menge",
-        "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "quantityUpdated": "Menge auf {{qty}} aktualisiert",
+        "quantityNotSaved": "Menge nicht gespeichert. Bitte Position prüfen.",
         "updateItemFailed": "Position konnte nicht aktualisiert werden",
         "itemAdded": "Position zur Bestellung hinzugefügt",
         "addItemFailed": "Position konnte nicht hinzugefügt werden",
@@ -618,6 +633,7 @@
         "quantityLabel": "Empfangsmenge {{item}}",
         "takeRest": "Rest übernehmen",
         "quantityRequired": "Menge eingeben",
+        "quantityCheck": "Menge prüfen",
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
@@ -665,7 +681,33 @@
         "colDeliveryNote": "Lieferschein",
         "colQuantities": "Mengen",
         "colBy": "Wer",
-        "colNote": "Notiz"
+        "colNote": "Notiz",
+        "reverse": "Zurücknehmen",
+        "correct": "Beleg ändern",
+        "reverseTitle": "Wareneingang zurücknehmen",
+        "correctTitle": "Wareneingangsbeleg ändern",
+        "reversedBadge": "Zurückgenommen",
+        "reversedBy": "{{name}}: {{reason}}",
+        "receipt": "Wareneingang",
+        "none": "Kein Wareneingang dafür vorhanden.",
+        "hintLabel": "Folgen der Rücknahme",
+        "effect": "Bestand, Bestellung und Auftragskiste werden gemeinsam zurückgebucht.",
+        "reasonLabel": "Grund",
+        "reasonRequired": "Grund eintragen",
+        "dateRequired": "Datum wählen (nicht in der Zukunft)",
+        "noChange": "Noch nichts geändert",
+        "back": "Abbrechen",
+        "save": "Speichern",
+        "reversedDone": "Wareneingang zurückgenommen",
+        "correctedDone": "Beleg geändert",
+        "block": {
+          "PURCHASE_RECEIPT_ALREADY_REVERSED": "Gesperrt: bereits zurückgenommen",
+          "PURCHASE_RECEIPT_REVERSAL_INVOICED": "Gesperrt: Ware ist bereits berechnet",
+          "PURCHASE_RECEIPT_REVERSAL_CONSUMED": "Gesperrt: Ware verbraucht oder umgelagert",
+          "PURCHASE_RECEIPT_REVERSAL_UNLINKED": "Gesperrt: älterer Eingang ohne Lagerbuchung",
+          "PURCHASE_ORDER_CANCELLED_READ_ONLY": "Gesperrt: Bestellung ist storniert"
+        },
+        "receiptRequired": "Wareneingang wählen"
       },
       "readOnlyCancelled": "Storniert, nur lesbar",
       "cancelledNote": "Storniert am {{date}}: {{reason}}",
@@ -752,6 +794,9 @@
       "vendorBillPlaceholder": "VND-2026-…",
       "duplicateBillNumber": "Zu diesem Lieferanten gibt es diese Nummer schon",
       "duplicateBillOpen": "Rechnung öffnen",
+      "similarBill": "Ähnliche Rechnung: {{number}} vom {{date}}, {{amount}}",
+      "similarBillTitle": "Ähnliche Rechnung vorhanden",
+      "similarBillConfirm": "Trotzdem erfassen",
       "invoiceDate": "Rechnungsdatum",
       "dueDate": "Fällig am",
       "linesLabel": "Positionen",
@@ -1107,6 +1152,16 @@
         },
         "change": "{{field}} geändert am {{date}} von {{actor}}: {{from}} → {{to}}",
         "unknownActor": "unbekannt"
+      },
+      "conflict": {
+        "title": "Inzwischen geändert von {{actor}}",
+        "unknownActor": "jemand anderem",
+        "current": "{{field}} jetzt: {{value}}",
+        "empty": "leer",
+        "resaveHint": "Erneut speichern übernimmt Ihre Eingabe.",
+        "loadFailed": "Neue Werte nicht geladen. Seite neu laden.",
+        "mergedHint": "Zusammengeführt. Prüfen und erneut speichern.",
+        "noChanges": "Keine Änderungen"
       }
     },
     "dialog": {
@@ -1607,6 +1662,17 @@
       "lines": "Position wählen"
     },
     "ordered": "Bestellung {{orderNumber}} angelegt",
-    "orderFailed": "Bestellung konnte nicht angelegt werden."
+    "orderFailed": "Bestellung konnte nicht angelegt werden.",
+    "otherSiteFree": "{{site}}: {{quantity}} frei",
+    "transfer": "Umlagern",
+    "transferLine": "{{item}} aus {{site}} umlagern",
+    "transferState": {
+      "REQUESTED": "{{quantity}} angefragt aus {{site}}",
+      "APPROVED": "{{quantity}} freigegeben aus {{site}}",
+      "SHIPPED": "{{quantity}} unterwegs aus {{site}}"
+    },
+    "transferAlreadyOpen": "Umlagerung schon offen:",
+    "transferRequested": "Umlagerung {{number}} angefordert",
+    "transferFailed": "Umlagerung konnte nicht angefordert werden."
   }
 }

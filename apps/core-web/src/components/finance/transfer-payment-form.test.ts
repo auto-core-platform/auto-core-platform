@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseTransferAmount, transferBlocker } from './transfer-payment-form'
+import { parseTransferAmount, transferAmountPrefill, transferBlocker } from './transfer-payment-form'
 
 const valid = { date: '2026-12-14', amount: '60,00', reference: 'Überweisung 12/2026' }
 
@@ -14,10 +14,11 @@ describe('transferBlocker (AUT-2640)', () => {
     expect(transferBlocker({ ...valid, date: '' }, '2026-12-14', 100)).toBe('date')
   })
 
-  it('blocks zero, malformed and too high amounts', () => {
-    for (const amount of ['', '0', 'abc', '1,234', '100,01']) {
-      expect(transferBlocker({ ...valid, amount }, '2026-12-14', 100)).toBe('amount')
-    }
+  it.each([
+    ['', 'amount'], ['0', 'amount'], ['abc', 'amountFormat'], ['1,234', 'amountFormat'], ['-5', 'amountFormat'],
+    ['1,200.00', 'amountFormat'], ['100000000', 'amountFormat'], ['100,01', 'amountTooHigh'], ['1.200', 'amountTooHigh'],
+  ])('blocks the amount %j as %s (AUT-3321)', (amount, blocker) => {
+    expect(transferBlocker({ ...valid, amount }, '2026-12-14', 100)).toBe(blocker)
   })
 
   it('blocks an empty or longer than 140 characters reference', () => {
@@ -28,5 +29,18 @@ describe('transferBlocker (AUT-2640)', () => {
 
   it('formats the amount for the API with a dot and two decimals', () => {
     expect(parseTransferAmount('60,5')).toBe('60.50')
+  })
+
+  it.each([
+    ['1.200,00', '1200.00'], ['1.200', '1200.00'], ['1200', '1200.00'], ['1200.00', '1200.00'],
+    ['€ 100', '100.00'], ['100 €', '100.00'],
+  ])('reads %j as %s (AUT-3321)', (input, api) => {
+    expect(parseTransferAmount(input)).toBe(api)
+  })
+
+  it('prefills the open rest so that it parses back, and nothing when unknown (AUT-3321)', () => {
+    expect(transferAmountPrefill(1200)).toBe('1200,00')
+    expect(parseTransferAmount(transferAmountPrefill(2641.92))).toBe('2641.92')
+    expect(transferAmountPrefill(undefined)).toBe('')
   })
 })

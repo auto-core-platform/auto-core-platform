@@ -35,7 +35,12 @@ const context = {
 
 function renderBlock(
   permissions: string[],
-  options: { notInformed?: boolean; status?: PlannerBooking['status']; onInform?: (target: unknown) => void } = {},
+  options: {
+    notInformed?: boolean
+    status?: PlannerBooking['status']
+    onInform?: (target: unknown) => void
+    dayPart?: 'MORNING' | 'AFTERNOON'
+  } = {},
 ) {
   mockAccess = { ...NO_ACCESS, ready: true, permissions: new Set(permissions) } as unknown as Access
   render(
@@ -46,7 +51,9 @@ function renderBlock(
             path="/"
             element={
               <PlannerRescheduleNoticeContext.Provider value={options.onInform}>
-                <PlannerMechanicContext.Provider value={context}>
+                <PlannerMechanicContext.Provider
+                  value={{ ...context, employeesAway: context.employeesAway.map((row) => ({ ...row, dayPart: options.dayPart })) }}
+                >
                   <PlannerBookingBlock
                     timezone="Europe/Vienna"
                     booking={{ ...booking, customerNotInformed: options.notInformed, status: options.status ?? booking.status }}
@@ -92,8 +99,20 @@ describe('PlannerBookingMenu', () => {
 
     fireEvent.click(screen.getByTestId('planner-mechanic-option-m-free'))
 
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ orderId: '0010', mechanicId: 'm-free' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ orderId: '0010', mechanicId: 'm-free', expectedMechanicId: 'm-away' }))
     expect(screen.queryByText('order page')).toBeNull()
+  })
+
+  // The booking runs 08:00–09:00Z, which is before noon in Vienna.
+  it.each([
+    ['MORNING', true],
+    ['AFTERNOON', false],
+  ] as const)('blocks a mechanic with %s leave only when it overlaps the booking (AUT-3083)', async (dayPart, blocked) => {
+    renderBlock(['workshop.board.read', 'workshop.board.assign'], { dayPart })
+    openMenu()
+
+    const option = await screen.findByTestId('planner-mechanic-option-m-away')
+    expect(option.hasAttribute('data-disabled')).toBe(blocked)
   })
 
   it('removes the assignment', async () => {
@@ -102,7 +121,7 @@ describe('PlannerBookingMenu', () => {
 
     fireEvent.click(await screen.findByText(/Zuweisung entfernen|Remove assignment/))
 
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ orderId: '0010', mechanicId: null }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ orderId: '0010', mechanicId: null, expectedMechanicId: 'm-away' }))
   })
 
   it('reports a failed assignment', async () => {

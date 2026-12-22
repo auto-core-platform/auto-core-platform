@@ -81,6 +81,7 @@ const CommandInput = React.forwardRef<
   <div className="flex items-center border-b px-3 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring" cmdk-input-wrapper="">
     <Search aria-hidden="true" className="mr-2 h-4 w-4 shrink-0 opacity-50" />
     <CommandPrimitive.Input
+      data-list-filter
       ref={ref}
       className={cn(
         "flex h-10 w-full rounded-md bg-transparent py-3 outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",

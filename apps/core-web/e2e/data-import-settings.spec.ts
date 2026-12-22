@@ -1,14 +1,16 @@
-import { test, expect, type Page } from '@playwright/test'
+import { createHash } from 'node:crypto'
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
+import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 import { captureDocScreenshot } from './utils/doc-screenshot'
 import { trackFlowErrors } from './helpers/flow-errors'
 
 type ImportJobMock = {
   id: string
-  entity_type: 'CUSTOMER' | 'VEHICLE' | 'LEGACY_OPEN_ITEM'
+  entity_type: 'CUSTOMER' | 'VEHICLE' | 'LEGACY_OPEN_ITEM' | 'VENDOR'
   source_system: string
   file_name: string
   file_sha256: string
@@ -360,6 +362,194 @@ test.describe('Data import settings wizard', () => {
     expect(getApplyCount()).toBe(1)
   })
 
+  test('AUT-3476: a shared email shows both names and merges only on "Derselbe Kunde" (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const { consoleErrors } = trackFlowErrors(page)
+    const failedImports: string[] = []
+    page.on('response', (res) => {
+      if (res.url().includes('/api/imports/import-job-1') && res.status() >= 400) failedImports.push(res.url())
+    })
+    await installSettingsShellMocks(page)
+    const emailMatch = DE_SETTINGS.dataImport.dryRun.emailMatch
+    const warnings = [{ code: 'CUSTOMER_EMAIL_IN_USE', field: 'email', message: 'Email in use' }]
+    const sharedRow = (rowNo: number, externalId: string, selectable: boolean, name: string) => ({
+      row_no: rowNo,
+      external_id: externalId,
+      action: 'CREATE',
+      entity_id: null,
+      errors: [],
+      warnings,
+      normalized: {
+        email_match: { name: 'Anna Mayr', external_id: 'K1', selectable },
+        ...(selectable ? { name_change: { from: 'Anna Mayr', to: name } } : {}),
+      },
+    })
+    await installImportMocks(page, {
+      job: createMockImportJob({
+        options: { update_existing: true },
+        totals: { rows: 2, create: 2, update: 0, skip: 0, error: 0 },
+      }),
+      rows: [sharedRow(1, 'K2', true, 'Bernd Mayr'), sharedRow(2, 'K3', false, 'Clara Mayr')],
+    })
+    const applyBodies: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/import-job-1/apply'), async (route) => {
+      applyBodies.push(route.request().postData() ?? '')
+      await route.fallback()
+    })
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'customers.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Kunden-Nr;Nachname\nK2;Mayr\nK3;Mayr\n', 'utf8'),
+    })
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    await page.getByLabel(DE_SETTINGS.dataImport.mapping.options.updateExisting).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+
+    const match = page.getByTestId('dry-run-email-match-1')
+    const hint = emailMatch.inUseWithId.replace('{{name}}', 'Anna Mayr').replace('{{id}}', 'K1')
+    await expect(match.getByText(hint)).toBeVisible()
+    await expect(match.getByRole('radio', { name: emailMatch.own })).toBeChecked()
+    await expect(page.getByTestId('dry-run-name-change-1')).toHaveText(
+      emailMatch.sameRenames.replace('{{from}}', 'Anna Mayr').replace('{{to}}', 'Bernd Mayr'),
+    )
+    await expect(page.getByTestId('dry-run-email-match-2').getByText(emailMatch.withoutEmail)).toBeVisible()
+    await expect(page.getByTestId('dry-run-email-match-2').getByRole('radio')).toHaveCount(0)
+    const nameChange = page.getByTestId('dry-run-name-change-1')
+    await nameChange.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await expect(nameChange).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('import-shared-email-own-customer-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    const sameLabel = match.locator('label', { hasText: emailMatch.same })
+    expect((await sameLabel.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await sameLabel.click()
+    await expect(match.getByRole('radio', { name: emailMatch.same })).toBeChecked()
+    await testInfo.attach('import-shared-email-same-customer-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport }).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByText(DE_SETTINGS.dataImport.confirm.update.replace('{{value}}', '1'))).toBeVisible()
+    await dialog.getByRole('button', { name: DE_SETTINGS.dataImport.confirm.confirm }).click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.result.title })).toBeVisible({
+      timeout: 15_000,
+    })
+    expect(applyBodies.map((body) => JSON.parse(body))).toEqual([{ same_customer_row_numbers: [1] }])
+    expect(consoleErrors).toEqual([])
+    expect(failedImports).toEqual([])
+  })
+
+  test('AUT-3705: a supplier matched by email alone shows both names and is renamed only on "Derselbe Lieferant" (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const { consoleErrors } = trackFlowErrors(page)
+    const failedImports: string[] = []
+    page.on('response', (res) => {
+      if (res.url().includes('/api/imports/import-job-1') && res.status() >= 400) failedImports.push(res.url())
+    })
+    await installSettingsShellMocks(page)
+    const emailMatch = DE_SETTINGS.dataImport.dryRun.emailMatch
+    const names = { from: 'Teile Müller GmbH', to: 'Ganz andere Firma KG' }
+    await installImportMocks(page, {
+      job: createMockImportJob({
+        entity_type: 'VENDOR',
+        file_name: 'vendors.csv',
+        mapping: { external_id: 'Lieferanten-Nr', name: 'Name', account_number: 'Kontonummer' },
+        options: { update_existing: true },
+        totals: { rows: 1, create: 1, update: 0, skip: 0, error: 0 },
+      }),
+      rows: [
+        {
+          row_no: 1,
+          external_id: 'L9',
+          action: 'CREATE',
+          entity_id: null,
+          errors: [],
+          warnings: [{ code: 'VENDOR_EMAIL_IN_USE', message: 'Email in use' }],
+          normalized: {
+            email_match: { name: names.from, account_number: '70001', selectable: true },
+            name_change: names,
+          },
+        },
+      ],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), (route) =>
+      route.fulfill({
+        json: { data: [{ entity_type: 'VENDOR', wizard: true, required_fields: ['external_id'] }] },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/templates/VENDOR'), (route) =>
+      route.fulfill({
+        json: {
+          entity_type: 'VENDOR',
+          fields: [{ key: 'external_id', label_de: 'Lieferanten-Nr', required: true }],
+          csv: 'Lieferanten-Nr;Name\n',
+        },
+      }),
+    )
+    const applyBodies: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/import-job-1/apply'), async (route) => {
+      applyBodies.push(route.request().postData() ?? '')
+      await route.fallback()
+    })
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.locator('#import-entity').click()
+    await page.getByRole('option', { name: deEnums.importEntityType.VENDOR }).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'vendors.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Lieferanten-Nr;Name;Kontonummer\nL9;Ganz andere Firma KG;990001\n', 'utf8'),
+    })
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    await page.getByLabel(DE_SETTINGS.dataImport.mapping.options.updateExisting).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+
+    const match = page.getByTestId('dry-run-email-match-1')
+    const hint = emailMatch.inUseWithId.replace('{{name}}', names.from).replace('{{id}}', '70001')
+    await expect(match.getByText(hint)).toBeVisible()
+    await expect(match.getByRole('radio', { name: emailMatch.own_vendor })).toBeChecked()
+    const nameChange = page.getByTestId('dry-run-name-change-1')
+    await expect(nameChange).toHaveText(
+      emailMatch.sameRenames_vendor.replace('{{from}}', names.from).replace('{{to}}', names.to),
+    )
+    await nameChange.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await expect(nameChange).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('import-vendor-email-own-supplier-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    const sameLabel = match.locator('label', { hasText: emailMatch.same_vendor })
+    expect((await sameLabel.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await sameLabel.click()
+    await expect(match.getByRole('radio', { name: emailMatch.same_vendor })).toBeChecked()
+    await testInfo.attach('import-vendor-email-same-supplier-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport }).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByText(DE_SETTINGS.dataImport.confirm.update.replace('{{value}}', '1'))).toBeVisible()
+    await dialog.getByRole('button', { name: DE_SETTINGS.dataImport.confirm.confirm }).click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.result.title })).toBeVisible({
+      timeout: 15_000,
+    })
+    expect(applyBodies.map((body) => JSON.parse(body))).toEqual([{ same_customer_row_numbers: [1] }])
+    expect(consoleErrors).toEqual([])
+    expect(failedImports).toEqual([])
+  })
+
   test('AUT-2965: an older open items file asks for a confirmation before it replaces the current state', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await installSettingsShellMocks(page)
@@ -414,6 +604,65 @@ test.describe('Data import settings wizard', () => {
       timeout: 15_000,
     })
     expect(JSON.parse(applyBodies[1])).toEqual({ accept_older_snapshot: true })
+  })
+
+  test('AUT-3475: a doubtful "1.200" blocks the dry run until the format is chosen (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const flowErrors = trackFlowErrors(page)
+    await installSettingsShellMocks(page)
+    const { getUploadBody } = await installImportMocks(page, {})
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), async (route) => {
+      const body = route.request().postData() ?? ''
+      if (route.request().method() !== 'POST' || body.includes('ambiguous_number_reading')) {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 422,
+        json: { code: 'IMPORT_AMBIGUOUS_NUMBER_FORMAT', message: 'ambiguous', value: '1.200', column: 'EK' },
+      })
+    })
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'preise.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Kunden-Nr;EK\n100;1.200\n', 'utf8'),
+    })
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    const run = page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun })
+    await run.click()
+
+    const question = page.getByTestId('import-number-format')
+    await expect(question).toContainText('1.200: gemeint 1200 oder 1,20?')
+    await expect(run).toBeDisabled()
+    await expect(page.getByTestId('disabled-reason')).toHaveText(DE_SETTINGS.dataImport.numberFormat.reason)
+    await page.getByTestId('disabled-reason').evaluate((node) => node.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('data-import-number-format-question-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await question.getByLabel('1200', { exact: true }).check()
+    await expect(run).toBeEnabled()
+    await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+    await testInfo.attach('data-import-number-format-chosen-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await run.click()
+
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.dryRun.title })).toBeVisible()
+    expect(getUploadBody()!.toString()).toContain('"ambiguous_number_reading":"thousands"')
+    await testInfo.attach('data-import-number-format-dry-run-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    // The 422 that asks the question is the only expected failure.
+    expect(flowErrors.consoleErrors.filter((text) => !text.includes('422'))).toEqual([])
+    expect(flowErrors.failedResponses.filter((text) => !text.includes('422'))).toEqual([])
   })
 
   test('AUT-2208: Windows-1252 CSV shows correct umlauts in preview and a conversion hint at 375px', async ({ page }, testInfo) => {
@@ -1201,5 +1450,129 @@ test.describe('AUT-3479: vehicle import with a value out of range (375px)', () =
       contentType: 'image/png',
     })
     expect(flowErrors.consoleErrors).toEqual([])
+  })
+})
+
+test.describe('AUT-3483: columns the import leaves out', () => {
+  const mapping = DE_SETTINGS.dataImport.mapping
+  const skipped = (count: number, columns: string) =>
+    (count === 1 ? mapping.skipped_one : mapping.skipped_other)
+      .replace('{{count}}', String(count))
+      .replace('{{columns}}', columns)
+  const trigger = (page: Page, field: string) =>
+    page.getByRole('combobox', { name: mapping.mapAria.replace('{{field}}', field) })
+
+  async function openMapping(page: Page, csv: string, job?: ImportJobMock) {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await installSettingsShellMocks(page)
+    const mocks = await installImportMocks(page, { job })
+    // The `?*` glob of the shared mocks does not match this query, so the request would leave the browser.
+    await page.route(/\/api\/imports\/mapping-profiles\?/, (route) => route.fulfill({ json: { data: [] } }))
+    await page.goto('/settings/data-import')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'customers.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(csv, 'utf8'),
+    })
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    await expect(page.getByRole('heading', { name: mapping.title })).toBeVisible()
+    return mocks
+  }
+
+  function trackFailedImportCalls(page: Page) {
+    const failed: string[] = []
+    page.on('response', (response) => {
+      if (response.url().includes('/api/imports') && response.status() >= 400) {
+        failed.push(`${response.status()} ${response.url()}`)
+      }
+    })
+    return failed
+  }
+
+  async function select(page: Page, field: string, option: string) {
+    await trigger(page, field).click()
+    await page.getByRole('option', { name: option, exact: true }).click()
+  }
+
+  async function attachAt(page: Page, testInfo: TestInfo, name: string, text: Locator) {
+    await text.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+  }
+
+  test('recognizes legacy headings and names the left-out columns in mapping and dry run', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page)
+    const failedImportCalls = trackFailedImportCalls(page)
+    const csv = 'Kdnr;Art;Vorname;Zuname;Mailadresse;Notiz;Rabatt;Leer\n100;Privat;Eva;Demo;eva@example.com;x;5;\n'
+    // The job echoes the suggested mapping of this file, so the dry run is not marked as outdated.
+    const job = createMockImportJob({
+      file_sha256: createHash('sha256').update(csv).digest('hex'),
+      mapping: { external_id: 'Kdnr', type: 'Art', first_name: 'Vorname', last_name: 'Zuname', email: 'Mailadresse' },
+    })
+    await openMapping(page, csv, job)
+
+    await expect(trigger(page, 'Kunden-Nr')).toHaveText('Kdnr')
+    await expect(trigger(page, 'Typ')).toHaveText('Art')
+    await expect(trigger(page, 'Nachname')).toHaveText('Zuname')
+    await expect(trigger(page, 'E-Mail')).toHaveText('Mailadresse')
+    const notice = page.getByText(skipped(2, 'Notiz, Rabatt'), { exact: true })
+    await expect(notice).toBeVisible()
+    await attachAt(page, testInfo, 'data-import-skipped-mapping-de-375', notice)
+
+    await page.getByRole('button', { name: mapping.runDryRun }).click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.dryRun.title })).toBeVisible()
+    await expect(notice).toBeVisible()
+    await expect(page.getByText(DE_SETTINGS.dataImport.dryRun.stale.title)).toHaveCount(0)
+    await attachAt(page, testInfo, 'data-import-skipped-dry-run-de-375', notice)
+
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(failedImportCalls).toEqual([])
+  })
+
+  test('shows no notice when every filled column is imported', async ({ page }, testInfo) => {
+    await openMapping(page, 'Kdnr;Zuname;Leer\n100;Demo;\n')
+
+    await expect(trigger(page, 'Nachname')).toHaveText('Zuname')
+    await expect(page.getByText(/nicht übernommen/)).toHaveCount(0)
+    await attachAt(page, testInfo, 'data-import-nothing-skipped-de-375', page.getByRole('button', { name: mapping.runDryRun }))
+  })
+
+  test('marks a column that two fields use', async ({ page }, testInfo) => {
+    await openMapping(page, 'Kdnr;Vorname\n100;Eva\n')
+
+    await select(page, 'Nachname', 'Vorname')
+    const marks = page.getByText(mapping.reused, { exact: true })
+    await expect(marks).toHaveCount(2)
+    await expect(trigger(page, 'Nachname')).toHaveAccessibleDescription(mapping.reused)
+    await attachAt(page, testInfo, 'data-import-reused-column-de-375', marks.last())
+  })
+
+  test('tells repeated headings apart and uploads the picked one without console errors', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page)
+    const failedImportCalls = trackFailedImportCalls(page)
+    const { getUploadBody } = await openMapping(page, 'Kdnr;Telefon;Telefon\n100;111;222\n')
+
+    await expect(trigger(page, 'Telefon')).toHaveText('Telefon (Spalte 2)')
+    await trigger(page, 'Telefon').click()
+    await expect(page.getByRole('option', { name: 'Telefon (Spalte 3)', exact: true })).toBeVisible()
+    await testInfo.attach('data-import-repeated-headings-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.getByRole('option', { name: 'Telefon (Spalte 3)', exact: true }).click()
+    await expect(page.getByText(skipped(1, 'Telefon (Spalte 2)'), { exact: true })).toBeVisible()
+
+    await page.getByRole('button', { name: mapping.runDryRun }).click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.dryRun.title })).toBeVisible()
+    expect(getUploadBody()?.toString('utf8')).toContain('"phone":"Telefon (Spalte 3)"')
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(failedImportCalls).toEqual([])
+  })
+
+  test('names a missing required field in German', async ({ page }, testInfo) => {
+    await openMapping(page, 'Spitzname\nEva\n')
+
+    const missing = page.getByText(mapping.missingRequired.replace('{{fields}}', 'Kunden-Nr'), { exact: true })
+    await expect(missing).toBeVisible()
+    await expect(trigger(page, 'Kunden-Nr')).toBeVisible()
+    await expect(page.getByRole('button', { name: mapping.runDryRun })).toBeDisabled()
+    await attachAt(page, testInfo, 'data-import-missing-required-german-de-375', missing)
   })
 })

@@ -24,7 +24,12 @@ async function loadEligibleJobForApplyLock(
   allowedStatuses: ImportJobStatus[],
 ): Promise<
   | { eligible: false }
-  | { eligible: true; options: Record<string, unknown>; updatedAt: Date }
+  | {
+      eligible: true;
+      status: ImportJobStatus;
+      options: Record<string, unknown>;
+      updatedAt: Date;
+    }
 > {
   const current = await tx.importJob.findFirst({
     where: { tenant_id: tenantId, id: jobId },
@@ -37,7 +42,12 @@ async function loadEligibleJobForApplyLock(
   if (opts.rows_purged === true || opts.cancel_reason === 'expired') {
     return { eligible: false };
   }
-  return { eligible: true, options: opts, updatedAt: current.updatedAt };
+  return {
+    eligible: true,
+    status: current.status,
+    options: opts,
+    updatedAt: current.updatedAt,
+  };
 }
 
 /** Moves a dry-run job to APPLYING and holds the apply lease. */
@@ -102,6 +112,7 @@ export async function lockForBackgroundApply(
   options: ImportJobOptionsWithWorker,
   dryRunTotals: ImportJobTotals,
   applySequenceOrderKey: ImportApplySequenceOrderKey,
+  onDryRunLocked?: (tx: Prisma.TransactionClient) => Promise<void>,
 ) {
   const previousCursor = options.worker?.last_committed_apply_seq ?? 0;
   const retryRowNos = options.technical_retry_row_nos ?? [];
@@ -166,6 +177,9 @@ export async function lockForBackgroundApply(
       });
       if (lock.count === 0) {
         return lock;
+      }
+      if (lockCheck.status === ImportJobStatus.DRY_RUN_DONE) {
+        await onDryRunLocked?.(tx);
       }
       await resetTechnicalImportErrorRows(
         tx,
