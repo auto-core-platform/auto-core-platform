@@ -445,4 +445,24 @@ describe('split payment (AUT-3318)', () => {
     renderWith({ ...fullEurPayment, status: 'PENDING' }, '700.00')
     expect(screen.queryByRole('button', { name: deFinance.actions.recordSettlement })).not.toBeInTheDocument()
   })
+
+  const receipt = (receiptType: string, state: string) =>
+    ({ id: `${receiptType}-${state}`, receiptType, state }) as SettlementPaymentSummary['fiscalReceipts'][number]
+
+  it.each(['PENDING', 'UNKNOWN'])('WHEN a Storno is %s THEN no further payment is offered, only reconcile', (state) => {
+    renderWith(
+      { ...fullEurPayment, status: 'SETTLED', fiscalReceipts: [receipt('NORMAL', 'SIGNED'), receipt('CANCELLATION', state)] },
+      '100.00',
+    )
+
+    expect(screen.queryByRole('button', { name: deFinance.actions.recordSettlement })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deFinance.actions.reconcile })).toBeInTheDocument()
+  })
+
+  it('WHEN a part payment is signed on an open invoice THEN its receipt can be cancelled', () => {
+    renderWith({ ...fullEurPayment, status: 'SETTLED', fiscalReceipts: [receipt('NORMAL', 'SIGNED')] }, '100.00')
+
+    expect(screen.getByRole('button', { name: deFinance.settlement.cancelFiscalReceipt })).toBeInTheDocument()
+    expect(recordButton()).toBeInTheDocument()
+  })
 })

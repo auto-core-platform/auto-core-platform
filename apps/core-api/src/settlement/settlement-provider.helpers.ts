@@ -196,6 +196,40 @@ export async function markFiscalReceiptUnknown(
   }
 }
 
+const OPEN_RECEIPT_STATES = [
+  FiscalReceiptState.PENDING,
+  FiscalReceiptState.UNKNOWN,
+];
+
+/** Matches a payment whose signing or Storno has not been answered by the provider yet. */
+export function openFiscalReceiptWhere(tenantId: string) {
+  return {
+    fiscal_receipts: {
+      some: { tenant_id: tenantId, state: { in: OPEN_RECEIPT_STATES } },
+    },
+  } satisfies Prisma.PaymentWhereInput;
+}
+
+/** No further payment may be booked on the invoice until this is reconciled. */
+export async function hasUnfinishedPayment(
+  db: Pick<Prisma.TransactionClient, 'payment'>,
+  tenantId: string,
+  invoiceId: string,
+): Promise<boolean> {
+  const unfinished = await db.payment.findFirst({
+    where: {
+      tenant_id: tenantId,
+      invoice_id: invoiceId,
+      OR: [
+        { status: { in: [PaymentStatus.PENDING, PaymentStatus.UNKNOWN] } },
+        openFiscalReceiptWhere(tenantId),
+      ],
+    },
+    select: { id: true },
+  });
+  return unfinished !== null && unfinished !== undefined;
+}
+
 export async function markCancellationSignedAndReverse(
   tx: Prisma.TransactionClient,
   params: {

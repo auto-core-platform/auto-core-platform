@@ -61,7 +61,9 @@ import {
   isProviderHttpSuccess,
   isProviderRateLimited,
   isProviderTransportFailure,
+  hasUnfinishedPayment,
   markCancellationSignedAndReverse,
+  openFiscalReceiptWhere,
   markFiscalReceiptRejected,
   markFiscalReceiptSignedAndPaid,
   markFiscalReceiptUnknown,
@@ -107,16 +109,17 @@ export class SettlementService {
       invoice_id: invoiceId,
       site_id: siteId,
     };
-    const [payment, bankPayments] = await Promise.all([
+    // AUT-2542: a reversed payment never counts as the invoice's payment.
+    // AUT-2945: credit payouts and offsets are history rows, never the invoice's payment.
+    const findPayment = (filter: Prisma.PaymentWhereInput) =>
       this.prisma.payment.findFirst({
-        // AUT-2542: a reversed payment never counts as the invoice's payment.
-        // AUT-2945: credit payouts and offsets are history rows, never the invoice's payment.
         where: {
           ...paymentScope,
           status: { not: PaymentStatus.REVERSED },
           method: {
             notIn: [PaymentMethod.CREDIT_REFUND, PaymentMethod.CREDIT_OFFSET],
           },
+          ...filter,
         },
         orderBy: { createdAt: 'desc' },
         include: {
@@ -128,7 +131,12 @@ export class SettlementService {
             select: { firstName: true, lastName: true, email: true },
           },
         },
-      }),
+      });
+    const [payment, bankPayments] = await Promise.all([
+      // A payment with an open receipt comes first, so it stays reconcilable.
+      findPayment(openFiscalReceiptWhere(tenantId)).then(
+        (open) => open ?? findPayment({}),
+      ),
       this.prisma.payment.findMany({
         // History: every bank allocation and cash/card part payment, plus reversed payments of any method (AUT-2542).
         where: {
@@ -473,6 +481,8 @@ export class SettlementService {
         original.createdAt,
         original.payment.invoice.legal_entity_id,
       );
+      // Same site lock as payments: none can slip past this open Storno.
+      await lockSitesAndAssertActive(tx, tenantId, [register.site_id]);
       await this.lockFiscalRegister(tx, tenantId, register.site_id);
 
       const openCancellation = await tx.fiscalReceipt.findFirst({
@@ -1103,20 +1113,13 @@ export class SettlementService {
     return invoice;
   }
 
-  /** An unsigned (PENDING/UNKNOWN) payment must be reconciled before the next one. */
+  /** An unsigned payment or an open Storno must be reconciled before the next one. */
   private async assertNoOpenPayment(
     db: Prisma.TransactionClient | PrismaService,
     tenantId: string,
     invoiceId: string,
   ) {
-    const open = await db.payment.findFirst({
-      where: {
-        tenant_id: tenantId,
-        invoice_id: invoiceId,
-        status: { in: [PaymentStatus.PENDING, PaymentStatus.UNKNOWN] },
-      },
-    });
-    if (open) {
+    if (await hasUnfinishedPayment(db, tenantId, invoiceId)) {
       throw new UnprocessableEntityException({
         code: SETTLEMENT_ERROR_CODES.SETTLEMENT_NOT_IN_SLICE,
         message: 'An open settlement already exists for this invoice.',

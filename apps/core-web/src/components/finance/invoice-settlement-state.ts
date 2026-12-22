@@ -25,8 +25,10 @@ export function settlementState(
 
   const unsigned = Boolean(payment && UNSIGNED_PAYMENT_STATES.includes(payment.status))
   // Split payments: with a known open amount a settled payment does not stop the next one.
+  // An open Storno blocks the next payment too.
   const canRecord =
     !unsigned &&
+    !hasOpenReceipt &&
     (outstanding === undefined
       ? !payment || !SETTLED_PAYMENT_STATES.includes(payment.status)
       : Number(outstanding) > 0)

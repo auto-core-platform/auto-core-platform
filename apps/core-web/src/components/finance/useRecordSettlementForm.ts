@@ -34,8 +34,11 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
       {
         onSuccess: (result) => {
           // The next part payment starts with the new rest and needs its own receipt number.
-          setAmount(null)
-          setExternalNumber('')
+          // A rejected or open signing keeps the typed values for the retry.
+          if (result.payment?.status.startsWith('SETTLED')) {
+            setAmount(null)
+            setExternalNumber('')
+          }
           toasts.onRecordSuccess(result)
         },
         onError: toasts.onError,

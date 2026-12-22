@@ -91,7 +91,9 @@ describe('Split payment (e2e)', () => {
     const invoice = await suite.createInvoice();
     await transfer(invoice.id, '50.00').expect(201);
 
-    const res = await settle(invoice.id, external('70.00', 'K-100')).expect(201);
+    const res = await settle(invoice.id, external('70.00', 'K-100')).expect(
+      201,
+    );
 
     expect(res.body.invoiceStatus).toBe('PAID');
     const state = await read(invoice.id);
@@ -133,7 +135,9 @@ describe('Split payment (e2e)', () => {
     const over = await settle(invoice.id, external('100.01', 'K-302')).expect(
       422,
     );
-    const zero = await settle(invoice.id, external('0.00', 'K-303')).expect(422);
+    const zero = await settle(invoice.id, external('0.00', 'K-303')).expect(
+      422,
+    );
 
     expect(over.body.code).toBe('SETTLEMENT_AMOUNT_EXCEEDS_OUTSTANDING');
     expect(zero.body.code).toBe('SETTLEMENT_AMOUNT_INVALID');
@@ -261,6 +265,48 @@ describe('Split payment (e2e)', () => {
       const state = await read(invoice.id);
       expect(state.invoiceStatus).toBe('ISSUED');
       expect(state.outstanding).toBe('120.00');
+    });
+
+    it('WHEN the cancellation of a part payment times out THEN no further payment is accepted until it is reconciled', async () => {
+      const invoice = await suite.createInvoice();
+      const key = randomUUID();
+      await settle(invoice.id, { idempotencyKey: key, amount: '20.00' }).expect(
+        201,
+      );
+      const [receipt] = await signedReceipts(invoice.id);
+      provider.contractServer.configure({
+        putBehavior: 'timeout_maybe_stored',
+      });
+      await post(`/api/fiscal-receipts/${receipt.id}/cancellation`, {
+        idempotencyKey: randomUUID(),
+      }).expect(201);
+      provider.contractServer.configure({ putBehavior: 'success' });
+
+      const card = await settle(invoice.id, { method: 'CARD' }).expect(422);
+      const bank = await transfer(invoice.id, '100.00').expect(409);
+
+      expect(card.body.code).toBe('SETTLEMENT_NOT_IN_SLICE');
+      expect(bank.body.code).toBe('TRANSFER_PAYMENT_PENDING');
+      expect(await paymentsOf(invoice.id)).toHaveLength(1);
+      await post(`/api/invoices/${invoice.id}/settlement/reconcile`, {
+        idempotencyKey: key,
+      }).expect(201);
+      const state = await read(invoice.id);
+      expect(state.invoiceStatus).toBe('ISSUED');
+      expect(state.outstanding).toBe('120.00');
+      await settle(invoice.id, { method: 'CARD' }).expect(201);
+    });
+
+    it('WHEN two signed cash requests together exceed the open amount THEN only one is booked', async () => {
+      const invoice = await suite.createInvoice();
+
+      const results = await Promise.all([
+        settle(invoice.id, { amount: '80.00' }),
+        settle(invoice.id, { amount: '80.00' }),
+      ]);
+
+      expect(results.filter((res) => res.status === 201)).toHaveLength(1);
+      expect(await sumOf(invoice.id)).toBe('80.00');
     });
   });
 });
