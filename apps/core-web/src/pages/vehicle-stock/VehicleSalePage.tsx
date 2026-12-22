@@ -155,6 +155,7 @@ export default function VehicleSalePage() {
     existing,
     facts: form.facts,
     enabled: !locked && !isVehicleSaleUnsupportedRole(vehicle) && form.hasRequiredFacts && form.garantie.valid,
+    onCreated: form.adoptSale,
   })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)

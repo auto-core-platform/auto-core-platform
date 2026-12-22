@@ -4,6 +4,7 @@ import { expectNoPageScroll } from './utils/phone-layout'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import { mockNoEmployees } from './utils/mock-employees'
+import { draftPurchase, mockPurchaseBase } from './utils/vehicle-purchase-mocks'
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
 
 /**
@@ -142,5 +143,38 @@ for (const width of WIDTHS) {
       })
       expect(errors).toEqual([])
     })
+
+    for (const state of ['received', 'draft'] as const) {
+      // AUT-3578: the API keeps the price of a draft for SALES and omits it once the purchase is booked.
+      const then = state === 'draft' ? 'the price field keeps the recorded price' : 'there is no price field'
+      test(`WHEN SALES opens a ${state} purchase THEN ${then}`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        await asSales(page)
+        await mockPurchaseBase(page)
+        const purchase = {
+          ...draftPurchase('purchase-cost-1', { vin: 'WVWZZZ1JZXW000001' }),
+          ...(state === 'received' ? { status: 'RECEIVED', purchase_price: undefined } : {}),
+        }
+        await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-purchases/purchase-cost-1'), (route) =>
+          json(route, purchase),
+        )
+        await page.goto('/vehicle-stock/purchases/purchase-cost-1')
+
+        await expect(page.getByLabel(deVehicleStock.purchase.make)).toHaveValue('Fiat')
+        const price = page.getByLabel(deVehicleStock.purchase.purchasePrice)
+        if (state === 'draft') {
+          await expect(price).toHaveValue('8.000,00')
+          await price.scrollIntoViewIfNeeded()
+        } else {
+          await expect(price).toHaveCount(0)
+          await expect(page.getByText(deVehicleStock.purchase.purchasePrice)).toHaveCount(0)
+        }
+        if (width === 375) await expectNoPageScroll(page)
+        await testInfo.attach(`aut3578-purchase-${state}-sales-de-${width}`, {
+          body: await page.screenshot({ fullPage: true }), contentType: 'image/png',
+        })
+        expect(errors).toEqual([])
+      })
+    }
   })
 }

@@ -25,7 +25,7 @@ export interface InvoiceEditorItem {
 /** Discount of one draft line in money; 0 for lines without a stored discount. */
 export function invoiceEditorLineDiscount(item: InvoiceEditorItem): number {
     return calculateDiscountAmount(
-        item.quantity * item.unit_price,
+        item.quantity * item.unit_price || 0,
         item.line_discount_type,
         parseDiscountValue(item.line_discount_value),
     )
@@ -36,6 +36,31 @@ function defaultDueDate(from: Date): Date {
     const d = new Date(from)
     d.setDate(d.getDate() + 14)
     return d
+}
+
+interface InvoiceDraftState {
+    customer: Customer | null
+    date: Date | null
+    dueDate: Date | null
+    supplyDate: Date | null
+    supplyDateTo: Date | null
+    items: InvoiceEditorItem[]
+    allowedTaxRates: readonly number[]
+}
+
+function supplyRangeReversed(from: Date | null, to: Date | null): boolean {
+    return Boolean(from && to && to < from)
+}
+
+function linesValid({ items, allowedTaxRates }: InvoiceDraftState): boolean {
+    return items.length > 0 && items.every(i => !invoiceLineHasError(i, allowedTaxRates)) && !invoiceTotalIsNegative(items)
+}
+
+/** True when the draft may be issued. */
+function isInvoiceDraftValid(draft: InvoiceDraftState): boolean {
+    const { customer, date, dueDate } = draft
+    if (!customer || !date || !dueDate) return false
+    return !dueBeforeInvoiceDate(date, dueDate) && !supplyRangeReversed(draft.supplyDate, draft.supplyDateTo) && linesValid(draft)
 }
 
 export function useInvoiceEditor() {
@@ -62,7 +87,8 @@ export function useInvoiceEditor() {
         let taxTotal = 0
 
         items.forEach(item => {
-            const lineTotal = item.quantity * item.unit_price - invoiceEditorLineDiscount(item)
+            // A line with unreadable input counts as 0 until it is fixed.
+            const lineTotal = (item.quantity * item.unit_price || 0) - invoiceEditorLineDiscount(item)
             const lineTax = lineTotal * (item.tax_rate / 100)
             subtotal += lineTotal
             taxTotal += lineTax
@@ -140,9 +166,10 @@ export function useInvoiceEditor() {
         setItems(snapshot.items)
     }, [])
 
-    const isValid = useMemo(() => {
-        return !!customer && !!date && !!dueDate && !dueBeforeInvoiceDate(date, dueDate) && !(supplyDate && supplyDateTo && supplyDateTo < supplyDate) && items.length > 0 && items.every(i => !invoiceLineHasError(i, allowedTaxRates)) && !invoiceTotalIsNegative(items)
-    }, [customer, date, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates])
+    const isValid = useMemo(
+        () => isInvoiceDraftValid({ customer, date, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates }),
+        [customer, date, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates],
+    )
 
     return {
         customer,

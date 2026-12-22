@@ -213,7 +213,11 @@
       "title": "Known vehicle will be overwritten",
       "change": "{{current}} → {{incoming}}",
       "confirm": "Overwrite and receive",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "owner": "Owner on file: {{owner}}, seller: {{seller}}",
+      "plateKept": "Plate {{plate}} is kept",
+      "openOrders": "Open orders",
+      "confirmTradeIn": "Take over anyway"
     },
     "checkHint": "Please check: {{fields}}"
   },
@@ -430,7 +434,7 @@
       "location": "Parking spot"
     },
     "marginTable": {
-      "invoiceDate": "Invoice date",
+      "invoiceDate": "Document date",
       "saleNumber": "Sale number",
       "buyer": "Buyer",
       "seller": "Salesperson",
@@ -464,7 +468,7 @@
       "location": "Parking spot"
     },
     "csvMargin": {
-      "invoiceDate": "Invoice date",
+      "invoiceDate": "Document date",
       "saleNumber": "Sale number",
       "make": "Make",
       "model": "Model",
@@ -476,7 +480,8 @@
       "grossMarginEur": "Gross margin (EUR)",
       "grossMarginPercent": "Gross margin (%)",
       "daysToSell": "Days to sell",
-      "marginTaxation": "Taxation"
+      "marginTaxation": "Taxation",
+      "creditNote": "Credit note"
     },
     "site": "Site",
     "siteAll": "All my sites",
@@ -489,7 +494,8 @@
     "sortLabel": "Sort",
     "sortDefault": "Default order",
     "sortHighest": "{{column}}: highest first",
-    "sortLowest": "{{column}}: lowest first"
+    "sortLowest": "{{column}}: lowest first",
+    "creditNoteRow": "Credit note {{credit}} for {{invoice}}"
   },
   "listing": {
     "title": "Edit listing",

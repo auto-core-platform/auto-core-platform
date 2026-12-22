@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useTranslation } from 'react-i18next'
 import { GripVertical } from 'lucide-react'
-import { useEffect, useState, type PointerEvent, type SyntheticEvent } from 'react'
+import { type PointerEvent, type SyntheticEvent } from 'react'
 import { StatusBadge, formatStatusLabel } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -24,6 +24,8 @@ import {
   getBoardScheduleDelay,
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
+import { useNowMinute } from '@/pages/workshop/useNowMinute'
+import { PickupPromise } from './PickupPromise'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { EstimateStateBadge } from './EstimateStateBadge'
@@ -172,15 +174,6 @@ function OrderAssignmentNotes({
       <TaskMechanicsLine orderId={order.id} names={taskMechanicNames} />
     </>
   )
-}
-
-function useNowMinute(): number {
-  const [nowMs, setNowMs] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000)
-    return () => window.clearInterval(timer)
-  }, [])
-  return nowMs
 }
 
 function useDelayLabel(delay: BoardScheduleDelay | null): string | null {
@@ -446,6 +439,8 @@ export function WorkshopOrderCardContent({
       />
 
       <OrderSchedule order={order} />
+
+      <PickupPromise status={order.status} pickupPromisedAt={order.pickupPromisedAt} />
 
       <WorkshopOrderProgress order={order} />
 

@@ -89,6 +89,9 @@ export function PurchaseOrderHeader({
       onEdit: () => {},
       onDeleteOrder: onDelete,
       onDeleteItem: () => {},
+      // The receipts card owns these dialogs; the header shows no button for them.
+      onReverseReceipt: () => {},
+      onCorrectReceipt: () => {},
     }),
     [navigate, onMarkAsSent, onSend, onCancel, onReceive, onViewPdf, onDelete],
   );
