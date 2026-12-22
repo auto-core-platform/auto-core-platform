@@ -21,6 +21,7 @@ type TeamMemberSheetContentProps = {
   isPending: boolean
   onRoleChange: (role: TenantMemberRole) => void
   onToggleActive: () => void
+  onMemberSaved: (member: TenantMember) => void
   onResend: () => void
   isResending: boolean
 }
@@ -32,6 +33,7 @@ export function TeamMemberSheetContent({
   isPending,
   onRoleChange,
   onToggleActive,
+  onMemberSaved,
   onResend,
   isResending,
 }: TeamMemberSheetContentProps) {
@@ -52,7 +54,7 @@ export function TeamMemberSheetContent({
         onRoleChange={onRoleChange}
       />
 
-      <MemberPaymentRight member={member} locked={access.locked} />
+      <MemberPaymentRight member={member} locked={access.locked} onSaved={onMemberSaved} />
 
       <MemberSitesSection member={member} locked={access.locked} />
 

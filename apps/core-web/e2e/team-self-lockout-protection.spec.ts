@@ -168,6 +168,7 @@ test.describe('Payment right for sales members (AUT-3326)', () => {
 
     await expect(checkbox).toBeChecked()
     await expect(page.getByText('Kassierrecht gespeichert')).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1')
     expect(patches).toEqual([{ canCollectPayment: true }])
     await testInfo.attach('aut-3326-payment-right-granted-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
@@ -183,8 +184,11 @@ test.describe('Payment right for sales members (AUT-3326)', () => {
     const checkbox = page.getByRole('dialog').getByRole('checkbox', { name: 'Darf kassieren' })
     await checkbox.click()
 
-    await expect(page.locator('[data-sonner-toast]')).toBeVisible()
+    const toast = page.locator('[data-sonner-toast]')
+    await expect(toast).toContainText('Ein unerwarteter Fehler ist aufgetreten.')
     await expect(checkbox).not.toBeChecked()
+    // The toast fades in; wait for it so the screenshot is readable.
+    await expect(toast).toHaveCSS('opacity', '1')
     await testInfo.attach('aut-3326-payment-right-failed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 

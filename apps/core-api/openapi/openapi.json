@@ -30331,7 +30331,7 @@
             }
           }
         },
-        "summary": "Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING)",
+        "summary": "Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING, or SALES with the payment right)",
         "tags": [
           "Settlement"
         ]

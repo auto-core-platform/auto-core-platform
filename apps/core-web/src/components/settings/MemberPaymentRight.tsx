@@ -10,18 +10,23 @@ import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 
 /** AUT-3326: the admin grants a sales member the right to collect cash and card payments; each change saves. */
-export function MemberPaymentRight({ member, locked }: { member: TenantMember; locked: boolean }) {
+export function MemberPaymentRight({
+  member,
+  locked,
+  onSaved,
+}: {
+  member: TenantMember
+  locked: boolean
+  onSaved: (member: TenantMember) => void
+}) {
   const { t } = useTranslation('settings')
   const update = useUpdateTenantMember()
   const id = useId()
-  // The sheet keeps the member it was opened with, so the saved answer wins.
-  const granted = update.data?.canCollectPayment ?? member.canCollectPayment
-
   if (!canBeGrantedPayments(member.role)) return null
 
   const save = async (canCollectPayment: boolean) => {
     try {
-      await update.mutateAsync({ id: member.id, data: { canCollectPayment } })
+      onSaved(await update.mutateAsync({ id: member.id, data: { canCollectPayment } }))
       toast.success(t('team.sheet.payments.saved'))
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('team.sheet.payments.failed')))
@@ -32,7 +37,7 @@ export function MemberPaymentRight({ member, locked }: { member: TenantMember; l
     <div className='flex min-h-11 items-center gap-3'>
       <Checkbox
         id={id}
-        checked={granted}
+        checked={member.canCollectPayment}
         disabled={update.isPending || !member.isActive || locked}
         onCheckedChange={(checked) => void save(checked === true)}
       />

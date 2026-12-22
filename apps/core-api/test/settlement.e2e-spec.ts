@@ -239,13 +239,7 @@ describe('Settlement credit-note block (e2e)', () => {
 
   it('WHEN a full credit note brings the outstanding amount to 0 THEN settlement is refused with SETTLEMENT_NOTHING_OUTSTANDING and nothing is written', async () => {
     const invoice = await createIssuedWorkshopInvoice();
-    await createCreditNote(
-      invoice.id,
-      invoice.date,
-      invoice.items[0].id,
-      2,
-      true,
-    );
+    await createCreditNote(invoice.id, invoice.date, invoice.items[0].id, 2, true);
 
     const res = await request(app.getHttpServer())
       .post(`/api/invoices/${invoice.id}/settlement`)
@@ -299,13 +293,7 @@ describe('Settlement credit-note block (e2e)', () => {
 
   it('WHEN the same settlement request is repeated after a partial credit note THEN it is idempotent and returns the original payment', async () => {
     const invoice = await createIssuedWorkshopInvoice();
-    await createCreditNote(
-      invoice.id,
-      invoice.date,
-      invoice.items[0].id,
-      1,
-      true,
-    );
+    await createCreditNote(invoice.id, invoice.date, invoice.items[0].id, 1, true);
     const body = { idempotencyKey: randomUUID(), method: 'CASH' };
 
     const first = await request(app.getHttpServer())
@@ -431,13 +419,7 @@ describe('Settlement credit-note block (e2e)', () => {
 
   it('WHEN a user without the settlement permission requests settlement THEN the API still returns 403', async () => {
     const invoice = await createIssuedWorkshopInvoice();
-    await createCreditNote(
-      invoice.id,
-      invoice.date,
-      invoice.items[0].id,
-      1,
-      true,
-    );
+    await createCreditNote(invoice.id, invoice.date, invoice.items[0].id, 1, true);
 
     const salesUser = await tenantPrisma.user.create({
       data: {
@@ -654,24 +636,11 @@ describe('Settlement credit-note block (e2e)', () => {
   });
 
   it.each(
-    [TenantMemberRole.ACCOUNTING, TenantMemberRole.SALES].flatMap(
-      (role) =>
-        [
-          [
-            role,
-            'POST',
-            '/api/invoices/:invoice/settlement',
-            { method: 'CASH' },
-          ],
-          [role, 'POST', '/api/invoices/:invoice/settlement/reconcile', {}],
-          [
-            role,
-            'POST',
-            '/api/fiscal-receipts/:invoice/cancellation',
-            { reason: 'x' },
-          ],
-        ] as const,
-    ),
+    [TenantMemberRole.ACCOUNTING, TenantMemberRole.SALES].flatMap((role) => [
+      [role, 'POST', '/api/invoices/:invoice/settlement', { method: 'CASH' }],
+      [role, 'POST', '/api/invoices/:invoice/settlement/reconcile', {}],
+      [role, 'POST', '/api/fiscal-receipts/:invoice/cancellation', { reason: 'x' }],
+    ] as const),
   )(
     // SALES: AUT-1602 (issues invoices, does not record payments)
     'WHEN %s calls %s %s THEN it stays 403',
@@ -836,9 +805,7 @@ describe('Settlement REQUIRED_ACP_RKSV fail-closed (e2e)', () => {
       .expect(200);
 
     await request(app.getHttpServer())
-      .patch(
-        `/api/workshop/orders/${orderRes.body.id}/tasks/${taskRes.body.id}`,
-      )
+      .patch(`/api/workshop/orders/${orderRes.body.id}/tasks/${taskRes.body.id}`)
       .set('Authorization', `Bearer ${authToken}`)
       .send({ status: 'DONE' })
       .expect(200);
@@ -881,3 +848,4 @@ describe('Settlement REQUIRED_ACP_RKSV fail-closed (e2e)', () => {
     expect(storedInvoice.status).toBe(InvoiceStatus.ISSUED);
   });
 });
+

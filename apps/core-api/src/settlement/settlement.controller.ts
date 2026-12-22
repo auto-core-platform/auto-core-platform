@@ -28,7 +28,8 @@ export class SettlementController {
 
   @Get(':id/settlement')
   @ApiOperation({
-    summary: 'Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING)',
+    summary:
+      'Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING, or SALES with the payment right)',
   })
   @ApiOkResponse({ type: SettlementResponseDto })
   getSettlement(@Param('id') id: string) {
