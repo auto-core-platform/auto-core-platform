@@ -109,15 +109,18 @@ async function replaceValue(
   return rows.length;
 }
 
+/**
+ * A `from` must not be offered any more and its `to` must be. It need not be stored either:
+ * a repeated update names options whose records an earlier batch has finished.
+ */
 function assertReplacements(
   replacements: readonly OptionReplacement[],
-  removed: readonly string[],
   next: readonly string[],
 ): void {
   const sources = new Set(replacements.map((r) => r.from));
   const valid =
     sources.size === replacements.length &&
-    replacements.every((r) => removed.includes(r.from) && next.includes(r.to));
+    replacements.every((r) => !next.includes(r.from) && next.includes(r.to));
   if (!valid) {
     throw new UnprocessableEntityException({
       code: CUSTOM_FIELD_VALUE_INVALID_CODE,
@@ -142,18 +145,19 @@ export async function applyOptionChange(
   const removed = optionList(previous.options).filter(
     (option) => !nextOptions.includes(option),
   );
-  assertReplacements(replacements, removed, nextOptions);
+  assertReplacements(replacements, nextOptions);
+  const open = replacements.filter((r) => removed.includes(r.from));
 
   const replaced: OptionChange['replaced'] = [];
   let budget = CUSTOM_FIELD_CONVERSION_BATCH_SIZE;
-  for (const replacement of replacements) {
+  for (const replacement of open) {
     if (budget === 0) break;
     const count = await replaceValue(tx, target, replacement, budget);
     budget -= count;
     replaced.push({ ...replacement, count });
   }
 
-  const converting = new Set(replacements.map((r) => r.from));
+  const converting = new Set(open.map((r) => r.from));
   const pending: string[] = [];
   const retired = optionList(previous.retired_options).filter(
     (option) => !nextOptions.includes(option),

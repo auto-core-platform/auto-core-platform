@@ -114,6 +114,62 @@ describe('custom field option conversion', () => {
   });
 });
 
+describe('custom field option conversion with several replacements', () => {
+  const stored = {
+    options: ['Gold', 'Bronze', 'Silber'],
+    retired_options: null,
+  };
+  const both = [
+    { from: 'Gold', to: 'Silber' },
+    { from: 'Bronze', to: 'Silber' },
+  ];
+
+  it('accepts the identical call again after the first option has finished', async () => {
+    const rows = [
+      ...goldRows(300),
+      ...Array.from({ length: 400 }, (_, i) => ({
+        id: `b-${i}`,
+        custom_fields: { card: 'Bronze' },
+      })),
+    ];
+    const { tx } = fakeTx(rows);
+    const run = (options: unknown) =>
+      applyOptionChange(
+        tx,
+        target,
+        { options, retired_options: null },
+        ['Silber'],
+        both,
+      );
+
+    const first = await run(stored.options);
+    expect(first.options).toEqual(['Silber', 'Bronze']);
+
+    const second = await run(first.options);
+    expect(second.options).toEqual(['Silber']);
+    expect(second.retired).toBeNull();
+    expect(second.replaced).toEqual([
+      { from: 'Bronze', to: 'Silber', count: 200 },
+    ]);
+    expect(rows.every((row) => row.custom_fields.card === 'Silber')).toBe(true);
+
+    // A retry after a lost response finds nothing left to do.
+    const retry = await run(second.options);
+    expect(retry.replaced).toEqual([]);
+  });
+
+  it.each([
+    [{ from: 'Silber', to: 'Silber' }],
+    [{ from: 'Gold', to: 'Platin' }],
+  ])('rejects %j', async (replacement) => {
+    const { tx } = fakeTx([]);
+
+    await expect(
+      applyOptionChange(tx, target, stored, ['Silber'], [replacement]),
+    ).rejects.toThrow('Each replacement must map');
+  });
+});
+
 describe('custom field usage', () => {
   it('returns no stored values for a TEXT field', async () => {
     const { tx, customer } = fakeTx(goldRows(300));
