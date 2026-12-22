@@ -7487,6 +7487,37 @@
         ]
       }
     },
+    "/api/custom-fields/definitions/{id}/usage": {
+      "get": {
+        "operationId": "CustomFieldsController_getUsage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomFieldUsageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Count the records holding a value of a custom field (OWNER/ADMIN)",
+        "tags": [
+          "CustomFields"
+        ]
+      }
+    },
     "/api/custom-fields/definitions/{id}": {
       "patch": {
         "operationId": "CustomFieldsController_updateDefinition",
@@ -44635,6 +44666,13 @@
               "type": "string"
             }
           },
+          "retired_options": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "purpose": {
             "type": "string"
           },
@@ -44680,6 +44718,39 @@
           "sort_order",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "CustomFieldValueUsageDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ]
+      },
+      "CustomFieldUsageResponseDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomFieldValueUsageDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "values"
         ]
       },
       "CreateCustomFieldDefinitionDto": {
@@ -44746,6 +44817,25 @@
           "purpose"
         ]
       },
+      "CustomFieldOptionReplacementDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Removed option whose stored values move.",
+            "maxLength": 100
+          },
+          "to": {
+            "type": "string",
+            "description": "One of the new options.",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
       "UpdateCustomFieldDefinitionDto": {
         "type": "object",
         "properties": {
@@ -44758,6 +44848,13 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "option_replacements": {
+            "description": "Removed SELECT options whose stored values are converted, in batches: while the response still lists a `from` option, send the same update again. Removed options without an entry stay visible on the records.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomFieldOptionReplacementDto"
             }
           },
           "purpose": {
