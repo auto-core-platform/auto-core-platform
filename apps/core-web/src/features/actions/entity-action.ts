@@ -392,6 +392,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderCreate: 'workOrder.create',
   workOrderCompleteCheckIn: 'workOrder.completeCheckIn',
   workOrderRetryCheckInCreate: 'workOrder.retryCheckInCreate',
+  workOrderConfirmCheckInOdometer: 'workOrder.confirmCheckInOdometer',
   workOrderRetryCheckInUploads: 'workOrder.retryCheckInUploads',
   purchaseBillCreateDraft: 'purchaseBill.createDraft',
   purchaseBillAddLine: 'purchaseBill.addLine',

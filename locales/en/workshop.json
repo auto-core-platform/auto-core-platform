@@ -2765,6 +2765,11 @@
     "licenceCheckedBy": "Yes, checked by {{name}}"
   },
   "checkIn": {
+    "odometer": {
+      "confirm": "Confirm reading",
+      "confirmPalette": "Confirm odometer",
+      "nextBlocked": "Check the odometer"
+    },
     "flowLabel": "Vehicle check-in",
     "pageTitle": "Check-in {{orderNumber}}",
     "pageTitleFallback": "Vehicle check-in",
