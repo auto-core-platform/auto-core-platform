@@ -337,6 +337,7 @@ export async function fetchCheckInProtocolPdf(orderId: string): Promise<Blob> {
 
 export function useSendCheckInProtocolEmail() {
   return useMutation({
+    mutationKey: [...workshopCheckInKeys.all, 'protocol', 'email'],
     mutationFn: async (orderId: string): Promise<{ sentTo: string }> => {
       const response = await fetchWithAuth(
         `${WORKSHOP_API}/orders/${orderId}/check-in/protocol/email`,
