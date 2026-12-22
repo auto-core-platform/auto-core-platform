@@ -50,9 +50,10 @@ function numberColumns(
   fields: readonly string[],
   mapping: Record<string, string>,
   headers: string[],
+  columnOffset = 0,
 ): NumberColumn[] {
   // A repeated heading is mapped by its position, so look the column up by that name too.
-  const columnKeys = importColumnKeys(headers);
+  const columnKeys = importColumnKeys(headers, columnOffset);
   return fields.flatMap((field) => {
     const header = mapping[field] || field;
     const index = headers.includes(header)
@@ -131,6 +132,8 @@ export async function resolveImportNumberFormat(params: {
   entityType: ImportEntityType;
   mapping: Record<string, string>;
   headers: string[];
+  /** Set when `headers` and `rows` lack the leading columns of the file. */
+  columnOffset?: number;
   rows: Iterable<string[]> | AsyncIterable<string[]>;
   options: ImportJobOptions;
 }): Promise<void> {
@@ -144,6 +147,7 @@ export async function resolveImportNumberFormat(params: {
     fields,
     params.mapping,
     params.headers,
+    params.columnOffset,
   ).map((column) => ({
     ...column,
     decimalComma: false,
