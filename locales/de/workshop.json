@@ -808,7 +808,8 @@
       "durationDay": "Ganzer Tag",
       "durationNeedsStart": "Zuerst Startzeit wählen.",
       "durationMinutes": "{{minutes}} min",
-      "pickerlType": "§57a-Begutachtung"
+      "pickerlType": "§57a-Begutachtung",
+      "pickerlOrderExists": "§57a-Auftrag {{orderNumber}} besteht bereits. Nicht gespeichert."
     },
     "tyre": {
       "urgent": "Dringend",

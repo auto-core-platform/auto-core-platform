@@ -17,6 +17,12 @@ describe('§57a planner link (AUT-3662)', () => {
     })
   })
 
+  it('names the open order to schedule', () => {
+    const href = buildPickerlPlanHref({ vehicleId: 'v-1', reason: 'x', returnTo: '/vehicles/pickerl-due', orderId: 'wo-1' })
+
+    expect(parseCreatePrefillParams(params(href))?.orderId).toBe('wo-1')
+  })
+
   it('leaves other planner links alone', () => {
     expect(parsePickerlPlanParams(new URLSearchParams('vehicleId=v-1'))).toEqual({})
   })

@@ -2,7 +2,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockBay, createMockListResponse, createMockVehicle } from './utils/mock-factories'
+import { createMockBay, createMockListResponse, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 import { mockPlannerApi } from './utils/planner-mocks'
 import { trackErrors, type ExpectedApiError } from './utils/track-errors'
 import { mockJson, mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
@@ -14,7 +14,25 @@ const OPEN_ORDER = deVehicles.pickerlDue.openOrder
 // The planner refuses the past: "now" is frozen before the booked day.
 const NOW = new Date('2026-12-09T09:00:00Z')
 
-type OpenOrder = { id: string; order_number: string; site_id: string; site_name: string; is_active_site: boolean }
+type OpenOrder = {
+  id: string
+  order_number: string
+  site_id: string
+  site_name: string
+  is_active_site: boolean
+  scheduled_start_at: string | null
+}
+
+const openOrder = (scheduledStartAt: string | null): OpenOrder => ({
+  id: 'wo-9',
+  order_number: 'WO-2026-0009',
+  site_id: 'site-1',
+  site_name: 'Wien',
+  is_active_site: true,
+  scheduled_start_at: scheduledStartAt,
+})
+const BOOKED_START = '2027-01-08T08:00:00.000Z'
+const BOOKED_END = '2027-01-08T09:00:00.000Z'
 
 const listRow = (index: number, openOrder: OpenOrder | null = null) => ({
   id: `v-plan-${index}`,
@@ -38,17 +56,21 @@ const planner = {
   bookings: [],
 }
 
-async function setup(page: Page, options: { openOrder?: OpenOrder; createStatus?: number; expected?: ExpectedApiError } = {}) {
+async function setup(
+  page: Page,
+  options: { openOrder?: OpenOrder; createStatus?: number; createdAlready?: boolean; expected?: ExpectedApiError } = {},
+) {
   const errors = trackErrors(page, options.expected)
-  const state = { bookedVehicleId: '', createBodies: [] as Record<string, unknown>[] }
+  const state = { bookedVehicleId: '', createBodies: [] as Record<string, unknown>[], scheduleBodies: [] as Record<string, unknown>[] }
   // Enough rows that the planned one needs scrolling: "back to the same place" is visible then.
   const rows = () =>
     Array.from({ length: 12 }, (_, i) => {
       const index = i + 1
       const booked = state.bookedVehicleId === `v-plan-${index}`
-        ? { id: 'wo-new', order_number: 'WO-2026-0100', site_id: 'site-1', site_name: 'Wien', is_active_site: true }
+        ? { ...openOrder(BOOKED_START), id: 'wo-new', order_number: 'WO-2026-0100' }
         : null
-      return listRow(index, index === 10 ? (options.openOrder ?? booked) : booked)
+      const existing = options.openOrder && state.scheduleBodies.length > 0 ? { ...options.openOrder, scheduled_start_at: BOOKED_START } : options.openOrder
+      return listRow(index, index === 10 ? (existing ?? booked) : booked)
     })
 
   await page.clock.setFixedTime(NOW)
@@ -76,8 +98,23 @@ async function setup(page: Page, options: { openOrder?: OpenOrder; createStatus?
     if (options.createStatus) {
       return route.fulfill({ status: options.createStatus, json: { code: 'VEHICLE_HAS_ACTIVE_ORDER', orderNumber: 'WO-2026-0042' } })
     }
+    // The API answers a repeated §57a request with the order that is already open.
+    if (options.createdAlready) {
+      return route.fulfill({ status: 201, json: { id: 'wo-9', order_number: 'WO-2026-0009', vehicle_id: 'v-plan-10', status: 'INTAKE' } })
+    }
     state.bookedVehicleId = 'v-plan-10'
-    return route.fulfill({ status: 201, json: { id: 'wo-new', order_number: 'WO-2026-0100', vehicle_id: 'v-plan-10', status: 'SCHEDULED' } })
+    const { scheduledStartAt } = route.request().postDataJSON() as { scheduledStartAt: string }
+    return route.fulfill({
+      status: 201,
+      json: { id: 'wo-new', order_number: 'WO-2026-0100', vehicle_id: 'v-plan-10', status: 'SCHEDULED', scheduled_start_at: scheduledStartAt },
+    })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-9'), (route) => {
+    const method = route.request().method()
+    if (method === 'PATCH') state.scheduleBodies.push(route.request().postDataJSON() as Record<string, unknown>)
+    return route.fulfill({
+      json: createMockWorkshopOrder({ id: 'wo-9', order_number: 'WO-2026-0009', status: 'INTAKE' }),
+    })
   })
   return { errors, state }
 }
@@ -100,7 +137,7 @@ async function expectPrefilledPlanner(page: Page) {
   return sheet
 }
 
-async function book(page: Page) {
+async function book(page: Page, submit = deWorkshop.planner.createSheet.createButton) {
   const sheet = page.getByRole('dialog')
   await sheet.getByRole('combobox').filter({ hasText: deWorkshop.planner.createSheet.selectBay }).click()
   await page.getByRole('option', { name: 'Bühne 1' }).click()
@@ -108,7 +145,7 @@ async function book(page: Page) {
   await sheet.locator('#planner-start-time').fill('09:00')
   await sheet.locator('#planner-end').fill('08.01.2027')
   await sheet.locator('#planner-end-time').fill('10:00')
-  await sheet.getByRole('button', { name: deWorkshop.planner.createSheet.createButton }).filter({ visible: true }).click()
+  await sheet.getByRole('button', { name: submit }).filter({ visible: true }).click()
 }
 
 async function attach(testInfo: TestInfo, name: string, page: Page) {
@@ -172,24 +209,91 @@ test.describe('Pickerl due: plan the §57a appointment (AUT-3662)', () => {
 
   test('saving "Termin vereinbart" shows the already booked order', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 812 })
-    const openOrder = { id: 'wo-9', order_number: 'WO-2026-0009', site_id: 'site-1', site_name: 'Wien', is_active_site: true }
-    const { errors } = await setup(page, { openOrder })
+    const { errors } = await setup(page, { openOrder: openOrder(BOOKED_START) })
     await mockWorkshopOrderPage(page, 'wo-9', 'WO-2026-0009')
+    await mockJson(page, '/api/workshop/resources', { mechanics: [], bays: planner.bays })
+    await mockJson(page, '/api/workshop/orders/wo-9', {
+      ...createMockWorkshopOrder({
+        id: 'wo-9',
+        order_number: 'WO-2026-0009',
+        status: 'SCHEDULED',
+        customer: { id: 'cust-plan', first_name: 'Anna', last_name: 'Termin', type: 'PRIVATE' },
+        vehicle: createMockVehicle({ id: 'v-plan-10', make: 'VW', model: 'Golf', plate: 'W-PL10' }),
+      }),
+      bayId: 'bay-plan',
+      scheduledStartAt: BOOKED_START,
+      scheduledEndAt: BOOKED_END,
+      customer_id: 'cust-plan',
+      bay_id: 'bay-plan',
+      scheduled_start_at: BOOKED_START,
+      scheduled_end_at: BOOKED_END,
+      tasks: [{ id: 'task-57a', title: '§57a Begutachtung', done: false, status: 'NOT_STARTED', lineItems: [], mechanicNotes: '' }],
+    })
     await openList(page)
     await expect(plannedRow(page).getByRole('link', { name: PLAN })).toHaveCount(0)
 
     await recordAppointmentContact(page)
 
     await expect(page).toHaveURL(/\/workshop\/orders\/wo-9/)
-    await expect(page.getByText('WO-2026-0009').first()).toBeVisible()
+    await expect(page.getByTestId('order-header-plate')).toHaveText('W-PL10')
+    await expect(page.getByTestId('order-status-trigger')).toContainText('Geplant')
+    await expect(page.getByTestId('order-date-picker')).toContainText(/8\. J[aä]n\.? 2027/)
+    await expect(page.getByText('§57a Begutachtung').filter({ visible: true }).first()).toBeVisible()
     // The order page loads more than this spec mocks; its own reads are not part of the flow under test.
     expect(errors.filter((error) => error.includes('pickerl'))).toEqual([])
-    await attach(testInfo, 'pickerl-contact-booked-shows-order-de-1280', page)
+    await testInfo.attach('pickerl-contact-booked-shows-order-de-1280', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  for (const width of [375, 1280]) {
+    test(`an open order without appointment is planned and returns to the list at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const { errors, state } = await setup(page, { openOrder: openOrder(null) })
+      await openList(page)
+
+      await recordAppointmentContact(page)
+
+      await expect(page).toHaveURL(/\/workshop\/planner/)
+      const sheet = page.getByRole('dialog')
+      await expect(sheet.getByRole('heading', { name: deWorkshop.planner.createSheet.scheduleTitle })).toBeVisible()
+      await expect(sheet.getByText(/WO-2026-0009/)).toBeVisible()
+      await attach(testInfo, `pickerl-plan-open-order-without-slot-de-${width}`, page)
+      await book(page, deWorkshop.planner.createSheet.scheduleButton)
+
+      await expect(page).toHaveURL(new RegExp('/vehicles/pickerl-due\\?search=W-PL'))
+      expect(state.scheduleBodies).toHaveLength(1)
+      expect(state.scheduleBodies[0]).toMatchObject({ bayId: 'bay-plan', scheduledStartAt: BOOKED_START })
+      expect(state.createBodies).toHaveLength(0)
+      await expect(plannedRow(page).getByRole('button', { name: OPEN_ORDER })).toBeInViewport()
+      await expect(plannedRow(page).getByRole('link', { name: PLAN })).toHaveCount(0)
+      expect(errors).toEqual([])
+      await attach(testInfo, `pickerl-plan-open-order-booked-de-${width}`, page)
+    })
+  }
+
+  test('an order that already exists is not reported as booked', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const { errors } = await setup(page, { createdAlready: true })
+    await openList(page)
+    await plannedRow(page).getByRole('link', { name: PLAN }).click()
+    await expectPrefilledPlanner(page)
+
+    await book(page)
+
+    const alert = page.getByTestId('planner-schedule-error')
+    await expect(alert).toContainText('WO-2026-0009')
+    await expect(page).toHaveURL(/\/workshop\/planner/)
+    await expect(page.getByText(deWorkshop.planner.createSheet.toastScheduled)).toHaveCount(0)
+    expect(errors).toEqual([])
+    await alert.scrollIntoViewIfNeeded()
+    await attach(testInfo, 'pickerl-plan-order-exists-de-1280', page)
   })
 
   test('a refused booking keeps the planner open with the reason', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 812 })
-    const { state } = await setup(page, { createStatus: 409, expected: { status: 409, urlSuffix: '/api/workshop/orders' } })
+    const { errors, state } = await setup(page, { createStatus: 409, expected: { status: 409, urlSuffix: '/api/workshop/orders' } })
     await openList(page)
     await plannedRow(page).getByRole('link', { name: PLAN }).click()
     await expectPrefilledPlanner(page)
@@ -200,6 +304,7 @@ test.describe('Pickerl due: plan the §57a appointment (AUT-3662)', () => {
     await expect(page).toHaveURL(/\/workshop\/planner/)
     expect(state.createBodies).toHaveLength(1)
     await expect(page.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1')
+    expect(errors).toEqual([])
     await attach(testInfo, 'pickerl-plan-create-refused-de-1280', page)
   })
 

@@ -635,6 +635,7 @@ describe('Workshop Intake Module (e2e)', () => {
           site_id: expect.any(String),
           site_name: expect.any(String),
           is_active_site: true,
+          scheduled_start_at: null,
         },
       }),
     );

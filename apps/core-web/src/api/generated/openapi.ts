@@ -12882,6 +12882,11 @@ export interface components {
             site_name: string | null;
             /** @description True when the order belongs to the caller's active site. */
             is_active_site: boolean;
+            /**
+             * Format: date-time
+             * @description Planned start; null while the order has no appointment.
+             */
+            scheduled_start_at: string | null;
             pickerl_task_id?: string | null;
             pickerl_task_status?: string | null;
         };

@@ -9,11 +9,17 @@ export type PickerlPlan = { returnTo?: string }
 /** Router state of the way back: the list brings this vehicle's row into view again. */
 export type PickerlPlanReturnState = { focusVehicleId: string }
 
-export function buildPickerlPlanHref({ vehicleId, reason, returnTo }: { vehicleId: string; reason: string; returnTo: string }): string {
+export function buildPickerlPlanHref({ vehicleId, reason, returnTo, orderId }: {
+  vehicleId: string
+  reason: string
+  returnTo: string
+  /** An open §57a order without an appointment: the sheet plans it instead of creating one. */
+  orderId?: string
+}): string {
   return buildActionDialogHref(
     APP_ROUTE_PATHS.workshopPlanner,
     PLANNER_CREATE_DIALOG_ACTION_IDS[0],
-    new URLSearchParams({ vehicleId, reason, appointment: 'pickerl', returnTo }).toString(),
+    new URLSearchParams({ vehicleId, reason, appointment: 'pickerl', returnTo, ...(orderId && { orderId }) }).toString(),
   )
 }
 

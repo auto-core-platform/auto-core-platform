@@ -808,7 +808,8 @@
       "durationDay": "Full day",
       "durationNeedsStart": "Choose a start time first.",
       "durationMinutes": "{{minutes}} min",
-      "pickerlType": "§57a inspection"
+      "pickerlType": "§57a inspection",
+      "pickerlOrderExists": "§57a order {{orderNumber}} already exists. Not saved."
     },
     "tyre": {
       "urgent": "Urgent",

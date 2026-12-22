@@ -47,6 +47,7 @@ export type PickerlDueRow = {
     site_id?: string | null
     site_name?: string | null
     is_active_site?: boolean
+    scheduled_start_at?: string | null
   } | null
   hidden: PickerlHiddenInfo | null
 }

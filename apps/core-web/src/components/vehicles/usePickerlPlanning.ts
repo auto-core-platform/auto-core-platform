@@ -9,6 +9,11 @@ import { canRecordVehicleInspection } from './vehicle-pickerl-permissions'
 
 type OpenOrder = NonNullable<PickerlDueRow['openPickerlOrder']>
 
+/** An open order without a planned start still needs one; another site's order is planned from that site. */
+function needsAppointment(order: OpenOrder) {
+  return !order.scheduled_start_at && order.is_active_site !== false
+}
+
 /** AUT-3662: "Termin planen" of the Pickerl due list and what follows the contact result "Termin vereinbart". */
 export function usePickerlPlanning(showOrder: (order: OpenOrder) => void) {
   const { t } = useTranslation('vehicles')
@@ -17,25 +22,24 @@ export function usePickerlPlanning(showOrder: (order: OpenOrder) => void) {
   const access = useAccess()
   const canPlan = canRecordVehicleInspection(access) && canCreateWorkshopEntry(access)
 
-  /** Null when the row has nothing to plan: no right, hidden, or a §57a order is already open. */
+  /** Null when there is nothing to plan: no right, hidden, or the open §57a order already has its appointment. */
   const getPlanHref = useCallback(
     (row: PickerlDueRow) => {
-      if (!canPlan || row.hidden || row.openPickerlOrder) return null
-      return buildPickerlPlanHref({ vehicleId: row.id, reason: t('pickerlDue.planReason'), returnTo: `${pathname}${search}` })
+      const open = row.openPickerlOrder
+      if (!canPlan || row.hidden || (open && !needsAppointment(open))) return null
+      const returnTo = `${pathname}${search}`
+      return buildPickerlPlanHref({ vehicleId: row.id, reason: t('pickerlDue.planReason'), returnTo, orderId: open?.id })
     },
     [canPlan, pathname, search, t],
   )
 
-  /** "Termin vereinbart" books the appointment, or shows the order that is already open. */
+  /** "Termin vereinbart" leads to the planner; where nothing is to plan, the open order is shown. */
   const onContactSaved = useCallback(
     (row: PickerlDueRow, outcome?: string) => {
       if (outcome !== 'APPOINTMENT_BOOKED') return
-      if (row.openPickerlOrder) {
-        showOrder(row.openPickerlOrder)
-        return
-      }
       const href = getPlanHref(row)
       if (href) navigate(href)
+      else if (row.openPickerlOrder) showOrder(row.openPickerlOrder)
     },
     [getPlanHref, navigate, showOrder],
   )

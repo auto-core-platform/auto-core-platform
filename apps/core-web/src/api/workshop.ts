@@ -648,6 +648,7 @@ export const useUpdateWorkshopOrder = () => {
     },
     onSuccess: (order) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
     },

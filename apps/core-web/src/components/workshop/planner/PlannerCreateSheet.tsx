@@ -21,7 +21,7 @@ import {
   usePlannerSheetLabels,
   useScheduleExistingOrder,
 } from '@/features/workshop/planner/usePlannerScheduledOrder'
-import { usePlannerPickerlBooking } from '@/features/workshop/planner/usePlannerPickerlBooking'
+import { PickerlOrderExistsError, usePlannerPickerlBooking } from '@/features/workshop/planner/usePlannerPickerlBooking'
 import type { PickerlPlan } from '@/features/workshop/planner/planner-pickerl-plan'
 import { PlannerPickerlType } from '@/components/workshop/planner/PlannerPickerlType'
 import { usePlannerVehiclePrefill } from '@/features/workshop/planner/usePlannerVehiclePrefill'
@@ -145,7 +145,10 @@ export function PlannerCreateSheet({
 
   const { schedule, isPending: isScheduling } = useScheduleExistingOrder(
     orderMechanicId,
-    () => handleOpenChange(false),
+    (orderId) => {
+      handleOpenChange(false)
+      pickerl.leave(orderId)
+    },
     setScheduleError,
   )
 
@@ -198,6 +201,7 @@ export function PlannerCreateSheet({
         appointmentTypeId: typeSelection.payloadTypeId,
         ...pickerl.payload,
       })
+      pickerl.assertBooked(order, startAt)
       toast.success(t('planner.createSheet.toastScheduled'))
       await confirmation.notifyAfterCreate(order.id)
       handleOpenChange(false)
@@ -335,7 +339,7 @@ function reportCreateFailure(
   setHeldBay: (held: { requestId: string; message: string }) => void,
   setScheduleError: (message: string) => void,
 ) {
-  const fieldMessage = scheduleFieldErrorMessage(error, fallback)
+  const fieldMessage = error instanceof PickerlOrderExistsError ? error.text : scheduleFieldErrorMessage(error, fallback)
   if (fieldMessage) {
     setScheduleError(fieldMessage)
     return

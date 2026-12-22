@@ -555,6 +555,7 @@ export class VehiclePersistenceService {
         vehicle_id: true,
         site_id: true,
         site: { select: { name: true } },
+        scheduled_start_at: true,
       },
     });
   }
@@ -578,6 +579,7 @@ export class VehiclePersistenceService {
         order_number: true,
         site_id: true,
         site: { select: { name: true } },
+        scheduled_start_at: true,
         tasks: {
           where: { tenant_id: tenantId, title: PICKERL_TASK_TITLE },
           orderBy: { createdAt: 'asc' },
@@ -593,6 +595,7 @@ export class VehiclePersistenceService {
       order_number: order.order_number,
       site_id: order.site_id,
       site: order.site,
+      scheduled_start_at: order.scheduled_start_at,
       pickerl_task_id: task?.id ?? null,
       pickerl_task_status: task?.status ?? null,
     };
