@@ -102,7 +102,7 @@ export function WorkshopBoardSearchBar({
       <p role="status" data-testid="board-search-result" className="min-h-4 text-xs text-muted-foreground">
         {matchCount === null ? null : <SearchResultText matchCount={matchCount} readyCount={readyCount} />}
       </p>
-      {noMatchHelp}
+      {matchCount === 0 ? noMatchHelp : null}
     </div>
   )
 }

@@ -164,16 +164,7 @@ export default function WorkshopBoard() {
             overdue={urlState.overdue}
             matchCount={matchCount}
             readyCount={readyCount}
-            noMatchHelp={
-              matchCount === 0 ? (
-                <WorkshopBoardNoMatchLinks
-                  query={urlState.query}
-                  filtered={urlState.partsWaiting || urlState.overdue}
-                  boardDate={boardDay.date}
-                  hrefForDay={boardDay.hrefFor}
-                />
-              ) : null
-            }
+            noMatchHelp={<WorkshopBoardNoMatchLinks urlState={urlState} boardDay={boardDay} />}
             onQueryChange={urlState.setQuery}
             onPartsWaitingChange={urlState.setPartsWaiting}
             onOverdueChange={urlState.setOverdue}
