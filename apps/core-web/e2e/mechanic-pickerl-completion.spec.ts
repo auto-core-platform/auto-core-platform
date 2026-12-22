@@ -110,8 +110,15 @@ async function openDialog(page: Page, label = completeLabel) {
 
 async function expectUsable(page: Page) {
   const dialog = page.getByRole('alertdialog')
+  // The dialog zooms in: measure only once it has settled.
+  await dialog.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)))
+  const frame = (await dialog.boundingBox())!
   for (const button of await dialog.getByRole('button').all()) {
-    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    const box = (await button.boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(44)
+    expect(box.x).toBeGreaterThanOrEqual(frame.x)
+    expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width)
+    expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height)
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
 }

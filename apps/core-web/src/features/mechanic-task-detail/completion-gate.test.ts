@@ -1,9 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { appendDefectLines, focusChecklistItem, summarizeChecklist } from './completion-gate'
+import { appendDefectLines, focusChecklistItem, hasInspectionChecklist, summarizeChecklist } from './completion-gate'
 
 describe('completion gate (AUT-3190)', () => {
   afterEach(() => {
     document.body.innerHTML = ''
+  })
+
+  it.each([
+    ['a renamed task with the flag', 'Jahresprüfung', true, true],
+    ['the §57a title without a checklist', '§57a Begutachtung', false, false],
+    ['the §57a title when the flag is missing', '§57a Begutachtung', undefined, true],
+    ['another title when the flag is missing', 'Ölservice', undefined, false],
+  ])('decides by the server flag first: %s', (_case, taskTitle, hasPickerlChecklist, expected) => {
+    expect(hasInspectionChecklist({ taskTitle, hasPickerlChecklist })).toBe(expected)
   })
 
   it('counts open points and finds the first defect without a note', () => {

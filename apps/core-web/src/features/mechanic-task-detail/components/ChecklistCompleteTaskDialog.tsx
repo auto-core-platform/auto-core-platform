@@ -144,7 +144,8 @@ function OpenChecklistDialog(props: ChecklistCompleteTaskDialogProps) {
           <p key={line} className="break-words">{line}</p>
         ))}
       </div>
-      <AlertDialogFooter className="gap-4">
+      {/* Up to three long buttons: they wrap instead of running past the dialog. */}
+      <AlertDialogFooter className="gap-2 sm:flex-wrap sm:space-x-0">
         <AlertDialogCancel className="min-h-11">{t('actions.cancel')}</AlertDialogCancel>
         {view.actions.map((action) => (
           <Button
