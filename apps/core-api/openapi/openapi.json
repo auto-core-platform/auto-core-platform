@@ -52653,6 +52653,15 @@
           "updatedAt"
         ]
       },
+      "BoardInvoiceState": {
+        "type": "string",
+        "enum": [
+          "NONE",
+          "DRAFT",
+          "OPEN",
+          "PAID"
+        ]
+      },
       "BoardCompletedOrderDto": {
         "type": "object",
         "properties": {
@@ -52674,6 +52683,24 @@
           "vehicle": {
             "$ref": "#/components/schemas/BoardVehicleDto"
           },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "INVOICED",
+              "CANCELLED"
+            ]
+          },
+          "invoiceState": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BoardInvoiceState"
+              }
+            ]
+          },
           "completedAt": {
             "format": "date-time",
             "type": "string",
@@ -52690,6 +52717,8 @@
           "id",
           "orderNumber",
           "vehicle",
+          "status",
+          "invoiceState",
           "completedAt"
         ]
       },
@@ -52703,7 +52732,7 @@
             }
           },
           "completed": {
-            "description": "Completed orders without a live invoice (ready for pickup); not assignable.",
+            "description": "Finished orders not handed over yet (ready for pickup); not assignable.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BoardCompletedOrderDto"
@@ -54054,6 +54083,18 @@
           "resolutionSource"
         ]
       },
+      "CancelWorkshopOrderCustomerNoticeDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Address the confirmation was sent to."
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
       "CancelWorkshopOrderPreviewResponseDto": {
         "type": "object",
         "properties": {
@@ -54062,10 +54103,21 @@
             "items": {
               "$ref": "#/components/schemas/CancelWorkshopOrderPreviewItemDto"
             }
+          },
+          "customerNotice": {
+            "nullable": true,
+            "description": "Set when the order has a confirmed online booking and a future appointment.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderCustomerNoticeDto"
+              }
+            ]
           }
         },
         "required": [
-          "stagedParts"
+          "stagedParts",
+          "customerNotice"
         ]
       },
       "CancelWorkshopOrderReturnLocationDto": {
@@ -54099,6 +54151,15 @@
             "items": {
               "$ref": "#/components/schemas/CancelWorkshopOrderReturnLocationDto"
             }
+          },
+          "notifyCustomer": {
+            "type": "boolean",
+            "description": "Email the cancellation to the customer whose online booking was confirmed (AUT-3784). Refused with 422 when that mail cannot be written."
+          },
+          "customerMessage": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Staff message added to the cancellation email."
           }
         }
       },
@@ -65787,6 +65848,64 @@
           "result"
         ]
       },
+      "VehicleExpectedValuesDto": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number"
+          },
+          "engine_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_registration_date": {
+            "type": "string",
+            "nullable": true
+          },
+          "co2_wltp_g_km": {
+            "type": "number",
+            "nullable": true
+          },
+          "co2_nedc_g_km": {
+            "type": "number",
+            "nullable": true
+          },
+          "typenschein_no": {
+            "type": "string",
+            "nullable": true
+          },
+          "nova_class": {
+            "type": "string",
+            "nullable": true
+          },
+          "emission_class": {
+            "type": "string",
+            "nullable": true
+          },
+          "pickerl_annual": {
+            "type": "boolean"
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
       "UpdateVehicleDto": {
         "type": "object",
         "properties": {
@@ -65865,6 +65984,9 @@
             "type": "string",
             "format": "date",
             "description": "Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; not before the current owner started and not in the future."
+          },
+          "expected_values": {
+            "$ref": "#/components/schemas/VehicleExpectedValuesDto"
           },
           "custom_fields": {
             "type": "object",

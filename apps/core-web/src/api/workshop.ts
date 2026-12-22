@@ -738,6 +738,7 @@ export interface CancelWorkshopOrderPreviewItem {
 
 export interface CancelWorkshopOrderPreviewResponse {
   stagedParts: CancelWorkshopOrderPreviewItem[]
+  customerNotice?: { email: string } | null
 }
 
 export type CancelWorkshopOrderInput =
@@ -746,6 +747,8 @@ export type CancelWorkshopOrderInput =
       id: string
       returnLocationId?: string
       returnLocations?: Array<{ reservationId: string; locationId: string }>
+      notifyCustomer?: boolean
+      customerMessage?: string
     }
 
 export const useWorkshopOrderCancelPreview = (orderId: string, enabled: boolean) =>
@@ -757,6 +760,8 @@ export const useWorkshopOrderCancelPreview = (orderId: string, enabled: boolean)
       return response.json()
     },
     enabled: Boolean(orderId) && enabled,
+    // Who gets the cancellation email depends on the clock and the order: never reuse an earlier answer.
+    gcTime: 0,
   })
 
 /** Cancels an order before work starts (SCHEDULED/INTAKE). The server enforces the same rules and permissions. */
@@ -772,6 +777,9 @@ export const useCancelWorkshopOrder = () => {
           : JSON.stringify({
               ...(input.returnLocationId ? { returnLocationId: input.returnLocationId } : {}),
               ...(input.returnLocations?.length ? { returnLocations: input.returnLocations } : {}),
+              ...(input.notifyCustomer
+                ? { notifyCustomer: true, customerMessage: input.customerMessage }
+                : {}),
             })
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/cancel`, {
         method: 'POST',

@@ -68,7 +68,7 @@ async function mockHandover(page: Page, state: HandoverState) {
   })
 }
 
-async function mockBoard(page: Page) {
+async function mockBoard(page: Page, pickup = { status: 'COMPLETED', invoiceState: 'DRAFT' }) {
   const state: HandoverState = { handovers: 0, reverts: 0, handedOver: false }
   const completed = {
     id: ORDER_ID,
@@ -76,6 +76,7 @@ async function mockBoard(page: Page) {
     customer: null,
     vehicle: { id: 'veh-1', make: 'Porsche', model: '911', year: 2020, plate: 'W-911PS' },
     completedAt: '2026-12-14T17:00:00.000Z',
+    ...pickup,
   }
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
@@ -171,7 +172,8 @@ for (const viewport of VIEWPORTS) {
 
       const card = page.getByTestId(`board-completed-card-${ORDER_ID}`)
       await expect(card).toBeVisible()
-      await expect(page.getByTestId(`board-completed-invoice-open-${ORDER_ID}`)).toHaveText('Rechnung offen')
+      // AUT-3738: a draft does not move the car out of the column; the card names the state.
+      await expect(page.getByTestId(`board-completed-invoice-${ORDER_ID}`)).toHaveText('Entwurf')
       await card.scrollIntoViewIfNeeded()
       await testInfo.attach(`vehicle-handover-board-card-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -179,6 +181,28 @@ for (const viewport of VIEWPORTS) {
       await expect(card).toHaveCount(0)
       await expect(page.getByTestId('board-column-completed')).toContainText('Keine fertigen Autos')
       await testInfo.attach(`vehicle-handover-board-section-empty-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('WHEN an invoiced car is on the board THEN the pickup card hands it over and it leaves the column (AUT-3738)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockBoard(page, { status: 'INVOICED', invoiceState: 'OPEN' })
+      await new AutoCorePage(page, 'Board').navigate('/workshop/board')
+
+      const card = page.getByTestId(`board-completed-card-${ORDER_ID}`)
+      await expect(card).toBeVisible()
+      await expect(page.getByTestId(`board-completed-invoice-${ORDER_ID}`)).toHaveText('Rechnung offen')
+      await card.scrollIntoViewIfNeeded()
+      await testInfo.attach(`vehicle-handover-board-invoiced-card-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await card.getByRole('button', { name: ACTION }).click()
+      await expect(card).toHaveCount(0)
+      await expect(page.getByTestId('board-column-completed')).toContainText('Keine fertigen Autos')
+      // An invoiced order refuses the undo (AUT-3750), so the toast does not offer it.
+      const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'W-911PS übergeben.' })
+      await expect(toast).toBeVisible()
+      await expect(toast.getByRole('button', { name: 'Rückgängig' })).toHaveCount(0)
+      await testInfo.attach(`vehicle-handover-board-invoiced-done-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 
