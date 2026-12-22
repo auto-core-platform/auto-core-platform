@@ -17,6 +17,19 @@ export function useVehicleSaleInvoicing() {
   const [isFinalizing, setIsFinalizing] = useState(false)
   const finalizingRef = useRef(false)
 
+  /** A taken invoice number gets an action that opens the number series (AUT-3468). */
+  const showFinalizeError = (error: unknown) => {
+    const message = getErrorMessage(error, t('sale.finalizeFailed'))
+    const numberTaken = invoiceNumberTakenNotice(error)
+    if (!numberTaken) {
+      toast.error(message)
+      return
+    }
+    toast.error(message, {
+      action: { label: t('common:invoiceNumber.openSettings'), onClick: () => navigate(numberTaken.settingsPath) },
+    })
+  }
+
   const finalize = async (
     draft: VehicleSaleDraft,
     tradeInRef: RefObject<VehicleSaleTradeInHandle | null>,
@@ -35,13 +48,7 @@ export function useVehicleSaleInvoicing() {
       navigate(result.invoice?.id ? `/sales/invoices/${result.invoice.id}` : '/vehicle-stock')
     } catch (error) {
       draft.setShorteningSaveError(shorteningSaveErrorMessage(error))
-      const numberTaken = invoiceNumberTakenNotice(error)
-      toast.error(
-        getErrorMessage(error, t('sale.finalizeFailed')),
-        numberTaken
-          ? { action: { label: t('common:invoiceNumber.openSettings'), onClick: () => navigate(numberTaken.settingsPath) } }
-          : undefined,
-      )
+      showFinalizeError(error)
     } finally {
       finalizingRef.current = false
       setIsFinalizing(false)
