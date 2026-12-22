@@ -144,4 +144,64 @@ describe('Invoice numbering concurrency (e2e)', () => {
       Array.from({ length: count }, (_, idx) => expectedStart + idx),
     );
   });
+
+  // AUT-3468: a prefix without {YYYY} has its own empty circle next to the issued numbers
+  it('rejects a series that hits issued numbers, explains the taken number at issuance and issues after the named number', async () => {
+    const { app, authToken, prisma, tenantId } = suite;
+    const api = request(app.getHttpServer());
+    const patch = (body: Record<string, unknown>) =>
+      api
+        .patch('/api/finance/settings')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+    const finalize = (id: string) =>
+      api
+        .put(`/api/sales/invoices/${id}/finalize`)
+        .set('Authorization', `Bearer ${authToken}`);
+
+    const issued = await prisma.invoice.findMany({
+      where: { tenant_id: tenantId, invoice_number: { not: null } },
+      select: { invoice_number: true },
+    });
+    const numbers = issued.map((row) => row.invoice_number!).sort();
+    const literalPrefix = numbers[0].replace(/\d+$/, '');
+    const highest = Number(numbers[numbers.length - 1].match(/\d+$/)![0]);
+    const before = await patch({}).expect(200);
+
+    const rejected = await patch({
+      invoice_prefix: literalPrefix,
+      next_invoice_number: 1,
+    }).expect(409);
+    expect(rejected.body).toMatchObject({
+      code: 'INVOICE_NUMBER_ALREADY_USED',
+      takenNumber: numbers[0],
+      nextFreeNumber: String(highest + 1),
+    });
+    const after = await patch({}).expect(200);
+    expect(after.body.invoice_prefix).toBe(before.body.invoice_prefix);
+
+    // A tenant that saved such a series before the check existed.
+    await prisma.legalEntityFinanceSettings.updateMany({
+      where: { tenant_id: tenantId },
+      data: { invoice_prefix: literalPrefix },
+    });
+    const draft = (await createDraftInvoice('Taken number')).body;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const conflict = await finalize(draft.id).expect(409);
+      expect(conflict.body).toMatchObject({
+        code: 'INVOICE_NUMBER_ALREADY_USED',
+        takenNumber: numbers[0],
+        nextFreeNumber: String(highest + 1),
+      });
+    }
+
+    await patch({
+      invoice_prefix: literalPrefix,
+      next_invoice_number: highest + 1,
+    }).expect(200);
+    const finalized = await finalize(draft.id).expect(200);
+    expect(finalized.body.invoice_number).toBe(
+      `${literalPrefix}${String(highest + 1).padStart(4, '0')}`,
+    );
+  });
 });
