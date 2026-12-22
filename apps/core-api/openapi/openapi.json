@@ -30750,7 +30750,7 @@
             }
           }
         },
-        "summary": "Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING)",
+        "summary": "Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING, or SALES with the payment right)",
         "tags": [
           "Settlement"
         ]
@@ -30789,7 +30789,7 @@
             }
           }
         },
-        "summary": "Record a cash or card payment, full or part, on an issued invoice (OWNER/ADMIN)",
+        "summary": "Record a cash or card payment, full or part, on an issued invoice (OWNER/ADMIN; SALES with the payment right)",
         "tags": [
           "Settlement"
         ]
@@ -52469,6 +52469,12 @@
             "type": "string",
             "nullable": true
           },
+          "pickupPromisedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Pickup time promised to the customer (AUT-3739)."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -52514,6 +52520,12 @@
             "format": "date-time",
             "type": "string",
             "description": "Last order update, used as the completion time."
+          },
+          "pickupPromisedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Pickup time promised to the customer (AUT-3739)."
           }
         },
         "required": [
@@ -59019,29 +59031,37 @@
             "type": "string"
           },
           "plate": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "color": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "mileage": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "key_number": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "registration_certificate_no": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "first_registration_date": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "nullable": true
           },
           "fuel_type": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "power_kw": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "purchase_price": {
             "type": "number"
@@ -69616,6 +69636,9 @@
           "isActive": {
             "type": "boolean"
           },
+          "canCollectPayment": {
+            "type": "boolean"
+          },
           "invitationStatus": {
             "type": "string",
             "enum": [
@@ -69641,6 +69664,7 @@
           "email",
           "role",
           "isActive",
+          "canCollectPayment",
           "invitationStatus",
           "createdAt",
           "updatedAt"
@@ -69749,6 +69773,9 @@
           "isActive": {
             "type": "boolean"
           },
+          "canCollectPayment": {
+            "type": "boolean"
+          },
           "invitationStatus": {
             "type": "string",
             "enum": [
@@ -69783,6 +69810,7 @@
           "email",
           "role",
           "isActive",
+          "canCollectPayment",
           "invitationStatus",
           "createdAt",
           "updatedAt",
@@ -69816,6 +69844,10 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "canCollectPayment": {
+            "type": "boolean",
+            "description": "Right to collect cash and card payments; only kept for SALES members."
           }
         }
       },

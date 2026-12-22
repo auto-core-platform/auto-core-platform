@@ -9489,10 +9489,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING) */
+        /** Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING, or SALES with the payment right) */
         get: operations["SettlementController_getSettlement"];
         put?: never;
-        /** Record a cash or card payment, full or part, on an issued invoice (OWNER/ADMIN) */
+        /** Record a cash or card payment, full or part, on an issued invoice (OWNER/ADMIN; SALES with the payment right) */
         post: operations["SettlementController_recordSettlement"];
         delete?: never;
         options?: never;
@@ -16253,6 +16253,11 @@ export interface components {
             scheduledStartAt?: string | null;
             /** Format: date-time */
             scheduledEndAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Pickup time promised to the customer (AUT-3739).
+             */
+            pickupPromisedAt?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -16268,6 +16273,11 @@ export interface components {
              * @description Last order update, used as the completion time.
              */
             completedAt: string;
+            /**
+             * Format: date-time
+             * @description Pickup time promised to the customer (AUT-3739).
+             */
+            pickupPromisedAt?: string | null;
         };
         BoardActiveResponseDto: {
             data: components["schemas"]["BoardOrderDto"][];
@@ -18155,15 +18165,15 @@ export interface components {
             model?: string;
             year?: number;
             engine_code?: string;
-            plate?: string;
-            color?: string;
-            mileage?: number;
-            key_number?: string;
-            registration_certificate_no?: string;
+            plate?: string | null;
+            color?: string | null;
+            mileage?: number | null;
+            key_number?: string | null;
+            registration_certificate_no?: string | null;
             /** Format: date */
-            first_registration_date?: string;
-            fuel_type?: string;
-            power_kw?: number;
+            first_registration_date?: string | null;
+            fuel_type?: string | null;
+            power_kw?: number | null;
             purchase_price?: number;
             location_id?: Record<string, never>;
             /** @description Target site ID to retarget vehicle purchase to (DRAFT only) */
@@ -21410,6 +21420,7 @@ export interface components {
             lastName?: string | null;
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
+            canCollectPayment: boolean;
             /**
              * @description INVITED until the first sign-in; null when the status is unknown.
              * @enum {string|null}
@@ -21448,6 +21459,7 @@ export interface components {
             lastName?: string | null;
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
+            canCollectPayment: boolean;
             /**
              * @description INVITED until the first sign-in; null when the status is unknown.
              * @enum {string|null}
@@ -21468,6 +21480,8 @@ export interface components {
         UpdateTenantMemberDto: {
             role?: components["schemas"]["TenantMemberRole"];
             isActive?: boolean;
+            /** @description Right to collect cash and card payments; only kept for SALES members. */
+            canCollectPayment?: boolean;
         };
         BayResponseDto: {
             /** Format: uuid */

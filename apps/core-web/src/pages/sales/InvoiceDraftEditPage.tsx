@@ -190,6 +190,7 @@ export default function InvoiceDraftEditPage() {
         blockReason={invoiceFinalizeBlockReason(editor, t)}
         isFinalizeBusy={finalize.isFinalizeBusy}
         onFinalize={() => finalizeParam.onOpenChange(true)}
+        onBeforeDiscard={autosave.clearPendingSave}
       />
 
       <DraftEditorFrame readOnly={readOnly}>

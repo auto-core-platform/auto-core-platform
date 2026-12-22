@@ -35,6 +35,7 @@ import {
 } from '../site/site.authorization.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { FiskalySignAtProvider } from './fiskaly-sign-at.types.js';
 import { FISKALY_SIGN_AT_PROVIDER } from './fiskaly-sign-at.types.js';
@@ -87,6 +88,7 @@ export class SettlementService {
     private readonly dashboardRealtime: DashboardRealtimeService,
     @Inject(FISKALY_SIGN_AT_PROVIDER)
     private readonly fiskalyProvider: FiskalySignAtProvider,
+    private readonly permissions: PermissionResolver,
   ) {}
 
   async getSettlement(invoiceId: string) {
@@ -204,7 +206,7 @@ export class SettlementService {
 
   async recordSettlement(invoiceId: string, dto: RecordSettlementDto) {
     const { tenantId, siteId } = await this.resolveScope();
-    await this.assertSettlementAccess(tenantId, siteId);
+    await this.assertSettlementAccess(tenantId, siteId, 'collect');
     const invoice = await this.loadInvoiceForSite(tenantId, siteId, invoiceId);
 
     const legalEntity = await this.prisma.legalEntity.findFirstOrThrow({
@@ -1061,17 +1063,22 @@ export class SettlementService {
   private async assertSettlementAccess(
     tenantId: string,
     siteId: string,
-    mode: 'read' | 'write' = 'write',
+    mode: 'read' | 'collect' | 'manage' = 'manage',
   ) {
     const user = this.tenantContext.getAuthenticatedUser();
     // Role permissions are enforced by PermissionGuard (operation table) on
-    // the controllers; mutations additionally require a tenant admin role.
+    // the controllers. Collecting needs the member's record permission
+    // (AUT-3326); reconcile and cancel additionally need a tenant admin role.
     const allowed =
-      mode === 'read'
-        ? !!user
-        : !!user && (user.role === 'OWNER' || user.role === 'ADMIN');
+      mode === 'collect'
+        ? (await this.permissions.resolveUser(user))?.permissions.has(
+            'invoice.settlement.record',
+          ) === true
+        : mode === 'read'
+          ? !!user
+          : !!user && (user.role === 'OWNER' || user.role === 'ADMIN');
     if (!allowed) {
-      throw new ForbiddenException('Tenant admin access is required.');
+      throw new ForbiddenException('Settlement access is required.');
     }
     await assertSiteReadAccess(
       this.prisma,

@@ -1,5 +1,5 @@
 import type { BoardOrder } from '@/api/workshop'
-import { getBoardScheduleDelay } from './workshop-board-schedule'
+import { isBoardOrderOverdue } from './workshop-board-schedule'
 
 export type WorkshopBoardFilters = {
   query: string
@@ -45,7 +45,7 @@ export function findMatchingBoardOrderIds(
     orders
       .filter((order) => matchesQuery(order, filters.query))
       .filter((order) => !filters.partsWaiting || order.partsStatus === 'WAITING')
-      .filter((order) => !filters.overdue || getBoardScheduleDelay(order, nowMs)?.kind === 'overdue')
+      .filter((order) => !filters.overdue || isBoardOrderOverdue(order, nowMs))
       .map((order) => order.id),
   )
 }

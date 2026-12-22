@@ -6,6 +6,7 @@ import {
   type McpToolCallContext,
 } from './mcp-tool-handler.service.js';
 import type { McpWritePipelineService } from './mcp-write-pipeline.service.js';
+import { passThroughCostVisibility } from './mcp-cost-visibility.spec.support.js';
 
 describe('McpToolHandlerService write input validation', () => {
   const context: McpToolCallContext = {
@@ -45,6 +46,7 @@ describe('McpToolHandlerService write input validation', () => {
       writePipeline as unknown as McpWritePipelineService,
       pendingActionExecutors as unknown as PendingActionExecutorService,
       unused,
+      passThroughCostVisibility,
     );
   });
 
@@ -71,7 +73,11 @@ describe('McpToolHandlerService write input validation', () => {
 
   it('rejects schema-invalid write input before the policy pipeline and logs it as FAILED NOT_EVALUATED', async () => {
     await expect(
-      handler.executeTool('draft_workshop_order', draftWithDraftStatus, context),
+      handler.executeTool(
+        'draft_workshop_order',
+        draftWithDraftStatus,
+        context,
+      ),
     ).rejects.toBeInstanceOf(ZodError);
 
     expect(agentActionLog.record).toHaveBeenCalledTimes(1);
