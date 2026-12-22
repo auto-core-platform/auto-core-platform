@@ -185,6 +185,7 @@ describe('SalesOrderCreate autosave', () => {
     })
     return { quantity: screen.getByDisplayValue('1') }
   }
+  const discountLabel = deSales.orders.create.discountValueAria.replace('{{index}}', '1')
   const settle = () => act(() => vi.advanceTimersByTimeAsync(2000))
   const clickDone = async () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.done }))
@@ -228,6 +229,22 @@ describe('SalesOrderCreate autosave', () => {
     const [first, second] = createMutation.mock.calls.map(([payload]) => payload)
     expect(second.idempotencyKey).toBe(first.idempotencyKey)
     expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  // The API serialises decimals as strings, and the stored row has to compare equal with the form (AUT-3361).
+  it.each([
+    ['the server rate', () => undefined],
+    ['a line discount', () => fireEvent.change(screen.getByLabelText(discountLabel), { target: { value: '5' } })],
+  ])('opens the order after the first "Done" saved it, with %s', async (_name, edit) => {
+    const createMutation = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1', tax_rate: '20' }] })
+    enterOverriddenOrder(createMutation)
+    edit()
+
+    await clickDone()
+
+    expect(createMutation).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).toHaveBeenCalledWith('/sales-orders/so-1')
+    expect(asMock(salesOrdersApi.useUpdateSalesOrder).mock.results[0]?.value.mutateAsync).not.toHaveBeenCalled()
   })
 
   it('flushes a pending autosave before navigating on Done', async () => {

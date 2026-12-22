@@ -1,7 +1,17 @@
 import type { UseFormReturn } from 'react-hook-form'
 import type { SalesOrderForm, SalesOrderItemForm, SalesOrderPayload } from './sales-order-form'
 
-type SavedLine = { id: string; tax_rate?: number }
+/** The API serialises decimals as strings. */
+type SavedLine = { id: string; tax_rate?: number | string }
+
+/** Text of a payload for "is this stored?": the same content compares equal, whatever the key order. */
+export function payloadKey(payload: object): string {
+  return JSON.stringify(payload, (_key, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+      : value,
+  )
+}
 
 /**
  * Matches the server ids of a saved order to the form rows that were saved (by position).
@@ -34,7 +44,7 @@ export function attachSavedItemIds(
 
 /**
  * After a save: gives the stored rows their server ids (later saves update instead of recreating) and
- * returns what was actually sent, ids merged by position. The payload is a copy taken before the request:
+ * returns the key of what was actually sent, ids and rates merged by position. The payload is a copy taken before the request:
  * the form snapshot is live, so edits made while the request was in flight stay different from it and get saved.
  */
 export function recordSavedLines(
@@ -42,11 +52,14 @@ export function recordSavedLines(
   payload: SalesOrderPayload,
   savedItems: SavedLine[],
 ): string {
-  const sentItems = payload.items.map((row, index) => ({
-    ...row,
-    id: row.id ?? savedItems[index]?.id,
-    tax_rate: row.tax_rate ?? savedItems[index]?.tax_rate,
-  }))
+  const sentItems = payload.items.map((row, index) => {
+    const rate = row.tax_rate ?? savedItems[index]?.tax_rate
+    return {
+      ...row,
+      id: row.id ?? savedItems[index]?.id,
+      tax_rate: rate === undefined ? undefined : Number(rate),
+    }
+  })
   const sentRows = payload.items.map(({ id, ...row }) => ({ ...row, order_item_id: id }))
   // One path per row: replacing the whole array would regenerate the row keys and remount the inputs.
   for (const { index, id } of attachSavedItemIds(sentRows, form.getValues('items'), savedItems)) {
@@ -59,5 +72,5 @@ export function recordSavedLines(
       form.setValue(`items.${index}.tax_rate`, Number(rate), { shouldDirty: false })
     }
   })
-  return JSON.stringify({ ...payload, items: sentItems })
+  return payloadKey({ ...payload, items: sentItems })
 }

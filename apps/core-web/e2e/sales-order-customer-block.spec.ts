@@ -27,7 +27,8 @@ async function setup(page: Page, level: Level, options: { role?: 'OWNER' | 'ADMI
   const part = createMockInventoryItem({ id: 'part-block-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 })
   const order = {
     ...createMockSalesOrder({ id: ORDER_ID, order_number: 'SO-2026-0900', status: 'DRAFT', customer }),
-    items: [{ id: 'line-1', description: 'Oil Filter', quantity: 1, unit_price: 10, tax_rate: 20, total: 10 }],
+    // Decimals are strings, as the API serialises them.
+    items: [{ id: 'line-1', description: 'Oil Filter', quantity: '1', unit_price: '10', tax_rate: '20', total: '10' }],
   }
   const posts: Array<Record<string, unknown>> = []
 

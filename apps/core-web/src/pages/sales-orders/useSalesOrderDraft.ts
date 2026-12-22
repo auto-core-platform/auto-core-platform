@@ -5,7 +5,7 @@ import { useCreateSalesOrder, useUpdateSalesOrder } from '@/api/sales-orders'
 import { getHttpErrorStatus } from '@/lib/error-utils'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { hasInvalidLines, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
-import { recordSavedLines } from './sales-order-item-ids'
+import { payloadKey, recordSavedLines } from './sales-order-item-ids'
 import { useDiscardEmptyDraft } from './useSalesOrderDiscardDraft'
 import { useSaveOnLeave, useSerializedSave } from './useSalesOrderSaveQueue'
 
@@ -41,7 +41,7 @@ function initialSaved(
   toPayload: (data: SalesOrderForm) => SalesOrderPayload,
   existingOrderId: string | undefined,
 ) {
-  return existingOrderId ? JSON.stringify(toPayload(form.getValues())) : null
+  return existingOrderId ? payloadKey(toPayload(form.getValues())) : null
 }
 
 type SavedOrder = { id: string; items: { id: string }[] }
@@ -93,7 +93,7 @@ function canSave(snapshot: SalesOrderForm, isStored: boolean) {
 /** Entries the server does not have yet: never saved, or changed since the last confirmed save. */
 function hasUnsaved(values: SalesOrderForm, lastSaved: string | null, toPayload: (data: SalesOrderForm) => SalesOrderPayload) {
   if (lastSaved === null) return values.items.length > 0
-  return JSON.stringify(toPayload(values)) !== lastSaved
+  return payloadKey(toPayload(values)) !== lastSaved
 }
 
 /**
@@ -133,7 +133,7 @@ async function saveLiveDraft(
   const snapshot = saveTarget(form, refs.orderIdRef.current !== null)
   if (!snapshot) return
   const payload = toPayload(snapshot)
-  if (JSON.stringify(payload) === refs.lastSavedRef.current) return
+  if (payloadKey(payload) === refs.lastSavedRef.current) return
   const { saved, sent } = await persistDraft(refs.orderIdRef, refs.pendingCreateRef, mutations, payload)
   refs.lastSavedRef.current = recordSavedLines(form, sent, saved.items ?? [])
   // A retried create carried older content: send the current form as an update of the created order.
