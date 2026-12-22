@@ -483,9 +483,7 @@ export function buildOpenFromThisWeek(
   );
   const countedOn = isWeekend ? (firstOpenDay ?? null) : null;
   const rows = orders
-    .map((order) =>
-      toOpenOrderRow(order, week, countedOn ?? week.today),
-    )
+    .map((order) => toOpenOrderRow(order, week, countedOn ?? week.today))
     .filter((row) => row !== null)
     .sort(compareOrders);
   if (rows.length === 0) return none;
