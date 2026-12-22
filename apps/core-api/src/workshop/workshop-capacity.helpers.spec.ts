@@ -10,6 +10,7 @@ import {
   type CapacityOrderRow,
   type CapacitySourceOrder,
 } from './workshop-capacity.helpers.js';
+import { withBayOccupancy } from './workshop-capacity.occupancy.js';
 import type { EffectiveHours } from './workshop-planner.hours.js';
 
 const weekdayHours: EffectiveHours = {
@@ -69,6 +70,15 @@ function row(
     dayCount: 1,
     scheduledStartAt: new Date('2026-10-12T06:00:00.000Z'),
     carriedOverFrom: null,
+    occupiedWindows: [
+      {
+        start: new Date(`${overrides.localDate}T05:30:00.000Z`),
+        end: new Date(
+          Date.parse(`${overrides.localDate}T05:30:00.000Z`) +
+            overrides.plannedLaborHours.toNumber() * 3_600_000,
+        ),
+      },
+    ],
     ...overrides,
   };
 }
@@ -286,6 +296,12 @@ describe('workshop-capacity.helpers', () => {
             localDate: '2026-10-12',
             plannedLaborHours: new Prisma.Decimal('4'),
             scheduledStartAt: new Date('2026-10-12T09:00:00.000Z'),
+            occupiedWindows: [
+              {
+                start: new Date('2026-10-12T09:00:00.000Z'),
+                end: new Date('2026-10-12T13:00:00.000Z'),
+              },
+            ],
           }),
         ],
       });
@@ -851,13 +867,16 @@ describe('workshop-capacity.helpers', () => {
       ).toMatchObject({ localDate: '2026-10-16', carriedOverFrom: null });
     });
 
-    it('counts carried-over hours in the cell load of today', () => {
-      const [carried] = toCapacityOrderRows(
-        source({
-          status: 'IN_PROGRESS',
-          scheduled_start_at: new Date('2026-10-05T06:00:00.000Z'),
-        }),
+    it('counts a carried-over order as standing on its bay today', () => {
+      const order = source({
+        status: 'IN_PROGRESS',
+        scheduled_start_at: new Date('2026-10-05T06:00:00.000Z'),
+      });
+      const [carried] = withBayOccupancy(
+        toCapacityOrderRows(order, week),
+        order,
         week,
+        new Date('2026-10-14T10:00:00.000Z'),
       );
       const [bay] = buildCapacityBays({
         bays: [bays[0]],
@@ -866,8 +885,9 @@ describe('workshop-capacity.helpers', () => {
       });
 
       expect(bay.days[0]).toMatchObject({
-        bookedHours: 4,
-        freeHours: 5.5,
+        bookedHours: 9.5,
+        freeHours: 0,
+        isOverbooked: false,
       });
       expect(bay.days[0].orders[0]).toMatchObject({
         orderNumber: 'WO-SRC',
@@ -1034,7 +1054,12 @@ describe('workshop-capacity.helpers', () => {
       const [cell] = buildCapacityBays({
         bays: [bays[0]],
         days: [monday],
-        orders: rows,
+        orders: withBayOccupancy(
+          rows,
+          hold,
+          week,
+          new Date('2026-10-14T10:00:00.000Z'),
+        ),
       })[0].days;
       expect(cell.bookedHours).toBe(2);
       expect(cell.orders[0].occupancyKind).toBe('ONLINE_HOLD');

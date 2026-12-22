@@ -39,6 +39,7 @@ function cell(date: string, capacityHours: number, bookedHours: number, orders: 
     bookedHours,
     freeHours: Math.max(0, capacityHours - bookedHours),
     isOverbooked: bookedHours > capacityHours,
+    overloadHours: Math.max(0, bookedHours - capacityHours),
     orders,
   }
 }
