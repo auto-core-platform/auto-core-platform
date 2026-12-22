@@ -28,30 +28,31 @@ export function ShopSuppliesCard({
   entity: LegalEntityRecord
   onSaved: (entity: LegalEntityRecord) => void
 }) {
-  const { t } = useTranslation('settings')
+  const { t, i18n } = useTranslation('settings')
+  const language = i18n.language
   const updateMutation = useUpdateLegalEntity()
-  const [form, setForm] = React.useState<ShopSuppliesForm>(() => toShopSuppliesForm(entity))
-  const [touched, setTouched] = React.useState(false)
+  // Only user edits are state: untouched fields follow the stored values and the UI language.
+  const [draft, setDraft] = React.useState<ShopSuppliesForm | null>(null)
+  const form = draft ?? toShopSuppliesForm(entity, language)
+  const touched = draft !== null
 
   React.useEffect(() => {
-    setForm(toShopSuppliesForm(entity))
-    setTouched(false)
+    setDraft(null)
   }, [entity])
 
-  const errors = validateShopSupplies(form)
+  const errors = validateShopSupplies(form, language)
   const hasErrors = Boolean(errors.percent || errors.capNet)
   const update = <K extends keyof ShopSuppliesForm>(key: K, value: ShopSuppliesForm[K]) => {
-    setTouched(true)
-    setForm((current) => ({ ...current, [key]: value }))
+    setDraft((current) => ({ ...(current ?? form), [key]: value }))
   }
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
     if (hasErrors) return
     try {
-      const updated = await updateMutation.mutateAsync(buildShopSuppliesPayload(entity.id, form))
+      const updated = await updateMutation.mutateAsync(buildShopSuppliesPayload(entity.id, form, language))
       onSaved(updated)
-      setTouched(false)
+      setDraft(null)
       toast.success(t('legalEntities.shopSupplies.saved'))
     } catch (error) {
       toast.error(getErrorMessage(error, t('legalEntities.shopSupplies.saveFailed')))
