@@ -11,6 +11,7 @@ export type ResolveWorkshopExtraWorkBody = components['schemas']['ResolveWorksho
 export function useResolveWorkshopExtraWork() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['workshop', 'extraWork', 'resolve'],
     mutationFn: async ({ orderId, body }: { orderId: string; body: ResolveWorkshopExtraWorkBody }) => {
       const response = await fetchWithAuth(`/api/workshop/orders/${orderId}/extra-work-resolution`, {
         method: 'POST',

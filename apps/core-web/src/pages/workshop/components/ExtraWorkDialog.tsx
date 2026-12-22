@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useResolveWorkshopExtraWork, type ResolveWorkshopExtraWorkBody } from '@/api/workshop-extra-work'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -10,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { TimeField } from '@/components/ui/time-field'
 import type { ExtraWorkRequest } from '@/features/workshop/extra-work'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/utils'
@@ -53,16 +55,41 @@ function resolutionBody(mode: Mode, consent: Consent): ResolveWorkshopExtraWorkB
   }
 }
 
-function TextField({ id, label, type = 'text', value, onChange }: { id: string; label: string; type?: string; value: string; onChange: (value: string) => void }) {
+function TextField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (value: string) => void }) {
   return (
     <div className="space-y-1">
       <Label htmlFor={id} className={REQUIRED_LABEL_CLASS}>{label}</Label>
-      <Input id={id} type={type} className="min-h-11" aria-required="true" value={value} onChange={(event) => onChange(event.target.value)} />
+      <Input id={id} className="min-h-11" aria-required="true" value={value} onChange={(event) => onChange(event.target.value)} />
     </div>
   )
 }
 
-function ConsentFields({ consent, onChange }: { consent: Consent; onChange: (patch: Partial<Consent>) => void }) {
+/** Date and time of the consent; a half-typed text reports itself, so the old value is never sent unnoticed. */
+function AgreedAtFields({ consent, onChange, onDateInvalid, onTimeInvalid }: ConsentProps) {
+  const { t } = useTranslation('workshop')
+  return (
+    <>
+      <div className="space-y-1">
+        <Label htmlFor="extra-work-date" className={REQUIRED_LABEL_CLASS}>{t('extraWork.date')}</Label>
+        <DateField id="extra-work-date" className="min-h-11" required maxDate={initialConsent('').date} value={consent.date} onChange={(date) => onChange({ date })} onInvalidChange={onDateInvalid} />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="extra-work-time" className={REQUIRED_LABEL_CLASS}>{t('extraWork.time')}</Label>
+        <TimeField id="extra-work-time" className="min-h-11" required value={consent.time} onChange={(time) => onChange({ time })} onInvalidChange={onTimeInvalid} />
+      </div>
+    </>
+  )
+}
+
+interface ConsentProps {
+  consent: Consent
+  onChange: (patch: Partial<Consent>) => void
+  onDateInvalid: (invalid: boolean) => void
+  onTimeInvalid: (invalid: boolean) => void
+}
+
+function ConsentFields(props: ConsentProps) {
+  const { consent, onChange } = props
   const { t } = useTranslation('workshop')
   return (
     <div className="grid gap-3 sm:grid-cols-2" data-testid="extra-work-consent">
@@ -80,8 +107,7 @@ function ConsentFields({ consent, onChange }: { consent: Consent; onChange: (pat
           </SelectContent>
         </Select>
       </div>
-      <TextField id="extra-work-date" type="date" label={t('extraWork.date')} value={consent.date} onChange={(date) => onChange({ date })} />
-      <TextField id="extra-work-time" type="time" label={t('extraWork.time')} value={consent.time} onChange={(time) => onChange({ time })} />
+      <AgreedAtFields {...props} />
       <TextField id="extra-work-amount" label={t('extraWork.amount')} value={consent.amount} onChange={(amount) => onChange({ amount })} />
     </div>
   )
@@ -115,7 +141,10 @@ export default function ExtraWorkDialog({ orderId, conflict, resume, onClose }: 
   const resolve = useResolveWorkshopExtraWork()
   const [mode, setMode] = useState<Mode>('LIMIT_TO_APPROVED')
   const [consent, setConsent] = useState(() => initialConsent(conflict.currentGross))
-  const missing = mode === 'CUSTOMER_AGREED' && !consentComplete(consent) ? t('extraWork.fieldsMissing') : null
+  const [dateInvalid, setDateInvalid] = useState(false)
+  const [timeInvalid, setTimeInvalid] = useState(false)
+  const complete = consentComplete(consent) && !dateInvalid && !timeInvalid
+  const missing = mode === 'CUSTOMER_AGREED' && !complete ? t('extraWork.fieldsMissing') : null
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -148,7 +177,12 @@ export default function ExtraWorkDialog({ orderId, conflict, resume, onClose }: 
             <ModeOption mode="CUSTOMER_AGREED" selected={mode} onSelect={setMode} />
           </fieldset>
           {mode === 'CUSTOMER_AGREED' ? (
-            <ConsentFields consent={consent} onChange={(patch) => setConsent((current) => ({ ...current, ...patch }))} />
+            <ConsentFields
+              consent={consent}
+              onChange={(patch) => setConsent((current) => ({ ...current, ...patch }))}
+              onDateInvalid={setDateInvalid}
+              onTimeInvalid={setTimeInvalid}
+            />
           ) : null}
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onClose}>
