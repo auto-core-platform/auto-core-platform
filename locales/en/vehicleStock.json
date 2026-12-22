@@ -214,7 +214,8 @@
       "change": "{{current}} → {{incoming}}",
       "confirm": "Overwrite and receive",
       "cancel": "Cancel"
-    }
+    },
+    "checkHint": "Please check: {{fields}}"
   },
   "seller": {
     "label": "Salesperson",
@@ -333,7 +334,8 @@
       "irreversible": "The invoice cannot be changed afterwards.",
       "confirmLabel": "Confirm and issue",
       "openNotice": "Warning: {{label}} “{{title}}” open."
-    }
+    },
+    "priceUnclear": "Check the sale price."
   },
   "reports": {
     "title": "Vehicle reports",
@@ -677,5 +679,10 @@
         "action": "Release"
       }
     }
+  },
+  "numberField": {
+    "amount": "Unclear amount, e.g. 12,500.00",
+    "integer": "Whole number, e.g. 125,000",
+    "year": "Four-digit year, e.g. 2019"
   }
 }

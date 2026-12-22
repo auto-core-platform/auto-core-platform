@@ -1415,7 +1415,7 @@ describe('VehicleSalePage listing price prefill', () => {
         <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
       </MemoryRouter>,
     )
-    expect(screen.getByLabelText(deVehicleStock.sale.salePriceGross)).toHaveValue(20000)
+    expect(screen.getByLabelText(deVehicleStock.sale.salePriceGross)).toHaveValue('20000')
   })
 
   it('keeps showing deviation and margin once the saved draft replaces the new route', () => {

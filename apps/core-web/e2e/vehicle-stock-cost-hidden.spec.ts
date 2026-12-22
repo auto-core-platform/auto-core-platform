@@ -129,7 +129,7 @@ for (const width of WIDTHS) {
       await page.goto(`/vehicle-stock/sales/new?vehicleId=${VEHICLE_ID}`)
 
       const priceField = page.getByLabel(deVehicleStock.sale.salePriceGross)
-      await expect(priceField).toHaveValue('24990')
+      await expect(priceField).toHaveValue('24.990,00')
       await priceField.fill('23990')
       await page.getByTestId('sale-price-insight').scrollIntoViewIfNeeded()
       await expect(page.getByTestId('sale-price-insight')).toContainText(deVehicleStock.sale.priceInsight.discount)
