@@ -146,13 +146,16 @@ function useAutoSaveOnChange(
   markInvalid: () => void,
   contentKey: string,
 ) {
-  const isDirty = form.formState.isDirty
+  // Not `isDirty`: it compares with the values at mount, so undoing an already saved edit would never be sent.
+  const mountKeyRef = useRef(contentKey)
+  const changedRef = useRef(false)
   useEffect(() => {
-    if (!isDirty) return
+    changedRef.current ||= contentKey !== mountKeyRef.current
+    if (!changedRef.current) return
     const values = form.getValues()
     if (hasInvalidLines(values.items)) markInvalid()
     else void triggerAutoSave(values)
-  }, [contentKey, isDirty, form, triggerAutoSave, markInvalid])
+  }, [contentKey, form, triggerAutoSave, markInvalid])
 }
 
 /** The current create and update mutations, readable from callbacks without re-creating them. */

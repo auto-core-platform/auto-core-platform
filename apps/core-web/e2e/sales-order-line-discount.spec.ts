@@ -7,6 +7,8 @@ import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
 const PHONE = { width: 375, height: 812 }
 const ORDER_ID = 'so-discount'
+/** Mirrors DOCUMENT_AUTOSAVE_DEBOUNCE_MS (not importable into the e2e runner). */
+const AUTOSAVE_DEBOUNCE_MS = 750
 
 type Row = {
   id?: string
@@ -112,16 +114,14 @@ test.describe('Sales order line discount (AUT-3353)', () => {
     await expectNoInvalidDiscount(page)
     await expect(page.getByTestId('sales-order-discount-total')).toContainText('10,00')
     await expect(page.locator('span', { hasText: deCommon.documentSave.saved })).toBeVisible()
-
-    await page.reload()
-    await expect(valueInput(page, 1)).toHaveValue('10')
-    await expect(valueInput(page, 2)).toHaveValue('10')
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach('sales-order-detail-discount-saved-de-375', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
 
+    // Clear in the same session (a reload would make 10 the form's start value), after pending saves ran out.
+    await page.waitForTimeout(AUTOSAVE_DEBOUNCE_MS + 250)
     const cleared = page.waitForResponse(isWrite)
     await valueInput(page, 1).fill('')
     await cleared
@@ -130,8 +130,29 @@ test.describe('Sales order line discount (AUT-3353)', () => {
     expect(api.last()[1]).toMatchObject(percent(10))
     await page.reload()
     await expect(valueInput(page, 1)).toHaveValue('')
+    await expect(valueInput(page, 2)).toHaveValue('10')
     await expectNoInvalidDiscount(page)
     await testInfo.attach('sales-order-detail-discount-cleared-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+
+  test('stored order: clearing an invalid value allows the invoice again', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    await mockSalesOrders(page, [{ id: 'line-free', description: 'Arbeit', quantity: '1', unit_price: '80' }])
+    await page.goto(`/sales-orders/${ORDER_ID}`)
+    const createInvoice = page.locator('[data-action-id="salesOrder.createInvoice"]')
+
+    await valueInput(page, 1).fill('150')
+    await expect(page.getByText(deSales.orders.create.errors.discountInvalid)).toBeVisible()
+    await expect(createInvoice).toBeDisabled()
+
+    await valueInput(page, 1).fill('')
+    await expectNoInvalidDiscount(page)
+    await expect(createInvoice).toBeEnabled()
+    await testInfo.attach('sales-order-detail-discount-invalid-cleared-de-375', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
