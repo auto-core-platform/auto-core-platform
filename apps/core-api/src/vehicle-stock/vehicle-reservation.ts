@@ -192,6 +192,16 @@ export function reservationHistoryCustomerIds(
   return [...ids];
 }
 
+/** A release names what was held before; every other entry what the reservation holds now. */
+function entryDeposit(
+  event: ReservationEvent | undefined,
+  before: Partial<ReservationSnapshot>,
+  after: Partial<ReservationSnapshot>,
+): string | null {
+  const held = event === 'RESERVATION_RELEASED' ? before : after;
+  return held.deposit ?? null;
+}
+
 /** One journal line of the reservation history: what happened, who did it, for whom and until when. */
 export function mapReservationHistory(
   rows: ReservationAuditRow[],
@@ -204,8 +214,6 @@ export function mapReservationHistory(
     const before = asSnapshot(row.before);
     const after = asSnapshot(row.after);
     const diff = row.diff as { event?: ReservationEvent } | null;
-    // A release names what was held before; every other entry what the reservation holds now.
-    const held = diff?.event === 'RESERVATION_RELEASED' ? before : after;
     return {
       id: row.id,
       occurred_at: row.occurred_at,
@@ -215,7 +223,7 @@ export function mapReservationHistory(
       customer_name: nameOf(after.customer_id ?? before.customer_id),
       previous_customer_name: nameOf(before.customer_id),
       reserved_until: after.reserved_until ?? null,
-      deposit: held.deposit ?? null,
+      deposit: entryDeposit(diff?.event, before, after),
       note: null,
     };
   });

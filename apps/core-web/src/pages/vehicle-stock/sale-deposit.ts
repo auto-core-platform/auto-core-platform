@@ -14,15 +14,21 @@ type SaleDepositInput = {
   tradeInAllowance: number | string | null | undefined
 }
 
+const isDraftSale = (sale: VehicleSale | undefined) => !sale || sale.status === 'DRAFT'
+
+/** What the vehicle's current reservation says; null when it carries none (no `vehicle_stock.read`, or released). */
+function reservedDeposit({ vehicle, buyerId }: SaleDepositInput): number | null {
+  if (!vehicle?.reserved_for_customer_id) return null
+  return vehicle.reserved_for_customer_id === buyerId ? Number(vehicle.reservation_deposit ?? 0) : 0
+}
+
 /** A draft follows the buyer's current reservation; a finalized sale keeps what was frozen on it. */
-function depositAmount({ sale, vehicle, buyerId }: SaleDepositInput): number {
-  const isDraft = !sale || sale.status === 'DRAFT'
-  if (isDraft && vehicle?.reserved_for_customer_id) {
-    return vehicle.reserved_for_customer_id === buyerId ? Number(vehicle.reservation_deposit ?? 0) : 0
-  }
-  // Without `vehicle_stock.read` the vehicle carries no reservation: the sale does.
-  const sameBuyer = !isDraft || sale?.customer_id === buyerId
-  return sameBuyer ? Number(sale?.reservation_deposit ?? 0) : 0
+function depositAmount(input: SaleDepositInput): number {
+  const { sale, buyerId } = input
+  if (!isDraftSale(sale)) return Number(sale?.reservation_deposit ?? 0)
+  const reserved = reservedDeposit(input)
+  if (reserved !== null) return reserved
+  return sale?.customer_id === buyerId ? Number(sale?.reservation_deposit ?? 0) : 0
 }
 
 /** The amount still open on the gross price; a finalized sale already knows its amount due. */

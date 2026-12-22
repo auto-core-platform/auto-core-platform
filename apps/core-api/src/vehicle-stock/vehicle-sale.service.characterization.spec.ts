@@ -871,7 +871,7 @@ describe('VehicleSaleService characterization', () => {
           reservation_deposit: deposit,
         },
       };
-      primeFinalize(reserved as ReturnType<typeof saleFixture>);
+      primeFinalize(reserved as unknown as ReturnType<typeof saleFixture>);
 
       await finalizer.finalize(saleId);
 
