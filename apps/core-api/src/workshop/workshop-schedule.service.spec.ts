@@ -1063,6 +1063,31 @@ describe('WorkshopScheduleService', () => {
         },
       );
 
+      // An order moved to the next day, 14:00-16:00.
+      const tomorrow = {
+        ...afternoon,
+        scheduled_start_at: new Date('2026-08-22T12:00:00.000Z'),
+        scheduled_end_at: new Date('2026-08-22T14:00:00.000Z'),
+      };
+
+      it('leaves the bay free today for an intake planned for tomorrow', async () => {
+        unscheduled(1);
+        mockPrisma.workshopOrder.findMany.mockResolvedValue([
+          { ...tomorrow, status: WorkshopOrderStatus.INTAKE },
+        ]);
+
+        await expect(run()).resolves.toEqual({ nextBookedAt: null });
+      });
+
+      it('keeps work in progress blocking although it is planned for tomorrow', async () => {
+        unscheduled(1);
+        mockPrisma.workshopOrder.findMany.mockResolvedValue([
+          { ...tomorrow, status: WorkshopOrderStatus.IN_PROGRESS },
+        ]);
+
+        await expect(run()).rejects.toBeInstanceOf(ConflictException);
+      });
+
       it('keeps an overdue car blocking the bay', async () => {
         unscheduled(null);
         mockPrisma.workshopOrder.findMany.mockResolvedValue([

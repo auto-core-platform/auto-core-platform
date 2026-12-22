@@ -888,10 +888,15 @@ describe('Workshop Board Assign (e2e)', () => {
         jest.useRealTimers();
       });
 
-      const scenario = async (laborHours: number | null, onTheBay?: 'no-slot' | 'early') => {
+      const scenario = async (laborHours: number | null, onTheBay?: 'no-slot' | 'early' | 'intake-tomorrow') => {
         const bay = await createBay('window');
         const blocker = await createOrder(bay.id, at(12), at(14));
-        if (onTheBay) {
+        if (onTheBay === 'intake-tomorrow') {
+          await prisma.workshopOrder.update({
+            where: { id: blocker.id, tenant_id: tenantId },
+            data: { status: 'INTAKE', scheduled_start_at: at(36), scheduled_end_at: at(38) },
+          });
+        } else if (onTheBay) {
           await prisma.workshopOrder.update({
             where: { id: blocker.id, tenant_id: tenantId },
             data: {
@@ -960,6 +965,14 @@ describe('Workshop Board Assign (e2e)', () => {
           endAt: at(14).toISOString(),
         });
         expect(await bayOf(moving.id)).toBeNull();
+      });
+
+      it('assigns a bay whose intake order was moved to the next day', async () => {
+        const { response, bay, moving } = await scenario(1, 'intake-tomorrow');
+
+        expect(response.status).toBe(200);
+        expect(response.body.bayNextBookedAt).toBeNull();
+        expect(await bayOf(moving.id)).toBe(bay.id);
       });
 
       it('rejects 6 h of planned labor with the time of the other appointment', async () => {

@@ -569,7 +569,7 @@ export class WorkshopScheduleService {
     const todayWindow = this.todayOpeningWindow(settings, holidays);
     const blocking = findBlockingWindow(
       input.carsOnFloorHoldNow
-        ? holdBayFromForCarsOnFloor(occupying, input.start)
+        ? holdBayFromForCarsOnFloor(occupying, input.start, todayWindow.end)
         : occupying,
       todayWindow,
       input,

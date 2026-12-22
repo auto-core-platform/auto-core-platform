@@ -1,3 +1,4 @@
+import { WorkshopOrderStatus } from '@prisma/client';
 import {
   isOnFloor,
   type FloorOccupancyOrder,
@@ -26,20 +27,24 @@ export function unscheduledBayRange(
 }
 
 /**
- * A car in Annahme / In Bearbeitung is standing on the bay even when its appointment starts later (work began
- * early): its occupancy then starts at `from` and still ends at the planned end.
+ * A car in Annahme / In Bearbeitung can be standing on the bay although its appointment starts later: its
+ * occupancy then starts at `from` and still ends at the planned end. Work in progress counts whatever the planned
+ * day; an intake only when it is planned before `todayEnd`, not when it was moved to a later day.
  */
 export function holdBayFromForCarsOnFloor<T extends FloorOccupancyOrder>(
   orders: T[],
   from: Date,
+  todayEnd: Date,
 ): T[] {
-  return orders.map((order) =>
-    isOnFloor(order.status) &&
-    order.scheduled_start_at &&
-    order.scheduled_start_at > from
-      ? { ...order, scheduled_start_at: from }
-      : order,
-  );
+  return orders.map((order) => {
+    const start = order.scheduled_start_at;
+    const onTheBay =
+      isOnFloor(order.status) &&
+      start !== null &&
+      start > from &&
+      (order.status === WorkshopOrderStatus.IN_PROGRESS || start < todayEnd);
+    return onTheBay ? { ...order, scheduled_start_at: from } : order;
+  });
 }
 
 /** Earliest start in [from, until): the next booking of the bay after the checked range. */
