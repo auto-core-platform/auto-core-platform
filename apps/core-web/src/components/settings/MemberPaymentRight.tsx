@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { canBeGrantedPayments } from '@/access/team-member-access'
 import { type TenantMember, useUpdateTenantMember } from '@/api/tenant-members'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -16,7 +17,7 @@ export function MemberPaymentRight({ member, locked }: { member: TenantMember; l
   // The sheet keeps the member it was opened with, so the saved answer wins.
   const granted = update.data?.canCollectPayment ?? member.canCollectPayment
 
-  if (member.role !== 'SALES') return null
+  if (!canBeGrantedPayments(member.role)) return null
 
   const save = async (canCollectPayment: boolean) => {
     try {
