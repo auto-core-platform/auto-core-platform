@@ -1,6 +1,7 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { CustomFieldType } from '@prisma/client';
 import {
+  CUSTOM_FIELD_NUMBER_INVALID_CODE,
   CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED_CODE,
   CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED_CODE,
   CUSTOM_FIELD_VALUE_INVALID_CODE,
@@ -14,6 +15,8 @@ export type CustomFieldDefinitionLike = {
   key: string;
   type: CustomFieldType;
   options: unknown;
+  /** No longer offered; only the list filter accepts them. */
+  retired_options?: unknown;
   archived: boolean;
 };
 
@@ -148,8 +151,8 @@ export function validateSingleValue(
     case CustomFieldType.NUMBER:
       if (typeof value !== 'number' || !Number.isFinite(value)) {
         throw new UnprocessableEntityException({
-          code: CUSTOM_FIELD_VALUE_INVALID_CODE,
-          message: `Custom field "${def.key}" expects a finite number.`,
+          code: CUSTOM_FIELD_NUMBER_INVALID_CODE,
+          message: `Custom field "${def.key}" expects a number such as 1200 or 12.5.`,
         });
       }
       return value;
@@ -209,6 +212,10 @@ export function validateAndMergeCustomFieldValues(
     }
     if (rawValue === null || rawValue === undefined || rawValue === '') {
       delete result[key];
+      continue;
+    }
+    // A stored SELECT value whose option was removed may be sent back unchanged.
+    if (def.type === CustomFieldType.SELECT && result[key] === rawValue) {
       continue;
     }
     result[key] = validateSingleValue(def, rawValue);

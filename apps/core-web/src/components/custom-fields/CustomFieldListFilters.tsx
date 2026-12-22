@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { ListFilter } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { CustomFieldDefinition } from '@/api/custom-fields'
@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { formatNumberDraft, parseLocalizedNumber } from '@/lib/localized-number'
 import { mobileFieldTextClass } from '@/lib/mobile-field-text'
+import { customNumberError } from './custom-number'
 
 type Props = {
   definitions: readonly CustomFieldDefinition[]
@@ -59,6 +61,47 @@ function DateBoundInput({ name, defaultValue, label }: { name: string; defaultVa
   )
 }
 
+/** Number bound typed in the UI language; the URL keeps the machine format ("1200", "12.5"). */
+function NumberBoundInput({ name, defaultValue, field }: { name: string; defaultValue: string; field: string }) {
+  const { t, i18n } = useTranslation('common')
+  const errorId = useId()
+  const [value, setValue] = useState(() => {
+    const stored = Number(defaultValue)
+    return defaultValue && Number.isFinite(stored) ? formatNumberDraft(stored, i18n.language) : defaultValue
+  })
+  const error = customNumberError(value, field, i18n.language, t)
+  return (
+    <>
+      <Input
+        inputMode="decimal"
+        name={name}
+        value={value}
+        maxLength={50}
+        className="min-w-0 max-sm:min-h-11"
+        aria-invalid={error !== null}
+        aria-describedby={error ? errorId : undefined}
+        onChange={(event) => setValue(event.target.value)}
+      />
+      {error ? <span id={errorId} role="alert" className="block text-destructive">{error}</span> : null}
+    </>
+  )
+}
+
+/** Rewrites the typed number bounds to the machine format; false when one cannot be read. */
+function toMachineNumbers(params: URLSearchParams, definitions: readonly CustomFieldDefinition[], language: string) {
+  for (const { key, type } of definitions) {
+    if (type !== 'NUMBER') continue
+    for (const name of [`cf.${key}[gte]`, `cf.${key}[lte]`]) {
+      const typed = params.get(name)
+      if (typed === null) continue
+      const parsed = parseLocalizedNumber(typed, language)
+      if (parsed.status !== 'ok') return false
+      params.set(name, String(parsed.value))
+    }
+  }
+  return true
+}
+
 function RangeFilter({ definition, filters }: FilterInputProps) {
   const { t } = useTranslation('common')
   const id = `cf.${definition.key}`
@@ -76,7 +119,7 @@ function RangeFilter({ definition, filters }: FilterInputProps) {
             {isDate ? (
               <DateBoundInput name={name} defaultValue={defaultValue} label={label} />
             ) : (
-              <Input type="number" step="any" name={name} defaultValue={defaultValue} className="min-w-0 max-sm:min-h-11" />
+              <NumberBoundInput name={name} defaultValue={defaultValue} field={definition.label} />
             )}
           </label>
         )
@@ -99,22 +142,30 @@ function BooleanFilter({ definition, filters }: FilterInputProps) {
   )
 }
 
+/** Removed options stay filterable, because records keep them (AUT-3531). */
+function SelectFilter({ definition, filters }: FilterInputProps) {
+  const { t } = useTranslation('common')
+  const id = `cf.${definition.key}`
+  const exact = filters.get(`${id}[eq]`) ?? filters.get(id)
+  const name = `${id}[in]`
+  const selected = new Set([...filters.getAll(name), ...(exact === null ? [] : [exact])])
+  const retired = definition.retired_options ?? []
+  return [...(definition.options ?? []), ...retired].map((option) => (
+    <label key={option} className="flex min-h-8 items-center gap-2 text-sm max-sm:min-h-11">
+      <input type="checkbox" className="size-4 accent-primary" name={name} value={option} defaultChecked={selected.has(option)} />
+      <span className="min-w-0 wrap-anywhere">
+        {retired.includes(option) ? t('customFields.retiredOption', { value: option }) : option}
+      </span>
+    </label>
+  ))
+}
+
 function FilterInput({ definition, filters }: FilterInputProps) {
   switch (definition.type) {
     case 'TEXT':
       return <TextFilter definition={definition} filters={filters} />
-    case 'SELECT': {
-      const id = `cf.${definition.key}`
-      const exact = filters.get(`${id}[eq]`) ?? filters.get(id)
-      const name = `${id}[in]`
-      const selected = new Set([...filters.getAll(name), ...(exact === null ? [] : [exact])])
-      return (definition.options ?? []).map((option) => (
-        <label key={option} className="flex min-h-8 items-center gap-2 text-sm max-sm:min-h-11">
-          <input type="checkbox" className="size-4 accent-primary" name={name} value={option} defaultChecked={selected.has(option)} />
-          <span className="min-w-0 wrap-anywhere">{option}</span>
-        </label>
-      ))
-    }
+    case 'SELECT':
+      return <SelectFilter definition={definition} filters={filters} />
     case 'BOOLEAN':
       return <BooleanFilter definition={definition} filters={filters} />
     case 'DATE':
@@ -124,7 +175,7 @@ function FilterInput({ definition, filters }: FilterInputProps) {
 }
 
 export function CustomFieldListFilters({ definitions, filters, onApply }: Props) {
-  const { t } = useTranslation('common')
+  const { t, i18n } = useTranslation('common')
   const [open, setOpen] = useState(false)
   if (definitions.length === 0) return null
   const count = definitions.filter(({ key }) => [...filters.keys()].some((name) =>
@@ -135,8 +186,10 @@ export function CustomFieldListFilters({ definitions, filters, onApply }: Props)
     event.preventDefault()
     const next = new URLSearchParams()
     for (const [name, value] of new FormData(event.currentTarget)) {
-      if (typeof value === 'string' && value !== '') next.append(name, value)
+      if (typeof value === 'string' && value.trim() !== '') next.append(name, value)
     }
+    // The unreadable bound shows its reason at the field; the popover stays open.
+    if (!toMachineNumbers(next, definitions, i18n.language)) return
     onApply(next)
     setOpen(false)
   }
@@ -151,7 +204,7 @@ export function CustomFieldListFilters({ definitions, filters, onApply }: Props)
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 max-w-(--radix-popover-content-available-width) p-0">
-        <form onSubmit={submit}>
+        <form onSubmit={submit} data-list-filter>
           <div className="max-h-72 space-y-3 overflow-y-auto p-3">
             {definitions.map((definition) => (
               <fieldset className="min-w-0 space-y-1" key={definition.id}>

@@ -185,7 +185,11 @@ async function updateVendor(
 
   const brandIds = readBrandIds(payload);
   const fillEmptyOnly = options.fill_empty_only === true;
-  if (!fillEmptyOnly || existing.supportedBrands.length === 0) {
+  // An empty brand list keeps the stored brands.
+  if (
+    brandIds.length > 0 &&
+    (!fillEmptyOnly || existing.supportedBrands.length === 0)
+  ) {
     data.supportedBrands = { set: brandIds.map((id) => ({ id })) };
   }
 

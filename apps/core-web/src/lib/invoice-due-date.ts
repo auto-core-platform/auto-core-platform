@@ -5,8 +5,11 @@ export function dueBeforeInvoiceDate(date: Date | null, dueDate: Date | null): b
   return Boolean(date && dueDate && differenceInCalendarDays(dueDate, date) < 0)
 }
 
-/** Autosave payload part: the due date goes out only once set by hand and never before the invoice date. */
-export function dueDatePayload(manual: boolean, date: Date | null, dueDate: Date | null): { dueDate?: string } {
-  if (!manual || !dueDate || dueBeforeInvoiceDate(date, dueDate)) return {}
-  return { dueDate: format(dueDate, "yyyy-MM-dd") }
+/**
+ * Autosave payload part: the due date goes out only once set by hand and never before today, the earliest
+ * invoice date. A cleared one is sent as null, which returns to the payment-term default.
+ */
+export function dueDatePayload(manual: boolean, dueDate: Date | null, today = new Date()): { dueDate?: string | null } {
+  if (!manual || dueBeforeInvoiceDate(today, dueDate)) return {}
+  return { dueDate: dueDate ? format(dueDate, "yyyy-MM-dd") : null }
 }

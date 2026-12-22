@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
+import { LineDecimalInput } from '@/components/sales/LineDecimalInput'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { useCustomer } from '@/api/customers'
 import { ArrowLeft, Trash2 } from 'lucide-react'
@@ -118,7 +119,7 @@ function LineRow({
   removal: SalesOrderLineRemoval & { lineKey: string }
   picks?: SalesOrderLinePicks
   allowedRates: readonly number[]
-  /** Available stock of the picked part at the active site; unset for free-text lines. */
+  /** Available stock of the picked part at the order's site; unset for free-text lines. */
   available?: number
   /** Part number of the picked part, shown once under the description. */
   sku?: string
@@ -126,10 +127,11 @@ function LineRow({
   const { t } = useTranslation('sales')
   const description = String(form.watch(`items.${index}.description`) ?? '').trim()
   const errors = getLineErrors(form.watch(`items.${index}`))
+  const errorText = (key: keyof typeof errors) => (errors[key] ? t(`orders.create.errors.${errors[key]}`) : null)
   const fieldError = (key: keyof typeof errors) =>
     errors[key] ? (
       <p role="alert" className="mt-1 text-xs text-destructive">
-        {t(`orders.create.errors.${errors[key]}`)}
+        {errorText(key)}
       </p>
     ) : null
   const label = description
@@ -172,8 +174,7 @@ function LineRow({
           render={({ field }) => (
             <>
               <CardLabel htmlFor={`${id}-quantity`} at={at}>{t('orders.create.columns.qty')}</CardLabel>
-              <Input type="number" min="0.001" step="any" {...field} id={`${id}-quantity`} aria-label={fieldLabel('qty')} className="min-h-11" aria-invalid={Boolean(errors.quantity)} />
-              {fieldError('quantity')}
+              <LineDecimalInput {...field} kind="qty" onValueChange={field.onChange} id={`${id}-quantity`} aria-label={fieldLabel('qty')} className="min-h-11" error={errorText('quantity')} />
             </>
           )}
         />
@@ -185,8 +186,7 @@ function LineRow({
           render={({ field }) => (
             <>
               <CardLabel htmlFor={`${id}-price`} at={at}>{t('orders.create.columns.price')}</CardLabel>
-              <Input type="number" step="0.01" min="0" {...field} id={`${id}-price`} aria-label={fieldLabel('price')} className="min-h-11" aria-invalid={Boolean(errors.unit_price)} />
-              {fieldError('unit_price')}
+              <LineDecimalInput {...field} kind="price" onValueChange={field.onChange} id={`${id}-price`} aria-label={fieldLabel('price')} className="min-h-11" error={errorText('unit_price')} />
             </>
           )}
         />
@@ -252,17 +252,19 @@ function LineRow({
             control={form.control}
             name={`items.${index}.line_discount_value`}
             render={({ field }) => (
-              <Input
-                type="number"
-                step="0.01"
-                min="0"
-                {...field}
-                value={field.value ?? ''}
-                id={`${id}-discount`}
-                className="min-h-11 min-w-0"
-                aria-label={t('orders.create.discountValueAria', { index: index + 1 })}
-                aria-invalid={Boolean(errors.discount)}
-              />
+              <div className="w-full min-w-0">
+                <LineDecimalInput
+                  {...field}
+                  kind="price"
+                  optional
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  id={`${id}-discount`}
+                  className="min-h-11 min-w-0"
+                  aria-label={t('orders.create.discountValueAria', { index: index + 1 })}
+                  aria-invalid={Boolean(errors.discount)}
+                />
+              </div>
             )}
           />
           <FormField
@@ -293,12 +295,15 @@ export function SalesOrderLinesCard({
   lines,
   picks,
   initialSkus,
+  orderId,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
   picks?: SalesOrderLinePicks
   /** Part numbers of stored lines, by catalog item id. */
   initialSkus?: Record<string, string>
+  /** Set for a stored order: the part search shows the stock of that order's site. */
+  orderId?: string
 }) {
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
@@ -320,7 +325,9 @@ export function SalesOrderLinesCard({
   const discountTotal = calculateOrderDiscount(items)
 
   const [stock, setStock] = useState<Record<string, number>>({})
-  const [skus, setSkus] = useState<Record<string, string>>(initialSkus ?? {})
+  const [addedSkus, setSkus] = useState<Record<string, string>>({})
+  // Stored part numbers follow the order: another person's new line brings its own.
+  const skus = { ...initialSkus, ...addedSkus }
 
   const addItem = (item: InventoryItem) => {
     setStock((prev) => ({ ...prev, [item.id]: Number(item.quantity_available ?? 0) }))
@@ -344,7 +351,7 @@ export function SalesOrderLinesCard({
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{t('orders.create.lineItems')}</CardTitle>
-        <SalesOrderItemSearch onPick={addItem} onPickFree={addFreeLine} />
+        <SalesOrderItemSearch orderId={orderId} onPick={addItem} onPickFree={addFreeLine} />
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.create.tableAria')}>

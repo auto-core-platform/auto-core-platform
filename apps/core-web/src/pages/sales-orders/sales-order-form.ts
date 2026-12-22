@@ -47,7 +47,8 @@ const roundCents = (value: number) => Math.round(value * 100) / 100
 
 /** Line value at list price, before the line discount. */
 export function lineGrossAmount(item: SalesOrderItemForm) {
-  return Number(item.quantity) * Number(item.unit_price)
+  // A line with unreadable input (NaN) counts as 0 until it is fixed.
+  return Number(item.quantity) * Number(item.unit_price) || 0
 }
 
 /** Discount of one line in money, rounded to cents like the API. */

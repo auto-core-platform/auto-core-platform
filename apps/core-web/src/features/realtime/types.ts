@@ -60,11 +60,15 @@ export interface EntityUpdatedPayload {
 
 export interface ClaimsUpdatedPayload {
   reason: "membership-updated";
+  /** Set when the user switched tenant (AUT-3221). */
+  activeTenantId?: string;
   timestamp: string;
 }
 
 export interface SiteContextUpdatedPayload {
   siteId: string | null;
+  /** Set when the event comes from a tenant change, not from a site switch (AUT-3221). */
+  switchedTenantId?: string;
   timestamp: string;
 }
 

@@ -20,6 +20,13 @@ export function OrderOnlineRequestBadge({ order }: { order: WorkshopOrder }) {
           {t('orderHeader.onlineRequest', { date: formatDateShort(request.receivedAt) })}
         </span>
       </p>
+      {request.requester ? (
+        <p className='break-words font-medium'>
+          {t('orderHeader.onlineRequestRequester', {
+            who: [request.requester.name, request.requester.phone].filter(Boolean).join(' · '),
+          })}
+        </p>
+      ) : null}
       <p className='break-words'>
         {t('orderHeader.onlineRequestType', { type: request.appointmentTypeName })}
       </p>

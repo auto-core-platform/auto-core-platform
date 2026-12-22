@@ -11,23 +11,30 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useIsBelowWidth } from "@/hooks/use-mobile";
-import { JobReservationLink, ReceiveTarget } from "./JobReservationLink";
+import { LineJobTarget, ReceiveTarget } from "./JobReservationLink";
 import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { ReceiveQuantityInput, openRemainder } from "./ReceiveQuantityInput";
 import { OverDeliveryChoice, overDeliveryExcess, type OverDeliveryDecision } from "./ReceiveOverDelivery";
-import { lineQuantityName, type ReceiveQuantities } from "./receive-quantities";
+import {
+  lineQuantityName,
+  readReceiveQuantity,
+  type ReceiveQuantities,
+  type ReceiveTexts,
+} from "./receive-quantities";
+import { formatQuantity, formatQuantityInput } from "@/lib/format";
 
 /** Same breakpoint as the dialog's full-screen mode (`sm`). */
 const PHONE_BREAKPOINT = 640;
 
 export interface ReceiveLinesProps {
   items: PurchaseOrderItem[];
+  texts: ReceiveTexts;
   quantities: ReceiveQuantities;
   decisions: Record<string, OverDeliveryDecision>;
   /** Name of the chosen target warehouse; null while none is chosen. */
   warehouseName: string | null;
   needsWarehouse: boolean;
-  onQuantity: (itemId: string, quantity: number) => void;
+  onQuantity: (itemId: string, text: string) => void;
   onDecision: (itemId: string, decision: OverDeliveryDecision) => void;
 }
 
@@ -37,21 +44,23 @@ function ReceiveLineInfo({ item, warehouseName, needsWarehouse }: Pick<ReceiveLi
     <>
       <div className="whitespace-nowrap font-medium">{item.catalog_item?.sku}</div>
       <div className="text-sm text-muted-foreground">{item.catalog_item?.name}</div>
-      {item.job_reservation ? <JobReservationLink job={item.job_reservation} /> : null}
+      <LineJobTarget item={item} />
       <ReceiveTarget item={item} warehouseName={warehouseName} needsWarehouse={needsWarehouse} />
     </>
   );
 }
 
-function ReceiveLineInputs({ item, quantity, onQuantity }: { item: PurchaseOrderItem; quantity: number | undefined; onQuantity: ReceiveLinesProps["onQuantity"] }) {
+function ReceiveLineInputs({ item, text = "", onQuantity }: { item: PurchaseOrderItem; text: string | undefined; onQuantity: ReceiveLinesProps["onQuantity"] }) {
   const { t } = useTranslation("finance");
   return (
     <ReceiveQuantityInput
       label={t("purchaseOrders.detail.receiveDialog.quantityLabel", {
         item: lineQuantityName(item, t("shared.unknownItem")),
       })}
-      value={quantity}
-      onChange={(qty) => onQuantity(item.id, qty)}
+      id={`receive-qty-error-${item.id}`}
+      value={text}
+      error={readReceiveQuantity(item, text).error}
+      onChange={(next) => onQuantity(item.id, next)}
     />
   );
 }
@@ -59,7 +68,7 @@ function ReceiveLineInputs({ item, quantity, onQuantity }: { item: PurchaseOrder
 function TakeRestButton({ remaining, itemId, onQuantity }: { remaining: number; itemId: string; onQuantity: ReceiveLinesProps["onQuantity"] }) {
   const { t } = useTranslation("finance");
   return (
-    <ReceiveQuantityButton variant="outline" onClick={() => onQuantity(itemId, remaining)}>
+    <ReceiveQuantityButton variant="outline" onClick={() => onQuantity(itemId, formatQuantityInput(remaining))}>
       <ListChecksIcon aria-hidden="true" className="size-4" />
       <span className="sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
     </ReceiveQuantityButton>
@@ -78,7 +87,7 @@ function openLines(props: ReceiveLinesProps) {
 
 function ReceiveLineTable(props: ReceiveLinesProps) {
   const { t } = useTranslation("finance");
-  const { quantities, decisions, onQuantity, onDecision } = props;
+  const { decisions, onQuantity, onDecision } = props;
   return (
     <Table>
       <TableHeader>
@@ -100,9 +109,9 @@ function ReceiveLineTable(props: ReceiveLinesProps) {
               <TableCell>
                 <ReceiveLineInfo item={item} warehouseName={props.warehouseName} needsWarehouse={props.needsWarehouse} />
               </TableCell>
-              <TableCell className="text-right">{remaining}</TableCell>
+              <TableCell className="text-right">{formatQuantity(remaining)}</TableCell>
               <TableCell>
-                <ReceiveLineInputs item={item} quantity={quantities[item.id]} onQuantity={onQuantity} />
+                <ReceiveLineInputs item={item} text={props.texts[item.id]} onQuantity={onQuantity} />
               </TableCell>
               <TableCell>
                 <TakeRestButton remaining={remaining} itemId={item.id} onQuantity={onQuantity} />
@@ -125,17 +134,17 @@ function ReceiveLineTable(props: ReceiveLinesProps) {
 /** Phone layout: one card per line, so nothing is clipped at 375 px. */
 function ReceiveLineCards(props: ReceiveLinesProps) {
   const { t } = useTranslation("finance");
-  const { quantities, decisions, onQuantity, onDecision } = props;
+  const { decisions, onQuantity, onDecision } = props;
   return (
     <ul data-testid="receive-line-cards" className="divide-y rounded-md border">
       {openLines(props).map(({ item, remaining, excess }) => (
         <li key={item.id} className="space-y-2 p-3">
           <ReceiveLineInfo item={item} warehouseName={props.warehouseName} needsWarehouse={props.needsWarehouse} />
           <div className="text-sm text-muted-foreground">
-            {t("columns.remaining")}: <span className="font-medium text-foreground">{remaining}</span>
+            {t("columns.remaining")}: <span className="font-medium text-foreground">{formatQuantity(remaining)}</span>
           </div>
           <div className="grid grid-cols-[1fr_auto] items-center gap-2">
-            <ReceiveLineInputs item={item} quantity={quantities[item.id]} onQuantity={onQuantity} />
+            <ReceiveLineInputs item={item} text={props.texts[item.id]} onQuantity={onQuantity} />
             <TakeRestButton remaining={remaining} itemId={item.id} onQuantity={onQuantity} />
           </div>
           {excess > 0 && (

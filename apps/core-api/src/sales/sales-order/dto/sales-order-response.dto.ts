@@ -88,6 +88,14 @@ export class SalesOrderResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty()
   order_number!: string;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'The site the order belongs to; its stock is booked there.',
+  })
+  site_id?: string | null;
+
   @ApiProperty({ enum: SalesOrderStatus, enumName: 'SalesOrderStatus' })
   status!: SalesOrderStatus;
 
@@ -125,6 +133,12 @@ export class SalesOrderResponseDto extends CustomerVehicleReferenceDto {
 
   @ApiProperty()
   createdAt!: Date;
+
+  @ApiProperty({
+    required: false,
+    description: 'Version of the order; send it back as `expectedUpdatedAt`.',
+  })
+  updatedAt?: Date;
 }
 
 export class SalesOrderPaginatedResponseDto {

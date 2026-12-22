@@ -9,6 +9,8 @@ import {
   type YearMonth,
 } from './pickerl-date.util.js';
 import {
+  ANNUAL_INTERVAL_YEARS,
+  ANNUAL_UNRECORDED_OVERDUE_MONTHS,
   intervalYearsAtIndex,
   KFG42_EFFECTIVE_DATE,
   resolvePickerlRuleSet,
@@ -32,6 +34,8 @@ export type PickerlInspectionRecordInput = {
 
 export type PickerlVehicleInput = {
   first_registration_date?: Date | string | null;
+  /** Due every year (AUT-3664): taxi, ambulance, class N, bus, trailer over 3.5 t. */
+  pickerl_annual?: boolean;
 };
 
 export type PickerlDueResult = {
@@ -105,10 +109,12 @@ function recordDueMonth(record: PickerlInspectionRecordInput): YearMonth {
 function computeDueFromFirstRegistration(
   firstRegistration: Date,
   ruleSet: PickerlRuleSet,
-  completedInspectionCount: number,
+  annual: boolean,
 ): YearMonth {
   const anchor = toYearMonthFromDate(firstRegistration);
-  const years = intervalYearsAtIndex(ruleSet, completedInspectionCount);
+  const years = annual
+    ? ANNUAL_INTERVAL_YEARS
+    : intervalYearsAtIndex(ruleSet, 0);
   return addYears(anchor, years);
 }
 
@@ -120,7 +126,12 @@ function resolveTolerance(
   ruleSet: PickerlRuleSet,
   dueMonth: YearMonth,
   warnings: PickerlWarning[],
+  annual: boolean,
 ): ResolvedTolerance {
+  // Neither the grace nor the 2027 extension applies to annual vehicles.
+  if (annual) {
+    return ruleSet.annualTolerance;
+  }
   if (usesTransition2027Tolerance(dueMonth)) {
     warnings.push({
       code: 'TRANSITION_2027_TOLERANCE',
@@ -141,8 +152,9 @@ export function isInsideToleranceWindow(
   onDate: Date,
   dueMonth: YearMonth,
   ruleSet: PickerlRuleSet,
+  annual = false,
 ): boolean {
-  const tolerance = resolveTolerance(ruleSet, dueMonth, []);
+  const tolerance = resolveTolerance(ruleSet, dueMonth, [], annual);
   const status = computeStatus(onDate, dueMonth, tolerance);
   return status === 'DUE_SOON' || status === 'IN_GRACE';
 }
@@ -167,11 +179,12 @@ export function pickerlStatusForDueMonth(
   onDate: Date,
   dueMonth: YearMonth,
   ruleSet: PickerlRuleSet,
+  annual = false,
 ): PickerlDueStatus {
   return computeStatus(
     onDate,
     dueMonth,
-    resolveTolerance(ruleSet, dueMonth, []),
+    resolveTolerance(ruleSet, dueMonth, [], annual),
   );
 }
 
@@ -236,13 +249,24 @@ function buildAustauschWarning(
   };
 }
 
+function isRecentlyDue(onDate: Date, dueMonth: YearMonth): boolean {
+  const earliest = addMonths(
+    toYearMonthFromDate(onDate),
+    -ANNUAL_UNRECORDED_OVERDUE_MONTHS,
+  );
+  return compareUtcDates(endOfMonthUtc(dueMonth), endOfMonthUtc(earliest)) >= 0;
+}
+
 export function computePickerlDue(
   vehicle: PickerlVehicleInput,
   records: PickerlInspectionRecordInput[],
   onDate: Date,
   ruleSetVersion?: PickerlRuleSetId | null,
 ): PickerlDueResult {
-  const warnings: PickerlWarning[] = [ASSUMED_M1_WARNING, WKO_GUIDANCE_WARNING];
+  const annual = vehicle.pickerl_annual === true;
+  const warnings: PickerlWarning[] = annual
+    ? [WKO_GUIDANCE_WARNING]
+    : [ASSUMED_M1_WARNING, WKO_GUIDANCE_WARNING];
 
   const ruleSet = resolvePickerlRuleSet(onDate, ruleSetVersion);
   const firstRegistration = vehicle.first_registration_date
@@ -251,7 +275,7 @@ export function computePickerlDue(
   const orderedRecords = sortRecords(records);
   const latestRecord = orderedRecords[orderedRecords.length - 1];
 
-  if (onDate >= new Date(`${KFG42_EFFECTIVE_DATE}T00:00:00.000Z`)) {
+  if (!annual && onDate >= new Date(`${KFG42_EFFECTIVE_DATE}T00:00:00.000Z`)) {
     const austausch = buildAustauschWarning(firstRegistration, orderedRecords);
     if (austausch) {
       warnings.push(austausch);
@@ -264,7 +288,11 @@ export function computePickerlDue(
   if (latestRecord) {
     dueMonth = recordDueMonth(latestRecord);
   } else if (firstRegistration) {
-    dueMonth = computeDueFromFirstRegistration(firstRegistration, ruleSet, 0);
+    dueMonth = computeDueFromFirstRegistration(
+      firstRegistration,
+      ruleSet,
+      annual,
+    );
   } else {
     warnings.push(FIRST_REGISTRATION_MISSING_WARNING);
     return {
@@ -277,10 +305,14 @@ export function computePickerlDue(
     };
   }
 
-  const tolerance = resolveTolerance(ruleSet, dueMonth, warnings);
+  const tolerance = resolveTolerance(ruleSet, dueMonth, warnings, annual);
   const status = computeStatus(onDate, dueMonth, tolerance);
 
-  if (orderedRecords.length === 0 && status === 'OVERDUE') {
+  if (
+    orderedRecords.length === 0 &&
+    status === 'OVERDUE' &&
+    !(annual && isRecentlyDue(onDate, dueMonth))
+  ) {
     warnings.push(NO_INSPECTION_RECORDS_WARNING);
     return {
       due_month: null,

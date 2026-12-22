@@ -21,6 +21,10 @@ import {
   stockTransferDocumentTitle,
   type StockTransferDocumentKind,
 } from './stock-transfer-document.html.js';
+import {
+  buildDocumentLines,
+  suggestPickSplits,
+} from './stock-transfer-document-lines.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
 import type { StockTransferWithSitesAndLines } from './stock-transfer-serializer.js';
 import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
@@ -102,6 +106,12 @@ export class StockTransferDocumentService {
       transfer.status === StockTransferStatus.APPROVED
         ? line.approved_qty
         : line.shipped_qty;
+    const pickSplits = await suggestPickSplits(
+      this.prisma,
+      access.tenantId,
+      transfer,
+      kind,
+    );
     const html = buildStockTransferDocumentHtml(
       {
         kind,
@@ -110,14 +120,11 @@ export class StockTransferDocumentService {
         toSiteName: transfer.to_site?.name ?? '',
         requestedAt: transfer.createdAt,
         printedAt: new Date(),
-        lines: transfer.lines
-          .filter((line) => quantity(line).gt(0))
-          .map((line) => ({
-            sku: line.catalog_item?.sku ?? '',
-            name: line.catalog_item?.name ?? '',
-            qty: quantity(line).toString(),
-            binCode: fromAccess ? (line.source_location?.code ?? null) : null,
-          })),
+        lines: buildDocumentLines(
+          transfer.lines.filter((line) => quantity(line).gt(0)),
+          quantity,
+          { showBins: fromAccess, pickSplits },
+        ),
       },
       locale,
       escapeHtml,

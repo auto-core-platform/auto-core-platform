@@ -25,6 +25,8 @@ export type WorkshopOrderPickerProps = {
   disabled?: boolean
   id?: string
   ariaLabel?: string
+  /** Shown for a preset value whose order is not loaded yet, instead of its id. */
+  fallbackLabel?: string
 }
 
 function getAppointmentDate(order: WorkshopOrder): string | null {
@@ -39,8 +41,8 @@ function findTodayOrder(orders: WorkshopOrder[]): WorkshopOrder | undefined {
   })
 }
 
-function formatTriggerLabel(selectedOrder: WorkshopOrder | undefined, value: string, placeholder: string): string {
-  if (!selectedOrder) return value || placeholder
+function formatTriggerLabel(selectedOrder: WorkshopOrder | undefined, value: string, placeholder: string, fallbackLabel = value): string {
+  if (!selectedOrder) return value ? fallbackLabel : placeholder
   const appointment = getAppointmentDate(selectedOrder)
   return appointment ? `${selectedOrder.order_number} · ${formatDate(appointment)}` : selectedOrder.order_number
 }
@@ -187,6 +189,7 @@ export function WorkshopOrderPicker({
   disabled = false,
   id,
   ariaLabel,
+  fallbackLabel,
 }: WorkshopOrderPickerProps) {
   const { t } = useTranslation(['workshop', 'common'])
   useEffect(() => {
@@ -204,8 +207,8 @@ export function WorkshopOrderPicker({
   })
 
   const selectedOrder = orders.find((order) => order.id === value)
-  const triggerLabel = formatTriggerLabel(selectedOrder, value, t('workshop:orderPicker.placeholder'))
-  const hasSelection = Boolean(selectedOrder || value)
+  const triggerLabel = formatTriggerLabel(selectedOrder, value, t('workshop:orderPicker.placeholder'), fallbackLabel)
+  const hasSelection = Boolean(value)
 
   return (
     <div className="flex min-w-0 items-center gap-1">
