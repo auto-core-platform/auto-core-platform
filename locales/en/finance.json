@@ -578,6 +578,7 @@
       "pdfFailed": "PDF could not be opened",
       "quantityLabel": "Quantity {{item}}",
       "quantityInvalid": "Enter a quantity above 0",
+      "quantityWholeOnly": "Enter whole quantities only",
       "invoices": "Purchase bills",
       "deleteItem": "Delete item",
       "editCost": "Edit unit cost",
@@ -596,7 +597,6 @@
         "costUpdated": "Unit cost updated",
         "updateCostFailed": "Unit cost could not be saved",
         "invalidQuantity": "Invalid quantity",
-        "positiveQuantity": "Please enter a positive number",
         "quantityUpdated": "Quantity updated to {{qty}}",
         "updateItemFailed": "Failed to update item",
         "itemAdded": "Item added to PO",
@@ -628,6 +628,7 @@
         "quantityLabel": "Received quantity {{item}}",
         "takeRest": "Take remaining",
         "quantityRequired": "Enter a quantity",
+        "quantityCheck": "Check the quantity",
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
@@ -1629,6 +1630,17 @@
       "lines": "Select a line"
     },
     "ordered": "Purchase order {{orderNumber}} created",
-    "orderFailed": "Purchase order could not be created."
+    "orderFailed": "Purchase order could not be created.",
+    "otherSiteFree": "{{site}}: {{quantity}} free",
+    "transfer": "Transfer",
+    "transferLine": "Transfer {{item}} from {{site}}",
+    "transferState": {
+      "REQUESTED": "{{quantity}} requested from {{site}}",
+      "APPROVED": "{{quantity}} approved from {{site}}",
+      "SHIPPED": "{{quantity}} on the way from {{site}}"
+    },
+    "transferAlreadyOpen": "Transfer already open:",
+    "transferRequested": "Transfer {{number}} requested",
+    "transferFailed": "Transfer could not be requested."
   }
 }

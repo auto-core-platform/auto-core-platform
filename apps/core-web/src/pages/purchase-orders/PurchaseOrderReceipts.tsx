@@ -2,13 +2,13 @@ import { useTranslation } from "react-i18next";
 import { usePurchaseOrderReceipts } from "@/api/purchase-orders";
 import type { PurchaseOrder, PurchaseReceipt } from "@/api/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatQuantity } from "@/lib/format";
 
 function quantitiesLabel(receipt: PurchaseReceipt, po: PurchaseOrder): string {
   return receipt.lines
     .map((line) => {
       const item = po.items.find((candidate) => candidate.id === line.purchase_order_item_id);
-      return `${line.quantity} × ${item?.catalog_item?.sku ?? line.purchase_order_item_id}`;
+      return `${formatQuantity(line.quantity)} × ${item?.catalog_item?.sku ?? line.purchase_order_item_id}`;
     })
     .join(", ");
 }
