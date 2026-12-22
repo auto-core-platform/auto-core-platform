@@ -166,7 +166,7 @@ function RecordControls({
         pending={form.isPending}
         paletteEnabled={form.canSubmit}
         variant="default"
-        disabledReason={form.amountBlocked ? t('settlement.transfer.disabled.amount') : null}
+        disabledReason={form.amountBlocker ? t(`settlement.transfer.disabled.${form.amountBlocker}`) : null}
       />
     </>
   )

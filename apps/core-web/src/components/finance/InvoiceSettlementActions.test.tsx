@@ -426,13 +426,18 @@ describe('split payment (AUT-3318)', () => {
     )
   })
 
-  it.each(['', '0', '700,01'])('WHEN the amount is "%s" THEN the button is disabled with a visible reason', (typed) => {
+  it.each([
+    ['', 'amount'],
+    ['0', 'amount'],
+    ['1,2,3', 'amountFormat'],
+    ['700,01', 'amountTooHigh'],
+  ] as const)('WHEN the amount is "%s" THEN the button is disabled with the %s reason', (typed, blocker) => {
     renderWith(null, '700.00')
     fireEvent.change(amountInput(), { target: { value: typed } })
     fireEvent.keyDown(amountInput(), { key: 'Enter' })
 
     expect(recordButton()).toBeDisabled()
-    expect(recordButton()).toHaveAccessibleDescription(deFinance.settlement.transfer.disabled.amount)
+    expect(recordButton()).toHaveAccessibleDescription(deFinance.settlement.transfer.disabled[blocker])
     expect(recordMutate).not.toHaveBeenCalled()
   })
 

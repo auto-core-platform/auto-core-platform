@@ -178,7 +178,7 @@ test.describe('Split payment at the cash desk (AUT-3318)', () => {
     await page.getByLabel('Betrag (EUR)').fill('1200,01')
 
     await expect(record(page)).toBeDisabled()
-    await expect(page.getByText('Betrag bis zum offenen Rest eingeben')).toBeVisible()
+    await expect(page.getByText('Betrag ist höher als der offene Rest')).toBeVisible()
     expect(posted).toEqual([])
     await testInfo.attach('aut-3318-amount-too-high-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
@@ -197,7 +197,7 @@ test.describe('Split payment at the cash desk (AUT-3318)', () => {
     await openInvoice(page, [], { width: 375 })
     await page.getByLabel('Amount (EUR)').fill('0')
 
-    await expect(page.getByText('Enter an amount up to the open amount')).toBeVisible()
+    await expect(page.getByText('Enter an amount', { exact: true })).toBeVisible()
     await testInfo.attach('aut-3318-amount-reason-en-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })

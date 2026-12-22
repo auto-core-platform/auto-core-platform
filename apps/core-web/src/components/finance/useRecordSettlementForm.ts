@@ -19,7 +19,7 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
   const amount = settlementAmount(typedAmount, outstanding, i18n.language)
 
   const submit = (paymentMethod = method) => {
-    if (amount.blocked) return
+    if (amount.blocker) return
     if (needsExternalReceipt && (!externalNumber.trim() || !externalDate)) {
       toast.error(t('settlement.toast.externalFieldsRequired'))
       return
@@ -46,7 +46,7 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
   return {
     amount: amount.value,
     setAmount,
-    amountBlocked: amount.blocked,
+    amountBlocker: amount.blocker,
     method,
     setMethod,
     externalNumber,
@@ -56,6 +56,6 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
     submit,
     isPending: record.isPending,
     canSubmit:
-      !amount.blocked && (!needsExternalReceipt || Boolean(externalNumber.trim() && externalDate)),
+      !amount.blocker && (!needsExternalReceipt || Boolean(externalNumber.trim() && externalDate)),
   }
 }
