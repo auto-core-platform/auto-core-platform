@@ -36,6 +36,16 @@ function completePayload(expectedRevision: number) {
 }
 
 const SITE_ID = 'site-1';
+/** The order facts completion freezes into the snapshot (AUT-3907). */
+const PROTOCOL_ORDER = {
+  vehicle: { make: 'VW', model: 'Golf', year: 2020, plate: null, vin: null },
+  customer: null,
+  reported_issue: null,
+  pickup_promised_at: null,
+  callback_phone: null,
+  approval_limit_cents: null,
+  loaner_bookings: [],
+};
 
 describe('WorkshopCheckInService', () => {
   const mockRealtime = { emitEntityUpdated: jest.fn() };
@@ -171,7 +181,9 @@ describe('WorkshopCheckInService', () => {
       }),
     );
 
-    await expect(service.create(ORDER_ID, { id: CHECK_IN_ID })).rejects.toMatchObject({
+    await expect(
+      service.create(ORDER_ID, { id: CHECK_IN_ID }),
+    ).rejects.toMatchObject({
       response: { code: 'CHECK_IN_EXISTS' },
     });
   });
@@ -182,6 +194,7 @@ describe('WorkshopCheckInService', () => {
       status: WorkshopOrderStatus.IN_PROGRESS,
       odometer: 1,
       fuel_level: 1,
+      ...PROTOCOL_ORDER,
     });
     mockPrisma.workshopCheckIn.findFirst.mockResolvedValue({
       id: CHECK_IN_ID,
@@ -259,6 +272,7 @@ describe('WorkshopCheckInService', () => {
       status: WorkshopOrderStatus.IN_PROGRESS,
       odometer: 1,
       fuel_level: 1,
+      ...PROTOCOL_ORDER,
     });
     mockPrisma.workshopCheckIn.findFirst
       .mockResolvedValueOnce({ id: CHECK_IN_ID })
@@ -310,6 +324,7 @@ describe('WorkshopCheckInService', () => {
       status: WorkshopOrderStatus.IN_PROGRESS,
       odometer: 1,
       fuel_level: 1,
+      ...PROTOCOL_ORDER,
     });
     mockPrisma.workshopCheckIn.findFirst
       .mockResolvedValueOnce({ id: CHECK_IN_ID })
@@ -336,6 +351,7 @@ describe('WorkshopCheckInService', () => {
       status: WorkshopOrderStatus.IN_PROGRESS,
       odometer: 1,
       fuel_level: 1,
+      ...PROTOCOL_ORDER,
     });
     mockPrisma.workshopCheckIn.findFirst
       .mockResolvedValueOnce({ id: CHECK_IN_ID })
@@ -359,6 +375,7 @@ describe('WorkshopCheckInService', () => {
       status: WorkshopOrderStatus.IN_PROGRESS,
       odometer: 1,
       fuel_level: 1,
+      ...PROTOCOL_ORDER,
     });
     mockPrisma.workshopCheckIn.findFirst.mockResolvedValue({
       id: CHECK_IN_ID,
@@ -381,6 +398,7 @@ describe('WorkshopCheckInService', () => {
       status: WorkshopOrderStatus.IN_PROGRESS,
       odometer: 1,
       fuel_level: 1,
+      ...PROTOCOL_ORDER,
     });
     mockPrisma.workshopCheckIn.findFirst
       .mockResolvedValueOnce({
@@ -451,6 +469,7 @@ describe('WorkshopCheckInService', () => {
       status: WorkshopOrderStatus.IN_PROGRESS,
       odometer: 1,
       fuel_level: 1,
+      ...PROTOCOL_ORDER,
     });
     mockPrisma.workshopCheckIn.findFirst
       .mockResolvedValueOnce({
@@ -504,10 +523,7 @@ describe('WorkshopCheckInService', () => {
     mockPrisma.workshopMedia.findMany.mockResolvedValue([]);
     mockPrisma.workshopCheckIn.updateMany.mockResolvedValue({ count: 1 });
 
-    const result = await service.complete(
-      ORDER_ID,
-      completePayload(2),
-    );
+    const result = await service.complete(ORDER_ID, completePayload(2));
 
     expect(result.status).toBe(WorkshopCheckInStatus.COMPLETED);
     expect(result.revision).toBe(3);
@@ -534,6 +550,7 @@ describe('WorkshopCheckInService', () => {
         status: WorkshopOrderStatus.IN_PROGRESS,
         odometer: 1,
         fuel_level: 1,
+        ...PROTOCOL_ORDER,
       })
       .mockResolvedValueOnce({
         id: ORDER_ID,
@@ -564,6 +581,7 @@ describe('WorkshopCheckInService', () => {
       status: WorkshopOrderStatus.IN_PROGRESS,
       odometer: 1,
       fuel_level: 1,
+      ...PROTOCOL_ORDER,
     });
     mockPrisma.workshopCheckIn.findFirst
       .mockResolvedValueOnce({
@@ -608,10 +626,7 @@ describe('WorkshopCheckInService', () => {
     mockPrisma.workshopMedia.findMany.mockResolvedValue([]);
     mockPrisma.workshopCheckIn.updateMany.mockResolvedValue({ count: 0 });
 
-    const result = await service.complete(
-      ORDER_ID,
-      completePayload(2),
-    );
+    const result = await service.complete(ORDER_ID, completePayload(2));
 
     expect(result.status).toBe(WorkshopCheckInStatus.COMPLETED);
     expect(result.content_sha256).toBe('d'.repeat(64));
@@ -624,6 +639,7 @@ describe('WorkshopCheckInService', () => {
       status: WorkshopOrderStatus.IN_PROGRESS,
       odometer: 1,
       fuel_level: 1,
+      ...PROTOCOL_ORDER,
     });
     mockPrisma.workshopCheckIn.findFirst.mockResolvedValue({
       id: CHECK_IN_ID,
@@ -659,6 +675,7 @@ describe('WorkshopCheckInService', () => {
       status: WorkshopOrderStatus.IN_PROGRESS,
       odometer: 1,
       fuel_level: 1,
+      ...PROTOCOL_ORDER,
     });
     mockPrisma.workshopCheckIn.findFirst.mockResolvedValue({
       id: CHECK_IN_ID,
@@ -683,6 +700,7 @@ describe('WorkshopCheckInService', () => {
       status: WorkshopOrderStatus.IN_PROGRESS,
       odometer: 1,
       fuel_level: 1,
+      ...PROTOCOL_ORDER,
     });
     mockPrisma.workshopCheckIn.findFirst.mockResolvedValue({
       id: CHECK_IN_ID,
@@ -781,6 +799,7 @@ describe('WorkshopCheckInService', () => {
       status: WorkshopOrderStatus.IN_PROGRESS,
       odometer: 1,
       fuel_level: 1,
+      ...PROTOCOL_ORDER,
     };
 
     afterEach(() => {
@@ -960,6 +979,7 @@ describe('WorkshopCheckInService', () => {
         status: WorkshopOrderStatus.IN_PROGRESS,
         odometer: 1,
         fuel_level: 1,
+        ...PROTOCOL_ORDER,
       });
       mockPrisma.workshopMedia.findMany.mockResolvedValue([]);
     });
@@ -1011,28 +1031,25 @@ describe('WorkshopCheckInService', () => {
         ConflictException,
         'Check-in completion raced with another request.',
       ],
-    ])(
-      'fails when %s',
-      async (_label, updateResult, errorType, message) => {
-        mockPrisma.workshopCheckIn.findFirst
-          .mockResolvedValueOnce({
-            id: CHECK_IN_ID,
-            status: WorkshopCheckInStatus.DRAFT,
-          })
-          .mockResolvedValueOnce(draftRow())
-          .mockResolvedValueOnce(null);
-        mockPrisma.workshopCheckIn.updateMany.mockResolvedValue(updateResult);
+    ])('fails when %s', async (_label, updateResult, errorType, message) => {
+      mockPrisma.workshopCheckIn.findFirst
+        .mockResolvedValueOnce({
+          id: CHECK_IN_ID,
+          status: WorkshopCheckInStatus.DRAFT,
+        })
+        .mockResolvedValueOnce(draftRow())
+        .mockResolvedValueOnce(null);
+      mockPrisma.workshopCheckIn.updateMany.mockResolvedValue(updateResult);
 
-        const promise = service.complete(ORDER_ID, completePayload(2));
-        await expect(promise).rejects.toBeInstanceOf(errorType);
-        await expect(promise).rejects.toMatchObject({ message });
-        if (errorType === ConflictException) {
-          await expect(promise).rejects.toMatchObject({
-            response: { code: 'CHECK_IN_CONFLICT' },
-          });
-        }
-      },
-    );
+      const promise = service.complete(ORDER_ID, completePayload(2));
+      await expect(promise).rejects.toBeInstanceOf(errorType);
+      await expect(promise).rejects.toMatchObject({ message });
+      if (errorType === ConflictException) {
+        await expect(promise).rejects.toMatchObject({
+          response: { code: 'CHECK_IN_CONFLICT' },
+        });
+      }
+    });
 
     it('rejects idempotent create when the reception checklist link changed concurrently', async () => {
       mockPrisma.workshopCheckIn.findFirst.mockResolvedValue(draftRow());

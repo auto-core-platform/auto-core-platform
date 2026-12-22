@@ -2893,6 +2893,22 @@
       "selectPhoto": "Foto {{id}} auswählen",
       "pending": "Wird verarbeitet…"
     },
+    "protocol": {
+      "title": "Annahmeprotokoll",
+      "print": "Protokoll drucken",
+      "email": "Per E-Mail senden",
+      "printPalette": "Annahmeprotokoll drucken",
+      "emailPalette": "Annahmeprotokoll per E-Mail senden",
+      "confirmTitle": "Protokoll senden?",
+      "confirmBody": "An {{email}}",
+      "confirm": "Senden",
+      "cancel": "Abbrechen",
+      "sent": "Protokoll gesendet an {{email}}",
+      "failed": "Protokoll konnte nicht geladen werden.",
+      "noCustomer": "Am Auftrag fehlt der Kunde.",
+      "noEmail": "Beim Kunden fehlt die E-Mail-Adresse.",
+      "unconfirmed": "E-Mail beim Kunden noch nicht bestätigt."
+    },
     "complete": {
       "action": "Annahme abschließen",
       "missing": "Es fehlt noch: {{fields}}",

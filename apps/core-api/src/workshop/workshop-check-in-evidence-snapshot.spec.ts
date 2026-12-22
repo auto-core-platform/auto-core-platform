@@ -79,7 +79,9 @@ function baseRow() {
 
 describe('workshop check-in evidence snapshot', () => {
   it('normalizes marker and warning-light ordering deterministically', () => {
-    expect(normalizeCheckInDamageMarkers(baseRow().damage_markers_json)).toEqual([
+    expect(
+      normalizeCheckInDamageMarkers(baseRow().damage_markers_json),
+    ).toEqual([
       {
         id: 'a-marker',
         zone_id: 'FRONT_BUMPER',
@@ -111,10 +113,7 @@ describe('workshop check-in evidence snapshot', () => {
   it('hashes identical canonical content to the same digest', () => {
     const left = buildWorkshopCheckInEvidenceSnapshot({
       row: baseRow(),
-      media: [
-        checkInMedia({ id: 'media-2' }),
-        checkInMedia({ id: 'media-1' }),
-      ],
+      media: [checkInMedia({ id: 'media-2' }), checkInMedia({ id: 'media-1' })],
       checklistItems: [],
       completedAt: COMPLETED_AT,
       completedByUserId: 'user-1',
@@ -246,7 +245,7 @@ describe('workshop check-in evidence snapshot', () => {
     expect(changedAck).not.toBe(baseline);
   });
 
-  it('locks the v3 evidence digest for a minimal fixture', () => {
+  it('locks the v4 evidence digest for a minimal fixture', () => {
     const digest = hashWorkshopCheckInEvidenceSnapshot(
       buildWorkshopCheckInEvidenceSnapshot({
         row: baseRow(),
@@ -258,7 +257,7 @@ describe('workshop check-in evidence snapshot', () => {
       }),
     );
     expect(digest).toBe(
-      '89f1d22564592132c0d05875ef7ca0b58fd807b456ebb5c3d39f3191941f4d36',
+      'b605ef642d2fb97c99c29e097f4d5169c286b2b2ab960b63041e7039fb852bae',
     );
   });
 });

@@ -2893,6 +2893,22 @@
       "selectPhoto": "Select photo {{id}}",
       "pending": "Processing…"
     },
+    "protocol": {
+      "title": "Check-in record",
+      "print": "Print record",
+      "email": "Send by e-mail",
+      "printPalette": "Print check-in record",
+      "emailPalette": "E-mail check-in record",
+      "confirmTitle": "Send record?",
+      "confirmBody": "To {{email}}",
+      "confirm": "Send",
+      "cancel": "Cancel",
+      "sent": "Record sent to {{email}}",
+      "failed": "The record could not be loaded.",
+      "noCustomer": "The order has no customer.",
+      "noEmail": "The customer has no e-mail address.",
+      "unconfirmed": "Customer e-mail is not confirmed yet."
+    },
     "complete": {
       "action": "Complete check-in",
       "missing": "Still missing: {{fields}}",

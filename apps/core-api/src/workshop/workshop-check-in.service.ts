@@ -469,6 +469,7 @@ export class WorkshopCheckInService {
 
       const { snapshot, contentSha256 } = await buildFrozenSnapshot(tx, {
         tenantId,
+        siteId,
         existing,
         completedAt: signedAt,
         completedByUserId,

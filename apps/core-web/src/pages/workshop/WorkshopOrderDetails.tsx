@@ -24,6 +24,7 @@ import {
 } from "@/features/actions/action-role-predicates";
 import { DocumentPageLayout } from "@/components/document/DocumentPageLayout";
 import { OrderTopBar, OrderFactsBar, CustomerVehicleInfo } from "./components/OrderHeader";
+import { CheckInProtocolCard } from "@/features/workshop/check-in/CheckInProtocolCard";
 import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
 import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
@@ -168,6 +169,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           facts={<OrderFactsBar order={order} />}
           notices={
             <>
+              <CheckInProtocolCard order={order} />
               <OrderOpenLoanerNotice order={order} />
               <OrderPartLinePalette order={order} isLocked={isLocked} />
               <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />
