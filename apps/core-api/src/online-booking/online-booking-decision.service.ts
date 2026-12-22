@@ -257,6 +257,10 @@ function historyOutcome(row: HistoryRow): {
   };
 }
 
+function isoOrNull(date: Date | null): string | null {
+  return date?.toISOString() ?? null;
+}
+
 function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
   return {
     id: row.id,
@@ -265,8 +269,8 @@ function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
     plate: row.plate,
     vehicleLabel: row.vehicle_label,
     appointmentTypeName: row.appointment_type.name,
-    slotStartAt: row.scheduled_start_at?.toISOString() ?? null,
-    requestedStartAt: row.requested_start_at?.toISOString() ?? null,
+    slotStartAt: isoOrNull(row.scheduled_start_at),
+    requestedStartAt: isoOrNull(row.requested_start_at),
     ...historyOutcome(row),
     decidedAt: (
       row.decided_at ??
