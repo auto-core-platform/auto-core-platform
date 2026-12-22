@@ -25,16 +25,6 @@ export function IntakeCustomerCompletion({
   return <CompletionForm key={customer.id} customer={customer} missing={missing} onCompleted={(patch) => onCompleted(customer.id, patch)} />
 }
 
-/** The visible line under the disabled create button that names the missing customer fields. */
-export function IntakeBlockedReason({ reason }: { reason?: string }) {
-  if (!reason) return null
-  return (
-    <p role="status" className="shrink-0 text-xs text-destructive sm:text-right" data-testid="intake-blocked-reason">
-      {reason}
-    </p>
-  )
-}
-
 function CompletionForm({
   customer,
   missing,

@@ -50,7 +50,7 @@ function LoanerChoices({ loaner }: { loaner: IntakeLoaner }) {
       {!isLoading && !isError && !hasItems ? (
         <p className="text-sm text-muted-foreground">{t('orderIntake.loaner.empty')}</p>
       ) : null}
-      {hasItems ? <p className="text-xs text-muted-foreground">{t('orderIntake.loaner.today')}</p> : null}
+      {hasItems ? <p className="text-xs text-muted-foreground">{t(loaner.untilPickup ? 'orderIntake.loaner.untilPickup' : 'orderIntake.loaner.today')}</p> : null}
       <LoanerList loaner={loaner} items={items} />
       {hasItems && !loaner.vehicleId ? (
         <p className="text-xs text-muted-foreground">{t('orderIntake.loaner.pickHint')}</p>

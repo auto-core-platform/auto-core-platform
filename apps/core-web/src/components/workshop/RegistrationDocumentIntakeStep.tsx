@@ -1,37 +1,28 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { generateId } from '@/lib/id'
 import { getErrorMessage } from '@/lib/error-utils'
-import { parseOdometer } from '@/features/tyre-storage/odometer-input'
 import {
   useAbortRegistrationIntake,
   useApplyRegistrationIntake,
   useCreateRegistrationIntake,
   useDeleteRegistrationIntake,
   useRegistrationIntake,
-  useRegistrationIntakeOrder,
   type RegistrationIntakeDetail,
 } from '@/api/workshop'
 import { RegistrationDocumentReview } from './RegistrationDocumentReview'
-import { IntakeCustomerCompletion } from './IntakeCustomerCompletion'
-import { useRegistrationCustomerIdentity } from './use-registration-customer-identity'
+import type { RegistrationOrderTarget } from './use-registration-order-target'
 
 type Props = {
-  odometer: string
-  fuelLevel: string
-  notes: string
-  onOrderCreated: (orderId: string) => void
+  /** The confirmed customer and vehicle the dialog can now create the order for; null until then. */
+  onTargetChange: (target: RegistrationOrderTarget | null) => void
+  onContinueCheckIn: (orderId: string) => void
 }
 
-export function RegistrationDocumentIntakeStep({
-  odometer,
-  fuelLevel,
-  notes,
-  onOrderCreated,
-}: Props) {
+export function RegistrationDocumentIntakeStep({ onTargetChange, onContinueCheckIn }: Props) {
   const { t } = useTranslation('workshop')
   const [intakeId, setIntakeId] = useState<string | null>(null)
   const [frontFile, setFrontFile] = useState<File | null>(null)
@@ -40,17 +31,22 @@ export function RegistrationDocumentIntakeStep({
   const createIntake = useCreateRegistrationIntake()
   const intakeQuery = useRegistrationIntake(intakeId)
   const applyIntake = useApplyRegistrationIntake()
-  const createOrder = useRegistrationIntakeOrder()
   const abortIntake = useAbortRegistrationIntake()
   const deleteIntake = useDeleteRegistrationIntake()
 
   const intake: RegistrationIntakeDetail | undefined =
     intakeQuery.data ?? (createIntake.data as RegistrationIntakeDetail | undefined)
 
-  const identity = useRegistrationCustomerIdentity(
-    intake?.appliedCustomerId,
-    intake?.state === 'APPLIED' && !intake.appliedWorkshopOrderId,
-  )
+  const open = intake?.state === 'APPLIED' && !intake.appliedWorkshopOrderId
+  const targetIntakeId = open ? intake.id : undefined
+  const customerId = open ? intake.appliedCustomerId : undefined
+  const vehicleId = open ? intake.appliedVehicleId : undefined
+  useEffect(() => {
+    if (!targetIntakeId || !customerId || !vehicleId) return
+    onTargetChange({ intakeId: targetIntakeId, customerId, vehicleId })
+    // Leaving the tab drops the upload, so the order must not be created for it any more.
+    return () => onTargetChange(null)
+  }, [targetIntakeId, customerId, vehicleId, onTargetChange])
 
   async function handleUpload() {
     if (!frontFile) {
@@ -113,33 +109,11 @@ export function RegistrationDocumentIntakeStep({
       {intake && intake.state !== 'FAILED' ? (
         <RegistrationDocumentReview
           intake={intake}
-          completion={<IntakeCustomerCompletion customer={identity.customer} missing={identity.missing} onCompleted={identity.markCompleted} />}
-          checkInBlockedReason={identity.blockedReason}
           onApply={async (body) => {
             await applyIntake.mutateAsync({ id: intake.id, body })
             toast.success(t('registrationIntake.toastConfirmed'))
           }}
-          onStartCheckIn={async () => {
-            const odometerValue = parseOdometer(odometer).value
-            const fuelValue = Number.parseInt(fuelLevel, 10)
-            if (odometerValue === undefined) {
-              toast.error(t('registrationIntake.toastOdometerRequired'))
-              return
-            }
-            const result = await createOrder.mutateAsync({
-              id: intake.id,
-              odometer: odometerValue,
-              fuelLevel: Number.isFinite(fuelValue) ? fuelValue : 50,
-              notes: notes || undefined,
-            })
-            if (result.workshopOrderId) {
-              toast.success(t('registrationIntake.toastCheckInReady'))
-              onOrderCreated(result.workshopOrderId)
-            }
-          }}
-          onContinueCheckIn={(workshopOrderId) => {
-            onOrderCreated(workshopOrderId)
-          }}
+          onContinueCheckIn={onContinueCheckIn}
           onAbort={async () => {
             await abortIntake.mutateAsync(intake.id)
             setIntakeId(null)

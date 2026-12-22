@@ -15,9 +15,9 @@ export function useIntakeOrderBlockOverride(params: {
   const [overrideReason, setOverrideReason] = useState('')
 
   const activeCustomer =
-    params.activeTab === 'existing'
+    params.activeTab !== 'new-vehicle'
       ? (params.vehicleCustomer ?? null)
-      : params.activeTab === 'new-vehicle' && params.customerMode === 'existing'
+      : params.customerMode === 'existing'
         ? (params.selectedCustomer ?? null)
         : null
 
