@@ -837,6 +837,44 @@ describe('Import background worker (e2e)', () => {
     expect(totals.error).toBe(grouped.error);
   });
 
+  it('asks about "1.200" under a padded price header and plans 1200 after the choice (AUT-3475)', async () => {
+    const csv = Buffer.from(
+      'external_id;code;name;Stundensatz \nPG-3475;A3475;Standard;1.200\n',
+    );
+    const upload = (options: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post('/api/imports')
+        .set('Authorization', `Bearer ${token}`)
+        .field('entityType', 'LABOR_PRICE_GROUP')
+        .field('sourceSystem', 'legacy-dms')
+        .field(
+          'mapping',
+          JSON.stringify({
+            external_id: 'external_id',
+            code: 'code',
+            name: 'name',
+            hourly_rate: 'Stundensatz',
+          }),
+        )
+        .field('options', JSON.stringify(options))
+        .attach('file', csv, 'price-groups.csv');
+
+    const blocked = await upload({}).expect(422);
+    expect(blocked.body.code).toBe('IMPORT_AMBIGUOUS_NUMBER_FORMAT');
+
+    const created = await upload({
+      ambiguous_number_reading: 'thousands',
+    }).expect(201);
+    const jobId = created.body.id as string;
+    const job = await runDryRunUntilDone(jobId);
+    expect(job?.status).toBe(ImportJobStatus.DRY_RUN_DONE);
+
+    const row = await tenantPrisma().importJobRow.findFirstOrThrow({
+      where: { import_job_id: jobId },
+    });
+    expect(row.normalized_json).toMatchObject({ hourly_rate: 1200 });
+  });
+
   it('matches final totals to the dry-run row list', async () => {
     const jobId = await uploadBackgroundJob([
       ['TOT-1', 'PRIVATE', 'S', 'One', 'tot1@example.com', '', '', 'AT'],
