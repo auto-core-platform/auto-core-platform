@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { BoardCompletedOrder } from '@/api/workshop'
 import { useAccess } from '@/access/use-access'
+import { BoardDoneSince } from '@/components/workshop/BoardDoneSince'
 import { useVehicleHandover } from '@/components/workshop/use-vehicle-handover'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
@@ -13,7 +14,6 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { workshopBoardColumnClassName } from './workshop-board-column-styles'
-import { formatBoardCompletedAt } from './workshop-board-schedule'
 
 function customerName(order: BoardCompletedOrder): string | null {
   return formatCustomerName(order.customer) || null
@@ -48,12 +48,6 @@ export function WorkshopBoardCompletedSection({
       </div>
       <div className="flex flex-col gap-2 p-2 min-h-24">
         {orders.map((order) => {
-          const stamp = formatBoardCompletedAt(order.completedAt, nowMs)
-          const readyLabel = stamp
-            ? stamp.day
-              ? t('board.completed.readyOn', { date: stamp.day, time: stamp.time })
-              : t('board.completed.readyAt', { time: stamp.time })
-            : null
           const name = customerName(order)
           return (
             <div
@@ -67,7 +61,7 @@ export function WorkshopBoardCompletedSection({
               <p className="text-xs text-muted-foreground break-words">
                 {joinLabelParts([order.vehicle.plate ? formatVehicleLabel(order.vehicle) : '', order.orderNumber, name])}
               </p>
-              {readyLabel && <p className="text-xs text-foreground mt-1">{readyLabel}</p>}
+              <BoardDoneSince completedAt={order.completedAt} nowMs={nowMs} className="block text-xs text-foreground mt-1" />
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Link
                   to={`/workshop/orders/${order.id}`}

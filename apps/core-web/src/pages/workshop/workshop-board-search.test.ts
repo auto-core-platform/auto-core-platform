@@ -70,6 +70,13 @@ describe('workshop board search', () => {
     )
   })
 
+  it('overdue never matches finished or invoiced orders', () => {
+    const done = (['COMPLETED', 'INVOICED'] as const).map((status) => order({ ...clio, id: status, status }))
+    expect(findMatchingBoardOrderIds([clio, ...done], { query: '', partsWaiting: false, overdue: true }, NOW)).toEqual(
+      new Set(['clio']),
+    )
+  })
+
   it('filters parts waiting and overdue, combined with the query', () => {
     expect(findMatchingBoardOrderIds(orders, { query: '', partsWaiting: true, overdue: false }, NOW)).toEqual(
       new Set(['clio']),
