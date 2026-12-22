@@ -1,3 +1,4 @@
+import { PICKERL_TEMPLATE_CODE } from '../workshop/workshop-pickerl.helpers.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   findLatestMechanicFinding,
@@ -44,6 +45,7 @@ import { listBlockingPartLineIds } from '../parts-requisition/parts-requisition.
 import { buildPartRequestedNotification } from './mechanic-part-request.notification.js';
 import { buildWaitingCustomerNotification } from './mechanic-waiting-customer.notification.js';
 import {
+  assertOrderNotCancelled,
   assertTaskAccessible,
   assertTaskAccessibleAndNotDone,
   mechanicSiteWhere,
@@ -240,6 +242,16 @@ export class MechanicExecutionService {
           },
         },
         bay: { select: { id: true, name: true } },
+        inspections: {
+          where: {
+            tenant_id: tenantId,
+            inspection_template: {
+              tenant_id: tenantId,
+              code: PICKERL_TEMPLATE_CODE,
+            },
+          },
+          select: { id: true },
+        },
         line_items: {
           select: {
             id: true,
@@ -261,6 +273,7 @@ export class MechanicExecutionService {
       mechanicId,
       await this.siteAccess.memberSiteIds(),
     );
+    assertOrderNotCancelled(task.workshop_order.status, taskId);
 
     const openLaborEntry = await this.prisma.laborEntry.findFirst({
       where: {

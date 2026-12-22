@@ -1,4 +1,8 @@
 {
+  "dayPart": {
+    "MORNING": "Vormittag",
+    "AFTERNOON": "Nachmittag"
+  },
   "command": {
     "openAction": "Werkstatt-Befehl (Text oder Sprache)",
     "openActionHint": "Vorschlag prüfen und anwenden",
@@ -196,6 +200,7 @@
       "paused": "Pause",
       "atDoctor": "Beim Arzt",
       "onLeave": "Urlaub bis {{date}}",
+      "onLeaveHalfDay": "Urlaub bis {{date}} ({{part}})",
       "notPresent": "noch nicht da",
       "absentAssigned": "{{name}} ist abwesend ({{status}}). Zugewiesen."
     },
@@ -553,7 +558,20 @@
       "complete": {
         "title": "Aufgabe abschließen?",
         "message": "Danach ist die Aufgabe erledigt und kann nicht mehr geöffnet werden.",
-        "confirm": "Ja, abschließen"
+        "confirm": "Ja, abschließen",
+        "checklistLoading": "Checkliste wird geladen",
+        "checklistFailed": "Checkliste nicht geladen. Seite neu laden.",
+        "openPoints": "{{open}} von {{total}} Punkten offen",
+        "allAnswered": "{{total}} Punkte beantwortet",
+        "defects_one": "{{count}} Mangel",
+        "defects_other": "{{count}} Mängel",
+        "goToOpen": "Zum offenen Punkt",
+        "noteMissing": "Beim Mangel fehlt die Notiz.",
+        "addNote": "Notiz ergänzen",
+        "defectLine": "Mangel: {{label}} – {{note}}",
+        "sendReport": "Befund an Berater senden",
+        "skipReport": "Ohne Meldung abschließen",
+        "uploading": "Foto wird noch hochgeladen"
       }
     }
   },
@@ -668,6 +686,7 @@
       "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen",
       "inactiveBay": "inaktiv",
       "awayLabel": "Abwesend",
+      "awayHalfDay": "Abwesend ({{part}})",
       "mechanicAway": "Abwesend",
       "affected_one": "{{count}} Auftrag betroffen",
       "affected_other": "{{count}} Aufträge betroffen",
@@ -1526,6 +1545,7 @@
       "absence": {
         "LEAVE": "Urlaub"
       },
+      "absenceHalfDay": "Urlaub ({{part}})",
       "absenceWithOrders": "Urlaub, Aufträge geplant"
     },
     "chip": {
@@ -3456,6 +3476,27 @@
     "undo": "Rückgängig",
     "undone": "Entnahme zurückgenommen.",
     "undoFailed": "Rückgängig fehlgeschlagen.",
+    "undoIssue": "Entnahme zurücknehmen",
+    "undoIssueAria": "Entnahme zurücknehmen: {{label}}",
+    "returnToStock": "Zurück ins Lager",
+    "returnToStockAria": "Zurück ins Lager: {{label}}",
+    "returned": "Teil ins Lager zurückgebucht.",
+    "returnFailed": "Zurückbuchen fehlgeschlagen.",
+    "returnDialog": {
+      "returnTitle": "Zurück ins Lager",
+      "removeTitle": "Position entfernen?",
+      "removeDescriptionWithLocation": "{{qty}} Stk. zurück nach {{location}} und Position entfernen?",
+      "removeOnOrder": "{{qty}} Stk. sind noch bestellt und werden von der Bestellung gelöst.",
+      "removeDescriptionGeneric": "Bereitgelegte Teile ({{qty}} Stk.) ins Lager zurückbuchen und Position entfernen?",
+      "quantityLabel": "Rückgabemenge",
+      "locationLabel": "Lagerplatz",
+      "locationPlaceholder": "Lagerplatz wählen …",
+      "confirmReturn": "Zurückbuchen",
+      "confirmRemove": "Zurückbuchen & entfernen",
+      "returning": "Buche zurück …",
+      "locationRequired": "Bitte zuerst einen Lagerplatz wählen.",
+      "quantityInvalid": "Menge zwischen 0,001 und {{max}} eingeben."
+    },
     "cancelled": "Anforderung storniert.",
     "cancelFailed": "Stornieren fehlgeschlagen.",
     "blockedTitle": "Aufgabe nicht abschließbar",

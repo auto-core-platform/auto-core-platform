@@ -40,8 +40,8 @@ export function usePlannerSlotChecks({
   const startDate = startAt ? formatLocalDate(new Date(startAt), timezone) : null
 
   const selectedMechanicAway = useMemo(
-    () => findMechanicAway(employeesAway, mechanicId, startDate),
-    [employeesAway, mechanicId, startDate],
+    () => findMechanicAway(employeesAway, mechanicId, startDate, { startAt, endAt, timezone }),
+    [employeesAway, mechanicId, startDate, startAt, endAt, timezone],
   )
 
   const bayCollision = useMemo(
