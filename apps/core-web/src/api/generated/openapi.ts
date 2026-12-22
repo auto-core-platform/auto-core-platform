@@ -18239,7 +18239,11 @@ export interface components {
             inventory_role: "USED" | "NEW" | "DEMO" | null;
             invoice_id: string;
             invoice_number: string | null;
+            /** @description Invoice date; on a credit note row the credit note date. */
             invoice_date: string;
+            /** @description Set on a credit note minus row (negative amounts). */
+            credit_note_id: string | null;
+            credit_note_number: string | null;
             sale_price: string;
             cost_basis_snapshot: string | null;
             gross_margin_eur: string | null;
