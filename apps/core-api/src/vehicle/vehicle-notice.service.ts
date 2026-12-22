@@ -338,7 +338,6 @@ export class VehicleNoticeService {
   async createCampaign(vehicleId: string, dto: CreateVehicleCampaignDto) {
     const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
     const tenantId = await this.tenantContext.getTenantId();
-    await this.assertVehicleExists(tenantId, vehicleId);
     const created = await this.prisma
       .$transaction(async (tx) => {
         await assertCampaignCodeFree(tx, tenantId, vehicleId, dto.external_ref);

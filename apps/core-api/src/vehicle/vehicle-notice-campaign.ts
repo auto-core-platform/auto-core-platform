@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { lockVehicleForPartyWrite } from './vehicle-party.writer.js';
 
 export const VEHICLE_CAMPAIGN_DUPLICATE_CODE =
   'VEHICLE_NOTICE_CAMPAIGN_DUPLICATE';
@@ -12,8 +13,8 @@ function duplicateCampaign(): ConflictException {
 }
 
 /**
- * One code per vehicle: whatever the type or status, and ignoring case. The advisory lock makes two
- * parallel creations of the same vehicle wait for each other until the transaction ends.
+ * One code per vehicle: whatever the type or status, and ignoring case. The vehicle's write lock makes
+ * two parallel creations wait for each other until the transaction ends; a foreign vehicle is a 404.
  */
 export async function assertCampaignCodeFree(
   tx: Prisma.TransactionClient,
@@ -21,8 +22,7 @@ export async function assertCampaignCodeFree(
   vehicleId: string,
   code: string,
 ): Promise<void> {
-  const lockKey = `vehicle-campaign:${tenantId}:${vehicleId}`;
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}::text, 0))`;
+  await lockVehicleForPartyWrite(tx, tenantId, vehicleId);
   // Compared here: a case-insensitive Prisma filter would read `_` and `%` in a code as wildcards.
   const rows = await tx.vehicleNotice.findMany({
     where: {
