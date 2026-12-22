@@ -181,6 +181,26 @@ describe('InvoiceDraftEditPage autosave', () => {
     expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeInTheDocument()
   })
 
+  it('WHEN a note save stored a failed autosave change THEN leaving neither sends it again nor reports it (AUT-3322)', async () => {
+    const updateMutation = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(mockInvoice)
+    asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    const { unmount } = renderPage()
+    fireEvent.change(screen.getByPlaceholderText(invoiceEditor.lineItemsTable.descriptionPlaceholder), {
+      target: { value: 'Brake pads premium' },
+    })
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1), { timeout: DOCUMENT_AUTOSAVE_DEBOUNCE_MS * 4 })
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.invoices.draft.internalNotesEmpty }))
+    const field = screen.getByRole('textbox', { name: deSales.invoices.draft.internalNotesAria })
+    fireEvent.change(field, { target: { value: 'B' } })
+    fireEvent.blur(field)
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deSales.invoices.draft.internalNotesSaved))
+    unmount()
+
+    expect(updateMutation).toHaveBeenCalledTimes(2)
+    expect(toast.error).toHaveBeenCalledTimes(1)
+  })
+
   it('auto-saves draft updates for a sales-order-sourced invoice', async () => {
     const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
     asMock(salesApi.useUpdateInvoice).mockReturnValue({

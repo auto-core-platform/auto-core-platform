@@ -203,7 +203,7 @@ test.describe("AUT-2586 quantity field", () => {
       await openOrder(page, { status: "DRAFT" });
 
       await page.getByRole("button", { name: "10", exact: true }).click();
-      const input = page.getByRole("spinbutton", { name: "Menge BP-2586" });
+      const input = page.getByRole("textbox", { name: "Menge BP-2586" });
       await input.fill(invalid);
       await expect(page.getByRole("alert").filter({ hasText: detail.quantityInvalid })).toBeVisible();
       await expect(input).toHaveAttribute("aria-invalid", "true");
