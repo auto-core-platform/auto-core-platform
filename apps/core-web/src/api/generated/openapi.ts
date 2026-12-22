@@ -12991,6 +12991,13 @@ export interface components {
             /** @description Workshop order that already carries the campaign task. */
             workshop_order_id: string | null;
         };
+        CustomerHistoryMetaDto: {
+            page: number;
+            pageSize: number;
+            totalCount: number;
+            pageCount: number;
+            hasMore: boolean;
+        };
         /** @enum {string} */
         PickerlHideReason: "DEREGISTERED" | "SOLD_OR_OTHER_KEEPER" | "OTHER_WORKSHOP" | "CUSTOMER_DECLINED";
         PickerlHiddenDto: {
@@ -13053,6 +13060,10 @@ export interface components {
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
             /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
             open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** @description Detail only: paging of the workshop order history. */
+            workshop_orders_meta?: components["schemas"]["CustomerHistoryMetaDto"];
+            /** @description Detail only: paging of the invoice history. */
+            invoices_meta?: components["schemas"]["CustomerHistoryMetaDto"];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -13741,13 +13752,6 @@ export interface components {
             status: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
             date: string;
             total_gross: string;
-        };
-        CustomerHistoryMetaDto: {
-            page: number;
-            pageSize: number;
-            totalCount: number;
-            pageCount: number;
-            hasMore: boolean;
         };
         CustomerBillToSummaryDto: {
             id: string;
@@ -15791,6 +15795,10 @@ export interface components {
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
             /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
             open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** @description Detail only: paging of the workshop order history. */
+            workshop_orders_meta?: components["schemas"]["CustomerHistoryMetaDto"];
+            /** @description Detail only: paging of the invoice history. */
+            invoices_meta?: components["schemas"]["CustomerHistoryMetaDto"];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -15877,6 +15885,10 @@ export interface components {
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
             /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
             open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** @description Detail only: paging of the workshop order history. */
+            workshop_orders_meta?: components["schemas"]["CustomerHistoryMetaDto"];
+            /** @description Detail only: paging of the invoice history. */
+            invoices_meta?: components["schemas"]["CustomerHistoryMetaDto"];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -15949,6 +15961,10 @@ export interface components {
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
             /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
             open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** @description Detail only: paging of the workshop order history. */
+            workshop_orders_meta?: components["schemas"]["CustomerHistoryMetaDto"];
+            /** @description Detail only: paging of the invoice history. */
+            invoices_meta?: components["schemas"]["CustomerHistoryMetaDto"];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -37752,7 +37768,10 @@ export interface operations {
     };
     VehicleController_findOne: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page of the workshop order and invoice history (20 each). */
+                historyPage?: number;
+            };
             header?: never;
             path: {
                 id: string;

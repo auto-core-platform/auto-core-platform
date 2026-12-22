@@ -32,6 +32,7 @@ import { AuditModule } from '../audit/audit.module.js';
 import { CustomFieldsModule } from '../custom-fields/custom-fields.module.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { VehicleListService } from './vehicle-list.service.js';
+import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js';
 
 @Module({
   imports: [
@@ -60,6 +61,7 @@ import { VehicleListService } from './vehicle-list.service.js';
     VehicleWriteService,
     VehiclePickerlDueService,
     VehiclePickerlBarrierService,
+    InvoiceReadScopeService,
     NovaCalculationService,
     VehicleInspectionRecordService,
     VehiclePartyService,

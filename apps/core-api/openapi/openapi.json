@@ -22028,6 +22028,16 @@
         "operationId": "VehicleController_findOne",
         "parameters": [
           {
+            "name": "historyPage",
+            "required": false,
+            "in": "query",
+            "description": "Page of the workshop order and invoice history (20 each).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
             "name": "id",
             "required": true,
             "in": "path",
@@ -41625,6 +41635,33 @@
           "workshop_order_id"
         ]
       },
+      "CustomerHistoryMetaDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "totalCount": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "totalCount",
+          "pageCount",
+          "hasMore"
+        ]
+      },
       "PickerlHideReason": {
         "type": "string",
         "enum": [
@@ -41840,6 +41877,22 @@
             "items": {
               "$ref": "#/components/schemas/VehicleOpenNoticeDto"
             }
+          },
+          "workshop_orders_meta": {
+            "description": "Detail only: paging of the workshop order history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
+          },
+          "invoices_meta": {
+            "description": "Detail only: paging of the invoice history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
           },
           "last_contacted_at": {
             "type": "string",
@@ -44065,33 +44118,6 @@
           "status",
           "date",
           "total_gross"
-        ]
-      },
-      "CustomerHistoryMetaDto": {
-        "type": "object",
-        "properties": {
-          "page": {
-            "type": "number"
-          },
-          "pageSize": {
-            "type": "number"
-          },
-          "totalCount": {
-            "type": "number"
-          },
-          "pageCount": {
-            "type": "number"
-          },
-          "hasMore": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "page",
-          "pageSize",
-          "totalCount",
-          "pageCount",
-          "hasMore"
         ]
       },
       "CustomerBillToSummaryDto": {
@@ -50853,6 +50879,22 @@
               "$ref": "#/components/schemas/VehicleOpenNoticeDto"
             }
           },
+          "workshop_orders_meta": {
+            "description": "Detail only: paging of the workshop order history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
+          },
+          "invoices_meta": {
+            "description": "Detail only: paging of the invoice history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
+          },
           "last_contacted_at": {
             "type": "string",
             "format": "date-time",
@@ -51156,6 +51198,22 @@
               "$ref": "#/components/schemas/VehicleOpenNoticeDto"
             }
           },
+          "workshop_orders_meta": {
+            "description": "Detail only: paging of the workshop order history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
+          },
+          "invoices_meta": {
+            "description": "Detail only: paging of the invoice history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
+          },
           "last_contacted_at": {
             "type": "string",
             "format": "date-time",
@@ -51417,6 +51475,22 @@
             "items": {
               "$ref": "#/components/schemas/VehicleOpenNoticeDto"
             }
+          },
+          "workshop_orders_meta": {
+            "description": "Detail only: paging of the workshop order history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
+          },
+          "invoices_meta": {
+            "description": "Detail only: paging of the invoice history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
           },
           "last_contacted_at": {
             "type": "string",
