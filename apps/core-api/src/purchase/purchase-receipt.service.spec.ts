@@ -1053,36 +1053,73 @@ describe('PurchaseReceiptService', () => {
       });
     });
 
-    it.each([
-      {
-        name: 'a released reservation without locationId',
-        locationId: undefined,
-        code: 'PURCHASE_RECEIPT_LOCATION_REQUIRED',
-      },
-      {
-        name: 'a locationId outside the site',
-        locationId: 'bin-elsewhere',
-        code: 'PURCHASE_RECEIPT_LOCATION_UNAVAILABLE',
-      },
-    ])('rejects $name with $code', async ({ locationId, code }) => {
-      mockReceiptOrder([
-        buildPoItem(
-          buildReservation({
-            status: PartsReservationStatus.CANCELLED,
-            detached_at: new Date(),
-          }),
-        ),
-      ]);
+    const released = () =>
+      buildReservation({
+        status: PartsReservationStatus.CANCELLED,
+        detached_at: new Date(),
+      });
+
+    it('rejects a locationId outside the site with PURCHASE_RECEIPT_LOCATION_UNAVAILABLE', async () => {
+      mockReceiptOrder([buildPoItem(released())]);
       mockPrismaService.storageLocation.findFirst.mockResolvedValue(null);
 
       await expect(
         service.receiveItems('order-1', [
-          { itemId: 'poi-1', quantity: 4, locationId },
+          { itemId: 'poi-1', quantity: 4, locationId: 'bin-elsewhere' },
         ]),
-      ).rejects.toMatchObject({ response: { code } });
+      ).rejects.toMatchObject({
+        response: { code: 'PURCHASE_RECEIPT_LOCATION_UNAVAILABLE' },
+      });
       expect(
         mockPrismaService.partsReservation.updateMany,
       ).not.toHaveBeenCalled();
+    });
+
+    it('AUT-3284: receives a released reservation without locationId into the general bin', async () => {
+      mockReceiptOrder([buildPoItem(released())]);
+
+      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 4 }]);
+
+      expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
+        [
+          {
+            itemId: 'cat-1',
+            locationId: 'bin-1',
+            quantity: new Decimal(4),
+            type: TransactionType.PURCHASE_RECEIPT,
+            referenceId: 'PO-2026-0001',
+            costBasis: new Decimal(10),
+          },
+        ],
+        mockPrismaService,
+      );
+      expect(
+        mockPrismaService.partsReservation.updateMany,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('AUT-3284: books a reserved and a released line in one receipt', async () => {
+      mockReceiptOrder([
+        buildPoItem(buildReservation({})),
+        { ...buildPoItem(released()), id: 'poi-2', catalog_item_id: 'cat-2' },
+      ]);
+
+      await service.receiveItems('order-1', [
+        { itemId: 'poi-1', quantity: 4 },
+        { itemId: 'poi-2', quantity: 4 },
+      ]);
+
+      expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            itemId: 'cat-1',
+            locationId: 'tote-1',
+            partsReservationId: 'res-1',
+          }),
+          expect.objectContaining({ itemId: 'cat-2', locationId: 'bin-1' }),
+        ]),
+        mockPrismaService,
+      );
     });
 
     it('receives a released reservation into the provided free-stock bin', async () => {
