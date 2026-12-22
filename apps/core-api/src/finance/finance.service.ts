@@ -64,6 +64,11 @@ import {
   previousComparisonPeriod,
 } from './finance-revenue-report.period.js';
 import { assertDefaultRevenueGroupsValid } from './default-revenue-groups.helpers.js';
+import {
+  clearDefaultRevenueGroup,
+  runRevenueGroupWrite,
+  writeRevenueGroupUpdate,
+} from './revenue-group-default.js';
 import type { RevenueReportResult } from './finance-revenue-report.types.js';
 
 const MAX_REPORT_DAYS = 366;
@@ -539,13 +544,8 @@ export class FinanceService {
     });
     if (existing) throw taken();
     try {
-      const created = await this.prisma.$transaction(async (tx) => {
-        if (data.is_default) {
-          await tx.revenueGroup.updateMany({
-            where: { tenant_id: tenantId, is_default: true },
-            data: { is_default: false },
-          });
-        }
+      const created = await runRevenueGroupWrite(this.prisma, async (tx) => {
+        if (data.is_default) await clearDefaultRevenueGroup(tx, tenantId);
         return tx.revenueGroup.create({
           data: {
             tenant_id: tenantId,
@@ -633,32 +633,10 @@ export class FinanceService {
 
   async updateRevenueGroup(id: number, data: UpdateRevenueGroupDto) {
     const tenantId = await this.tenantContext.getTenantId();
-    const existing = await this.prisma.revenueGroup.findFirst({
-      where: { id, tenant_id: tenantId },
-      select: { id: true, is_default: true },
-    });
-    if (!existing) {
-      throw new NotFoundException(`Revenue group with ID ${id} not found`);
-    }
-    if (data.is_active === false && existing.is_default) {
-      throw new ConflictException(
-        'The default revenue group cannot be deactivated',
-      );
-    }
     try {
-      const updated = await this.prisma.revenueGroup.update({
-        where: { id: existing.id, tenant_id: tenantId },
-        data: {
-          ...(data.name !== undefined ? { name: data.name } : {}),
-          ...(data.account_number !== undefined
-            ? { account_number: data.account_number }
-            : {}),
-          ...(data.is_active !== undefined
-            ? { is_active: data.is_active }
-            : {}),
-        },
-        include: REVENUE_GROUP_COUNTS,
-      });
+      const updated = await runRevenueGroupWrite(this.prisma, (tx) =>
+        writeRevenueGroupUpdate(tx, tenantId, id, data),
+      );
       return toRevenueGroupResponse(updated);
     } catch (error) {
       if (

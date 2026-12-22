@@ -45219,6 +45219,13 @@
           },
           "is_active": {
             "type": "boolean"
+          },
+          "is_default": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Makes this active group the only default; a default is only replaced, never cleared."
           }
         }
       },
