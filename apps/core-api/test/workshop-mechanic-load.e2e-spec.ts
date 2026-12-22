@@ -172,20 +172,35 @@ describe('Workshop mechanic load (e2e, AUT-3748)', () => {
       .find((mechanic) => mechanic.name === name)
       ?.days.find((entry) => entry.date === day)?.bookedHours;
 
-  it('WHEN a task belongs to another mechanic THEN board, capacity and planner give them its hours', async () => {
+  const week = () => get<Week>(`/api/workshop/capacity?weekStart=${day}`);
+
+  it('WHEN a task belongs to another mechanic THEN the board gives them its hours', async () => {
     const order = await boardOrder();
-    expect(order.plannedLaborHours).toBe(9);
-    expect(order.plannedLaborHoursOnDay).toBe(7);
     expect(order.mechanicHoursOnDay.map((share) => share.hours).sort()).toEqual(
       [3, 4],
     );
+  });
 
-    // Capacity keeps the full planned hours, including the DONE task.
-    const week = await get<Week>(`/api/workshop/capacity?weekStart=${day}`);
-    expect(booked(week, 'Lukas Hofer')).toBe(5);
-    expect(booked(week, 'Florian Brandl')).toBe(4);
-    expect(week.days.find((entry) => entry.date === day)?.bookedHours).toBe(9);
+  it('WHEN a task is already done THEN the board leaves it out but keeps the card target', async () => {
+    const order = await boardOrder();
+    expect(order.plannedLaborHoursOnDay).toBe(7);
+    expect(order.plannedLaborHours).toBe(9);
+  });
 
+  it('WHEN capacity shows mechanics THEN each gets the full hours of their tasks', async () => {
+    const result = await week();
+    expect(booked(result, 'Lukas Hofer')).toBe(5);
+    expect(booked(result, 'Florian Brandl')).toBe(4);
+  });
+
+  it('WHEN capacity shows the day total THEN the split order counts once', async () => {
+    const result = await week();
+    expect(result.days.find((entry) => entry.date === day)?.bookedHours).toBe(
+      9,
+    );
+  });
+
+  it('WHEN the planner loads THEN it assigns the hours like capacity does', async () => {
     const planner = await get<Planner>(
       `/api/workshop/planner?from=${day}T00:00:00.000Z&to=${addIsoDays(day, 1)}T00:00:00.000Z`,
     );
@@ -198,7 +213,7 @@ describe('Workshop mechanic load (e2e, AUT-3748)', () => {
     expect(shares).toEqual({ 'Lukas Hofer': 5, 'Florian Brandl': 4 });
   });
 
-  it('WHEN a task is done THEN the open hours drop and capacity stays full', async () => {
+  it('WHEN a task is set to done THEN the board number drops and capacity stays full', async () => {
     await prisma.workshopTask.update({
       where: { id: openTaskId },
       data: { status: WorkshopTaskStatus.DONE },
@@ -207,8 +222,6 @@ describe('Workshop mechanic load (e2e, AUT-3748)', () => {
     const order = await boardOrder();
     expect(order.plannedLaborHoursOnDay).toBe(4);
     expect(order.mechanicHoursOnDay.map((share) => share.hours)).toEqual([4]);
-
-    const week = await get<Week>(`/api/workshop/capacity?weekStart=${day}`);
-    expect(booked(week, 'Lukas Hofer')).toBe(5);
+    expect(booked(await week(), 'Lukas Hofer')).toBe(5);
   });
 });
