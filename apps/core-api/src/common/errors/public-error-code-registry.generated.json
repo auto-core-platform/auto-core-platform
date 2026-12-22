@@ -4921,6 +4921,10 @@
         "maxYear"
       ]
     },
+    "VEHICLE_SALE_CUSTOMER_BLOCKED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
       "public": true,
       "params": []
