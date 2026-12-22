@@ -17,6 +17,8 @@ const gpsFixture = new URL(
   import.meta.url,
 );
 
+const heicFixture = new URL('./fixtures/red-64x48.heic', import.meta.url);
+
 describe('VehicleMediaService', () => {
   const tenantId = 'tenant-1';
   const siteId = 'site-1';
@@ -38,6 +40,8 @@ describe('VehicleMediaService', () => {
       update: jest.Mock;
       delete: jest.Mock;
     };
+    vehicleListingPhoto: { deleteMany: jest.Mock };
+    vehiclePurchase: { findFirst: jest.Mock };
     $transaction: jest.Mock;
   };
   let storage: VehicleMediaStorage & {
@@ -64,6 +68,10 @@ describe('VehicleMediaService', () => {
         update: jest.fn(),
         delete: jest.fn(),
       },
+      vehicleListingPhoto: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      vehiclePurchase: { findFirst: jest.fn().mockResolvedValue(null) },
       $transaction: jest.fn(async (cb) => cb(prisma)),
     };
     storage = {
@@ -269,6 +277,127 @@ describe('VehicleMediaService', () => {
       where: { tenant_id: tenantId, id: 'next-photo' },
       data: { is_cover: true },
     });
+  });
+
+  function uploadOf(buffer: Buffer): Express.Multer.File {
+    return { buffer, size: buffer.byteLength } as Express.Multer.File;
+  }
+
+  function acceptCreatedRows(): void {
+    prisma.vehicleMedia.aggregate.mockResolvedValue({
+      _max: { sort_order: null },
+    });
+    prisma.vehicleMedia.count.mockResolvedValue(0);
+    prisma.vehicleMedia.create.mockImplementation(async ({ data }) => ({
+      ...data,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }));
+  }
+
+  it('converts an iPhone HEIC upload to JPEG and makes the first photo the cover', async () => {
+    acceptCreatedRows();
+
+    const dto = await service.upload(
+      vehicleId,
+      uploadOf(await readFile(heicFixture)),
+    );
+
+    expect(dto).toMatchObject({
+      contentType: 'image/jpeg',
+      width: 64,
+      height: 48,
+      isCover: true,
+    });
+  }, 30_000);
+
+  it('reports a damaged HEIC file as unreadable', async () => {
+    const damaged = (await readFile(heicFixture)).subarray(0, 40);
+
+    await expect(
+      service.upload(vehicleId, uploadOf(damaged)),
+    ).rejects.toMatchObject({
+      response: { code: 'VEHICLE_PHOTO_UNREADABLE' },
+    });
+    expect(storage.storeProcessedObject).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it.each([
+    ['a damaged JPEG', Buffer.from([0xff, 0xd8, 0, 1]), 'VEHICLE_PHOTO_UNREADABLE'],
+    ['a PDF', Buffer.from('%PDF-1.7'), 'VEHICLE_PHOTO_TYPE_UNSUPPORTED'],
+  ])('refuses %s with a reason code', async (_label, bytes, code) => {
+    await expect(
+      service.upload(vehicleId, uploadOf(bytes)),
+    ).rejects.toMatchObject({ response: { code } });
+  });
+
+  it('accepts a 24 megapixel phone photo', async () => {
+    acceptCreatedRows();
+    const source = await sharp({
+      create: {
+        width: 5712,
+        height: 4284,
+        channels: 3,
+        background: { r: 10, g: 20, b: 30 },
+      },
+    })
+      .jpeg()
+      .toBuffer();
+
+    const dto = await service.upload(vehicleId, uploadOf(source));
+
+    expect(dto.width).toBe(2048);
+  }, 30_000);
+
+  it('serves the thumbnail of a photo scoped to tenant and vehicle', async () => {
+    prisma.vehicleMedia.findFirst.mockResolvedValue({
+      storage_bucket: 'test-bucket',
+      processed_storage_key: 'key/processed.jpg',
+      variant_storage_keys: {
+        thumbnail: { storage_key: 'key/thumbnail.jpg' },
+      },
+      content_type: 'image/jpeg',
+    });
+    jest.mocked(storage.readObject).mockResolvedValue(Buffer.from('jpg'));
+
+    await service.readContent(vehicleId, 'photo-1', 'thumbnail');
+
+    expect(prisma.vehicleMedia.findFirst).toHaveBeenCalledWith({
+      where: { tenant_id: tenantId, vehicle_id: vehicleId, id: 'photo-1' },
+    });
+    expect(storage.readObject).toHaveBeenCalledWith({
+      bucket: 'test-bucket',
+      key: 'key/thumbnail.jpg',
+    });
+  });
+
+  it('returns 404 for the content of an unknown photo', async () => {
+    prisma.vehicleMedia.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.readContent(vehicleId, 'missing', 'processed'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('takes a deleted photo out of listings before deleting the row', async () => {
+    prisma.vehicleMedia.findFirst.mockResolvedValue({
+      id: 'photo-1',
+      storage_bucket: 'test-bucket',
+      processed_storage_key: 'key/processed.jpg',
+      variant_storage_keys: {},
+      is_cover: false,
+    });
+    prisma.vehicleListingPhoto.deleteMany.mockResolvedValue({ count: 1 });
+
+    await service.remove(vehicleId, 'photo-1');
+
+    expect(prisma.vehicleListingPhoto.deleteMany).toHaveBeenCalledWith({
+      where: { tenant_id: tenantId, media_id: 'photo-1' },
+    });
+    expect(
+      prisma.vehicleListingPhoto.deleteMany.mock.invocationCallOrder[0],
+    ).toBeLessThan(prisma.vehicleMedia.delete.mock.invocationCallOrder[0]);
+    expect(prisma.vehiclePurchase.findFirst).toHaveBeenCalled();
   });
 
   it('returns 404 for photos on another vehicle', async () => {

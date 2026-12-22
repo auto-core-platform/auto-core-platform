@@ -12,6 +12,14 @@ export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/hr/leave/pending': [],
 }
 
+/** The photo gallery of a stock vehicle loads on the stock detail and the vehicle file: its path carries the id. */
+const VEHICLE_PHOTOS_PATH = /^\/api\/vehicle-stock\/[^/]+\/photos$/
+
+function defaultAnswer(path: string): { body: unknown } | null {
+  if (VEHICLE_PHOTOS_PATH.test(path)) return { body: [] }
+  return Object.hasOwn(E2E_SHELL_API_DEFAULTS, path) ? { body: E2E_SHELL_API_DEFAULTS[path] } : null
+}
+
 /** Serves {@link E2E_SHELL_API_DEFAULTS} from `vite preview`. Only playwright.config.ts enables it. */
 export function e2eShellApiDefaultsPlugin(enabled: boolean): Plugin {
   return {
@@ -21,12 +29,13 @@ export function e2eShellApiDefaultsPlugin(enabled: boolean): Plugin {
       // Registered in the hook body, so it runs before the /api proxy.
       server.middlewares.use((req, res, next) => {
         const path = (req.url ?? '').split('?')[0]
-        if (req.method !== 'GET' || !Object.hasOwn(E2E_SHELL_API_DEFAULTS, path)) {
+        const answer = req.method === 'GET' ? defaultAnswer(path) : null
+        if (!answer) {
           next()
           return
         }
         res.setHeader('Content-Type', 'application/json')
-        res.end(JSON.stringify(E2E_SHELL_API_DEFAULTS[path]))
+        res.end(JSON.stringify(answer.body))
       })
     },
   }

@@ -677,5 +677,34 @@
         "action": "Aufheben"
       }
     }
+  },
+  "vehiclePhotos": {
+    "title": "Fotos",
+    "dropHint": "Fotos hierher ziehen oder auswählen",
+    "choose": "Fotos auswählen",
+    "camera": "Foto aufnehmen",
+    "cover": "Titelbild",
+    "setCover": "Als Titelbild",
+    "setCoverA11y": "Foto {{position}} als Titelbild",
+    "moveEarlier": "Nach vorne",
+    "moveLater": "Nach hinten",
+    "moveEarlierA11y": "Foto {{position}} nach vorne",
+    "moveLaterA11y": "Foto {{position}} nach hinten",
+    "delete": "Löschen",
+    "deleteA11y": "Foto {{position}} löschen",
+    "deleteTitle": "Foto löschen?",
+    "deleteDescription": "Das Foto wird auch aus dem Inserat entfernt.",
+    "alt": "Fahrzeugfoto {{position}}",
+    "previewAlt": "Titelbild des Inserats",
+    "loadFailed": "Fotos konnten nicht geladen werden.",
+    "uploadFailed": "Hochladen fehlgeschlagen",
+    "changeFailed": "Änderung fehlgeschlagen",
+    "tooLarge": "Größer als 20 MB",
+    "state": {
+      "waiting": "wartet",
+      "uploading": "lädt hoch",
+      "done": "fertig",
+      "failed": "fehlgeschlagen"
+    }
   }
 }

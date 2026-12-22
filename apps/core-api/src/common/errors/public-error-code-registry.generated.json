@@ -4866,6 +4866,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PHOTO_UNREADABLE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PLATE_INVALID": {
       "public": true,
       "params": []

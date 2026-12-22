@@ -611,6 +611,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_PHOTO_TOO_LARGE',
   'VEHICLE_PHOTO_TOO_MANY_PIXELS',
   'VEHICLE_PHOTO_TYPE_UNSUPPORTED',
+  'VEHICLE_PHOTO_UNREADABLE',
   // Vehicle party endpoints and the customer delete gate. The party and customer screens map these codes.
   'VEHICLE_PARTY_INTERVAL_INVALID',
   'VEHICLE_PARTY_PREVIOUS_OWNER_END_REQUIRED',

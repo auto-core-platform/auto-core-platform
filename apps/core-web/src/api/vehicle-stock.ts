@@ -236,6 +236,8 @@ export type VehicleStockRow = {
   created_at?: string | null
   /** Open campaigns and recalls; the list flags the vehicle. */
   open_notice_count?: number
+  /** The cover photo, shown as a thumbnail in the list. */
+  cover_photo_id?: string | null
   location?: { id: string; name: string } | null
   reserved_for_customer?: {
     id: string

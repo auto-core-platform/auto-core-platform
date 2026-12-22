@@ -29,7 +29,10 @@ vi.mock('@/api/vehicle-equipment', () => ({
   useVehicleEquipmentAssignment: () => ({ data: { selections: [], free_text_items: [] } }),
   useReplaceVehicleEquipment: () => ({ mutateAsync: vi.fn() }),
 }))
-vi.mock('@/api/vehicle-stock-photos', () => ({ useVehicleStockPhotos: () => ({ data: [] }) }))
+vi.mock('@/api/vehicle-stock-photos', async (original) => ({
+  ...await original<typeof import('@/api/vehicle-stock-photos')>(),
+  useVehicleStockPhotos: () => ({ data: [] }),
+}))
 
 describe('willhaben capability', () => {
   it.each([false, true])('preserves other channels and only exposes willhaben when enabled is %s', async (enabled) => {
