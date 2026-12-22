@@ -213,7 +213,11 @@
       "title": "Bekanntes Fahrzeug wird überschrieben",
       "change": "{{current}} → {{incoming}}",
       "confirm": "Überschreiben und einbuchen",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "owner": "Halter laut Akte: {{owner}}, Verkäufer: {{seller}}",
+      "plateKept": "Kennzeichen {{plate}} bleibt",
+      "openOrders": "Offene Aufträge",
+      "confirmTradeIn": "Trotzdem übernehmen"
     }
   },
   "seller": {

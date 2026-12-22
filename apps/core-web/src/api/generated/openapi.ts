@@ -18090,6 +18090,8 @@ export interface components {
             first_registration_date?: string;
             plate?: string;
             color?: string;
+            /** @description Confirms that the known vehicle with this VIN is taken over although its data, owner, plate or mileage differ or it has open orders. */
+            confirm_stock_data_overwrite?: boolean;
         };
         CorrectGewaehrleistungSnapshotDto: {
             reason: string;
