@@ -87,12 +87,16 @@ test('WHEN a draft is open THEN Cmd+K offers the discard', async ({ page }, test
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill(json([])))
 
   await page.keyboard.press('ControlOrMeta+k')
-  await page.getByRole('option', { name: new RegExp(copy.invoices.draft.discard) }).click()
+  const option = page.getByRole('option', { name: new RegExp(copy.invoices.draft.discard) })
+  await option.scrollIntoViewIfNeeded()
+  await expect(option).toBeInViewport()
+  await testInfo.attach('invoice-draft-discard-palette-de', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+  await option.click()
   await confirmDiscard(page, deSales)
 
   await expect.poll(() => calls.length).toBe(1)
   expect(problems).toEqual([])
-  await testInfo.attach('invoice-draft-discard-palette-de', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN a sales draft row menu is used in the list THEN the draft is discarded without leaving the list', async ({ page }, testInfo) => {
