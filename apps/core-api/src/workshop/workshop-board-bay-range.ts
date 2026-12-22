@@ -1,3 +1,7 @@
+import {
+  isOnFloor,
+  type FloorOccupancyOrder,
+} from './workshop-floor-occupancy.js';
 import type { TimeWindow } from './workshop-planner.window.js';
 
 /** An order without planned labor time is only checked against the current minute (AUT-3749). */
@@ -19,6 +23,23 @@ export function unscheduledBayRange(
   );
   const duration = Math.max(Math.round(openHours * 3_600_000), NOW_ONLY_MS);
   return { start: new Date(start), end: new Date(start + duration) };
+}
+
+/**
+ * A car in Annahme / In Bearbeitung is standing on the bay even when its appointment starts later (work began
+ * early): its occupancy then starts at `from` and still ends at the planned end.
+ */
+export function holdBayFromForCarsOnFloor<T extends FloorOccupancyOrder>(
+  orders: T[],
+  from: Date,
+): T[] {
+  return orders.map((order) =>
+    isOnFloor(order.status) &&
+    order.scheduled_start_at &&
+    order.scheduled_start_at > from
+      ? { ...order, scheduled_start_at: from }
+      : order,
+  );
 }
 
 /** Earliest start in [from, until): the next booking of the bay after the checked range. */

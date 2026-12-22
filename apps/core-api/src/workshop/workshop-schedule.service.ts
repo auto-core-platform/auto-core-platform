@@ -29,6 +29,7 @@ import {
   WORKSHOP_BAY_OCCUPIED_CODE,
 } from './workshop-booking-holds.js';
 import {
+  holdBayFromForCarsOnFloor,
   nextBookedStart,
   unscheduledBayRange,
 } from './workshop-board-bay-range.js';
@@ -427,6 +428,7 @@ export class WorkshopScheduleService {
     const { occupying, todayWindow } = await this.assertBayFree({
       ...check,
       ...range,
+      carsOnFloorHoldNow: true,
     });
     const holds = await findOccupyingHolds(tx, {
       tenantId,
@@ -532,6 +534,8 @@ export class WorkshopScheduleService {
     end: Date;
     excludeOrderId?: string;
     excludeRequestId?: string;
+    /** Cars on the floor block from `start` on, whatever their planned start (AUT-3749). */
+    carsOnFloorHoldNow?: boolean;
   }): Promise<{
     occupying: OccupyingOrder[];
     todayWindow: { start: Date; end: Date };
@@ -564,7 +568,9 @@ export class WorkshopScheduleService {
     });
     const todayWindow = this.todayOpeningWindow(settings, holidays);
     const blocking = findBlockingWindow(
-      occupying,
+      input.carsOnFloorHoldNow
+        ? holdBayFromForCarsOnFloor(occupying, input.start)
+        : occupying,
       todayWindow,
       input,
       new Date(),

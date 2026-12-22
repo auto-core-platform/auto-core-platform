@@ -1045,6 +1045,37 @@ describe('WorkshopScheduleService', () => {
         await expect(run()).resolves.toEqual({ nextBookedAt: null });
       });
 
+      it.each([WorkshopOrderStatus.IN_PROGRESS, WorkshopOrderStatus.INTAKE])(
+        'blocks for a car (%s) already on the bay before its 14:00 slot',
+        async (status) => {
+          unscheduled(null);
+          mockPrisma.workshopOrder.findMany.mockResolvedValue([
+            { ...afternoon, status },
+          ]);
+
+          const error: unknown = await run().catch((e: unknown) => e);
+
+          expect((error as ConflictException).getResponse()).toMatchObject({
+            code: 'WORKSHOP_BAY_OCCUPIED',
+            startAt: NOW.toISOString(),
+            endAt: '2026-08-21T14:00:00.000Z',
+          });
+        },
+      );
+
+      it('keeps an overdue car blocking the bay', async () => {
+        unscheduled(null);
+        mockPrisma.workshopOrder.findMany.mockResolvedValue([
+          {
+            ...onTheBay,
+            scheduled_start_at: new Date('2026-08-20T07:00:00.000Z'),
+            scheduled_end_at: new Date('2026-08-20T09:00:00.000Z'),
+          },
+        ]);
+
+        await expect(run()).rejects.toBeInstanceOf(ConflictException);
+      });
+
       it.each([
         ['during opening hours', '2026-08-21T07:00:00.000Z'],
         ['before opening', '2026-08-21T04:00:00.000Z'],

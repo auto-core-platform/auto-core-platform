@@ -757,7 +757,7 @@ describe('Workshop Board Assign (e2e)', () => {
         jest.useRealTimers();
       });
 
-      const scenario = async (laborHours: number | null, onTheBay = false) => {
+      const scenario = async (laborHours: number | null, onTheBay?: 'no-slot' | 'early') => {
         const bay = await createBay('window');
         const blocker = await createOrder(bay.id, at(12), at(14));
         if (onTheBay) {
@@ -765,8 +765,7 @@ describe('Workshop Board Assign (e2e)', () => {
             where: { id: blocker.id, tenant_id: tenantId },
             data: {
               status: 'IN_PROGRESS',
-              scheduled_start_at: null,
-              scheduled_end_at: null,
+              ...(onTheBay === 'no-slot' && { scheduled_start_at: null, scheduled_end_at: null }),
             },
           });
         }
@@ -820,6 +819,18 @@ describe('Workshop Board Assign (e2e)', () => {
         },
       );
 
+      it('rejects a bay whose car started work before its later appointment', async () => {
+        const { response, moving } = await scenario(1, 'early');
+
+        expect(response.status).toBe(409);
+        expect(response.body).toMatchObject({
+          code: 'WORKSHOP_BAY_OCCUPIED',
+          startAt: at(7).toISOString(),
+          endAt: at(14).toISOString(),
+        });
+        expect(await bayOf(moving.id)).toBeNull();
+      });
+
       it('rejects 6 h of planned labor with the time of the other appointment', async () => {
         const { response, moving } = await scenario(6);
 
@@ -833,7 +844,7 @@ describe('Workshop Board Assign (e2e)', () => {
       });
 
       it('rejects a bay a running order is standing on', async () => {
-        const { response, moving } = await scenario(1, true);
+        const { response, moving } = await scenario(1, 'no-slot');
 
         expect(response.status).toBe(409);
         expect(response.body.code).toBe('WORKSHOP_BAY_OCCUPIED');
