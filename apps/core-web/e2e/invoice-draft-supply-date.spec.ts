@@ -146,7 +146,7 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
   })
 
-  test('WHEN the due date is before the invoice date THEN a field error shows, issuing is disabled with its reason and nothing is sent', async ({ page }, testInfo) => {
+  test('WHEN the due date is before the issue day (today) THEN a field error shows, issuing is disabled with its reason and nothing is sent', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const { patches, errors } = await mockDraftApi(page, 'de')
     await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
@@ -192,7 +192,7 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     })
   }
 
-  test('WHEN a due date is set by hand THEN it is saved, and clearing it returns to the automatic term', async ({ page }) => {
+  test('WHEN a due date is set by hand THEN it is saved, and clearing it returns to the automatic term', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const { patches, errors } = await mockDraftApi(page, 'de')
     await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
@@ -202,7 +202,12 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: '2099-12-31' })
     await dueDate.fill('')
     await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: null })
+    await expect(dueDate).toHaveValue('')
     expect(errors).toEqual([])
+    await testInfo.attach('invoice-draft-due-date-back-to-automatic-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('WHEN a workshop draft is shown on the detail page THEN no stale invoice or due date is printed', async ({ page }, testInfo) => {
