@@ -1009,6 +1009,7 @@
   "VEHICLE_LISTING_SERIALIZER_PROFILE_INVALID": "Das Exportformat des Inserats ist ungültig.",
   "VEHICLE_LISTING_STOCK_CYCLE_MISMATCH": "Der Bestandseinkauf des Inserats passt nicht zum aktuellen Zyklus.",
   "VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON": "Eine Verringerung des Kilometerstands erfordert eine Begründung.",
+  "VEHICLE_NOTICE_CAMPAIGN_DUPLICATE": "Dieser Code ist dem Fahrzeug bereits zugeordnet.",
   "VEHICLE_NOTICE_DISMISS_WITH_ORDER": "Ein verworfener Hinweis kann nicht mit einem Werkstattauftrag verknüpft werden.",
   "VEHICLE_NOTICE_NOT_EDITABLE": "Nur offene Anmerkungen und Warnungen können bearbeitet werden.",
   "VEHICLE_NOTICE_NOT_OPEN": "Der Hinweis ist bereits abgeschlossen.",

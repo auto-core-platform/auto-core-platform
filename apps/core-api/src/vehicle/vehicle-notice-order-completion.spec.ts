@@ -17,6 +17,7 @@ const notice = (id: string, extRef = 'CAMP-1') => ({
   body: null,
   status: VehicleNoticeStatus.OPEN,
   external_ref: extRef,
+  due_date: null,
   resolved_at: null,
   resolved_workshop_order_id: 'order-1',
 });

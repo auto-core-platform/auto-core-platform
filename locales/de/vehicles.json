@@ -539,6 +539,17 @@
     "dueOn": "Fällig am {{date}}",
     "dueMileage": "Fällig bei {{mileage}}"
   },
+  "campaign": {
+    "add": "Neue Aktion",
+    "type": "Art",
+    "code": "Code",
+    "title": "Titel",
+    "due": "Frist",
+    "dueInvalid": "Frist ungültig",
+    "missing": "Code und Titel eingeben",
+    "saved": "Aktion gespeichert.",
+    "saveFailed": "Aktion konnte nicht gespeichert werden."
+  },
   "notices": {
     "title": "Hinweise",
     "add": "Hinweis anlegen",

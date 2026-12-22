@@ -4847,6 +4847,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_NOTICE_CAMPAIGN_DUPLICATE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_NOTICE_DISMISS_WITH_ORDER": {
       "public": true,
       "params": []
