@@ -83,3 +83,46 @@ test.describe('AUT-1985: KPI explanations', () => {
     expect(errors, 'no console, page or API errors').toEqual([])
   })
 })
+
+/** AUT-3942: the Leistungsgrad hint states how hours of a shared task are split. */
+const splitTexts = [
+  { lang: 'de', dialog: /Erklärung: Kennzahlen/, rule: 'Mehrere an einer Aufgabe: Aufteilung nach gestempelter Zeit, ohne Stempel nach Zuweisung.' },
+  { lang: 'en', dialog: /Explanation: metrics/, rule: 'Several on one task: split by clocked time, without clocked time by assignment.' },
+]
+const splitRow = (id: string, name: string, hours: string, revenue: string) =>
+  kpiRow(id, name, { clocked_hours: hours, sold_hours: hours, labor_net_revenue: revenue, productivity_percent: '100.00' })
+
+test.describe('AUT-3942: hours of a shared task follow clocked time', () => {
+  for (const { lang, dialog, rule } of splitTexts) {
+    test(`WHEN the Leistungsgrad explanation is opened THEN the split rule shows (${lang}, 375)`, async ({ page }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      if (lang === 'en') await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+      await page.setViewportSize({ width: 375, height: 900 })
+      await openMockedKpiReport(page, report)
+
+      await page.getByTestId('kpi-cards-hint').scrollIntoViewIfNeeded()
+      await page.getByTestId('kpi-cards-hint').click()
+      await expect(page.getByRole('dialog', { name: dialog })).toContainText(rule)
+      await page.waitForLoadState('networkidle')
+      expect(errors, 'no console, page or API errors').toEqual([])
+      await testInfo.attach(`aut3942-kpi-split-rule-${lang}-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('WHEN Florian clocked 3 h and Lukas 1 h THEN the rows show 3,00 and 1,00 invoiced hours (1280)', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await openMockedKpiReport(page, {
+      ...report,
+      data: [splitRow('florian', 'Florian', '3.00', '300.00'), splitRow('lukas', 'Lukas', '1.00', '100.00')],
+    })
+
+    const table = page.getByRole('table').first()
+    await expect(table.getByRole('row', { name: /Florian/ })).toContainText('3,00')
+    await expect(table.getByRole('row', { name: /Lukas/ })).toContainText('1,00')
+    await table.scrollIntoViewIfNeeded()
+    await page.waitForLoadState('networkidle')
+    expect(errors, 'no console, page or API errors').toEqual([])
+    await testInfo.attach('aut3942-kpi-split-rows-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
