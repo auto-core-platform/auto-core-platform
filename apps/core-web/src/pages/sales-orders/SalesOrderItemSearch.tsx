@@ -14,6 +14,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { formatCurrency } from '@/lib/utils'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
+import { FREE_LINE, usePartSearchSelection } from './use-part-search-selection'
 
 /** Default bin, else the bin with the most stock (only for hits that have stock). */
 function pickLocation(item: { default_location?: string | null; warehouse_location?: string | null; quantity_available: number }) {
@@ -31,35 +32,48 @@ export function SalesOrderItemSearch({
   const { t } = useTranslation('sales')
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const { data: inventory } = useInventory({ search: query, pageSize: 10 })
+  const { data: inventory, isError } = useInventory({ search: query, pageSize: 10 })
+  const pick = (item: InventoryItem) => {
+    onPick(item)
+    changeOpen(false)
+  }
+  const selection = usePartSearchSelection({ query, found: inventory?.data, failed: isError, onPick: pick })
+  const changeOpen = (next: boolean) => {
+    setOpen(next)
+    if (!next) selection.reset()
+  }
+  const status = inventory ? 'noParts' : isError ? 'partSearchFailed' : 'searchingParts'
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
         <Button variant="outline">
           <Plus className="mr-2 h-4 w-4" /> {t('orders.create.addLine')}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[min(400px,calc(100vw-1rem))] p-0" align="end">
-        <Command shouldFilter={false}>
+        <Command shouldFilter={false} {...selection.commandProps}>
           <CommandInput
             placeholder={t('orders.create.searchPartsBySku')}
             value={query}
-            onValueChange={setQuery}
+            onValueChange={(next) => {
+              selection.reset()
+              setQuery(next)
+            }}
           />
           <CommandList>
-            {inventory?.data.length ? null : (
-              <p className="py-4 text-center text-sm text-muted-foreground">{t('orders.create.noParts')}</p>
+            {selection.hits.length ? null : (
+              <p role="status" className="py-4 text-center text-sm text-muted-foreground">
+                {t(`orders.create.${status}`)}
+              </p>
             )}
             <CommandGroup>
-              {inventory?.data.map((item) => (
+              {selection.hits.map((item) => (
                 <CommandItem
                   key={item.id}
-                  className="min-h-11"
-                  onSelect={() => {
-                    onPick(item)
-                    setOpen(false)
-                  }}
+                  value={item.id}
+                  className="min-h-11 hover:bg-accent"
+                  onSelect={() => pick(item)}
                 >
                   <div className="flex flex-col">
                     <span className="font-medium">{item.sku}</span>
@@ -77,22 +91,24 @@ export function SalesOrderItemSearch({
                 </CommandItem>
               ))}
             </CommandGroup>
-            <CommandGroup>
-              <CommandItem
-                value="free-line"
-                className="min-h-11"
-                onSelect={() => {
-                  onPickFree(query.trim())
-                  setOpen(false)
-                  setQuery('')
-                }}
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                {query.trim()
-                  ? t('orders.create.freeLineNamed', { text: query.trim() })
-                  : t('orders.create.freeLine')}
-              </CommandItem>
-            </CommandGroup>
+            {selection.freeLineOffered ? (
+              <CommandGroup>
+                <CommandItem
+                  value={FREE_LINE}
+                  className="min-h-11 hover:bg-accent"
+                  onSelect={() => {
+                    onPickFree(query.trim())
+                    changeOpen(false)
+                    setQuery('')
+                  }}
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  {query.trim()
+                    ? t('orders.create.freeLineNamed', { text: query.trim() })
+                    : t('orders.create.freeLine')}
+                </CommandItem>
+              </CommandGroup>
+            ) : null}
           </CommandList>
         </Command>
       </PopoverContent>
