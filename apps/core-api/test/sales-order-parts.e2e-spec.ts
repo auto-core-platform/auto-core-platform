@@ -176,11 +176,28 @@ describe('Part search of a sales order at its own site (AUT-3362, e2e)', () => {
       'post',
       `/sales-orders/${orderId}/create-invoice`,
     ).expect(201);
-    await activateTestSite(prisma, tenant, mainSiteId);
-    await http('put', `/sales/invoices/${draft.body.id}/finalize`).expect(200);
+    // Issued with the branch still active, as a clerk there would do it.
+    const issued = await http(
+      'put',
+      `/sales/invoices/${draft.body.id}/finalize`,
+    ).expect(200);
 
     expect(await onHand(mainBin)).toBe(3);
     expect(await onHand(branchBin)).toBe(14);
+    const ledgerRows = await tenantPrisma().inventoryTransaction.findMany({
+      where: {
+        item_id: itemId,
+        type: TransactionType.SALE_ISSUE,
+        reference_id: issued.body.invoice_number as string,
+      },
+    });
+    expect(
+      ledgerRows.map((row) => ({
+        site_id: row.site_id,
+        location_id: row.location_id,
+        quantity: Number(row.quantity),
+      })),
+    ).toEqual([{ site_id: mainSiteId, location_id: mainBin, quantity: -2 }]);
   });
 
   it('returns an empty list when nothing matches', async () => {
