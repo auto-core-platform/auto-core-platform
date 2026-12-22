@@ -1132,6 +1132,7 @@
     "VEHICLE_MAKE_REQUIRED": "Make is required.",
     "VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON": "Lowering the mileage needs a reason.",
     "VEHICLE_MODEL_REQUIRED": "Model is required.",
+    "VEHICLE_NOTICE_CAMPAIGN_DUPLICATE": "This code is already assigned to the vehicle.",
     "VEHICLE_NOTICE_DISMISS_WITH_ORDER": "A dismissed notice cannot be linked to a workshop order.",
     "VEHICLE_NOTICE_NOT_EDITABLE": "Only open remarks and warnings can be edited.",
     "VEHICLE_NOTICE_NOT_OPEN": "This notice is already closed.",

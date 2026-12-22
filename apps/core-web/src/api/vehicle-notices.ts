@@ -8,6 +8,7 @@ export type VehicleNoticesResponse = components['schemas']['VehicleNoticesRespon
 export type OpenVehicleNoticesResponse = components['schemas']['OpenVehicleNoticesResponseDto']
 export type OpenNoticeMakeOption = components['schemas']['OpenVehicleNoticeMakeDto']
 type CreateVehicleNoticeDto = components['schemas']['CreateVehicleNoticeDto']
+type CreateVehicleCampaignDto = components['schemas']['CreateVehicleCampaignDto']
 type UpdateVehicleNoticeDto = components['schemas']['UpdateVehicleNoticeDto']
 export type ResolveVehicleNoticeDto = components['schemas']['ResolveVehicleNoticeDto']
 
@@ -110,6 +111,16 @@ export function useCreateVehicleNotice(vehicleId: string) {
       noticesUrl(vehicleId),
       { method: 'POST', body: JSON.stringify(data) },
       'Failed to create vehicle notice',
+    ),
+  )
+}
+
+export function useCreateVehicleCampaign(vehicleId: string) {
+  return useNoticeMutation(vehicleId, 'create-campaign', (data: CreateVehicleCampaignDto) =>
+    requestNotice<VehicleNotice>(
+      `/api/vehicles/${encodeURIComponent(vehicleId)}/campaigns`,
+      { method: 'POST', body: JSON.stringify(data) },
+      'Failed to create vehicle campaign',
     ),
   )
 }

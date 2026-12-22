@@ -23,6 +23,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import {
+  CreateVehicleCampaignDto,
   CreateVehicleNoticeDto,
   ListOpenVehicleNoticesQueryDto,
   ListVehicleNoticesQueryDto,
@@ -84,6 +85,19 @@ export class VehicleNoticeController {
     @Body() dto: CreateVehicleNoticeDto,
   ) {
     return this.notices.create(vehicleId, dto);
+  }
+
+  @Post('vehicles/:vehicleId/campaigns')
+  @ApiOperation({ summary: 'Assign a recall or campaign to a vehicle' })
+  @ApiCreatedResponse({ type: VehicleNoticeResponseDto })
+  @ApiForbiddenResponse({ description: 'Role may not create campaigns' })
+  @ApiNotFoundResponse({ description: 'Vehicle was not found' })
+  @ApiConflictResponse({ description: 'Code already assigned to the vehicle' })
+  createCampaign(
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
+    @Body() dto: CreateVehicleCampaignDto,
+  ) {
+    return this.notices.createCampaign(vehicleId, dto);
   }
 
   @Patch('vehicles/:vehicleId/notices/:noticeId')

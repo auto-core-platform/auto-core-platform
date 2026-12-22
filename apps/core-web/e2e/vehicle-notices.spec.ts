@@ -1031,3 +1031,78 @@ test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
     await attach(page, testInfo, 'notice-dismiss-reason-error-de-375')
   })
 })
+
+test.describe('Manual recall on the vehicle (AUT-3665)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  const recall = {
+    ...campaign,
+    id: 'notice-recall',
+    type: 'RECALL',
+    title: 'Synthetic brake hose recall',
+    external_ref: 'SYN-RC-9',
+    source: 'MANUAL',
+  }
+  const duplicateCode = 'VEHICLE_NOTICE_CAMPAIGN_DUPLICATE'
+
+  /** The vehicle with no notices yet; a successful POST makes the recall appear in the next GET. */
+  async function openRecallDialog(page: Page, status: number) {
+    const posts: unknown[] = []
+    await stubBackgroundApi(page)
+    await mockVehicle(page)
+    await mockPageChrome(page)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/notices`), (route) => {
+      const saved = status === 201 && posts.length > 0
+      return route.fulfill({ json: { data: saved ? [recall] : [], open_count: saved ? 1 : 0 } })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/campaigns`), (route) => {
+      posts.push(route.request().postDataJSON())
+      return route.fulfill({
+        status,
+        json: status === 201 ? recall : { statusCode: status, code: duplicateCode, message: 'duplicate' },
+      })
+    })
+    await page.goto(`/vehicles/${vehicle.id}`)
+    await page.getByRole('button', { name: deVehicles.campaign.add }).click()
+    return { posts, dialog: page.getByRole('dialog') }
+  }
+
+  async function fill(page: Page) {
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(deVehicles.campaign.code, { exact: true }).fill(recall.external_ref)
+    await dialog.getByLabel(deVehicles.campaign.title, { exact: true }).fill(recall.title)
+  }
+
+  test('375px: an empty form says why it cannot be saved', async ({ page }, testInfo) => {
+    const { dialog } = await openRecallDialog(page, 201)
+    await expect(dialog.getByRole('button', { name: deVehicles.notices.dialog.save })).toBeDisabled()
+    await expect(dialog.getByText(deVehicles.campaign.missing)).toBeVisible()
+    expect(await controlsShorterThan44(dialog)).toEqual([])
+    await expectNoPageScroll(page)
+    await testInfo.attach('campaign-dialog-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('375px: saving a recall shows it on the vehicle without errors', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const { posts, dialog } = await openRecallDialog(page, 201)
+    await fill(page)
+    await dialog.getByRole('button', { name: deVehicles.notices.dialog.save }).click()
+
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByText(recall.title)).toBeVisible()
+    await expect(page.getByText(recall.external_ref)).toBeVisible()
+    expect(posts).toEqual([{ type: 'RECALL', external_ref: recall.external_ref, title: recall.title, due_date: null }])
+    expect(errors).toEqual([])
+    await page.getByText(recall.title).scrollIntoViewIfNeeded()
+    await testInfo.attach('campaign-created-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('375px: a code already on the vehicle is refused with its reason', async ({ page }, testInfo) => {
+    const { dialog } = await openRecallDialog(page, 409)
+    await fill(page)
+    await dialog.getByRole('button', { name: deVehicles.notices.dialog.save }).click()
+
+    await expect(dialog.getByRole('alert')).toHaveText(deErrors.codes.VEHICLE_NOTICE_CAMPAIGN_DUPLICATE)
+    await testInfo.attach('campaign-duplicate-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

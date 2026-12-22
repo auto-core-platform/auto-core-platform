@@ -22574,6 +22574,56 @@
         ]
       }
     },
+    "/api/vehicles/{vehicleId}/campaigns": {
+      "post": {
+        "operationId": "VehicleNoticeController_createCampaign",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleCampaignDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNoticeResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role may not create campaigns"
+          },
+          "404": {
+            "description": "Vehicle was not found"
+          },
+          "409": {
+            "description": "Code already assigned to the vehicle"
+          }
+        },
+        "summary": "Assign a recall or campaign to a vehicle",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
     "/api/vehicles/{vehicleId}/notices/{noticeId}": {
       "patch": {
         "operationId": "VehicleNoticeController_update",
@@ -65835,6 +65885,37 @@
         },
         "required": [
           "type",
+          "title"
+        ]
+      },
+      "CreateVehicleCampaignDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleActionNoticeType"
+              }
+            ]
+          },
+          "external_ref": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Campaign code of the manufacturer, once per vehicle."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "external_ref",
           "title"
         ]
       },
