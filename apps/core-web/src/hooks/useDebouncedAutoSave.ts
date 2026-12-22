@@ -197,6 +197,12 @@ export function useDebouncedAutoSave<TSnapshot>({
     return settleFlush(pending, trackRef.current.inFlight, trackRef.current.lastOk, performAutoSave)
   }, [clearPendingSave, performAutoSave])
 
+  /** A change is waiting for the debounce or still being saved. */
+  const hasPendingSave = useCallback(
+    () => trackRef.current.pending !== null || trackRef.current.inFlight !== null,
+    [],
+  )
+
   useEffect(() => {
     return () => {
       clearPendingSave()
@@ -225,6 +231,7 @@ export function useDebouncedAutoSave<TSnapshot>({
     saveStatus,
     triggerAutoSave,
     flush,
+    hasPendingSave,
     clearPendingSave,
     abortInFlightSave,
     markIdle,
