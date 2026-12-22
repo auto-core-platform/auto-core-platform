@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addOrMergeStagedItem,
   addReceiptLines,
+  buildPurchaseInvoiceMutationPayload,
   executeCreatePurchaseBillDraft,
   useBillPaymentTerms,
   validatePurchaseBillForm,
@@ -64,7 +65,7 @@ describe('useBillPaymentTerms (AUT-1537)', () => {
 
   it('follows invoice date and vendor terms until a due date is typed', () => {
     const { result, rerender } = renderHook(
-      ({ invoiceDate }) => useBillPaymentTerms({ savedDueDate: undefined, invoiceDate, vendor: terms, grossTotal: 100 }),
+      ({ invoiceDate }) => useBillPaymentTerms({ vendorId: 'v', savedDueDate: undefined, invoiceDate, vendor: terms, grossTotal: 100 }),
       { initialProps: { invoiceDate: '2026-12-08' } },
     )
     expect(result.current.dueDate).toBe('2026-12-22')
@@ -80,7 +81,7 @@ describe('useBillPaymentTerms (AUT-1537)', () => {
 
   it('uses 30 days and no Skonto without vendor terms', () => {
     const { result } = renderHook(() =>
-      useBillPaymentTerms({ savedDueDate: undefined, invoiceDate: '2026-12-08', vendor: undefined, grossTotal: 100 }),
+      useBillPaymentTerms({ vendorId: 'v', savedDueDate: undefined, invoiceDate: '2026-12-08', vendor: undefined, grossTotal: 100 }),
     )
     expect(result.current.dueDate).toBe('2027-01-07')
     expect(result.current.skonto).toBeNull()
@@ -88,9 +89,24 @@ describe('useBillPaymentTerms (AUT-1537)', () => {
 
   it('keeps the saved due date of an existing bill', () => {
     const { result } = renderHook(() =>
-      useBillPaymentTerms({ savedDueDate: '2026-12-31', invoiceDate: '2026-12-08', vendor: terms, grossTotal: 100 }),
+      useBillPaymentTerms({ vendorId: 'v', savedDueDate: '2026-12-31', invoiceDate: '2026-12-08', vendor: terms, grossTotal: 100 }),
     )
     expect(result.current.dueDate).toBe('2026-12-31')
+  })
+})
+
+describe('buildPurchaseInvoiceMutationPayload Skonto (AUT-3255)', () => {
+  const terms = { skonto_days: 14, skonto_percent: '2' }
+  const saved = { vendorId: 'v', invoiceDate: '2026-12-08', deadline: '2027-01-03', percent: '3.00' }
+  const build = (invoiceDate: string) =>
+    buildPurchaseInvoiceMutationPayload('v', 'ER', invoiceDate, '2027-01-07', [], '', terms, saved)
+
+  it('saves the stored Skonto of an unchanged bill', () => {
+    expect(build('2026-12-08')).toMatchObject({ skontoPercent: 3, skontoDeadline: '2027-01-03' })
+  })
+
+  it('saves the vendor terms after a changed invoice date', () => {
+    expect(build('2026-12-09')).toMatchObject({ skontoPercent: 2, skontoDeadline: '2026-12-23' })
   })
 })
 
