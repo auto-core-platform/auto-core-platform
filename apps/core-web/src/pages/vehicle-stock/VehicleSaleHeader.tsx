@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { executeEntityAction } from '@/features/actions/entity-action'
@@ -102,9 +103,11 @@ export function VehicleSaleActions({
   isFinalizing,
   isDownloading,
   confirmSummary,
+  purchasePriceMissing,
   onDownload,
   onFinalize,
 }: {
+  purchasePriceMissing?: boolean
   saleId: string
   saveStatus: SaveStatus
   isDraft: boolean
@@ -129,13 +132,16 @@ export function VehicleSaleActions({
       isDownloading,
       isSaving: saveStatus === 'saving',
       confirmSummary,
+      purchasePriceMissing,
     }),
-    [confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus],
+    [confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
   )
   const runContext = useMemo(
     () => ({ navigate, onDownload, onFinalize }),
     [navigate, onDownload, onFinalize],
   )
+  const reasonId = useId()
+  const reason = purchasePriceMissing ? t('sale.purchasePriceMissing') : null
   const saveStatusLabel = {
     saving: t('sale.saveStatus.saving'),
     saved: t('sale.saveStatus.saved'),
@@ -157,19 +163,23 @@ export function VehicleSaleActions({
           className="max-sm:min-h-11"
         />
       </CapabilityGate>
-      {/* Server-confirmed fiscal posting: only this button shows pending, the label stays (same look as SubmitButtonPending). */}
-      <RegistryActionButton
-        action={saleActions.finalize}
-        record={record}
-        runContext={runContext}
-        access={access}
-        variant="default"
-        showIcon={false}
-        loading={isFinalizing}
-        whenUnavailable="disable"
-        aria-busy={isFinalizing}
-        className="max-sm:min-h-11"
-      />
+      <div className="flex flex-col items-start gap-1 sm:items-end">
+        {/* Server-confirmed fiscal posting: only this button shows pending, the label stays (same look as SubmitButtonPending). */}
+        <RegistryActionButton
+          action={saleActions.finalize}
+          record={record}
+          runContext={runContext}
+          access={access}
+          variant="default"
+          showIcon={false}
+          loading={isFinalizing}
+          whenUnavailable="disable"
+          aria-busy={isFinalizing}
+          aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+          className="max-sm:min-h-11"
+        />
+        <DisabledReason id={reasonId} reason={reason} />
+      </div>
     </div>
   )
 }

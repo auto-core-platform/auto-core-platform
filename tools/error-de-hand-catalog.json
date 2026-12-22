@@ -977,6 +977,7 @@
   "VENDOR_IBAN_INVALID": "IBAN ungültig (Prüfziffer).",
   "VENDOR_BIC_INVALID": "BIC ungültig, z. B. BKAUATWW.",
   "VEHICLE_ALREADY_EXISTS": "Fahrzeug existiert bereits: {{make}} {{model}}, {{plate}}, Halter {{ownerName}}.",
+  "VEHICLE_SALE_PURCHASE_PRICE_MISSING": "Für dieses Fahrzeug ist kein Einkaufspreis gespeichert. Ohne ihn kann keine Rechnung erstellt werden.",
   "VEHICLE_SALE_REVERSAL_NOT_INVOICED": "Nur ein abgerechneter Fahrzeugverkauf kann zurückgenommen werden.",
   "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED": "Die Rechnung des Verkaufs ist nicht vollständig gutgeschrieben.",
   "VEHICLE_SALE_REVERSAL_TRADE_IN": "Bei einem Verkauf mit Inzahlungnahme ist die Rücknahme nicht automatisch möglich. Bitte zuerst die Inzahlungnahme klären.",

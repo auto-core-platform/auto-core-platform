@@ -21,6 +21,7 @@ export type VehicleStockReportsActionRecord = {
 export type VehicleStockReportsActionContext = {
   navigate: NavigateFunction
   exportCsv: () => void
+  exportVatCorrections: () => void
   changeTab: (tab: VehicleStockReportTab) => void
   /** `ALL` or an age bucket key. */
   setBucket: (bucket: string) => void
@@ -79,6 +80,17 @@ export function createVehicleStockReportsActions(t: TFunction<'vehicleStock'>) {
     isEnabled: (record) => !record.rangeInvalid,
     run: (_record, { exportCsv: run }) => run(),
   })
+  const vatCorrections = {
+    ...reportsAction({
+      id: ENTITY_ACTION_IDS.vehicleStockReportsVatCorrections,
+      kind: 'run',
+      label: t('reports.vatCorrections'),
+      icon: Download,
+      run: (_record, { exportVatCorrections }) => exportVatCorrections(),
+    }),
+    isAllowed: canViewVehicleStockMargin,
+    whenUnavailable: () => 'hide' as const,
+  }
   const showAge = reportsAction({
     id: ENTITY_ACTION_IDS.vehicleStockReportsShowAge,
     kind: 'run',
@@ -128,7 +140,7 @@ export function createVehicleStockReportsActions(t: TFunction<'vehicleStock'>) {
     bucketAction(bucket, t(`reports.ageBuckets.${bucket}`)),
   )
 
-  return { stock, exportCsv, showAge, showMargin, previousPage, nextPage, resetFilters, bucketAll, buckets }
+  return { stock, exportCsv, vatCorrections, showAge, showMargin, previousPage, nextPage, resetFilters, bucketAll, buckets }
 }
 
 export function listVehicleStockReportsActions(t: TFunction<'vehicleStock'>): ReportsAction[] {

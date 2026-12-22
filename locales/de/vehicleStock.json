@@ -290,7 +290,8 @@
       "costBasis": "Kostenbasis",
       "marginVat": "Margen-USt.",
       "taxMode": "Besteuerungsart",
-      "taxModeMarginScheme": "Margenbesteuerung"
+      "taxModeMarginScheme": "Margenbesteuerung",
+      "purchasePrice": "Einkaufspreis (Steuer)"
     },
     "tradeIn": {
       "title": "Inzahlungnahme",
@@ -333,7 +334,8 @@
       "irreversible": "Die Rechnung ist danach nicht mehr änderbar.",
       "confirmLabel": "Ausstellen bestätigen",
       "openNotice": "Warnung: {{label}} „{{title}}“ offen."
-    }
+    },
+    "purchasePriceMissing": "Gesperrt: kein Einkaufspreis gespeichert"
   },
   "reports": {
     "title": "Fahrzeug-Auswertungen",
@@ -484,7 +486,22 @@
     "sortLabel": "Sortierung",
     "sortDefault": "Standardreihenfolge",
     "sortHighest": "{{column}}: höchste zuerst",
-    "sortLowest": "{{column}}: niedrigste zuerst"
+    "sortLowest": "{{column}}: niedrigste zuerst",
+    "vatCorrections": "USt-Korrekturliste",
+    "vatCorrectionsEmpty": "Keine betroffenen Verkäufe",
+    "csvVatFilename": "ust-korrekturliste.csv",
+    "csvVat": {
+      "invoice": "Rechnung",
+      "date": "Datum",
+      "salePriceEur": "Verkaufspreis (EUR)",
+      "purchasePriceEur": "Einkaufspreis (EUR)",
+      "taxOldEur": "Steuer alt (EUR)",
+      "taxNewEur": "Steuer neu (EUR)",
+      "differenceEur": "Unterschied (EUR)",
+      "exported": "Exportiert",
+      "yes": "Ja",
+      "no": "Nein"
+    }
   },
   "listing": {
     "title": "Inserat bearbeiten",

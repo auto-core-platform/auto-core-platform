@@ -704,6 +704,16 @@ describe('FinanceModule (e2e)', () => {
           inventory_role: 'USED',
         },
       });
+      // A sale needs the recorded purchase price for its margin VAT (AUT-3568).
+      await prisma.vehicleLedgerEntry.create({
+        data: {
+          tenant_id: tenantId,
+          vehicle_id: vehicle.id,
+          entry_type: 'PURCHASE',
+          amount: 10000,
+          posting_date: new Date(),
+        },
+      });
 
       const saleRes = await request(app.getHttpServer())
         .post('/vehicle-sales')
