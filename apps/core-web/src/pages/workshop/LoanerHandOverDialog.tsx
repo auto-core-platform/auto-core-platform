@@ -9,6 +9,8 @@ import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { LoanerHandOverOdometerField } from './LoanerHandOverOdometerField'
 import { LoanerDamageSection } from './LoanerDamageSection'
+import { LoanerDiscardPrompt, useLoanerDiscardGuard } from './LoanerDiscardPrompt'
+import { toDamagePayload } from './loaner-damage'
 import { useLoanerHandoverDamage } from './use-loaner-handover-damage'
 import { LoanerFuelField } from './LoanerFuelField'
 import { LoanerLicenceField } from './LoanerProtocolFields'
@@ -54,6 +56,17 @@ function LoanerHandOverDialogContent({
     },
   }
 
+  const dirty = [
+    odometer.value !== String(odometer.last?.odometer ?? ''),
+    fuel,
+    licenceChecked,
+    damageNotes,
+    odometer.jumpConfirmed,
+    earlyHandover.confirmed,
+    damage.dirty,
+  ].some(Boolean)
+  const discard = useLoanerDiscardGuard(dirty, onClose)
+
   async function save() {
     const next = validateLoanerProtocol({
       odometer: odometer.value,
@@ -66,7 +79,9 @@ function LoanerHandOverDialogContent({
     const damageOk = damage.validate()
     const earlyUnconfirmed = earlyHandover.early && !earlyHandover.confirmed
     setEarlyError(earlyUnconfirmed)
-    if (hasLoanerProtocolErrors(next) || !damageOk || earlyUnconfirmed) return
+    const fieldsOk = !hasLoanerProtocolErrors(next) && damageOk && !earlyUnconfirmed
+    const newDamages = damage.capture.collect({ focus: fieldsOk })
+    if (!fieldsOk || !newDamages) return
     try {
       await handOver.mutateAsync({
         id: booking.id,
@@ -77,7 +92,7 @@ function LoanerHandOverDialogContent({
           driverLicenceChecked: licenceChecked,
           confirmEarlyHandover: earlyHandover.early || undefined,
           damageNotesOut: damageNotes.trim() || undefined,
-          newDamages: damage.payload(),
+          newDamages: toDamagePayload(newDamages),
         },
       })
       toast.success(t('loaner.toast.handOverSuccess'))
@@ -88,7 +103,7 @@ function LoanerHandOverDialogContent({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && discard.requestClose()}>
       <DialogContent className='max-w-lg'>
         <DialogHeader>
           <DialogTitle>{t('loaner.handOverTitle')}</DialogTitle>
@@ -116,8 +131,7 @@ function LoanerHandOverDialogContent({
           />
           <LoanerDamageSection
             vehicleId={booking.loanerVehicleId}
-            drafts={damage.drafts}
-            onDraftsChange={damage.setDrafts}
+            capture={damage.capture}
             confirm={damage.confirm}
             newTitleKey='loaner.damage.newAtHandover'
           />
@@ -132,13 +146,14 @@ function LoanerHandOverDialogContent({
           </div>
         </div>
         <DialogFooter className='gap-2 sm:gap-0'>
-          <Button variant='outline' onClick={onClose}>
+          <Button variant='outline' onClick={discard.requestClose}>
             {t('actions.cancel')}
           </Button>
           <Button className='h-11 px-6 text-base' onClick={save} disabled={handOver.isPending}>
             {t('loaner.saveHandOver')}
           </Button>
         </DialogFooter>
+        <LoanerDiscardPrompt guard={discard} />
       </DialogContent>
     </Dialog>
   )

@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
-import { checkLoanerReturnCost, initialReturnCostForm, type LoanerReturnCostForm } from './loaner-return-cost'
-import type { LoanerDamageDraft } from './loaner-damage'
+import { checkLoanerReturnCost, initialReturnCostForm, isReturnCostEdited, type LoanerReturnCostForm } from './loaner-return-cost'
+import { useLoanerDamageCapture } from './use-loaner-damage-capture'
 import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-return-summary'
 
 /** Form state, live hand-over diff and validation of the return dialog. */
@@ -13,7 +13,7 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
   const [odometer, setOdometerValue] = useState('')
   const [fuel, setFuelValue] = useState(booking?.fuelOut != null ? String(booking.fuelOut) : '')
   const [damageNotes, setDamageNotes] = useState('')
-  const [damageDrafts, setDamageDrafts] = useState<LoanerDamageDraft[]>([])
+  const damage = useLoanerDamageCapture()
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const [serverOdometerError, setServerOdometerError] = useState<string | null>(null)
   const [serverAmountError, setServerAmountError] = useState<string | null>(null)
@@ -48,7 +48,7 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     damageNotes,
   })
 
-  function validate() {
+  function checkFields() {
     setServerOdometerError(null)
     setServerAmountError(null)
     const fieldErrors = validateLoanerProtocol({ odometer, fuel, minOdometer: booking?.odometerOut })
@@ -63,5 +63,17 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     return true
   }
 
-  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts, errors, serverOdometerError, setServerOdometerError, serverAmountError, setServerAmountError, costForm, setCostForm, diff, validate }
+  /** The damages to save when the whole form is complete, else null. */
+  function validate() {
+    const fieldsOk = checkFields()
+    const drafts = damage.collect({ focus: fieldsOk })
+    return fieldsOk ? drafts : null
+  }
+
+  const dirty =
+    [odometer, damageNotes, damage.dirty].some(Boolean) ||
+    fuel !== String(booking?.fuelOut ?? '') ||
+    isReturnCostEdited(costForm, preview)
+
+  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damage, dirty, errors, serverOdometerError, setServerOdometerError, serverAmountError, setServerAmountError, costForm, setCostForm, diff, validate }
 }

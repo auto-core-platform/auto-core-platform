@@ -15,8 +15,9 @@ type Input = {
   booking: LoanerReturnTarget | null
   preview: LoanerReturnCostPreview | undefined
   costForm: LoanerReturnCostForm | null
-  values: { odometer: string; fuel: string; damageNotes: string; damageDrafts: LoanerDamageDraft[] }
-  validate: () => boolean
+  values: { odometer: string; fuel: string; damageNotes: string }
+  /** The damages to save, or null when the form is not complete. */
+  validate: () => LoanerDamageDraft[] | null
   /** The server rejected the reading: shown at the odometer field instead of a toast. */
   onOdometerRejected: (message: string) => void
   /** The server rejected the amount (above its limit): shown at the amount field instead of a toast. */
@@ -28,6 +29,7 @@ type Input = {
 
 function buildReturnPayload(
   values: Input['values'],
+  drafts: LoanerDamageDraft[],
   preview: LoanerReturnCostPreview | undefined,
   costForm: LoanerReturnCostForm | null,
 ) {
@@ -36,7 +38,7 @@ function buildReturnPayload(
     odometerIn: Number(values.odometer),
     fuelIn: Number(values.fuel),
     damageNotesIn: values.damageNotes.trim() || undefined,
-    newDamages: toDamagePayload(values.damageDrafts),
+    newDamages: toDamagePayload(drafts),
     ...cost,
   }
 }
@@ -46,13 +48,14 @@ type ReturnResult = Parameters<typeof buildReturnNotice>[0] & { feeOutcome?: str
 function buildFollowUp(
   result: { loanerVehicleId: string; customerId?: string; newDamageCount?: number },
   values: Input['values'],
+  drafts: LoanerDamageDraft[],
   zoneLabel: (zone: LoanerDamageZone) => string,
 ): LoanerDamageFollowUp {
   return {
     vehicleId: result.loanerVehicleId,
     count: result.newDamageCount ?? 0,
     customerId: result.customerId ?? '',
-    reportedIssue: values.damageDrafts.map((draft) => `${zoneLabel(draft.zone)}: ${draft.note}`).join('\n'),
+    reportedIssue: drafts.map((draft) => `${zoneLabel(draft.zone)}: ${draft.note}`).join('\n'),
     odometer: Number(values.odometer),
     fuelLevel: Number(values.fuel),
   }
@@ -79,14 +82,15 @@ export function useLoanerReturnSubmit({ booking, preview, costForm, values, vali
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    if (!booking || !validate()) return
+    const drafts = booking ? validate() : null
+    if (!booking || !drafts) return
     try {
       const result = await returnLoaner.mutateAsync({
         id: booking.id,
-        data: buildReturnPayload(values, preview, costForm),
+        data: buildReturnPayload(values, drafts, preview, costForm),
       })
       showReturnSavedToast(result, bookingsData?.data ?? [], t)
-      if (result?.newDamageCount) onDamageRecorded(buildFollowUp(result, values, (zone) => t(`loaner.damage.zone.${zone}`)))
+      if (result?.newDamageCount) onDamageRecorded(buildFollowUp(result, values, drafts, (zone) => t(`loaner.damage.zone.${zone}`)))
       else onClose()
     } catch (error) {
       const limits = loanerLimitIssues(error)

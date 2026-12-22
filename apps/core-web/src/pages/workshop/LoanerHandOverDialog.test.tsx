@@ -3,19 +3,22 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { LoanerHandOverDialog } from './LoanerHandOverDialog'
 
+const handOver = vi.fn()
+
 vi.mock('@/api/loaner-vehicles', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/loaner-vehicles')>()),
   useLoanerLastOdometer: () => ({ data: undefined }),
   useLoanerVehicleDamages: () => ({ data: { data: [] } }),
-  useHandOverLoanerBooking: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useHandOverLoanerBooking: () => ({ mutateAsync: handOver, isPending: false }),
 }))
 
 const booking = { id: 'b1', loanerVehicleId: 'lv1', plannedFrom: new Date().toISOString() }
 
-function renderDialog() {
+function renderDialog(onClose = vi.fn()) {
+  handOver.mockClear()
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <LoanerHandOverDialog booking={booking} onClose={vi.fn()} />
+      <LoanerHandOverDialog booking={booking} onClose={onClose} />
     </QueryClientProvider>,
   )
 }
@@ -33,5 +36,54 @@ describe('LoanerHandOverDialog field errors', () => {
 
     fireEvent.click(screen.getAllByRole('radio')[0])
     expect(screen.queryByText('Tankfüllung fehlt')).toBeNull()
+  })
+})
+
+function fillProtocol() {
+  fireEvent.change(document.getElementById('handover-odometer') as HTMLInputElement, { target: { value: '12000' } })
+  fireEvent.click(screen.getAllByRole('radio')[0])
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Führerschein geprüft' }))
+}
+
+const save = () => fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+
+describe('LoanerHandOverDialog begun damage (AUT-3980)', () => {
+  it('sends a damage that was entered but not added', async () => {
+    renderDialog()
+    fillProtocol()
+    fireEvent.click(screen.getByRole('button', { name: 'Dach' }))
+    fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: ' Delle ' } })
+    save()
+    await vi.waitFor(() => expect(handOver).toHaveBeenCalledTimes(1))
+    expect(handOver.mock.calls[0][0].data.newDamages).toEqual([{ zone: 'ROOF', note: 'Delle', photoDataUrl: undefined }])
+  })
+
+  it('blocks a damage without description and focuses the field', () => {
+    renderDialog()
+    fillProtocol()
+    fireEvent.click(screen.getByRole('button', { name: 'Dach' }))
+    save()
+    expect(screen.getByText('Beschreibung eingeben')).toBeInTheDocument()
+    expect(screen.getByLabelText('Beschreibung')).toHaveFocus()
+    expect(handOver).not.toHaveBeenCalled()
+  })
+
+  it('closes an untouched dialog at once on Escape', () => {
+    const onClose = vi.fn()
+    renderDialog(onClose)
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks before Escape or Cancel throws entries away', () => {
+    const onClose = vi.fn()
+    renderDialog(onClose)
+    fillProtocol()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter bearbeiten' }))
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

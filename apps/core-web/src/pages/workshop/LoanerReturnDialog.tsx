@@ -3,13 +3,13 @@ import { useLoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
 import { LoanerDamageFollowUpDialog, useLoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
+import { LoanerDiscardPrompt, useLoanerDiscardGuard } from './LoanerDiscardPrompt'
 import { LoanerReturnFormFields } from './LoanerReturnFormFields'
 import { LoanerReturnHandoverSummary } from './LoanerReturnHandoverSummary'
 import type { LoanerReturnTarget } from './loaner-return-summary'
@@ -31,6 +31,7 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
   const { data: preview, isError: previewFailed } = useLoanerReturnCostPreview(booking?.id ?? null)
   const { followUp, offer } = useLoanerDamageFollowUp()
   const form = useLoanerReturnForm(booking, preview)
+  const discard = useLoanerDiscardGuard(form.dirty, onClose)
   const { handleSubmit, isPending } = useLoanerReturnSubmit({
     booking,
     preview,
@@ -46,7 +47,7 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
   return (
     <>
       <LoanerDamageFollowUpDialog followUp={followUp} onClose={onClose} />
-      <Dialog open={Boolean(booking) && !followUp} onOpenChange={(open) => !open && onClose()}>
+      <Dialog open={Boolean(booking) && !followUp} onOpenChange={(open) => !open && discard.requestClose()}>
         <DialogContent className='max-w-lg'>
           <DialogHeader>
             <DialogTitle>{t('loaner.returnTitle')}</DialogTitle>
@@ -57,16 +58,15 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
             ) : null}
             <LoanerReturnFormFields form={form} booking={booking} preview={preview} previewFailed={previewFailed} />
             <DialogFooter className='gap-2 sm:gap-0'>
-              <DialogClose asChild>
-                <Button type='button' variant='outline'>
-                  {t('actions.cancel')}
-                </Button>
-              </DialogClose>
+              <Button type='button' variant='outline' onClick={discard.requestClose}>
+                {t('actions.cancel')}
+              </Button>
               <Button type='submit' className='h-11 px-6 text-base' disabled={isPending || previewFailed}>
                 {t('loaner.saveReturn')}
               </Button>
             </DialogFooter>
           </form>
+          <LoanerDiscardPrompt guard={discard} />
         </DialogContent>
       </Dialog>
     </>
