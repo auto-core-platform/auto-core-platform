@@ -204,4 +204,27 @@ describe('usePurchaseBillAutosave', () => {
     expect(result.current.saveStatus).toBe('invalid')
     expect(save).not.toHaveBeenCalled()
   })
+
+  it('marks the bill not saved and sends nothing while an amount is unreadable (AUT-3252)', async () => {
+    const save = vi.fn().mockResolvedValue(undefined)
+    const { result } = renderHook(() => usePurchaseBillAutosave({ enabled: true, save }))
+
+    act(() => {
+      result.current.triggerAutoSave({
+        vendorId: 'vendor-1',
+        vendorInvoiceNumber: 'INV-1',
+        invoiceDate: '2026-12-06',
+        dueDate: '2026-12-20',
+        documentTotal: '12,3x',
+        lines: [line],
+        immediate: true,
+      })
+    })
+    await act(async () => {
+      await vi.runAllTimersAsync()
+    })
+
+    expect(result.current.saveStatus).toBe('invalid')
+    expect(save).not.toHaveBeenCalled()
+  })
 })
