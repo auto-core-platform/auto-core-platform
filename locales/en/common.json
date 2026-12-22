@@ -19,6 +19,9 @@
     "openInFull": "Open",
     "moreActions": "More actions"
   },
+  "invoiceNumber": {
+    "openSettings": "Open number series"
+  },
   "documentSave": {
     "saving": "Saving…",
     "saved": "All changes saved",
@@ -26,7 +29,10 @@
     "invalid": "Not saved – check entries",
     "checkConnection": "Please check your internet connection.",
     "invalidFields": "Invalid input: {{fields}}",
-    "conflict": "Changed in the meantime – please reload."
+    "conflict": "Changed in the meantime – please reload.",
+    "leaveError": "Change not saved",
+    "leaveInvalid": "Invalid input not saved",
+    "leaveBack": "Back to entry"
   },
   "appVersion": {
     "available": "New version available",

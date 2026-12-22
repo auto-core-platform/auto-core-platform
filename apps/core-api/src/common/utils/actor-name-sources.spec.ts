@@ -82,6 +82,7 @@ const SOURCES: Record<string, (user: StoredUser) => Promise<unknown>> = {
   'transfer history (Umlagerung)': async (user) => {
     const events = buildStockTransferHistory({
       tenantId: TENANT,
+      includeSourceBin: true,
       transfer: {
         createdAt: new Date('2026-12-01T08:00:00Z'),
         status: 'REQUESTED',

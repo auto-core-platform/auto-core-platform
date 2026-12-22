@@ -581,6 +581,7 @@
       "pdfFailed": "PDF konnte nicht geöffnet werden",
       "quantityLabel": "Menge {{item}}",
       "quantityInvalid": "Menge größer als 0 eingeben",
+      "quantityWholeOnly": "Nur ganze Mengen eingeben",
       "invoices": "Eingangsrechnungen",
       "deleteItem": "Position löschen",
       "editCost": "Stückkosten ändern",
@@ -599,7 +600,6 @@
         "costUpdated": "Stückkosten aktualisiert",
         "updateCostFailed": "Stückkosten konnten nicht gespeichert werden",
         "invalidQuantity": "Ungültige Menge",
-        "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "quantityUpdated": "Menge auf {{qty}} aktualisiert",
         "updateItemFailed": "Position konnte nicht aktualisiert werden",
         "itemAdded": "Position zur Bestellung hinzugefügt",
@@ -631,6 +631,7 @@
         "quantityLabel": "Empfangsmenge {{item}}",
         "takeRest": "Rest übernehmen",
         "quantityRequired": "Menge eingeben",
+        "quantityCheck": "Menge prüfen",
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
@@ -1649,6 +1650,17 @@
       "lines": "Position wählen"
     },
     "ordered": "Bestellung {{orderNumber}} angelegt",
-    "orderFailed": "Bestellung konnte nicht angelegt werden."
+    "orderFailed": "Bestellung konnte nicht angelegt werden.",
+    "otherSiteFree": "{{site}}: {{quantity}} frei",
+    "transfer": "Umlagern",
+    "transferLine": "{{item}} aus {{site}} umlagern",
+    "transferState": {
+      "REQUESTED": "{{quantity}} angefragt aus {{site}}",
+      "APPROVED": "{{quantity}} freigegeben aus {{site}}",
+      "SHIPPED": "{{quantity}} unterwegs aus {{site}}"
+    },
+    "transferAlreadyOpen": "Umlagerung schon offen:",
+    "transferRequested": "Umlagerung {{number}} angefordert",
+    "transferFailed": "Umlagerung konnte nicht angefordert werden."
   }
 }

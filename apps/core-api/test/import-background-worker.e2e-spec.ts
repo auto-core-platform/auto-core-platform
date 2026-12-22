@@ -207,7 +207,7 @@ describe('Import background worker (e2e)', () => {
       ['BG-RES-1', 'PRIVATE', 'A', 'One', 'resume@example.com', '', '', 'AT'],
       ['BG-RES-2', 'PRIVATE', 'B', 'Two', 'other2@example.com', '', '', 'AT'],
       ['BG-RES-3', 'PRIVATE', 'C', 'Three', 'other3@example.com', '', '', 'AT'],
-      ['BG-RES-4', 'PRIVATE', 'D', 'Four', 'resume@example.com', '', '', 'AT'],
+      ['BG-RES-4', 'PRIVATE', 'A', 'One', 'resume@example.com', '', '', 'AT'],
     ]);
 
     await deliverWorker(jobId, 'dry_run').expect(204);
@@ -232,7 +232,7 @@ describe('Import background worker (e2e)', () => {
       ['BG-FAR-2', 'PRIVATE', 'B', 'Two', 'other@example.com', '', '', 'AT'],
       ['BG-FAR-3', 'PRIVATE', 'C', 'Three', 'third@example.com', '', '', 'AT'],
       ['BG-FAR-4', 'PRIVATE', 'D', 'Two', 'fourth@example.com', '', '', 'AT'],
-      ['BG-FAR-5', 'PRIVATE', 'E', 'Five', 'far@example.com', '', '', 'AT'],
+      ['BG-FAR-5', 'PRIVATE', 'A', 'One', 'far@example.com', '', '', 'AT'],
     ]);
 
     const dryRunDone = await runDryRunUntilDone(jobId);
@@ -270,7 +270,7 @@ describe('Import background worker (e2e)', () => {
         '',
         'AT',
       ],
-      ['BG-DUP-4', 'PRIVATE', 'Hans', 'Vier', 'dup@example.com', '', '', 'AT'],
+      ['BG-DUP-4', 'PRIVATE', 'Erika', 'Eins', 'dup@example.com', '', '', 'AT'],
     ]);
 
     const dryRunDone = await runDryRunUntilDone(jobId);
@@ -290,6 +290,27 @@ describe('Import background worker (e2e)', () => {
     expect(JSON.stringify(rows[3].errors_json)).toContain(
       'Duplicate email in file (first seen on row 1)',
     );
+  });
+
+  it('AUT-3476: keeps a second person with the same e-mail from a later batch as an own customer', async () => {
+    const jobId = await uploadBackgroundJob([
+      ['BG-FAM-1', 'PRIVATE', 'Anna', 'Mayr', 'fam@example.com', '', '', 'AT'],
+      ['BG-FAM-2', 'PRIVATE', 'B', 'Two', 'fam2@example.com', '', '', 'AT'],
+      ['BG-FAM-3', 'PRIVATE', 'C', 'Three', 'fam3@example.com', '', '', 'AT'],
+      ['BG-FAM-4', 'PRIVATE', 'Bernd', 'Mayr', 'fam@example.com', '', '', 'AT'],
+    ]);
+
+    const dryRunDone = await runDryRunUntilDone(jobId);
+    expect(dryRunDone?.status).toBe(ImportJobStatus.DRY_RUN_DONE);
+    const rows = await tenantPrisma().importJobRow.findMany({
+      where: { import_job_id: jobId },
+      orderBy: { row_no: 'asc' },
+    });
+    expect(rows[3].action).toBe(ImportRowAction.CREATE);
+    expect(rows[3].normalized_json).toMatchObject({
+      email: null,
+      email_match: { name: 'Anna Mayr', external_id: 'BG-FAM-1' },
+    });
   });
 
   it('runs background dry-run and apply through the signed worker route', async () => {
@@ -327,8 +348,26 @@ describe('Import background worker (e2e)', () => {
 
   it('answers a re-apply on a running import with 202 instead of IMPORT_APPLY_IN_PROGRESS', async () => {
     const jobId = await uploadBackgroundJob([
-      ['BG-LIVE-1', 'PRIVATE', 'Lena', 'Live', 'live1@example.com', '', '', 'AT'],
-      ['BG-LIVE-2', 'PRIVATE', 'Luis', 'Live', 'live2@example.com', '', '', 'AT'],
+      [
+        'BG-LIVE-1',
+        'PRIVATE',
+        'Lena',
+        'Live',
+        'live1@example.com',
+        '',
+        '',
+        'AT',
+      ],
+      [
+        'BG-LIVE-2',
+        'PRIVATE',
+        'Luis',
+        'Live',
+        'live2@example.com',
+        '',
+        '',
+        'AT',
+      ],
     ]);
 
     const dryRunDone = await runDryRunUntilDone(jobId);
@@ -835,6 +874,44 @@ describe('Import background worker (e2e)', () => {
     expect(totals.update).toBe(grouped.update);
     expect(totals.skip).toBe(grouped.skip);
     expect(totals.error).toBe(grouped.error);
+  });
+
+  it('asks about "1.200" under a padded price header and plans 1200 after the choice (AUT-3475)', async () => {
+    const csv = Buffer.from(
+      'external_id;code;name;Stundensatz \nPG-3475;A3475;Standard;1.200\n',
+    );
+    const upload = (options: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post('/api/imports')
+        .set('Authorization', `Bearer ${token}`)
+        .field('entityType', 'LABOR_PRICE_GROUP')
+        .field('sourceSystem', 'legacy-dms')
+        .field(
+          'mapping',
+          JSON.stringify({
+            external_id: 'external_id',
+            code: 'code',
+            name: 'name',
+            hourly_rate: 'Stundensatz',
+          }),
+        )
+        .field('options', JSON.stringify(options))
+        .attach('file', csv, 'price-groups.csv');
+
+    const blocked = await upload({}).expect(422);
+    expect(blocked.body.code).toBe('IMPORT_AMBIGUOUS_NUMBER_FORMAT');
+
+    const created = await upload({
+      ambiguous_number_reading: 'thousands',
+    }).expect(201);
+    const jobId = created.body.id as string;
+    const job = await runDryRunUntilDone(jobId);
+    expect(job?.status).toBe(ImportJobStatus.DRY_RUN_DONE);
+
+    const row = await tenantPrisma().importJobRow.findFirstOrThrow({
+      where: { import_job_id: jobId },
+    });
+    expect(row.normalized_json).toMatchObject({ hourly_rate: 1200 });
   });
 
   it('matches final totals to the dry-run row list', async () => {

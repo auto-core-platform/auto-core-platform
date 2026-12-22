@@ -28,6 +28,8 @@ import {
   type LineViewProps,
 } from "./PurchaseOrderLineParts";
 import { OverDeliveryNote } from "./ReceiveOverDelivery";
+import { openRemainder } from "./ReceiveQuantityInput";
+import { formatQuantity } from "@/lib/format";
 import { formatLineTotal, purchaseOrderLineTotal } from "./purchase-order-total";
 import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
@@ -57,10 +59,10 @@ function LineItemRow({ orderId, item, highlighted, popped, editing, editable, on
         />
       </TableCell>
       <TableCell className="text-right text-success font-medium">
-        {item.quantity_received}
+        {formatQuantity(item.quantity_received)}
       </TableCell>
       <TableCell className="text-right text-warning">
-        {item.quantity - item.quantity_received}
+        {formatQuantity(openRemainder(item))}
       </TableCell>
       <TableCell className="text-right">
         <UnitCostCell orderId={orderId} item={item} editable={editable} />

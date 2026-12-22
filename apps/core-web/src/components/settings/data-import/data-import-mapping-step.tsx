@@ -23,7 +23,9 @@ import {
 } from '@/components/ui/table'
 
 import { DataImportCustomFieldsSection } from './data-import-custom-fields-section'
+import { DataImportMappingActions } from './data-import-mapping-actions'
 import { DataImportMappingTable } from './data-import-mapping-table'
+import type { DataImportNumberFormatProps } from './data-import-number-format'
 import type { ImportEntityTypeUi, ImportFieldDefinition } from './import-field-labels'
 import type { ImportWizardOptions } from './import-wizard-logic'
 
@@ -67,6 +69,11 @@ export type DataImportMappingStepProps = {
   isDryRunPending: boolean
   uploadProgressPercent: number | null
   canRunDryRun: boolean
+  numberFormat: {
+    question: DataImportNumberFormatProps['question'] | null
+    isUnanswered: boolean
+    choose: DataImportNumberFormatProps['onChoose']
+  }
   onBack: () => void
 }
 
@@ -252,21 +259,7 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={props.onBack}>
-          {t('dataImport.mapping.back')}
-        </Button>
-        <Button
-          type="button"
-          disabled={!props.canRunDryRun}
-          onClick={props.onRunDryRun}
-        >
-          {props.isDryRunPending ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : null}
-          {t('dataImport.mapping.runDryRun')}
-        </Button>
-      </div>
+      <DataImportMappingActions {...props} />
     </section>
   )
 }

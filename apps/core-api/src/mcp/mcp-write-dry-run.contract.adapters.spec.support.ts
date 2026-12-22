@@ -195,6 +195,7 @@ export function buildRealAdapterServices(): RealAdapterServices {
         fn(sharedPrisma),
     ),
     $queryRaw: jest.fn().mockResolvedValue([]),
+    $executeRaw: jest.fn().mockResolvedValue(1),
   };
 
   const workshopMediaUploadMcp = new WorkshopMediaUploadMcpService(

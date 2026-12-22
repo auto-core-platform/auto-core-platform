@@ -1044,6 +1044,95 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
     });
   });
 
+  describe('Allowance edit after a work schedule change (AUT-3041)', () => {
+    const annualMinutes = 5647;
+    const storedMinutes = 8347;
+
+    /** State after 5 x 8.5 h became 5 x 4 h with 5100 min booked before: stored allowance and default differ. */
+    async function seedConvertedEmployee(name: string): Promise<string> {
+      return runWithTenantContext(tenantId, async () => {
+        const employee = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name,
+          role: 'MECHANIC',
+          annualLeaveMinutes: annualMinutes,
+          hiredOn: new Date(Date.UTC(currentYear - 1, 0, 1)),
+        });
+        await basePrisma.employeeLeaveBalance.upsert({
+          where: {
+            tenant_id_employee_id_year: {
+              tenant_id: tenantId,
+              employee_id: employee.id,
+              year: currentYear,
+            },
+          },
+          create: {
+            tenant_id: tenantId,
+            employee_id: employee.id,
+            year: currentYear,
+            allowance_minutes: storedMinutes,
+            carryover_minutes: 0,
+          },
+          update: { allowance_minutes: storedMinutes, carryover_minutes: 0 },
+        });
+        await basePrisma.leaveRequest.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: employee.id,
+            start_on: new Date(Date.UTC(currentYear, 0, 1)),
+            end_on: new Date(Date.UTC(currentYear, 0, 14)),
+            minutes_charged: 5100,
+          },
+        });
+        return employee.id;
+      });
+    }
+
+    const patchEmployee = (id: string, annualLeaveMinutes: number) =>
+      request(app.getHttpServer())
+        .patch(`/api/employees/${id}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({ annualLeaveMinutes });
+
+    const patchBalance = (id: string, allowanceMinutes: number) =>
+      request(app.getHttpServer())
+        .patch(`/api/hr/employees/${id}/leave-balance`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({ year: currentYear, allowanceMinutes });
+
+    it('changes the remaining leave only by the difference in both write paths', async () => {
+      const id = await seedConvertedEmployee('Converted Sequential');
+
+      const viaEmployee = await patchEmployee(id, 6000).expect(200);
+      expect(viaEmployee.body.annualLeaveMinutes).toBe(6000);
+      expect(viaEmployee.body.remainingLeaveMinutes).toBe(3600);
+
+      const viaBalance = await patchBalance(id, 6240).expect(200);
+      expect(viaBalance.body.remainingMinutes).toBe(3840);
+    });
+
+    it('keeps parallel edits through both paths consistent', async () => {
+      const id = await seedConvertedEmployee('Converted Parallel');
+
+      const responses = await Promise.all([
+        patchEmployee(id, 6000),
+        patchBalance(id, 6240),
+        patchEmployee(id, 5760),
+        patchBalance(id, 5880),
+      ]);
+      expect(responses.map((res) => res.status)).toEqual([200, 200, 200, 200]);
+
+      const { body } = await request(app.getHttpServer())
+        .get(`/api/employees/${id}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      // Whichever edit came last: the minutes booked at the old workday stay on top exactly once.
+      expect(body.entitledLeaveMinutes - body.annualLeaveMinutes).toBe(
+        storedMinutes - annualMinutes,
+      );
+    });
+  });
+
   describe('Per-site holidays and opening hours (AUT-3081)', () => {
     let wienSiteId: string;
     let grazSiteId: string;
