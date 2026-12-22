@@ -24,6 +24,7 @@ import {
   type CheckInZoneId,
 } from './check-in-zones'
 import { CheckInVehicleSketch } from './CheckInVehicleSketch'
+import { markedMediaIds } from './check-in-review-photos'
 
 const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp'
 
@@ -141,6 +142,7 @@ export function CheckInConditionStep({
   }
 
   const allMedia = media
+  const assignedMediaIds = markedMediaIds(draft.damage_markers)
   const markedZoneIds = new Set(draft.damage_markers.map((marker) => marker.zone_id))
 
   return (
@@ -196,7 +198,7 @@ export function CheckInConditionStep({
               const src = localPreviewUrls[item.id] ?? item.preview_url ?? undefined
               const selected = selectedMediaIds.includes(item.id)
               return (
-                <li key={item.id}>
+                <li key={item.id} className="w-24 space-y-1">
                   <button
                     type="button"
                     className={`relative h-24 w-24 overflow-hidden rounded-md border-2 ${
@@ -217,6 +219,11 @@ export function CheckInConditionStep({
                       </span>
                     )}
                   </button>
+                  {!assignedMediaIds.has(item.id) && (
+                    <span className="block text-xs text-muted-foreground" data-testid="check-in-photo-unassigned">
+                      {t('checkIn.media.unassigned')}
+                    </span>
+                  )}
                 </li>
               )
             })}

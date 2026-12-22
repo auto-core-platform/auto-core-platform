@@ -24,6 +24,8 @@ export type PhotoQueueUploadContext = {
   isPaused: () => boolean
   onAuthError?: () => void
   onUploadConflict?: () => void
+  /** After each pass, also the timer-driven retries: rows may have changed state. */
+  onPassSettled?: () => void
 }
 
 const retryTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -280,6 +282,7 @@ export async function processCheckInPhotoQueue(
     }
   } finally {
     processingScopeKeys.delete(scopeKey)
+    context.onPassSettled?.()
     if (pendingRerunByScope.get(scopeKey)) {
       pendingRerunByScope.delete(scopeKey)
       void processCheckInPhotoQueue(context)

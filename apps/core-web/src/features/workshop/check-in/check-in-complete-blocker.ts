@@ -1,4 +1,5 @@
 import { hasVehicleValues, type CheckInDraftSnapshot } from './check-in-draft'
+import type { CheckInPhotoBlock } from './check-in-review-photos'
 
 export type CheckInCompleteBlocker =
   | { messageKey: 'tyreReport.unsavedCheckIn' }
@@ -50,6 +51,7 @@ export function checkInMissingFields(input: {
 export type CheckInFooterReason =
   | { kind: 'next'; count: number }
   | { kind: 'complete'; fields: CheckInMissingField[] }
+  | CheckInPhotoBlock
 
 /** Why "Weiter" or "Annahme abschließen" is disabled; shown as one visible line under the buttons. */
 export function checkInFooterReason(input: {
@@ -57,8 +59,10 @@ export function checkInFooterReason(input: {
   requiredChecksOpen: number
   reviewing: boolean
   missingFields: CheckInMissingField[]
+  photoBlock?: CheckInPhotoBlock | null
 }): CheckInFooterReason | null {
   if (input.nextBlockedByChecklist) return { kind: 'next', count: input.requiredChecksOpen }
-  if (!input.reviewing || input.missingFields.length === 0) return null
-  return { kind: 'complete', fields: input.missingFields }
+  if (!input.reviewing) return null
+  if (input.missingFields.length > 0) return { kind: 'complete', fields: input.missingFields }
+  return input.photoBlock ?? null
 }

@@ -13,6 +13,7 @@ export type WorkshopCheckInPdfCopy = {
   fuelLevelLabel: string;
   warningLightsLabel: string;
   damageMarkersTitle: string;
+  noDamageLabel: string;
   photosTitle: string;
   checklistTitle: string;
   checklistItemHeader: string;
@@ -129,6 +130,7 @@ const WORKSHOP_CHECK_IN_PDF_COPY: Record<
     fuelLevelLabel: 'Tankfüllung',
     warningLightsLabel: 'Warnleuchten',
     damageMarkersTitle: 'Schäden',
+    noDamageLabel: 'Keine Schäden aufgenommen',
     photosTitle: 'Fotos',
     checklistTitle: 'Annahme-Checkliste',
     checklistItemHeader: 'Punkt',
@@ -160,6 +162,7 @@ const WORKSHOP_CHECK_IN_PDF_COPY: Record<
     fuelLevelLabel: 'Fuel level',
     warningLightsLabel: 'Warning lights',
     damageMarkersTitle: 'Damage markers',
+    noDamageLabel: 'No damage recorded',
     photosTitle: 'Photos',
     checklistTitle: 'Check-in checklist',
     checklistItemHeader: 'Item',

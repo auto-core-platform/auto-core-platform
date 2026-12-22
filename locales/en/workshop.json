@@ -2815,7 +2815,9 @@
       "tyreSeason": "Tyres",
       "damageZone": "Vehicle area",
       "damageType": "Damage type",
-      "damageNote": "Damage note"
+      "damageNote": "Damage note",
+      "exteriorNotes": "Exterior",
+      "interiorNotes": "Interior"
     },
     "tyreSeason": {
       "SUMMER": "Summer",
@@ -2891,7 +2893,8 @@
       "pendingUploads_other": "{{count}} uploads pending",
       "galleryAria": "Photos for this check-in",
       "selectPhoto": "Select photo {{id}}",
-      "pending": "Processing…"
+      "pending": "Processing…",
+      "unassigned": "Not linked to damage yet"
     },
     "complete": {
       "action": "Complete check-in",
@@ -2905,7 +2908,10 @@
       },
       "pending": "Completing…",
       "success": "Check-in completed",
-      "paletteAction": "Complete check-in"
+      "paletteAction": "Complete check-in",
+      "photosWaiting_one": "{{count}} photo not uploaded yet",
+      "photosWaiting_other": "{{count}} photos not uploaded yet",
+      "photosUnavailable": "Photos not loaded yet"
     },
     "review": {
       "errors": {
@@ -2928,7 +2934,13 @@
       "signatureClear": "Clear signature",
       "signatureCanvasAria": "Signature drawing area",
       "signatureImageAlt": "Captured signature",
-      "completedAt": "Completed on {{date}}"
+      "completedAt": "Completed on {{date}}",
+      "noDamage": "No damage recorded",
+      "photosAria": "Photos without damage",
+      "photoState": {
+        "waiting": "Not uploaded yet",
+        "missing": "Not in the record"
+      }
     },
     "errors": {
       "generic": "Could not save the check-in. Please try again.",

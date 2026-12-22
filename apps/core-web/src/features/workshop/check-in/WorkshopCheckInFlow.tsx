@@ -37,6 +37,7 @@ import { CheckInConflictDialog } from './CheckInConflictDialog'
 import { draftFromCheckIn, orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { buildUpdatePayload } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
+import { checkInPhotoBlock, pendingCheckInPhotos } from './check-in-review-photos'
 import { updateWorkshopCheckInDraft } from '@/api/workshop-check-in'
 import {
   buildOrderOfflineScopeKey,
@@ -548,6 +549,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     sessionQuery.data,
   ])
 
+  const pendingPhotos = pendingCheckInPhotos(offline.queuedPhotos)
+  const mediaUnavailable = mediaQuery.isError || mediaQuery.isLoading
+
   const stepIndex = STEPS.indexOf(step)
   const vehicleLabel = formatVehicleLabel(orderQuery.data?.vehicle)
   const signaturePreviewUrl = getSignaturePreviewUrl(mediaQuery.data, signatureMediaId)
@@ -636,7 +640,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     setStep(next)
   }
 
-  const { missingFields, nextBlockedByChecklist, reason } = checkInCompletionGate({
+  const { missingFields, nextBlockedByChecklist, reason, completeBlocked } = checkInCompletionGate({
+    photoBlock: checkInPhotoBlock({ pending: pendingPhotos, mediaUnavailable }),
     draft,
     requiredChecksOpen,
     acknowledged,
@@ -833,6 +838,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           missing={missingFields}
           media={checkInMedia}
           localPreviewUrls={localPreviewUrls}
+          pendingPhotos={pendingPhotos}
+          mediaUnavailable={mediaQuery.isError}
+          onReloadMedia={() => void mediaQuery.refetch()}
         />
       )}
 
@@ -876,7 +884,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
               <CheckInCompleteButton
                 orderId={orderId}
                 onComplete={() => void handleComplete()}
-                disabled={completeCheckIn.isPending || tyreMeasurementPending || missingFields.length > 0}
+                disabled={completeCheckIn.isPending || tyreMeasurementPending || completeBlocked}
                 pending={completeCheckIn.isPending}
                 describedBy={reason ? 'check-in-footer-reason' : undefined}
               />
