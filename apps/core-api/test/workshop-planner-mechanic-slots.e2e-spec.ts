@@ -162,7 +162,7 @@ describe('Free slots need a free mechanic (AUT-3825 e2e)', () => {
       data: {
         tenant_id: tenantId,
         employee_id: mechanic.id,
-        effective_from: new Date('2020-01-01T00:00:00.000Z'),
+        effective_from: new Date(`${addIsoDays(MONDAY, -365)}T00:00:00.000Z`),
       },
     });
     await prisma.employeeWorkScheduleDay.createMany({
