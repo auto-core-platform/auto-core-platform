@@ -23,6 +23,7 @@ import {
   buildInvoiceItems,
   hasMissingUnitCost,
   hasOverDelivery,
+  hasUnreadableAmount,
   isDueBeforeInvoiceDate,
   purchaseCostOf,
   serverBillTotals,
@@ -68,6 +69,7 @@ export type PurchaseBillFormErrorKey =
   | 'purchaseBills.form.unitCostRequired'
   | 'purchaseBills.form.dueBeforeInvoiceDate'
   | 'purchaseBills.form.overDeliveryBlocked'
+  | 'purchaseBills.form.amountUnreadableBlocked'
 
 export function validatePurchaseBillForm(
   vendorId: string,
@@ -76,6 +78,7 @@ export function validatePurchaseBillForm(
   hasMissingUnitCost = false,
   dates?: { invoiceDate: string; dueDate: string },
   hasOverDelivery = false,
+  hasUnreadableAmount = false,
 ): { valid: boolean; errorKey?: PurchaseBillFormErrorKey } {
   if (!vendorId) {
     return { valid: false, errorKey: 'purchaseBills.form.vendorRequired' }
@@ -88,6 +91,9 @@ export function validatePurchaseBillForm(
   }
   if (linesCount === 0) {
     return { valid: false, errorKey: 'purchaseBills.form.atLeastOneLine' }
+  }
+  if (hasUnreadableAmount) {
+    return { valid: false, errorKey: 'purchaseBills.form.amountUnreadableBlocked' }
   }
   if (hasMissingUnitCost) {
     return { valid: false, errorKey: 'purchaseBills.form.unitCostRequired' }
@@ -334,6 +340,7 @@ function checkBillBeforeSubmit(params: {
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  documentTotal: string
   lines: BillLine[]
   onInvalid?: () => void
 }): boolean {
@@ -344,6 +351,7 @@ function checkBillBeforeSubmit(params: {
     hasMissingUnitCost(params.lines),
     { invoiceDate: params.invoiceDate, dueDate: params.dueDate },
     hasOverDelivery(params.lines),
+    hasUnreadableAmount(params.documentTotal, params.lines),
   )
   if (valid || !errorKey) return true
   // Required fields are marked at the field (AUT-1546); other errors keep the toast.

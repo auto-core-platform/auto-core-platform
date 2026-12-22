@@ -20,7 +20,8 @@ import { useDuplicateBillNumber } from '@/api/usePurchaseBillDuplicate'
 import type { PurchaseBillFormModel } from '../form-model'
 import type { PurchaseBillFormErrorKey } from '../hooks/usePurchaseBillForm'
 import { useVendorChangeConfirm } from '../hooks/useVendorChangeConfirm'
-import { isDueBeforeInvoiceDate } from '../bill-utils'
+import { isDueBeforeInvoiceDate, isUnreadableAmount } from '../bill-utils'
+import { PurchaseBillAmountError } from './PurchaseBillAmountError'
 import { SkontoText } from './SkontoText'
 
 function FieldError({ id, messageKey }: { id: string; messageKey?: PurchaseBillFormErrorKey }) {
@@ -72,6 +73,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
 
   const vendorChange = useVendorChangeConfirm(form.vendorId, form.lines.length, form.applyVendorChange)
   const dueBeforeInvoice = isDueBeforeInvoiceDate(form.invoiceDate, form.dueDate)
+  const unreadableTotal = isUnreadableAmount(form.documentTotal)
   const [checkedNumber, setCheckedNumber] = useState('')
   const duplicate = useDuplicateBillNumber(
     form.vendorId,
@@ -183,11 +185,15 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
             inputMode="decimal"
             value={form.documentTotal}
             placeholder="0,00"
+            aria-invalid={unreadableTotal ? true : undefined}
+            aria-describedby={unreadableTotal ? 'documentTotal-error' : undefined}
+            className="aria-[invalid=true]:border-destructive max-md:min-h-11"
             onChange={(event) => {
               form.setDocumentTotal(event.target.value)
               form.queueSave({ documentTotal: event.target.value })
             }}
           />
+          {unreadableTotal && <PurchaseBillAmountError id="documentTotal-error" />}
         </div>
       </div>
       {form.skonto && (
