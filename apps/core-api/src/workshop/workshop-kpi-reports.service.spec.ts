@@ -3438,7 +3438,9 @@ describe('WorkshopKpiReportsService.getReport split by clocked time (AUT-3942)',
     });
   }
 
-  async function rows(fixture: ReturnType<typeof billedTask>) {
+  async function rows(
+    fixture: ReturnType<typeof billedTask>,
+  ): Promise<Record<string, Array<string | null>>> {
     const report = await fixture.service.getReport(query, {
       mechanicDetail: true,
     });
