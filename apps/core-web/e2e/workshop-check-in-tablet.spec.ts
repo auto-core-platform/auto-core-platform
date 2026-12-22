@@ -555,6 +555,7 @@ for (const width of [375, 1280]) {
       await mockRetryBase(page)
       let uploadAllowed = false
       let uploads = 0
+      let failedUploads = 0
       await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${RETRY_ORDER_ID}/check-in`), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(retryCheckIn()) }),
       )
@@ -564,6 +565,7 @@ for (const width of [375, 1280]) {
           return
         }
         if (!uploadAllowed) {
+          failedUploads += 1
           await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) })
           return
         }
@@ -582,6 +584,8 @@ for (const width of [375, 1280]) {
       const fixture = await readFile(new URL('../../../apps/core-api/src/common/media/fixtures/gps-oriented.jpg', import.meta.url))
       await page.getByTestId('check-in-camera-input').setInputFiles({ name: 'check-in.jpg', mimeType: 'image/jpeg', buffer: fixture })
       const retry = page.getByTestId('check-in-step-condition').getByRole('button', { name: deWorkshop.checkIn.actions.retry })
+      // The queue retries twice by itself (after 1 s and 4 s). Until then an automatic upload can take the entry away before the click.
+      await expect.poll(() => failedUploads, { timeout: 15_000 }).toBeGreaterThanOrEqual(3)
       await expect(retry).toBeVisible({ timeout: 15_000 })
       await expectPaletteActions(page, [deWorkshop.checkIn.actions.retryUploadsPalette], async () => {
         await testInfo.attach(`registry-parity-check-in-retry-uploads-palette-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
