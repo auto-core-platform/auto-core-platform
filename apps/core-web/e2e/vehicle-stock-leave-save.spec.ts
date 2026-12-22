@@ -117,9 +117,6 @@ async function openSale(page: Page, { refuse = false } = {}) {
   return calls;
 }
 
-const attach = async (page: Page, name: string) =>
-  test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' });
-
 const sidebarCustomers = (page: Page) => page.locator('a[href="/customers"]').first();
 
 async function searchToCustomers(page: Page) {
@@ -147,7 +144,7 @@ for (const { side, open, price, path, back, typed } of sides) {
   test.describe(`Vehicle ${side}: the last price is saved on leaving (AUT-3571)`, () => {
     test.use({ viewport: { width: 1280, height: 800 } });
 
-    test('WHEN a menu link is clicked right after typing THEN the price is saved and the page changes', async ({ page }) => {
+    test('WHEN a menu link is clicked right after typing THEN the price is saved and the page changes', async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       const calls = await open(page);
       await page.getByLabel(price).fill(typed);
@@ -155,31 +152,31 @@ for (const { side, open, price, path, back, typed } of sides) {
       await expect(page).toHaveURL(/\/customers/);
       expect(calls).toEqual([`save ${typed}`]);
       await expect(page.getByRole('alertdialog')).toHaveCount(0);
-      await attach(page, `aut3571-${side}-menu-saved-de-1280`);
+      await testInfo.attach(`aut3571-${side}-menu-saved-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
       expect(errors).toEqual([]);
     });
 
-    test('WHEN Strg+K leads away right after typing THEN the price is saved', async ({ page }) => {
+    test('WHEN Strg+K leads away right after typing THEN the price is saved', async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       const calls = await open(page);
       await page.getByLabel(price).fill(typed);
       await searchToCustomers(page);
       await expect(page).toHaveURL(/\/customers/);
       expect(calls).toEqual([`save ${typed}`]);
-      await attach(page, `aut3571-${side}-strgk-saved-de-1280`);
+      await testInfo.attach(`aut3571-${side}-strgk-saved-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
       expect(errors).toEqual([]);
     });
 
-    test('WHEN the back button is used right after typing THEN the price is saved', async ({ page }) => {
+    test('WHEN the back button is used right after typing THEN the price is saved', async ({ page }, testInfo) => {
       const calls = await open(page);
       await page.getByLabel(price).fill(typed);
       await page.getByRole('button', { name: back }).click();
       await expect(page).not.toHaveURL(path);
       expect(calls).toEqual([`save ${typed}`]);
-      await attach(page, `aut3571-${side}-back-button-saved-de-1280`);
+      await testInfo.attach(`aut3571-${side}-back-button-saved-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
-    test('WHEN browser back is used right after typing THEN the price is saved', async ({ page }) => {
+    test('WHEN browser back is used right after typing THEN the price is saved', async ({ page }, testInfo) => {
       const calls = await open(page);
       // A second history entry of the same document, so "back" is a popstate and not a page load.
       await page.evaluate(() => {
@@ -192,11 +189,11 @@ for (const { side, open, price, path, back, typed } of sides) {
       await expect.poll(() => calls).toEqual([`save ${typed}`]);
       await expect(page.getByRole('alertdialog')).toHaveCount(0);
       await expect(page.getByLabel(price)).toHaveValue(typed);
-      await attach(page, `aut3571-${side}-browser-back-saved-de-1280`);
+      await testInfo.attach(`aut3571-${side}-browser-back-saved-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     for (const width of [375, 1280]) {
-      test(`WHEN saving is refused on leaving THEN a dialog names the reason and the page stays at ${width}px`, async ({ page }) => {
+      test(`WHEN saving is refused on leaving THEN a dialog names the reason and the page stays at ${width}px`, async ({ page }, testInfo) => {
         const errors = trackErrors(page, badRequest(side));
         await open(page, { refuse: true });
         await page.setViewportSize({ width, height: 800 });
@@ -206,20 +203,20 @@ for (const { side, open, price, path, back, typed } of sides) {
         await expect(dialog).toContainText(p.leave.title);
         await expect(dialog).toContainText(REFUSAL);
         await expect(page).toHaveURL(path);
-        await attach(page, `aut3571-${side}-save-refused-de-${width}`);
+        await testInfo.attach(`aut3571-${side}-save-refused-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
         await dialog.getByRole('button', { name: p.leave.stay }).click();
         await expect(page.getByLabel(price)).toHaveValue(typed);
         expect(errors).toEqual([]);
       });
     }
 
-    test('WHEN the price is emptied and the page is left THEN a dialog asks', async ({ page }) => {
+    test('WHEN the price is emptied and the page is left THEN a dialog asks', async ({ page }, testInfo) => {
       const calls = await open(page);
       await page.getByLabel(price).fill('');
       await sidebarCustomers(page).click();
       await expect(page.getByRole('alertdialog')).toContainText(p.leave.title);
       expect(calls).toEqual([]);
-      await attach(page, `aut3571-${side}-price-empty-de-1280`);
+      await testInfo.attach(`aut3571-${side}-price-empty-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   });
 }
@@ -227,34 +224,34 @@ for (const { side, open, price, path, back, typed } of sides) {
 test.describe('Vehicle purchase: Einbuchen uses the shown price (AUT-3571)', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('WHEN the price is changed and Einbuchen is clicked at once THEN the new price is received', async ({ page }) => {
+  test('WHEN the price is changed and Einbuchen is clicked at once THEN the new price is received', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     const calls = await openPurchase(page);
     await page.getByLabel(p.purchasePrice).fill('8000');
     await page.getByRole('button', { name: p.receive }).click();
     await expect(page.getByText(p.receivedSuccess)).toBeVisible();
     expect(calls).toEqual(['save 8000', 'receive 8000']);
-    await attach(page, 'aut3571-purchase-receive-new-price-de-375');
+    await testInfo.attach('aut3571-purchase-receive-new-price-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     expect(errors).toEqual([]);
   });
 
-  test('WHEN saving is refused on Einbuchen THEN nothing is received and the reason is shown', async ({ page }) => {
+  test('WHEN saving is refused on Einbuchen THEN nothing is received and the reason is shown', async ({ page }, testInfo) => {
     const errors = trackErrors(page, badRequest('purchase'));
     const calls = await openPurchase(page, { refuse: true });
     await page.getByLabel(p.purchasePrice).fill('8000');
     await page.getByRole('button', { name: p.receive }).click();
     await expect(page.getByText(REFUSAL).first()).toBeVisible();
     expect(calls).toEqual([]);
-    await attach(page, 'aut3571-purchase-receive-save-refused-de-375');
+    await testInfo.attach('aut3571-purchase-receive-save-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     expect(errors).toEqual([]);
   });
 
-  test('WHEN the price is emptied and Einbuchen is clicked THEN the old price is not received', async ({ page }) => {
+  test('WHEN the price is emptied and Einbuchen is clicked THEN the old price is not received', async ({ page }, testInfo) => {
     const calls = await openPurchase(page);
     await page.getByLabel(p.purchasePrice).fill('');
     await page.getByRole('button', { name: p.receive }).click();
     await expect(page.getByText(p.missingHint.replace('{{fields}}', p.purchasePrice)).first()).toBeVisible();
     expect(calls).toEqual([]);
-    await attach(page, 'aut3571-purchase-receive-price-empty-de-375');
+    await testInfo.attach('aut3571-purchase-receive-price-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
