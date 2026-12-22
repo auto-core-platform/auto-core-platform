@@ -1,9 +1,10 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { LeaveDayPart, LeaveType } from '@prisma/client';
 import type {
   EmployeeRole,
   LeaveRequest,
   LeaveRequestStatus,
+  Prisma,
 } from '@prisma/client';
 import type { LeaveRequestResponseDto } from './dto/hr-leave.dto.js';
 
@@ -36,7 +37,6 @@ export interface LeaveBalanceAdjustmentInput {
   currentYear: number;
   allowanceMinutes?: number;
   carryoverMinutes?: number;
-  defaultAllowanceMinutes: number;
   hiredOn?: Date | null;
 }
 
@@ -69,6 +69,24 @@ export const LEAVE_ERROR_CODES = {
   NO_WORK_SCHEDULE: 'LEAVE_NO_WORK_SCHEDULE',
   CANCELLED_NOT_EDITABLE: 'LEAVE_CANCELLED_NOT_EDITABLE',
 } as const;
+
+/**
+ * Serializes leave bookings, balance edits and schedule conversions per employee: the no-op write takes the row
+ * lock of the employee, which is held until the surrounding transaction ends. Take it before the reads it protects.
+ */
+export async function lockEmployeeForLeave(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  employeeId: string,
+): Promise<void> {
+  const locked = await tx.employee.updateMany({
+    where: { id: employeeId, tenant_id: tenantId },
+    data: { updatedAt: new Date() },
+  });
+  if (locked.count === 0) {
+    throw new NotFoundException(`Employee ${employeeId} not found`);
+  }
+}
 
 /** Half days exist for single-day bookings only; a range is always charged in full. */
 export function resolveDayPart(
