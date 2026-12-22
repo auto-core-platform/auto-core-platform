@@ -21,6 +21,7 @@ import {
 } from './invoice-split-creation.helpers.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
+import { lockInvoiceRowForUpdate } from './invoice-snapshot-commit.service.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
@@ -260,8 +261,11 @@ export async function executeRegenerateDraftInvoice(
   params: { tenantId: string; invoiceId: string },
 ) {
   const { tenantId, invoiceId } = params;
+  const unlocked = await findDraft(tx, tenantId, invoiceId);
+  const order = await loadLockedOrderForDraft(tx, tenantId, unlocked);
+  // AUT-3317: an issue or a discount change may have committed while waiting; same lock order as issue.
+  await lockInvoiceRowForUpdate(tx, tenantId, invoiceId);
   const draft = await findDraft(tx, tenantId, invoiceId);
-  const order = await loadLockedOrderForDraft(tx, tenantId, draft);
   assertOrderInvoiceable(order, { splitInvoicing: true });
   const lines = await loadCurrentLines(tx, tenantId, draft, order);
   if (!lines) {
@@ -338,7 +342,7 @@ export async function executeDiscardDraftInvoice(
     },
   });
   if (deleted.count !== 1) {
-    throw new ConflictException('Invoice was already transitioned');
+    throw invoiceNotDraft();
   }
   return { id: draft.id, discarded: true as const };
 }
