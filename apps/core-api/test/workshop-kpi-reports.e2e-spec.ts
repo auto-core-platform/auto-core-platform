@@ -144,13 +144,13 @@ describe('Workshop KPI reports (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`).expect(400);
   });
   // AUT-3939: credit_notes.date is a calendar date, so the range is compared by calendar day, not by UTC instants.
-  // Last year of the run: the months are closed and their weekdays do not matter.
-  const year = new Date().getUTCFullYear() - 1;
-  const day = (monthDay: string) => `${year}-${monthDay}`;
+  // Fixed closed years in which the last day and the next day are in different ISO weeks (Sunday, Monday).
+  // In a shared week a wrongly counted credit note lands in an existing row, so totals and rows would match.
+  const day = (year: number, monthDay: string) => `${year}-${monthDay}`;
 
   describe.each([
-    { season: 'winter time', code: 'CN-W', first: day('11-01'), invoiced: day('11-10'), last: day('11-30'), next: day('12-01'), until: day('12-20') },
-    { season: 'summer time', code: 'CN-S', first: day('06-01'), invoiced: day('06-10'), last: day('06-30'), next: day('07-01'), until: day('07-20') },
+    { season: 'winter time', code: 'CN-W', first: day(2025, '11-01'), invoiced: day(2025, '11-10'), last: day(2025, '11-30'), next: day(2025, '12-01'), until: day(2025, '12-20') },
+    { season: 'summer time', code: 'CN-S', first: day(2024, '06-01'), invoiced: day(2024, '06-10'), last: day(2024, '06-30'), next: day(2024, '07-01'), until: day(2024, '07-20') },
   ])('credit note dates at the range boundaries (Vienna $season)', ({ code, first, invoiced, last, next, until }) => {
     let siteId: string;
 
@@ -189,8 +189,13 @@ describe('Workshop KPI reports (e2e)', () => {
       }
     });
 
-    it('returns the same figures on the mechanics route used by the dashboard card', async () => {
-      expect((await kpis(first, last, 'mechanic', MECHANICS_PATH)).totals).toMatchObject({ labor_net_revenue: '500.00', sold_hours: '5.00' });
+    it('returns the same figures for the dashboard card request as for the report page', async () => {
+      // Card: default route grouped by mechanic. Report page with mechanic detail: the mechanics route.
+      const card = await kpis(first, last, 'mechanic');
+      const page = await kpis(first, last, 'mechanic', MECHANICS_PATH);
+
+      expect(card.totals).toMatchObject({ labor_net_revenue: '500.00', sold_hours: '5.00' });
+      expect(card.totals).toEqual(page.totals);
     });
   });
 
