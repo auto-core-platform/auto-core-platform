@@ -4474,7 +4474,7 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopController_handOverVehicle"];
-        delete?: never;
+        delete: operations["WorkshopController_revertVehicleHandover"];
         options?: never;
         head?: never;
         patch?: never;
@@ -12740,8 +12740,12 @@ export interface components {
             accountNumber: string | null;
             matchedOn: ("name" | "email")[];
         };
+        VendorExpectedDto: {
+            contacts?: Record<string, never>[];
+        };
         UpdateVendorDto: {
             contacts?: components["schemas"]["VendorContactDto"][];
+            expected?: components["schemas"]["VendorExpectedDto"];
         };
         VendorPayablesDto: {
             /** @description Open amount of all posted bills */
@@ -12971,7 +12975,7 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "INTERVAL_FROM_INSPECTION";
+        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "ANNUAL_VEHICLE" | "INTERVAL_FROM_INSPECTION";
         PickerlNextSuggestionDto: {
             /**
              * @description Inspection date (UTC)
@@ -13125,6 +13129,8 @@ export interface components {
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
+            /** @description Pickerl due every year (AUT-3664). */
+            pickerl_annual?: boolean;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -15877,6 +15883,8 @@ export interface components {
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
+            /** @description Pickerl due every year (AUT-3664). */
+            pickerl_annual?: boolean;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -15967,6 +15975,8 @@ export interface components {
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
+            /** @description Pickerl due every year (AUT-3664). */
+            pickerl_annual?: boolean;
             emission_class?: string | null;
             customer: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -16043,6 +16053,8 @@ export interface components {
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
+            /** @description Pickerl due every year (AUT-3664). */
+            pickerl_annual?: boolean;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -16296,6 +16308,10 @@ export interface components {
              * @enum {string}
              */
             handover?: "ALL" | "OPEN_TASKS_ONLY";
+            /** @description Mechanic the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check. */
+            expectedMechanicId?: string | null;
+            /** @description Bay the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check. */
+            expectedBayId?: string | null;
         };
         /** @enum {string} */
         WorkshopOrderPurpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
@@ -20033,6 +20049,8 @@ export interface components {
             nova_class?: "NOT_SET" | "STANDARD" | "ELECTRIC_EXEMPT" | "OTHER" | null;
             /** @description Emission class (e.g. Euro 6d) */
             emission_class?: string | null;
+            /** @description Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t). */
+            pickerl_annual?: boolean;
             make: string;
             model: string;
             year: number;
@@ -20124,6 +20142,8 @@ export interface components {
             nova_class?: "NOT_SET" | "STANDARD" | "ELECTRIC_EXEMPT" | "OTHER" | null;
             /** @description Emission class (e.g. Euro 6d) */
             emission_class?: string | null;
+            /** @description Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t). */
+            pickerl_annual?: boolean;
             make?: string;
             model?: string;
             year?: number;
@@ -21555,6 +21575,11 @@ export interface components {
             sku: string | null;
             /** @example Oil Filter */
             name: string | null;
+            /**
+             * @description Unit of the part; decides whole pieces vs. decimals.
+             * @example pcs
+             */
+            unit: string | null;
             /** @example 5.000 */
             requestedQty: string;
             /** @example 5.000 */
@@ -33652,6 +33677,25 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkshopOrderHandoverDto"];
                 };
+            };
+        };
+    };
+    WorkshopController_revertVehicleHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

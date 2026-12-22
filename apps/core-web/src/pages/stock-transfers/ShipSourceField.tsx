@@ -5,7 +5,6 @@ import { useInventoryItem, useInventoryStockByLocation } from '@/api/inventory'
 import type { StorageLocation } from '@/api/locations'
 import type { StockTransfer } from '@/api/stock-transfers'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -13,7 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { formatNumber } from '@/lib/format'
+import { formatNumber, formatQuantityInput } from '@/lib/format'
+import { normalizeGermanQuantity } from '@/lib/german-quantity'
 import { formatLocationLabel, locationDisplayName } from '@/lib/location-label'
 import {
   buildShipSourceOptions,
@@ -24,6 +24,8 @@ import {
   type ShipSourceOption,
   type SplitRow,
 } from './ship-source-options'
+import { bookingQtyIssue } from './stock-transfer-detail-logic'
+import { TransferQtyInput } from './TransferQtyInput'
 import type { TransferLineInputs } from './use-stock-transfer-detail'
 
 interface ShipSourceProps {
@@ -174,15 +176,16 @@ function SplitEditor({ line, rows, options, onChange }: SplitEditorProps) {
               </SelectContent>
             </Select>
           </div>
-          <Input
-            className="h-11 w-20 lg:h-8"
-            type="number"
-            min="0.001"
-            step="0.001"
-            aria-label={t('inventory:stockTransfers.detail.split.qtyLabel', { number: index + 1 })}
-            value={row.quantity}
-            onChange={(event) => update(index, { quantity: event.target.value })}
-          />
+          <div className="w-20 shrink-0">
+            <TransferQtyInput
+              className="h-11 lg:h-8"
+              aria-label={t('inventory:stockTransfers.detail.split.qtyLabel', { number: index + 1 })}
+              value={row.quantity}
+              onValueChange={(quantity) => update(index, { quantity })}
+              issue={bookingQtyIssue(row.quantity, line.unit)}
+              errorId={`split-qty-error-${line.id}-${index}`}
+            />
+          </div>
           {rows.length > 1 && row.locationId !== line.sourceLocationId ? (
             <Button
               variant="ghost"
@@ -199,7 +202,9 @@ function SplitEditor({ line, rows, options, onChange }: SplitEditorProps) {
       ))}
       {complete ? (
         <p className="text-xs text-muted-foreground" data-testid="ship-split-summary">
-          <SplitSummary bins={rows.map((row) => ({ code: codeOf(row.locationId), quantity: row.quantity }))} />
+          <SplitSummary
+            bins={rows.map((row) => ({ code: codeOf(row.locationId), quantity: normalizeGermanQuantity(row.quantity) }))}
+          />
         </p>
       ) : (
         <p role="alert" className="text-xs text-destructive">
@@ -267,7 +272,7 @@ export function ShipSourceField({ line, ctx }: ShipSourceProps) {
             setSplit(
               line.id,
               suggestion ?? [
-                { locationId: first, quantity: String(Number(line.approvedQty)) },
+                { locationId: first, quantity: formatQuantityInput(line.approvedQty) },
                 { locationId: '', quantity: '' },
               ],
             )

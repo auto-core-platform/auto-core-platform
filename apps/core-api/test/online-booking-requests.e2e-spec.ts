@@ -611,4 +611,154 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
     expect(held.bay_id).toBe(rig.id);
     expect(held.bay_id).not.toBe(bayId);
   });
+
+  describe('AUT-3781: accepted requests count through their order', () => {
+    const staffPost = (path: string, body: object = {}) =>
+      request(app.getHttpServer())
+        .post(path)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(body);
+    const setLimits = (data: {
+      daily_online_cap?: number;
+      online_share_percent?: number;
+    }) =>
+      prisma.workshopOnlineBookingSettings.updateMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+        data,
+      });
+    let serial = 0;
+
+    /** A verified hold for a new person and plate. */
+    async function hold(slot: Date, plate?: string) {
+      serial += 1;
+      const id = await pendingRequest(
+        `aut3781-${serial}@example.com`,
+        plate ?? `W 9${serial} ZZ`,
+      );
+      return { id, res: await verify(id, slot) };
+    }
+
+    async function accept(requestId: string, body: object = {}) {
+      const res = await staffPost(
+        `/api/online-booking/requests/${requestId}/accept`,
+        body,
+      ).expect(200);
+      return (res.body as { orderId: string }).orderId;
+    }
+
+    async function booked(slot: Date): Promise<string> {
+      const { id, res } = await hold(slot);
+      expect(res.status).toBe(200);
+      return accept(id);
+    }
+
+    const cancel = (orderId: string) =>
+      staffPost(`/api/workshop/orders/${orderId}/cancel`).expect(200);
+
+    async function expectFull(slot: Date) {
+      const { res } = await hold(slot);
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('ONLINE_BOOKING_CONTACT_WORKSHOP');
+    }
+
+    async function expectBookable(slot: Date) {
+      const { res } = await hold(slot);
+      expect(res.status).toBe(200);
+    }
+
+    afterEach(async () => {
+      await setLimits({ daily_online_cap: 4, online_share_percent: 50 });
+    });
+
+    it('WHEN four accepted online appointments of a day are cancelled THEN a fifth customer can book that day', async () => {
+      await setLimits({ online_share_percent: 100 });
+      const orders: string[] = [];
+      for (const hour of [9, 10, 11, 14]) {
+        orders.push(await booked(slotAt(17, hour)));
+      }
+      await expectFull(slotAt(17, 15));
+
+      for (const orderId of orders) {
+        await cancel(orderId);
+      }
+
+      await expectBookable(slotAt(17, 15));
+    });
+
+    it('WHEN an accepted appointment is moved THEN it counts on the new day and frees the old one', async () => {
+      await setLimits({ daily_online_cap: 1 });
+      const orderId = await booked(slotAt(18, 10));
+      const moved = slotAt(19, 10);
+
+      await request(app.getHttpServer())
+        .patch(`/api/workshop/orders/${orderId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          scheduledStartAt: moved.toISOString(),
+          scheduledEndAt: new Date(moved.getTime() + 3_600_000).toISOString(),
+        })
+        .expect(200);
+
+      await expectFull(slotAt(19, 14));
+      await expectBookable(slotAt(18, 14));
+    });
+
+    it('WHEN a request is added to an existing order THEN it does not count on the released wish day', async () => {
+      await setLimits({ daily_online_cap: 1 });
+      const customer = await prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Attach',
+          last_name: 'Target',
+          type: 'PRIVATE',
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
+        },
+      });
+      const vehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customer.id,
+          make: 'VW',
+          model: 'Golf',
+          year: 2021,
+          plate: 'W 990 AT',
+          plate_normalized: 'W990AT',
+          vin: `VIN-${randomUUID()}`,
+        },
+      });
+      const existing = slotAt(21, 10);
+      const order = await staffPost('/api/workshop/orders', {
+        customerId: customer.id,
+        vehicleId: vehicle.id,
+        status: 'SCHEDULED',
+        bayId,
+        scheduledStartAt: existing.toISOString(),
+        scheduledEndAt: new Date(existing.getTime() + 3_600_000).toISOString(),
+      }).expect(201);
+      const { id, res } = await hold(slotAt(20, 10), 'W 990 AT');
+      expect(res.status).toBe(200);
+
+      await accept(id, { attachToOrderId: (order.body as { id: string }).id });
+
+      await expectBookable(slotAt(20, 14));
+    });
+
+    it('WHEN the online share of a day is used by an accepted appointment THEN cancelling it frees the minutes', async () => {
+      // 15 % of one bay's opening day holds one 60-minute appointment, not two. An earlier case adds a second bay.
+      await prisma.bay.updateMany({
+        where: { tenant_id: tenantId, id: { not: bayId } },
+        data: { is_active: false },
+      });
+      await setLimits({ online_share_percent: 15 });
+      const orderId = await booked(slotAt(22, 10));
+      await expectFull(slotAt(22, 14));
+
+      await cancel(orderId);
+
+      await expectBookable(slotAt(22, 14));
+    });
+  });
 });
