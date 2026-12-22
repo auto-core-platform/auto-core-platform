@@ -1,18 +1,15 @@
 import { PageHeader } from '@/components/layout/PageHeader'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { ArrowLeft } from 'lucide-react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { PurchaseVendorPicker } from './PurchaseVendorPicker'
 import {
-  useCreateVehiclePurchase,
-  useUpdateVehiclePurchase,
   useVehiclePurchase,
   type CreateVehiclePurchaseInput,
 } from '@/api/vehicle-stock'
@@ -21,8 +18,10 @@ import { executeEntityAction } from '@/features/actions/entity-action'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-actions'
-import { getErrorMessage } from '@/lib/error-utils'
-import { normalizeApiError } from '@/api/api-error'
+import { useAutoSaveLeaveGuard } from '@/components/settings/useAutoSaveLeaveGuard'
+import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
+import { usePurchaseAutosave } from './usePurchaseAutosave'
+import { useReceiveAfterSave } from './useReceiveAfterSave'
 import { StockDataDiffDialog } from './StockDataDiffDialog'
 import { PurchaseVehicleLookup } from './PurchaseVehicleLookup'
 import { PurchaseYearField } from './PurchaseYearField'
@@ -39,13 +38,11 @@ import {
   toPurchaseIdentity,
   validatePurchaseIdentity,
 } from './purchase-validation'
-import { PurchaseLeaveDialog, usePurchaseLeaveGuard } from './use-purchase-leave-guard'
+import { PurchaseLeaveDialog } from './use-purchase-leave-guard'
 import { usePurchaseRequiredState } from './use-purchase-required-state'
 import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAction'
 import { PurchaseVinField, usePurchaseVinInStock } from './PurchaseVinField'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
-
-const AUTO_SAVE_DEBOUNCE_MS = 750
 
 type PurchaseForm = PurchaseRegistrationForm & {
   seller_type: 'VENDOR' | 'CUSTOMER'
@@ -136,81 +133,58 @@ export default function VehiclePurchasePage() {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
   const { id = 'new' } = useParams()
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const isNew = id === 'new'
   const { data: existing } = useVehiclePurchase(id)
-  const { mutateAsync: createPurchase } = useCreateVehiclePurchase()
-  const [purchaseId, setPurchaseId] = useState(isNew ? '' : id)
-  const { mutateAsync: updatePurchase } = useUpdateVehiclePurchase(purchaseId)
   const [form, setForm] = useState<PurchaseForm>(emptyForm)
   const { vehicleId: vinInStockId, checkVin, learnFromError } = usePurchaseVinInStock(form.vin)
-  const { receive, stockDiffs, dismissStockDiffs } = useReceiveWithStockDiff(purchaseId, learnFromError)
   const [customer, setCustomer] = useState<Customer | null>(null)
-  const [priceError, setPriceError] = useState<string | null>(null)
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
-  const lastSavedSerialized = useRef<string | null>(null)
-
-  useEffect(() => {
-    if (!existing) return
-    const nextForm = buildPurchaseFormFromExisting(existing)
-    setPurchaseId(existing.id)
-    setForm(nextForm)
-    lastSavedSerialized.current = JSON.stringify(toPayload(nextForm))
-    const nextCustomer = buildCustomerFromExisting(existing)
-    if (nextCustomer) {
-      setCustomer(nextCustomer)
-    }
-  }, [existing])
 
   const payload = useMemo(() => toPayload(form), [form])
   const identityErrors = useMemo(() => validatePurchaseIdentity(form), [form])
   const isDraft = !existing || existing.status === 'DRAFT'
+  const autosave = usePurchaseAutosave({
+    routePurchaseId: id,
+    payload,
+    isDraft,
+    vinInStock: Boolean(vinInStockId),
+    checkVin,
+    learnFromError,
+  })
+  const { purchaseId, saveStatus, priceError, adopt } = autosave
+
+  useEffect(() => {
+    if (!existing) return
+    const nextForm = buildPurchaseFormFromExisting(existing)
+    if (!adopt(existing.id, toPayload(nextForm))) return
+    setForm(nextForm)
+    const nextCustomer = buildCustomerFromExisting(existing)
+    if (nextCustomer) {
+      setCustomer(nextCustomer)
+    }
+  }, [existing, adopt])
+
   const { missingHint, hasUnsaved } = usePurchaseRequiredState(
     form,
     emptyForm,
     isDraft,
-    saveStatus,
     !payload || Boolean(vinInStockId),
   )
-  const leaveGuard = usePurchaseLeaveGuard(hasUnsaved)
-
-  useEffect(() => {
-    if (!isDraft || !payload || vinInStockId) return
-    const serialized = JSON.stringify(payload)
-    if (serialized === lastSavedSerialized.current) return
-    const handle = window.setTimeout(() => {
-      void (async () => {
-        setSaveStatus('saving')
-        try {
-          if (await checkVin()) {
-            setSaveStatus('idle')
-            return
-          }
-          if (!purchaseId) {
-            const created = await createPurchase(payload)
-            setPurchaseId(created.id)
-            lastSavedSerialized.current = serialized
-            navigate(`/vehicle-stock/purchases/${created.id}`, { replace: true })
-          } else {
-            await updatePurchase(payload)
-            lastSavedSerialized.current = serialized
-          }
-          setSaveStatus('saved')
-        } catch (error) {
-          if (learnFromError(error)) {
-            setSaveStatus('idle')
-          } else {
-            setSaveStatus('error')
-            const message = getErrorMessage(error, t('purchase.saveFailed'))
-            const atPrice = normalizeApiError(error)?.violations.some((v) => v.field === 'purchase_price')
-            if (atPrice) setPriceError(message)
-            else toast.error(message)
-          }
-        }
-      })()
-    }, AUTO_SAVE_DEBOUNCE_MS)
-    return () => window.clearTimeout(handle)
-  }, [payload, isDraft, purchaseId, navigate, createPurchase, updatePurchase, checkVin, learnFromError, vinInStockId, t])
+  const leaveGuard = useAutoSaveLeaveGuard({
+    flush: autosave.flush,
+    hasPendingSave: autosave.hasPendingSave,
+    saveFailed: autosave.saveFailed(),
+    isInputInvalid: () => hasUnsaved,
+  })
+  const { receive, stockDiffs, dismissStockDiffs } = useReceiveWithStockDiff(purchaseId, learnFromError)
+  const receiveSaved = useReceiveAfterSave({
+    flush: autosave.flush,
+    receive,
+    complete: Boolean(payload),
+    form,
+    stored: existing ? buildPurchaseFormFromExisting(existing) : null,
+    incompleteReason: missingHint || t('purchase.saveFailed'),
+  })
 
   const access = useActionAccess()
   const purchaseActions = useMemo(() => createVehiclePurchaseActions(t), [t])
@@ -219,7 +193,7 @@ export default function VehiclePurchasePage() {
     () => ({ id: purchaseId, isDraft: isDraft && !vinInStockId }),
     [isDraft, purchaseId, vinInStockId],
   )
-  const purchaseRunContext = useMemo(() => ({ navigate, receive }), [navigate, receive])
+  const purchaseRunContext = useMemo(() => ({ navigate, receive: receiveSaved }), [navigate, receiveSaved])
   const publishedActions = useMemo(
     () => (purchaseId ? [purchaseActions.back, purchaseActions.receive] : []),
     [purchaseActions.back, purchaseActions.receive, purchaseId],
@@ -244,9 +218,7 @@ export default function VehiclePurchasePage() {
             className="max-sm:min-h-11 max-sm:min-w-11"
             aria-label={t('purchase.backAria')}
             data-action-id={purchaseActions.back.id}
-            onClick={() =>
-              leaveGuard.leave(() => executeEntityAction(purchaseActions.back, purchaseRecord, purchaseRunContext))
-            }
+            onClick={() => executeEntityAction(purchaseActions.back, purchaseRecord, purchaseRunContext)}
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -387,7 +359,7 @@ export default function VehiclePurchasePage() {
             aria-invalid={priceError ? true : undefined}
             aria-describedby={priceError ? 'purchase-price-invalid' : undefined}
             onChange={(event) => {
-              setPriceError(null)
+              autosave.clearPriceError()
               setForm((current) => ({ ...current, purchase_price: event.target.value }))
             }}
           />
@@ -403,7 +375,12 @@ export default function VehiclePurchasePage() {
           onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
         />
       </div>
-      <PurchaseLeaveDialog open={leaveGuard.dialogOpen} onCancel={leaveGuard.cancel} onDiscard={leaveGuard.discard} />
+      <PurchaseLeaveDialog
+        open={leaveGuard.dialogOpen}
+        reason={autosave.failureReason}
+        onCancel={leaveGuard.cancel}
+        onDiscard={leaveGuard.discard}
+      />
       <StockDataDiffDialog
         diffs={stockDiffs}
         onConfirm={() => void receive(purchaseId, true)}

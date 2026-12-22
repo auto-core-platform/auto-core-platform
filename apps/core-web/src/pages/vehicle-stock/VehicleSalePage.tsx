@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useAutoSaveLeaveGuard } from '@/components/settings/useAutoSaveLeaveGuard'
+import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
+import { PurchaseLeaveDialog } from './use-purchase-leave-guard'
 import { Input } from '@/components/ui/input'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import {
@@ -94,7 +97,7 @@ function useVehicleSaleRegistryActions({
   onDownload: () => void
   onFinalize: () => void
 }) {
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const access = useActionAccess()
   const canDownloadKaufvertrag = selectEffectiveCapabilities(useAuthSession()?.data)?.kaufvertragAt === true
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
@@ -151,6 +154,12 @@ export default function VehicleSalePage() {
     existing,
     facts: form.facts,
     enabled: !locked && !isVehicleSaleUnsupportedRole(vehicle) && form.hasRequiredFacts && form.garantie.valid,
+  })
+  const leaveGuard = useAutoSaveLeaveGuard({
+    flush: draft.flush,
+    hasPendingSave: draft.hasPendingSave,
+    saveFailed: draft.saveFailed(),
+    isInputInvalid: () => !locked && draft.hasUnsavableEdit(),
   })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
@@ -277,6 +286,12 @@ export default function VehicleSalePage() {
 
       <VehicleSaleTaxPreview sale={existing} vehicle={vehicle} />
       <VehicleSaleTradeInSummary sale={existing} />
+      <PurchaseLeaveDialog
+        open={leaveGuard.dialogOpen}
+        reason={draft.failureReason}
+        onCancel={leaveGuard.cancel}
+        onDiscard={leaveGuard.discard}
+      />
     </div>
   )
 }
