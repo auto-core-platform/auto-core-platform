@@ -63,13 +63,13 @@ export function LaborOperationsSection() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Input
+            <Input data-list-filter
               aria-label={t('labor.workValues.searchAria')}
               placeholder={t('labor.workValues.searchPlaceholder')}
               value={search}
               onChange={(event) => resetPage(setSearch)(event.target.value)}
             />
-            <select
+            <select data-list-filter
               aria-label={t('labor.workValues.category')}
               value={categoryId}
               onChange={(event) => resetPage(setCategoryId)(event.target.value)}
