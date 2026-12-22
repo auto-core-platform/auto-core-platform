@@ -70129,6 +70129,12 @@
             "nullable": true,
             "example": "Oil Filter"
           },
+          "unit": {
+            "type": "string",
+            "nullable": true,
+            "example": "pcs",
+            "description": "Unit of the part; decides whole pieces vs. decimals."
+          },
           "requestedQty": {
             "type": "string",
             "example": "5.000"
@@ -70202,6 +70208,7 @@
           "catalogItemId",
           "sku",
           "name",
+          "unit",
           "requestedQty",
           "approvedQty",
           "shippedQty",
