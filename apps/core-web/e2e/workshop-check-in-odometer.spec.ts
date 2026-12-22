@@ -7,7 +7,7 @@ import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
 const ORDER_ID = 'ws-check-in-km-1'
 
-async function open(page: Page, lastOdometer: number | null, beforeLast: () => Promise<number> = async () => 200) {
+async function open(page: Page, lastOdometer: number | null, { beforeLast = async () => 200, waitForIdle = true }: { beforeLast?: () => Promise<number>; waitForIdle?: boolean } = {}) {
   const saved: Array<number | undefined> = []
   const failures: string[] = []
   // Unmocked shell requests end in "Failed to load resource" (no backend); script errors and the flow's own requests count.
@@ -52,9 +52,11 @@ async function open(page: Page, lastOdometer: number | null, beforeLast: () => P
     const status = await beforeLast()
     await r.fulfill({ ...json({ odometer: lastOdometer, recordedAt: null, orderNumber: null, source: lastOdometer === null ? null : 'VEHICLE' }), status })
   })
-  await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
+  const navigation = new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
+  // navigate() waits for an idle network; a held request would run into the app's read timeout first.
+  if (waitForIdle) await navigation
   const field = page.locator('#check-in-odometer')
-  await expect(field).toHaveValue('120.000')
+  await expect(field).toHaveValue('120.000', { timeout: 15_000 })
   /** The stored value once every autosave has gone out. */
   const stored = async () => {
     await page.waitForTimeout(1500)
@@ -64,7 +66,7 @@ async function open(page: Page, lastOdometer: number | null, beforeLast: () => P
     await field.fill('')
     await field.pressSequentially(text, { delay: 30 })
   }
-  return { field, saved, failures, stored, retype }
+  return { field, saved, failures, stored, retype, navigation }
 }
 
 for (const width of [375, 1280]) {
@@ -123,11 +125,14 @@ for (const width of [375, 1280]) {
     test('WHEN the last reading arrives after the typing THEN the lower value is still not saved', async ({ page }, testInfo) => {
       let release = () => {}
       const gate = new Promise<void>((resolve) => { release = resolve })
-      const { saved, stored, retype } = await open(page, 150000, async () => { await gate; return 200 })
+      const { saved, stored, retype, navigation } = await open(page, 150000, { beforeLast: async () => { await gate; return 200 }, waitForIdle: false })
       await retype('125.000')
       expect(await stored()).toBe(120000)
       await expect(page.getByTestId('check-in-next')).toHaveAttribute('aria-disabled', 'true')
+      // Still loading, not given up: the value is held, not saved as "unavailable".
+      await expect(page.getByTestId('odometer-last-unavailable')).toHaveCount(0)
       release()
+      await navigation
       await expect(page.getByRole('button', { name: deWorkshop.checkIn.odometer.confirm })).toBeVisible()
       expect(await stored()).toBe(120000)
       expect(saved).not.toContain(125000)
@@ -135,7 +140,7 @@ for (const width of [375, 1280]) {
     })
 
     test('WHEN the last reading cannot be loaded THEN the value is saved and the field says so', async ({ page }, testInfo) => {
-      const { stored, retype } = await open(page, null, async () => 500)
+      const { stored, retype } = await open(page, null, { beforeLast: async () => 500 })
       await expect(page.getByTestId('odometer-last-unavailable')).toHaveText(deWorkshop.checkIn.odometer.lastUnavailable, { timeout: 15_000 })
       await retype('125.000')
       expect(await stored()).toBe(125000)
