@@ -97,8 +97,31 @@ describe('CheckInSignaturePad', () => {
       </I18nextProvider>,
     )
     expect(padRef.current?.hasInk()).toBe(kept)
-    expect(onInkChange.mock.calls).toEqual(kept ? [[true]] : [])
+    expect(onInkChange.mock.calls).toEqual([[kept]])
     expect(onClear).toHaveBeenCalledTimes(kept ? 0 : 1)
+  })
+
+  it('drops ink as soon as the entries change while the pad is open', () => {
+    const inkRef = { current: { strokes: [[{ x: 1, y: 1 }, { x: 9, y: 9 }]], basis: 'signed' } }
+    const padRef = createRef<CheckInSignaturePadHandle | null>()
+    const pad = (basis: string) => (
+      <I18nextProvider i18n={i18n}>
+        <CheckInSignaturePad
+          readOnly={false}
+          signedByName=""
+          onSignedByNameChange={vi.fn()}
+          acknowledged={false}
+          onAcknowledgedChange={vi.fn()}
+          padRef={padRef}
+          inkRef={inkRef}
+          inkBasis={basis}
+        />
+      </I18nextProvider>
+    )
+    const { rerender } = render(pad('signed'))
+    expect(padRef.current?.hasInk()).toBe(true)
+    rerender(pad('changed'))
+    expect(padRef.current?.hasInk()).toBe(false)
   })
 
   it('updates signer name on input', () => {

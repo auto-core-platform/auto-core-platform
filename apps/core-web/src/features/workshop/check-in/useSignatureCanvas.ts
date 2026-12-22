@@ -18,7 +18,7 @@ type Options = {
   onSignatureCanvasClear?: () => void
   /** Outlives the pad, so the signature survives leaving the step. */
   inkRef?: React.RefObject<SignatureInk>
-  /** Ink signed against other entries is dropped when the pad opens. */
+  /** What the ink is signed against; ink signed against anything else is dropped. */
   inkBasis?: string
 }
 
@@ -75,27 +75,25 @@ export function useSignatureCanvas({
     return () => observer.disconnect()
   }, [resizeCanvas])
 
-  // Once per opening of the pad: entries changing while it is open do not wipe the ink under the customer's eyes.
-  useEffect(() => {
-    if (restoredRef.current) return
-    restoredRef.current = true
-    if (!hasSignatureStrokes(inkRef.current)) return
-    if (inkRef.current.basis !== inkBasis) {
-      inkRef.current.strokes = []
-      redraw()
-      onSignatureCanvasClear?.()
-      return
-    }
-    redraw()
-    onInkChange?.(true)
-  }, [inkRef, inkBasis, redraw, onInkChange, onSignatureCanvasClear])
-
   const clearCanvas = useCallback(() => {
     inkRef.current.strokes = []
     redraw()
     onInkChange?.(false)
     onSignatureCanvasClear?.()
   }, [inkRef, redraw, onSignatureCanvasClear, onInkChange])
+
+  // Ink signed against other entries never counts, also when they change while the pad is open.
+  useEffect(() => {
+    const opening = !restoredRef.current
+    restoredRef.current = true
+    if (!hasSignatureStrokes(inkRef.current)) return
+    if (inkRef.current.basis !== inkBasis) {
+      clearCanvas()
+    } else if (opening) {
+      redraw()
+      onInkChange?.(true)
+    }
+  }, [inkRef, inkBasis, redraw, clearCanvas, onInkChange])
 
   useEffect(() => {
     padRef.current = {

@@ -8,6 +8,7 @@ import { CheckInCompleteButton } from './CheckInCompleteButton'
 import { CheckInRegistryButton } from './CheckInRegistryButton'
 import { createRetryCheckInCreateAction } from '@/features/actions/page-control-actions'
 import { useTranslation } from 'react-i18next'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -24,6 +25,7 @@ import {
   useWorkshopCheckInMedia,
   type WorkshopCheckInMedia,
 } from '@/api/workshop-check-in'
+import { waitForInspectionSave } from '@/api/workshop-check-in-inspection-save'
 import { describeWorkshopCheckInError } from './check-in-errors'
 import { CheckInSaveIndicator } from './CheckInSaveIndicator'
 import { CheckInVehicleStep } from './CheckInVehicleStep'
@@ -32,6 +34,7 @@ import { TyreMeasurementSection } from '@/features/tyre-report/TyreMeasurementSe
 import type { TyreMeasurementFormState } from '@/features/tyre-report/TyreMeasurementForm'
 import { CheckInReviewStep } from './CheckInReviewStep'
 import { createSignatureInk } from './signature-ink'
+import { checkInSignatureBasis } from './check-in-signature-basis'
 import { CheckInFooterReasonLine, checkInCompletionGate } from './CheckInFooterReason'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInConflictDialog } from './CheckInConflictDialog'
@@ -293,6 +296,7 @@ function CheckInConflictDialogHost({
 export function WorkshopCheckInFlow({ orderId }: Props) {
   const { t, i18n } = useTranslation('workshop')
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const sessionQuery = useAuthSession()
   const orderQuery = useWorkshopOrder(orderId)
   const checkInIdRef = useRef<string | null>(null)
@@ -633,7 +637,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
 
   const goToStep = async (next: CheckInStep) => {
     await flushBeforeNavigate()
-    setPadHasInk(false)
+    // The signature is compared with the checklist, so a running save has to land first.
+    await waitForInspectionSave(queryClient)
     setNextAttempted(false)
     setStep(next)
   }
@@ -834,7 +839,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           onInkChange={setPadHasInk}
           missing={missingFields}
           signatureInkRef={signatureInkRef}
-          signatureBasis={JSON.stringify([draft, inspectionQuery.data])}
+          signatureBasis={checkInSignatureBasis(draft, inspectionQuery.data, [mediaQuery.data, sessionMedia], offline.queuedPhotos)}
           media={checkInMedia}
           localPreviewUrls={localPreviewUrls}
         />

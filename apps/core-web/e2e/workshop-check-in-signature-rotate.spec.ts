@@ -12,7 +12,7 @@ type Captured = { signaturePng: Buffer | null; errors: string[] }
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
-async function openCheckIn(page: Page): Promise<Captured> {
+async function openCheckIn(page: Page, { withChecklist = false } = {}): Promise<Captured> {
   const captured: Captured = { signaturePng: null, errors: [] }
   page.on('console', (message) => {
     if (message.type() === 'error') captured.errors.push(message.text())
@@ -35,7 +35,7 @@ async function openCheckIn(page: Page): Promise<Captured> {
     warning_lights: [],
     odometer: 88000,
     fuel_level: 60,
-    inspection_id: null,
+    inspection_id: withChecklist ? 'inspection-1' : null,
     content_sha256: null,
     completed_at: null,
     pdf_sha256: null,
@@ -61,11 +61,28 @@ async function openCheckIn(page: Page): Promise<Captured> {
   await page.route(route('/check-in/media'), (r) => {
     if (r.request().method() !== 'POST') return r.fulfill(json({ data: [] }))
     const body = r.request().postDataBuffer()!
+    // A photo keeps the id the client gave it, as on the server.
+    if (!body.includes('CHECK_IN_SIGNATURE')) {
+      const id = /name="client_upload_id"\r\n\r\n([^\r]+)/.exec(body.toString('latin1'))?.[1]
+      return r.fulfill(json({ id, purpose: 'CHECK_IN', preview_url: null, processing_status: 'READY' }))
+    }
     captured.signaturePng = body.subarray(body.indexOf('\x89PNG', 0, 'latin1'), body.indexOf('IEND') + 8)
     return r.fulfill(json({ id: 'media-signature', purpose: 'CHECK_IN_SIGNATURE', preview_url: null }))
   })
+  const item = { id: 'item-1', label_snapshot: 'Punkt 1', passed: true, notes: null as string | null, is_required: true }
+  await page.route(route('/check-in/inspection'), async (r) => {
+    if (r.request().method() === 'PATCH') {
+      // A slow save: the review step is tapped while it is still running.
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      item.notes = 'Delle'
+      checkIn = { ...checkIn, revision: checkIn.revision + 1 }
+    }
+    await r.fulfill(json({ title: 'Annahme-Check', items: [item] }))
+  })
   await page.route(route('/check-in/complete'), (r) => r.fulfill(json({ ...checkIn, status: 'COMPLETED' })))
 
+  // The photo queue needs an active site.
+  await page.addInitScript(() => window.localStorage.setItem('e2e-active-site-id', 'e2e-site-1'))
   await page.setViewportSize(LANDSCAPE)
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
   await page.getByTestId('check-in-next').click()
@@ -192,5 +209,42 @@ test('AUT-3905: a changed entry drops the signature and asks for a new one', asy
   await expect.poll(async () => (await inkOf(page)).right).toBe(0)
   await page.getByTestId('check-in-signature-error').scrollIntoViewIfNeeded()
   await shot(page, testInfo, 'check-in-signature-dropped-after-change-de-844')
+  expect(captured.errors).toEqual([])
+})
+
+async function expectSignatureDropped(page: Page) {
+  await expect(page.getByTestId('check-in-signature-error')).toHaveText(deWorkshop.checkIn.review.errors.signature)
+  await expect.poll(async () => (await inkOf(page)).right).toBe(0)
+  await page.getByTestId('check-in-signature-error').scrollIntoViewIfNeeded()
+}
+
+test('AUT-3905: a checklist note still being saved drops the signature', async ({ page }, testInfo) => {
+  const captured = await openCheckIn(page, { withChecklist: true })
+  await sign(page)
+
+  await page.getByRole('button', { name: deWorkshop.checkIn.steps.vehicle.nav }).click()
+  await page.getByLabel(deWorkshop.checkIn.inspection.noteFor.replace('{{label}}', 'Punkt 1')).fill('Delle')
+  await page.getByRole('button', { name: deWorkshop.checkIn.steps.review.nav }).click()
+
+  await expectSignatureDropped(page)
+  await shot(page, testInfo, 'check-in-signature-dropped-after-checklist-de-844')
+  expect(captured.errors).toEqual([])
+})
+
+test('AUT-3905: a photo taken after signing drops the signature', async ({ page }, testInfo) => {
+  const captured = await openCheckIn(page)
+  await sign(page)
+
+  await page.getByRole('button', { name: deWorkshop.checkIn.steps.condition.nav }).click()
+  await page.getByTestId('check-in-camera-input').setInputFiles({
+    name: 'scratch.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
+  })
+  await expect(page.getByText(deWorkshop.checkIn.media.queued)).toBeVisible()
+  await page.getByRole('button', { name: deWorkshop.checkIn.steps.review.nav }).click()
+
+  await expectSignatureDropped(page)
+  await shot(page, testInfo, 'check-in-signature-dropped-after-photo-de-844')
   expect(captured.errors).toEqual([])
 })
