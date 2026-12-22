@@ -16,7 +16,8 @@ describe('Invoice numbering concurrency (e2e)', () => {
   });
 
   afterAll(async () => {
-    if (originalWriterFlag === undefined) delete process.env.INVOICE_BRANDING_WRITER_ENABLED;
+    if (originalWriterFlag === undefined)
+      delete process.env.INVOICE_BRANDING_WRITER_ENABLED;
     else process.env.INVOICE_BRANDING_WRITER_ENABLED = originalWriterFlag;
     await disposeSalesInvoiceSuite(suite);
   });
@@ -122,9 +123,7 @@ describe('Invoice numbering concurrency (e2e)', () => {
       ),
     );
 
-    expect(responses.map((res) => res.status)).toEqual(
-      Array(count).fill(200),
-    );
+    expect(responses.map((res) => res.status)).toEqual(Array(count).fill(200));
 
     responses.forEach(({ body }, index) => {
       expect(body.draft_number).toMatch(/^RE-D-[1-9]\d*$/);
@@ -143,6 +142,41 @@ describe('Invoice numbering concurrency (e2e)', () => {
     expect(sequenceNumbers).toEqual(
       Array.from({ length: count }, (_, idx) => expectedStart + idx),
     );
+  });
+
+  // AUT-3469: lowering the next number while invoices finalize never hands out a number twice.
+  it('keeps numbers unique when the next number is lowered during parallel finalizations', async () => {
+    const { app, authToken } = suite;
+    const http = () => app.getHttpServer();
+    const auth = `Bearer ${authToken}`;
+    const drafts: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      drafts.push((await createDraftInvoice(`Lowered item ${i + 1}`)).body.id);
+    }
+    const finalize = (id: string) =>
+      request(http())
+        .put(`/api/sales/invoices/${id}/finalize`)
+        .set('Authorization', auth);
+    const first = await finalize(drafts[0]).expect(200);
+    const highest = Number(first.body.invoice_number.split('-').at(-1));
+    const setNext = (value: number) =>
+      request(http())
+        .patch('/api/finance/settings')
+        .set('Authorization', auth)
+        .send({ next_invoice_number: value });
+    await setNext(highest + 500).expect(200);
+
+    const [lowered, ...finalized] = await Promise.all([
+      setNext(highest + 1),
+      ...drafts.slice(1).map(finalize),
+    ]);
+
+    // Either the lowering won the lock, or an invoice was numbered first and blocks it.
+    expect([200, 409]).toContain(lowered.status);
+    expect(finalized.map((res) => res.status)).toEqual(Array(5).fill(200));
+    const numbers = finalized.map((res) => res.body.invoice_number as string);
+    expect(new Set(numbers).size).toBe(5);
+    expect(numbers).not.toContain(first.body.invoice_number);
   });
 
   // AUT-3468: a prefix without {YYYY} has its own empty circle next to the issued numbers

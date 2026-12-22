@@ -1250,6 +1250,7 @@
     "WORKSHOP_ORDER_ALREADY_INVOICED": "Der Auftrag ist bereits abgerechnet.",
     "WORKSHOP_ORDER_CLOSED": "Ein abgeschlossener Auftrag benötigt keine weitere Mitteilung.",
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": "Das Fahrzeug kann nur bei einem abgeschlossenen Auftrag übergeben werden.",
+    "WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED": "Die Übergabe eines verrechneten Auftrags lässt sich nicht zurücknehmen.",
     "WORKSHOP_ORDER_NOT_CANCELLABLE": "Dieser Auftrag kann nicht mehr storniert werden.",
     "WORKSHOP_ORDER_NOT_COMPLETED": "Die Abhol-E-Mail kann nur gesendet werden, wenn der Auftrag abgeschlossen ist.",
     "WORKSHOP_ORDER_NOT_ESTIMATABLE": "Dieser Auftrag ist nicht mehr offen. Kostenvoranschläge werden nur für offene Aufträge gesendet.",
