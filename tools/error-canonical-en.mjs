@@ -250,6 +250,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The vehicle no longer belongs to the buyer or was sold again.",
   VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK:
     'New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.',
+  VEHICLE_RESERVATION_CHANGED:
+    'The reservation was changed in the meantime. Check it and try again.',
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:
     'This vehicle is reserved for {{customerName}}. Select that customer as the buyer or release the reservation first.',
   GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW:
