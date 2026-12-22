@@ -270,6 +270,19 @@
         "complete": "Abschließen",
         "done": "Status aktualisiert"
       },
+      "cancel": {
+        "action": "Stornieren",
+        "title": "Auftrag {{orderNumber}} stornieren",
+        "hintLabel": "Folgen der Stornierung",
+        "effect": "Kommissionierte Teile gehen an ihren Lagerplatz zurück. Die Positionen bleiben lesbar. Eine Stornierung lässt sich nicht zurücknehmen.",
+        "reasonLabel": "Grund",
+        "reasonPlaceholder": "z. B. Kunde braucht die Teile nicht",
+        "reasonRequired": "Grund angeben",
+        "back": "Abbrechen",
+        "submit": "Auftrag stornieren",
+        "done": "Auftrag storniert",
+        "cardTitle": "Stornogrund"
+      },
       "releasePicks": "Kommissionierung zurücksetzen",
       "releasePicksTitle": "Kommissionierung zurücksetzen?",
       "releasePicksConfirm": "Die Teile gehen zurück an ihren Lagerplatz.",

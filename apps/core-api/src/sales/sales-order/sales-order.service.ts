@@ -60,12 +60,24 @@ import {
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
+import {
+  lockSalesOrderRow,
+  SALES_ORDER_CANCELLED_CODE,
+  SALES_ORDER_CANCELLED_MESSAGE,
+} from '../helpers/sales-order-cancel.helpers.js';
 
 function orderAlreadyHasInvoice(invoiceId?: string) {
   return new BadRequestException({
     code: 'SALES_ORDER_HAS_INVOICE',
     message: 'Order already has an invoice',
     ...(invoiceId ? { invoiceId } : {}),
+  });
+}
+
+function orderIsCancelled() {
+  return new ConflictException({
+    code: SALES_ORDER_CANCELLED_CODE,
+    message: SALES_ORDER_CANCELLED_MESSAGE,
   });
 }
 
@@ -451,6 +463,10 @@ export class SalesOrderService {
       throw orderAlreadyHasInvoice(order.invoice.id);
     }
 
+    if (order.status === SalesOrderStatus.CANCELLED) {
+      throw orderIsCancelled();
+    }
+
     if (order.items.length === 0) {
       throw orderHasNoItems();
     }
@@ -511,6 +527,7 @@ export class SalesOrderService {
           throw new NotFoundException('Sales order site not found');
         }
 
+        await lockSalesOrderRow(tx, tenantId, order.id);
         await ensureSalesOrderInvoiceable(tx, tenantId, orderSiteId, order.id);
 
         const invoice = await tx.invoice.create({
@@ -588,6 +605,44 @@ export class SalesOrderService {
     });
 
     return { id };
+  }
+
+  /**
+   * Ends an order that has no invoice: picked parts go back to their bins, the lines stay readable and the
+   * reason is kept.
+   */
+  async cancel(id: string, reason: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    await this.prisma.$transaction(async (tx) => {
+      await lockSalesOrderRow(tx, tenantId, id);
+      const order = await tx.salesOrder.findFirst({
+        where: {
+          id,
+          tenant_id: tenantId,
+          site_id: { in: authorizedSiteIds },
+        },
+        select: { status: true, invoice: { select: { id: true } } },
+      });
+      if (!order) throw new NotFoundException(`Sales Order ${id} not found`);
+      if (order.status === SalesOrderStatus.CANCELLED) {
+        throw orderIsCancelled();
+      }
+      if (order.invoice || order.status === SalesOrderStatus.INVOICED) {
+        throw orderAlreadyHasInvoice(order.invoice?.id);
+      }
+      await this.salesPicks.releaseForOrder(tx, id);
+      await tx.salesOrder.updateMany({
+        where: { id, tenant_id: tenantId },
+        data: {
+          status: SalesOrderStatus.CANCELLED,
+          cancel_reason: reason,
+          cancelled_at: new Date(),
+        },
+      });
+    });
+
+    return this.findOne(id);
   }
 
   /** "Kommissionierung zurücksetzen": releases the picks of the order or of one line. */

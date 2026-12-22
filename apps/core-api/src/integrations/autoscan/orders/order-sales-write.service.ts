@@ -28,6 +28,8 @@ function asRefusal(
       return orderRefusal(short);
     case 'SALES_PICK_EXCEEDS_LINE':
       return orderRefusal('OVER_ISSUE');
+    case 'SALES_ORDER_CANCELLED':
+      return orderRefusal('SALES_CANCELLED');
     case 'SALES_PICK_ORDER_CLOSED':
       return new NotFoundError('Order not found');
     default:

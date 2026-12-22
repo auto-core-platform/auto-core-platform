@@ -522,6 +522,7 @@ describe('sales-order-update.helpers', () => {
     const tx = {
       salesOrder: {
         updateMany: jest.fn(),
+        findFirst: jest.fn(),
       },
     };
 
@@ -558,6 +559,9 @@ describe('sales-order-update.helpers', () => {
     it('re-checks on the row that no invoice exists when items, customer or vehicle change (AUT-1613)', async () => {
       // An invoice committed after the pre-check: the guarded write matches no row.
       tx.salesOrder.updateMany.mockResolvedValue({ count: 0 });
+      tx.salesOrder.findFirst.mockResolvedValue({
+        status: SalesOrderStatus.INVOICED,
+      });
 
       await expect(
         persistSalesOrderUpdate(tx as never, {
@@ -573,11 +577,32 @@ describe('sales-order-update.helpers', () => {
       expect(tx.salesOrder.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            status: { not: SalesOrderStatus.INVOICED },
+            status: {
+              notIn: [SalesOrderStatus.INVOICED, SalesOrderStatus.CANCELLED],
+            },
             invoice: { is: null },
           }),
         }),
       );
+    });
+
+    it('names the cancellation when a content write loses against it (AUT-3360)', async () => {
+      tx.salesOrder.updateMany.mockResolvedValue({ count: 0 });
+      tx.salesOrder.findFirst.mockResolvedValue({
+        status: SalesOrderStatus.CANCELLED,
+      });
+
+      await expect(
+        persistSalesOrderUpdate(tx as never, {
+          id: 'so-1',
+          tenantId: 'tenant-1',
+          currentStatus: SalesOrderStatus.CONFIRMED,
+          fieldData: { customer_id: 'cust-2' },
+          touchesContent: true,
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'SALES_ORDER_CANCELLED' },
+      });
     });
 
     it('updates fields without status when status is unchanged', async () => {

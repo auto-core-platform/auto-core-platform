@@ -3244,6 +3244,23 @@ export interface paths {
         patch: operations["SalesOrderController_update"];
         trace?: never;
     };
+    "/api/sales-orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an order without an invoice; picked parts return to stock */
+        post: operations["SalesOrderController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-orders/{id}/release-picks": {
         parameters: {
             query?: never;
@@ -13555,7 +13572,7 @@ export interface components {
             id: string;
             order_number: string;
             /** @enum {string} */
-            status: "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+            status: "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             total_amount: string;
             createdAt: string;
         };
@@ -14950,7 +14967,7 @@ export interface components {
             items: components["schemas"]["CreateSalesOrderItemDto"][];
         };
         /** @enum {string} */
-        SalesOrderStatus: "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+        SalesOrderStatus: "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
         SalesOrderItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;
@@ -14990,6 +15007,9 @@ export interface components {
             /** @example 100.00 */
             total_amount: string;
             notes?: string | null;
+            cancel_reason?: string | null;
+            /** Format: date-time */
+            cancelled_at?: string | null;
             items: components["schemas"]["SalesOrderItemResponseDto"][];
             /**
              * @description The number the autoscan scanner reads from the order print.
@@ -15042,6 +15062,10 @@ export interface components {
             siteId?: string;
             /** Format: uuid */
             expectedSiteId?: string;
+        };
+        CancelSalesOrderDto: {
+            /** @description Why the order is cancelled (mandatory). */
+            reason: string;
         };
         ReleaseSalesOrderPicksDto: {
             /**
@@ -30784,7 +30808,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                /** @description One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated. */
+                /** @description One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated. */
                 status?: string;
             };
             header?: {
@@ -30837,7 +30861,7 @@ export interface operations {
             query?: {
                 params?: string;
                 search?: string;
-                /** @description One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated. */
+                /** @description One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated. */
                 status?: string;
             };
             header: {
@@ -30910,6 +30934,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateSalesOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderResponseDto"];
+                };
+            };
+        };
+    };
+    SalesOrderController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelSalesOrderDto"];
             };
         };
         responses: {

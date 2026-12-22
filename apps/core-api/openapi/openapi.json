@@ -10429,7 +10429,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.",
+            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.",
             "schema": {
               "type": "string"
             }
@@ -10492,7 +10492,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.",
+            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.",
             "schema": {
               "type": "string"
             }
@@ -10608,6 +10608,47 @@
             "description": ""
           }
         },
+        "tags": [
+          "SalesOrder"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/cancel": {
+      "post": {
+        "operationId": "SalesOrderController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelSalesOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel an order without an invoice; picked parts return to stock",
         "tags": [
           "SalesOrder"
         ]
@@ -43527,7 +43568,8 @@
               "CONFIRMED",
               "IN_PROGRESS",
               "COMPLETED",
-              "INVOICED"
+              "INVOICED",
+              "CANCELLED"
             ]
           },
           "total_amount": {
@@ -48299,7 +48341,8 @@
           "CONFIRMED",
           "IN_PROGRESS",
           "COMPLETED",
-          "INVOICED"
+          "INVOICED",
+          "CANCELLED"
         ]
       },
       "SalesOrderItemResponseDto": {
@@ -48435,6 +48478,15 @@
           },
           "notes": {
             "type": "string",
+            "nullable": true
+          },
+          "cancel_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelled_at": {
+            "type": "string",
+            "format": "date-time",
             "nullable": true
           },
           "items": {
@@ -48598,6 +48650,19 @@
             "format": "uuid"
           }
         }
+      },
+      "CancelSalesOrderDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the order is cancelled (mandatory).",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "ReleaseSalesOrderPicksDto": {
         "type": "object",

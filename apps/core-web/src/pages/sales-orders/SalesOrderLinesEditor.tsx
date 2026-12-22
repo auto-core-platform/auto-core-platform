@@ -13,9 +13,9 @@ import { registerOrderFlush } from './sales-order-edit-flush'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
-/** Order lines stay editable until an invoice exists for the order. */
+/** Order lines stay editable until the order is cancelled or an invoice exists for it. */
 export function isSalesOrderEditable(order: Pick<SalesOrder, 'status' | 'invoice'>): boolean {
-  return order.status !== 'INVOICED' && !order.invoice
+  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && !order.invoice
 }
 
 /** Detail-page save body: lines only, so a stale form never overwrites customer or notes edited elsewhere. */

@@ -599,6 +599,13 @@
       "serverConfirmedReason": "The server validates the allowed status transition and the caller's right; the client cannot predict a rejection."
     },
     {
+      "operationId": "sales.order.cancel",
+      "owningHook": "useCancelSalesOrder",
+      "sourceFile": "api/sales-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses an order that was invoiced or cancelled meanwhile and returns picked stock to its bins; the client cannot predict either."
+    },
+    {
       "operationId": "sales.order.delete",
       "owningHook": "useDeleteSalesOrder",
       "sourceFile": "api/sales-orders.ts",
