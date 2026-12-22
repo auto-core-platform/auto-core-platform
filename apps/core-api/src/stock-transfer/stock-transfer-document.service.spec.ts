@@ -40,9 +40,10 @@ function build(options: {
   const prisma = {
     stockTransfer: { findFirst },
     storageLocation: {
-      findMany: jest
-        .fn()
-        .mockResolvedValue([{ id: 'bin1', code: 'A-07', name: 'Regal' }]),
+      findMany: jest.fn().mockResolvedValue([
+        { id: 'bin1', code: 'A-07', name: 'Regal' },
+        { id: 'bin2', code: 'A-08', name: 'Regal' },
+      ]),
     },
     inventoryStock: {
       findMany: jest.fn().mockResolvedValue(options.stocks ?? []),
@@ -194,7 +195,7 @@ describe('StockTransferDocumentService', () => {
       await service.render('t1', kind);
       const html = page.setContent.mock.calls[0][0] as string;
       expect(html).toMatch(/<td class="num">3<\/td><td>A-07<\/td>/);
-      expect(html).toContain('<td class="num">2</td>');
+      expect(html).toMatch(/<td class="num">2<\/td><td>A-08<\/td>/);
     },
   );
 

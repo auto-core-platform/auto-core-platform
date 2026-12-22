@@ -554,19 +554,25 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       lineId: string,
       first: number,
       second: number,
+      authToken?: string,
     ) =>
-      postAction(transferId, 'ship', {
-        expectedVersion: 2,
-        lines: [
-          {
-            id: lineId,
-            sources: [
-              { locationId: mainBinId, quantity: first },
-              { locationId: secondBinId, quantity: second },
-            ],
-          },
-        ],
-      });
+      postAction(
+        transferId,
+        'ship',
+        {
+          expectedVersion: 2,
+          lines: [
+            {
+              id: lineId,
+              sources: [
+                { locationId: mainBinId, quantity: first },
+                { locationId: secondBinId, quantity: second },
+              ],
+            },
+          ],
+        },
+        authToken,
+      );
 
     function ledger(transferId: string) {
       return createTenantAwarePrisma(
@@ -641,6 +647,24 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         ['BIN-A2', '1'],
       ]);
     });
+
+    it.each([
+      ['TECH', 'both sites', () => [mainSiteId, grzSiteId]],
+      ['ACCOUNTING', 'both sites', () => [mainSiteId, grzSiteId]],
+      ['SALES', 'the to-site only', () => [grzSiteId]],
+    ] as const)(
+      'WHEN a %s member of %s ships a split THEN 403 and nothing is booked',
+      async (role, _sites, siteIds) => {
+        const { transferId, lineId } = await approvedSplitCase();
+        const bearer = await memberToken(role, siteIds());
+
+        await shipSplit(transferId, lineId, 3, 2, bearer).expect(403);
+
+        expect(await ledger(transferId)).toEqual([]);
+        expect(await onHandAt(mainBinId)).toBe(3);
+        expect(await onHandAt(secondBinId)).toBe(3);
+      },
+    );
 
     it('rejects a split that does not add up and books nothing', async () => {
       const { transferId, lineId } = await approvedSplitCase();
@@ -1079,7 +1103,10 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     expect(await onHandAt(mainBinId)).toBe(0);
   });
 
-  async function memberToken(role: 'SALES' | 'TECH', siteIds: string[]) {
+  async function memberToken(
+    role: 'SALES' | 'TECH' | 'ACCOUNTING',
+    siteIds: string[],
+  ) {
     const unique = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
     const firebaseUid = `e2e-member-${unique}`;
     const email = `member-${unique}@example.com`;

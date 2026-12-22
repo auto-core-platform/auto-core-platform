@@ -212,6 +212,19 @@ type TransferRow = {
 export type StockTransferWithSitesAndLines = TransferRow;
 
 /**
+ * Ruling 43: what a serialized line says about the source site. Every path that redacts an already
+ * serialized line (command replay, realtime) nulls this one list.
+ */
+export const REDACTED_SOURCE_LINE_FIELDS = {
+  sourceLocationId: null,
+  fromBinCode: null,
+  fromBinName: null,
+  sourceBins: null,
+  availableQty: null,
+  availableByBin: null,
+} as const;
+
+/**
  * Ruling 30/43: idempotent replays re-serialize the stored first response
  * through the same caller-aware redaction instead of returning
  * `response_body` raw.
@@ -232,12 +245,7 @@ export function redactStoredCommandResponse<T extends SerializedStockTransfer>(
     ...withViewer,
     lines: stored.lines.map((line) => ({
       ...line,
-      sourceLocationId: null,
-      fromBinCode: null,
-      fromBinName: null,
-      sourceBins: null,
-      availableQty: null,
-      availableByBin: null,
+      ...REDACTED_SOURCE_LINE_FIELDS,
     })),
   };
 }
