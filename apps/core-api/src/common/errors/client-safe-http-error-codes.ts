@@ -966,6 +966,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_VERSION_NOT_SENT',
   'ESTIMATE_VERSION_SUPERSEDED',
   'GEWAEHRLEISTUNG_RULE_NOT_AVAILABLE',
+  'IMPORT_AMBIGUOUS_NUMBER_FORMAT',
   'IMPORT_AMBIGUOUS_VENDOR',
   'IMPORT_APPLY_FAILED',
   'IMPORT_APPLY_IN_PROGRESS',
@@ -1426,6 +1427,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
+  // AUT-3475: the value the import asks about ("1.200") and its column.
+  IMPORT_AMBIGUOUS_NUMBER_FORMAT: ['value', 'column'],
   // AUT-2532: the customer to open when the estimate send is refused for an incomplete address.
   ESTIMATE_CUSTOMER_INCOMPLETE: ['customerId'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],

@@ -13,6 +13,10 @@ export type ImportJobOptions = {
   /** Legacy open items: confirms that an older file replaces the newer current snapshot. */
   accept_older_snapshot?: boolean;
   price_jump_threshold_percent?: number;
+  /** The user's answer to "1.200: 1200 or 1,20?", for the columns the file leaves open. */
+  ambiguous_number_reading?: 'thousands' | 'decimal';
+  /** Set by the server: fields whose "1.200" means 1200. */
+  thousands_dot_fields?: string[];
   vendor_id?: string;
   /** Labor operations: code prefix per make (normalised make to prefix, for example `MB-`). */
   labor_make_prefixes?: Record<string, string>;

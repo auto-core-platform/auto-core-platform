@@ -416,6 +416,65 @@ test.describe('Data import settings wizard', () => {
     expect(JSON.parse(applyBodies[1])).toEqual({ accept_older_snapshot: true })
   })
 
+  test('AUT-3475: a doubtful "1.200" blocks the dry run until the format is chosen (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const flowErrors = trackFlowErrors(page)
+    await installSettingsShellMocks(page)
+    const { getUploadBody } = await installImportMocks(page, {})
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), async (route) => {
+      const body = route.request().postData() ?? ''
+      if (route.request().method() !== 'POST' || body.includes('ambiguous_number_reading')) {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 422,
+        json: { code: 'IMPORT_AMBIGUOUS_NUMBER_FORMAT', message: 'ambiguous', value: '1.200', column: 'EK' },
+      })
+    })
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'preise.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Kunden-Nr;EK\n100;1.200\n', 'utf8'),
+    })
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    const run = page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun })
+    await run.click()
+
+    const question = page.getByTestId('import-number-format')
+    await expect(question).toContainText('1.200: gemeint 1200 oder 1,20?')
+    await expect(run).toBeDisabled()
+    await expect(page.getByTestId('disabled-reason')).toHaveText(DE_SETTINGS.dataImport.numberFormat.reason)
+    await page.getByTestId('disabled-reason').evaluate((node) => node.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('data-import-number-format-question-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await question.getByLabel('1200', { exact: true }).check()
+    await expect(run).toBeEnabled()
+    await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+    await testInfo.attach('data-import-number-format-chosen-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await run.click()
+
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.dryRun.title })).toBeVisible()
+    expect(getUploadBody()!.toString()).toContain('"ambiguous_number_reading":"thousands"')
+    await testInfo.attach('data-import-number-format-dry-run-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    // The 422 that asks the question is the only expected failure.
+    expect(flowErrors.consoleErrors.filter((text) => !text.includes('422'))).toEqual([])
+    expect(flowErrors.failedResponses.filter((text) => !text.includes('422'))).toEqual([])
+  })
+
   test('AUT-2208: Windows-1252 CSV shows correct umlauts in preview and a conversion hint at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     // Unmocked shell endpoints (sites, saved views) answer 502 without a backend; only app errors and failing import calls count.

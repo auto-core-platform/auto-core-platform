@@ -21009,7 +21009,7 @@ export interface components {
              */
             year: number;
             /**
-             * @description Annual leave allowance minutes for this year
+             * @description Annual leave allowance minutes. For the current year this is the new annual allowance of the employee: the stored balance changes by the difference to the old one. For any other year it replaces the stored balance.
              * @example 12875
              */
             allowanceMinutes?: number;
@@ -21026,7 +21026,10 @@ export interface components {
             employeeId: string;
             /** @example 2026 */
             year: number;
-            /** @example 12875 */
+            /**
+             * @description Stored allowance of this year. After a work schedule change it can differ from the annual allowance; do not send it back as allowanceMinutes.
+             * @example 12875
+             */
             allowanceMinutes: number;
             /** @example 0 */
             carryoverMinutes: number;
