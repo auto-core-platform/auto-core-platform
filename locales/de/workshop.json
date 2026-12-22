@@ -1564,6 +1564,7 @@
       "occupiedSince": "Belegt seit {{date}}",
       "hoursAppointment": "lt. Termin",
       "noLaborTime": "Keine Vorgabezeit",
+      "done": "Fertig",
       "details": {
         "open": "Details zu {{order}}",
         "start": "Start",
