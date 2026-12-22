@@ -134,6 +134,16 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
       .post(`/webhook-endpoints/${id}/test-ping`)
       .set('Authorization', bearer);
 
+  async function expireGracePeriod(id: string) {
+    await createTenantAwarePrisma(
+      prisma,
+      tenantA.tenantId,
+    ).webhookEndpoint.updateMany({
+      where: { id },
+      data: { previous_secret_expires_at: new Date(Date.now() - 1000) },
+    });
+  }
+
   function lastPost(): OutboundPostRequest {
     return network.posts[network.posts.length - 1];
   }
@@ -299,13 +309,7 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
         .post(`/webhook-endpoints/${created.id}/rotate`)
         .set('Authorization', ownerA)
         .expect(201);
-      await createTenantAwarePrisma(
-        prisma,
-        tenantA.tenantId,
-      ).webhookEndpoint.updateMany({
-        where: { id: created.id },
-        data: { previous_secret_expires_at: new Date(Date.now() - 1000) },
-      });
+      await expireGracePeriod(created.id);
 
       await pingReq(created.id).expect(200);
 
@@ -386,13 +390,7 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
     it('needs no confirmation once the grace period is over', async () => {
       const created = await createOk();
       await rotate(created.id).expect(201);
-      await createTenantAwarePrisma(
-        prisma,
-        tenantA.tenantId,
-      ).webhookEndpoint.updateMany({
-        where: { id: created.id },
-        data: { previous_secret_expires_at: new Date(Date.now() - 1000) },
-      });
+      await expireGracePeriod(created.id);
 
       await rotate(created.id).expect(201);
     });
