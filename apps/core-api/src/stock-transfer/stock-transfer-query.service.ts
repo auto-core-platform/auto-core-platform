@@ -54,7 +54,7 @@ export class StockTransferQueryService {
 
   /**
    * Steps waiting for the caller at one site (AUT-1682), counted in the database: approve/reject (OWNER/ADMIN)
-   * and ship at the source site, receive at the destination site. 403 without a membership on the site.
+   * and ship and accept a return at the source site, receive at the destination site. 403 without a membership on the site.
    */
   async countOpenSteps(siteId: string): Promise<{ count: number }> {
     const access = await this.accessService.loadCallerAccess();
@@ -72,6 +72,12 @@ export class StockTransferQueryService {
         OR: [
           { from_site_id: siteId, status: { in: sourceStatuses } },
           { to_site_id: siteId, status: StockTransferStatus.SHIPPED },
+          // AUT-3543: an announced return waits for the source site to accept it.
+          {
+            from_site_id: siteId,
+            status: StockTransferStatus.SHIPPED,
+            lines: { some: { returning_qty: { gt: 0 } } },
+          },
         ],
       },
     });

@@ -12,6 +12,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { InfoHint } from '@/components/ui/info-hint'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { formatNumber } from '@/lib/format'
 
 export type ReturnReason = ReturnStockTransferPayload['reason']
@@ -32,7 +34,7 @@ interface StockTransferReturnDialogProps {
   onOpenChange: (open: boolean) => void
   transfer: StockTransfer
   lines: ReturnLine[]
-  onConfirm: (reason: ReturnReason) => void
+  onConfirm: (reason: ReturnReason, wrongItemNotes: Record<string, string>) => void
 }
 
 /** Confirmation of a return: summary per line and a mandatory reason (AUT-1677). */
@@ -45,6 +47,7 @@ export function StockTransferReturnDialog({
 }: StockTransferReturnDialogProps) {
   const { t } = useTranslation(['inventory', 'common'])
   const [picked, setReason] = useState<ReturnReason | null>(null)
+  const [notes, setNotes] = useState<Record<string, string>>({})
   // A transfer that was already returned once keeps its reason: further returns must use the same one.
   const lockedReason = transfer.returnReason ?? null
   const reason = lockedReason ?? picked
@@ -57,11 +60,14 @@ export function StockTransferReturnDialog({
     <AlertDialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) setReason(null)
+        if (!next) {
+          setReason(null)
+          setNotes({})
+        }
         onOpenChange(next)
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
         <AlertDialogHeader>
           <div className="flex items-center gap-1">
             <AlertDialogTitle>{t('inventory:stockTransfers.detail.returnDialog.title')}</AlertDialogTitle>
@@ -99,9 +105,28 @@ export function StockTransferReturnDialog({
             </label>
           ))}
         </fieldset>
+        {reason === 'WRONG_DELIVERY' ? (
+          <div className="space-y-2">
+            {lines.map((line) => (
+              <div key={line.id} className="space-y-1">
+                <Label htmlFor={`wrong-item-${line.id}`}>
+                  {t('inventory:stockTransfers.detail.returnDialog.wrongItem', { part: labelFor(line.id) })}
+                </Label>
+                <Input
+                  id={`wrong-item-${line.id}`}
+                  className="h-11"
+                  maxLength={200}
+                  placeholder={t('inventory:stockTransfers.detail.returnDialog.wrongItemPlaceholder')}
+                  value={notes[line.id] ?? ''}
+                  onChange={(event) => setNotes((current) => ({ ...current, [line.id]: event.target.value }))}
+                />
+              </div>
+            ))}
+          </div>
+        ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
-          <AlertDialogAction disabled={!reason} onClick={() => reason && onConfirm(reason)}>
+          <AlertDialogAction disabled={!reason} onClick={() => reason && onConfirm(reason, notes)}>
             {t('inventory:stockTransfers.detail.returnDialog.confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>

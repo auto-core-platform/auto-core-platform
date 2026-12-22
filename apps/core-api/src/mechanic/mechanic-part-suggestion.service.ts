@@ -78,6 +78,7 @@ export class MechanicPartSuggestionService {
         tenant_id: tenantId,
         site_id: siteId ?? '',
         catalog_item_id: { in: items.map((item) => item.id) },
+        location: { type: { not: 'blocked' } },
       },
       select: {
         catalog_item_id: true,

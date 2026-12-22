@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
+import type { StorageLocation } from '@/api/locations'
 import type { StockTransfer } from '@/api/stock-transfers'
 import {
   AlertDialog,
@@ -27,6 +28,7 @@ import {
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { formatDateTime } from '@/lib/format'
 import { useApproveWithShortfallCheck } from './ApproveShortfallDialog'
+import { StockTransferAcceptReturnDialog } from './StockTransferAcceptReturnDialog'
 import { StockTransferReturnDialog } from './StockTransferReturnDialog'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import { StockTransferDocumentButtons } from './StockTransferDocumentButtons'
@@ -119,6 +121,8 @@ interface TransferActionButtonsProps {
   requestActions: ReturnType<typeof useRequestActions>
   fulfilmentActions: ReturnType<typeof useFulfilmentActions>
   approveQtyByLine: Record<string, string>
+  /** Active bins of the active site, for accepting a return. */
+  bins: StorageLocation[]
 }
 
 function TransferActionButtons({
@@ -128,6 +132,7 @@ function TransferActionButtons({
   requestActions,
   fulfilmentActions,
   approveQtyByLine,
+  bins,
 }: TransferActionButtonsProps) {
   const { t } = useTranslation(['inventory', 'common'])
   const actionAccess = useAccess()
@@ -135,9 +140,11 @@ function TransferActionButtons({
   const [cancelOpen, setCancelOpen] = useState(false)
   const approveGuard = useApproveWithShortfallCheck({ transfer, access, requestActions, approveQtyByLine })
   const [returnOpen, setReturnOpen] = useState(false)
+  const [acceptOpen, setAcceptOpen] = useState(false)
 
-  const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction] =
-    useMemo(() => createStockTransferDetailActions(t), [t])
+  const actions = useMemo(() => createStockTransferDetailActions(t), [t])
+  const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction, acceptReturnAction] =
+    actions
 
   const record: StockTransferDetailActionRecord = useMemo(
     () => ({
@@ -148,9 +155,11 @@ function TransferActionButtons({
       approvePending: requestActions.approvePending,
       receivePending: fulfilmentActions.receivePending,
       returnPending: fulfilmentActions.returnPending,
+      acceptReturnPending: fulfilmentActions.acceptReturnPending,
     }),
     [
       access,
+      fulfilmentActions.acceptReturnPending,
       fulfilmentActions.receivePending,
       fulfilmentActions.returnPending,
       fulfilmentActions.shipPending,
@@ -170,6 +179,7 @@ function TransferActionButtons({
       returnUnreceived: (target) => {
         if (fulfilmentActions.hasReturnLines(target)) setReturnOpen(true)
       },
+      openAcceptReturnDialog: () => setAcceptOpen(true),
     }),
     [approveGuard.approve, fulfilmentActions],
   )
@@ -177,7 +187,7 @@ function TransferActionButtons({
   usePublishCurrentRecordActions(
     'stock_transfer',
     record,
-    [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction],
+    actions,
     runContext,
     actionAccess,
     transfer.transferNumber,
@@ -305,7 +315,29 @@ function TransferActionButtons({
           onOpenChange={setReturnOpen}
           transfer={transfer}
           lines={fulfilmentActions.returnLines(transfer)}
-          onConfirm={(reason) => void fulfilmentActions.returnUnreceived(transfer, reason)}
+          onConfirm={(reason, notes) => void fulfilmentActions.returnUnreceived(transfer, reason, notes)}
+        />
+      ) : null}
+
+      <RegistryActionButton
+        action={acceptReturnAction}
+        record={record}
+        runContext={runContext}
+        access={actionAccess}
+        variant="default"
+        showIcon={false}
+        className="max-lg:min-h-11"
+        aria-busy={fulfilmentActions.acceptReturnPending}
+        loading={fulfilmentActions.acceptReturnPending}
+      />
+
+      {access.canAcceptReturn ? (
+        <StockTransferAcceptReturnDialog
+          open={acceptOpen}
+          onOpenChange={setAcceptOpen}
+          transfer={transfer}
+          bins={bins}
+          onConfirm={(lines) => void fulfilmentActions.acceptReturn(transfer, lines)}
         />
       ) : null}
     </div>

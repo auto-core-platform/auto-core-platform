@@ -6,9 +6,14 @@ export type ReceiptProgress = 'PARTIAL' | 'DIFFERENCE'
 
 type QtyLine = Pick<StockTransfer['lines'][number], 'shippedQty' | 'receivedQty' | 'returnedQty'>
 
-/** Shipped minus received minus returned: what is still on the way. */
-export function outstandingQty(line: QtyLine): number {
-  return Number(line.shippedQty) - Number(line.receivedQty) - Number(line.returnedQty)
+/** Announced return that the source site has not accepted yet. */
+export function returningQty(line: { returningQty?: string }): number {
+  return Number(line.returningQty ?? 0)
+}
+
+/** Shipped minus received, returned and on the way back: what the destination can still receive or report. */
+export function outstandingQty(line: QtyLine & { returningQty?: string }): number {
+  return Number(line.shippedQty) - Number(line.receivedQty) - Number(line.returnedQty) - returningQty(line)
 }
 
 /**

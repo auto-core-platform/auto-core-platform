@@ -214,6 +214,16 @@ export class ReturnStockTransferLineDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.001)
   returnQty!: number;
+
+  @ApiPropertyOptional({
+    maxLength: 200,
+    description:
+      'WRONG_DELIVERY: part number or free text of the part found instead',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  wrongItemNote?: string;
 }
 
 export class ReturnStockTransferDto {
@@ -239,6 +249,54 @@ export class ReturnStockTransferDto {
   @ValidateNested({ each: true })
   @Type(() => ReturnStockTransferLineDto)
   lines!: ReturnStockTransferLineDto[];
+}
+
+export enum ReturnDisposition {
+  RESTOCK = 'RESTOCK',
+  BLOCKED = 'BLOCKED',
+}
+
+export class AcceptReturnStockTransferLineDto {
+  @ApiProperty()
+  @IsUUID()
+  id!: string;
+
+  @ApiProperty()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  acceptQty!: number;
+
+  @ApiProperty({ enum: ReturnDisposition })
+  @IsEnum(ReturnDisposition)
+  disposition!: ReturnDisposition;
+
+  @ApiPropertyOptional({
+    description: 'Bin on the source site; required for RESTOCK',
+  })
+  @IsOptional()
+  @IsUUID()
+  locationId?: string;
+}
+
+export class AcceptReturnStockTransferDto {
+  @ApiProperty()
+  @IsInt()
+  @Min(1)
+  expectedVersion!: number;
+
+  @ApiProperty()
+  @IsString()
+  @MaxLength(128)
+  idempotencyKey!: string;
+
+  @ApiProperty({ type: [AcceptReturnStockTransferLineDto], minItems: 1 })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ArrayUnique((line: AcceptReturnStockTransferLineDto) => line.id)
+  @ValidateNested({ each: true })
+  @Type(() => AcceptReturnStockTransferLineDto)
+  lines!: AcceptReturnStockTransferLineDto[];
 }
 
 export class StockTransferOpenStepsQueryDto {

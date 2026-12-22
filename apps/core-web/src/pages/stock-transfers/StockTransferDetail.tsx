@@ -45,6 +45,17 @@ function SiteSwitchHints({ transfer, access }: TransferSectionProps) {
           })}
         />
       ) : null}
+      {access.needsFromSiteForAccept ? (
+        <SiteSwitchHint
+          transferId={transfer.id}
+          transferNumber={transfer.transferNumber}
+          siteId={transfer.fromSiteId}
+          siteName={transfer.fromSiteName ?? null}
+          message={t('inventory:stockTransfers.detail.switchToSourceSiteForReturn', {
+            site: transfer.fromSiteName ?? t('inventory:stockTransfers.detail.switchToSourceSiteFallback'),
+          })}
+        />
+      ) : null}
       {access.needsToSiteForReceive ? (
         <SiteSwitchHint
           transferId={transfer.id}
@@ -132,7 +143,8 @@ export default function StockTransferDetail() {
 
   const { access, memberSiteIds } = useTransferAccess(id, transfer)
   const { data: locations = [] } = useLocations({
-    enabled: access.showApproveSourceBin || access.showShipControls || access.showReceiveControls,
+    enabled:
+      access.showApproveSourceBin || access.showShipControls || access.showReceiveControls || access.canAcceptReturn,
   })
   const labels = useTransferLabels(locations)
   const inputs = useTransferLineInputs()
@@ -160,6 +172,7 @@ export default function StockTransferDetail() {
         requestActions={requestActions}
         fulfilmentActions={fulfilmentActions}
         approveQtyByLine={inputs.approveQtyByLine}
+        bins={locations.filter((location) => location.type === 'bin')}
       />
       <SiteSwitchHints transfer={transfer} access={access} />
       <div className="space-y-6">

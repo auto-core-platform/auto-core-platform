@@ -35,6 +35,7 @@ const apiMocks = vi.hoisted(() => ({
   useShipStockTransfer: vi.fn(),
   useReceiveStockTransfer: vi.fn(),
   useReturnStockTransfer: vi.fn(),
+  useAcceptReturnStockTransfer: vi.fn(),
   generateId: vi.fn(),
   downloadDocument: vi.fn(),
   triggerDownload: vi.fn(),
@@ -62,6 +63,7 @@ vi.mock('@/api/stock-transfers', () => ({
   useShipStockTransfer: apiMocks.useShipStockTransfer,
   useReceiveStockTransfer: apiMocks.useReceiveStockTransfer,
   useReturnStockTransfer: apiMocks.useReturnStockTransfer,
+  useAcceptReturnStockTransfer: apiMocks.useAcceptReturnStockTransfer,
   downloadStockTransferDocument: apiMocks.downloadDocument,
 }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: apiMocks.triggerDownload }))
@@ -85,6 +87,9 @@ const baseLine: TransferLine = {
   shippedQty: '0.000',
   receivedQty: '0.000',
   returnedQty: '0.000',
+  returningQty: '0.000',
+  blockedQty: '0.000',
+  wrongItemNote: null,
   sourceLocationId: null,
   destLocationId: null,
   fromBinCode: null,
@@ -168,6 +173,7 @@ function setup(scenario: Scenario = {}) {
     ship: createMutation(),
     receive: createMutation(),
     return: createMutation(),
+    acceptReturn: createMutation(),
   }
   const transfer: StockTransfer = {
     ...baseTransfer,
@@ -212,6 +218,7 @@ function setup(scenario: Scenario = {}) {
   apiMocks.useShipStockTransfer.mockReturnValue(mutations.ship)
   apiMocks.useReceiveStockTransfer.mockReturnValue(mutations.receive)
   apiMocks.useReturnStockTransfer.mockReturnValue(mutations.return)
+  apiMocks.useAcceptReturnStockTransfer.mockReturnValue(mutations.acceptReturn)
   apiMocks.generateId.mockReturnValue('idem-key-1')
 
   return mutations

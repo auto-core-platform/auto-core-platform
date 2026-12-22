@@ -8,6 +8,7 @@ import {
   canPrintDeliveryNote,
   canPrintPackingSlip,
   canShipTransfer,
+  hasAcceptReturnMembership,
   hasReceiveMembership,
   hasShipMembership,
   resolveShipSourceLocationId,
@@ -32,6 +33,8 @@ const NO_ACCESS = {
   showReceiveControls: false,
   needsFromSiteForShip: false,
   needsToSiteForReceive: false,
+  canAcceptReturn: false,
+  needsFromSiteForAccept: false,
 }
 
 export type TransferAccess = typeof NO_ACCESS
@@ -49,6 +52,9 @@ export function getTransferAccess(
   const receiveMember = hasReceiveMembership(transfer, memberSiteIds)
   const canShip = canShipTransfer(transfer, memberSiteIds, activeSiteId)
   const canReceive = canReceiveTransfer(transfer, memberSiteIds, activeSiteId)
+  // Bins come from the active site, so accepting a return needs the source site to be active.
+  const acceptMember = hasAcceptReturnMembership(transfer, memberSiteIds)
+  const atSource = activeSiteId === transfer.fromSiteId
 
   return {
     canApprove: canApproveOrRejectTransfer(transfer, memberSiteIds, access),
@@ -65,6 +71,8 @@ export function getTransferAccess(
     showReceiveControls: receiveMember && canReceive,
     needsFromSiteForShip: shipMember && activeSiteId !== transfer.fromSiteId,
     needsToSiteForReceive: receiveMember && activeSiteId !== transfer.toSiteId,
+    canAcceptReturn: acceptMember && atSource,
+    needsFromSiteForAccept: acceptMember && !atSource,
   }
 }
 
@@ -121,9 +129,17 @@ export function findReceiveIssues(
 export function buildReturnLines(
   transfer: StockTransfer,
   returnQtyByLine: Record<string, string>,
+  wrongItemNotes: Record<string, string> = {},
 ) {
   return transfer.lines
-    .map((line) => ({ id: line.id, returnQty: Number(returnQtyByLine[line.id] ?? '0') }))
+    .map((line) => {
+      const wrongItemNote = wrongItemNotes[line.id]?.trim()
+      return {
+        id: line.id,
+        returnQty: Number(returnQtyByLine[line.id] ?? '0'),
+        ...(wrongItemNote ? { wrongItemNote } : {}),
+      }
+    })
     .filter((line) => line.returnQty)
 }
 

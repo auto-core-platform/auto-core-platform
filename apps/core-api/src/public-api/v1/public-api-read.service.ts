@@ -399,7 +399,7 @@ export class PublicApiReadService {
     const stockWhere: Prisma.InventoryStockWhereInput = {
       tenant_id: tenantId,
       site_id: { in: siteIds },
-      location: { deletedAt: null },
+      location: { deletedAt: null, type: { not: 'blocked' } },
       ...(q
         ? {
             catalog_item: {

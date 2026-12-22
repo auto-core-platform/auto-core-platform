@@ -73,7 +73,13 @@ function buildCatalogItemInclude(
         location: {
           tenant_id: tenantId,
           site_id: siteId,
-          type: { notIn: [LocationType.staging_tote, LocationType.in_transit] },
+          type: {
+            notIn: [
+              LocationType.staging_tote,
+              LocationType.in_transit,
+              LocationType.blocked,
+            ],
+          },
         },
       },
       include: {
@@ -226,7 +232,13 @@ function buildLegacyInventoryWhere(
         location: {
           tenant_id: tenantId,
           site_id: siteId,
-          type: { notIn: [LocationType.staging_tote, LocationType.in_transit] },
+          type: {
+            notIn: [
+              LocationType.staging_tote,
+              LocationType.in_transit,
+              LocationType.blocked,
+            ],
+          },
           OR: buildLocationSubtreeFilter(params.location),
         },
       },
@@ -622,7 +634,11 @@ export class InventoryService {
           quantity_on_hand: { not: 0 },
           location: {
             type: {
-              notIn: [LocationType.staging_tote, LocationType.in_transit],
+              notIn: [
+                LocationType.staging_tote,
+                LocationType.in_transit,
+                LocationType.blocked,
+              ],
             },
           },
         },

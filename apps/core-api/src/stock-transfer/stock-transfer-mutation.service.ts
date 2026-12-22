@@ -8,6 +8,7 @@ import {
 import {
   Prisma,
   StockTransferCommandAction,
+  StockTransferReturnReason,
   StockTransferStatus,
 } from '@prisma/client';
 import type {
@@ -575,7 +576,8 @@ export class StockTransferMutationService {
             }
             const outstanding = line.shipped_qty
               .minus(line.received_qty)
-              .minus(line.returned_qty);
+              .minus(line.returned_qty)
+              .minus(line.returning_qty);
             if (outstanding.lt(update.receiveQty)) {
               throw transferError(
                 'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
@@ -647,6 +649,7 @@ export class StockTransferMutationService {
                 guard: {
                   received_qty: line.received_qty,
                   returned_qty: line.returned_qty,
+                  returning_qty: line.returning_qty,
                 },
                 data: {
                   received_qty: { increment: update.receiveQty },
@@ -767,7 +770,8 @@ export class StockTransferMutationService {
             }
             const unreceived = line.shipped_qty
               .minus(line.received_qty)
-              .minus(line.returned_qty);
+              .minus(line.returned_qty)
+              .minus(line.returning_qty);
             if (unreceived.lt(update.returnQty)) {
               throw transferError(
                 'STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED',
@@ -780,21 +784,6 @@ export class StockTransferMutationService {
               );
             }
           }
-
-          await assertSourceBinsValid(
-            tx,
-            access.tenantId,
-            transfer.from_site_id,
-            dto.lines
-              .map(
-                (update) =>
-                  (linesById.get(update.id) as (typeof transfer.lines)[number])
-                    .source_location_id,
-              )
-              .filter((locationId): locationId is string =>
-                Boolean(locationId),
-              ),
-          );
 
           const guarded = await tx.stockTransfer.updateMany({
             where: {
@@ -821,28 +810,16 @@ export class StockTransferMutationService {
                 guard: {
                   received_qty: line.received_qty,
                   returned_qty: line.returned_qty,
+                  returning_qty: line.returning_qty,
                 },
-                data: { returned_qty: { increment: update.returnQty } },
+                data: {
+                  returning_qty: { increment: update.returnQty },
+                  ...wrongItemData(dto.reason, update.wrongItemNote),
+                },
               };
             }),
             (lineId) =>
               `Line ${lineId} changed during return. Refresh and retry.`,
-          );
-
-          await this.ledgerPostingService.writeSettlementLedgerPairs(
-            tx,
-            access.tenantId,
-            {
-              transfer,
-              movements: dto.lines.map((update) => {
-                const line = linesById.get(update.id)!;
-                return {
-                  line,
-                  quantity: update.returnQty,
-                  inLocationId: line.source_location_id!,
-                };
-              }),
-            },
           );
 
           return await this.commandService.settleAndStoreCommand(
@@ -946,6 +923,14 @@ async function updateTransferLines(
       throw new ConflictException(staleMessage(group[0].lineId));
     }
   }
+}
+
+/** WRONG_DELIVERY keeps what was in the parcel instead; other reasons record nothing. */
+function wrongItemData(reason: StockTransferReturnReason, note?: string) {
+  const text = note?.trim();
+  return reason === StockTransferReturnReason.WRONG_DELIVERY && text
+    ? { wrong_item_note: text }
+    : {};
 }
 
 function assertTransferLinesWhole(

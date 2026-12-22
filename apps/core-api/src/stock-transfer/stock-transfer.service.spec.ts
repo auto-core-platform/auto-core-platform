@@ -23,6 +23,7 @@ import {
 import {
   ApproveStockTransferDto,
   ReceiveStockTransferDto,
+  ReturnDisposition,
   ReturnStockTransferDto,
   ShipStockTransferDto,
 } from './dto/stock-transfer.dto.js';
@@ -58,6 +59,9 @@ function buildLine(overrides: Record<string, unknown> = {}) {
     approved_qty: decimal('0'),
     shipped_qty: decimal('0'),
     received_qty: decimal('0'),
+    returning_qty: decimal('0'),
+    blocked_qty: decimal('0'),
+    wrong_item_note: null,
     returned_qty: decimal('0'),
     ...overrides,
   };
@@ -136,6 +140,7 @@ function buildTransactionClient() {
     storageLocation: {
       findMany: jest.fn(),
       findFirst: jest.fn(),
+      create: jest.fn(),
     },
     inventoryStock: {
       findMany: jest.fn(),
@@ -236,8 +241,10 @@ describe('StockTransferService', () => {
     tx.inventoryTransaction.findMany.mockResolvedValue([]);
     // Every requested line matches, however many lines share one statement.
     tx.stockTransferLine.updateMany.mockImplementation(
-      ({ where }: { where: { id: { in: string[] } } }) =>
-        Promise.resolve({ count: where.id.in.length }),
+      ({ where }: { where: { id: string | { in: string[] } } }) =>
+        Promise.resolve({
+          count: typeof where.id === 'string' ? 1 : where.id.in.length,
+        }),
     );
     tx.stockTransfer.updateMany.mockResolvedValue({ count: 1 });
 
@@ -530,7 +537,7 @@ describe('StockTransferService', () => {
   );
 
   describe('multiline stock movements', () => {
-    function prepareMovement(action: 'ship' | 'receive' | 'return') {
+    function prepareMovement(action: 'ship' | 'receive' | 'return' | 'accept') {
       const lines = [
         buildLine({
           approved_qty: decimal('2'),
@@ -551,6 +558,9 @@ describe('StockTransferService', () => {
           source_location_id: 'source-2',
         }),
       ];
+      if (action === 'accept') {
+        for (const line of lines) line.returning_qty = decimal('1');
+      }
       tx.stockTransfer.findFirst.mockResolvedValue(
         buildTransfer({
           status:
@@ -645,6 +655,16 @@ describe('StockTransferService', () => {
             reason: 'NOT_ARRIVED' as const,
             lines: lines.map((line) => ({ id: line.id, returnQty: 1 })),
           }),
+        accept: () =>
+          service.acceptReturn(transferId, {
+            ...version,
+            lines: lines.map((line) => ({
+              id: line.id,
+              acceptQty: 1,
+              disposition: ReturnDisposition.RESTOCK,
+              locationId: sourceBinId,
+            })),
+          }),
       };
       return actions[action];
     }
@@ -677,7 +697,7 @@ describe('StockTransferService', () => {
       expect(tx.catalogItem.findFirstOrThrow).not.toHaveBeenCalled();
     });
 
-    it.each(['receive', 'return'] as const)(
+    it.each(['receive', 'accept'] as const)(
       '%s prefetches historical costs once, keyed by item and source bin',
       async (action) => {
         await prepareMovement(action)();
@@ -713,6 +733,7 @@ describe('StockTransferService', () => {
       ['ship', 3],
       ['receive', 1],
       ['return', 1],
+      ['accept', 3],
     ] as const)(
       '%s writes lines with equal values in one statement (%i statements for 3 lines)',
       async (action, statements) => {
@@ -724,7 +745,7 @@ describe('StockTransferService', () => {
       },
     );
 
-    it.each(['ship', 'receive', 'return'] as const)(
+    it.each(['ship', 'receive', 'return', 'accept'] as const)(
       '%s rolls back on a guarded line conflict before ledger writes',
       async (action) => {
         const invoke = prepareMovement(action);
@@ -1945,20 +1966,39 @@ describe('StockTransferService', () => {
       ]);
     });
 
-    it('returns unreceived stock from in-transit back to the original source bin', async () => {
+    it('keeps returned stock in transit: no ledger movement, the line waits for acceptance (AUT-3543)', async () => {
       const result = await service.returnTransfer(transferId, returnDto);
 
       expect(result.version).toBe(2);
-      const recorded = (ledgerService.recordTransactions as jest.Mock).mock
-        .calls[0][0] as Array<Record<string, unknown>>;
-      expect(recorded[0]).toMatchObject({
-        locationId: transitLocationId,
-        type: 'TRANSFER_OUT',
+      expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+      expect(tx.stockTransferLine.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { returning_qty: { increment: 3 } },
+        }),
+      );
+      // A deactivated source bin must not block the way back.
+      expect(tx.storageLocation.findMany).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ site_id: fromSiteId }),
+        }),
+      );
+    });
+
+    it('stores what was delivered instead only for WRONG_DELIVERY (AUT-3543)', async () => {
+      await service.returnTransfer(transferId, {
+        ...returnDto,
+        reason: 'WRONG_DELIVERY',
+        lines: [{ id: 'line-1', returnQty: 1, wrongItemNote: ' OX-204 ' }],
       });
-      expect(recorded[1]).toMatchObject({
-        locationId: sourceBinId,
-        type: 'TRANSFER_IN',
-      });
+
+      expect(tx.stockTransferLine.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            returning_qty: { increment: 1 },
+            wrong_item_note: 'OX-204',
+          },
+        }),
+      );
     });
 
     it('stores the return reason on the transfer within the tenant scope (AUT-1677)', async () => {
@@ -2072,6 +2112,140 @@ describe('StockTransferService', () => {
           lines: [{ id: 'line-1', returnQty: 3 }],
         }),
       ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    });
+  });
+
+  describe('accept return (AUT-3543)', () => {
+    function shippedWithReturn(overrides: Record<string, unknown> = {}) {
+      const transfer = buildTransfer({
+        status: StockTransferStatus.SHIPPED,
+        return_reason: 'NOT_ARRIVED',
+        lines: [
+          buildLine({
+            shipped_qty: decimal('5'),
+            returning_qty: decimal('3'),
+            source_location_id: sourceBinId,
+          }),
+        ],
+        ...overrides,
+      });
+      tx.stockTransfer.findFirst.mockResolvedValue(transfer);
+      tx.stockTransferLine.updateMany.mockResolvedValue({ count: 1 });
+      tx.stockTransferLine.findMany.mockResolvedValue(transfer.lines);
+      tx.storageLocation.findMany.mockResolvedValue([
+        {
+          id: sourceBinId,
+          site_id: fromSiteId,
+          type: LocationType.bin,
+          deletedAt: null,
+        },
+      ]);
+    }
+
+    function accept(line: Record<string, unknown> = {}) {
+      return service.acceptReturn(transferId, {
+        expectedVersion: 1,
+        idempotencyKey: 'accept-1',
+        lines: [
+          {
+            id: 'line-1',
+            acceptQty: 3,
+            disposition: ReturnDisposition.RESTOCK,
+            locationId: sourceBinId,
+            ...line,
+          },
+        ],
+      });
+    }
+
+    it('moves the accepted quantity from transit into the chosen bin', async () => {
+      shippedWithReturn();
+
+      await accept();
+
+      const [movements] = (ledgerService.recordTransactions as jest.Mock).mock
+        .calls[0] as [Array<Record<string, unknown>>];
+      expect(movements).toMatchObject([
+        { locationId: transitLocationId, quantity: -3 },
+        { locationId: sourceBinId, quantity: 3 },
+      ]);
+      expect(tx.stockTransferLine.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: tenantId }),
+          data: {
+            returning_qty: { decrement: 3 },
+            returned_qty: { increment: 3 },
+          },
+        }),
+      );
+    });
+
+    it('books damaged goods into the blocked location of the source site, creating it once', async () => {
+      shippedWithReturn({ return_reason: 'TRANSPORT_DAMAGE' });
+      tx.storageLocation.findFirst.mockImplementation(({ where }) =>
+        Promise.resolve(
+          where.type === LocationType.blocked
+            ? null
+            : { id: transitLocationId },
+        ),
+      );
+      tx.storageLocation.create.mockResolvedValue({ id: 'blocked-1' });
+
+      await accept({
+        disposition: ReturnDisposition.BLOCKED,
+        locationId: undefined,
+      });
+
+      expect(tx.storageLocation.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenant_id: tenantId,
+            site_id: fromSiteId,
+            type: LocationType.blocked,
+            is_system: true,
+          }),
+        }),
+      );
+      const [movements] = (ledgerService.recordTransactions as jest.Mock).mock
+        .calls[0] as [Array<Record<string, unknown>>];
+      expect(movements[1]).toMatchObject({ locationId: 'blocked-1' });
+      expect(tx.stockTransferLine.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ blocked_qty: { increment: 3 } }),
+        }),
+      );
+    });
+
+    it.each([
+      [
+        'STOCK_TRANSFER_DAMAGED_MUST_BLOCK',
+        { return_reason: 'TRANSPORT_DAMAGE' },
+        {},
+      ],
+      ['STOCK_TRANSFER_ACCEPT_EXCEEDS_RETURNING', {}, { acceptQty: 4 }],
+      ['STOCK_TRANSFER_ACCEPT_BIN_REQUIRED', {}, { locationId: undefined }],
+    ])('rejects with %s', async (code, transfer, line) => {
+      shippedWithReturn(transfer);
+
+      await expect(accept(line)).rejects.toMatchObject({
+        response: expect.objectContaining({ code }),
+      });
+      expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+    });
+
+    it('is 403 for a member of the destination site only', async () => {
+      shippedWithReturn();
+      prisma.siteMembership.findMany.mockResolvedValue([
+        { site_id: toSiteId, tenantMember: { role: 'OWNER' } },
+      ]);
+
+      await expect(accept()).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('rejects a transfer that is no longer SHIPPED', async () => {
+      shippedWithReturn({ status: StockTransferStatus.COMPLETED });
+
+      await expect(accept()).rejects.toBeInstanceOf(ConflictException);
     });
   });
 
@@ -2401,6 +2575,11 @@ describe('StockTransferService', () => {
               status: { in: ['REQUESTED', 'APPROVED'] },
             },
             { to_site_id: fromSiteId, status: 'SHIPPED' },
+            {
+              from_site_id: fromSiteId,
+              status: 'SHIPPED',
+              lines: { some: { returning_qty: { gt: 0 } } },
+            },
           ],
         },
       });

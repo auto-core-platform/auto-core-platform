@@ -25944,7 +25944,48 @@
             }
           }
         },
-        "summary": "Return unreceived stock to the source bin (to-site membership or from OWNER/ADMIN)",
+        "summary": "Send unreceived stock back; it stays in transit until the source site accepts it (to-site membership or from OWNER/ADMIN)",
+        "tags": [
+          "stock-transfers"
+        ]
+      }
+    },
+    "/api/stock-transfers/{id}/accept-return": {
+      "post": {
+        "operationId": "StockTransferController_acceptReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptReturnStockTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Accept returned stock into a bin or the blocked location (from-site membership)",
         "tags": [
           "stock-transfers"
         ]
@@ -34718,7 +34759,8 @@
               "customer_storage",
               "staging_tote",
               "vehicle_lot",
-              "in_transit"
+              "in_transit",
+              "blocked"
             ]
           },
           "parent_id": {
@@ -34774,7 +34816,8 @@
               "customer_storage",
               "staging_tote",
               "vehicle_lot",
-              "in_transit"
+              "in_transit",
+              "blocked"
             ]
           },
           "parent_id": {
@@ -34838,7 +34881,8 @@
               "customer_storage",
               "staging_tote",
               "vehicle_lot",
-              "in_transit"
+              "in_transit",
+              "blocked"
             ]
           },
           "parent_id": {
@@ -69502,6 +69546,18 @@
             "type": "string",
             "example": "0.000"
           },
+          "returningQty": {
+            "type": "string",
+            "description": "Announced return not yet accepted by the source site"
+          },
+          "blockedQty": {
+            "type": "string",
+            "description": "Part of returnedQty held in the blocked location"
+          },
+          "wrongItemNote": {
+            "type": "string",
+            "nullable": true
+          },
           "sourceLocationId": {
             "type": "string",
             "nullable": true
@@ -69552,6 +69608,9 @@
           "shippedQty",
           "receivedQty",
           "returnedQty",
+          "returningQty",
+          "blockedQty",
+          "wrongItemNote",
           "sourceLocationId",
           "destLocationId",
           "fromBinCode",
@@ -69980,6 +70039,11 @@
           },
           "returnQty": {
             "type": "number"
+          },
+          "wrongItemNote": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "WRONG_DELIVERY: part number or free text of the part found instead"
           }
         },
         "required": [
@@ -70016,6 +70080,56 @@
           "expectedVersion",
           "idempotencyKey",
           "reason",
+          "lines"
+        ]
+      },
+      "AcceptReturnStockTransferLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "acceptQty": {
+            "type": "number"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "RESTOCK",
+              "BLOCKED"
+            ]
+          },
+          "locationId": {
+            "type": "string",
+            "description": "Bin on the source site; required for RESTOCK"
+          }
+        },
+        "required": [
+          "id",
+          "acceptQty",
+          "disposition"
+        ]
+      },
+      "AcceptReturnStockTransferDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "lines": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcceptReturnStockTransferLineDto"
+            }
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "idempotencyKey",
           "lines"
         ]
       },

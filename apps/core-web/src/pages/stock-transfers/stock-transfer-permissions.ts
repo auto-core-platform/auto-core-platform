@@ -1,5 +1,6 @@
 import { can, type Access } from '@/access/access'
 import type { StockTransfer } from '@/api/stock-transfers'
+import { returningQty } from './stock-transfer-progress'
 
 /** Approving, rejecting and the from-site admin part of cancel/return: the permission OWNER and ADMIN hold. */
 function holdsTransferAdminPermission(access: Access | null | undefined) {
@@ -138,6 +139,15 @@ export function canReturnTransfer(
     holdsTransferAdminPermission(access) &&
     hasSiteMembership(transfer.fromSiteId, memberSiteIds)
   return hasSiteMembership(transfer.toSiteId, memberSiteIds) || isFromAdmin
+}
+
+/** A SHIPPED transfer with a return on its way to a source site the viewer belongs to (AUT-3543). */
+export function hasAcceptReturnMembership(transfer: StockTransfer, memberSiteIds: Set<string>) {
+  return (
+    transfer.status === 'SHIPPED' &&
+    hasSiteMembership(transfer.fromSiteId, memberSiteIds) &&
+    transfer.lines.some((line) => returningQty(line) > 0)
+  )
 }
 
 export function shouldShowSourceBinDetails(

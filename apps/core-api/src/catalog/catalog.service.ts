@@ -328,7 +328,11 @@ export class CatalogService {
                 tenant_id: tenantId,
                 site_id: siteId,
                 type: {
-                  notIn: [LocationType.staging_tote, LocationType.in_transit],
+                  notIn: [
+                    LocationType.staging_tote,
+                    LocationType.in_transit,
+                    LocationType.blocked,
+                  ],
                 },
               },
             },

@@ -1006,7 +1006,7 @@ describe('InventoryService', () => {
                 location: {
                   tenant_id: 'tenant-1',
                   site_id: 'site-1',
-                  type: { notIn: ['staging_tote', 'in_transit'] },
+                  type: { notIn: ['staging_tote', 'in_transit', 'blocked'] },
                   OR: [
                     { id: location },
                     { parent: { id: location } },
