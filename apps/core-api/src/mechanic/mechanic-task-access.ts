@@ -2,7 +2,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { WorkshopTaskStatus } from '@prisma/client';
+import { WorkshopOrderStatus, WorkshopTaskStatus } from '@prisma/client';
 import { TASK_ALREADY_COMPLETED } from './mechanic-error-codes.js';
 import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-realtime-site.storage.js';
 
@@ -62,6 +62,16 @@ export function assertTaskAtMemberSite<
   }
   // Realtime events of the writes that follow go to this site's room only (AUT-2705).
   DashboardRealtimeSiteStorage.enter(siteId);
+}
+
+/** A cancelled order's work is gone for the mechanic: an open task page must not keep offering "Start" (AUT-3186). */
+export function assertOrderNotCancelled(
+  status: WorkshopOrderStatus,
+  taskId: string,
+): void {
+  if (status === WorkshopOrderStatus.CANCELLED) {
+    throw new NotFoundException(`Task ${taskId} not found.`);
+  }
 }
 
 /**

@@ -11,7 +11,7 @@ import type { components } from "./generated/openapi";
 import { fetchWithAuth } from "./client";
 import { ClientValidationError } from "./api-error";
 import { isNetworkError } from "./network-error";
-import { createHttpError, getErrorMessageFromResponse as getErrorMessage, throwHttpError } from "@/lib/error-utils";
+import { createHttpError, throwHttpError } from "@/lib/error-utils";
 
 export type MechanicQueueItem = components["schemas"]["MechanicQueueItemDto"];
 export type MechanicQueueResponse =
@@ -226,9 +226,8 @@ export function mechanicTaskDetailQueryOptions(taskId: string) {
         `/api/mechanic/tasks/${encodeURIComponent(taskId)}`,
       );
       if (!response.ok) {
-        throw new Error(
-          await getErrorMessage(response, i18n.t('common:apiErrors.workshop.mechanic.taskDetailLoadFailed')),
-        );
+        // With the status: a 404 means the task was moved or cancelled while the page was open (AUT-3186).
+        await throwHttpError(response, i18n.t('common:apiErrors.workshop.mechanic.taskDetailLoadFailed'));
       }
       return response.json() as Promise<MechanicTaskDetail>;
     },
