@@ -492,6 +492,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_TRANSFER_SHIP_LINE_MISSING',
   'STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED',
   'STOCK_TRANSFER_SHIP_SOURCE_REQUIRED',
+  'STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH',
   'STOCK_TRANSFER_DUPLICATE_LINE',
   'STOCK_TRANSFER_SITE_INACTIVE',
   'STOCK_TRANSFER_CROSS_LEGAL_ENTITY',
@@ -579,6 +580,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD',
   // Selling a reserved vehicle to someone else: the sale page names the reserving customer.
   'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
+  // AUT-3573: a buyer blocked for invoicing gets no vehicle invoice.
+  'VEHICLE_SALE_CUSTOMER_BLOCKED',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
   'SCHEDULED_ORDER_DECISION_REQUIRED',
@@ -651,6 +654,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ATTENDANCE_SHIFT_INVALID',
   'ATTENDANCE_SHIFT_TOO_LONG',
   'CUSTOMER_BILL_TO_SELF',
+  'CUSTOMER_EMAIL_IN_USE',
   'CUSTOMER_EMAIL_TAKEN',
   // AUT-3042: work schedule version date conflicts.
   'HR_WORK_SCHEDULE_VERSION_CONFLICT',
@@ -825,6 +829,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'FISCAL_REGISTER_MISSING',
   'SETTLEMENT_NOT_IN_SLICE',
   'SETTLEMENT_NOTHING_OUTSTANDING',
+  'SETTLEMENT_AMOUNT_INVALID',
+  'SETTLEMENT_AMOUNT_EXCEEDS_OUTSTANDING',
   'CURRENCY_UNSUPPORTED',
   'SETTLEMENT_AMOUNT_MISMATCH',
   'VAT_CONTAINER_UNSUPPORTED',
@@ -1688,6 +1694,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STOCK_TRANSFER_SHIP_LINE_MISSING: ['lineId', 'sku'],
   STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED: ['lineId', 'sku'],
   STOCK_TRANSFER_SHIP_SOURCE_REQUIRED: ['lineId', 'sku'],
+  STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH: [
+    'lineId',
+    'sku',
+    'assigned',
+    'requested',
+  ],
   STOCK_TRANSFER_DUPLICATE_LINE: ['lineId'],
   // Names how many lines still have no count entry.
   INVENTORY_COUNT_UNCOUNTED_LINES: ['uncountedCount'],

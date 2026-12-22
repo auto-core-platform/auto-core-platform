@@ -211,12 +211,14 @@ export default function InvoiceDraftEditPage() {
           note={invoiceCustomerNote(draft.invoice)}
           buildPayload={buildPayload}
           draftNotesRef={draftNotesRef}
+          coverUnsaved={autosave.coverUnsaved}
         />
 
         <InvoiceInternalNote
           invoiceId={draft.invoice.id}
           note={invoiceInternalNote(draft.invoice)}
           buildPayload={buildPayload}
+          coverUnsaved={autosave.coverUnsaved}
         />
 
         <div className="flex justify-end border-t pt-8">
