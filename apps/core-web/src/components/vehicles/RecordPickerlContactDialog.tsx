@@ -92,9 +92,8 @@ type RecordPickerlContactDialogProps = {
   plate: string
   phoneConsentAllowed: boolean
   open: boolean
-  onOpenChange: (open: boolean) => void
-  /** Saved with the result "Termin vereinbart": the caller books it or shows the booked one. */
-  onAppointmentBooked?: () => void
+  /** A successful save closes the dialog and passes the chosen result along; cancelling passes none. */
+  onOpenChange: (open: boolean, savedOutcome?: Outcome | typeof OUTCOME_NONE) => void
 }
 
 function RevokeConsentField({
@@ -148,7 +147,6 @@ export function RecordPickerlContactDialog({
   phoneConsentAllowed,
   open,
   onOpenChange,
-  onAppointmentBooked,
 }: RecordPickerlContactDialogProps) {
   const { t, i18n } = useTranslation(['vehicles', 'common'])
   const [channel, setChannel] = useState<Channel>('PHONE')
@@ -179,8 +177,7 @@ export function RecordPickerlContactDialog({
         ),
       })
       toast.success(t('vehicles:pickerlDue.contactDialog.saveSuccess'))
-      onOpenChange(false)
-      if (outcome === 'APPOINTMENT_BOOKED') onAppointmentBooked?.()
+      onOpenChange(false, outcome)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('vehicles:pickerlDue.contactDialog.saveError')))
     }

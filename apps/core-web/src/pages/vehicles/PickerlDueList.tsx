@@ -94,7 +94,7 @@ type PickerlDueDialogsProps = {
   setHideVehicle: (row: PickerlDueRow | null) => void
   contactVehicle: PickerlDueRow | null
   setContactVehicle: (row: PickerlDueRow | null) => void
-  onAppointmentBooked: (row: PickerlDueRow) => void
+  onContactSaved: (row: PickerlDueRow, outcome?: string) => void
 }
 
 function PickerlDueDialogs({
@@ -106,7 +106,7 @@ function PickerlDueDialogs({
   setHideVehicle,
   contactVehicle,
   setContactVehicle,
-  onAppointmentBooked,
+  onContactSaved,
 }: PickerlDueDialogsProps) {
   return (
     <>
@@ -143,8 +143,10 @@ function PickerlDueDialogs({
           plate={contactVehicle.plate}
           phoneConsentAllowed={contactVehicle.phoneConsentAllowed}
           open={!!contactVehicle}
-          onOpenChange={(open) => !open && setContactVehicle(null)}
-          onAppointmentBooked={() => onAppointmentBooked(contactVehicle)}
+          onOpenChange={(open, savedOutcome) => {
+            if (!open) setContactVehicle(null)
+            onContactSaved(contactVehicle, savedOutcome)
+          }}
         />
       )}
     </>
@@ -213,6 +215,20 @@ function usePickerlDueColumns(args: PickerlDueColumnsArgs) {
   return { columns, openOrder, planning }
 }
 
+/** The table rows; on the way back from the planner the planned row is brought into view. */
+function usePickerlDueRows(
+  vehicles: Parameters<typeof mapPickerlDueRow>[0][] | undefined,
+  emDash: string,
+  language: string,
+) {
+  const rows = useMemo<PickerlDueRow[]>(
+    () => (vehicles ?? []).map((vehicle) => mapPickerlDueRow(vehicle, emDash, language)),
+    [emDash, language, vehicles],
+  )
+  useFocusReturnedRow(rows.length > 0)
+  return rows
+}
+
 export default function PickerlDueList() {
   const { t, i18n } = useTranslation('vehicles')
   useEffect(() => {
@@ -256,11 +272,7 @@ export default function PickerlDueList() {
   const unhide = useUnhidePickerlAction()
   const hiddenView = queryParams.hidden === 'only'
 
-  const rows = useMemo<PickerlDueRow[]>(
-    () => (responseData?.data ?? []).map((vehicle) => mapPickerlDueRow(vehicle, emDash, i18n.language)),
-    [emDash, i18n.language, responseData?.data],
-  )
-
+  const rows = usePickerlDueRows(responseData?.data, emDash, i18n.language)
 
   const { columns, openOrder, planning } = usePickerlDueColumns({
     hiddenView,
@@ -273,7 +285,6 @@ export default function PickerlDueList() {
     setRecordPickerlVehicle,
     setIntakeVehicleId,
   })
-  useFocusReturnedRow(rows.length > 0)
 
   const getRowContextActions = (row: PickerlDueRow) =>
     pickerlRowContextActions({
@@ -347,7 +358,7 @@ export default function PickerlDueList() {
         setHideVehicle={setHideVehicle}
         contactVehicle={contactVehicle}
         setContactVehicle={setContactVehicle}
-        onAppointmentBooked={planning.onAppointmentBooked}
+        onContactSaved={planning.onContactSaved}
       />
 
       <PickerlOtherSiteOrderDialog

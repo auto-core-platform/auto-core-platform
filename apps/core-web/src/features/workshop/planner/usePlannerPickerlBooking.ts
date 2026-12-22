@@ -6,7 +6,7 @@ import type { PickerlPlanReturnState } from './planner-pickerl-plan'
  * AUT-3662: what a §57a booking changes in the planner sheet: the create request adds the inspection task, and
  * after booking the planner goes back to the list it came from instead of opening the order.
  */
-export function usePlannerPickerlBooking(prefill: PlannerCreatePrefill | null) {
+export function usePlannerPickerlBooking(prefill: PlannerCreatePrefill | null, open: boolean) {
   const navigate = useNavigate()
   const plan = prefill?.pickerlPlan
 
@@ -19,5 +19,8 @@ export function usePlannerPickerlBooking(prefill: PlannerCreatePrefill | null) {
     navigate(plan.returnTo, { replace: true, state })
   }
 
-  return { active: Boolean(plan), payload: plan ? { createPickerlTask: true } : {}, leave }
+  // The §57a type is fixed, so the sheet offers no appointment types.
+  const typesOpen = open && !plan
+
+  return { active: Boolean(plan), typesOpen, payload: plan ? { createPickerlTask: true } : {}, leave }
 }

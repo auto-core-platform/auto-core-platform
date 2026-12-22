@@ -26,8 +26,10 @@ export function usePickerlPlanning(showOrder: (order: OpenOrder) => void) {
     [canPlan, pathname, search, t],
   )
 
-  const onAppointmentBooked = useCallback(
-    (row: PickerlDueRow) => {
+  /** "Termin vereinbart" books the appointment, or shows the order that is already open. */
+  const onContactSaved = useCallback(
+    (row: PickerlDueRow, outcome?: string) => {
+      if (outcome !== 'APPOINTMENT_BOOKED') return
       if (row.openPickerlOrder) {
         showOrder(row.openPickerlOrder)
         return
@@ -38,7 +40,7 @@ export function usePickerlPlanning(showOrder: (order: OpenOrder) => void) {
     [getPlanHref, navigate, showOrder],
   )
 
-  return { getPlanHref, onAppointmentBooked }
+  return { getPlanHref, onContactSaved }
 }
 
 /** Back from the planner: once the rows are there, scroll to the row the appointment was planned for. */

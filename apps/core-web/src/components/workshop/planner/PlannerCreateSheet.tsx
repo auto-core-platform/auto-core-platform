@@ -101,9 +101,9 @@ export function PlannerCreateSheet({
   const [endAt, setEndAt] = useState('')
   const [reportedIssue, setReportedIssue] = useState('')
   const { createOrder, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
-  const pickerl = usePlannerPickerlBooking(prefill)
+  const pickerl = usePlannerPickerlBooking(prefill, open)
   const typeSelection = usePlannerAppointmentTypeSelection({
-    open: open && !pickerl.active,
+    open: pickerl.typesOpen,
     scheduledOrderId,
     startAt,
     setEndAt,

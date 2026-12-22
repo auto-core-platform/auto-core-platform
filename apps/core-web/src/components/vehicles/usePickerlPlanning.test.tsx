@@ -51,9 +51,20 @@ describe('usePickerlPlanning (AUT-3662)', () => {
     const showOrder = vi.fn()
     const { result } = renderPlanning(showOrder)
 
-    result.current.onAppointmentBooked({ ...row, openPickerlOrder: order })
+    result.current.onContactSaved({ ...row, openPickerlOrder: order }, 'APPOINTMENT_BOOKED')
 
     expect(showOrder).toHaveBeenCalledWith(order)
+    expect(result.current.location.pathname).toBe('/vehicles/pickerl-due')
+  })
+
+  it('does nothing after other contact results', () => {
+    const showOrder = vi.fn()
+    const { result } = renderPlanning(showOrder)
+
+    result.current.onContactSaved({ ...row, openPickerlOrder: order }, 'NO_ANSWER')
+    result.current.onContactSaved(row, 'DECLINED')
+
+    expect(showOrder).not.toHaveBeenCalled()
     expect(result.current.location.pathname).toBe('/vehicles/pickerl-due')
   })
 
