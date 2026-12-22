@@ -1089,4 +1089,96 @@ describe('WorkshopOrderIntakeDialog', () => {
       await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(1))
     })
   })
+
+  describe('appointment texts (AUT-3906)', () => {
+    const ISSUE = 'Klappern vorne rechts, Heckscheibenheizung'
+    const NOTE = 'Kulanz vom Chef zugesagt'
+    const appointment = (texts: { reported_issue?: string; notes?: string } = { reported_issue: ISSUE, notes: NOTE }) => ({
+      ...scheduledOrder(0),
+      ...texts,
+    })
+    const issueField = () => screen.getByLabelText<HTMLTextAreaElement>(oi.notesLabel)
+    const noteField = () => screen.getByLabelText<HTMLTextAreaElement>(oi.internalNote)
+    const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } })
+
+    function open(orders: unknown[] = [appointment()], mutateAsync = vi.fn().mockResolvedValue({ id: 'wo-1', order_number: 'WO-2026-0001' })) {
+      mockScheduledOrders(orders)
+      vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync, isPending: false } as never)
+      const view = render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+      fillIntakeValues()
+      return { mutateAsync, rerender: () => view.rerender(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />) }
+    }
+
+    async function submit(mutateAsync: ReturnType<typeof vi.fn>, label: string = oi.takeOrder) {
+      fireEvent.click(screen.getByRole('button', { name: label }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+      return mutateAsync.mock.calls[0][0] as Record<string, unknown>
+    }
+
+    it('WHEN an appointment is taken over THEN both texts stand in the fields and untouched ones are not sent', async () => {
+      const { mutateAsync } = open()
+      expect(issueField()).toHaveValue(ISSUE)
+      expect(noteField()).toHaveValue(NOTE)
+      const payload = await submit(mutateAsync)
+      expect(payload.reportedIssue).toBeUndefined()
+      expect(payload.notes).toBeUndefined()
+    })
+
+    it('WHEN text is added THEN old and new are sent together, based on the old text', async () => {
+      const { mutateAsync } = open()
+      type(issueField(), `${ISSUE}, es klopft`)
+      type(noteField(), `${NOTE}\nKunde wartet`)
+      expect(await submit(mutateAsync)).toMatchObject({
+        reportedIssue: `${ISSUE}, es klopft`,
+        expectedReportedIssue: ISSUE,
+        notes: `${NOTE}\nKunde wartet`,
+        expectedNotes: NOTE,
+      })
+    })
+
+    it('WHEN switched to a new order THEN the prefill is gone, and back it returns with the addition', () => {
+      open()
+      type(noteField(), `${NOTE}\nKunde wartet`)
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.separate }))
+      expect(issueField()).toHaveValue('')
+      expect(noteField()).toHaveValue('Kunde wartet')
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.take }))
+      expect(issueField()).toHaveValue(ISSUE)
+      expect(noteField()).toHaveValue(`${NOTE}\nKunde wartet`)
+    })
+
+    it('WHEN a new order is created instead THEN no appointment text is sent', async () => {
+      const { mutateAsync } = open()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.separate }))
+      const payload = await submit(mutateAsync, oi.createOrder)
+      expect(payload.reportedIssue).toBeUndefined()
+      expect(payload.notes).toBeUndefined()
+    })
+
+    it('WHEN a prefilled field is emptied THEN the empty text is sent', async () => {
+      const { mutateAsync } = open()
+      type(noteField(), '')
+      expect(await submit(mutateAsync)).toMatchObject({ notes: '', expectedNotes: NOTE })
+    })
+
+    it('WHEN the appointment has no texts THEN the fields stay empty and typed text is sent', async () => {
+      const { mutateAsync } = open([appointment({})])
+      expect(issueField()).toHaveValue('')
+      type(issueField(), 'es klopft')
+      expect(await submit(mutateAsync)).toMatchObject({ reportedIssue: 'es klopft', expectedReportedIssue: '' })
+    })
+
+    it('WHEN a colleague changed the appointment THEN the refusal reloads it and both texts are kept', async () => {
+      const refused = createHttpError('changed', 409, { code: 'SCHEDULED_ORDER_TEXT_CHANGED' })
+      const { mutateAsync, rerender } = open([appointment()], vi.fn().mockRejectedValue(refused))
+      type(issueField(), `${ISSUE}\nes klopft`)
+      await submit(mutateAsync)
+      expect(await screen.findByTestId('intake-create-error')).toBeInTheDocument()
+      mockScheduledOrders([appointment({ reported_issue: 'Heckscheibe und Wischer', notes: 'Neu: Leihwagen' })])
+      rerender()
+      expect(issueField()).toHaveValue('Heckscheibe und Wischer\nes klopft')
+      expect(noteField()).toHaveValue('Neu: Leihwagen')
+    })
+  })
 })

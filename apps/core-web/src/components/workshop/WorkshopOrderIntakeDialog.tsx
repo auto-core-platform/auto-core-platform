@@ -56,6 +56,7 @@ import { useScheduledOrderDecision } from '@/features/workshop/scheduled-order-c
 import { useOdometerConfirm } from '@/features/workshop/use-odometer-confirm'
 import { IntakeOdometerField } from './IntakeOdometerField'
 import { IntakeConflictAlert } from './IntakeConflictAlert'
+import { useIntakeOrderTexts } from '@/features/workshop/intake-order-texts'
 import { useIntakeDialogPrefill } from './use-intake-dialog-prefill'
 import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
 import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlockOverrideControl'
@@ -140,8 +141,6 @@ export function WorkshopOrderIntakeDialog({
   const [newCustomer, setNewCustomer] = useState<NewCustomerForm>(emptyCustomerForm)
   const [odometer, setOdometer] = useState('')
   const [fuelLevel, setFuelLevel] = useState('')
-  const [notes, setNotes] = useState('')
-  const [internalNote, setInternalNote] = useState('')
   const [otherSiteOrder, setOtherSiteOrder] = useState<OtherSitePickerlOrder | null>(null)
   const [customerMatch, setCustomerMatch] = useState<CustomerMatchCandidate | null>(null)
   const { createError, fuelError, clearCreateError, clearFuelError, showCreateError } = useIntakeCreateError()
@@ -160,6 +159,7 @@ export function WorkshopOrderIntakeDialog({
   // Only an existing vehicle can have an appointment to take over; the §57a intake needs the same decision (AUT-1955).
   const existingVehicleId = activeTab === 'existing' ? (selectedVehicle?.id ?? '') : ''
   const decision = useScheduledOrderDecision(existingVehicleId, scheduledOrderId)
+  const texts = useIntakeOrderTexts(decision, existingVehicleId, { pickerlMode, initialVehicleId })
   const odometerConfirm = useOdometerConfirm(odometer, open && !pickerlMode ? existingVehicleId : '')
   const blockOverride = useIntakeOrderBlockOverride({
     activeTab,
@@ -200,8 +200,7 @@ export function WorkshopOrderIntakeDialog({
     setActiveTab('existing')
     setSelectedVehicle(initialVehicleQuery.data)
     setSearch(initialVehicleQuery.data.plate ?? '')
-    setNotes(pickerlMode ? t('orderIntake.pickerlNotesDefault') : '')
-  }, [open, initialVehicleQuery.data, pickerlMode, t])
+  }, [open, initialVehicleQuery.data])
 
   // A new vehicle's VIN already exists: continue with that vehicle on the existing-vehicle tab.
   useEffect(() => {
@@ -231,8 +230,7 @@ export function WorkshopOrderIntakeDialog({
     setOdometer('')
     odometerConfirm.reset()
     setFuelLevel('50')
-    setNotes('')
-    setInternalNote('')
+    texts.reset()
     blockOverride.reset()
     identity.reset()
     noticeTasks.reset()
@@ -281,8 +279,7 @@ export function WorkshopOrderIntakeDialog({
 
   const orderPayload = {
     ...buildIntakeValuesPayload(odometer, fuelLevel, pickerlMode),
-    reportedIssue: notes || undefined,
-    notes: internalNote.trim() || undefined,
+    ...texts.payload,
     ...blockOverride.overridePayload,
   }
 
@@ -456,7 +453,7 @@ export function WorkshopOrderIntakeDialog({
               <RegistrationDocumentIntakeStep
                 odometer={odometer}
                 fuelLevel={fuelLevel}
-                notes={notes}
+                notes={texts.issue.value}
                 onOrderCreated={(orderId) => {
                   handleDialogOpenChange(false)
                   navigate(
@@ -481,15 +478,15 @@ export function WorkshopOrderIntakeDialog({
               />
             }
             fuelLevel={fuelLevel}
-            notes={notes}
-            internalNote={internalNote}
-            onInternalNoteChange={setInternalNote}
+            notes={texts.issue.value}
+            internalNote={texts.note.value}
+            onInternalNoteChange={texts.note.change}
             fuelError={fuelError}
             onFuelLevelChange={(value) => {
               setFuelLevel(value)
               clearFuelError()
             }}
-            onNotesChange={setNotes}
+            onNotesChange={texts.issue.change}
             showIntakeValues={!pickerlMode}
           />
           {pickerlMode ? null : <IntakeCommitmentFields commitments={commitments} />}

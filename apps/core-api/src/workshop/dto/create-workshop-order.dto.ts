@@ -166,6 +166,22 @@ export class CreateWorkshopOrderDto {
   @IsOptional()
   notes?: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Intake take-over only: the reported issue the client prefilled from the appointment. If the appointment carries another text by now, the create answers 409 SCHEDULED_ORDER_TEXT_CHANGED.',
+  })
+  @IsOptional()
+  @IsString()
+  expectedReportedIssue?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Intake take-over only: the internal note the client prefilled from the appointment; same check as expectedReportedIssue.',
+  })
+  @IsOptional()
+  @IsString()
+  expectedNotes?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()

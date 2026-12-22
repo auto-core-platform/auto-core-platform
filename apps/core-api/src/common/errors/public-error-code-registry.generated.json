@@ -4021,6 +4021,10 @@
         "scheduledStartAt"
       ]
     },
+    "SCHEDULED_ORDER_TEXT_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "SCHEDULE_START_IN_PAST": {
       "public": true,
       "params": []

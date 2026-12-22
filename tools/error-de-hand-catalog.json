@@ -997,6 +997,7 @@
   "VEHICLE_SALE_CUSTOMER_BLOCKED": "Der Kunde ist gesperrt. Eine Fahrzeugrechnung ist nicht möglich.",
   "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": "Das Fahrzeug ist für {{customerName}} reserviert. Wählen Sie diesen Kunden als Käufer oder heben Sie zuerst die Reservierung auf.",
   "VEHICLE_HAS_ACTIVE_ORDER": "Für dieses Fahrzeug besteht bereits ein offener Werkstattauftrag ({{orderNumber}}).",
+  "SCHEDULED_ORDER_TEXT_CHANGED": "Termin wurde inzwischen geändert. Texte prüfen und erneut annehmen.",
   "SCHEDULED_ORDER_DECISION_REQUIRED": "Für dieses Fahrzeug ist {{orderNumber}} an einem anderen Tag geplant. Termin annehmen oder neuen Auftrag anlegen.",
   "VEHICLE_IDENTITY_MISMATCH": "Fahrzeugidentität stimmt nicht überein.",
   "VEHICLE_LISTING_CHANNEL_NOT_FOUND": "Für diesen Bestandszyklus existiert kein Marktplatz-Inserat.",
