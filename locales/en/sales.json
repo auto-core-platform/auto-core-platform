@@ -283,7 +283,8 @@
       "lockedHint": "Lines can no longer be changed once invoiced. Corrections go through a credit note.",
       "discountLine": "Discount {{value}}",
       "subtotal": "Subtotal",
-      "discountTotal": "Total discount"
+      "discountTotal": "Total discount",
+      "createInvoiceBlocked": "Customer block: issuing will be refused"
     },
     "create": {
       "backAria": "Go back",
@@ -350,6 +351,11 @@
       "net": "Net",
       "tax": "VAT {{rate}} %",
       "gross": "Gross"
+    },
+    "block": {
+      "noNewOrder": "Full block: no new order",
+      "invoiceRefused": "The invoice cannot be issued",
+      "overrideNeeded": "Override the block and give a reason first"
     }
   },
   "invoiceEditor": {

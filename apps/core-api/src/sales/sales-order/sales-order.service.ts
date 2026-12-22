@@ -19,7 +19,12 @@ import {
 } from '../helpers/invoice-number.helpers.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
-import { SalesOrderStatus, InvoiceStatus, Prisma } from '@prisma/client';
+import {
+  AuditLogAction,
+  SalesOrderStatus,
+  InvoiceStatus,
+  Prisma,
+} from '@prisma/client';
 import { FinanceService } from '../../finance/finance.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
@@ -60,6 +65,8 @@ import {
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
+import { AuditService } from '../../audit/audit.service.js';
+import { assertSalesOrderCustomerAllowed } from '../helpers/sales-order-customer-block.helpers.js';
 
 function orderAlreadyHasInvoice(invoiceId?: string) {
   return new BadRequestException({
@@ -86,19 +93,59 @@ export class SalesOrderService {
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
     @Inject(SalesPickService) private readonly salesPicks: SalesPickService,
+    @Inject(AuditService) private readonly auditService: AuditService,
   ) {}
+
+  private assertCustomerMayOrder(
+    tenantId: string,
+    customerId: string,
+    dto: CreateSalesOrderDto | UpdateSalesOrderDto,
+    auditAction?: AuditLogAction,
+  ) {
+    return assertSalesOrderCustomerAllowed(
+      {
+        prisma: this.prisma,
+        tenantContext: this.tenantContext,
+        auditService: this.auditService,
+      },
+      tenantId,
+      customerId,
+      dto,
+      auditAction,
+    );
+  }
+
+  /** Moving an order to another customer is a new order for that customer. */
+  private assertCustomerChangeAllowed(
+    tenantId: string,
+    currentCustomerId: string,
+    dto: UpdateSalesOrderDto,
+  ) {
+    if (!dto.customer_id || dto.customer_id === currentCustomerId) {
+      return Promise.resolve(() => Promise.resolve());
+    }
+    return this.assertCustomerMayOrder(
+      tenantId,
+      dto.customer_id,
+      dto,
+      AuditLogAction.UPDATE,
+    );
+  }
 
   async create(createDto: CreateSalesOrderDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
 
-    if (createDto.customer_id) {
-      await assertCustomerBelongsToTenant(
-        this.prisma,
-        createDto.customer_id,
-        tenantId,
-      );
-    }
+    await assertCustomerBelongsToTenant(
+      this.prisma,
+      createDto.customer_id,
+      tenantId,
+    );
+    const recordBlockOverride = await this.assertCustomerMayOrder(
+      tenantId,
+      createDto.customer_id,
+      createDto,
+    );
 
     if (createDto.vehicle_id) {
       await assertVehicleBelongsToTenant(
@@ -164,7 +211,7 @@ export class SalesOrderService {
         reason: 'NEW_INTERACTION',
       });
 
-      return tx.salesOrder.create({
+      const created = await tx.salesOrder.create({
         data: {
           tenant_id: tenantId,
           site_id: siteId,
@@ -184,6 +231,8 @@ export class SalesOrderService {
           vehicle: true,
         },
       });
+      await recordBlockOverride(tx, created.id);
+      return created;
     });
 
     // Lines in request order so clients can map ids back to rows.
@@ -347,6 +396,12 @@ export class SalesOrderService {
       updateDto,
     );
 
+    const recordBlockOverride = await this.assertCustomerChangeAllowed(
+      tenantId,
+      order.customer_id,
+      updateDto,
+    );
+
     const replacement = updateDto.items
       ? await prepareReplacementItems(
           this.prisma,
@@ -406,6 +461,7 @@ export class SalesOrderService {
         isRetargeting,
         touchesContent: touchesSalesOrderContent(order, updateDto),
       });
+      await recordBlockOverride(tx, id);
 
       if (replacement) {
         await reconcileSalesOrderItems(tx, {

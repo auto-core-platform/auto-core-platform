@@ -172,6 +172,8 @@ export function useSalesOrderDraft(
   toPayload: (data: SalesOrderForm) => SalesOrderPayload,
   /** Id of an already stored order (detail page): saves update it from the first edit on. */
   existingOrderId?: string,
+  /** True while the page must not save yet (blocked customer on the new-order page). */
+  isHeld?: () => boolean,
 ) {
   const navigate = useNavigate()
   const orderIdRef = useRef<string | null>(existingOrderId ?? null)
@@ -194,7 +196,7 @@ export function useSalesOrderDraft(
 
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
-    shouldSave: (snapshot) => canSave(snapshot, orderIdRef.current !== null),
+    shouldSave: (snapshot) => !isHeld?.() && canSave(snapshot, orderIdRef.current !== null),
   })
 
   useAutoSaveOnChange(form, triggerAutoSave, markInvalid, JSON.stringify({ customerId, vehicleId, notes, items }))

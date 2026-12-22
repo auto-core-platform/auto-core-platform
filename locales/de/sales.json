@@ -283,7 +283,8 @@
       "lockedHint": "Positionen sind nach der Rechnung nicht mehr änderbar. Änderungen laufen über eine Gutschrift.",
       "discountLine": "Rabatt {{value}}",
       "subtotal": "Zwischensumme",
-      "discountTotal": "Rabatt gesamt"
+      "discountTotal": "Rabatt gesamt",
+      "createInvoiceBlocked": "Kundensperre: Ausstellen wird abgelehnt"
     },
     "create": {
       "backAria": "Zurück",
@@ -350,6 +351,11 @@
       "net": "Netto",
       "tax": "USt. {{rate}} %",
       "gross": "Brutto"
+    },
+    "block": {
+      "noNewOrder": "Vollsperre: kein neuer Auftrag",
+      "invoiceRefused": "Rechnung kann nicht ausgestellt werden",
+      "overrideNeeded": "Erst Sperre übersteuern und Grund angeben"
     }
   },
   "invoiceEditor": {
