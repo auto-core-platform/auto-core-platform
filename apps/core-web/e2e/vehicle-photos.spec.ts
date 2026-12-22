@@ -165,6 +165,15 @@ for (const viewport of VIEWPORTS) {
       expect(state.photos).toHaveLength(2)
       const panel = page.getByTestId('vehicle-photo-panel')
       await expect(panel.getByRole('img')).toHaveCount(2)
+
+      const dropped = await page.evaluateHandle(() => {
+        const transfer = new DataTransfer()
+        transfer.items.add(new File(['x'], 'gezogen.jpg', { type: 'image/jpeg' }))
+        return transfer
+      })
+      await page.getByTestId('photo-drop-zone').dispatchEvent('drop', { dataTransfer: dropped })
+      await expect(page.getByText('gezogen.jpg: fertig')).toBeVisible()
+      await expect(panel.getByRole('img')).toHaveCount(3)
       await expectNoHorizontalScroll(page)
       await attach(`vehicle-photos-upload-error-de-${viewport.name}`, await panel.screenshot())
     })
