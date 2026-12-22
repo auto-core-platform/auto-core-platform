@@ -1,6 +1,6 @@
 import { can, type Access } from '@/access/access'
 import type { StockTransfer } from '@/api/stock-transfers'
-import { returningQty } from './stock-transfer-progress'
+import { hasOutstanding, returningQty } from './stock-transfer-progress'
 
 /** Approving, rejecting and the from-site admin part of cancel/return: the permission OWNER and ADMIN hold. */
 function holdsTransferAdminPermission(access: Access | null | undefined) {
@@ -91,7 +91,7 @@ export function canReceiveTransfer(
   memberSiteIds: Set<string>,
   activeSiteId: string | null,
 ) {
-  if (transfer.status !== 'SHIPPED') return false
+  if (transfer.status !== 'SHIPPED' || !hasOutstanding(transfer)) return false
   if (!hasSiteMembership(transfer.toSiteId, memberSiteIds)) return false
   return activeSiteId === transfer.toSiteId
 }
@@ -100,7 +100,11 @@ export function hasReceiveMembership(
   transfer: StockTransfer,
   memberSiteIds: Set<string>,
 ) {
-  return transfer.status === 'SHIPPED' && hasSiteMembership(transfer.toSiteId, memberSiteIds)
+  return (
+    transfer.status === 'SHIPPED' &&
+    hasOutstanding(transfer) &&
+    hasSiteMembership(transfer.toSiteId, memberSiteIds)
+  )
 }
 
 export function resolveShipSourceLocationId(
@@ -134,7 +138,7 @@ export function canReturnTransfer(
   memberSiteIds: Set<string>,
   access: Access | null | undefined,
 ) {
-  if (transfer.status !== 'SHIPPED') return false
+  if (transfer.status !== 'SHIPPED' || !hasOutstanding(transfer)) return false
   const isFromAdmin =
     holdsTransferAdminPermission(access) &&
     hasSiteMembership(transfer.fromSiteId, memberSiteIds)

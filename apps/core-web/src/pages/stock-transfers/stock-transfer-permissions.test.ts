@@ -51,7 +51,7 @@ const baseTransfer: StockTransfer = {
       name: null,
       requestedQty: '2.000',
       approvedQty: '2.000',
-      shippedQty: '0.000',
+      shippedQty: '2.000',
       receivedQty: '0.000',
       returnedQty: '0.000',
       returningQty: '0.000',
@@ -118,6 +118,18 @@ describe('stock-transfer-permissions', () => {
     expect(hasReceiveMembership(shippedTransfer, memberSiteIds)).toBe(true)
     expect(canReceiveTransfer(shippedTransfer, memberSiteIds, 'site-to')).toBe(true)
     expect(canReceiveTransfer(shippedTransfer, memberSiteIds, 'site-from')).toBe(false)
+  })
+
+  it('WHEN everything is received or on the way back THEN the destination has no receive or return step', () => {
+    const memberSiteIds = buildMemberSiteIdSet(['site-to'])
+    const allReturning = {
+      ...baseTransfer,
+      status: 'SHIPPED' as const,
+      lines: [{ ...baseTransfer.lines[0]!, returningQty: '2.000' }],
+    }
+    expect(hasReceiveMembership(allReturning, memberSiteIds)).toBe(false)
+    expect(canReceiveTransfer(allReturning, memberSiteIds, 'site-to')).toBe(false)
+    expect(canReturnTransfer(allReturning, memberSiteIds, accessForRole('ADMIN'))).toBe(false)
   })
 
   it('redacts source-bin details for destination-only viewers', () => {

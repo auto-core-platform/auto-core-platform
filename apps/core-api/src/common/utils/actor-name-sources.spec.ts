@@ -92,6 +92,7 @@ const SOURCES: Record<string, (user: StoredUser) => Promise<unknown>> = {
       },
       audit: [],
       ledger: [],
+      returns: [],
       usersById: new Map([['u1', storedUser(user)]]),
     });
     return events[0].actorName;

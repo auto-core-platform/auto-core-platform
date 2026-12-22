@@ -16,6 +16,11 @@ export function outstandingQty(line: QtyLine & { returningQty?: string }): numbe
   return Number(line.shippedQty) - Number(line.receivedQty) - Number(line.returnedQty) - returningQty(line)
 }
 
+/** True while the destination still has something to receive or report (AUT-3543). */
+export function hasOutstanding(transfer: { lines: readonly (QtyLine & { returningQty?: string })[] }): boolean {
+  return transfer.lines.some((line) => outstandingQty(line) > 0)
+}
+
 /**
  * Derived, no backend status: a shipped transfer with some goods booked in is partially received; a
  * completed one with returned goods closed with a difference.

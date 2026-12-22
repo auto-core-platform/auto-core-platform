@@ -8,6 +8,8 @@ export type StockTransferHistoryKind =
   | 'CANCELLED'
   | 'SHIPPED'
   | 'RECEIVED'
+  | 'RETURN_ANNOUNCED'
+  | 'RETURN_BLOCKED'
   | 'RETURNED';
 
 export interface StockTransferHistoryLine {
@@ -58,6 +60,14 @@ export interface HistoryLedgerRow {
   location: { type: string } | null;
 }
 
+/** A stored return command; acceptance is read from the ledger, the announcement books nothing. */
+export interface HistoryReturnRow {
+  id: string;
+  createdAt: Date;
+  actor_user_id: string | null;
+  history_lines: unknown;
+}
+
 export interface HistoryUser {
   id: string;
   firstName: string | null;
@@ -66,6 +76,7 @@ export interface HistoryUser {
 }
 
 const IN_TRANSIT = 'in_transit';
+const BLOCKED = 'blocked';
 
 function statusOf(value: unknown): string | null {
   if (value && typeof value === 'object') {
@@ -86,7 +97,7 @@ function auditTransition(
 }
 
 interface SettlementGroup {
-  kind: 'SHIPPED' | 'RECEIVED' | 'RETURNED';
+  kind: 'SHIPPED' | 'RECEIVED' | 'RETURNED' | 'RETURN_BLOCKED';
   at: Date;
   userId: string | null;
   lines: StockTransferHistoryLine[];
@@ -104,7 +115,8 @@ function settlementKind(
   }
   if (row.type !== 'TRANSFER_IN') return null;
   if (row.site_id === transfer.to_site_id) return 'RECEIVED';
-  return row.site_id === transfer.from_site_id ? 'RETURNED' : null;
+  if (row.site_id !== transfer.from_site_id) return null;
+  return row.location?.type === BLOCKED ? 'RETURN_BLOCKED' : 'RETURNED';
 }
 
 function historyLine(row: HistoryLedgerRow): StockTransferHistoryLine {
@@ -152,6 +164,7 @@ export interface BuildHistoryInput {
   transfer: HistoryTransfer;
   audit: readonly HistoryAuditRow[];
   ledger: readonly HistoryLedgerRow[];
+  returns: readonly HistoryReturnRow[];
   usersById: ReadonlyMap<string, HistoryUser>;
   tenantId: string;
 }
@@ -165,7 +178,7 @@ export interface BuildHistoryInput {
 export function buildStockTransferHistory(
   input: BuildHistoryInput,
 ): StockTransferHistoryEvent[] {
-  const { transfer, audit, ledger, usersById, tenantId } = input;
+  const { transfer, audit, ledger, returns, usersById, tenantId } = input;
   const nameById = (id: string | null) => {
     const user = id ? usersById.get(id) : undefined;
     return resolveActorLabel(user, tenantId);
@@ -231,6 +244,19 @@ export function buildStockTransferHistory(
         lines: group.lines,
       }),
     );
+
+  for (const row of returns) {
+    // Returns from before AUT-3543 booked at once and already appear through the ledger.
+    if (!row.actor_user_id) continue;
+    events.push({
+      id: `return-announced-${row.id}`,
+      kind: 'RETURN_ANNOUNCED',
+      occurredAt: row.createdAt,
+      actorName: nameById(row.actor_user_id),
+      reason: null,
+      lines: (row.history_lines ?? []) as StockTransferHistoryLine[],
+    });
+  }
 
   fromAudit('REJECTED', null, transfer.reject_reason);
   fromAudit('CANCELLED', null, transfer.cancel_reason);

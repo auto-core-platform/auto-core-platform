@@ -113,6 +113,7 @@ function buildTransactionClient() {
       create: jest.fn(),
       updateMany: jest.fn(),
       count: jest.fn(),
+      findMany: jest.fn(),
     },
     stockTransferLine: {
       findMany: jest.fn(),
@@ -2558,12 +2559,30 @@ describe('StockTransferService', () => {
       ]);
     }
 
+    const inboundLine = (
+      shipped: number,
+      received: number,
+      returned: number,
+      returning: number,
+    ) => ({
+      shipped_qty: new Prisma.Decimal(shipped),
+      received_qty: new Prisma.Decimal(received),
+      returned_qty: new Prisma.Decimal(returned),
+      returning_qty: new Prisma.Decimal(returning),
+    });
+
     it('counts approve and ship steps at the source and receive steps at the destination for an admin', async () => {
       membershipWithRole('OWNER');
       prisma.stockTransfer.count.mockResolvedValue(3);
+      prisma.stockTransfer.findMany.mockResolvedValue([
+        { lines: [inboundLine(4, 1, 0, 0)] },
+        { lines: [inboundLine(4, 4, 0, 0), inboundLine(2, 0, 0, 0)] },
+        // Nothing left to receive: all received or on the way back.
+        { lines: [inboundLine(4, 2, 0, 2)] },
+      ]);
 
       await expect(service.countOpenSteps(fromSiteId)).resolves.toEqual({
-        count: 3,
+        count: 5,
       });
 
       expect(prisma.stockTransfer.count).toHaveBeenCalledWith({
@@ -2574,7 +2593,6 @@ describe('StockTransferService', () => {
               from_site_id: fromSiteId,
               status: { in: ['REQUESTED', 'APPROVED'] },
             },
-            { to_site_id: fromSiteId, status: 'SHIPPED' },
             {
               from_site_id: fromSiteId,
               status: 'SHIPPED',
@@ -2583,11 +2601,17 @@ describe('StockTransferService', () => {
           ],
         },
       });
+      expect(prisma.stockTransfer.findMany.mock.calls[0][0].where).toEqual({
+        tenant_id: tenantId,
+        to_site_id: fromSiteId,
+        status: 'SHIPPED',
+      });
     });
 
     it('leaves out requests a non-admin cannot decide', async () => {
       membershipWithRole('SALES');
       prisma.stockTransfer.count.mockResolvedValue(0);
+      prisma.stockTransfer.findMany.mockResolvedValue([]);
 
       await service.countOpenSteps(fromSiteId);
 
@@ -2604,6 +2628,7 @@ describe('StockTransferService', () => {
           ForbiddenException,
         );
         expect(prisma.stockTransfer.count).not.toHaveBeenCalled();
+        expect(prisma.stockTransfer.findMany).not.toHaveBeenCalled();
       },
     );
   });

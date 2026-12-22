@@ -198,6 +198,8 @@ export class StockTransferHistoryEventDto {
       'CANCELLED',
       'SHIPPED',
       'RECEIVED',
+      'RETURN_ANNOUNCED',
+      'RETURN_BLOCKED',
       'RETURNED',
     ],
   })

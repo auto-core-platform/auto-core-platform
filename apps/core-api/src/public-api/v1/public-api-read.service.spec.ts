@@ -150,7 +150,7 @@ describe('PublicApiReadService', () => {
         expect.objectContaining({
           tenant_id: TENANT_ID,
           site_id: { in: ACTIVE_SITE_IDS },
-          location: { deletedAt: null, type: { not: 'blocked' } },
+          location: { deletedAt: null, type: { notIn: ['in_transit', 'blocked'] } },
         }),
       );
     });

@@ -830,6 +830,17 @@ export class StockTransferMutationService {
             StockTransferCommandAction.RETURN,
             dto.idempotencyKey,
             dto,
+            {
+              actorUserId: access.userId,
+              lines: dto.lines.map((update) => {
+                const { catalog_item: item } = linesById.get(update.id)!;
+                return {
+                  sku: item?.sku ?? null,
+                  name: item?.name ?? null,
+                  quantity: String(update.returnQty),
+                };
+              }),
+            },
           );
         },
       );

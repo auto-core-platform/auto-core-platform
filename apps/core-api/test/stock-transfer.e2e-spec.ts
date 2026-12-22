@@ -1038,6 +1038,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         'SHIPPED',
         'RECEIVED',
         'RECEIVED',
+        'RETURN_ANNOUNCED',
         'RETURNED',
       ]);
       for (const event of events) {
@@ -1045,6 +1046,9 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         expect(event.actorName).toBe('Anna Huber');
       }
       expect(events[3].lines).toEqual([
+        expect.objectContaining({ quantity: '1' }),
+      ]);
+      expect(events[5].lines).toEqual([
         expect.objectContaining({ quantity: '1' }),
       ]);
       expect(JSON.stringify(events)).not.toMatch(UUID);

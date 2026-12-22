@@ -1827,6 +1827,27 @@ test.describe('Stock Transfer detail history (AUT-1681)', () => {
     })
   }
 
+  test('WHEN a return was announced and accepted as damaged THEN both steps show their own actor (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const returnSteps = [
+      { id: 'return-announced-1', kind: 'RETURN_ANNOUNCED', occurredAt: '2026-12-04T10:00:00.000Z', actorName: 'Ben Maier', reason: null, lines: [line('2.000')] },
+      { id: 'return_blocked-0', kind: 'RETURN_BLOCKED', occurredAt: '2026-12-05T10:00:00.000Z', actorName: 'Anna Huber', reason: null, lines: [line('2.000')] },
+    ]
+    await routeTransferDetail(page, shipped(), { activeSiteId: MAIN_SITE_ID, history: [...events.slice(0, 3), ...returnSteps] })
+
+    const announced = page.getByTestId('transfer-history-RETURN_ANNOUNCED')
+    const blocked = page.getByTestId('transfer-history-RETURN_BLOCKED')
+    await expect(announced).toContainText(copy.steps.RETURN_ANNOUNCED)
+    await expect(announced).toContainText('Ben Maier')
+    await expect(blocked).toContainText(copy.steps.RETURN_BLOCKED)
+    await expect(blocked).toContainText('Anna Huber')
+    await expectNoPageScroll(page)
+    await testInfo.attach('stock-transfer-history-return-steps-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
   test('WHEN the history is empty THEN the empty text is shown at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await routeTransferDetail(page, shipped(), { activeSiteId: MAIN_SITE_ID, history: [] })
@@ -2067,6 +2088,10 @@ test.describe('Stock transfer list filters (AUT-1665)', () => {
       toSiteId: GRZ_SITE_ID,
       toSiteName: 'Graz',
       status,
+      // A shipped transfer is a step for the destination only while goods are still open.
+      ...(status === 'SHIPPED'
+        ? { lines: [{ id: 'line-1', catalogItemId: 'catalog-1', requestedQty: '2.000', approvedQty: '2.000', shippedQty: '2.000', receivedQty: '0.000', returnedQty: '0.000', sourceLocationId: null, destLocationId: null }] }
+        : {}),
     })
   const transfers = [
     row('f1', 'TR-2026-0001', 'REQUESTED'),
@@ -2810,6 +2835,24 @@ test.describe('Stock Transfer return acceptance (AUT-3543)', () => {
     await testInfo.attach('stock-transfer-blocked-note-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('WHEN only one of two parts has arrived THEN the other can be left out (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const oneLine = returningTransfer('NOT_ARRIVED')
+    const twoLines = { ...oneLine, lines: [oneLine.lines[0]!, { ...oneLine.lines[0]!, id: 'line-2', sku: 'PAD-02' }] }
+    const bodies = await routeAccept(page, { status: 200, body: twoLines })
+    await routeTransferDetail(page, twoLines, { locations: [MAIN_SOURCE_BIN], activeSiteId: MAIN_SITE_ID })
+
+    await acceptButton(page).click()
+    const dialog = page.getByRole('alertdialog')
+    await dialog.getByRole('checkbox', { name: detailCopy.acceptDialog.arrived.replace('{{part}}', 'PAD-02') }).uncheck()
+    await expect(dialog.getByTestId('accept-return-line').nth(1).getByRole('spinbutton')).toHaveCount(0)
+    await testInfo.attach('stock-transfer-accept-return-partial-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: detailCopy.acceptDialog.confirm }).click()
+
+    await expect.poll(() => bodies.length).toBe(1)
+    expect((bodies[0] as { lines: { id: string }[] }).lines.map((sent) => sent.id)).toEqual(['line-1'])
+  })
+
   test('WHEN accepting fails THEN the German error names the part (375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await routeAccept(page, {
@@ -2831,6 +2874,8 @@ test.describe('Stock Transfer return acceptance (AUT-3543)', () => {
     await routeTransferDetail(page, returningTransfer('WRONG_DELIVERY', { wrongItemNote: 'OX-204' }), { activeSiteId: GRZ_SITE_ID })
 
     await expect(acceptButton(page)).toHaveCount(0)
+    // Everything is received or on the way back: nothing is left for the destination to do.
+    await expect(page.getByRole('button', { name: DE_INVENTORY.actions.receiveStock, exact: true })).toHaveCount(0)
     await expect(page.getByText(detailCopy.switchToSourceSiteForReturn.replace('{{site}}', 'Vienna Workshop'))).toBeVisible()
     const note = page.getByText(detailCopy.wrongItemFound.replace('{{item}}', 'OX-204')).first()
     await note.scrollIntoViewIfNeeded()

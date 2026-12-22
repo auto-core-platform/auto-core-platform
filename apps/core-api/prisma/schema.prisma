@@ -2006,6 +2006,9 @@ model StockTransferCommand {
   request_hash    String
   response_status Int
   response_body   Json
+  /// AUT-3543: who announced a return and with which lines; the announcement books no ledger movement.
+  actor_user_id   String?
+  history_lines   Json?
 
   createdAt DateTime @default(now())
 

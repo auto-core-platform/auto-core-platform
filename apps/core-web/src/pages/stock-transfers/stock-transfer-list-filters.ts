@@ -3,7 +3,7 @@ import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { StockTransfer } from '@/api/stock-transfers'
 import { parseStatusFilterValues } from '@/components/data-table/data-table-status-filter-chips'
 import { splitFilterValue } from '@/components/data-table/data-table-column-meta'
-import { receiptProgress, returningQty } from './stock-transfer-progress'
+import { hasOutstanding, receiptProgress, returningQty } from './stock-transfer-progress'
 import { stockTransferMatchesSearch } from './stock-transfer-search'
 import type { DataTableQueryParams, FilterParam } from '@/hooks/useDataTableQuery'
 
@@ -32,7 +32,8 @@ export function hasStepForSite(
   if (transfer.status !== 'SHIPPED') return false
   // The source site accepts an announced return (AUT-3543).
   const returnWaiting = transfer.fromSiteId === siteId && Boolean(transfer.lines?.some((line) => returningQty(line) > 0))
-  return transfer.toSiteId === siteId || returnWaiting
+  const receiveWaiting = transfer.toSiteId === siteId && hasOutstanding({ lines: transfer.lines ?? [] })
+  return receiveWaiting || returnWaiting
 }
 
 export function isTodoFilterActive(filters: readonly Pick<FilterParam, 'field' | 'value'>[]) {

@@ -4,13 +4,20 @@ import { returningQty } from './stock-transfer-progress'
 export type ReturnDisposition = AcceptReturnStockTransferPayload['lines'][number]['disposition']
 
 /** What the user changed for one line; everything left out falls back to the default. */
-export type AcceptDraft = { qty?: string; disposition?: ReturnDisposition; locationId?: string }
+export type AcceptDraft = {
+  qty?: string
+  disposition?: ReturnDisposition
+  locationId?: string
+  /** The part has not arrived yet: the line stays on the way back. */
+  skipped?: boolean
+}
 
 export type AcceptRow = {
   line: StockTransfer['lines'][number]
   qty: string
   disposition: ReturnDisposition
   locationId: string
+  skipped: boolean
   problem: 'qty' | 'bin' | null
 }
 
@@ -39,13 +46,20 @@ export function buildAcceptRows(
       const disposition = damaged ? 'BLOCKED' : (draft.disposition ?? 'RESTOCK')
       const locationId = draft.locationId ?? defaultBin(line, binIds)
       const binMissing = disposition === 'RESTOCK' && !locationId
-      const problem = qtyProblem(qty, returningQty(line)) ?? (binMissing ? 'bin' : null)
-      return { line, qty, disposition, locationId, problem }
+      const skipped = draft.skipped ?? false
+      const problem = skipped ? null : (qtyProblem(qty, returningQty(line)) ?? (binMissing ? 'bin' : null))
+      return { line, qty, disposition, locationId, skipped, problem }
     })
 }
 
+/** What still blocks the confirmation; at least one line must have arrived. */
+export function acceptProblem(rows: AcceptRow[]): 'qty' | 'bin' | 'none' | null {
+  if (rows.every((row) => row.skipped)) return 'none'
+  return rows.find((row) => row.problem)?.problem ?? null
+}
+
 export function toAcceptLines(rows: AcceptRow[]): AcceptReturnStockTransferPayload['lines'] {
-  return rows.map(({ line, qty, disposition, locationId }) => ({
+  return rows.filter((row) => !row.skipped).map(({ line, qty, disposition, locationId }) => ({
     id: line.id,
     acceptQty: Number(qty),
     disposition,

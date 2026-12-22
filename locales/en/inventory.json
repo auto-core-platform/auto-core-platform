@@ -787,6 +787,8 @@
           "CANCELLED": "Cancelled",
           "SHIPPED": "Shipped",
           "RECEIVED": "Received",
+          "RETURN_ANNOUNCED": "Return announced",
+          "RETURN_BLOCKED": "Return accepted: blocked",
           "RETURNED": "Returned to stock"
         },
         "by": "by {{name}}",
@@ -806,9 +808,11 @@
         "qty": "Quantity * (max. {{max}})",
         "binLabel": "Storage bin *",
         "bin": "Bin for {{part}}",
+        "arrived": "{{part}} has arrived",
         "confirm": "Confirm arrival",
         "missing": {
           "qty": "Enter a valid quantity",
+          "none": "Select at least one line",
           "bin": "Choose a bin"
         }
       },

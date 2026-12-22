@@ -787,7 +787,9 @@
           "CANCELLED": "Storniert",
           "SHIPPED": "Versendet",
           "RECEIVED": "Empfangen",
-          "RETURNED": "Zurückgebucht"
+          "RETURN_ANNOUNCED": "Rückweg gemeldet",
+          "RETURN_BLOCKED": "Rückware angenommen: gesperrt",
+          "RETURNED": "Zurück ins Regal gebucht"
         },
         "by": "von {{name}}",
         "lineQty": "{{qty}} × {{label}}"
@@ -806,9 +808,11 @@
         "qty": "Menge * (max. {{max}})",
         "binLabel": "Lagerplatz *",
         "bin": "Lagerplatz für {{part}}",
+        "arrived": "{{part}} ist angekommen",
         "confirm": "Ankunft bestätigen",
         "missing": {
           "qty": "Gültige Menge eingeben",
+          "none": "Mindestens eine Position wählen",
           "bin": "Lagerplatz wählen"
         }
       },
