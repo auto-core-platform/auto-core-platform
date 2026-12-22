@@ -1936,8 +1936,8 @@
       "sites": "Sites",
       "payments": {
         "label": "May take payments",
-        "hint": "Cash and card payments at assigned sites. No cancellations, no bank transfers.",
-        "hintLabel": "About taking payments",
+        "info": "Cash and card payments at assigned sites. No cancellations, no bank transfers.",
+        "infoAria": "About taking payments",
         "saved": "Payment right saved",
         "failed": "Payment right not saved"
       }

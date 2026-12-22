@@ -1936,8 +1936,8 @@
       "sites": "Standorte",
       "payments": {
         "label": "Darf kassieren",
-        "hint": "Bar- und Kartenzahlung an zugewiesenen Standorten. Kein Storno, keine Überweisung.",
-        "hintLabel": "Info zum Kassieren",
+        "info": "Bar- und Kartenzahlung an zugewiesenen Standorten. Kein Storno, keine Überweisung.",
+        "infoAria": "Info zum Kassieren",
         "saved": "Kassierrecht gespeichert",
         "failed": "Kassierrecht nicht gespeichert"
       }

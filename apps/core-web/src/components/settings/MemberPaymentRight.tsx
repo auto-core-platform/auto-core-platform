@@ -39,7 +39,7 @@ export function MemberPaymentRight({ member, locked }: { member: TenantMember; l
       <Label htmlFor={id} className='flex min-h-11 items-center'>
         {t('team.sheet.payments.label')}
       </Label>
-      <InfoHint label={t('team.sheet.payments.hintLabel')}>{t('team.sheet.payments.hint')}</InfoHint>
+      <InfoHint label={t('team.sheet.payments.infoAria')}>{t('team.sheet.payments.info')}</InfoHint>
     </div>
   )
 }
