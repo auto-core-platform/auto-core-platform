@@ -430,6 +430,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopEstimateController.resolveExtraWork': op(
+    'workshop.overrun.notify',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopEstimateController.requestPdf': op(
     'workshop.estimate.pdf.generate',
     BACK_OFFICE,

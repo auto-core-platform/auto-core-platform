@@ -3673,5 +3673,37 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "Diese Version ist nicht mehr offen."
     },
     "infoText": "Die Unterschrift des Kunden gilt als Freigabe dieser Version."
+  },
+  "extraWork": {
+    "title": "Mehrarbeit nicht bestätigt (KVA {{number}})",
+    "declined": "Kunde hat die letzte Version abgelehnt",
+    "approved": "Freigegeben (brutto)",
+    "current": "Auftrag jetzt (brutto)",
+    "question": "Was wird verrechnet?",
+    "hintLabel": "Hinweis zur Mehrarbeit",
+    "info": "Abgelehnte Arbeit wird nie verrechnet, außer der Kunde hat danach zugestimmt. Neue Arbeiten brauchen immer eine Zustimmung. Wer den Kunden nicht sofort informiert, verliert den Anspruch auf die Mehrkosten.",
+    "modes": {
+      "LIMIT_TO_APPROVED": "Auf den freigegebenen Betrag begrenzen",
+      "CUSTOMER_AGREED": "Kunde wurde informiert und hat zugestimmt"
+    },
+    "name": "Name",
+    "date": "Datum",
+    "time": "Uhrzeit",
+    "channel": "Kanal",
+    "channels": {
+      "PHONE": "Telefon",
+      "IN_PERSON": "Persönlich",
+      "EMAIL": "E-Mail"
+    },
+    "amount": "Betrag (brutto, €)",
+    "fieldsMissing": "Name, Datum, Uhrzeit und Betrag ausfüllen",
+    "cancel": "Abbrechen",
+    "confirm": "Übernehmen",
+    "failed": "Speichern fehlgeschlagen",
+    "warning": {
+      "overThreshold": "{{amount}} über der Freigabe",
+      "newWork": "Neue Arbeit ohne Zustimmung",
+      "action": "Kunden jetzt informieren"
+    }
   }
 }

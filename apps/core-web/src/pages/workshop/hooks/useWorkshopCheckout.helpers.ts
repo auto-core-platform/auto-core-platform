@@ -91,6 +91,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
       gate && {
         reason: reason || undefined,
         onNotApproved: (estimateNumber) => void gate.request({ orderId, estimateNumber, resume }),
+        retry: () => void createDraft(''),
       },
     )
     if (id) params.setCheckoutInvoiceIdOverride(id)

@@ -4943,7 +4943,15 @@
         "currentMake",
         "newMake",
         "currentModel",
-        "newModel"
+        "newModel",
+        "currentOwner",
+        "sellerName",
+        "currentPlate",
+        "newPlate",
+        "currentMileage",
+        "newMileage",
+        "// JSON list of { id",
+        "number } of the vehicles open workshop orders (AUT-3577).\n    openOrders"
       ]
     },
     "VEHICLE_PURCHASE_VIN_INVALID": {
@@ -5220,6 +5228,23 @@
       "params": []
     },
     "WORKSHOP_DURATION_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ESTIMATE_CONSENT_TIME": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED": {
+      "public": true,
+      "params": [
+        "estimateNumber",
+        "approvedGross",
+        "currentGross",
+        "declined"
+      ]
+    },
+    "WORKSHOP_ESTIMATE_LIMIT_NOT_POSSIBLE": {
       "public": true,
       "params": []
     },

@@ -18,6 +18,7 @@ export type UseTaskLifecycleOptions = {
 }
 
 const ESTIMATE_NOT_APPROVED = 'WORKSHOP_ESTIMATE_NOT_APPROVED'
+const EXTRA_WORK_UNCONFIRMED = 'WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED'
 export const MECHANIC_ATTENDANCE_REQUIRED = 'MECHANIC_ATTENDANCE_REQUIRED'
 const LABOR_ENTRY_ALREADY_OPEN = 'LABOR_ENTRY_ALREADY_OPEN'
 
@@ -151,7 +152,7 @@ export async function executeTaskComplete({
           ),
     )
     // A retry cannot succeed while parts are open or the estimate is not approved: close the dialog so the hint shows.
-    if (code === 'MECHANIC_TASK_PARTS_OPEN' || code === ESTIMATE_NOT_APPROVED || code === 'TASK_ALREADY_COMPLETED') onFailure?.()
+    if (code === 'MECHANIC_TASK_PARTS_OPEN' || code === ESTIMATE_NOT_APPROVED || code === EXTRA_WORK_UNCONFIRMED || code === 'TASK_ALREADY_COMPLETED') onFailure?.()
     await refetch?.()
   }
 }

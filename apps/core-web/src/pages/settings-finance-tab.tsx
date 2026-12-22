@@ -27,6 +27,7 @@ import { AccountingExportSettingsPanel } from "@/components/settings/accounting-
 import { DefaultRevenueGroupsSettings } from '@/components/settings/default-revenue-groups-settings'
 import { InventoryCountFourEyesSettings } from '@/components/settings/inventory-count-four-eyes-settings'
 import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-settings"
+import { EstimateOverrunSettings } from "@/components/settings/estimate-overrun-settings"
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -322,6 +323,7 @@ export function FinanceSettingsTab({
                 />
                 <FiscalSettingsForm form={form} canEdit={canEdit} />
                 {canEdit ? <SplitInvoicingSettings /> : null}
+                {canEdit ? <EstimateOverrunSettings /> : null}
                 {canEdit ? <DefaultRevenueGroupsSettings /> : null}
                 {canEdit ? <InventoryCountFourEyesSettings /> : null}
             </TabsContent>

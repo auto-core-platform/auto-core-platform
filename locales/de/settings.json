@@ -210,6 +210,11 @@
         "vehicleMargin": "Fahrzeugverkauf (Marge)",
         "manual": "Manuelle Positionen"
       }
+    },
+    "estimateOverrun": {
+      "title": "Kostenvoranschlag",
+      "label": "Rückfrage ab Mehrkosten",
+      "info": "Brutto über der freigegebenen Summe. Ab diesem Wert braucht es die Zustimmung des Kunden. Neue Arbeiten brauchen sie immer."
     }
   },
   "revenueGroups": {

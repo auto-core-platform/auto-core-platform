@@ -1,4 +1,5 @@
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
+import { extraWorkConflictOf, requestExtraWork } from '@/features/workshop/extra-work'
 import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { toast } from 'sonner'
 import { parseDiscountValue } from '@/lib/discount'
@@ -173,6 +174,8 @@ export async function executeCreateDraftInvoice(
     reason?: string
     /** Called instead of the error toast while the estimate was not approved (AUT-2023). */
     onNotApproved: (estimateNumber: string) => void
+    /** Creates the draft again once declined or unconfirmed extra work is settled (AUT-3871). */
+    retry?: () => void
   },
 ): Promise<string | null> {
   try {
@@ -191,6 +194,11 @@ export async function executeCreateDraftInvoice(
     }
     return invoice.id
   } catch (error: unknown) {
+    const extraWork = estimateGate ? extraWorkConflictOf(error) : null
+    if (estimateGate && extraWork) {
+      void requestExtraWork({ orderId, conflict: extraWork, resume: () => estimateGate.retry?.() })
+      return null
+    }
     const estimateNumber = estimateGate ? estimateNotApprovedNumber(error) : null
     if (estimateGate && estimateNumber !== null) {
       estimateGate.onNotApproved(estimateNumber)

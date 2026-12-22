@@ -5,6 +5,7 @@ import {
   Prisma,
   WorkshopEstimateStatus,
 } from '@prisma/client';
+import { assertExtraWorkConfirmed } from './workshop-estimate-extra-work.js';
 
 export const ESTIMATE_NOT_APPROVED_CODE = 'WORKSHOP_ESTIMATE_NOT_APPROVED';
 export const ESTIMATE_OVERRIDE_AUDIT_SOURCE =
@@ -34,8 +35,8 @@ function normalizeReason(reason: string | null | undefined): string | null {
  * AUT-2023: an order must not be completed or invoiced while its estimate (KVA)
  * was never approved by the customer. The advisor either records the approval
  * first or proceeds with a reason, which is kept in the audit trail of the order.
- * Orders without an estimate, or with an approved version, pass untouched; once
- * a reason was recorded for the order, later steps (invoice draft) pass too.
+ * Orders without an estimate pass; once a reason was recorded for the order, later steps (invoice draft) pass too.
+ * AUT-3871: with an approved version, declined or unconfirmed extra work stops the step instead, and no reason helps.
  */
 export async function assertEstimateApprovedOrAcknowledged(
   tx: Prisma.TransactionClient,
@@ -46,9 +47,20 @@ export async function assertEstimateApprovedOrAcknowledged(
     where: { tenant_id: tenantId, workshop_order_id: orderId },
     select: {
       estimate_number: true,
+      site_id: true,
       versions: {
         orderBy: { version: 'desc' },
-        select: { status: true },
+        select: {
+          id: true,
+          version: true,
+          status: true,
+          updatedAt: true,
+          approvals: {
+            orderBy: { decided_at: 'desc' },
+            take: 1,
+            select: { decided_at: true },
+          },
+        },
       },
     },
   });
@@ -60,6 +72,13 @@ export async function assertEstimateApprovedOrAcknowledged(
       (version) => version.status === WorkshopEstimateStatus.APPROVED,
     )
   ) {
+    await assertExtraWorkConfirmed(tx, {
+      tenantId,
+      siteId: estimate.site_id,
+      orderId,
+      estimateNumber: estimate.estimate_number,
+      versions: estimate.versions,
+    });
     return;
   }
 
