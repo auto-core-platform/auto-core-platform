@@ -22,7 +22,7 @@ tags:
 
 Findings that were fixed in AUT-2165:
 
-- Workshop KPI report: credit notes were loaded with `lte: <to day at 00:00Z>`, which excluded a credit note dated on the last day of the range. It now uses the same half-open site-local range as the invoices.
+- Workshop KPI report: credit notes were loaded with `lte: <to day at 00:00Z>`, which excluded a credit note dated on the last day of the range. It now uses the same half-open site-local range as the invoices. **Corrected by AUT-3939:** `credit_notes.date` is `@db.Date`, so the database drops the time of a bound value and the site-local range was shifted by one day. A `@db.Date` column is filtered with a half-open range of UTC midnights of the calendar days (`gte: <from>T00:00Z`, `lt: <day after to>T00:00Z`).
 - Sales invoice list (`OVERDUE`) and vendor payables: the overdue cut-off used the UTC day of `now`. Between 00:00 and 01:00/02:00 Vienna time an item due yesterday was not yet overdue there while dunning already treated it as overdue. Both now use the Vienna calendar day.
 
 Known and accepted: the vehicle-stock margin report ends its range at `<to>T23:59:59.999Z` (UTC-day based). This includes noon-stamped values and is left as is.
