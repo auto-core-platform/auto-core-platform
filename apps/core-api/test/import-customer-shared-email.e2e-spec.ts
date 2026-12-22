@@ -138,4 +138,22 @@ describe('Customer import with a shared e-mail (e2e)', () => {
     ]);
     expect(await customerIdOf('K2')).toBe(await customerIdOf('K1'));
   });
+
+  it("removes an erased e-mail holder from the other person's import row", async () => {
+    await apply((await dryRun([['K1', 'Anna', 'Mayr', email]])).id);
+    const job = await dryRun([['K2', 'Bernd', 'Mayr', email]]);
+    await apply(job.id);
+
+    await request(app.getHttpServer())
+      .post(`/api/customers/${await customerIdOf('K1')}/erase`)
+      .set('Authorization', adminHeader)
+      .expect(201);
+
+    const rows = await request(app.getHttpServer())
+      .get(`/api/imports/${job.id}/rows`)
+      .set('Authorization', adminHeader)
+      .expect(200);
+    expect(rows.body.data[0].normalized).toMatchObject({ first_name: 'Bernd' });
+    expect(JSON.stringify(rows.body)).not.toContain('Anna');
+  });
 });

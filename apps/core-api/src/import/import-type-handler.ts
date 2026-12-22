@@ -1,9 +1,4 @@
-import type {
-  ImportEntityType,
-  ImportJobStatus,
-  ImportRowAction,
-  Prisma,
-} from '@prisma/client';
+import type { ImportEntityType, ImportRowAction, Prisma } from '@prisma/client';
 import type { ParsedCsv } from './csv-parse.util.js';
 import type {
   DryRunRowResult,
@@ -25,7 +20,6 @@ export type ImportApplyRow = {
 /** The job fields the apply stage reads. */
 export type ImportApplyJob = {
   id: string;
-  status?: ImportJobStatus;
   source_system: string;
   options_json: Prisma.JsonValue;
   totals_json?: Prisma.JsonValue;
@@ -115,6 +109,15 @@ export interface ImportTypeHandler {
     applyOptions?: ImportJobOptions;
     effectiveOptions: ImportJobOptions;
   }): Promise<ImportApplyPreparation>;
+
+  /**
+   * Runs inside the transaction that locks a dry-run job for apply, after the status change
+   * succeeded. Only there may the apply request still change the planned rows.
+   */
+  onDryRunLocked?(
+    tx: Prisma.TransactionClient,
+    input: { tenantId: string; jobId: string; options: ImportJobOptions },
+  ): Promise<void>;
 
   /** Applies the rows of a locked job and returns the applied job. */
   apply(input: ImportApplyInput): Promise<SerializedImportJob>;

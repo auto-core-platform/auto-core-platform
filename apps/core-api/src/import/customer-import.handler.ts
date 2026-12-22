@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { ImportEntityType, ImportJobStatus } from '@prisma/client';
+import { ImportEntityType, type Prisma } from '@prisma/client';
 import type { DecisionLiveApplyService } from '../decision/decision-live-apply.service.js';
 import type { DecisionUseCaseHooksService } from '../decision/decision-use-case-hooks.service.js';
 import type { RequestContextService } from '../common/services/request-context.service.js';
@@ -12,7 +12,6 @@ import type { RowByRowApplyRunner } from './import-row-apply.runner.js';
 import type { SerializedImportJob } from './import-job.serializer.js';
 import {
   type ImportApplyInput,
-  type ImportApplyJob,
   type ImportApplyPreparation,
   type ImportDryRunInput,
   type ImportTypeHandler,
@@ -82,20 +81,20 @@ export class CustomerImportHandler implements ImportTypeHandler {
     return totals;
   }
 
-  async prepareApply(input?: {
-    tenantId: string;
-    job: ImportApplyJob;
-    effectiveOptions: ImportJobOptions;
-  }): Promise<ImportApplyPreparation> {
-    if (input?.job.status === ImportJobStatus.DRY_RUN_DONE) {
-      await applySameCustomerChoices(
-        this.prisma,
-        input.tenantId,
-        input.job.id,
-        input.effectiveOptions,
-      );
-    }
-    return { vendor: null };
+  prepareApply(): Promise<ImportApplyPreparation> {
+    return Promise.resolve({ vendor: null });
+  }
+
+  onDryRunLocked(
+    tx: Prisma.TransactionClient,
+    input: { tenantId: string; jobId: string; options: ImportJobOptions },
+  ): Promise<void> {
+    return applySameCustomerChoices(
+      tx,
+      input.tenantId,
+      input.jobId,
+      input.options,
+    );
   }
 
   apply(input: ImportApplyInput): Promise<SerializedImportJob> {

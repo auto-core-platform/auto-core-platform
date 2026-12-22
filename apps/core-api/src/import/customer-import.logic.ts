@@ -547,6 +547,19 @@ function claimEmail(
   });
 }
 
+/** Only an update that really writes the e-mail keeps a later row from taking it. */
+function claimWrittenEmail(
+  rowNo: number,
+  row: NormalizedCustomerRow,
+  existing: Record<string, unknown> | undefined,
+  options: ImportJobOptions,
+  context: CustomerMatchContext,
+): void {
+  if (row.email && !(options.fill_empty_only && existing?.email)) {
+    claimEmail(rowNo, row, context);
+  }
+}
+
 /** A foreign e-mail is not written; the row keeps who holds it for the report and the choice. */
 function sharedEmailFields(
   row: NormalizedCustomerRow,
@@ -681,9 +694,6 @@ export function planCustomerDryRunRow(
     };
   }
 
-  if (row.email && !emailMatch) {
-    claimEmail(rowNo, row, context);
-  }
   const written = { ...payload, ...sharedEmail };
   const normalized = { ...written, external_id: row.external_id };
 
@@ -733,6 +743,10 @@ export function planCustomerDryRunRow(
         normalized,
       };
     }
+  }
+
+  if (!emailMatch) {
+    claimWrittenEmail(rowNo, row, existing, options, context);
   }
 
   return {

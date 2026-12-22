@@ -1,4 +1,4 @@
-import { ImportRowAction } from '@prisma/client';
+import { ImportJobStatus, ImportRowAction, type Prisma } from '@prisma/client';
 import { jest } from '@jest/globals';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -7,6 +7,8 @@ import {
 } from './customer-import.logic.js';
 import { customerDisplayName } from './customer-import.email-match.js';
 import { applySameCustomerChoices } from './customer-import.same-customer.js';
+import { IMPORT_ENTITY_TYPE_REGISTRY } from './import-entity-type.registry.js';
+import { lockForBackgroundApply } from './import-job.store.apply-lock.js';
 import type { NormalizedCustomerRow } from './import.types.js';
 
 const EMAIL = 'familie.mayr@example.com';
@@ -152,6 +154,51 @@ describe('customer import shared e-mail (AUT-3476)', () => {
   });
 });
 
+describe('customer import: who claims an e-mail (AUT-3476)', () => {
+  const FAMILY = 'neu@example.com';
+
+  it.each([
+    ['update off, holder without e-mail', {}, null, FAMILY],
+    ['update off, holder with another e-mail', {}, 'alt@example.com', FAMILY],
+    [
+      'fill empty only, holder with another e-mail',
+      { update_existing: true, fill_empty_only: true },
+      'alt@example.com',
+      FAMILY,
+    ],
+    [
+      'fill empty only, holder without e-mail',
+      { update_existing: true, fill_empty_only: true },
+      null,
+      null,
+    ],
+    ['update on', { update_existing: true }, 'alt@example.com', null],
+  ])('%s', (_case, options, storedEmail, expectedEmail) => {
+    const anna = record('cust-anna', 'Anna', storedEmail);
+    const context = contextWithAnna();
+    context.customerById.set(anna.id, anna.record);
+    context.customerByEmail.clear();
+
+    planCustomerDryRunRow(
+      1,
+      person('K1', 'Anna', { email: FAMILY }),
+      context,
+      options,
+      [],
+    );
+    const bernd = planCustomerDryRunRow(
+      2,
+      person('K2', 'Bernd', { email: FAMILY }),
+      context,
+      options,
+      [],
+    );
+
+    expect(bernd.action).toBe(ImportRowAction.CREATE);
+    expect(bernd.normalized).toMatchObject({ email: expectedEmail });
+  });
+});
+
 describe('applySameCustomerChoices (AUT-3476)', () => {
   const stored = {
     row_no: 3,
@@ -174,24 +221,32 @@ describe('applySameCustomerChoices (AUT-3476)', () => {
       .fn<(args: unknown) => Promise<unknown>>()
       .mockResolvedValue([stored]);
     await applySameCustomerChoices(
-      { importJobRow: { findMany, updateMany } } as unknown as PrismaService,
+      {
+        importJobRow: { findMany, updateMany },
+      } as unknown as Prisma.TransactionClient,
       'tenant-1',
       'job-1',
       options,
     );
-    expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ tenant_id: 'tenant-1' }),
-      }),
-    );
-    expect(updateMany).toHaveBeenCalledTimes(1);
-    return updateMany.mock.calls[0][0];
+    return { findMany, updateMany };
   }
 
   it('turns a chosen row into an update of the named customer, within the tenant', async () => {
-    await expect(
-      run({ update_existing: true, same_customer_row_numbers: [3] }),
-    ).resolves.toMatchObject({
+    const { findMany, updateMany } = await run({
+      update_existing: true,
+      same_customer_row_numbers: [3],
+    });
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          row_no: { in: [3] },
+        }),
+      }),
+    );
+    expect(updateMany).toHaveBeenCalledTimes(1);
+    expect(updateMany.mock.calls[0][0]).toMatchObject({
       where: { tenant_id: 'tenant-1', import_job_id: 'job-1', row_no: 3 },
       data: {
         action: ImportRowAction.UPDATE,
@@ -202,20 +257,69 @@ describe('applySameCustomerChoices (AUT-3476)', () => {
   });
 
   it('leaves the chosen customer untouched when existing records must not be updated', async () => {
-    await expect(
-      run({ same_customer_row_numbers: [3] }),
-    ).resolves.toMatchObject({
+    const { updateMany } = await run({ same_customer_row_numbers: [3] });
+
+    expect(updateMany.mock.calls[0][0]).toMatchObject({
       data: { action: ImportRowAction.SKIP, entity_id: 'cust-anna' },
     });
   });
 
-  it('keeps a row without a choice as its own customer without the e-mail', async () => {
-    await expect(run({ update_existing: true })).resolves.toMatchObject({
-      data: {
-        action: ImportRowAction.CREATE,
-        entity_id: null,
-        normalized_json: { email: null },
-      },
-    });
+  it('neither reads nor writes rows without a choice', async () => {
+    const { findMany, updateMany } = await run({ update_existing: true });
+
+    expect(findMany).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
   });
+});
+
+describe('same-customer choices and the apply lock (AUT-3476)', () => {
+  async function lock(status: ImportJobStatus, lockedRows: number) {
+    const tx = {
+      importJob: {
+        findFirst: jest
+          .fn<() => Promise<unknown>>()
+          .mockResolvedValue({ status, options_json: {}, updatedAt: null }),
+        updateMany: jest
+          .fn<() => Promise<unknown>>()
+          .mockResolvedValue({ count: lockedRows }),
+      },
+      // Stops the lock transaction right after the hook.
+      $queryRaw: jest.fn<() => Promise<never>>().mockRejectedValue(new Error()),
+      $executeRaw: jest
+        .fn<() => Promise<never>>()
+        .mockRejectedValue(new Error()),
+    };
+    const onDryRunLocked = jest.fn<() => Promise<void>>();
+    await lockForBackgroundApply(
+      {
+        $transaction: (work: (client: unknown) => unknown) => work(tx),
+      } as unknown as PrismaService,
+      'tenant-1',
+      'job-1',
+      {},
+      { rows: 1, create: 1, update: 0, skip: 0, error: 0 },
+      IMPORT_ENTITY_TYPE_REGISTRY.CUSTOMER.applyOrder,
+      onDryRunLocked,
+    ).catch(() => undefined);
+    return { tx, onDryRunLocked };
+  }
+
+  it('writes them after a dry run was locked', async () => {
+    const { tx, onDryRunLocked } = await lock(ImportJobStatus.DRY_RUN_DONE, 1);
+
+    expect(onDryRunLocked).toHaveBeenCalledWith(tx);
+  });
+
+  it.each([
+    [ImportJobStatus.APPLYING, 0],
+    [ImportJobStatus.DRY_RUN_DONE, 0],
+    [ImportJobStatus.FAILED, 1],
+  ])(
+    'does not touch rows when a late second apply finds the job %s (%i locked)',
+    async (status, lockedRows) => {
+      const { onDryRunLocked } = await lock(status, lockedRows);
+
+      expect(onDryRunLocked).toHaveBeenCalledTimes(0);
+    },
+  );
 });

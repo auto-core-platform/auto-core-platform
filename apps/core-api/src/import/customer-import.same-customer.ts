@@ -1,64 +1,60 @@
 import { ImportRowAction, Prisma } from '@prisma/client';
-import type { PrismaService } from '../prisma/prisma.service.js';
+import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import type { CustomerEmailMatch } from './customer-import.email-match.js';
 import type { ImportJobOptions } from './import.types.js';
 
-function chosenRow(
-  normalized: Record<string, unknown>,
-  match: CustomerEmailMatch,
-  chosen: boolean,
-  updateExisting: boolean,
-) {
-  const sameAction = updateExisting
-    ? ImportRowAction.UPDATE
-    : ImportRowAction.SKIP;
+const WRITE_BATCH_SIZE = 50;
+
+type StoredRow = { row_no: number; normalized_json: Prisma.JsonValue };
+
+function chosenData(row: StoredRow, updateExisting: boolean) {
+  const normalized = row.normalized_json as Record<string, unknown>;
+  const match = normalized.email_match as CustomerEmailMatch;
   return {
-    action: chosen ? sameAction : ImportRowAction.CREATE,
-    entity_id: chosen ? match.customer_id : null,
+    action: updateExisting ? ImportRowAction.UPDATE : ImportRowAction.SKIP,
+    entity_id: match.customer_id,
     normalized_json: {
       ...normalized,
-      email: chosen ? match.email : null,
+      email: match.email,
     } as Prisma.InputJsonValue,
   };
 }
 
 /**
- * Writes the Inhaber's "same customer" choice onto the dry-run rows before the job is locked, so
- * apply and undo see an ordinary update. Rows not chosen (any more) stay a customer of their own.
+ * Writes the Inhaber's "same customer" choice onto the dry-run rows, so apply and undo see an
+ * ordinary row. Runs inside the apply-lock transaction of a job that still was a dry run: every
+ * row is still its own customer then, so only the chosen rows differ and are written.
  */
 export async function applySameCustomerChoices(
-  prisma: PrismaService,
+  tx: Prisma.TransactionClient,
   tenantId: string,
   jobId: string,
   options: ImportJobOptions,
 ): Promise<void> {
-  const rows = await prisma.importJobRow.findMany({
+  const chosen = options.same_customer_row_numbers ?? [];
+  if (chosen.length === 0) {
+    return;
+  }
+  const rows = await tx.importJobRow.findMany({
     where: {
       tenant_id: tenantId,
       import_job_id: jobId,
+      row_no: { in: chosen },
       normalized_json: { path: ['email_match', 'selectable'], equals: true },
     },
     select: { row_no: true, normalized_json: true },
   });
-  const chosen = new Set(options.same_customer_row_numbers ?? []);
-  for (const row of rows) {
-    const normalized = row.normalized_json as Record<string, unknown> | null;
-    const match = normalized?.email_match as CustomerEmailMatch | undefined;
-    if (!normalized || !match?.selectable) {
-      continue;
-    }
-    await prisma.importJobRow.updateMany({
-      where: {
-        tenant_id: tenantId,
-        import_job_id: jobId,
-        row_no: row.row_no,
-      },
-      data: chosenRow(
-        normalized,
-        match,
-        chosen.has(row.row_no),
-        options.update_existing === true,
-      ),
-    });
-  }
+  await chunkedPromiseAll(
+    rows,
+    (row) =>
+      tx.importJobRow.updateMany({
+        where: {
+          tenant_id: tenantId,
+          import_job_id: jobId,
+          row_no: row.row_no,
+        },
+        data: chosenData(row, options.update_existing === true),
+      }),
+    WRITE_BATCH_SIZE,
+  );
 }
