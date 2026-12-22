@@ -660,6 +660,7 @@
         "sendFailed": "Order could not be sent"
       },
       "forOrder": "for",
+      "releasedFromOrder": "No longer for the order, goes to stock",
       "onOrderSuggestion": "{{qty}} on order",
       "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",
       "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})",

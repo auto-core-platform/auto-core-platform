@@ -779,6 +779,10 @@ export const CANONICAL_EN_MESSAGES = {
     '{{mechanicName}} is working on this task. End the time first.',
   WORKSHOP_TASK_PARTS_INCOMPLETE:
     'Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.',
+  WORKSHOP_INSPECTION_ITEMS_OPEN:
+    'Cannot complete: {{open}} checklist points are still open.',
+  WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING:
+    'Cannot complete: every defect needs a note.',
   TASK_HAS_OPEN_PART_REQUEST:
     'Cannot complete: open part request ({{parts}}). Fulfil or cancel it first.',
   WORKSHOP_INVALID_CATALOG_ITEM:
@@ -858,8 +862,6 @@ export const CANONICAL_EN_MESSAGES = {
     'Only a cash or card payment with an external receipt can be reversed here.',
   INVOICE_PAYMENT_TERMS_MISSING:
     'No payment term is set for the customer or the business. Please add a payment term.',
-  PURCHASE_RECEIPT_LOCATION_REQUIRED:
-    'Please choose a storage bin for this item. It is no longer reserved for an order.',
   PURCHASE_RECEIPT_LOCATION_UNAVAILABLE:
     'The chosen storage bin is not available at this site. Please choose another bin.',
   RECEIPT_GENERAL_BIN_CONFLICT:

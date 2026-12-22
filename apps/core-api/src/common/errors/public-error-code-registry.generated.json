@@ -3606,10 +3606,6 @@
       "public": true,
       "params": []
     },
-    "PURCHASE_RECEIPT_LOCATION_REQUIRED": {
-      "public": true,
-      "params": []
-    },
     "PURCHASE_RECEIPT_LOCATION_UNAVAILABLE": {
       "public": true,
       "params": []
@@ -5180,6 +5176,16 @@
     "WORKSHOP_HOLIDAY_VALIDATION_FAILED": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_INSPECTION_ITEMS_OPEN": {
+      "public": true,
+      "params": [
+        "open"
+      ]
     },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
       "public": true,
