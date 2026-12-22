@@ -389,6 +389,16 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'ScannerIntegrationController.setInstallationBlocked': op(
+    'api_key.revoke',
+    ADMINS,
+    'tenant',
+  ),
+  'ScannerIntegrationController.setUserLinkBlocked': op(
+    'api_key.revoke',
+    ADMINS,
+    'tenant',
+  ),
   'ScannerIntegrationController.revoke': op('api_key.revoke', ADMINS, 'tenant'),
   'TenantLocaleController.getCurrent': op(
     'tenant.locale.read',

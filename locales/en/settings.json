@@ -678,6 +678,7 @@
     "emptyState": "No integration yet. Create one.",
     "usernameLabel": "Username",
     "lastUsed": "Last used",
+    "blocked": "Blocked",
     "never": "Never",
     "sections": {
       "modules": "Modules",
@@ -698,6 +699,8 @@
       "rotate": "Rotate key",
       "revoke": "Revoke",
       "remove": "Remove",
+      "block": "Block",
+      "unblock": "Unblock",
       "copy": "Copy"
     },
     "toast": {

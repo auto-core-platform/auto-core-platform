@@ -10536,7 +10536,7 @@ export interface paths {
         delete: operations["ScannerIntegrationController_removeInstallation"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["ScannerIntegrationController_setInstallationBlocked"];
         trace?: never;
     };
     "/api/scanner-integrations/{id}/installations/{installationRowId}/mappings": {
@@ -10600,7 +10600,7 @@ export interface paths {
         delete: operations["ScannerIntegrationController_removeUserLink"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["ScannerIntegrationController_setUserLinkBlocked"];
         trace?: never;
     };
     "/api/scanner-integrations/duplicate-writes": {
@@ -24602,6 +24602,10 @@ export interface components {
             /** @description autoscan InstallationId. */
             installationId: string;
             name: string | null;
+            /** @description Blocked: its scans are refused. */
+            blocked: boolean;
+            /** @description Used in a scan: it can only be blocked. */
+            used: boolean;
             mappings: components["schemas"]["ScannerStorageMappingResponseDto"][];
         };
         ScannerUserLinkResponseDto: {
@@ -24611,6 +24615,10 @@ export interface components {
             /** Format: uuid */
             userId: string;
             userEmail: string | null;
+            /** @description Blocked: its scans are refused. */
+            blocked: boolean;
+            /** @description Used in a scan: it can only be blocked. */
+            used: boolean;
         };
         ScannerIntegrationResponseDto: {
             /** Format: uuid */
@@ -24704,6 +24712,10 @@ export interface components {
             /** @description autoscan InstallationId (guid). */
             installationId: string;
             name?: string;
+        };
+        SetScannerEntryBlockedDto: {
+            /** @description True refuses further scans of this entry. */
+            blocked: boolean;
         };
         CreateScannerStorageMappingDto: {
             /** @description autoscan storage code. */
@@ -44741,6 +44753,32 @@ export interface operations {
             };
         };
     };
+    ScannerIntegrationController_setInstallationBlocked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                installationRowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetScannerEntryBlockedDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
     ScannerIntegrationController_addMapping: {
         parameters: {
             query?: never;
@@ -44825,6 +44863,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_setUserLinkBlocked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetScannerEntryBlockedDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

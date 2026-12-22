@@ -3918,6 +3918,14 @@
       "public": true,
       "params": []
     },
+    "SCANNER_ENTRY_IN_USE": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_INSTALLATION_BLOCKED": {
+      "public": true,
+      "params": []
+    },
     "SCANNER_INSTALLATION_UNKNOWN": {
       "public": true,
       "params": []
@@ -3943,6 +3951,10 @@
       "params": []
     },
     "SCANNER_STORAGE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_USER_BLOCKED": {
       "public": true,
       "params": []
     },

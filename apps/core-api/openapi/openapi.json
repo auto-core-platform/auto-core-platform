@@ -33680,6 +33680,52 @@
         "tags": [
           "scanner-integrations"
         ]
+      },
+      "patch": {
+        "operationId": "ScannerIntegrationController_setInstallationBlocked",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "installationRowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetScannerEntryBlockedDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
       }
     },
     "/api/scanner-integrations/{id}/installations/{installationRowId}/mappings": {
@@ -33829,6 +33875,52 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      },
+      "patch": {
+        "operationId": "ScannerIntegrationController_setUserLinkBlocked",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "linkId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetScannerEntryBlockedDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -79539,6 +79631,14 @@
             "type": "string",
             "nullable": true
           },
+          "blocked": {
+            "type": "boolean",
+            "description": "Blocked: its scans are refused."
+          },
+          "used": {
+            "type": "boolean",
+            "description": "Used in a scan: it can only be blocked."
+          },
           "mappings": {
             "type": "array",
             "items": {
@@ -79550,6 +79650,8 @@
           "id",
           "installationId",
           "name",
+          "blocked",
+          "used",
           "mappings"
         ]
       },
@@ -79570,13 +79672,23 @@
           "userEmail": {
             "type": "string",
             "nullable": true
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "Blocked: its scans are refused."
+          },
+          "used": {
+            "type": "boolean",
+            "description": "Used in a scan: it can only be blocked."
           }
         },
         "required": [
           "id",
           "scannerUserId",
           "userId",
-          "userEmail"
+          "userEmail",
+          "blocked",
+          "used"
         ]
       },
       "ScannerIntegrationResponseDto": {
@@ -79935,6 +80047,18 @@
         },
         "required": [
           "installationId"
+        ]
+      },
+      "SetScannerEntryBlockedDto": {
+        "type": "object",
+        "properties": {
+          "blocked": {
+            "type": "boolean",
+            "description": "True refuses further scans of this entry."
+          }
+        },
+        "required": [
+          "blocked"
         ]
       },
       "CreateScannerStorageMappingDto": {
