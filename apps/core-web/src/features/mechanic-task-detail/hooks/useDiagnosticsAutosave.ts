@@ -78,12 +78,6 @@ export function useDiagnosticsAutosave({
     }
   }, [])
 
-  useEffect(() => {
-    return () => {
-      cancelPendingSave()
-    }
-  }, [cancelPendingSave])
-
   const { persist, flushAndSaveNotes: saveCurrentNotes, flushPendingNotes } = useNotesSaveQueue({
     taskId,
     notesValueRef,
@@ -92,6 +86,7 @@ export function useDiagnosticsAutosave({
     cancelPendingSave,
     setSaveState,
   })
+  // Also saves on unmount, which cancels the pending debounce timer first.
   useNotesAutoFlush(flushPendingNotes.run, saveState === 'error' && flushPendingNotes.retryable)
 
   /** Saves the notes now; `replacement` puts that text into the field first. */
