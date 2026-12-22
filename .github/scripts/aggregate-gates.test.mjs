@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import yaml from 'js-yaml'
+
+// Runs the real gate scripts from build.yaml the way GitHub does (`bash -e`). The backend gate once used an `&&` chain
+// that let red unit and e2e jobs into main.
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const { jobs } = yaml.load(readFileSync(path.join(REPO_ROOT, '.github/workflows/build.yaml'), 'utf8'))
+
+const GATES = {
+  'Backend Build and Test': {
+    flags: { NEED_BACKEND: ['LINT_BUILD', 'UNIT', 'E2E', 'UI_AUDIT_SEED'], NEED_DOCKER: ['PDF_WORKER_IMAGE'] },
+  },
+  'Frontend Build, Lint and UI Smoke': {
+    flags: { NEED_FRONTEND: ['UNIT_RESULT', 'E2E_RESULT'] },
+  },
+}
+
+function gateStep(name) {
+  const job = Object.values(jobs).find((candidate) => candidate.name === name)
+  assert.ok(job, `job "${name}" exists`)
+  assert.equal(job.steps.length, 1)
+  return job.steps[0]
+}
+
+function runGate(name, env) {
+  return spawnSync('bash', ['-e', '-c', gateStep(name).run], { env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' }).status
+}
+
+function envFor(flags, needed) {
+  const env = { CHANGES_RESULT: 'success' }
+  for (const [flag, results] of Object.entries(flags)) {
+    env[flag] = String(needed)
+    for (const result of results) env[result] = needed ? 'success' : 'skipped'
+  }
+  return env
+}
+
+for (const [name, { flags }] of Object.entries(GATES)) {
+  const results = Object.values(flags).flat()
+
+  test(`${name}: covers every result the step reads`, () => {
+    assert.deepEqual(Object.keys(gateStep(name).env).sort(), ['CHANGES_RESULT', ...Object.keys(flags), ...results].sort())
+  })
+
+  test(`${name}: passes when all needed jobs passed, and when none was needed`, () => {
+    assert.equal(runGate(name, envFor(flags, true)), 0)
+    assert.equal(runGate(name, envFor(flags, false)), 0)
+  })
+
+  for (const result of ['CHANGES_RESULT', ...results]) {
+    for (const status of ['failure', 'cancelled', 'skipped']) {
+      test(`${name}: fails when ${result} is ${status}`, () => {
+        assert.notEqual(runGate(name, { ...envFor(flags, true), [result]: status }), 0)
+      })
+    }
+  }
+
+  for (const flag of Object.keys(flags)) {
+    test(`${name}: fails when ${flag} is empty`, () => {
+      assert.notEqual(runGate(name, { ...envFor(flags, true), [flag]: '' }), 0)
+    })
+  }
+}

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { PurchaseOrderItem, PurchaseOrderJobReservation } from '@/api/types'
 import { formatDate } from '@/lib/format'
+import { openRemainder } from './ReceiveQuantityInput'
 
 type ReceiveTargetKind = { kind: 'tote'; code: string } | { kind: 'stock' } | { kind: 'no-tote' }
 
@@ -16,7 +17,7 @@ export function receiveTargetOf(item: PurchaseOrderItem): ReceiveTargetKind {
 }
 
 /** "für WO-2026-0003 · W-7741UA · Termin 09.12." with a link to the workshop order. */
-export function JobReservationLink({ job }: { job: PurchaseOrderJobReservation }) {
+function JobReservationLink({ job }: { job: PurchaseOrderJobReservation }) {
   const { t } = useTranslation('finance')
   return (
     <div className="text-xs text-muted-foreground" data-testid="job-reservation">
@@ -27,6 +28,22 @@ export function JobReservationLink({ job }: { job: PurchaseOrderJobReservation }
       {' · '}
       {job.plate ?? t('shortages.noPlate')}
       {job.scheduledStartAt ? ` · ${t('shortages.appointment', { date: formatDate(job.scheduledStartAt) })}` : ''}
+    </div>
+  )
+}
+
+/**
+ * The job of a line. A released reservation (cancelled) no longer names the job: its open quantity goes to stock.
+ */
+export function LineJobTarget({ item }: { item: PurchaseOrderItem }) {
+  const { t } = useTranslation('finance')
+  const job = item.job_reservation
+  if (!job) return null
+  if (job.status !== 'CANCELLED') return <JobReservationLink job={job} />
+  if (openRemainder(item) <= 0) return null
+  return (
+    <div className='text-xs text-muted-foreground' data-testid='job-released'>
+      {t('purchaseOrders.detail.releasedFromOrder')}
     </div>
   )
 }
