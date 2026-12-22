@@ -1250,6 +1250,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_TOTAL_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_TOTAL_TOO_LARGE": {
       "public": true,
       "params": []
@@ -4943,7 +4947,15 @@
         "currentMake",
         "newMake",
         "currentModel",
-        "newModel"
+        "newModel",
+        "currentOwner",
+        "sellerName",
+        "currentPlate",
+        "newPlate",
+        "currentMileage",
+        "newMileage",
+        "// JSON list of { id",
+        "number } of the vehicles open workshop orders (AUT-3577).\n    openOrders"
       ]
     },
     "VEHICLE_PURCHASE_VIN_INVALID": {

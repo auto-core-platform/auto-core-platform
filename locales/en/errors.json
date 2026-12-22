@@ -304,6 +304,7 @@
     "ESTIMATE_SEND_CHANNEL_CONFLICT": "A signature send cannot also email the approval link. Choose one.",
     "ESTIMATE_SEND_CHANNEL_UNSUPPORTED": "Only the email channel is supported for estimate send.",
     "ESTIMATE_SEND_DISABLED": "Customer send is currently disabled.",
+    "ESTIMATE_TOTAL_CHANGED": "The total changed. Check the amount and send again.",
     "ESTIMATE_TOTAL_TOO_LARGE": "Total too high (max. 9,999,999.99).",
     "ESTIMATE_VALID_UNTIL_INVALID": "The estimate validity end must be after the issue time.",
     "ESTIMATE_VEHICLE_INCOMPLETE": "Vehicle data is incomplete. Complete it before sending.",

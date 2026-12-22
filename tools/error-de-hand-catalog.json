@@ -257,6 +257,7 @@
   "ESTIMATE_FOLLOW_UP_NOT_SENT": "Nachfassen ist nur für gesendete Kostenvoranschläge möglich.",
   "ESTIMATE_FOLLOW_UP_CALL_NOT_ALLOWED": "Ein Nachfass-Anruf ist für diesen Kostenvoranschlag nicht erlaubt.",
   "ESTIMATE_NO_CUSTOMER": "Der Kostenvoranschlag hat keinen Kunden.",
+  "ESTIMATE_TOTAL_CHANGED": "Die Summe hat sich geändert. Bitte prüfen Sie den Betrag und senden Sie erneut.",
   "ESTIMATE_NOT_DRAFT": "Diese Version ist kein Entwurf mehr und kann nicht gesendet werden.",
   "ESTIMATE_NO_LINES": "Der Kostenvoranschlag braucht mindestens eine Arbeits- oder Teilezeile.",
   "ESTIMATE_PDF_NOT_SENT": "Nur eine gesendete Kostenvoranschlagsversion hat ein PDF.",

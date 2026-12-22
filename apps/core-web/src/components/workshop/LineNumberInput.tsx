@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { useReportInvalidLineField } from '@/features/workshop/invalid-line-fields'
 import { formatNumber } from '@/lib/format'
 import { LINE_ITEM_LIMITS } from './task-line-item-limits'
 import { validateLineNumber, type LineNumberError, type LineNumberKind } from './line-number-input'
@@ -17,6 +18,8 @@ interface LineNumberInputProps {
   serverError?: string | null
   /** The value the server refused; it stays in the field next to the reason. */
   refusedValue?: number | null
+  /** The saved value was typed again after a refusal: the refusal is dropped. */
+  onRevert?: () => void
 }
 
 function initialText(kind: LineNumberKind, value: number | null): string {
@@ -37,9 +40,10 @@ function useFieldText(kind: LineNumberKind, value: number | null, refusedValue: 
 }
 
 /** A line number field: saves on blur or Enter, an invalid entry stays visible with an error at the field. */
-export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, serverError, refusedValue }: LineNumberInputProps) {
+export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, serverError, refusedValue, onRevert }: LineNumberInputProps) {
   const { t } = useTranslation('workshop')
   const errorId = useId()
+  const inputId = useId()
   const [text, setText] = useFieldText(kind, value, refusedValue)
   const [error, setError] = useState<LineNumberError | null>(null)
 
@@ -51,16 +55,19 @@ export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, s
     }
     setError(null)
     if (result.value !== value) onCommit(result.value)
+    else if (serverError) onRevert?.()
   }
 
   const errorText = error === 'tooLarge'
     ? t(`taskLineEditor.limit.${kind}`, { max: formatNumber(LINE_ITEM_LIMITS[kind], { maximumFractionDigits: 3 }) })
     : error && t(`taskLineEditor.error.${error}`)
   const message = errorText || (serverError ?? null)
+  useReportInvalidLineField(inputId, Boolean(message))
 
   return (
     <div className='flex flex-col items-end gap-0.5'>
       <Input
+        id={inputId}
         aria-label={ariaLabel}
         aria-invalid={message ? true : undefined}
         aria-describedby={message ? errorId : undefined}

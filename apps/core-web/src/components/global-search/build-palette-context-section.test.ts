@@ -964,6 +964,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     id: 'est-1',
     workshop_order_id: 'order-est-1',
     estimate_number: 'KV-2026-0001',
+    live_total_gross: '216.00',
     year: 2026,
     created_at: '2026-10-10T08:00:00.000Z',
     versions: [
