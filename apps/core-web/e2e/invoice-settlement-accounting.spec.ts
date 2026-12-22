@@ -745,15 +745,14 @@ test.describe('Storno of external cash payments (AUT-3319)', () => {
   test('WHEN the period is locked THEN the dialog stays open and shows the error', async ({ page }, testInfo) => {
     await openInvoice(page, 'ADMIN', RECORD_AND_REVERSE_PERMISSIONS, 1280, 'REQUIRED_EXTERNAL_KASSE', externalPayment('1'), { status: 'PAID', bankPayments: [externalRow('1')] })
     await page.route(`**/api/invoices/${INVOICE_ID}/settlement/1/reverse`, (route) =>
-      route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ code: 'FINANCE_PERIOD_LOCKED', message: 'locked' }) }),
+      route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-12-31', message: 'locked' }) }),
     )
     await page.getByTestId('reverse-settlement').click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Grund').fill('Falsche Rechnung')
     await dialog.getByRole('button', { name: 'Stornieren' }).click()
-    await expect(page.locator('[data-sonner-toast]')).toBeVisible()
+    await expect(page.getByText('Fiskalperiode ist gesperrt (Sperrdatum 31.12.2026).', { exact: true })).toBeVisible()
     await expect(dialog).toBeVisible()
-    await page.waitForTimeout(800)
     await testInfo.attach('aut-3319-storno-period-locked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 

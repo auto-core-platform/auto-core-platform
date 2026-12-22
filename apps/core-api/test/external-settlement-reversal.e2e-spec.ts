@@ -8,10 +8,12 @@ import {
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
+import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import { setupAccountingInvoiceSuite } from './helpers/accounting-invoice-suite.js';
 import { createRoleBearer } from './helpers/role-session.js';
+import { createTestAuthToken, createTestTenant } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 // AUT-3319: Storno of a cash/card payment that was settled in an external cash register.
@@ -23,6 +25,9 @@ describe('External settlement reversal (e2e)', () => {
   let ownerToken: string;
   let accountingToken: string;
   let salesToken: string;
+  let techToken: string;
+  let otherTenantToken: string;
+  let otherSiteToken: string;
   let createInvoice: Awaited<
     ReturnType<typeof setupAccountingInvoiceSuite>
   >['createInvoice'];
@@ -38,6 +43,36 @@ describe('External settlement reversal (e2e)', () => {
       suite.tenant,
       suite.siteId,
       TenantMemberRole.SALES,
+    );
+    techToken = await createRoleBearer(
+      app,
+      prisma,
+      suite.tenant,
+      suite.siteId,
+      TenantMemberRole.TECH,
+    );
+    const otherTenant = await createTestTenant(prisma, 'aut3319b');
+    otherTenantToken = createTestAuthToken(app.get(AuthService), otherTenant);
+    const mainSite = await tenantPrisma.site.findFirstOrThrow({
+      where: { id: suite.siteId, tenant_id: tenantId },
+    });
+    const otherSite = await tenantPrisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: mainSite.legal_entity_id,
+        code: 'AUT3319',
+        name: 'Second site',
+        timezone: mainSite.timezone,
+        holiday_country_iso: mainSite.holiday_country_iso,
+        is_active: true,
+      },
+    });
+    otherSiteToken = await createRoleBearer(
+      app,
+      prisma,
+      suite.tenant,
+      otherSite.id,
+      TenantMemberRole.ADMIN,
     );
     await tenantPrisma.legalEntity.updateMany({
       where: { tenant_id: tenantId },
@@ -154,6 +189,7 @@ describe('External settlement reversal (e2e)', () => {
   it.each([
     ['ACCOUNTING', () => accountingToken],
     ['SALES', () => salesToken],
+    ['TECH', () => techToken],
   ])(
     'WHEN %s reverses THEN 403 and the payment stays',
     async (_role, token) => {
@@ -165,11 +201,24 @@ describe('External settlement reversal (e2e)', () => {
     },
   );
 
+  it.each([
+    ["another tenant's OWNER", () => otherTenantToken],
+    ['an ADMIN of another site', () => otherSiteToken],
+  ])('WHEN %s reverses THEN 404 and nothing changes', async (_who, token) => {
+    const { invoiceId, paymentId } = await settledInvoice();
+    await reverse(invoiceId, paymentId, token()).expect(404);
+    expect((await paymentRow(paymentId)).status).toBe(
+      PaymentStatus.SETTLED_EXTERNAL,
+    );
+    expect(await invoiceStatus(invoiceId)).toBe(InvoiceStatus.PAID);
+  });
+
   it('WHEN the receipt day lies in a locked period THEN the reversal is refused', async () => {
     const { invoiceId, paymentId } = await settledInvoice();
     await seedTenantLockDate(tenantPrisma, tenantId, new Date(viennaToday()));
     try {
-      await reverse(invoiceId, paymentId).expect(422);
+      const res = await reverse(invoiceId, paymentId).expect(422);
+      expect(res.body).toMatchObject({ code: 'FISCAL_PERIOD_LOCKED' });
       expect((await paymentRow(paymentId)).status).toBe(
         PaymentStatus.SETTLED_EXTERNAL,
       );
