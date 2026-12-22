@@ -42,6 +42,11 @@ export function isMechanicAccountRole(role: string): boolean {
   return role === 'TECH'
 }
 
+/** True for the team role an admin may additionally grant "collect payments" (SALES, AUT-3326). */
+export function canBeGrantedPayments(role: string): boolean {
+  return role === 'SALES'
+}
+
 /** True when deactivating/locking this active member would leave no active OWNER or no active OWNER/ADMIN. */
 export function isLastPrivilegedMember(
   linkedMember: Pick<TenantMember, 'userId' | 'role' | 'isActive'>,

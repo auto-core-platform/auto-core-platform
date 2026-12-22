@@ -70,6 +70,18 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'employee_identity',
     'own_record',
   ]),
+  'HrController.listMyLeaveNotices': op(
+    'hr.self.leave.read',
+    EVERY_ROLE,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
+  'HrController.markMyLeaveNoticeRead': op(
+    'hr.self.leave.read',
+    [...BACK_OFFICE_TECH, 'ACCOUNTING'],
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
   'HrController.createMyLeave': op(
     'hr.self.leave.create',
     BACK_OFFICE_TECH,
@@ -106,6 +118,16 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'HrController.listPendingLeave': op('hr.leave.decide', ADMINS, 'tenant'),
+  'HrController.listManagerLeaveNotices': op(
+    'hr.leave.decide',
+    ADMINS,
+    'tenant',
+  ),
+  'HrController.markManagerLeaveNoticeRead': op(
+    'hr.leave.decide',
+    ADMINS,
+    'tenant',
+  ),
   'HrController.approveLeave': op('hr.leave.decide', ADMINS, 'tenant', [
     'business_state',
   ]),
@@ -122,6 +144,11 @@ export const PEOPLE_OPERATIONS: OperationTable = {
   ),
   'HrController.getWorkSchedule': op('hr.schedule.read', BACK_OFFICE, 'site'),
   'HrController.createWorkSchedule': op('hr.schedule.create', ADMINS, 'site'),
+  'HrController.previewWorkScheduleLeave': op(
+    'hr.schedule.create',
+    ADMINS,
+    'site',
+  ),
   'HrController.updateWorkSchedule': op('hr.schedule.update', ADMINS, 'site'),
   // Deleting a planned version changes the schedule like an update does (AUT-3042).
   'HrController.deleteWorkSchedule': op('hr.schedule.update', ADMINS, 'site'),

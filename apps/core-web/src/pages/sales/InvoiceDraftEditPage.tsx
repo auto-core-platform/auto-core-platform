@@ -57,7 +57,7 @@ function useInvoiceDraftRecord(invoiceId: string | undefined) {
   }
 }
 
-type DraftEditor = Pick<ReturnType<typeof useInvoiceDraftRecord>["editor"], "customer" | "items" | "supplyDate" | "supplyDateTo" | "date" | "dueDate" | "dueDateManual">
+type DraftEditor = Pick<ReturnType<typeof useInvoiceDraftRecord>["editor"], "customer" | "items" | "supplyDate" | "supplyDateTo" | "dueDate" | "dueDateManual">
 
 // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
 function draftPayload(editor: DraftEditor, notes: string | undefined, internalNotes: string | undefined) {
@@ -69,7 +69,7 @@ function draftPayload(editor: DraftEditor, notes: string | undefined, internalNo
       taxRate: item.tax_rate,
     })),
     ...supplyDatePayload(editor.supplyDate, editor.supplyDateTo),
-    ...dueDatePayload(editor.dueDateManual, editor.date, editor.dueDate),
+    ...dueDatePayload(editor.dueDateManual, editor.dueDate),
     notes,
     ...(internalNotes ? { internalNotes } : {}),
   }
@@ -94,10 +94,10 @@ function useInvoiceDraftPayload(editor: DraftEditor, invoice: Parameters<typeof 
     internalNotesRef.current = invoiceInternalNote(invoice)
   })
   // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
-  const { customer, items, supplyDate, supplyDateTo, date, dueDate, dueDateManual } = editor
+  const { customer, items, supplyDate, supplyDateTo, dueDate, dueDateManual } = editor
   const buildPayload = React.useCallback(
-    () => draftPayload({ customer, items, supplyDate, supplyDateTo, date, dueDate, dueDateManual }, draftNotesRef.current, internalNotesRef.current),
-    [customer, items, supplyDate, supplyDateTo, date, dueDate, dueDateManual],
+    () => draftPayload({ customer, items, supplyDate, supplyDateTo, dueDate, dueDateManual }, draftNotesRef.current, internalNotesRef.current),
+    [customer, items, supplyDate, supplyDateTo, dueDate, dueDateManual],
   )
   return { draftNotesRef, buildPayload }
 }
@@ -199,6 +199,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
         blockReason={invoiceFinalizeBlockReason(editor, t)}
         isFinalizeBusy={finalize.isFinalizeBusy}
         onFinalize={() => finalizeParam.onOpenChange(true)}
+        onBeforeDiscard={autosave.clearPendingSave}
       />
 
       <DraftEditorFrame readOnly={readOnly}>
@@ -220,12 +221,14 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
           note={invoiceCustomerNote(draft.invoice)}
           buildPayload={buildPayload}
           draftNotesRef={draftNotesRef}
+          coverUnsaved={autosave.coverUnsaved}
         />
 
         <InvoiceInternalNote
           invoiceId={draft.invoice.id}
           note={invoiceInternalNote(draft.invoice)}
           buildPayload={buildPayload}
+          coverUnsaved={autosave.coverUnsaved}
         />
 
         <div className="flex justify-end border-t pt-8">
@@ -251,6 +254,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
         onOpenChange={finalize.handleOpenChange}
         isFinalizing={finalize.isFinalizing}
         errorMessage={finalize.errorMessage}
+        errorSettingsPath={finalize.errorSettingsPath}
         onConfirm={finalize.confirm}
         customerBlockLevel={editor.customer?.block_level}
         customerBlockReason={editor.customer?.block_reason}

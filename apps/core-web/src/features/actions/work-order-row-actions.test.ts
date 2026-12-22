@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 import { accessForRole } from '@/access/test-access'
 
 import {
@@ -325,11 +326,11 @@ describe('work order row actions', () => {
   it('runs assignMechanic and updateTaskStatus helpers with error handling', async () => {
     const mutateAssign = vi.fn().mockResolvedValue({})
     await runAssignWorkshopOrderMechanic('order-1', 'mech-1', null, mutateAssign, t)
-    expect(mutateAssign).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-1' })
+    expect(mutateAssign).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-1', expectedMechanicId: null })
 
     mutateAssign.mockClear()
     await runAssignWorkshopOrderMechanic('order-1', null, 'mech-1', mutateAssign, t)
-    expect(mutateAssign).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: null })
+    expect(mutateAssign).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: null, expectedMechanicId: 'mech-1' })
 
     const mutateTask = vi.fn().mockResolvedValue({})
     await runUpdateWorkshopOrderTaskStatus('order-1', 'task-1', 'DONE', mutateTask, t)
@@ -543,5 +544,22 @@ describe('work order row actions', () => {
       loadingSpy.mockRestore()
       errorSpy.mockRestore()
     }
+  })
+})
+
+describe('stale mechanic assignment (AUT-3747)', () => {
+  const stale = { status: 409, data: { code: 'WORKSHOP_BOARD_ASSIGNMENT_CHANGED', orderNumber: 'WO-1', assignee: 'Lukas Hofer' } }
+
+  it('names who has the order now instead of the generic failure', async () => {
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => '')
+    await runAssignWorkshopOrderMechanic('order-1', 'mech-1', null, vi.fn().mockRejectedValue(stale), t)
+    expect(errorSpy).toHaveBeenCalledWith('WO-1 wurde inzwischen Lukas Hofer zugewiesen.')
+    errorSpy.mockRestore()
+  })
+
+  it('sends no expected state when the current mechanic is unknown', async () => {
+    const mutateAssign = vi.fn().mockResolvedValue({})
+    await runAssignWorkshopOrderMechanic('order-1', 'mech-1', undefined, mutateAssign, t)
+    expect(mutateAssign).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-1' })
   })
 })

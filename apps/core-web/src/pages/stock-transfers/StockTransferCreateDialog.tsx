@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeftRight } from 'lucide-react'
 import { toast } from 'sonner'
@@ -36,6 +36,8 @@ type StockTransferCreateDialogProps = {
   /** A refused create to edit again: opens the dialog with its entries and the refusal shown. */
   draft?: ReopenedCreate<StockTransferCreateRequest> | null
   onDraftConsumed?: () => void
+  /** Shown above the form, e.g. transfers of this part that are already open. */
+  notice?: ReactNode
 }
 
 export function StockTransferCreateDialog({
@@ -45,6 +47,7 @@ export function StockTransferCreateDialog({
   prefill,
   draft,
   onDraftConsumed,
+  notice,
 }: StockTransferCreateDialogProps) {
   const { t } = useTranslation(['inventory', 'common'])
   useEffect(() => {
@@ -127,6 +130,8 @@ export function StockTransferCreateDialog({
           <DialogTitle>{t('inventory:stockTransfers.create.title')}</DialogTitle>
         </DialogHeader>
 
+        {notice}
+
         <div className="grid gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-start">
           <SiteSelect
             id="transfer-from-site"
@@ -181,7 +186,7 @@ export function StockTransferCreateDialog({
           </div>
         ) : null}
 
-        <TransferContextFields value={form.context} onChange={form.updateContext} />
+        <TransferContextFields value={form.context} onChange={form.updateContext} presetOrder={prefill?.workshopOrder} />
 
         {refusal ? (
           <p role="alert" className="text-sm text-destructive" data-testid="transfer-create-refused">

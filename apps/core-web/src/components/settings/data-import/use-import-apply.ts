@@ -20,8 +20,16 @@ function buildApplyPayload(params: {
   acceptAllPriceJumps: boolean
   acceptedRowNumbers: number[]
   acceptOlderSnapshot: boolean
+  sameCustomerRowNumbers: number[]
 }): ApplyImportJobPayload {
   const olderOptions = params.acceptOlderSnapshot ? { accept_older_snapshot: true } : {}
+  const offersSameChoice = params.entityType === 'CUSTOMER' || params.entityType === 'VENDOR'
+  if (offersSameChoice && params.sameCustomerRowNumbers.length > 0) {
+    return {
+      jobId: params.jobId,
+      options: { same_customer_row_numbers: params.sameCustomerRowNumbers },
+    }
+  }
   if (params.entityType !== 'SUPPLIER_PRICE_LIST') {
     return params.acceptOlderSnapshot
       ? { jobId: params.jobId, options: olderOptions }
@@ -77,6 +85,17 @@ function invalidateLaborCaches(
   void queryClient.invalidateQueries({ queryKey: laborKeys.categories() })
 }
 
+/** The "same customer" choices of one dry run; a new job starts without any. */
+function useSameCustomerRows(jobId: string | undefined) {
+  const [chosen, setChosen] = React.useState<{ jobId?: string; rows: number[] }>({ rows: [] })
+  const sameCustomerRowNumbers = chosen.jobId === jobId ? chosen.rows : []
+  const setSameCustomerRow = (rowNo: number, sameCustomer: boolean) => {
+    const others = sameCustomerRowNumbers.filter((other) => other !== rowNo)
+    setChosen({ jobId, rows: sameCustomer ? [...others, rowNo] : others })
+  }
+  return { sameCustomerRowNumbers, setSameCustomerRow }
+}
+
 /** Applies a dry-run job and keeps the confirm dialog and the labor caches in sync. */
 export function useImportApply(params: {
   entityType: ImportEntityTypeUi
@@ -98,6 +117,9 @@ export function useImportApply(params: {
   olderSnapshotRequired: boolean
   olderSnapshotAccepted: boolean
   setOlderSnapshotAccepted: (accepted: boolean) => void
+  /** Dry-run rows chosen as "same customer" as the holder of their e-mail. */
+  sameCustomerRowNumbers: number[]
+  setSameCustomerRow: (rowNo: number, sameCustomer: boolean) => void
 } {
   const { t } = useTranslation(['settings', 'common'])
   const queryClient = useQueryClient()
@@ -108,6 +130,7 @@ export function useImportApply(params: {
   const [olderSnapshotAccepted, setOlderSnapshotAccepted] = React.useState(false)
   const applyInFlightRef = React.useRef(false)
   const jobId = params.dryRunJob?.id
+  const sameCustomer = useSameCustomerRows(jobId)
 
   // The confirmation belongs to one job: a later job asks again.
   React.useEffect(() => {
@@ -142,6 +165,7 @@ export function useImportApply(params: {
           acceptAllPriceJumps: params.acceptAllPriceJumps,
           acceptedRowNumbers: params.acceptedRowNumbers,
           acceptOlderSnapshot: olderSnapshotRequired && olderSnapshotAccepted,
+          sameCustomerRowNumbers: sameCustomer.sameCustomerRowNumbers,
         }),
       )
       setOlderSnapshotRequired(false)
@@ -182,5 +206,6 @@ export function useImportApply(params: {
     olderSnapshotRequired,
     olderSnapshotAccepted,
     setOlderSnapshotAccepted,
+    ...sameCustomer,
   }
 }

@@ -195,6 +195,12 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   due_date!: Date;
 
   @ApiPropertyOptional({
+    description:
+      'True when the due date was set by hand; otherwise it is computed from the issue day.',
+  })
+  due_date_manual?: boolean;
+
+  @ApiPropertyOptional({
     type: String,
     nullable: true,
     example: '2026-11-30T00:00:00.000Z',

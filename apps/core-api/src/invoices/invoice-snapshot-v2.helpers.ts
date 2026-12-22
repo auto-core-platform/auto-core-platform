@@ -92,7 +92,7 @@ export type InvoiceCommitmentContext = {
   sourceIdentity: InvoiceSourceIdentity;
   authorizedSiteIds: string[];
   ownership: ResolvedInvoiceOwnership;
-  /** AUT-3314: set when the draft date lay in a locked period and the issue day replaces it. */
+  /** AUT-3315: set while issuing; this day replaces the draft date. */
   issueDate?: Date;
 };
 

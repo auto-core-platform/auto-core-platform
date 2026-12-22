@@ -851,6 +851,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_EMAIL_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_EMAIL_TAKEN": {
       "public": true,
       "params": [
@@ -959,6 +963,10 @@
       "params": []
     },
     "CUSTOM_FIELD_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOM_FIELD_NUMBER_INVALID": {
       "public": true,
       "params": []
     },
@@ -1577,6 +1585,13 @@
     "IMPLAUSIBLE_MEASUREMENT": {
       "public": true,
       "params": []
+    },
+    "IMPORT_AMBIGUOUS_NUMBER_FORMAT": {
+      "public": true,
+      "params": [
+        "value",
+        "column"
+      ]
     },
     "IMPORT_AMBIGUOUS_VENDOR": {
       "public": true,
@@ -2265,6 +2280,14 @@
     "INVOICE_NOT_ISSUED": {
       "public": true,
       "params": []
+    },
+    "INVOICE_NUMBER_ALREADY_USED": {
+      "public": true,
+      "params": [
+        "takenNumber",
+        "nextFreeNumber",
+        "legalEntityId"
+      ]
     },
     "INVOICE_ORDER_NOT_COMPLETED": {
       "public": true,
@@ -3379,6 +3402,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_EXPORT_TAX_KEY_MISSING": {
+      "public": false,
+      "params": []
+    },
     "PURCHASE_FIELD_TOO_LONG": {
       "public": true,
       "params": []
@@ -3392,6 +3419,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_DUPLICATE_NUMBER": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_EXPORT_TAX_RATE_INVALID": {
       "public": true,
       "params": []
     },
@@ -3499,6 +3530,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_ITEM_HAS_RECEIPTS": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_ITEM_NOT_FOUND": {
       "public": true,
       "params": []
@@ -3589,7 +3624,15 @@
       "public": false,
       "params": []
     },
+    "PURCHASE_RATED_LINE_NOT_EXPORTABLE": {
+      "public": false,
+      "params": []
+    },
     "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_ALREADY_REVERSED": {
       "public": true,
       "params": []
     },
@@ -3608,15 +3651,31 @@
       "public": true,
       "params": []
     },
-    "PURCHASE_RECEIPT_LOCATION_REQUIRED": {
-      "public": true,
-      "params": []
-    },
     "PURCHASE_RECEIPT_LOCATION_UNAVAILABLE": {
       "public": true,
       "params": []
     },
+    "PURCHASE_RECEIPT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_REVERSAL_CONSUMED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_REVERSAL_INVOICED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_REVERSAL_UNLINKED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_TAX_RATE_UNSUPPORTED": {
+      "public": false,
+      "params": []
+    },
+    "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": {
       "public": false,
       "params": []
     },
@@ -3880,6 +3939,12 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_STALE": {
+      "public": true,
+      "params": [
+        "changedBy"
+      ]
+    },
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": []
@@ -3993,6 +4058,14 @@
       "params": []
     },
     "SESSION_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "SETTLEMENT_AMOUNT_EXCEEDS_OUTSTANDING": {
+      "public": true,
+      "params": []
+    },
+    "SETTLEMENT_AMOUNT_INVALID": {
       "public": true,
       "params": []
     },
@@ -4315,6 +4388,15 @@
     "STOCK_TRANSFER_SOURCE_BIN_INVALID": {
       "public": true,
       "params": []
+    },
+    "STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku",
+        "assigned",
+        "requested"
+      ]
     },
     "TASK_ALREADY_COMPLETED": {
       "public": true,
@@ -4777,6 +4859,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_NOTICE_CAMPAIGN_DUPLICATE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_NOTICE_DISMISS_WITH_ORDER": {
       "public": true,
       "params": []
@@ -4873,7 +4959,15 @@
         "currentMake",
         "newMake",
         "currentModel",
-        "newModel"
+        "newModel",
+        "currentOwner",
+        "sellerName",
+        "currentPlate",
+        "newPlate",
+        "currentMileage",
+        "newMileage",
+        "// JSON list of { id",
+        "number } of the vehicles open workshop orders (AUT-3577).\n    openOrders"
       ]
     },
     "VEHICLE_PURCHASE_VIN_INVALID": {
@@ -4891,6 +4985,10 @@
       "params": [
         "maxYear"
       ]
+    },
+    "VEHICLE_SALE_CUSTOMER_BLOCKED": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
       "public": true,
@@ -4976,7 +5074,18 @@
         "itemNo"
       ]
     },
+    "VENDOR_CHANGED_CONFLICT": {
+      "public": true,
+      "params": [
+        "changedBy",
+        "fields"
+      ]
+    },
     "VENDOR_COUNTRY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_EMAIL_IN_USE": {
       "public": true,
       "params": []
     },
@@ -5097,6 +5206,19 @@
         "endAt"
       ]
     },
+    "WORKSHOP_BOARD_ASSIGNMENT_CHANGED": {
+      "public": true,
+      "params": [
+        "orderNumber",
+        "assignee"
+      ]
+    },
+    "WORKSHOP_BOARD_ASSIGNMENT_REMOVED": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
+    },
     "WORKSHOP_BOARD_BAY_INACTIVE": {
       "public": true,
       "params": []
@@ -5179,6 +5301,16 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_INSPECTION_ITEMS_OPEN": {
+      "public": true,
+      "params": [
+        "open"
+      ]
+    },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
       "public": true,
       "params": [
@@ -5197,6 +5329,18 @@
       "params": []
     },
     "WORKSHOP_KPI_TARGET_SITE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_LINE_HAS_STAGED_PARTS": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_LINE_ITEMS_VERSION_CONFLICT": {
       "public": true,
       "params": []
     },
@@ -5229,6 +5373,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED": {
       "public": true,
       "params": []
     },
@@ -5269,6 +5417,10 @@
       "params": []
     },
     "WORKSHOP_PART_REQUEST_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PART_RETURN_QUANTITY_INVALID": {
       "public": true,
       "params": []
     },
@@ -5401,6 +5553,18 @@
       "params": []
     },
     "WORKSHOP_TASK_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_TASK_HAS_CONSUMED_PARTS": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_TASK_HAS_PARTS_HISTORY": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_TASK_HAS_STAGED_PARTS": {
       "public": true,
       "params": []
     },

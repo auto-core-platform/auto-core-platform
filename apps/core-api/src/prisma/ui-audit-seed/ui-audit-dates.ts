@@ -49,7 +49,8 @@ export function viennaDay(offsetDays: number, now = new Date()): Date {
 
 /**
  * The invoice date (noon UTC of a Vienna day) that makes an invoice with `paymentDays` payment
- * term `overdueDays` days overdue today: finalize sets due date = invoice date + payment days.
+ * term `overdueDays` days overdue today. Finalize dates invoices today (AUT-3315), so the seed
+ * writes this day onto the issued invoice; its due date is invoice date + payment days.
  */
 export function overdueInvoiceDate(
   paymentDays: number,
