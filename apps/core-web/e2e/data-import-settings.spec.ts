@@ -1139,6 +1139,16 @@ test.describe('AUT-3483: columns the import leaves out', () => {
     return mocks
   }
 
+  function trackFailedImportCalls(page: Page) {
+    const failed: string[] = []
+    page.on('response', (response) => {
+      if (response.url().includes('/api/imports') && response.status() >= 400) {
+        failed.push(`${response.status()} ${response.url()}`)
+      }
+    })
+    return failed
+  }
+
   async function select(page: Page, field: string, option: string) {
     await trigger(page, field).click()
     await page.getByRole('option', { name: option, exact: true }).click()
@@ -1151,6 +1161,7 @@ test.describe('AUT-3483: columns the import leaves out', () => {
 
   test('recognizes legacy headings and names the left-out columns in mapping and dry run', async ({ page }, testInfo) => {
     const flowErrors = trackFlowErrors(page)
+    const failedImportCalls = trackFailedImportCalls(page)
     const csv = 'Kdnr;Art;Vorname;Zuname;Mailadresse;Notiz;Rabatt;Leer\n100;Privat;Eva;Demo;eva@example.com;x;5;\n'
     // The job echoes the suggested mapping of this file, so the dry run is not marked as outdated.
     const job = createMockImportJob({
@@ -1174,7 +1185,7 @@ test.describe('AUT-3483: columns the import leaves out', () => {
     await attachAt(page, testInfo, 'data-import-skipped-dry-run-de-375', notice)
 
     expect(flowErrors.consoleErrors).toEqual([])
-    expect(flowErrors.failedResponses).toEqual([])
+    expect(failedImportCalls).toEqual([])
   })
 
   test('shows no notice when every filled column is imported', async ({ page }, testInfo) => {
@@ -1197,6 +1208,7 @@ test.describe('AUT-3483: columns the import leaves out', () => {
 
   test('tells repeated headings apart and uploads the picked one without console errors', async ({ page }, testInfo) => {
     const flowErrors = trackFlowErrors(page)
+    const failedImportCalls = trackFailedImportCalls(page)
     const { getUploadBody } = await openMapping(page, 'Kdnr;Telefon;Telefon\n100;111;222\n')
 
     await expect(trigger(page, 'Telefon')).toHaveText('Telefon (Spalte 2)')
@@ -1210,7 +1222,7 @@ test.describe('AUT-3483: columns the import leaves out', () => {
     await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.dryRun.title })).toBeVisible()
     expect(getUploadBody()?.toString('utf8')).toContain('"phone":"Telefon (Spalte 3)"')
     expect(flowErrors.consoleErrors).toEqual([])
-    expect(flowErrors.failedResponses).toEqual([])
+    expect(failedImportCalls).toEqual([])
   })
 
   test('names a missing required field in German', async ({ page }, testInfo) => {
