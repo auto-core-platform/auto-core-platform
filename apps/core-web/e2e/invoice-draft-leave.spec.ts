@@ -56,11 +56,10 @@ async function openDraft(page: Page, price = '10') {
   await expect(priceField(page)).toHaveValue(price)
 }
 
-/** Sonner slides the toast in; capture it once it stands still. */
-async function attachToast(page: Page, testInfo: TestInfo, name: string) {
+/** Sonner slides the toast in; wait until it stands still before the screenshot. */
+async function waitForToast(page: Page) {
   await expect(page.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1')
   await page.waitForTimeout(600)
-  await attach(page, testInfo, name)
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
@@ -123,7 +122,8 @@ test.describe('Leaving the invoice draft right after an edit (AUT-3322)', () => 
 
     await expect(page.getByText(deCommon.documentSave.leaveInvalid)).toBeVisible()
     expect(savedPrices).toEqual([])
-    await attachToast(page, testInfo, 'invoice-draft-leave-invalid-de-375')
+    await waitForToast(page)
+    await attach(page, testInfo, 'invoice-draft-leave-invalid-de-375')
   })
 
   test('a failed save is reported with a link back to the draft', async ({ page }, testInfo) => {
@@ -134,7 +134,8 @@ test.describe('Leaving the invoice draft right after an edit (AUT-3322)', () => 
     await backToOrder(page).click()
 
     await expect(page.getByText(deCommon.documentSave.leaveError)).toBeVisible()
-    await attachToast(page, testInfo, 'invoice-draft-leave-save-failed-de-375')
+    await waitForToast(page)
+    await attach(page, testInfo, 'invoice-draft-leave-save-failed-de-375')
     await page.getByRole('button', { name: deCommon.documentSave.leaveBack }).click()
     await expect(page).toHaveURL(new RegExp(`${EDIT_PATH}$`))
   })
