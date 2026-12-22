@@ -46,3 +46,38 @@ describe('DataImportDryRunRows labor codes', () => {
     expect(screen.queryByTestId('dry-run-code-1')).toBeNull()
   })
 })
+
+describe('DataImportDryRunRows after an aborted import (AUT-3479)', () => {
+  const rows = [
+    { ...row(1, null), entity_id: 'vehicle-1' },
+    row(2, null),
+    { ...row(3, null), action: 'UPDATE' as const, entity_id: 'vehicle-3' },
+  ]
+
+  function renderVehicleRows(markCreated: boolean) {
+    render(
+      <DataImportDryRunRows
+        rows={rows}
+        isLoading={false}
+        entityType="VEHICLE"
+        thresholdPercent={10}
+        acceptAllPriceJumps={false}
+        acceptedRowNumbers={[]}
+        onToggleRowAcceptance={() => undefined}
+        markCreated={markCreated}
+      />,
+    )
+  }
+
+  it('marks which planned new records were written', () => {
+    renderVehicleRows(true)
+    expect(screen.getByTestId('import-row-state-1').textContent).toBe('Angelegt')
+    expect(screen.getByTestId('import-row-state-2').textContent).toBe('Nicht angelegt')
+    expect(screen.queryByTestId('import-row-state-3')).toBeNull()
+  })
+
+  it('marks nothing outside an aborted import', () => {
+    renderVehicleRows(false)
+    expect(screen.queryByTestId('import-row-state-1')).toBeNull()
+  })
+})

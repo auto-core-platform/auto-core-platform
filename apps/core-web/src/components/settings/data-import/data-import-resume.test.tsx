@@ -125,6 +125,22 @@ describe('DataImportSettingsTab resume from ?job', () => {
     ).toBeInTheDocument()
   })
 
+  it('says what a FAILED job already wrote', async () => {
+    const job: ImportJob = {
+      ...failedApplyJob('IMPORT_APPLY_FAILED'),
+      id: 'job-resume-1',
+      totals: { rows: 4, create: 2, update: 1, skip: 0, error: 0 },
+    }
+    installImportApiMocks({ dryRunJob: job })
+    mockResumedJob(job)
+
+    renderImportSettingsTab({ initialEntries: [RESUME_URL] })
+
+    expect(await screen.findByTestId('import-failed-written')).toHaveTextContent(
+      di.result.written.replace('{{created}}', '2').replace('{{updated}}', '1'),
+    )
+  })
+
   it('applies a resumed dry run without re-uploading the file', async () => {
     const job: ImportJob = { ...customerDryRunJob, id: 'job-resume-1' }
     const { apply } = installImportApiMocks({ dryRunJob: job })

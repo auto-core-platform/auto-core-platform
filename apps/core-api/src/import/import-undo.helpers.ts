@@ -31,6 +31,36 @@ export type UndoableBatchCheckClient = {
   $queryRaw: <T = unknown>(query: Prisma.Sql) => Promise<T>;
 };
 
+/** Entity types whose apply marks every written row (entity id or before snapshot). */
+const ROW_MARKED_ENTITY_TYPES = new Set<string>(['CUSTOMER', 'VEHICLE']);
+
+/**
+ * Narrows the undo rows of an aborted apply to the ones that were written. The
+ * remaining planned rows never changed anything, so they are not "blocked".
+ */
+export function writtenRowsFilter(job: {
+  entity_type: string;
+  appliedAt: Date | null;
+  failed_at: Date | null;
+}): Prisma.ImportJobRowWhereInput {
+  if (
+    job.appliedAt ||
+    !job.failed_at ||
+    !ROW_MARKED_ENTITY_TYPES.has(job.entity_type)
+  ) {
+    return {};
+  }
+  return {
+    OR: [
+      { action: ImportRowAction.CREATE, entity_id: { not: null } },
+      {
+        action: ImportRowAction.UPDATE,
+        before_snapshot_json: { not: Prisma.AnyNull },
+      },
+    ],
+  };
+}
+
 /**
  * Checks whether this job has at least one applied row that has not yet been undone.
  * Runs one indexed existence query with early exit (never N+1).

@@ -58,6 +58,11 @@ export type DataImportDryRunStepProps = {
   onReset?: () => void
 }
 
+/** Customer and vehicle imports record the written record on each row. */
+function marksCreatedRows(status: ImportJob['status'], entityType: ImportEntityTypeUi): boolean {
+  return status === 'FAILED' && (entityType === 'VEHICLE' || entityType === 'CUSTOMER')
+}
+
 /** Wizard step 4: report of the dry-run with the validated rows of the file. */
 export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
   const { t } = useTranslation(['settings', 'common'])
@@ -153,6 +158,7 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
         acceptAllPriceJumps={props.priceJumps.acceptAll}
         acceptedRowNumbers={props.priceJumps.acceptedRowNumbers}
         onToggleRowAcceptance={props.priceJumps.onToggleRow}
+        markCreated={marksCreatedRows(job.status, props.entityType)}
       />
 
       {props.rows.totalPages > 1 ? (

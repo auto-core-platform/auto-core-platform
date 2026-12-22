@@ -12,7 +12,7 @@ type ImportJobMock = {
   source_system: string
   file_name: string
   file_sha256: string
-  status: 'DRY_RUN_DONE' | 'APPLYING' | 'APPLIED'
+  status: 'DRY_RUN_DONE' | 'APPLYING' | 'APPLIED' | 'FAILED'
   mapping: Record<string, string>
   options: Record<string, unknown>
   totals: { rows: number; create: number; update: number; skip: number; error: number }
@@ -265,7 +265,7 @@ async function installImportMocks(
             warnings: [],
           },
         ],
-        meta: { total: 2, page: 1, limit: 200 },
+        meta: { total: options.rows?.length ?? 2, page: 1, limit: 200 },
       }),
     })
   })
@@ -1110,5 +1110,96 @@ test('AUT-636: TYRE_SET wizard step shows returned-history option and localized 
   await testInfo.attach('tyre-set-import-dry-run-de-375', {
     body: await page.screenshot(),
     contentType: 'image/png',
+  })
+})
+
+test.describe('AUT-3479: vehicle import with a value out of range (375px)', () => {
+  const dryRunText = DE_SETTINGS.dataImport.dryRun
+
+  const plannedRow = (rowNo: number, entityId: string | null) => ({
+    row_no: rowNo,
+    external_id: `V-${rowNo}`,
+    action: 'CREATE',
+    entity_id: entityId,
+    errors: [],
+    warnings: [],
+  })
+  const errorRow = (rowNo: number, code: string, field?: string) => ({
+    ...plannedRow(rowNo, null),
+    action: 'ERROR',
+    errors: [{ code, field, message: code }],
+  })
+
+  async function openJob(
+    page: Page,
+    job: Partial<ImportJobMock>,
+    rows: Array<ReturnType<typeof plannedRow>>,
+  ) {
+    const mock = createMockImportJob({ entity_type: 'VEHICLE', file_name: 'fahrzeuge.csv', ...job })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await installSettingsShellMocks(page)
+    await installImportMocks(page, { job: mock, rows })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${mock.id}`), (route) =>
+      route.fulfill({ json: mock }),
+    )
+    await page.goto(`/settings/data-import?job=${mock.id}`)
+  }
+
+  test('an implausible mileage is an error row that names the field', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page)
+    await openJob(page, { totals: { rows: 2, create: 1, update: 0, skip: 0, error: 1 } }, [
+      plannedRow(1, null),
+      errorRow(2, 'IMPORT_MILEAGE_INVALID', 'mileage'),
+    ])
+
+    const message = page.getByText(deErrors.codes.IMPORT_MILEAGE_INVALID)
+    await expect(message).toContainText('(Kilometerstand)')
+    await message.scrollIntoViewIfNeeded()
+    await testInfo.attach('vehicle-import-mileage-error-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(flowErrors.consoleErrors).toEqual([])
+  })
+
+  test('a row that fails during apply leaves the other rows imported', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page)
+    await openJob(
+      page,
+      { status: 'APPLIED', totals: { rows: 3, create: 2, update: 0, skip: 0, error: 1 } },
+      [plannedRow(1, 'v-1'), errorRow(2, 'NUMERIC_VALUE_OUT_OF_RANGE'), plannedRow(3, 'v-3')],
+    )
+
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.result.title })).toBeVisible()
+    const message = page.getByText(deErrors.codes.NUMERIC_VALUE_OUT_OF_RANGE)
+    await message.scrollIntoViewIfNeeded()
+    await expect(message).toBeVisible()
+    await testInfo.attach('vehicle-import-row-failed-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(flowErrors.consoleErrors).toEqual([])
+  })
+
+  test('an aborted import shows which rows were created', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page)
+    await openJob(
+      page,
+      { status: 'FAILED', totals: { rows: 2, create: 1, update: 0, skip: 0, error: 0 } },
+      [plannedRow(1, 'v-1'), plannedRow(2, null)],
+    )
+
+    await expect(page.getByTestId('import-failed-written')).toBeVisible()
+    await expect(page.getByTestId('import-row-state-1')).toHaveText(dryRunText.rowState.created)
+    await expect(page.getByTestId('import-row-state-2')).toHaveText(dryRunText.rowState.notCreated)
+    await page
+      .getByRole('link', { name: DE_SETTINGS.dataImport.result.auditLink })
+      .evaluate((link) => link.scrollIntoView({ block: 'center' }))
+    await expect(page.getByTestId('import-row-state-1')).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('vehicle-import-aborted-rows-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(flowErrors.consoleErrors).toEqual([])
   })
 })

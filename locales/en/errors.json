@@ -445,6 +445,7 @@
     "IMPORT_MAKE_REQUIRED": "The vehicle make is missing. Enter the make for this row.",
     "IMPORT_MAPPING_PROFILE_EXISTS": "A mapping profile with this name already exists. Choose another name.",
     "IMPORT_MATCHED_BY_PLATE": "The vehicle was matched by license plate because the VIN is missing. Check the match.",
+    "IMPORT_MILEAGE_INVALID": "The mileage is implausible. Enter a value from 0 to 5,000,000 km.",
     "IMPORT_MODEL_REQUIRED": "The vehicle model is missing. Enter the model for this row.",
     "IMPORT_NATURAL_KEY_CONFLICT": "A record with the same details already exists. Check duplicate rows and existing vehicle data.",
     "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": "The file is older than the current open items. Confirm to replace them.",

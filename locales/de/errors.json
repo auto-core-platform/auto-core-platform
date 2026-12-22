@@ -445,6 +445,7 @@
     "IMPORT_MAKE_REQUIRED": "Die Fahrzeugmarke fehlt. Bitte ergänzen Sie sie in dieser Zeile.",
     "IMPORT_MAPPING_PROFILE_EXISTS": "Ein Zuordnungsprofil mit diesem Namen ist bereits vorhanden. Bitte wählen Sie einen anderen Namen.",
     "IMPORT_MATCHED_BY_PLATE": "Das Fahrzeug wurde über das Kennzeichen zugeordnet, weil die FIN fehlt. Bitte prüfen Sie die Zuordnung.",
+    "IMPORT_MILEAGE_INVALID": "Der Kilometerstand ist unplausibel. Bitte 0 bis 5.000.000 km eingeben.",
     "IMPORT_MODEL_REQUIRED": "Das Fahrzeugmodell fehlt. Bitte ergänzen Sie es in dieser Zeile.",
     "IMPORT_NATURAL_KEY_CONFLICT": "Ein Eintrag mit denselben Angaben ist bereits vorhanden. Bitte prüfen Sie doppelte Zeilen und bestehende Fahrzeugdaten.",
     "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": "Die Datei ist älter als die aktuellen offenen Posten. Bitte bestätigen Sie das Ersetzen.",
