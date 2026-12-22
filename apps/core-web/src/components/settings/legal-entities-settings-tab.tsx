@@ -152,6 +152,20 @@ function getPaymentTermsDaysError(
   return null
 }
 
+/** A queued save must not send an emptied name or unusable payment terms; the other fields still save. */
+function keepSavedRequiredFields(
+  form: SellerFormState,
+  saved: SellerFormState,
+  t: TFunction<'settings'>,
+): SellerFormState {
+  return {
+    ...form,
+    name: form.name.trim() ? form.name : saved.name,
+    paymentTermsDays:
+      getPaymentTermsDaysError(form.paymentTermsDays, t) === null ? form.paymentTermsDays : saved.paymentTermsDays,
+  }
+}
+
 function buildUpdatePayload(
   entityId: string,
   form: SellerFormState,
@@ -1292,6 +1306,19 @@ function LegalEntitySellerForm({
   const updateMutation = useUpdateLegalEntity()
   const [form, setForm] = React.useState<SellerFormState>(() => toFormState(entity))
   const lastSavedFormRef = React.useRef<SellerFormState>(toFormState(entity))
+  /** The form as typed right now: a queued save reads it, not the snapshot from when it was triggered. */
+  const formRef = React.useRef(form)
+  const mountedRef = React.useRef(true)
+  React.useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+  const writeForm = React.useCallback((next: SellerFormState) => {
+    formRef.current = next
+    setForm(next)
+  }, [])
   const [serverErrors, setServerErrors] = React.useState<SellerFieldErrors>({})
   const serverErrorsRef = React.useRef(serverErrors)
   const updateMutationRef = React.useRef(updateMutation)
@@ -1304,11 +1331,11 @@ function LegalEntitySellerForm({
   const [enqueueSave] = React.useState(createSaveQueue)
 
   const saveSellerSettings = React.useCallback(
-    (snapshot: SellerFormState, signal: AbortSignal) =>
+    () =>
       enqueueSave(async () => {
         const saved = lastSavedFormRef.current
         const outcome = await saveSellerSnapshot({
-          snapshot,
+          snapshot: keepSavedRequiredFields(formRef.current, saved, t),
           saved,
           country: entity.country_iso,
           serverErrors: serverErrorsRef.current,
@@ -1340,17 +1367,18 @@ function LegalEntitySellerForm({
           })
         // Also when a newer save is already waiting: the server has stored this one.
         lastSavedFormRef.current = adopt(sent)
-        setForm(adopt)
-        if (!signal.aborted) {
+        writeForm(adopt(formRef.current))
+        // Also when a newer save is waiting, which may have nothing left to send.
+        if (mountedRef.current) {
           onSaved(result)
         }
       }),
-    [enqueueSave, entity.country_iso, entity.id, onSaved],
+    [enqueueSave, entity.country_iso, entity.id, onSaved, t, writeForm],
   )
 
   const paymentTermsDaysError = getPaymentTermsDaysError(form.paymentTermsDays, t)
 
-  const { saveStatus, triggerAutoSave, flush, hasPendingSave } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, flush, hasPendingSave } = useDebouncedAutoSave<SellerFormState>({
     save: saveSellerSettings,
     shouldSave: (snapshot) =>
       snapshot.name.trim().length > 0 &&
@@ -1378,11 +1406,9 @@ function LegalEntitySellerForm({
       delete rest[key as SellerValidatedField]
       return rest
     })
-    setForm((current) => {
-      const next = { ...current, [key]: value }
-      triggerAutoSave(next)
-      return next
-    })
+    const next = { ...formRef.current, [key]: value }
+    writeForm(next)
+    triggerAutoSave(next)
   }
 
   const readiness = entity.seller_readiness

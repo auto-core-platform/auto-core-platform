@@ -190,13 +190,18 @@ test.describe('Legal entities seller settings', () => {
     const mockEntity = createMockLegalEntity({ iban: 'AT483200000012345864' });
     let stored = mockEntity;
     const patches: Record<string, unknown>[] = [];
+    let releaseFirstSave: () => void = () => undefined;
+    const firstSaveHeld = new Promise<void>((resolve) => {
+      releaseFirstSave = resolve;
+    });
 
     await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), async (route) => {
       await route.fulfill({ json: [stored] });
     });
     await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${mockEntity.id}`), async (route) => {
-      const payload = route.request().postDataJSON() as { phone?: string; iban?: string };
+      const payload = route.request().postDataJSON() as { phone?: string; iban?: string; email?: string };
       patches.push(payload);
+      if (patches.length === 1) await firstSaveHeld;
       stored = { ...stored, ...payload };
       await route.fulfill({ json: stored });
     });
@@ -223,10 +228,18 @@ test.describe('Legal entities seller settings', () => {
     // The other admin stores a new IBAN while this page is open.
     stored = { ...stored, iban: 'DE89370400440532013000' };
     await phone.fill('+43 316 123456');
+    await expect.poll(() => patches.length).toBe(1);
+    // Typing goes on while the first save is still running.
+    const email = page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.email, { exact: true });
+    await email.fill('office@example.com');
+    releaseFirstSave();
 
     await expect(iban).toHaveValue('DE89370400440532013000', { timeout: 5000 });
+    await expect.poll(() => patches.length).toBe(2);
     await expect(page.getByText(DE_COMMON.documentSave.saved)).toBeVisible();
-    expect(patches).toEqual([{ phone: '+43 316 123456' }]);
+    await expect(phone).toHaveValue('+43 316 123456');
+    await expect(email).toHaveValue('office@example.com');
+    expect(patches).toEqual([{ phone: '+43 316 123456' }, { email: 'office@example.com' }]);
     expect(stored).toMatchObject({ iban: 'DE89370400440532013000', phone: '+43 316 123456' });
     await iban.scrollIntoViewIfNeeded();
     await testInfo.attach('legal-entity-partial-save-de-1280', {
