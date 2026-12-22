@@ -515,6 +515,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The existing record was not changed. Enable “Update existing” to apply the changes.',
   IMPORT_VALUE_INVALID:
     'A value is invalid. Check the values and their format in this row.',
+  CUSTOM_FIELD_NUMBER_INVALID: 'The custom field needs a number, such as 1,200 or 12.5.',
   IMPORT_INVALID_SOURCE_KEY:
     'Invalid source key. Use only lowercase letters, digits, hyphens and underscores.',
   IMPORT_VALUE_REQUIRED:
