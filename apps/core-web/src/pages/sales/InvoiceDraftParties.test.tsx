@@ -20,13 +20,17 @@ const customer = {
   address_country: 'Österreich',
 } as unknown as Customer
 
+const inDays = (days: number) => {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return date
+}
+
 const editorWith = (overrides: Partial<Editor> = {}) =>
   ({
     customer: null,
     setCustomer: vi.fn(),
-    date: new Date(2026, 8, 21),
-    setDate: vi.fn(),
-    dueDate: new Date(2026, 9, 5),
+    dueDate: inDays(14),
     setDueDate: vi.fn(),
     supplyDate: new Date(2026, 8, 19),
     setSupplyDate: vi.fn(),
@@ -58,33 +62,30 @@ describe('InvoiceDraftParties', () => {
     expect(screen.queryByText('E-Mail: ada@example.com')).not.toBeInTheDocument()
   })
 
-  it('shows the invoice and due dates and passes changes to the editor', () => {
-    const editor = editorWith()
-    render(<InvoiceDraftParties editor={editor} />)
+  it('states that the invoice date is set on issue instead of offering a date field', () => {
+    render(<InvoiceDraftParties editor={editorWith()} />)
 
-    fireEvent.change(screen.getByDisplayValue('21.09.2026'), { target: { value: '25.09.2026' } })
-    fireEvent.change(screen.getByDisplayValue('05.10.2026'), { target: { value: '20.10.2026' } })
-
-    expect(editor.setDate).toHaveBeenCalledWith(new Date(2026, 8, 25))
-    expect(editor.setDueDate).toHaveBeenCalledWith(new Date(2026, 9, 20))
-    expect(screen.queryByText(deSales.invoices.draft.dateRequired)).not.toBeInTheDocument()
+    expect(screen.getByTestId('invoice-draft-date')).toHaveTextContent(deSales.invoices.draft.setOnIssue)
+    expect(screen.queryByLabelText(deSales.invoices.draft.invoiceDate)).not.toBeInTheDocument()
   })
 
-  it('keeps the page alive when a date is cleared and reports it to the editor', () => {
-    const editor = editorWith()
+  it('passes a due date change and a cleared due date to the editor without an error', () => {
+    const editor = editorWith({ dueDate: null })
     render(<InvoiceDraftParties editor={editor} />)
+    const field = screen.getByLabelText(deSales.invoices.draft.dueDate)
 
-    fireEvent.change(screen.getByDisplayValue('21.09.2026'), { target: { value: '' } })
-    fireEvent.change(screen.getByDisplayValue('05.10.2026'), { target: { value: '' } })
+    fireEvent.change(field, { target: { value: '20.10.2099' } })
+    fireEvent.change(field, { target: { value: '' } })
 
-    expect(editor.setDate).toHaveBeenCalledWith(null)
-    expect(editor.setDueDate).toHaveBeenCalledWith(null)
+    expect(editor.setDueDate).toHaveBeenCalledWith(new Date(2099, 9, 20))
+    expect(editor.setDueDate).toHaveBeenLastCalledWith(null)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('shows a field error for an empty date', () => {
-    render(<InvoiceDraftParties editor={editorWith({ dueDate: null })} />)
+  it('shows a field error for a due date before today', () => {
+    render(<InvoiceDraftParties editor={editorWith({ dueDate: inDays(-1) })} />)
 
-    expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.dateRequired)
+    expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.dueBeforeInvoiceDate)
   })
 
   it('shows the supply date and passes a change to the editor', () => {

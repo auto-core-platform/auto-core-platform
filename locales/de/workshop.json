@@ -819,7 +819,10 @@
       "durationHours": "{{hours}} h",
       "durationDay": "Ganzer Tag",
       "durationNeedsStart": "Zuerst Startzeit wählen.",
-      "durationMinutes": "{{minutes}} min"
+      "durationMinutes": "{{minutes}} min",
+      "unknownBayTitle": "Arbeitsplatz nicht verfügbar",
+      "unknownBayDescription": "Nicht an {{site}}. Anderen wählen oder Standort wechseln.",
+      "unknownBayDescriptionNoSite": "Nicht an diesem Standort. Anderen Arbeitsplatz wählen."
     },
     "tyre": {
       "urgent": "Dringend",
@@ -1622,6 +1625,14 @@
       "done": "Auftrag verschoben",
       "failed": "Verschieben fehlgeschlagen",
       "occupied": "Arbeitsplatz zu dieser Zeit belegt"
+    },
+    "switchAndPlan": {
+      "title": "Zu {{site}} wechseln und planen?",
+      "message": "{{site}} wird Ihr aktiver Standort.",
+      "confirm": "Wechseln und planen",
+      "cancel": "Abbrechen",
+      "pending": "Standort wird gewechselt …",
+      "failed": "Standort konnte nicht gewechselt werden."
     }
   },
   "catalog": {
@@ -3370,6 +3381,7 @@
     "attach": "Zum Auftrag hinzufügen",
     "attachReleased": "Auftrag behält Termin {{orderSlot}}, Wunschtermin {{wishSlot}} wird freigegeben.",
     "attachReleasedNoSlot": "Wunschtermin {{wishSlot}} wird freigegeben.",
+    "slotRequested": "Wunschtermin",
     "slotReleased": "Wunschtermin (freigegeben)",
     "attachTitle": "Zum Auftrag hinzufügen?",
     "attachConfirm": "Hinzufügen",

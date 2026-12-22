@@ -137,7 +137,6 @@
         "outstanding": "Offen"
       },
       "vehicle": "Fahrzeug",
-      "workshopOrder": "Werkstattauftrag",
       "salesOrder": "Kundenauftrag"
     },
     "draft": {
@@ -168,12 +167,14 @@
       "noStreet": "Keine Straße angegeben",
       "emailLabel": "E-Mail: {{email}}",
       "invoiceDate": "Rechnungsdatum",
+      "setOnIssue": "Wird beim Ausstellen gesetzt",
       "dueDate": "Fällig am",
+      "dueDateHintLabel": "Info zur Fälligkeit",
+      "dueDateHint": "Leer lassen: Das Zahlungsziel zählt ab dem Ausstellungstag.",
       "supplyDate": "Leistungsdatum",
       "supplyDateTo": "Leistungsende (optional)",
       "supplyRangeInvalid": "Ende vor Beginn",
-      "dueBeforeInvoiceDate": "Fälligkeit nicht vor Rechnungsdatum",
-      "dateRequired": "Datum erforderlich",
+      "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Ausstellungstag",
       "subtotal": "Zwischensumme",
       "taxVat": "USt.",
       "total": "Summe",
@@ -200,10 +201,8 @@
         "price": "Preis in Position {{position}} ungültig",
         "taxRate": "USt-Satz in Position {{position}} wählen",
         "totalNegative": "Summe unter 0 – Gutschrift verwenden",
-        "date": "Rechnungsdatum fehlt",
-        "dueDate": "Fälligkeitsdatum fehlt",
         "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
-        "dueBeforeDate": "Fälligkeit vor Rechnungsdatum"
+        "dueBeforeDate": "Fälligkeit vor Ausstellungstag"
       }
     }
   },
@@ -353,7 +352,11 @@
       "total": "Summe",
       "internalNotes": "Interne Notizen",
       "addItem": "Position hinzufügen",
-      "stock": {"available": "verfügbar {{count}}", "none": "nicht auf Lager", "location": "Lagerplatz {{location}}"},
+      "stock": {
+        "available": "verfügbar {{count}}",
+        "none": "nicht auf Lager",
+        "location": "Lagerplatz {{location}}"
+      },
       "searchPartsBySku": "Teile nach Artikelnummer oder Name suchen…",
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
       "fieldAria": "{{field}}: {{label}}",

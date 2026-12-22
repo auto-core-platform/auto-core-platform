@@ -819,7 +819,10 @@
       "durationHours": "{{hours}} h",
       "durationDay": "Full day",
       "durationNeedsStart": "Choose a start time first.",
-      "durationMinutes": "{{minutes}} min"
+      "durationMinutes": "{{minutes}} min",
+      "unknownBayTitle": "Bay not available",
+      "unknownBayDescription": "Not at {{site}}. Choose another or switch site.",
+      "unknownBayDescriptionNoSite": "Not at this site. Choose another bay."
     },
     "tyre": {
       "urgent": "Urgent",
@@ -1622,6 +1625,14 @@
       "done": "Order moved",
       "failed": "Move failed",
       "occupied": "Bay is taken at that time"
+    },
+    "switchAndPlan": {
+      "title": "Switch to {{site}} and plan?",
+      "message": "{{site}} becomes your active site.",
+      "confirm": "Switch and plan",
+      "cancel": "Cancel",
+      "pending": "Switching site …",
+      "failed": "Could not switch the site."
     }
   },
   "catalog": {
@@ -3370,6 +3381,7 @@
     "attach": "Add to order",
     "attachReleased": "Order keeps {{orderSlot}}, requested {{wishSlot}} is released.",
     "attachReleasedNoSlot": "Requested {{wishSlot}} is released.",
+    "slotRequested": "Requested slot",
     "slotReleased": "Requested slot (released)",
     "attachTitle": "Add to order?",
     "attachConfirm": "Add",
