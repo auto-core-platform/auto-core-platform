@@ -1390,9 +1390,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
               where: { tenant_id: 'tenant-1' },
               select: {
                 mechanic_id: true,
+                cost_bearer: true,
                 line_items: {
                   where: { tenant_id: 'tenant-1' },
-                  select: { id: true, type: true, quantity: true },
+                  select: {
+                    id: true,
+                    type: true,
+                    quantity: true,
+                    cost_bearer: true,
+                  },
                 },
               },
             },
@@ -1401,6 +1407,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         items: {
           where: { tenant_id: 'tenant-1' },
           select: {
+            id: true,
             workshop_task_line_item_id: true,
             is_shop_supplies: true,
             quantity: true,
@@ -1628,14 +1635,24 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
             ],
           },
           items: [
-            invoiceItem('3.40', '100.00', '340.00', lineId('LABOR', 'Brake job')),
+            invoiceItem(
+              '3.40',
+              '100.00',
+              '340.00',
+              lineId('LABOR', 'Brake job'),
+            ),
           ],
         },
       ],
     });
 
     const report = await service.getReport(
-      { siteId: 'site-1', from: '2026-03-02', to: '2026-03-02', groupBy: 'mechanic' },
+      {
+        siteId: 'site-1',
+        from: '2026-03-02',
+        to: '2026-03-02',
+        groupBy: 'mechanic',
+      },
       { mechanicDetail: true },
     );
 
@@ -2272,10 +2289,30 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     };
 
     it.each([
-      ['early morning: today adds nothing (= up to yesterday)', '2026-12-09T04:30:00Z', '48.00', '2026-12-09T04:30'],
-      ['midday: today counts the elapsed part of the workday', '2026-12-09T12:00:00Z', '52.00', '2026-12-09T12:00'],
-      ['after work end: today counts fully', '2026-12-09T18:00:00Z', '56.00', '2026-12-09T18:00'],
-      ['start of month: the first day is prorated, not full', '2026-12-01T10:00:00Z', '2.00', '2026-12-01T10:00'],
+      [
+        'early morning: today adds nothing (= up to yesterday)',
+        '2026-12-09T04:30:00Z',
+        '48.00',
+        '2026-12-09T04:30',
+      ],
+      [
+        'midday: today counts the elapsed part of the workday',
+        '2026-12-09T12:00:00Z',
+        '52.00',
+        '2026-12-09T12:00',
+      ],
+      [
+        'after work end: today counts fully',
+        '2026-12-09T18:00:00Z',
+        '56.00',
+        '2026-12-09T18:00',
+      ],
+      [
+        'start of month: the first day is prorated, not full',
+        '2026-12-01T10:00:00Z',
+        '2.00',
+        '2026-12-01T10:00',
+      ],
     ])('%s', async (_name, now, availableHours, effectiveAt) => {
       const report = await monthReport(now);
 
@@ -3296,5 +3333,191 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
       expect(report.data.length).toBeGreaterThan(0);
       expect(report.data.every((row) => row.mechanic_name === null)).toBe(true);
     });
+  });
+});
+
+describe('AUT-3940: split invoices count the order hours once', () => {
+  type Part = {
+    quantity: string;
+    unitPrice: string;
+    month: string;
+    /** Credit note that takes back the whole invoice line in this month. */
+    creditedIn?: string;
+  };
+
+  /** One goodwill labor line of `hours` h, billed on one invoice per part. */
+  function splitFixture(hours: string, parts: Part[]) {
+    const order = {
+      id: 'order-1',
+      order_number: 'A-1',
+      mechanic_id: 'employee-1',
+      tasks: [
+        {
+          mechanic_id: null,
+          cost_bearer: 'GOODWILL',
+          line_items: [line('LABOR', 'work', hours)],
+        },
+      ],
+    };
+    const items = parts.map((part, index) => {
+      const net = new Prisma.Decimal(part.quantity).mul(part.unitPrice);
+      return {
+        ...invoiceItem(
+          part.quantity,
+          part.unitPrice,
+          net.toFixed(2),
+          lineId('LABOR', 'work'),
+        ),
+        id: `item-${index}`,
+        net,
+        part,
+      };
+    });
+    const invoices = items.map((item, index) => ({
+      id: `invoice-${index}`,
+      date: new Date(`${item.part.month}-10T10:00:00.000Z`),
+      total_net: item.net,
+      workshop_order: order,
+      items: [item],
+    }));
+    const creditNotes = items.flatMap((item, index) =>
+      item.part.creditedIn
+        ? [
+            {
+              id: `credit-${index}`,
+              date: new Date(`${item.part.creditedIn}-20T00:00:00.000Z`),
+              total_net: item.net,
+              original_invoice: { ...invoices[index] },
+              items: [
+                {
+                  original_invoice_item_id: item.id,
+                  quantity: item.quantity,
+                  snapshot: { net: item.net.toFixed(2) },
+                },
+              ],
+            },
+          ]
+        : [],
+    );
+    const { prisma, service } = reportService({
+      employees: [{ id: 'employee-1', name: 'Alex', is_active: true }],
+      closedEntries: [
+        {
+          employee_id: 'employee-1',
+          started_at: new Date('2026-01-12T08:00:00.000Z'),
+          ended_at: new Date(
+            Date.parse('2026-01-12T08:00:00.000Z') + Number(hours) * 3_600_000,
+          ),
+        },
+      ],
+      invoices,
+      creditNotes,
+    });
+    const siblings = items.map((item, index) => ({
+      ...item,
+      invoice: { total_net: item.net, items: [item] },
+      credit_note_items: creditNotes
+        .filter((credit) => credit.id === `credit-${index}`)
+        .map((credit) => ({ ...credit.items[0], credit_note: credit })),
+    }));
+    const invoiceItemModel = {
+      findMany: jest.fn().mockResolvedValue(siblings),
+    };
+    Object.assign(prisma, { invoiceItem: invoiceItemModel });
+    return { service, invoiceItemModel };
+  }
+
+  const report = (
+    service: WorkshopKpiReportsService,
+    groupBy: 'mechanic' | 'month' = 'mechanic',
+  ) =>
+    service.getReport(
+      { siteId: 'site-1', from: '2026-01-01', to: '2026-03-31', groupBy },
+      { mechanicDetail: true },
+    );
+
+  const halves = (first: Partial<Part> = {}, second: Partial<Part> = {}) => [
+    { quantity: '2', unitPrice: '50.00', month: '2026-01', ...first },
+    { quantity: '2', unitPrice: '50.00', month: '2026-01', ...second },
+  ];
+
+  it('WHEN 2 h with a 50 % customer share are invoiced THEN 2.00 h, 100 % and 100.00 per hour', async () => {
+    const { service, invoiceItemModel } = splitFixture('2', halves());
+
+    const result = await report(service);
+
+    const expected = {
+      sold_hours: '2.00',
+      productivity_percent: '100.00',
+      effective_hourly_rate: '100.00',
+      labor_net_revenue: '200.00',
+    };
+    expect(result.data[0]).toMatchObject(expected);
+    expect(result.totals).toMatchObject(expected);
+    expect(invoiceItemModel.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          invoice: {
+            is: expect.objectContaining({ tenant_id: 'tenant-1' }),
+          },
+        }),
+      }),
+    );
+  });
+
+  it('WHEN 3 h x 99.99 with a 33 % share are booked as quantity 1 THEN 3.00 h, 100 % and 99.99 per hour', async () => {
+    const { service } = splitFixture('3', [
+      { quantity: '1', unitPrice: '98.99', month: '2026-01' },
+      { quantity: '1', unitPrice: '200.98', month: '2026-01' },
+    ]);
+
+    const result = await report(service);
+
+    expect(result.totals).toMatchObject({
+      sold_hours: '3.00',
+      productivity_percent: '100.00',
+      effective_hourly_rate: '99.99',
+    });
+  });
+
+  it('WHEN the two invoices fall into different months THEN the months add up to the order time', async () => {
+    const { service } = splitFixture('2', halves({}, { month: '2026-02' }));
+
+    const result = await report(service, 'month');
+
+    expect(result.data.map((row) => row.sold_hours)).toEqual([
+      '1.00',
+      '1.00',
+      '0.00',
+    ]);
+    expect(result.totals.sold_hours).toBe('2.00');
+  });
+
+  it('WHEN one of the two invoices is credited THEN the order time stays', async () => {
+    const { service } = splitFixture(
+      '2',
+      halves({ creditedIn: '2026-03' }, {}),
+    );
+
+    const result = await report(service, 'month');
+
+    expect(result.totals.sold_hours).toBe('2.00');
+  });
+
+  it('WHEN both invoices are credited THEN no hours remain', async () => {
+    const { service } = splitFixture(
+      '2',
+      halves({ creditedIn: '2026-02' }, { creditedIn: '2026-03' }),
+    );
+
+    const result = await report(service, 'month');
+
+    expect(result.data.map((row) => row.sold_hours)).toEqual([
+      '2.00',
+      '0.00',
+      '-2.00',
+    ]);
+    expect(result.totals.sold_hours).toBe('0.00');
   });
 });
