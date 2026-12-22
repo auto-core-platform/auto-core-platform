@@ -22,6 +22,7 @@ import {
   type BoardHandoverMode,
   findStartedTaskTitles,
   isScheduledBayRemoval,
+  withExpectedBoardState,
 } from './workshop-board-handover'
 
 /** Order id → id of the column it is moving to. The move is server-confirmed, so these stay where they are until the server answers. */
@@ -145,12 +146,15 @@ export function useWorkshopBoardAssignment(
       if (payload.mechanicId !== undefined) {
         const id = previous.mechanicId ?? null
         const target = id ? { kind: 'mechanic' as const, id, label: mechanicNameById.get(id) ?? '' } : null
-        executeRef.current(previous.id, target, { orderId: previous.id, mechanicId: id }, id ? undefined : 'mechanic', false)
+        // Undo expects what the move wrote: a later change by someone else stays (AUT-3747).
+        const undo = { orderId: previous.id, mechanicId: id, expectedMechanicId: payload.mechanicId }
+        executeRef.current(previous.id, target, undo, id ? undefined : 'mechanic', false)
         return
       }
       const id = previous.bayId ?? null
       const target = id ? { kind: 'bay' as const, id, label: '' } : null
-      executeRef.current(previous.id, target, { orderId: previous.id, bayId: id }, id ? undefined : 'bay', false)
+      const undo = { orderId: previous.id, bayId: id, expectedBayId: payload.bayId }
+      executeRef.current(previous.id, target, undo, id ? undefined : 'bay', false)
     },
     [mechanicNameById],
   )
@@ -222,8 +226,8 @@ export function useWorkshopBoardAssignment(
 
   const assign = React.useCallback(
     (orderId: string, target: BoardAssignmentTarget | null, clearKind?: BoardAssignmentKind) => {
-      const payload = buildBoardAssignPayload(orderId, target, viewMode, clearKind)
       const order = orders.find((candidate) => candidate.id === orderId)
+      const payload = withExpectedBoardState(buildBoardAssignPayload(orderId, target, viewMode, clearKind), order)
       if (isScheduledBayRemoval(order, payload) && !inFlight.current.has(orderId)) {
         setPendingBayRemoval({
           orderId,

@@ -242,8 +242,9 @@ test.describe('AUT-3083: Half-day leave in planner, capacity and board', () => {
     })
   }
 
-  test('WHEN mechanic has morning leave THEN workshop board shows Urlaub bis date (Vormittag)', async ({ page }, testInfo) => {
+  test('WHEN mechanic has morning leave THEN workshop board shows Abwesend bis date (Vormittag)', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
+    await page.clock.setFixedTime(new Date('2026-12-21T08:00:00.000Z'))
     await page.addInitScript(() => window.localStorage.setItem('workshop-board-view-mode', 'mechanic'))
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
@@ -268,7 +269,7 @@ test.describe('AUT-3083: Half-day leave in planner, capacity and board', () => {
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
 
     const presence = page.getByTestId('board-column-mech-lukas').getByTestId('board-column-presence')
-    await expect(presence).toHaveText('Urlaub bis 21.12.2026 (Vormittag)')
+    await expect(presence).toHaveText('Abwesend bis 21.12. (Vormittag)')
     expect(errors).toEqual([])
     await testInfo.attach('aut-3083-board-half-day-de-1280', {
       body: await page.screenshot(),
