@@ -7,7 +7,10 @@ export function collectPaymentData(
   requested?: boolean,
 ) {
   if (nextRole !== 'SALES') return { can_collect_payment: false };
-  return requested === undefined ? {} : { can_collect_payment: requested };
+  // `@IsOptional` also lets `null` through; the column is not nullable.
+  return typeof requested === 'boolean'
+    ? { can_collect_payment: requested }
+    : {};
 }
 
 function paymentRightChange(

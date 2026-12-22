@@ -41,6 +41,15 @@ describe('buildMembershipUpdateData', () => {
     ).toStrictEqual({ can_collect_payment: true });
   });
 
+  it('ignores a null payment right (AUT-3326)', () => {
+    expect(
+      buildMembershipUpdateData(
+        { canCollectPayment: null as unknown as boolean },
+        TenantMemberRole.SALES,
+      ),
+    ).toStrictEqual({});
+  });
+
   it('never stores the payment right for another role (AUT-3326)', () => {
     expect(
       buildMembershipUpdateData(
