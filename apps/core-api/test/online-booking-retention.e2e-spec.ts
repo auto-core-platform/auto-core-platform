@@ -433,6 +433,7 @@ describe('Retention of online booking requests (AUT-3782 e2e)', () => {
     });
     const history = await api(salesToken).get('requests/history').expect(200);
     const ids = history.body.items.map((item: { id: string }) => item.id);
+    expect(ids).toEqual(expect.arrayContaining([fresh, old]));
     expect(ids.indexOf(fresh)).toBeLessThan(ids.indexOf(old));
   });
 
