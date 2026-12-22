@@ -8,7 +8,8 @@ import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIn
 import { StatusBadge } from "@/components/status/StatusBadge"
 import { Button } from "@/components/ui/button"
 import { formatInvoiceNumber } from "@/lib/format/display"
-import { invoiceFinalizeAction } from "@/features/actions/invoice-actions"
+import { RegistryActionButton } from "@/features/actions/RegistryActionButton"
+import { invoiceDiscardDraftAction, invoiceFinalizeAction } from "@/features/actions/invoice-actions"
 import { usePublishCurrentRecordActions } from "@/features/actions/use-current-record-actions"
 import type { DocumentSaveStatus } from "@/hooks/useDebouncedAutoSave"
 import { InvoiceFinalizeButton } from "./InvoiceFinalizeButton"
@@ -25,9 +26,11 @@ interface InvoiceDraftHeaderProps {
   blockReason?: string | null
   isFinalizeBusy: boolean
   onFinalize: () => void
+  isDiscardBusy: boolean
+  onDiscard: () => void
 }
 
-/** Back link, title, autosave status and the finalize action of the draft page. */
+/** Back link, title, autosave status and the discard and finalize actions of the draft page. */
 export function InvoiceDraftHeader({
   invoice,
   salesOrderNumber,
@@ -39,13 +42,16 @@ export function InvoiceDraftHeader({
   blockReason = null,
   isFinalizeBusy,
   onFinalize,
+  isDiscardBusy,
+  onDiscard,
 }: InvoiceDraftHeaderProps) {
   const { t } = useTranslation("sales")
   const action = invoiceFinalizeAction(t)
-  const runContext = { openFinalize: onFinalize }
+  const discardAction = invoiceDiscardDraftAction(t)
+  const runContext = { openFinalize: onFinalize, onDiscardDraft: onDiscard }
   const disabled = !isValid || isFinalizeBusy || salesOrderBlocksFinalize
   usePublishCurrentRecordActions(
-    "invoice", invoice, disabled ? [] : [action], runContext, access, invoice.invoice_number ?? invoice.id,
+    "invoice", invoice, [...(isDiscardBusy ? [] : [discardAction]), ...(disabled ? [] : [action])], runContext, access, invoice.invoice_number ?? invoice.id,
   )
 
   return (
@@ -82,6 +88,15 @@ export function InvoiceDraftHeader({
             {t("finalize.salesOrderBlocked")}
           </p>
         )}
+        <RegistryActionButton
+          action={discardAction}
+          record={invoice}
+          access={access}
+          runContext={runContext}
+          variant="outline"
+          className="min-h-11"
+          loading={isDiscardBusy}
+        />
         <InvoiceFinalizeButton
           action={action}
           invoice={invoice}

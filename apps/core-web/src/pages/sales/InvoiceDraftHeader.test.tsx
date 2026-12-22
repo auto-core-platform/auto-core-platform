@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { deSales } from '@/test/de-sales'
 import { InvoiceDraftHeader } from './InvoiceDraftHeader'
 
@@ -17,6 +18,8 @@ const headerProps = (overrides: Partial<HeaderProps> = {}): HeaderProps => ({
   isValid: true,
   isFinalizeBusy: false,
   onFinalize: vi.fn(),
+  isDiscardBusy: false,
+  onDiscard: vi.fn(),
   ...overrides,
 })
 
@@ -83,6 +86,43 @@ describe('InvoiceDraftHeader', () => {
     expect(finalizeButton).toBeDisabled()
     expect(finalizeButton).toHaveAttribute('title', deSales.finalize.salesOrderBlocked)
     expect(screen.getByText(deSales.finalize.salesOrderBlocked)).toBeInTheDocument()
+  })
+})
+
+describe('InvoiceDraftHeader discard (AUT-3316)', () => {
+  const discardButton = () => screen.queryByRole('button', { name: deSales.invoices.draft.discard })
+
+  it('asks before it discards the draft', async () => {
+    const onDiscard = vi.fn()
+    renderHeader({ onDiscard })
+    render(<EntityActionConfirmHost />)
+
+    fireEvent.click(discardButton()!)
+
+    expect(onDiscard).not.toHaveBeenCalled()
+    const dialog = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: deSales.invoices.draft.discard }))
+    expect(onDiscard).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers no discard to a read role', () => {
+    renderHeader({ access: accessForRole('ACCOUNTING') })
+
+    expect(discardButton()).not.toBeInTheDocument()
+  })
+
+  it('offers no discard for an issued invoice', () => {
+    renderHeader({
+      invoice: { id: 'inv-1', status: 'FINALIZED', invoice_number: 'RE-1', draft_number: 'RE-D-14', sales_order_id: 'so-1' },
+    })
+
+    expect(discardButton()).not.toBeInTheDocument()
+  })
+
+  it('disables discard while it runs', () => {
+    renderHeader({ isDiscardBusy: true })
+
+    expect(discardButton()).toBeDisabled()
   })
 })
 

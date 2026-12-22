@@ -1,6 +1,6 @@
 import * as React from "react"
 import { isLegacyOwner } from '@/access/legacy-roles'
-import { useParams } from "react-router-dom"
+import { useNavigate, useParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { useAccess } from "@/access/use-access"
 
@@ -29,6 +29,7 @@ import { useBeforeUnloadGuard } from "@/hooks/useBeforeUnloadGuard"
 import { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 import { useRemoveInvoiceLineWithUndo } from "./useRemoveInvoiceLineWithUndo"
 import { useInvoiceFinalize } from "./useInvoiceFinalize"
+import { useDiscardSalesDraft } from "./useDiscardSalesDraft"
 import { invoiceFinalizeBlockReason } from "./invoice-draft-finalize-block"
 import { dueDatePayload } from "@/lib/invoice-due-date"
 import { supplyDatePayload } from "./invoice-draft-supply-dates"
@@ -107,6 +108,21 @@ function useFinalizeParamOpen(state: Parameters<typeof canOpenInvoiceFinalize>[0
   return finalizeParam
 }
 
+/** Discard from the draft page: drops the pending autosave, then returns to the freed sales order. */
+function useDiscardFromDraftPage(salesOrderId: string | null | undefined, dropPendingSave: () => void) {
+  const navigate = useNavigate()
+  const { discard, isPending } = useDiscardSalesDraft(
+    () => void navigate(`/sales-orders/${salesOrderId}`, { replace: true }),
+  )
+  return {
+    isDiscardBusy: isPending,
+    discardDraft: (invoice: { id: string }) => {
+      dropPendingSave()
+      void discard(invoice)
+    },
+  }
+}
+
 /** The editor card; without edit permission it shows a notice and disables every control (AUT-2380). */
 function DraftEditorFrame({ readOnly, children }: { readOnly: boolean; children: React.ReactNode }) {
   const { t } = useTranslation("sales")
@@ -158,6 +174,7 @@ export default function InvoiceDraftEditPage() {
     buildPayload,
     updateInvoiceMutation,
   })
+  const { isDiscardBusy, discardDraft } = useDiscardFromDraftPage(record.invoice?.sales_order_id, autosave.clearPendingSave)
   const partSearch = useInvoicePartSearch(editor.updateItem, editor.items)
   useBeforeUnloadGuard(hasPendingUndo)
   const draft = getInvoiceDraftView({
@@ -190,6 +207,8 @@ export default function InvoiceDraftEditPage() {
         blockReason={invoiceFinalizeBlockReason(editor, t)}
         isFinalizeBusy={finalize.isFinalizeBusy}
         onFinalize={() => finalizeParam.onOpenChange(true)}
+        isDiscardBusy={isDiscardBusy}
+        onDiscard={() => discardDraft(draft.invoice)}
       />
 
       <DraftEditorFrame readOnly={readOnly}>

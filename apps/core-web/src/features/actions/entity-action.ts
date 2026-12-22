@@ -257,6 +257,7 @@ export const ENTITY_ACTION_IDS = {
   invoiceOpenWorkshopOrder: 'invoice.openWorkshopOrder',
   invoiceSwitchSite: 'invoice.switchSite',
   invoiceFinalize: 'invoice.finalize',
+  invoiceDiscardDraft: 'invoice.discardDraft',
   invoiceRecordSettlement: 'invoice.recordSettlement',
   invoiceRecordTransfer: 'invoice.recordTransfer',
   invoicePayoutCredit: 'invoice.payoutCredit',
