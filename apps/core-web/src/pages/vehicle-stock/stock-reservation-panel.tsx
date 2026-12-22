@@ -46,6 +46,7 @@ import {
   reservedByName,
   reservedCustomerName,
 } from './stock-reservation'
+import { BuyerBlockNotice, useBuyerBlock } from './buyer-block'
 import { toReservedCustomer } from './reserved-customer'
 
 type Confirm = 'change' | 'release' | null
@@ -74,6 +75,7 @@ function ReservationDialog({
   const [until, setUntil] = useState(() => reservationDay(initial?.reserved_until) ?? defaultReservationUntil(new Date()))
   const [note, setNote] = useState(initial?.reservation_note ?? '')
   const [deposit, setDeposit] = useState(() => depositText(initial?.reservation_deposit))
+  const buyerBlock = useBuyerBlock(customer?.id, open)
   const depositValue = deposit === '' ? null : Number(deposit)
   const depositInvalid = Number.isNaN(depositValue)
 
@@ -101,6 +103,7 @@ function ReservationDialog({
               {t('reservation.customer')}
             </div>
             <CustomerSearch value={customer} onChange={setCustomer} labelledBy="reservation-customer-label" />
+            <BuyerBlockNotice block={buyerBlock} />
           </div>
           <div>
             <Label htmlFor="reservation-until" className="mb-1 text-xs text-muted-foreground">

@@ -83,6 +83,8 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
         id: creditNote.id,
         payload: { expectedVersion: draft.version },
       })
+      // Nothing left to save on a voided note.
+      draft.clearPendingSave()
       toast.success(t('creditNotes.detail.toast.voided'))
       navigate(APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', creditNote.originalInvoiceId))
     } catch (voidError: unknown) {

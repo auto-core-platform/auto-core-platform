@@ -138,6 +138,8 @@ export function WarrantyClaimEditor({
 
   const { saveStatus, triggerAutoSave, clearPendingSave } = useDebouncedAutoSave<WarrantyClaimDraft>({
     save: persistDraft,
+    // This editor saves on unmount itself (below).
+    saveOnLeave: false,
     onError: (error) => toast.error(getErrorMessage(error, t("warranty.editor.saveFailed"))),
   });
 

@@ -238,6 +238,9 @@
       "title": "Verkauf nicht möglich",
       "body": "Neu- und Vorführwagen (Regelbesteuerung) können noch nicht verkauft werden. Verkauft werden nur Gebrauchtfahrzeuge."
     },
+    "buyerBlocked": "Kunde gesperrt",
+    "buyerBlockedReason": "Kunde gesperrt: {{reason}}",
+    "buyerBlockedFinalize": "Kunde gesperrt – keine Rechnung möglich",
     "reservedBuyerHint": "Reserviert für {{name}}",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",

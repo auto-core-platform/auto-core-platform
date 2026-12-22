@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { lockedWhile } from './locked-while'
 import { CompleteTaskDialog } from './CompleteTaskDialog'
 import { appendDefectLines, focusChecklistItem, summarizeChecklist } from '../completion-gate'
 
@@ -22,6 +23,7 @@ type ChecklistCompleteTaskDialogProps = {
   taskId: string
   open: boolean
   pending: boolean
+  savingNotes: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
   /** The finding notes; defect lines are added to them before they go to the advisor. */
@@ -146,7 +148,7 @@ function OpenChecklistDialog(props: ChecklistCompleteTaskDialogProps) {
       </div>
       {/* Up to three long buttons: they wrap instead of running past the dialog. */}
       <AlertDialogFooter className="gap-2 sm:flex-wrap sm:space-x-0">
-        <AlertDialogCancel className="min-h-11">{t('actions.cancel')}</AlertDialogCancel>
+        <AlertDialogCancel className="min-h-11" disabled={props.savingNotes}>{t('actions.cancel')}</AlertDialogCancel>
         {view.actions.map((action) => (
           <Button
             key={action.label}
@@ -167,7 +169,7 @@ function OpenChecklistDialog(props: ChecklistCompleteTaskDialogProps) {
 
 export function ChecklistCompleteTaskDialog(props: ChecklistCompleteTaskDialogProps) {
   return (
-    <AlertDialog open={props.open} onOpenChange={props.onOpenChange}>
+    <AlertDialog open={props.open} onOpenChange={lockedWhile(props.savingNotes, props.onOpenChange)}>
       <OpenChecklistDialog {...props} />
     </AlertDialog>
   )
