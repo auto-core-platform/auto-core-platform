@@ -16,6 +16,7 @@ import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { Customer, InventoryItem, SalesOrderItem } from '@/api/types'
 import { useAccess } from '@/access/use-access'
+import { useAuthSession } from '@/api/auth-session'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -34,6 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { CardLabel, LineHeaderRow, lineRowBase, type LineTableAt } from './sales-order-line-layout'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
+import { useSalesOrderStock, type PartStock } from './sales-order-stock'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 import { useSalesOrderFinishAction, useSalesOrderLineRemoval, type SalesOrderLineRemoval } from './useSalesOrderLineActions'
@@ -109,7 +111,7 @@ function LineRow({
   removal,
   picks,
   allowedRates,
-  available,
+  stock,
   sku,
 }: {
   form: UseFormReturn<SalesOrderForm>
@@ -117,8 +119,8 @@ function LineRow({
   removal: SalesOrderLineRemoval & { lineKey: string }
   picks?: SalesOrderLinePicks
   allowedRates: readonly number[]
-  /** Available stock of the picked part at the active site; unset for free-text lines. */
-  available?: number
+  /** Stock of the picked part against all lines of it; unset for free-text lines. */
+  stock?: PartStock
   /** Part number of the picked part, shown once under the description. */
   sku?: string
 }) {
@@ -159,7 +161,7 @@ function LineRow({
                   {sku}
                 </p>
               ) : null}
-              {available === undefined ? null : <SalesOrderStockBadge available={available} />}
+              {stock && <SalesOrderStockBadge {...stock} />}
             </>
           )}
         />
@@ -292,12 +294,15 @@ export function SalesOrderLinesCard({
   lines,
   picks,
   initialSkus,
+  siteId,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
   picks?: SalesOrderLinePicks
   /** Part numbers of stored lines, by catalog item id. */
   initialSkus?: Record<string, string>
+  /** Site of the stored order; a new order is created at the active site. */
+  siteId?: string
 }) {
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
@@ -318,11 +323,22 @@ export function SalesOrderLinesCard({
   const summary = summarizeTax(items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate })))
   const discountTotal = calculateOrderDiscount(items)
 
-  const [stock, setStock] = useState<Record<string, number>>({})
+  const [searchStock, setSearchStock] = useState<Record<string, number>>({})
   const [skus, setSkus] = useState<Record<string, string>>(initialSkus ?? {})
 
+  const activeSiteId = useAuthSession().data?.activeSiteId
+  const stocks = useSalesOrderStock(
+    siteId ?? activeSiteId,
+    items.map((item) => ({
+      catalog_item_id: item.catalog_item_id,
+      quantity: item.quantity,
+      picked_quantity: picks?.storedItems[item.order_item_id ?? '']?.picked_quantity,
+    })),
+    searchStock,
+  )
+
   const addItem = (item: InventoryItem) => {
-    setStock((prev) => ({ ...prev, [item.id]: Number(item.quantity_available ?? 0) }))
+    setSearchStock((prev) => ({ ...prev, [item.id]: Number(item.quantity_available ?? 0) }))
     setSkus((prev) => ({ ...prev, [item.id]: item.sku }))
     append({
       catalog_item_id: item.id,
@@ -373,7 +389,7 @@ export function SalesOrderLinesCard({
                 removal={{ ...removal, lineKey: item.id }}
                 picks={picks}
                 allowedRates={allowedRates}
-                available={item.catalog_item_id ? stock[item.catalog_item_id] : undefined}
+                stock={item.catalog_item_id ? stocks.get(item.catalog_item_id) : undefined}
                 sku={item.catalog_item_id ? skus[item.catalog_item_id] : undefined}
               />
             ))

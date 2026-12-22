@@ -67,6 +67,7 @@ export function SalesOrderLinesEditor({
         form={form}
         lines={lines}
         initialSkus={initialSkus}
+        siteId={order.site_id}
         picks={{
           storedItems,
           onReleaseLine: canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined,

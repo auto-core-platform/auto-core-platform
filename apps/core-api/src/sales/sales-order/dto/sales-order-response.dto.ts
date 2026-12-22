@@ -85,6 +85,12 @@ export class SalesOrderResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty()
   id!: string;
 
+  @ApiProperty({
+    required: false,
+    description: 'Site of the order: its stock counts when it is issued.',
+  })
+  site_id?: string;
+
   @ApiProperty()
   order_number!: string;
 

@@ -14985,6 +14985,8 @@ export interface components {
             vehicle_id?: string | null;
             vehicle?: components["schemas"]["VehicleResponseDto"] | null;
             id: string;
+            /** @description Site of the order: its stock counts when it is issued. */
+            site_id?: string;
             order_number: string;
             status: components["schemas"]["SalesOrderStatus"];
             /** @example 100.00 */

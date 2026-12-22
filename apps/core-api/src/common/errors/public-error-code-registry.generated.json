@@ -3902,6 +3902,14 @@
       "public": true,
       "params": []
     },
+    "SALES_STOCK_INSUFFICIENT": {
+      "public": true,
+      "params": [
+        "itemNo",
+        "requested",
+        "available"
+      ]
+    },
     "SAVED_VIEW_CHANGED": {
       "public": true,
       "params": []

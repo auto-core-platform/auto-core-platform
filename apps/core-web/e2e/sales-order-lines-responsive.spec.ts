@@ -6,6 +6,11 @@ import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
+// AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
+test.beforeEach(async ({ page }) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill({ json: [] }))
+})
+
 const VIEWPORTS = [
   { width: 768, height: 1024 },
   { width: 390, height: 844 },

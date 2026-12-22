@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { useInfiniteQuery, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueries, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
 import type { InventoryItem, InventoryOtherSiteStock, InventoryResponse, InventorySiteItemStock, InventoryStockByLocation, InventoryTransaction } from './types'
 import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
@@ -514,10 +514,8 @@ export function useCreateInventoryItem() {
     })
 }
 
-/** Available stock of up to 50 items at one site of the tenant (display only; staging/transit excluded). */
-export function useInventoryStockAtSite(siteId: string, itemIds: string[], enabled = true) {
-    const ids = [...new Set(itemIds)].sort()
-    return useQuery<InventorySiteItemStock[]>({
+function stockAtSiteQueryOptions(siteId: string, ids: string[]) {
+    return {
         queryKey: inventoryKeys.stockAtSite(siteId, ids),
         queryFn: async () => {
             const searchParams = new URLSearchParams({ siteId, itemIds: ids.join(',') })
@@ -527,6 +525,32 @@ export function useInventoryStockAtSite(siteId: string, itemIds: string[], enabl
             }
             return response.json() as Promise<InventorySiteItemStock[]>
         },
+    }
+}
+
+/** The route takes at most 50 items per call. */
+const STOCK_AT_SITE_BATCH = 50
+
+/** Like `useInventoryStockAtSite` for any number of items: one request per 50, never one per item. */
+export function useInventoryStockAtSiteBatched(siteId: string, itemIds: string[], enabled = true) {
+    const ids = [...new Set(itemIds)].sort()
+    const batches = Array.from({ length: Math.ceil(ids.length / STOCK_AT_SITE_BATCH) }, (_, index) =>
+        ids.slice(index * STOCK_AT_SITE_BATCH, (index + 1) * STOCK_AT_SITE_BATCH),
+    )
+    return useQueries({
+        queries: batches.map((batch) => ({
+            ...stockAtSiteQueryOptions(siteId, batch),
+            enabled: enabled && Boolean(siteId),
+        })),
+        combine: (results) => results.flatMap((result) => result.data ?? []),
+    })
+}
+
+/** Available stock of up to 50 items at one site of the tenant (display only; staging/transit excluded). */
+export function useInventoryStockAtSite(siteId: string, itemIds: string[], enabled = true) {
+    const ids = [...new Set(itemIds)].sort()
+    return useQuery<InventorySiteItemStock[]>({
+        ...stockAtSiteQueryOptions(siteId, ids),
         enabled: enabled && Boolean(siteId) && ids.length > 0,
     })
 }

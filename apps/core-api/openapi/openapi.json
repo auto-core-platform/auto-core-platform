@@ -48419,6 +48419,10 @@
           "id": {
             "type": "string"
           },
+          "site_id": {
+            "type": "string",
+            "description": "Site of the order: its stock counts when it is issued."
+          },
           "order_number": {
             "type": "string"
           },
