@@ -41497,6 +41497,7 @@
         "enum": [
           "TOLERANCE_MONTH_KEPT",
           "ANNUAL_BY_VEHICLE_AGE",
+          "ANNUAL_VEHICLE",
           "INTERVAL_FROM_INSPECTION"
         ]
       },
@@ -42031,6 +42032,10 @@
           "nova_class": {
             "type": "string",
             "nullable": true
+          },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (AUT-3664)."
           },
           "emission_class": {
             "type": "string",
@@ -51099,6 +51104,10 @@
             "type": "string",
             "nullable": true
           },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (AUT-3664)."
+          },
           "emission_class": {
             "type": "string",
             "nullable": true
@@ -51418,6 +51427,10 @@
             "type": "string",
             "nullable": true
           },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (AUT-3664)."
+          },
           "emission_class": {
             "type": "string",
             "nullable": true
@@ -51695,6 +51708,10 @@
           "nova_class": {
             "type": "string",
             "nullable": true
+          },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (AUT-3664)."
           },
           "emission_class": {
             "type": "string",
@@ -65242,6 +65259,10 @@
             "nullable": true,
             "description": "Emission class (e.g. Euro 6d)"
           },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t)."
+          },
           "make": {
             "type": "string"
           },
@@ -65540,6 +65561,10 @@
             "type": "string",
             "nullable": true,
             "description": "Emission class (e.g. Euro 6d)"
+          },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t)."
           },
           "make": {
             "type": "string"
