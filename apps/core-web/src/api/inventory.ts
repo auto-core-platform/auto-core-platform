@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { useInfiniteQuery, useQueries, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
 import type { InventoryItem, InventoryOtherSiteStock, InventoryResponse, InventorySiteItemStock, InventoryStockByLocation, InventoryTransaction } from './types'
 import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
@@ -514,43 +514,30 @@ export function useCreateInventoryItem() {
     })
 }
 
-function stockAtSiteQueryOptions(siteId: string, ids: string[]) {
-    return {
-        queryKey: inventoryKeys.stockAtSite(siteId, ids),
-        queryFn: async () => {
-            const searchParams = new URLSearchParams({ siteId, itemIds: ids.join(',') })
-            const response = await fetchWithAuth(`/api/inventory/stock-at-site?${searchParams.toString()}`)
-            if (!response.ok) {
-                throw await parseApiError(response, 'Failed to fetch stock at site')
-            }
-            return response.json() as Promise<InventorySiteItemStock[]>
-        },
-    }
-}
-
 /** The route takes at most 50 items per call. */
 const STOCK_AT_SITE_BATCH = 50
 
-/** Like `useInventoryStockAtSite` for any number of items: one request per 50, never one per item. */
-export function useInventoryStockAtSiteBatched(siteId: string, itemIds: string[], enabled = true) {
-    const ids = [...new Set(itemIds)].sort()
-    const batches = Array.from({ length: Math.ceil(ids.length / STOCK_AT_SITE_BATCH) }, (_, index) =>
-        ids.slice(index * STOCK_AT_SITE_BATCH, (index + 1) * STOCK_AT_SITE_BATCH),
-    )
-    return useQueries({
-        queries: batches.map((batch) => ({
-            ...stockAtSiteQueryOptions(siteId, batch),
-            enabled: enabled && Boolean(siteId),
-        })),
-        combine: (results) => results.flatMap((result) => result.data ?? []),
-    })
+async function fetchStockAtSite(siteId: string, ids: string[]) {
+    const searchParams = new URLSearchParams({ siteId, itemIds: ids.join(',') })
+    const response = await fetchWithAuth(`/api/inventory/stock-at-site?${searchParams.toString()}`)
+    if (!response.ok) {
+        throw await parseApiError(response, 'Failed to fetch stock at site')
+    }
+    return response.json() as Promise<InventorySiteItemStock[]>
 }
 
-/** Available stock of up to 50 items at one site of the tenant (display only; staging/transit excluded). */
+/** Available stock of items at one site of the tenant (display only; staging/transit excluded): one request per 50 items. */
 export function useInventoryStockAtSite(siteId: string, itemIds: string[], enabled = true) {
     const ids = [...new Set(itemIds)].sort()
     return useQuery<InventorySiteItemStock[]>({
-        ...stockAtSiteQueryOptions(siteId, ids),
+        queryKey: inventoryKeys.stockAtSite(siteId, ids),
+        queryFn: async () => {
+            const batches: Promise<InventorySiteItemStock[]>[] = []
+            for (let start = 0; start < ids.length; start += STOCK_AT_SITE_BATCH) {
+                batches.push(fetchStockAtSite(siteId, ids.slice(start, start + STOCK_AT_SITE_BATCH)))
+            }
+            return (await Promise.all(batches)).flat()
+        },
         enabled: enabled && Boolean(siteId) && ids.length > 0,
     })
 }

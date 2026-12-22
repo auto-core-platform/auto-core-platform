@@ -21,13 +21,15 @@ const line = (id: string, quantity: string) => ({
 const order = (status: string) =>
   ({ id: 'so-1', status, site_id: 'site-1', items: [line('a', '60'), line('b', '40')] }) as unknown as SalesOrder
 
-const stockHook = () => vi.mocked(inventoryApi.useInventoryStockAtSiteBatched)
+const stockHook = () => vi.mocked(inventoryApi.useInventoryStockAtSite)
+const answer = (data: Array<{ catalog_item_id: string; quantity_available: number }>) =>
+  stockHook().mockReturnValue({ data } as ReturnType<typeof inventoryApi.useInventoryStockAtSite>)
 
 describe('SalesOrderShortageAlert', () => {
   beforeEach(() => {
     role = 'ADMIN'
     stockHook().mockReset()
-    stockHook().mockReturnValue([{ catalog_item_id: 'part-1', quantity_available: 22 }])
+    answer([{ catalog_item_id: 'part-1', quantity_available: 22 }])
   })
   afterEach(cleanup)
 
@@ -39,7 +41,7 @@ describe('SalesOrderShortageAlert', () => {
   })
 
   it('shows nothing when the stock covers the order', () => {
-    stockHook().mockReturnValue([{ catalog_item_id: 'part-1', quantity_available: 100 }])
+    answer([{ catalog_item_id: 'part-1', quantity_available: 100 }])
     render(<SalesOrderShortageAlert order={order('CONFIRMED')} />)
     expect(screen.queryByTestId('sales-order-shortage')).not.toBeInTheDocument()
   })
@@ -51,7 +53,7 @@ describe('SalesOrderShortageAlert', () => {
 
   it('does not request stock without the stock.read permission', () => {
     role = 'TECH'
-    stockHook().mockReturnValue([])
+    answer([])
     render(<SalesOrderShortageAlert order={order('CONFIRMED')} />)
     expect(stockHook()).toHaveBeenCalledWith('site-1', ['part-1', 'part-1'], false)
     expect(screen.queryByTestId('sales-order-shortage')).not.toBeInTheDocument()

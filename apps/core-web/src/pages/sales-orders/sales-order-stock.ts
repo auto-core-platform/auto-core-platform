@@ -1,6 +1,9 @@
-import { useInventoryStockAtSiteBatched } from '@/api/inventory'
+import { useState } from 'react'
+import { useAuthSession } from '@/api/auth-session'
+import { useInventoryStockAtSite } from '@/api/inventory'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import type { InventoryItem, SalesOrderItem } from '@/api/types'
 
 /** An order line as far as stock matters: form rows and stored lines both fit. */
 export interface StockLine {
@@ -52,8 +55,30 @@ export function useSalesOrderStock(
 ): Map<string, PartStock> {
   const access = useAccess()
   const ids = lines.flatMap((line) => (line.catalog_item_id ? [line.catalog_item_id] : []))
-  const loaded = useInventoryStockAtSiteBatched(siteId ?? '', ids, can(access, 'stock.read'))
+  const { data: loaded = [] } = useInventoryStockAtSite(siteId ?? '', ids, can(access, 'stock.read'))
   const openStock = new Map<string, number>(Object.entries(fallback))
   for (const row of loaded) openStock.set(row.catalog_item_id, Number(row.quantity_available))
   return partStocks(lines, openStock)
+}
+
+/** Stock of the line editor: the stored order's site (a new order: the active site), pre-filled from the part search. */
+export function useSalesOrderLineStocks(
+  siteId: string | undefined,
+  items: ReadonlyArray<StockLine & { order_item_id?: string }>,
+  storedItems: Readonly<Record<string, SalesOrderItem>> = {},
+) {
+  const [searchStock, setSearchStock] = useState<Record<string, number>>({})
+  const activeSiteId = useAuthSession().data?.activeSiteId
+  const stocks = useSalesOrderStock(
+    siteId ?? activeSiteId,
+    items.map((item) => ({
+      catalog_item_id: item.catalog_item_id,
+      quantity: item.quantity,
+      picked_quantity: storedItems[item.order_item_id ?? '']?.picked_quantity,
+    })),
+    searchStock,
+  )
+  const rememberPart = (part: InventoryItem) =>
+    setSearchStock((prev) => ({ ...prev, [part.id]: Number(part.quantity_available ?? 0) }))
+  return { stocks, rememberPart }
 }

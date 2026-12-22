@@ -16,7 +16,6 @@ import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { Customer, InventoryItem, SalesOrderItem } from '@/api/types'
 import { useAccess } from '@/access/use-access'
-import { useAuthSession } from '@/api/auth-session'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -35,7 +34,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { CardLabel, LineHeaderRow, lineRowBase, type LineTableAt } from './sales-order-line-layout'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
-import { useSalesOrderStock, type PartStock } from './sales-order-stock'
+import { useSalesOrderLineStocks, type PartStock } from './sales-order-stock'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 import { useSalesOrderFinishAction, useSalesOrderLineRemoval, type SalesOrderLineRemoval } from './useSalesOrderLineActions'
@@ -323,22 +322,12 @@ export function SalesOrderLinesCard({
   const summary = summarizeTax(items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate })))
   const discountTotal = calculateOrderDiscount(items)
 
-  const [searchStock, setSearchStock] = useState<Record<string, number>>({})
   const [skus, setSkus] = useState<Record<string, string>>(initialSkus ?? {})
 
-  const activeSiteId = useAuthSession().data?.activeSiteId
-  const stocks = useSalesOrderStock(
-    siteId ?? activeSiteId,
-    items.map((item) => ({
-      catalog_item_id: item.catalog_item_id,
-      quantity: item.quantity,
-      picked_quantity: picks?.storedItems[item.order_item_id ?? '']?.picked_quantity,
-    })),
-    searchStock,
-  )
+  const { stocks, rememberPart } = useSalesOrderLineStocks(siteId, items, picks?.storedItems)
 
   const addItem = (item: InventoryItem) => {
-    setSearchStock((prev) => ({ ...prev, [item.id]: Number(item.quantity_available ?? 0) }))
+    rememberPart(item)
     setSkus((prev) => ({ ...prev, [item.id]: item.sku }))
     append({
       catalog_item_id: item.id,
@@ -389,7 +378,7 @@ export function SalesOrderLinesCard({
                 removal={{ ...removal, lineKey: item.id }}
                 picks={picks}
                 allowedRates={allowedRates}
-                stock={item.catalog_item_id ? stocks.get(item.catalog_item_id) : undefined}
+                stock={stocks.get(item.catalog_item_id ?? '')}
                 sku={item.catalog_item_id ? skus[item.catalog_item_id] : undefined}
               />
             ))
