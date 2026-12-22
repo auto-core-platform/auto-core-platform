@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
 import { todayInputValue } from '@/lib/date-utils'
@@ -47,6 +47,16 @@ export function useVehicleSaleForm(
     if (existing.customer) setCustomer(customerFromSale(existing.customer))
   }, [existing, setSalePrice, setGarantieMonthsInput, setGarantieTerms])
 
+  const { adoptSale: adoptSellerSale } = seller
+  /** The page created this sale from the form: keep every field instead of hydrating from the answer. */
+  const adoptSale = useCallback(
+    (saleId: string) => {
+      hydratedSaleId.current = saleId
+      adoptSellerSale(saleId)
+    },
+    [adoptSellerSale],
+  )
+
   // Only a consumer buyer can agree to a shortened Gewährleistung.
   const changeBuyerIsConsumer = (isConsumer: boolean) => {
     setBuyerIsConsumer(isConsumer)
@@ -77,6 +87,7 @@ export function useVehicleSaleForm(
   }), [vehicleId, customerId, seller.sellerId, priceNumber, contractDate, handoverDate, buyerIsConsumer, shorteningNegotiated, warrantyNote, garantie.value, garantieTerms])
 
   return {
+    adoptSale,
     customer,
     selectCustomer,
     seller,
