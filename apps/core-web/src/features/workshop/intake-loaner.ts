@@ -8,7 +8,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { loanerPeriodForOrder, type LoanerOrderSchedule } from '@/pages/workshop/loaner-order-range'
 
-export interface IntakeLoanerSchedule {
+interface IntakeLoanerSchedule {
   /** Appointment and promised pickup as typed in the dialog (`YYYY-MM-DDTHH:mm` in the shop's zone, or empty). */
   appointment: string
   pickup: string
@@ -66,13 +66,17 @@ function useIntakeLoanerRange(schedule: IntakeLoanerSchedule) {
 }
 
 /** State and booking call of the "loaner needed" block in the intake dialog. */
-export function useIntakeLoaner(schedule: IntakeLoanerSchedule) {
+export function useIntakeLoaner(
+  { appointment, pickup }: Pick<IntakeLoanerSchedule, 'appointment' | 'pickup'>,
+  decision: { takesOver: boolean; order: LoanerOrderSchedule | null },
+) {
   const access = useAccess()
   const allowed =
     can(access, 'loaner.booking.create') && can(access, 'loaner.vehicle.availability.read')
   const [requested, setRequested] = useState(false)
   const [vehicleId, setVehicleId] = useState<string | null>(null)
-  const { restart, period, ...range } = useIntakeLoanerRange(schedule)
+  const takenOver = decision.takesOver ? decision.order : null
+  const { restart, period, ...range } = useIntakeLoanerRange({ appointment, pickup, takenOver })
   const availability = useLoanerAvailability(period?.from ?? '', period?.to ?? '', {
     enabled: allowed && requested && period !== null,
   })

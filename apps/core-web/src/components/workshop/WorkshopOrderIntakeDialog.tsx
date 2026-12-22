@@ -159,11 +159,7 @@ export function WorkshopOrderIntakeDialog({
   // Only an existing vehicle can have an appointment to take over; the §57a intake needs the same decision (AUT-1955).
   const existingVehicleId = activeTab === 'existing' ? (selectedVehicle?.id ?? '') : ''
   const decision = useScheduledOrderDecision(existingVehicleId, scheduledOrderId)
-  const loaner = useIntakeLoaner({
-    appointment: commitments.appointment,
-    pickup: commitments.pickup,
-    takenOver: decision.takesOver ? decision.order : null,
-  })
+  const loaner = useIntakeLoaner(commitments, decision)
   const odometerConfirm = useOdometerConfirm(odometer, open && !pickerlMode ? existingVehicleId : '')
   const blockOverride = useIntakeOrderBlockOverride({
     activeTab,
