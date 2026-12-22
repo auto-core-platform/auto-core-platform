@@ -1933,7 +1933,14 @@
         "body": "The person is signed out and can no longer sign in. Assigned tasks stay in place.",
         "confirm": "Deactivate"
       },
-      "sites": "Sites"
+      "sites": "Sites",
+      "payments": {
+        "label": "May take payments",
+        "info": "Cash and card payments at assigned sites. No cancellations, no bank transfers.",
+        "infoAria": "About taking payments",
+        "saved": "Payment right saved",
+        "failed": "Payment right not saved"
+      }
     },
     "toast": {
       "invited": "Member invited",
