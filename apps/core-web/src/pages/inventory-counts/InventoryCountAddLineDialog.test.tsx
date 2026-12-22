@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 import deInventory from '../../../../../locales/de/inventory.json'
 import { InventoryCountAddLineDialog } from './InventoryCountAddLineDialog'
@@ -7,7 +8,13 @@ const mutate = vi.fn()
 vi.mock('@/api/inventory', () => ({ useInventory: () => ({ data: { data: [] }, isFetching: false }) }))
 vi.mock('@/api/inventory-counts', () => ({ useAddInventoryCountLine: () => ({ mutate, isPending: false }) }))
 vi.mock('@/api/locations', () => ({ useLocations: () => ({ data: [] }) }))
-vi.mock('@/components/inventory/BinPicker', () => ({ BinPicker: () => null }))
+vi.mock('@/components/inventory/BinPicker', () => ({
+  BinPicker: ({ onChange }: { onChange: (id: string) => void }) => (
+    <button type="button" onClick={() => onChange('bin-1')}>
+      pick bin
+    </button>
+  ),
+}))
 
 const addLine = deInventory.inventoryCounts.addLine
 
@@ -28,6 +35,18 @@ describe('InventoryCountAddLineDialog quantity', () => {
     expect(button).toBeDisabled()
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(reason)
     expect(button).toHaveAccessibleDescription(reason)
+  })
+
+  it('WHEN there is no network THEN the message says so and the quantity stays in the field (AUT-3167)', () => {
+    const error = vi.spyOn(toast, 'error')
+    mutate.mockImplementationOnce((_input, options) => options.onError(new TypeError('Failed to fetch')))
+    renderDialog('l')
+    fireEvent.click(screen.getByRole('button', { name: 'pick bin' }))
+    fireEvent.change(screen.getByLabelText(addLine.quantity), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: addLine.submit }))
+
+    expect(error).toHaveBeenCalledWith(deInventory.inventoryCounts.queue.notSent)
+    expect(screen.getByLabelText(addLine.quantity)).toHaveValue('3')
   })
 
   it('WHEN a piece item is counted with 2,5 THEN "Nur ganze Stück" is the reason, and 0 stays allowed', () => {

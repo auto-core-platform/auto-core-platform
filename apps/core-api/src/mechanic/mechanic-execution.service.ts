@@ -44,6 +44,7 @@ import { listBlockingPartLineIds } from '../parts-requisition/parts-requisition.
 import { buildPartRequestedNotification } from './mechanic-part-request.notification.js';
 import { buildWaitingCustomerNotification } from './mechanic-waiting-customer.notification.js';
 import {
+  assertOrderNotCancelled,
   assertTaskAccessible,
   assertTaskAccessibleAndNotDone,
   mechanicSiteWhere,
@@ -261,6 +262,7 @@ export class MechanicExecutionService {
       mechanicId,
       await this.siteAccess.memberSiteIds(),
     );
+    assertOrderNotCancelled(task.workshop_order.status, taskId);
 
     const openLaborEntry = await this.prisma.laborEntry.findFirst({
       where: {
