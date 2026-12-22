@@ -127,6 +127,11 @@ async function openSale(page: Page, { refuse = false, tradeIn = false } = {}) {
     return fulfill(route, stored);
   });
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/trade-in`), (route) => {
+    if (route.request().method() === 'DELETE') {
+      calls.push('trade-in removed');
+      stored = { ...stored, trade_in_purchase: null };
+      return fulfill(route, stored);
+    }
     if (refuse) return fulfill(route, { statusCode: 400, code: REFUSAL_CODE, message: 'refused' }, 400);
     const { allowance } = route.request().postDataJSON() as { allowance: number };
     calls.push(`trade-in ${allowance}`);
@@ -337,6 +342,42 @@ test.describe('Vehicle sale: the trade-in is saved on leaving (AUT-3571)', () =>
     expect(errors).toEqual([]);
     await reopen(page, `/vehicle-stock/sales/${SALE_ID}`, s.tradeIn.allowanceLabel, '4000');
     await testInfo.attach('aut3571-sale-trade-in-saved-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN a trailing space is added to a stored trade-in and the page is left THEN nothing is sent or asked', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    const calls = await openSale(page, { tradeIn: true });
+    const model = page.getByLabel(s.tradeIn.model, { exact: true });
+    await expect(model).toHaveValue('500');
+    await model.fill('500 ');
+    await sidebarCustomers(page).click();
+    await expect(page).toHaveURL(/\/customers/);
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    expect(calls).toEqual([]);
+    expect(errors).toEqual([]);
+    await reopen(page, `/vehicle-stock/sales/${SALE_ID}`, s.tradeIn.allowanceLabel, '5000');
+    await testInfo.attach('aut3571-sale-trade-in-space-left-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN the trade-in was removed and a menu link is clicked THEN the page changes without a dialog', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    const calls = await openSale(page, { tradeIn: true });
+    await page.getByRole('button', { name: s.tradeIn.remove }).click();
+    await expect(toast(page, s.tradeIn.removed)).toBeVisible();
+    await expect(page.getByLabel(s.tradeIn.allowanceLabel)).toHaveValue('');
+    await sidebarCustomers(page).click();
+    await expect(page).toHaveURL(/\/customers/);
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    expect(calls).toEqual(['trade-in removed']);
+    expect(errors).toEqual([]);
+    await reopen(page, `/vehicle-stock/sales/${SALE_ID}`, s.tradeIn.allowanceLabel, '');
+    await testInfo.attach('aut3571-sale-trade-in-removed-left-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

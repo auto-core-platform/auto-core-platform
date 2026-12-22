@@ -187,7 +187,8 @@ export function VehicleSaleTradeInSection({
     unsaved: () =>
       tradeInUnsaved({
         input: result.status === 'valid' ? JSON.stringify(result.input) : null,
-        edited: JSON.stringify(draft) !== savedDraft.current,
+        lastSaved: lastSavedSerialized.current,
+        formChanged: JSON.stringify(draft) !== savedDraft.current,
         canEdit,
         editable: editable && saleId !== '',
         busy: savingCount.current > 0 || pendingRemoval.current !== null,
@@ -204,6 +205,7 @@ export function VehicleSaleTradeInSection({
     const removal = runInOrder(saveQueue, () => removeTradeIn(saleId)).then(() => {
       hydratedPurchaseId.current = null
       lastSavedSerialized.current = null
+      savedDraft.current = JSON.stringify(EMPTY_TRADE_IN_DRAFT)
       setDraft(EMPTY_TRADE_IN_DRAFT)
       setSaveStatus('idle')
       toast.success(t('sale.tradeIn.removed'))

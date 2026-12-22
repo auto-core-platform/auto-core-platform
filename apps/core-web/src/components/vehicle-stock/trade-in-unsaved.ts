@@ -9,7 +9,8 @@ export type TradeInUnsaved = {
 
 export function tradeInUnsaved({
   input,
-  edited,
+  lastSaved,
+  formChanged,
   canEdit,
   editable,
   busy,
@@ -17,12 +18,17 @@ export function tradeInUnsaved({
 }: {
   /** The serialized trade-in the form holds, or null while it is incomplete or invalid. */
   input: string | null
-  edited: boolean
+  /** The serialized trade-in that is stored, or null when none is. */
+  lastSaved: string | null
+  /** The raw form differs from what was last loaded or saved. */
+  formChanged: boolean
   canEdit: boolean
   editable: boolean
   busy: boolean
   lastFailed: string | null
 }): TradeInUnsaved {
+  // A complete form is compared as it is sent, so a trailing space or "5000.00" is no edit.
+  const edited = input === null ? formChanged : input !== lastSaved
   const open = canEdit && edited && input !== null
   return {
     pending: busy || (open && input !== lastFailed),
