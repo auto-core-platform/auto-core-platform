@@ -179,9 +179,17 @@ interface TransferActionButtonsProps {
   fulfilmentActions: ReturnType<typeof useFulfilmentActions>
 }
 
-/** Why the ship button is grey: a position still lacks its source bin. */
-function shipBlockedReason(access: TransferAccess, shipReady: boolean, t: TFunction<['inventory', 'common']>) {
-  return access.canShip && !shipReady ? t('inventory:stockTransfers.detail.shipBlockedBin') : null
+/** Why the ship button is grey: nothing was approved, or a position still lacks its source bin. */
+function shipBlockedReason(
+  transfer: StockTransfer,
+  access: TransferAccess,
+  shipReady: boolean,
+  t: TFunction<['inventory', 'common']>,
+) {
+  if (!access.canShip || shipReady) return null
+  return transfer.lines.some((line) => Number(line.approvedQty) > 0)
+    ? t('inventory:stockTransfers.detail.shipBlockedBin')
+    : t('inventory:stockTransfers.detail.shipBlockedNothingApproved')
 }
 
 function TransferActionButtons({
@@ -198,7 +206,7 @@ function TransferActionButtons({
   const [cancelOpen, setCancelOpen] = useState(false)
   const approveGuard = useApproveWithShortfallCheck({ transfer, access, requestActions, approveQtyByLine: inputs.approveQtyByLine })
   const [returnOpen, setReturnOpen] = useState(false)
-  const shipBlocked = shipBlockedReason(access, shipReady, t)
+  const shipBlocked = shipBlockedReason(transfer, access, shipReady, t)
 
   const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction] =
     useMemo(() => createStockTransferDetailActions(t), [t])

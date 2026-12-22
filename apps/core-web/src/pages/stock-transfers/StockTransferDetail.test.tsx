@@ -1084,6 +1084,7 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       expect(screen.getByRole('button', { name: actions.ship })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(detail.shipBlockedNothingApproved)
     })
 
     it('shows the bin selector only for lines with an approved quantity, listing bins with stock only', async () => {
@@ -1614,21 +1615,6 @@ describe('StockTransferDetail', () => {
     const shipped = { ...bulk, shippedQty: '1500.000', destLocationId: 'bin-1' }
     const approveInput = () => screen.getByLabelText(/Freigeben: BRK-001/)
 
-    it('WHEN "1.200" is approved THEN 1200 is sent', async () => {
-      const mutations = setup({ lines: [bulk] })
-      renderPage()
-
-      fireEvent.change(approveInput(), { target: { value: '1.200' } })
-      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
-
-      await waitFor(() =>
-        expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
-          expectedVersion: 7,
-          lines: [{ id: 'line-1', approvedQty: 1200 }],
-        }),
-      )
-    })
-
     it('WHEN a litre part has decimals THEN the default shows a comma and 1,125 is not read as 1125', async () => {
       const mutations = setup({ lines: [{ ...bulk, unit: 'l', requestedQty: '1.125' }] })
       renderPage()
@@ -1641,30 +1627,6 @@ describe('StockTransferDetail', () => {
           expectedVersion: 7,
           lines: [{ id: 'line-1', approvedQty: 1.125 }],
         }),
-      )
-    })
-
-    it('WHEN a piece part gets "2,5" to approve THEN the field says why', () => {
-      setup({ lines: [bulk] })
-      renderPage()
-
-      fireEvent.change(approveInput(), { target: { value: '2,5' } })
-
-      expect(screen.getByRole('alert')).toHaveTextContent(deInventory.quantityField.notWhole)
-      expect(approveInput()).toHaveAttribute('aria-invalid', 'true')
-    })
-
-    it('WHEN "1.200" is received THEN 1200 is sent', async () => {
-      const mutations = setup({ transfer: { status: 'SHIPPED' }, activeSiteId: TO_SITE, lines: [shipped] })
-      renderPage()
-
-      fireEvent.change(screen.getByPlaceholderText(detail.receiveQtyPlaceholder), { target: { value: '1.200' } })
-      fireEvent.click(screen.getByRole('button', { name: actions.receiveStock }))
-
-      await waitFor(() =>
-        expect(mutations.receive.mutateAsync).toHaveBeenCalledWith(
-          expect.objectContaining({ lines: [{ id: 'line-1', receiveQty: 1200, destLocationId: 'bin-1' }] }),
-        ),
       )
     })
 

@@ -710,6 +710,7 @@
       "destinationBin": "Destination bin",
       "receiveQtyRequired": "Quantity missing",
       "shipBlockedBin": "Choose a source bin",
+      "shipBlockedNothingApproved": "No quantity approved",
       "destinationBinRequired": "Select a bin",
       "destinationFixed": "Destination fixed",
       "destinationFixedHint": "The remainder goes to the same bin; move it afterwards in stock.",

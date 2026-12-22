@@ -710,6 +710,7 @@
       "destinationBin": "Ziel-Lagerplatz",
       "receiveQtyRequired": "Menge fehlt",
       "shipBlockedBin": "Quell-Lagerplatz wählen",
+      "shipBlockedNothingApproved": "Keine Menge freigegeben",
       "destinationBinRequired": "Lagerplatz wählen",
       "destinationFixed": "Ziel festgelegt",
       "destinationFixedHint": "Rest geht auf denselben Platz; danach im Lager umlagern.",

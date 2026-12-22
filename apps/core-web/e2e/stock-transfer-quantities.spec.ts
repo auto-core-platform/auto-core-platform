@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
 import enInventory from '../../../locales/en/inventory.json' with { type: 'json' }
 import { DE_INVENTORY } from './helpers/de-inventory'
@@ -110,6 +110,12 @@ async function openCreate(page: Page, unit: string, width: number) {
   return { posted, quantity: page.getByLabel(create.requestedQtyAria.replace('{{sku}}', 'CLIP-01')) }
 }
 
+/** Puts a field into the middle of the screen: at the edge it sits behind the bottom navigation. */
+async function center(target: Locator) {
+  await target.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await expect(target).toBeInViewport({ ratio: 1 })
+}
+
 async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
@@ -165,9 +171,11 @@ test.describe('Stock transfer quantities in German writing (AUT-3541)', () => {
 
   test('WHEN "2,5" is approved for a piece part THEN the field says why and nothing is sent', async ({ page }, testInfo) => {
     const posted = await openDetail(page, 'REQUESTED')
-    await page.getByLabel(detail.approveQtyLabel.replace('{{part}}', 'CLIP-01')).fill('2,5')
+    const input = page.getByLabel(detail.approveQtyLabel.replace('{{part}}', 'CLIP-01'))
+    await input.fill('2,5')
 
     await expect(page.getByRole('alert')).toHaveText(field.notWhole)
+    await expect(input).toHaveAttribute('aria-invalid', 'true')
     await attach(page, testInfo, 'transfer-approve-fraction-pieces-de-375')
     await page.getByRole('button', { name: DE_INVENTORY.actions.approve, exact: true }).click()
     await expect(page.getByText(detail.toast.approveQtyInvalid)).toBeVisible()
@@ -180,6 +188,7 @@ test.describe('Stock transfer quantities in German writing (AUT-3541)', () => {
     const input = page.getByPlaceholder(detail.receiveQtyPlaceholder)
     await expect(input).toHaveValue('1500')
     await input.fill('1.200')
+    await center(input)
     await attach(page, testInfo, 'transfer-receive-grouped-qty-de-375')
 
     await page.getByRole('button', { name: DE_INVENTORY.actions.receiveStock, exact: true }).click()
@@ -208,9 +217,12 @@ test.describe('Stock transfer quantities in German writing (AUT-3541)', () => {
 
   test('WHEN receive holds an unreadable quantity THEN the field says why and nothing is sent', async ({ page }, testInfo) => {
     const posted = await openDetail(page, 'SHIPPED')
-    await page.getByPlaceholder(detail.receiveQtyPlaceholder).fill('1,200.5')
+    const input = page.getByPlaceholder(detail.receiveQtyPlaceholder)
+    await input.fill('1,200.5')
 
     await expect(page.getByRole('alert')).toHaveText(field.unreadable)
+    await center(page.getByRole('alert'))
+    await expect(input).toBeInViewport({ ratio: 1 })
     await attach(page, testInfo, 'transfer-receive-unreadable-de-375')
     await page.getByRole('button', { name: DE_INVENTORY.actions.receiveStock, exact: true }).click()
     await expect(page.getByText(detail.toast.qtyInvalid)).toBeVisible()
