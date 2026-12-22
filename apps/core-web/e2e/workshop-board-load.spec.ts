@@ -105,6 +105,7 @@ test.describe('AUT-1867: Workshop board workload per mechanic', () => {
   }
 
   test('AUT-3748 WHEN a task is done THEN the column number drops', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     let shares = [ownShare, florianShare]
     await setup(page, () => [splitOrder(shares)])
     await expect(page.getByTestId('workload-meter-emp-lukas')).toContainText('3 / 7,7 h')
@@ -112,6 +113,7 @@ test.describe('AUT-1867: Workshop board workload per mechanic', () => {
     await page.reload()
     await expect(page.getByTestId('workload-meter-emp-lukas')).toContainText('0 / 7,7 h')
     await expect(page.getByTestId('workload-meter-emp-florian')).toContainText('4 / 7,7 h')
+    expect(errors).toEqual([])
     await testInfo.attach('aut-3748-board-task-done-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

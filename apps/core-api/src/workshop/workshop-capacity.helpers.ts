@@ -57,8 +57,8 @@ export type CapacityOrderRow = {
   scheduledStartAt: Date | null;
   /** Site-local day of the planned start when the order was carried over to today. */
   carriedOverFrom: string | null;
-  /** LABOR positions by task, to split the row per mechanic (`splitRowsByMechanic`). */
-  tasks?: MechanicTask[];
+  /** Tasks with their LABOR positions, to split the row per mechanic (`splitRowsByMechanic`). */
+  tasks?: CapacitySourceOrder['tasks'];
 };
 
 export type CapacityBayInput = {
@@ -446,6 +446,11 @@ export function splitRowsByMechanic(
       ...row,
       mechanicId: share.mechanicId,
       mechanicName: share.mechanicName,
+      taskTitles: taskTitlesOf(
+        tasks.filter(
+          (task) => (task.mechanic_id ?? row.mechanicId) === share.mechanicId,
+        ),
+      ),
       plannedLaborHours: row.plannedLaborHours.mul(share.hours).div(total),
     }));
   });
@@ -500,8 +505,12 @@ function orderLabels(
     vehicleLabel: `${vehicle.make ?? ''} ${vehicle.model ?? ''}`.trim() || null,
     customerName: customer?.company_name?.trim() || personName || null,
     mechanicName: order.mechanic?.name ?? null,
-    taskTitles: order.tasks.flatMap((task) => (task.title ? [task.title] : [])),
+    taskTitles: taskTitlesOf(order.tasks),
   };
+}
+
+function taskTitlesOf(tasks: { title?: string }[]): string[] {
+  return tasks.flatMap((task) => (task.title ? [task.title] : []));
 }
 
 /** Local dates from start to end (inclusive); a single day without a later end. */

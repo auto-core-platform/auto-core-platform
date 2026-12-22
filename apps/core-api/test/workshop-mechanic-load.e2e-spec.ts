@@ -55,6 +55,7 @@ describe('Workshop mechanic load (e2e, AUT-3748)', () => {
   let tenantId: string;
   let token: string;
   let openTaskId: string;
+  let florianId: string;
   let prisma: PrismaService;
 
   beforeAll(async () => {
@@ -78,6 +79,7 @@ describe('Workshop mechanic load (e2e, AUT-3748)', () => {
         role: EmployeeRole.MECHANIC,
       }),
     ];
+    florianId = florian.id;
     const vehicle = await prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
@@ -176,8 +178,13 @@ describe('Workshop mechanic load (e2e, AUT-3748)', () => {
 
   it('WHEN a task belongs to another mechanic THEN the board gives them its hours', async () => {
     const order = await boardOrder();
-    expect(order.mechanicHoursOnDay.map((share) => share.hours).sort()).toEqual(
-      [3, 4],
+    // Null: the order's mechanic (Lukas).
+    expect(order.mechanicHoursOnDay).toHaveLength(2);
+    expect(order.mechanicHoursOnDay).toEqual(
+      expect.arrayContaining([
+        { mechanicId: null, hours: 3 },
+        { mechanicId: florianId, hours: 4 },
+      ]),
     );
   });
 

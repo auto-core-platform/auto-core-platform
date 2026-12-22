@@ -970,6 +970,45 @@ test.describe('AUT-1904 capacity by mechanic', () => {
     })
   }
 
+  test('AUT-3748 WHEN an order is split between mechanics THEN each row shows its own hours and task', async ({ page }, testInfo) => {
+    const errors = errorsOf(page)
+    await setupCapacityRoutes(page, [])
+    // Registered later, so it wins over the default capacity mock.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), (route) => {
+      const week = buildWeek('2026-10-12')
+      const shares = [
+        { hours: 5, task: 'Bremsen erneuern' },
+        { hours: 4, task: 'Kupplung wechseln' },
+      ]
+      shares.forEach(({ hours, task }, index) => {
+        const monday = week.mechanics[index].days[0]
+        Object.assign(monday, {
+          capacityHours: 8,
+          bookedHours: hours,
+          freeHours: 8 - hours,
+          isOverbooked: false,
+          absence: null,
+          orders: [{ ...MECHANIC_ORDER, mechanicName: week.mechanics[index].name, taskTitles: [task], plannedLaborHours: hours }],
+        })
+      })
+      return route.fulfill({ json: week })
+    })
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?view=mechanic')
+
+    const grid = page.getByTestId('capacity-mechanic-grid')
+    for (const [name, booked, hours, task] of [
+      ['Lukas Hofer', '5 h / 8 h', '5 h', 'Bremsen erneuern'],
+      ['Florian Brandl', '4 h / 8 h', '4 h', 'Kupplung wechseln'],
+    ]) {
+      const row = grid.getByRole('row').filter({ hasText: name })
+      await expect(row.getByText(booked, { exact: true })).toBeVisible()
+      await expect(row.getByRole('link', { name: /WO-DEMO-M1/ }).getByText(hours, { exact: true })).toBeVisible()
+      await expect(row.getByTestId('capacity-chip-task')).toHaveText(task)
+    }
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-3748-capacity-split-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
   test('WHEN the URL carries view=mechanic THEN the mechanic view opens directly and back to bays clears it', async ({ page }, testInfo) => {
     await setupCapacityRoutes(page, [])
     await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?view=mechanic')

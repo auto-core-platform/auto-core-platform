@@ -1067,7 +1067,9 @@ describe('AUT-3748 hours by task mechanic', () => {
     mechanic_id: string | null,
     quantity: number,
     status = 'NOT_STARTED',
+    title = 'Task',
   ) => ({
+    title,
     mechanic_id,
     mechanic: mechanic_id ? { name: mechanic_id } : null,
     status,
@@ -1086,9 +1088,9 @@ describe('AUT-3748 hours by task mechanic', () => {
     tasks,
   });
   const split = order([
-    task(null, 3),
-    task(null, 2, 'DONE'),
-    task('florian', 4),
+    task(null, 3, 'NOT_STARTED', 'Brakes'),
+    task(null, 2, 'DONE', 'Oil'),
+    task('florian', 4, 'NOT_STARTED', 'Clutch'),
   ]);
 
   it('WHEN the board counts a split order THEN only open tasks count, by task mechanic', () => {
@@ -1115,13 +1117,17 @@ describe('AUT-3748 hours by task mechanic', () => {
     });
   });
 
-  it('WHEN capacity splits a row THEN full hours go to each task mechanic', () => {
+  it('WHEN capacity splits a row THEN full hours and own titles go to each task mechanic', () => {
     const rows = splitRowsByMechanic(toCapacityOrderRows(split, window));
     expect(
-      rows.map((row) => [row.mechanicId, row.plannedLaborHours.toNumber()]),
+      rows.map((row) => [
+        row.mechanicId,
+        row.plannedLaborHours.toNumber(),
+        row.taskTitles,
+      ]),
     ).toEqual([
-      ['lukas', 5],
-      ['florian', 4],
+      ['lukas', 5, ['Brakes', 'Oil']],
+      ['florian', 4, ['Clutch']],
     ]);
   });
 
