@@ -146,6 +146,20 @@ describe('SalesOrderService', () => {
     customer: {
       findFirst: jest.fn().mockResolvedValue(null),
     },
+    invoice: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
+  };
+
+  // Inside the transaction the order is read again, under the row lock.
+  const readLockedOrder = async () => ({
+    ...(await service.findOne('so-1')),
+    status: SalesOrderStatus.DRAFT,
+  });
+  const revenueGroupDb = {
+    financeSettings: mockPrisma.financeSettings,
+    revenueGroup: mockPrisma.revenueGroup,
+    catalogItem: mockPrisma.catalogItem,
   };
 
   const mockSalesPicks = {
@@ -628,10 +642,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -690,10 +703,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -747,10 +759,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -826,10 +837,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -887,10 +897,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -963,10 +972,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -1039,10 +1047,9 @@ describe('SalesOrderService', () => {
             .fn()
             .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
         },
+        ...revenueGroupDb,
         salesOrder: {
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+          findFirst: jest.fn().mockImplementation(readLockedOrder),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         invoice: {
@@ -1196,7 +1203,10 @@ describe('SalesOrderService', () => {
       total_amount: new Prisma.Decimal(20),
       items: [],
     });
-    transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 0 });
+    // The row lock succeeds, the guarded status write finds the order changed.
+    transactionContext.salesOrder.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
     mockPrisma.$queryRaw.mockResolvedValue([{ id: 'site-1', is_active: true }]);
     mockPrisma.$transaction.mockImplementation(async (callback: any) =>
       callback(transactionContext),
@@ -1228,7 +1238,8 @@ describe('SalesOrderService', () => {
 
     await service.update('so-1', { notes: 'Call customer' });
 
-    const data = transactionContext.salesOrder.updateMany.mock.calls[0][0]
+    // calls[0] is the row lock, calls[1] the field write.
+    const data = transactionContext.salesOrder.updateMany.mock.calls[1][0]
       .data as Record<string, unknown>;
     expect(data).not.toHaveProperty('status');
   });

@@ -126,7 +126,8 @@ export function useUpdateSalesOrder() {
                 body: JSON.stringify(data),
                 signal,
             })
-            if (!response.ok) throw new Error('Failed to update sales order')
+            // Keeps the server's error code, so a rejected change says why (AUT-3357).
+            if (!response.ok) await throwHttpError(response, i18n.t('common:documentSave.error'))
             return response.json() as Promise<SalesOrder>
         },
         onSuccess: (data) => {

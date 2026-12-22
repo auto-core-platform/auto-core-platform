@@ -1,8 +1,3 @@
-import {
-  loadCatalogRevenueGroups,
-  loadDefaultRevenueGroups,
-  revenueGroupColumns,
-} from '../../finance/default-revenue-groups.helpers.js';
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
@@ -19,7 +14,7 @@ import {
 } from '../helpers/invoice-number.helpers.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
-import { SalesOrderStatus, InvoiceStatus, Prisma } from '@prisma/client';
+import { SalesOrderStatus, Prisma } from '@prisma/client';
 import { FinanceService } from '../../finance/finance.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
@@ -35,9 +30,13 @@ import {
   assertVehicleBelongsToTenant,
 } from '../helpers/sales-tenant-validation.helpers.js';
 import { DOCUMENT_LINE_ORDER } from '../helpers/document-line-order.js';
-import { buildInvoiceDueDate } from '../helpers/invoice-line-items.helpers.js';
-import { ensureSalesOrderInvoiceable } from '../helpers/invoice-sales-order-transition.helpers.js';
-import { computeStandardInvoiceTotals } from '../../invoices/invoice-snapshot-v2.js';
+import {
+  assertNotInvoicedMeanwhile,
+  createDraftInvoiceFromOrder,
+  lockSalesOrderRow,
+  orderAlreadyHasInvoice,
+  orderHasNoItems,
+} from '../helpers/sales-order-invoice.helpers.js';
 import {
   findDefaultSalesOrders,
   findPaginatedSalesOrders,
@@ -60,21 +59,6 @@ import {
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
-
-function orderAlreadyHasInvoice(invoiceId?: string) {
-  return new BadRequestException({
-    code: 'SALES_ORDER_HAS_INVOICE',
-    message: 'Order already has an invoice',
-    ...(invoiceId ? { invoiceId } : {}),
-  });
-}
-
-function orderHasNoItems() {
-  return new UnprocessableEntityException({
-    code: 'SALES_ORDER_NO_ITEMS',
-    message: 'Order has no items',
-  });
-}
 
 @Injectable()
 export class SalesOrderService {
@@ -384,7 +368,15 @@ export class SalesOrderService {
     const statusChanging =
       nextStatus !== undefined && nextStatus !== order.status;
 
+    const touchesContent = touchesSalesOrderContent(order, updateDto);
+
     return this.prisma.$transaction(async (tx) => {
+      // Order row first, sites second: "create invoice" takes them in the same order.
+      await lockSalesOrderRow(tx, { id, tenant_id: tenantId });
+      if (touchesContent) {
+        await assertNotInvoicedMeanwhile(tx, tenantId, id);
+      }
+
       if (isRetargeting) {
         await lockSitesAndAssertActive(tx, tenantId, [
           persistedSiteId,
@@ -404,7 +396,7 @@ export class SalesOrderService {
         fieldData,
         currentSiteId: persistedSiteId,
         isRetargeting,
-        touchesContent: touchesSalesOrderContent(order, updateDto),
+        touchesContent,
       });
 
       if (replacement) {
@@ -455,86 +447,18 @@ export class SalesOrderService {
       throw orderHasNoItems();
     }
 
-    // The line's revenue group: its catalog group, else the default group for manual lines (AUT-2595).
-    const [defaultGroups, catalogGroups] = await Promise.all([
-      loadDefaultRevenueGroups(this.prisma, tenantId),
-      loadCatalogRevenueGroups(
-        this.prisma,
-        tenantId,
-        order.items.map((item) => item.catalog_item_id),
-      ),
-    ]);
-
-    // 1. Calculate Invoice Totals using the shared snapshot-parity calculation
-    const invoiceItemsData = order.items.map((item, index) => ({
-      tenant_id: tenantId,
-      catalog_item_id: item.catalog_item_id,
-      description: item.description,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      tax_rate: item.tax_rate,
-      line_discount_type: item.line_discount_type,
-      line_discount_value: item.line_discount_value,
-      // Invoice lines keep the list value; the discount is carried in the line discount fields.
-      line_total: item.quantity.mul(item.unit_price),
-      ...revenueGroupColumns(
-        (item.catalog_item_id
-          ? catalogGroups.get(item.catalog_item_id)
-          : undefined) ?? defaultGroups.manual,
-      ),
-      position: index, // display order; legacy rows all carry position 0
-    }));
-
-    const { totalNet, totalTax, totalGross } = computeStandardInvoiceTotals(
-      order.items.map((item) => ({
-        id: item.id,
-        quantity: item.quantity,
-        unitPrice: item.unit_price,
-        taxRate: item.tax_rate,
-        lineDiscountType: item.line_discount_type,
-        lineDiscountValue: item.line_discount_value,
-      })),
+    const siteId = assertPersistedSiteId(
+      order.site_id,
+      'Sales order site ownership is required',
     );
-
-    // 2. Create Invoice in Transaction
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        const orderSiteId = assertPersistedSiteId(
-          order.site_id,
-          'Sales order site ownership is required',
-        );
-        const site = await tx.site.findFirst({
-          where: { id: orderSiteId, tenant_id: tenantId },
-          select: { id: true, legal_entity_id: true },
-        });
-        if (!site) {
-          throw new NotFoundException('Sales order site not found');
-        }
-
-        await ensureSalesOrderInvoiceable(tx, tenantId, orderSiteId, order.id);
-
-        const invoice = await tx.invoice.create({
-          data: {
-            tenant_id: tenantId,
-            customer_id: order.customer_id,
-            vehicle_id: order.vehicle_id,
-            sales_order_id: order.id,
-            site_id: site.id,
-            legal_entity_id: site.legal_entity_id,
-            currency: 'EUR',
-            status: InvoiceStatus.DRAFT,
-            due_date: buildInvoiceDueDate(),
-            total_net: totalNet,
-            total_tax: totalTax,
-            total_gross: totalGross,
-            items: {
-              create: invoiceItemsData,
-            },
-          },
-        });
-
-        return invoice;
-      });
+      return await this.prisma.$transaction((tx) =>
+        createDraftInvoiceFromOrder(tx, {
+          tenantId,
+          siteId,
+          orderId: order.id,
+        }),
+      );
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&

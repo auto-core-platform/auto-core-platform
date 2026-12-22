@@ -744,6 +744,7 @@
   "RRP_MISSING_FOR_MARGIN_RULE": "Für die Preisberechnung fehlt die UVP. Bitte ergänzen Sie sie oder legen Sie einen Aufschlag fest.",
   "SAFETY_VEST": "Warnweste.",
   "SALES_ORDER_INVOICED_LOCKED": "Fakturierter Kundenauftrag: Positionen, Kunde und Fahrzeug sind gesperrt.",
+  "SALES_ORDER_INVOICED_MEANWHILE": "Für diesen Auftrag wurde gerade eine Rechnung erstellt. Ihre Änderung wurde nicht gespeichert.",
   "SIGNATURE_REFRESH_THROTTLED": "Der Status wurde gerade aktualisiert. Bitte in 30 Sekunden erneut versuchen.",
   "SIGNATURE_REQUEST_NOT_FAILED": "Nur eine fehlgeschlagene Anfrage kann erneut versucht werden.",
   "SCANNER_ALREADY_EXISTS": "Dieser Scanner-Eintrag existiert bereits.",

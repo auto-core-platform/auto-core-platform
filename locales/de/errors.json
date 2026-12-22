@@ -921,6 +921,7 @@
     "RRP_MISSING_FOR_MARGIN_RULE": "Für die Preisberechnung fehlt die UVP. Bitte ergänzen Sie sie oder legen Sie einen Aufschlag fest.",
     "SALES_ORDER_HAS_INVOICE": "Zu diesem Auftrag gibt es bereits eine Rechnung. Sie wird jetzt geöffnet.",
     "SALES_ORDER_INVOICED_LOCKED": "Fakturierter Kundenauftrag: Positionen, Kunde und Fahrzeug sind gesperrt.",
+    "SALES_ORDER_INVOICED_MEANWHILE": "Für diesen Auftrag wurde gerade eine Rechnung erstellt. Ihre Änderung wurde nicht gespeichert.",
     "SALES_ORDER_ITEM_DESCRIPTION_REQUIRED": "Position {{line}}: Bitte eine Beschreibung eingeben.",
     "SALES_ORDER_ITEM_PRICE_NEGATIVE": "Position {{line}}: Der Preis darf nicht negativ sein.",
     "SALES_ORDER_ITEM_QUANTITY_INVALID": "Position {{line}}: Die Menge muss größer als 0 sein.",
