@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useInventory } from '@/api/inventory'
 import { useAddInventoryCountLine } from '@/api/inventory-counts'
+import { isNetworkError } from '@/api/network-error'
 import { useLocations } from '@/api/locations'
 import { BinPicker } from '@/components/inventory/BinPicker'
 import { Button } from '@/components/ui/button'
@@ -93,7 +94,8 @@ export function InventoryCountAddLineDialog({ countId, open, onOpenChange, initi
       { catalogItemId: item.id, locationId, quantity: parsed },
       {
         onSuccess: () => handleOpenChange(false),
-        onError: (error) => toast.error(getErrorMessage(error, t('inventory:inventoryCounts.errors.addLineFailed'))),
+        onError: (error) =>
+          toast.error(isNetworkError(error) ? t('inventory:inventoryCounts.queue.notSent') : getErrorMessage(error, t('inventory:inventoryCounts.errors.addLineFailed'))),
       },
     )
   }

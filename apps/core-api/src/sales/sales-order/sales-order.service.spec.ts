@@ -1279,6 +1279,37 @@ describe('SalesOrderService', () => {
     },
   );
 
+  it('compares the loaded version in the row lock and in no later write (AUT-3355)', async () => {
+    const updatedAt = new Date();
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(foundSalesOrder({ updatedAt }));
+    transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
+    transactionContext.salesOrder.findFirst.mockResolvedValue({
+      site_id: 'site-1',
+      status: SalesOrderStatus.DRAFT,
+      items: [],
+    });
+    mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+      callback(transactionContext),
+    );
+
+    await service.update('so-1', {
+      notes: 'Call customer',
+      expectedUpdatedAt: updatedAt.toISOString(),
+    });
+
+    const [[lock], ...writes] =
+      transactionContext.salesOrder.updateMany.mock.calls;
+    expect(lock.where).toEqual({
+      id: 'so-1',
+      tenant_id: 'tenant-1',
+      updatedAt,
+    });
+    expect(writes).toHaveLength(1);
+    expect(writes[0][0].where).not.toHaveProperty('updatedAt');
+  });
+
   it('rejects sales-order status skips that are not adjacent transitions', async () => {
     mockPrisma.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',

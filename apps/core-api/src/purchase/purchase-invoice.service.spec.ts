@@ -13,7 +13,7 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { PurchaseInvoiceStatus } from '@prisma/client';
+import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 
 describe('PurchaseInvoiceService', () => {
   let service: PurchaseInvoiceService;
@@ -29,6 +29,7 @@ describe('PurchaseInvoiceService', () => {
       $transaction: jest
         .fn()
         .mockImplementation((cb: (tx: any) => any) => cb(mockPrisma)),
+      $executeRaw: jest.fn().mockResolvedValue(1),
       vendor: {
         findFirst: jest.fn(),
       },
@@ -44,7 +45,7 @@ describe('PurchaseInvoiceService', () => {
       purchaseInvoice: {
         create: jest.fn(),
         findFirst: jest.fn(),
-        findMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn(),
         updateMany: jest.fn(),
       },
@@ -603,6 +604,53 @@ describe('PurchaseInvoiceService', () => {
     });
   });
 
+  it('AUT-2885: an update that omits exportTaxRate saves the stored 7 % on the replaced line', async () => {
+    mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+    mockPrisma.site.findFirst.mockResolvedValue({
+      legal_entity: { country_iso: 'DE' },
+    });
+    mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.purchaseInvoice.findFirst
+      .mockResolvedValueOnce({
+        id: 'inv-1',
+        lines: [
+          {
+            purchase_order_item_id: null,
+            description: 'EU part',
+            quantity: 1,
+            export_tax_rate: 7,
+          },
+        ],
+      })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'inv-1', lines: [] });
+
+    await service.update('inv-1', {
+      vendorId: 'vendor-1',
+      vendorInvoiceNumber: 'INV-103',
+      invoiceDate: '2026-09-01',
+      dueDate: '2026-09-30',
+      items: [
+        {
+          description: 'EU part',
+          quantity: 2,
+          unitPrice: 10,
+          taxRate: 0,
+          taxCode: 'INTRA_COMMUNITY',
+        },
+      ],
+    });
+
+    expect(mockPrisma.purchaseInvoiceLine.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          purchase_invoice_id: 'inv-1',
+          export_tax_rate: 7,
+        }),
+      ],
+    });
+  });
+
   describe('duplicate vendor bill number (AUT-1524)', () => {
     const dto = {
       vendorId: 'vendor-1',
@@ -658,6 +706,24 @@ describe('PurchaseInvoiceService', () => {
       );
     });
 
+    it('create takes the tenant and vendor lock before it looks for the number (AUT-3253)', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({ id: 'inv-9' });
+
+      await expect(service.create(dto)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+
+      const [sql, key] = mockPrisma.$executeRaw.mock.calls[0];
+      expect(sql.join('')).toContain('pg_advisory_xact_lock');
+      expect(key).toBe('purchase_invoice_number:tenant-1:vendor-1');
+      expect(
+        mockPrisma.$executeRaw.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        mockPrisma.purchaseInvoice.findFirst.mock.invocationCallOrder[0],
+      );
+    });
+
     it('update excludes the edited bill itself and rejects a duplicate of another bill', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
@@ -693,13 +759,15 @@ describe('PurchaseInvoiceService', () => {
         service.checkDuplicate('vendor-1', 'uia-er-03'),
       ).resolves.toEqual({
         duplicate: { id: 'inv-9', vendorInvoiceNumber: 'UIA-ER-03' },
+        similar: null,
       });
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce(null);
       await expect(
         service.checkDuplicate('vendor-1', 'OTHER'),
-      ).resolves.toEqual({ duplicate: null });
+      ).resolves.toEqual({ duplicate: null, similar: null });
       await expect(service.checkDuplicate('vendor-1', '  ')).resolves.toEqual({
         duplicate: null,
+        similar: null,
       });
     });
   });
@@ -1052,6 +1120,8 @@ describe('PurchaseInvoiceService', () => {
         invoice_date: new Date('2026-10-01T00:00:00.000Z'),
         due_date: new Date('2026-10-31T00:00:00.000Z'),
         document_total: '120.00',
+        skonto_deadline: new Date('2027-01-03T00:00:00.000Z'),
+        skonto_percent: new Prisma.Decimal('3.00'),
         lines: [
           {
             purchase_order_item_id: 'poi-1',
@@ -1101,6 +1171,8 @@ describe('PurchaseInvoiceService', () => {
         vendor_invoice_number: 'ER-17',
         status: PurchaseInvoiceStatus.DRAFT,
         document_total: 120,
+        skonto_deadline: new Date('2027-01-03T00:00:00.000Z'),
+        skonto_percent: 3,
       });
       expect(data.lines.create).toHaveLength(2);
       expect(mockPrisma.purchaseOrderItem.updateMany).toHaveBeenCalledWith({

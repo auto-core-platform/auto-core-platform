@@ -5855,6 +5855,12 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               "type": "string",
               "minLength": 1
             },
+            "credit_note_number": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "sale_price": {
               "type": "string",
               "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
@@ -5916,6 +5922,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "model",
             "year",
             "invoice_date",
+            "credit_note_number",
             "sale_price",
             "cost_basis_snapshot",
             "gross_margin_eur",
@@ -12936,6 +12943,21 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             },
             "on_leave": {
               "type": "boolean"
+            },
+            "leave_day_part": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "FULL",
+                    "MORNING",
+                    "AFTERNOON"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -12944,7 +12966,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "role",
             "present_now",
             "scheduled_hours",
-            "on_leave"
+            "on_leave",
+            "leave_day_part"
           ],
           "additionalProperties": false
         }
@@ -16347,6 +16370,12 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               "type": "string",
               "minLength": 1
             },
+            "credit_note_number": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "sale_price": {
               "type": "string",
               "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
@@ -16408,6 +16437,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "model",
             "year",
             "invoice_date",
+            "credit_note_number",
             "sale_price",
             "cost_basis_snapshot",
             "gross_margin_eur",

@@ -222,6 +222,15 @@ describe('Invoice draft location scope (AUT-2424, e2e)', () => {
         .expect(404),
     );
   });
+  it('returns 404 on discard of a draft of another location and keeps it', async () => {
+    await expectDraftUntouched(() =>
+      request(app.getHttpServer())
+        .delete(`/api/invoices/${draftId}`)
+        .set('Authorization', otherSiteBearer)
+        .expect(404),
+    );
+  });
+
   describe('invoice reads by site (AUT-2547)', () => {
     const asBearer = (token: string) =>
       token.startsWith('Bearer ') ? token : `Bearer ${token}`;

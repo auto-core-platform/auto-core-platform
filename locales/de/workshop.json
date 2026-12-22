@@ -1,4 +1,8 @@
 {
+  "dayPart": {
+    "MORNING": "Vormittag",
+    "AFTERNOON": "Nachmittag"
+  },
   "command": {
     "openAction": "Werkstatt-Befehl (Text oder Sprache)",
     "openActionHint": "Vorschlag prüfen und anwenden",
@@ -189,14 +193,16 @@
       "done": "Fertig"
     },
     "statusWaitingHintAria": "Hinweis zu Wartet",
-    "statusWaitingHint": "Wartet: Teile fehlen oder nicht kommissioniert, oder Kundenfreigabe offen.",
+    "statusWaitingHint": "Wartet: KVA ausstehend, Teile fehlen oder Pause wegen Teilen oder Kunde. Geplante Termine bleiben in Geplant.",
     "unassigned": "Nicht zugewiesen",
     "presence": {
       "present": "da seit {{time}}",
       "paused": "Pause",
       "atDoctor": "Beim Arzt",
-      "onLeave": "Urlaub bis {{date}}",
+      "onLeave": "Abwesend bis {{date}}",
+      "onLeaveHalfDay": "Abwesend bis {{date}} ({{part}})",
       "notPresent": "noch nicht da",
+      "leaveAssigned": "{{name}}: {{status}} – zugewiesen",
       "absentAssigned": "{{name}} ist abwesend ({{status}}). Zugewiesen."
     },
     "loadError": {
@@ -337,7 +343,9 @@
       "saveState": {
         "saving": "Speichern…",
         "saved": "Gespeichert ✓",
-        "error": "Fehler — nicht gespeichert"
+        "error": "Fehler — nicht gespeichert",
+        "failed": "Notiz konnte nicht gespeichert werden.",
+        "retry": "Erneut versuchen"
       },
       "labor": {
         "title": "Arbeit",
@@ -553,7 +561,20 @@
       "complete": {
         "title": "Aufgabe abschließen?",
         "message": "Danach ist die Aufgabe erledigt und kann nicht mehr geöffnet werden.",
-        "confirm": "Ja, abschließen"
+        "confirm": "Ja, abschließen",
+        "checklistLoading": "Checkliste wird geladen",
+        "checklistFailed": "Checkliste nicht geladen. Seite neu laden.",
+        "openPoints": "{{open}} von {{total}} Punkten offen",
+        "allAnswered": "{{total}} Punkte beantwortet",
+        "defects_one": "{{count}} Mangel",
+        "defects_other": "{{count}} Mängel",
+        "goToOpen": "Zum offenen Punkt",
+        "noteMissing": "Beim Mangel fehlt die Notiz.",
+        "addNote": "Notiz ergänzen",
+        "defectLine": "Mangel: {{label}} – {{note}}",
+        "sendReport": "Befund an Berater senden",
+        "skipReport": "Ohne Meldung abschließen",
+        "uploading": "Foto wird noch hochgeladen"
       }
     }
   },
@@ -595,6 +616,10 @@
     "scheduleOverdueMinutes": "Überfällig seit {{count}} Min.",
     "scheduleOverdueHours": "Überfällig seit {{count}} Std.",
     "scheduleOverdueDays": "Überfällig seit {{count}} Tg.",
+    "pickupPromised": "Abholung {{time}}",
+    "promiseOverdueMinutes": "Zusage seit {{count}} Min. überschritten",
+    "promiseOverdueHours": "Zusage seit {{count}} Std. überschritten",
+    "promiseOverdueDays": "Zusage seit {{count}} Tg. überschritten",
     "scheduleStartMissed": "Start verpasst",
     "scheduleWindowAria": "Termin {{window}}",
     "laborHours": "{{hours}} h Vorgabe",
@@ -603,6 +628,13 @@
     "tasksToggle": "Aufgaben ein-/ausklappen",
     "runningSince": "Läuft seit {{time}} ({{name}})",
     "paused": "Pausiert: {{reason}}",
+    "waitingReason": "Grund: {{reasons}}",
+    "waitingReasons": {
+      "estimatePending": "KVA ausstehend",
+      "partsMissing": "Teile fehlen",
+      "pausedParts": "Pause: Teile",
+      "pausedCustomer": "Pause: Kunde"
+    },
     "pauseReasons": {
       "WAITING_PARTS": "wartet auf Teile",
       "WAITING_CUSTOMER": "wartet auf Kunde",
@@ -668,6 +700,7 @@
       "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen",
       "inactiveBay": "inaktiv",
       "awayLabel": "Abwesend",
+      "awayHalfDay": "Abwesend ({{part}})",
       "mechanicAway": "Abwesend",
       "affected_one": "{{count}} Auftrag betroffen",
       "affected_other": "{{count}} Aufträge betroffen",
@@ -1162,6 +1195,7 @@
     "onlineRequest": "Online-Anfrage vom {{date}}",
     "onlineRequestType": "Terminart: {{type}}",
     "onlineRequestMessage": "Kundennachricht: {{message}}",
+    "onlineRequestRequester": "Angefragt von {{who}}",
     "onlineRequestVehicle": "Kundenangabe Fahrzeug: {{vehicle}}",
     "startCheckIn": "Fahrzeugannahme",
     "orderInfo": "Auftragsinfo",
@@ -1526,6 +1560,7 @@
       "absence": {
         "LEAVE": "Urlaub"
       },
+      "absenceHalfDay": "Urlaub ({{part}})",
       "absenceWithOrders": "Urlaub, Aufträge geplant"
     },
     "chip": {
@@ -1538,6 +1573,7 @@
       "occupiedSince": "Belegt seit {{date}}",
       "hoursAppointment": "lt. Termin",
       "noLaborTime": "Keine Vorgabezeit",
+      "done": "Fertig",
       "details": {
         "open": "Details zu {{order}}",
         "start": "Start",
@@ -3270,6 +3306,7 @@
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
     "candidatesHint": "Gleiche Telefonnummer oder gleicher Name und Kennzeichen:",
+    "savePhone": "Neue Nummer beim Kunden speichern",
     "newCustomerCompany": "Neukunde ist eine Firma",
     "candidateBlocked": "Gesperrt",
     "acceptConfirm": "Annehmen",
@@ -3456,6 +3493,27 @@
     "undo": "Rückgängig",
     "undone": "Entnahme zurückgenommen.",
     "undoFailed": "Rückgängig fehlgeschlagen.",
+    "undoIssue": "Entnahme zurücknehmen",
+    "undoIssueAria": "Entnahme zurücknehmen: {{label}}",
+    "returnToStock": "Zurück ins Lager",
+    "returnToStockAria": "Zurück ins Lager: {{label}}",
+    "returned": "Teil ins Lager zurückgebucht.",
+    "returnFailed": "Zurückbuchen fehlgeschlagen.",
+    "returnDialog": {
+      "returnTitle": "Zurück ins Lager",
+      "removeTitle": "Position entfernen?",
+      "removeDescriptionWithLocation": "{{qty}} Stk. zurück nach {{location}} und Position entfernen?",
+      "removeOnOrder": "{{qty}} Stk. sind noch bestellt und werden von der Bestellung gelöst.",
+      "removeDescriptionGeneric": "Bereitgelegte Teile ({{qty}} Stk.) ins Lager zurückbuchen und Position entfernen?",
+      "quantityLabel": "Rückgabemenge",
+      "locationLabel": "Lagerplatz",
+      "locationPlaceholder": "Lagerplatz wählen …",
+      "confirmReturn": "Zurückbuchen",
+      "confirmRemove": "Zurückbuchen & entfernen",
+      "returning": "Buche zurück …",
+      "locationRequired": "Bitte zuerst einen Lagerplatz wählen.",
+      "quantityInvalid": "Menge zwischen 0,001 und {{max}} eingeben."
+    },
     "cancelled": "Anforderung storniert.",
     "cancelFailed": "Stornieren fehlgeschlagen.",
     "blockedTitle": "Aufgabe nicht abschließbar",
@@ -3497,8 +3555,12 @@
     "action": "Fahrzeug übergeben",
     "done": "Übergeben {{when}}",
     "invoiceOpen": "Rechnung offen",
-    "success": "Fahrzeug als übergeben vermerkt.",
-    "error": "Übergabe konnte nicht gespeichert werden."
+    "success": "{{vehicle}} übergeben.",
+    "error": "Übergabe konnte nicht gespeichert werden.",
+    "undo": "Rückgängig",
+    "revert": "Übergabe zurücknehmen",
+    "reverted": "Übergabe zurückgenommen.",
+    "revertError": "Übergabe konnte nicht zurückgenommen werden."
   },
   "estimateSignature": {
     "title": "Unterschrift (autosign)",

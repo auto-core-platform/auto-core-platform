@@ -21,7 +21,10 @@ export function PlannerMoveMechanicPrompt({ conflict, performReschedule, onClose
   const { data: resources } = useWorkshopResources()
   const canAssign = useCanAssignPlannerMechanic(conflict?.status)
   const options = canAssign && conflict && context
-    ? buildContextMechanicOptions(resources, context, conflict.date)
+    ? buildContextMechanicOptions(resources, context, conflict.date, {
+        startAt: conflict.startIso,
+        endAt: new Date(Date.parse(conflict.startIso) + conflict.durationMs).toISOString(),
+      })
     : []
 
   const move = (mechanicId: string | null) => {

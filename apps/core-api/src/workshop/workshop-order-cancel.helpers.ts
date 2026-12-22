@@ -8,6 +8,7 @@ import {
   WorkshopTaskStatus,
 } from '@prisma/client';
 import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
+import { releaseNoticesForCancelledOrder } from '../vehicle/vehicle-notice-order-completion.js';
 import type {
   CancelWorkshopOrderDto,
   CancelWorkshopOrderPreviewItemDto,
@@ -242,6 +243,7 @@ export async function executeCancelWorkshopOrder(
       );
     }
     await assertNothingStarted(tx, tenantId, id);
+    await releaseNoticesForCancelledOrder(tx, tenantId, id);
     // A cancelled order cannot edit its lines any more, so its reserved parts go back to stock here.
     await releaseActiveOrderReservations({
       tx,

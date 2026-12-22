@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ComponentProps } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { ArrowLeft } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
 import type { StockTransfer } from '@/api/stock-transfers'
@@ -15,6 +16,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -25,13 +27,19 @@ import {
   type StockTransferDetailActionRecord,
 } from '@/features/actions/stock-transfer-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatNumber } from '@/lib/format'
 import { useApproveWithShortfallCheck } from './ApproveShortfallDialog'
 import { StockTransferReturnDialog } from './StockTransferReturnDialog'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import { StockTransferDocumentButtons } from './StockTransferDocumentButtons'
+import type { SplitRow } from './ship-source-options'
+import { findSplitProblem } from './stock-transfer-permissions'
 import { TransferStatusBadge } from './stock-transfer-progress'
-import type { useFulfilmentActions, useRequestActions } from './use-stock-transfer-detail'
+import type {
+  useFulfilmentActions,
+  useRequestActions,
+  useTransferLineInputs,
+} from './use-stock-transfer-detail'
 
 interface ReasonDialogProps {
   open: boolean
@@ -45,8 +53,8 @@ interface ReasonDialogProps {
   dismissLabel: string
   confirmLabel: string
   onConfirm: () => void
-  /** AUT-1683: confirm stays off until a non-blank reason is typed. */
-  required?: boolean
+  /** AUT-1683: set when a reason is mandatory; confirm stays off, showing this line, until one is typed. */
+  requiredReason?: string
   /** One-tap reasons that fill the field; the text stays editable. */
   quickReasons?: string[]
   quickLabel?: string
@@ -64,10 +72,12 @@ function ReasonDialog({
   dismissLabel,
   confirmLabel,
   onConfirm,
-  required = false,
+  requiredReason,
   quickReasons = [],
   quickLabel,
 }: ReasonDialogProps) {
+  const required = requiredReason !== undefined
+  const blocked = required && reason.trim() === '' ? requiredReason : null
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -105,10 +115,58 @@ function ReasonDialog({
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel>{dismissLabel}</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} disabled={required && reason.trim() === ''}>{confirmLabel}</AlertDialogAction>
+          <div className="flex flex-col gap-1 sm:items-end">
+            <AlertDialogAction
+              onClick={onConfirm}
+              disabled={blocked !== null}
+              aria-describedby={disabledReasonDescribedBy(`${inputId}-blocked`, blocked)}
+            >
+              {confirmLabel}
+            </AlertDialogAction>
+            <DisabledReason id={`${inputId}-blocked`} reason={blocked} />
+          </div>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  )
+}
+
+type ShipButtonProps = Pick<
+  ComponentProps<typeof RegistryActionButton<StockTransferDetailActionRecord, StockTransferDetailActionContext>>,
+  'action' | 'record' | 'runContext' | 'access'
+> & {
+  pending: boolean
+  /** Why shipping is off when no bin split is at fault. */
+  blockedReason: string | null
+  transfer: StockTransfer
+  showShipControls: boolean
+  splitByLine: Record<string, SplitRow[]>
+}
+
+/** The ship button together with the line that says why it is off: a bin split (AUT-3547) or a missing bin. */
+function ShipButton({ pending, blockedReason, transfer, showShipControls, splitByLine, ...button }: ShipButtonProps) {
+  const { t } = useTranslation(['inventory'])
+  const splitProblem = showShipControls ? findSplitProblem(transfer, splitByLine) : null
+  const reason = splitProblem
+    ? t('inventory:stockTransfers.detail.split.shipBlocked', {
+        assigned: formatNumber(splitProblem.assigned),
+        requested: formatNumber(splitProblem.requested),
+      })
+    : blockedReason
+
+  return (
+    <div className="flex flex-col items-end gap-1 empty:hidden">
+      <RegistryActionButton
+        {...button}
+        variant="default"
+        showIcon={false}
+        className="max-lg:min-h-11"
+        aria-busy={pending}
+        aria-describedby={disabledReasonDescribedBy('ship-disabled-reason', reason)}
+        loading={pending}
+      />
+      <DisabledReason id="ship-disabled-reason" reason={reason} />
+    </div>
   )
 }
 
@@ -116,25 +174,39 @@ interface TransferActionButtonsProps {
   transfer: StockTransfer
   access: TransferAccess
   shipReady: boolean
+  inputs: ReturnType<typeof useTransferLineInputs>
   requestActions: ReturnType<typeof useRequestActions>
   fulfilmentActions: ReturnType<typeof useFulfilmentActions>
-  approveQtyByLine: Record<string, string>
+}
+
+/** Why the ship button is grey: nothing was approved, or a position still lacks its source bin. */
+function shipBlockedReason(
+  transfer: StockTransfer,
+  access: TransferAccess,
+  shipReady: boolean,
+  t: TFunction<['inventory', 'common']>,
+) {
+  if (!access.canShip || shipReady) return null
+  return transfer.lines.some((line) => Number(line.approvedQty) > 0)
+    ? t('inventory:stockTransfers.detail.shipBlockedBin')
+    : t('inventory:stockTransfers.detail.shipBlockedNothingApproved')
 }
 
 function TransferActionButtons({
   transfer,
   access,
   shipReady,
+  inputs,
   requestActions,
   fulfilmentActions,
-  approveQtyByLine,
 }: TransferActionButtonsProps) {
   const { t } = useTranslation(['inventory', 'common'])
   const actionAccess = useAccess()
   const [rejectOpen, setRejectOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
-  const approveGuard = useApproveWithShortfallCheck({ transfer, access, requestActions, approveQtyByLine })
+  const approveGuard = useApproveWithShortfallCheck({ transfer, access, requestActions, approveQtyByLine: inputs.approveQtyByLine })
   const [returnOpen, setReturnOpen] = useState(false)
+  const shipBlocked = shipBlockedReason(transfer, access, shipReady, t)
 
   const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction] =
     useMemo(() => createStockTransferDetailActions(t), [t])
@@ -216,7 +288,7 @@ function TransferActionButtons({
           title={t('inventory:stockTransfers.detail.rejectDialog.title')}
           description={t('inventory:stockTransfers.detail.rejectDialog.description')}
           reasonLabel={t('inventory:stockTransfers.detail.rejectDialog.reason')}
-          required
+          requiredReason={t('inventory:stockTransfers.detail.rejectDialog.reasonRequired')}
           quickLabel={t('inventory:stockTransfers.detail.rejectDialog.reasonQuickLabel')}
           quickReasons={[
             t('inventory:stockTransfers.detail.rejectDialog.quickReasons.outOfStock'),
@@ -260,16 +332,16 @@ function TransferActionButtons({
 
       <StockTransferDocumentButtons transfer={transfer} access={access} />
 
-      <RegistryActionButton
+      <ShipButton
         action={shipAction}
         record={record}
         runContext={runContext}
         access={actionAccess}
-        variant="default"
-        showIcon={false}
-        className="max-lg:min-h-11"
-        aria-busy={fulfilmentActions.shipPending}
-        loading={fulfilmentActions.shipPending}
+        pending={fulfilmentActions.shipPending}
+        blockedReason={shipBlocked}
+        transfer={transfer}
+        showShipControls={access.showShipControls}
+        splitByLine={inputs.splitByLine}
       />
 
       <RegistryActionButton

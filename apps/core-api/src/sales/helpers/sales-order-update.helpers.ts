@@ -24,6 +24,7 @@ import {
   assertCatalogItemsBelongToTenant,
   type TenantScopedPrisma,
 } from './sales-tenant-validation.helpers.js';
+import { assertSalesOrderVersionCurrent } from './sales-order-stale.helpers.js';
 
 export const SALES_ORDER_NEXT_STATUS: Record<
   SalesOrderStatus,
@@ -556,12 +557,24 @@ export async function lockSalesOrderForUpdate(
     /** Site the request was checked against; a retarget committed since then is a conflict. */
     siteId: string;
     authorizedSiteIds: string[];
+    /** Version the client loaded: only that version is locked (409 otherwise, nothing changes). */
+    expectedUpdatedAt?: string;
   },
 ) {
-  await tx.salesOrder.updateMany({
-    where: { id: params.id, tenant_id: params.tenantId },
+  // The touch moves `updatedAt`, so the loaded version is compared here and by no later write.
+  const locked = await tx.salesOrder.updateMany({
+    where: {
+      id: params.id,
+      tenant_id: params.tenantId,
+      ...(params.expectedUpdatedAt
+        ? { updatedAt: new Date(params.expectedUpdatedAt) }
+        : {}),
+    },
     data: { updatedAt: new Date() },
   });
+  if (locked.count === 0) {
+    await assertSalesOrderVersionCurrent(tx, params, params.expectedUpdatedAt);
+  }
   const order = await tx.salesOrder.findFirst({
     where: {
       id: params.id,
