@@ -30,7 +30,7 @@ export type DataImportDryRunStepProps = {
   options: ImportWizardOptions
   onOptionsChange: (patch: Partial<ImportWizardOptions>) => void
   dryRunStale: boolean
-  skippedColumns?: string[]
+  skippedColumns: string[]
   priceJumps: {
     acceptAll: boolean
     acceptedRowNumbers: number[]
@@ -182,7 +182,7 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
         </div>
       ) : null}
 
-      <DataImportSkippedColumns columns={props.skippedColumns ?? []} />
+      <DataImportSkippedColumns columns={props.skippedColumns} />
 
       <div className="flex flex-wrap gap-2">
         {isExpiredOrPurged ? (
