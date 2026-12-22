@@ -228,6 +228,11 @@ function dialogTitleKey(reschedule: boolean, attachTo: unknown) {
   return attachTo ? 'bookingRequests.attachTitle' : 'bookingRequests.acceptTitle'
 }
 
+/** The order the request would join: none for another slot or for a second appointment (AUT-3776). */
+function attachTarget(target: BookingRequestItem | undefined, ownAppointment: boolean) {
+  return ownAppointment ? null : (target?.openOrder ?? null)
+}
+
 export function BookingAcceptDialog({
   target,
   label,
@@ -255,7 +260,7 @@ export function BookingAcceptDialog({
   onConfirm: (payload: AcceptBookingRequestPayload) => void
 }) {
   const { t } = useTranslation('workshop')
-  const attachTo = reschedule || separate ? null : (target?.openOrder ?? null)
+  const attachTo = attachTarget(target, reschedule || separate)
   return (
     <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto" aria-describedby="booking-accept-label">

@@ -1483,6 +1483,18 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     });
   }
 
+  /** The `openOrder` of each request as the staff list shows it. */
+  async function listedOpenOrders(): Promise<Map<string, unknown>> {
+    const list = await request(app.getHttpServer())
+      .get('/api/online-booking/requests')
+      .set(headers(salesToken))
+      .expect(200);
+    const { items } = list.body as {
+      items: Array<{ id: string; openOrder: unknown }>;
+    };
+    return new Map(items.map((item) => [item.id, item.openOrder]));
+  }
+
   it('AUT-1890: WHEN the plate has a live order THEN the list names it, and accept without attach still answers 409 VEHICLE_HAS_ACTIVE_ORDER', async () => {
     const plate = `A${randomUUID().slice(0, 6).toUpperCase()}`;
     const { id, window } = await heldRequest({ plateNormalized: plate });
@@ -1490,20 +1502,14 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const order = await liveOrderFor(plate, 'SCHEDULED', true, window.start);
     const free = await heldRequest();
 
-    const list = await request(app.getHttpServer())
-      .get('/api/online-booking/requests')
-      .set(headers(salesToken))
-      .expect(200);
-    const items = (
-      list.body as { items: Array<{ id: string; openOrder: unknown }> }
-    ).items;
-    expect(items.find((item) => item.id === id)?.openOrder).toEqual({
+    const openOrders = await listedOpenOrders();
+    expect(openOrders.get(id)).toEqual({
       id: order.id,
       orderNumber: order.order_number,
       scheduledStartAt: order.scheduled_start_at?.toISOString(),
       separateAllowed: false,
     });
-    expect(items.find((item) => item.id === free.id)?.openOrder).toBeNull();
+    expect(openOrders.get(free.id)).toBeNull();
 
     const res = await post(salesToken, `${id}/accept`, {
       customerId: order.customer_id,
@@ -1521,14 +1527,8 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const order = await liveOrderFor(plate, 'INTAKE', false);
     const { id, window } = await heldRequest({ plateNormalized: plate });
 
-    const list = await request(app.getHttpServer())
-      .get('/api/online-booking/requests')
-      .set(headers(salesToken))
-      .expect(200);
-    const items = (
-      list.body as { items: Array<{ id: string; openOrder: unknown }> }
-    ).items;
-    expect(items.find((item) => item.id === id)?.openOrder).toEqual({
+    const openOrders = await listedOpenOrders();
+    expect(openOrders.get(id)).toEqual({
       id: order.id,
       orderNumber: order.order_number,
       scheduledStartAt: null,
