@@ -342,7 +342,9 @@
       "saveState": {
         "saving": "Saving…",
         "saved": "Saved ✓",
-        "error": "Error — not saved"
+        "error": "Error — not saved",
+        "failed": "Note could not be saved.",
+        "retry": "Try again"
       },
       "labor": {
         "title": "Labor",

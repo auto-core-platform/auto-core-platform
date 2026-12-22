@@ -223,13 +223,13 @@ describe('useInvoiceDraftAutosave', () => {
       )
     })
 
-    it('does not save on unmount when it was not paused', () => {
+    it('saves the edit still waiting for the debounce when the page is left', () => {
       const mutateAsync = vi.fn().mockResolvedValue(undefined)
       const { unmount } = renderAutosave({ mutateAsync, buildPayload: editedPayload })
 
       unmount()
 
-      expect(mutateAsync).not.toHaveBeenCalled()
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
     })
 
     it('does not report "saved" while paused', async () => {

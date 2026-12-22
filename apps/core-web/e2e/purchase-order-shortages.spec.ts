@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { DE_FINANCE } from './helpers/de-finance'
+import { DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
-import { createMockListResponse, createMockPurchaseOrder, createMockVendor } from './utils/mock-factories'
+import { createMockListResponse, createMockPurchaseOrder, createMockStockTransfer, createMockVendor } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
@@ -40,6 +41,9 @@ const shortage = {
   openOrders: [],
   catalogItemBrandId: 7,
   catalogItemBrandName: 'VW',
+  catalogItemUnit: 'pcs',
+  otherSiteStock: [],
+  openTransfers: [],
 }
 const jobReservation = {
   status: 'ORDERED',
@@ -627,5 +631,168 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await testInfo.attach('shortages-cmdk-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await option.click()
     await expect(page).toHaveURL(/\/purchase-orders\/shortages$/)
+  })
+})
+
+/** AUT-3545: the queue names stock at other sites and open transfers, and requests a transfer in one click. */
+const GRAZ = { id: 'site-grz', code: 'GRZ', name: 'Graz', legalEntityId: 'entity-1', legalEntityName: 'DE GmbH' }
+const WIEN = { id: 'site-vie', code: 'VIE', name: 'Wien', legalEntityId: 'entity-1', legalEntityName: 'DE GmbH' }
+
+const openTransfer = (status: 'REQUESTED' | 'SHIPPED') => ({
+  transferId: 'transfer-31',
+  transferNumber: 'TR-2026-0031',
+  fromSiteName: 'Wien',
+  status,
+  quantity: '2',
+})
+
+/** Appointment two weeks ahead of the run, so it stays a valid needed-by date. */
+function transferShortage(openTransfers: ReturnType<typeof openTransfer>[] = []) {
+  const appointment = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
+  appointment.setUTCHours(9, 0, 0, 0)
+  return {
+    ...shortage,
+    shortageQuantity: '2',
+    scheduledStartAt: appointment.toISOString(),
+    otherSiteStock: [{ siteId: WIEN.id, siteName: WIEN.name, freeQuantity: '5' }],
+    openTransfers,
+  }
+}
+
+/** The queue lists the transfer on the line once the request was accepted. */
+async function mockTransferQueue(page: Page, options: { open?: ReturnType<typeof openTransfer>[]; createStatus?: number } = {}) {
+  const posted: unknown[] = []
+  let line = transferShortage(options.open)
+  await mockQueue(page, [line])
+  await page.addInitScript((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), GRAZ.id)
+  for (const path of ['/api/me/sites', '/api/sites']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([WIEN, GRAZ])))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/shortages'), (route) =>
+    route.fulfill(json({ data: [line], meta: { total: 1, page: 1, pageSize: 1, pageCount: 1 } })),
+  )
+  for (const path of ['/api/bays', '/api/workshop/orders']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(createMockListResponse([]))))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill(json({ count: 0 })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill(json([]))
+    posted.push(route.request().postDataJSON())
+    if (options.createStatus) {
+      return route.fulfill(json({ statusCode: options.createStatus, message: 'Stock transfers cannot cross legal entities.' }, options.createStatus))
+    }
+    line = transferShortage([openTransfer('REQUESTED')])
+    return route.fulfill(json(createMockStockTransfer({ id: 'transfer-31', transferNumber: 'TR-2026-0031' }), 201))
+  })
+  return { posted, neededBy: line.scheduledStartAt.slice(0, 10) }
+}
+
+const transferButton = (page: Page) => page.getByRole('button', { name: /BP-1.*aus Wien umlagern/ })
+const submitButton = (page: Page) => page.getByRole('dialog').getByRole('button', { name: DE_INVENTORY.actions.submitRequest })
+
+for (const [label, viewport] of [['1280', DESKTOP], ['375', PHONE]] as const) {
+  test.describe(`AUT-3545: transfer instead of ordering (${label})`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize(viewport)
+    })
+
+    test('one click opens the prefilled request, and the line then lists the open transfer', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const { posted, neededBy } = await mockTransferQueue(page)
+      await page.goto('/purchase-orders/shortages')
+
+      await expect(page.getByTestId('shortage-other-site')).toContainText('Wien: 5 frei')
+      if (label === '375') {
+        expect((await transferButton(page).boundingBox())?.height).toBeGreaterThanOrEqual(44)
+        await expectNoPageScroll(page)
+      }
+      await testInfo.attach(`shortage-other-site-stock-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await transferButton(page).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.locator('#transfer-from-site')).toContainText('Wien')
+      await expect(dialog.locator('#transfer-to-site')).toContainText('Graz')
+      await expect(dialog).toContainText('Bremsbeläge vorne')
+      await expect(dialog.locator('input[inputmode="decimal"], input[inputmode="numeric"]').first()).toHaveValue('2')
+      await expect(dialog.locator('#transfer-workshop-order')).toContainText('WO-2026-0003')
+      await expect(dialog.locator('#transfer-needed-by')).toHaveValue(neededBy.split('-').reverse().join('.'))
+      await expect(dialog.getByTestId('transfer-already-open')).toHaveCount(0)
+      await testInfo.attach(`shortage-transfer-prefilled-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await submitButton(page).click()
+      await expect(page).toHaveURL(/\/purchase-orders\/shortages$/)
+      const transfer = page.getByTestId('shortage-transfer')
+      await expect(transfer).toContainText('2 angefragt aus Wien · TR-2026-0031')
+      await expect(transfer.getByRole('link', { name: 'TR-2026-0031' })).toHaveAttribute('href', '/stock-transfers/transfer-31')
+      await expect(page.getByRole('checkbox', { name: /BP-1/ })).not.toBeChecked()
+      expect(posted).toEqual([
+        {
+          fromSiteId: WIEN.id,
+          toSiteId: GRAZ.id,
+          lines: [{ catalogItemId: 'cat-1', requestedQty: 2 }],
+          neededBy,
+          workshopOrderId: 'wo-3',
+        },
+      ])
+      expect(errors).toEqual([])
+      await testInfo.attach(`shortage-transfer-requested-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('a second request for the same part shows the open transfer first', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockTransferQueue(page, { open: [openTransfer('SHIPPED')] })
+      await page.goto('/purchase-orders/shortages')
+      await expect(page.getByTestId('shortage-transfer')).toContainText('2 unterwegs aus Wien · TR-2026-0031')
+      await testInfo.attach(`shortage-transfer-shipped-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await transferButton(page).click()
+      const hint = page.getByRole('dialog').getByTestId('transfer-already-open')
+      await expect(hint).toContainText(text.transferAlreadyOpen)
+      await expect(hint.getByRole('link', { name: 'TR-2026-0031' })).toBeVisible()
+      await testInfo.attach(`shortage-transfer-already-open-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  })
+}
+
+test.describe('AUT-3545: refused and empty states', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize(DESKTOP)
+  })
+
+  test('a refused request is reported and no transfer appears on the line', async ({ page }, testInfo) => {
+    await mockTransferQueue(page, { createStatus: 422 })
+    await page.goto('/purchase-orders/shortages')
+    await transferButton(page).click()
+    await submitButton(page).click()
+    await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
+    await expect(page.getByTestId('shortage-transfer')).toHaveCount(0)
+    await testInfo.attach('shortage-transfer-refused-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('a part no other site has shows no transfer offer', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockQueue(page, [shortage])
+    await page.goto('/purchase-orders/shortages')
+    await expect(page.getByTestId('shortage-row')).toBeVisible()
+    await expect(page.getByTestId('shortage-other-site')).toHaveCount(0)
+    await expect(page.getByTestId('shortage-transfer')).toHaveCount(0)
+    await testInfo.attach('shortage-no-other-site-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('Cmd+K offers Umlagern and opens the prefilled request', async ({ page }, testInfo) => {
+    await mockTransferQueue(page)
+    await page.goto('/purchase-orders/shortages')
+    await expect(page.getByTestId('shortage-row')).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByPlaceholder(PALETTE_PLACEHOLDER).fill('umlagern')
+    await page.getByRole('option', { name: 'Umlagern', exact: true }).click()
+    const option = page.getByRole('option', { name: /BP-1.*aus Wien umlagern/ })
+    await expect(option).toBeVisible()
+    await testInfo.attach('shortages-cmdk-transfer-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await option.click()
+    await expect(page.getByRole('dialog').locator('#transfer-workshop-order')).toContainText('WO-2026-0003')
   })
 })
