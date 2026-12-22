@@ -185,7 +185,7 @@ describe('useCheckInDraftAutosave', () => {
 
     let flushedRevision = 0
     await act(async () => {
-      flushedRevision = await result.current.flushBeforeNavigate()
+      flushedRevision = (await result.current.flushBeforeNavigate()) ?? 0
     })
     expect(flushedRevision).toBe(3)
     expect(mutateAsync).not.toHaveBeenCalled()
@@ -207,4 +207,65 @@ describe('useCheckInDraftAutosave', () => {
 
     expect(mutateAsync.mock.calls[0][0].body.expected_revision).toBe(3)
   })
+
+  it('stores offline without a request and sends the latest draft once when the network is back', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    mutateAsync.mockReset()
+    mutateAsync.mockResolvedValue({ ...baseRecord, revision: 2 })
+    const persistDraftLocally = vi.fn(async () => {})
+
+    const { result, rerender } = renderHook(
+      ({ record }) =>
+        useCheckInDraftAutosave({
+          orderId: 'order-1',
+          record,
+          readOnly: false,
+          persistDraftLocally,
+        }),
+      { initialProps: { record: baseRecord } },
+    )
+    await waitFor(() => {
+      expect(result.current.draft?.odometer).toBe(88000)
+    })
+
+    act(() => {
+      result.current.patchDraft({ odometer: 88100 })
+    })
+    let revision: number | undefined = 0
+    await act(async () => {
+      revision = await result.current.flushBeforeNavigate()
+    })
+    act(() => {
+      result.current.patchDraft({ key_count: 2 })
+    })
+    await act(async () => {
+      await result.current.flushBeforeNavigate()
+    })
+
+    expect(revision).toBeUndefined()
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(persistDraftLocally).toHaveBeenLastCalledWith(
+      expect.objectContaining({ key_count: 2 }),
+      true,
+      true,
+    )
+
+    // Someone else saved meanwhile: the send keeps the old base, so the server can refuse it.
+    rerender({ record: { ...baseRecord, revision: 3 } })
+    onLine.mockReturnValue(true)
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+    expect(mutateAsync.mock.calls[0][0].body).toMatchObject({
+      odometer: 88100,
+      key_count: 2,
+      expected_revision: 1,
+    })
+    onLine.mockRestore()
+  })
 })
+

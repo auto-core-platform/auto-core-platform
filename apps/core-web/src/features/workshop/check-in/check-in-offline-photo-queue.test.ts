@@ -4,12 +4,14 @@ import {
   resetCheckInPhotoQueueProcessorLocks,
 } from './check-in-offline-photo-queue'
 import type { CheckInOfflineScope } from './check-in-offline-scope'
+import { createCheckInSendTurn } from './check-in-send'
 
 const uploadWorkshopCheckInMedia = vi.fn()
 
 vi.mock('@/api/workshop-check-in', () => ({
   uploadWorkshopCheckInMedia: (...args: unknown[]) =>
     uploadWorkshopCheckInMedia(...args),
+  fetchWorkshopCheckInRecord: vi.fn(),
 }))
 
 const listQueuedPhotosForScope = vi.fn()
@@ -202,4 +204,43 @@ describe('processCheckInPhotoQueue', () => {
     )
   })
 
+
+  it('keeps the retry attempts untouched while offline', async () => {
+    vi.stubGlobal('navigator', { onLine: false })
+
+    await processCheckInPhotoQueue(baseContext)
+
+    expect(listQueuedPhotosForScope).not.toHaveBeenCalled()
+    expect(uploadWorkshopCheckInMedia).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
+  it('waits for the running draft save and uploads with its revision', async () => {
+    listQueuedPhotosForScope.mockReset()
+    uploadWorkshopCheckInMedia.mockReset()
+    const sendTurn = createCheckInSendTurn()
+    let release = () => {}
+    const draftSave = sendTurn.run(async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+      sendTurn.noteRevision(7)
+    })
+    listQueuedPhotosForScope
+      .mockResolvedValueOnce([
+        { clientUploadId: 'photo-a', fileName: 'a.jpg', mimeType: 'image/jpeg', blob: new Blob(['a']), status: 'queued', attempts: 0, nextRetryAt: null, createdAt: 1 },
+      ])
+      .mockResolvedValue([])
+    uploadWorkshopCheckInMedia.mockResolvedValue({ media: { id: 'media-a' }, httpStatus: 201 })
+
+    const uploads = processCheckInPhotoQueue({ ...baseContext, sendTurn })
+    await vi.waitFor(() => expect(upsertQueuedPhoto).toHaveBeenCalled())
+    expect(uploadWorkshopCheckInMedia).not.toHaveBeenCalled()
+
+    release()
+    await Promise.all([draftSave, uploads])
+    expect(uploadWorkshopCheckInMedia).toHaveBeenCalledWith('order-1', expect.objectContaining({ expectedRevision: 7 }))
+    expect(sendTurn.revision(0)).toBe(8)
+  })
 })
+

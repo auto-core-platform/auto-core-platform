@@ -14,9 +14,12 @@ import {
   upsertQueuedPhoto,
   type CheckInQueuedPhotoRecord,
 } from './check-in-offline-store'
+import type { CheckInSendTurn } from './check-in-send'
 
 export type PhotoQueueUploadContext = {
   scope: CheckInOfflineScope
+  /** Uploads wait for a running draft save and the other way round. */
+  sendTurn?: CheckInSendTurn
   getExpectedRevision: () => number
   onRevisionChange: (revision: number) => void
   onRefreshRevision: () => Promise<number | undefined>
@@ -159,7 +162,8 @@ export function canScheduleAutomaticCheckInPhotoRetry(
 export async function processCheckInPhotoQueue(
   context: PhotoQueueUploadContext,
 ): Promise<void> {
-  if (context.isPaused()) {
+  // Offline uploads would only use up the retry attempts.
+  if (context.isPaused() || navigator.onLine === false) {
     return
   }
 
@@ -188,28 +192,33 @@ export async function processCheckInPhotoQueue(
       trackInFlightUpload(scopeKey, item.clientUploadId, true)
 
       try {
-        const file = new File([item.blob], item.fileName, { type: item.mimeType })
-        const { media, httpStatus } = await uploadWorkshopCheckInMedia(
-          context.scope.orderId,
-          {
-            file,
-            clientUploadId: item.clientUploadId,
-            expectedRevision: revision,
-            purpose: 'CHECK_IN',
-          },
-        )
-        await deleteQueuedPhoto(item.clientUploadId)
-        context.onUploaded(media)
+        const send = async () => {
+          revision = context.sendTurn?.revision(revision) ?? revision
+          const file = new File([item.blob], item.fileName, { type: item.mimeType })
+          const { media, httpStatus } = await uploadWorkshopCheckInMedia(
+            context.scope.orderId,
+            {
+              file,
+              clientUploadId: item.clientUploadId,
+              expectedRevision: revision,
+              purpose: 'CHECK_IN',
+            },
+          )
+          await deleteQueuedPhoto(item.clientUploadId)
+          context.onUploaded(media)
 
-        if (httpStatus === 201) {
-          revision += 1
-          context.onRevisionChange(revision)
-        } else {
-          const refreshed = await context.onRefreshRevision()
-          if (typeof refreshed === 'number') {
-            revision = refreshed
+          if (httpStatus === 201) {
+            revision += 1
+            context.sendTurn?.noteRevision(revision)
+            context.onRevisionChange(revision)
+          } else {
+            const refreshed = await context.onRefreshRevision()
+            if (typeof refreshed === 'number') {
+              revision = refreshed
+            }
           }
         }
+        await (context.sendTurn ? context.sendTurn.run(send) : send())
       } catch (error: unknown) {
         if (isAuthUploadError(error)) {
           const status = readHttpStatus(error) ?? 401

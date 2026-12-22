@@ -10,6 +10,7 @@ type GateInput = {
   hasSignature: boolean
   step: 'vehicle' | 'condition' | 'review'
   readOnly: boolean
+  online: boolean
 }
 
 /** What still blocks "Weiter" / "Annahme abschließen". */
@@ -22,6 +23,7 @@ export function checkInCompletionGate(input: GateInput) {
     requiredChecksOpen: input.requiredChecksOpen,
     reviewing: input.step === 'review' && !input.readOnly,
     missingFields,
+    online: input.online,
   })
   return { missingFields, nextBlockedByChecklist, reason }
 }
@@ -31,11 +33,13 @@ export function CheckInFooterReasonLine({ reason }: { reason: CheckInFooterReaso
   const { t } = useTranslation('workshop')
   if (!reason) return null
   const text =
-    reason.kind === 'next'
-      ? t('checkIn.actions.nextBlockedChecklist', { count: reason.count })
-      : t('checkIn.complete.missing', {
-          fields: reason.fields.map((field) => t(`checkIn.complete.fields.${field}`)).join(', '),
-        })
+    reason.kind === 'offline'
+      ? t('checkIn.complete.offline')
+      : reason.kind === 'next'
+        ? t('checkIn.actions.nextBlockedChecklist', { count: reason.count })
+        : t('checkIn.complete.missing', {
+            fields: reason.fields.map((field) => t(`checkIn.complete.fields.${field}`)).join(', '),
+          })
   return (
     <p
       id="check-in-footer-reason"

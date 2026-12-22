@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuthSession } from '@/api/auth-session'
+import { useOnBackOnline } from '@/hooks/useOnlineStatus'
+import type { CheckInSendTurn } from './check-in-send'
 import type { WorkshopCheckIn, WorkshopCheckInMedia } from '@/api/workshop-check-in'
 import type { CheckInDraftSnapshot } from './check-in-draft'
 import { snapshotsEqual } from './check-in-draft'
@@ -56,6 +58,7 @@ type Options = {
   onRefreshRevision: () => Promise<number | undefined>
   onPhotoUploaded: (media: WorkshopCheckInMedia) => void
   onUploadConflict?: () => void
+  sendTurn?: CheckInSendTurn
 }
 
 export function useCheckInOffline({
@@ -70,6 +73,7 @@ export function useCheckInOffline({
   onRefreshRevision,
   onPhotoUploaded,
   onUploadConflict,
+  sendTurn,
 }: Options) {
   const sessionQuery = useAuthSession()
   const [localSaveStatus, setLocalSaveStatus] =
@@ -187,6 +191,7 @@ export function useCheckInOffline({
     }
     return {
       scope,
+      sendTurn,
       getExpectedRevision: () => revisionRef.current,
       onRevisionChange: (revision: number) => {
         revisionRef.current = revision
@@ -212,7 +217,7 @@ export function useCheckInOffline({
         onUploadConflictRef.current?.()
       },
     }
-  }, [refreshQueuedPhotos, scope])
+  }, [refreshQueuedPhotos, scope, sendTurn])
 
   useEffect(() => {
     if (!scope) {
@@ -401,6 +406,13 @@ export function useCheckInOffline({
     }
     void flushPhotoQueueRetries(scope, queueContext)
   }, [buildQueueContext, scope])
+
+  useOnBackOnline(() => {
+    const queueContext = buildQueueContext()
+    if (scope && queueContext && !readOnly && !queuePausedRef.current) {
+      void flushPhotoQueueRetries(scope, queueContext)
+    }
+  })
 
   const discardLocalDraft = useCallback(async () => {
     if (!scope) {

@@ -45,6 +45,8 @@ import {
   savePendingCheckInCreate,
 } from './check-in-offline-store'
 import { useCheckInOffline } from './useCheckInOffline'
+import { createCheckInSendTurn } from './check-in-send'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useAuthSession } from '@/api/auth-session'
 
 const STEPS = ['vehicle', 'condition', 'review'] as const
@@ -297,6 +299,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const checkInIdRef = useRef<string | null>(null)
   const createStartedRef = useRef(false)
   const [conflictOpen, setConflictOpen] = useState(false)
+  const [sendTurn] = useState(createCheckInSendTurn)
+  const online = useOnlineStatus()
   const [nextAttempted, setNextAttempted] = useState(false)
   const [conflictCompletedRemotely, setConflictCompletedRemotely] = useState(false)
   const localDraftRef = useRef<CheckInDraftSnapshot | null>(null)
@@ -412,6 +416,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     persistDraftLocally,
     onServerDraftSaved,
     orderPrefill: orderPrefillFrom(orderQuery.data),
+    sendTurn,
   })
 
   const onApplyLocalDraft = useCallback(
@@ -461,6 +466,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     onRefreshRevision,
     onPhotoUploaded,
     onUploadConflict,
+    sendTurn,
   })
   const { localPreviewUrls, registerPreview, onEnqueuePhoto: handleEnqueueTyrePhoto } = useCheckInTyrePhotos(offline.enqueuePhoto)
   useEffect(() => {
@@ -644,6 +650,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     hasSignature: hasSignatureInkOrMedia(padHasInk, signatureMediaId),
     step,
     readOnly,
+    online,
   })
 
   const handleNext = () =>
@@ -666,6 +673,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
 
     const revision = await flushBeforeNavigate()
     if (revision === undefined) {
+      toast.error(t('checkIn.complete.offline'))
       return
     }
 
@@ -876,7 +884,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
               <CheckInCompleteButton
                 orderId={orderId}
                 onComplete={() => void handleComplete()}
-                disabled={completeCheckIn.isPending || tyreMeasurementPending || missingFields.length > 0}
+                disabled={completeCheckIn.isPending || tyreMeasurementPending || reason !== null}
                 pending={completeCheckIn.isPending}
                 describedBy={reason ? 'check-in-footer-reason' : undefined}
               />

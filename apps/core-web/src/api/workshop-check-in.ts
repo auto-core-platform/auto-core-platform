@@ -217,6 +217,8 @@ export function useUpdateWorkshopCheckInDraft() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...workshopCheckInKeys.all, 'draft', 'update'],
+    // A paused mutation never settles and several would share one expected_revision (AUT-3901).
+    networkMode: 'always',
     mutationFn: (payload: {
       orderId: string
       body: UpdateWorkshopCheckInPayload
