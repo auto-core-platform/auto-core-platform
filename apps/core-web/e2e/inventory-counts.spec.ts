@@ -2222,6 +2222,106 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
   })
 })
 
+test.describe('Inventory counts: EAN & OEM scan search (AUT-3157)', () => {
+  test('scan of exact EAN + Enter focuses quantity field and completes count via keyboard only (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const flow = collectFlowErrors(page)
+    const lines = [
+      createMockInventoryCountLine({ id: 'count-line-1', sku: 'FILTER-01', itemName: 'Oil Filter', ean: '4009026000001', oemNormalized: ['1K0698451'], locationCode: 'BIN-A1' }),
+      createMockInventoryCountLine({ id: 'count-line-2', sku: 'OF-1007-MAH', itemName: 'Ölfilter Mahle', ean: '4009026100071', oemNormalized: ['04E115561T', 'HU7008Z'], locationCode: 'BIN-B2' }),
+    ]
+    const mock = await mockCounts(page, countIn('COUNTING', { lines, lineCount: 2 }))
+    await page.route(/\/api\/inventory(\?.*)?$/, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0, page: 1, limit: 5, pageCount: 1 } }) }),
+    )
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const search = page.getByLabel(T.detail.searchPlaceholder)
+    // Partial EAN must not match ("Eine EAN trifft nur exakt").
+    await search.fill('4009026')
+    await expect(page.getByText(T.detail.noMatches)).toBeVisible()
+
+    // Full EAN scan + Enter focuses the quantity field of the matching line.
+    await search.fill('4009026100071')
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(1)
+    await search.press('Enter')
+    const quantity = page.getByLabel(T.detail.countedAria.replace('{{sku}}', 'OF-1007-MAH').replace('{{location}}', 'BIN-B2'))
+    await expect(quantity).toBeFocused()
+    await attach(page, testInfo, 'inventory-count-ean-scan-de-375')
+
+    await page.keyboard.type('5')
+    await page.keyboard.press('Enter')
+    await expect(page.getByText('OF-1007-MAH @ BIN-B2: 5 erfasst')).toBeVisible()
+    await expect(search).toBeFocused()
+    await expect(search).toHaveValue('')
+    expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
+    expect(await pageOverflow(page), 'page overflows at 375px').toBeLessThanOrEqual(0)
+    expect(await controlsShorterThan44(page.locator('main'))).toEqual([])
+    expect(flow.errors).toEqual([])
+  })
+
+  test('OEM numbers match with and without separators and Enter focuses quantity', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const flow = collectFlowErrors(page)
+    const lines = [
+      createMockInventoryCountLine({ id: 'count-line-1', sku: 'FILTER-01', itemName: 'Oil Filter', ean: '4009026000001', oemNormalized: ['1K0698451'], locationCode: 'BIN-A1' }),
+      createMockInventoryCountLine({ id: 'count-line-2', sku: 'OF-1007-MAH', itemName: 'Ölfilter Mahle', ean: '4009026100071', oemNormalized: ['04E115561T'], locationCode: 'BIN-B2' }),
+    ]
+    await mockCounts(page, countIn('COUNTING', { lines, lineCount: 2 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const search = page.getByLabel(T.detail.searchPlaceholder)
+    await search.fill('04E-115-561-T')
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(1)
+    await expect(page.getByTestId('inventory-count-line')).toContainText('OF-1007-MAH')
+
+    await search.fill('04e115561t')
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(1)
+    await search.press('Enter')
+    await expect(page.getByLabel(T.detail.countedAria.replace('{{sku}}', 'OF-1007-MAH').replace('{{location}}', 'BIN-B2'))).toBeFocused()
+    await attach(page, testInfo, 'inventory-count-oem-scan-de-1280')
+    expect(flow.errors).toEqual([])
+  })
+
+  test('known catalog item not in this stocktake is offered with "Nicht in dieser Inventur. Nachtragen?" (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const flow = collectFlowErrors(page)
+    await mockCounts(page, countIn('COUNTING'))
+    await page.route(/\/api\/inventory(\?.*)?$/, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [createMockInventoryItem({ id: 'item-missing', sku: 'AIR-999', name: 'Luftfilter Mann', ean: '4009026999999' })],
+          meta: { total: 1, page: 1, limit: 5, pageCount: 1 },
+        }),
+      }),
+    )
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const search = page.getByLabel(T.detail.searchPlaceholder)
+    await search.fill('4009026999999')
+
+    const prompt = page.getByTestId('inventory-count-not-in-count')
+    await expect(prompt).toBeVisible()
+    await expect(prompt).toContainText(T.detail.notInCount)
+    await expect(prompt).toContainText('AIR-999')
+    await expect(prompt).toContainText('Luftfilter Mann')
+    expect(await pageOverflow(page), 'page overflows at 375px').toBeLessThanOrEqual(0)
+    expect(await controlsShorterThan44(prompt)).toEqual([])
+    // The attachment is viewport-only: bring the prompt on screen first.
+    await prompt.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await expect(prompt.getByRole('button')).toBeInViewport({ ratio: 1 })
+    await attach(page, testInfo, 'inventory-count-not-in-count-de-375')
+
+    await prompt.getByRole('button').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByTestId('inventory-count-add-item')).toContainText('AIR-999')
+    expect(flow.errors).toEqual([])
+  })
+})
+
 test.describe('Inventory counts: paper count timestamp (AUT-3156)', () => {
   test('AUT-3156: setting counted-at once applies to following entries, shows diff 0, movement notice, and trail times (1280px)', async ({ page }, testInfo) => {
     const flow = trackErrors(page)
@@ -2325,8 +2425,8 @@ test.describe('Inventory counts: paper count timestamp (AUT-3156)', () => {
     await expect(lines.nth(1).getByTestId('inventory-count-difference')).toHaveText('0')
 
     expect(postedBodies).toEqual([
-      { lineId: 'count-line-1', quantity: 48, countedAt: expectedIso },
-      { lineId: 'count-line-2', quantity: 10, countedAt: expectedIso },
+      { lineId: 'count-line-1', quantity: 48, countedAt: expectedIso, clientEntryId: expect.any(String) },
+      { lineId: 'count-line-2', quantity: 10, countedAt: expectedIso, clientEntryId: expect.any(String) },
     ])
 
     await lines.nth(0).getByRole('button', { name: /Zählverlauf/ }).click()
