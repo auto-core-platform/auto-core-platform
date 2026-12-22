@@ -383,6 +383,7 @@ function bookingRequestItems(input: PaletteSectionInput): PaletteContextAction[]
   const requests = (input.records.bookingRequests ?? []).map((request) => ({
     id: request.id,
     label: `${request.customerName} · ${request.plate}`,
+    separateAllowed: request.openOrder?.separateAllowed,
   }))
   const workshop = input.translations.workshop
   return mapRegistryActionsToPalette(

@@ -243,3 +243,61 @@ describe('a second appointment next to a live order (AUT-3776)', () => {
     });
   });
 });
+
+describe('the guard reads a window as the booking stores it (AUT-3776)', () => {
+  const orderOn = (day: string) => ({
+    id: 'o-1',
+    order_number: 'WO-1',
+    status: 'SCHEDULED',
+    scheduled_start_at: new Date(`${day}T09:00:00Z`),
+    scheduled_end_at: new Date(`${day}T10:00:00Z`),
+  });
+  const guard = (day: string, start: string, end: string) => {
+    const tx = {
+      site: {
+        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      },
+      workshopOrder: {
+        findMany: jest.fn().mockResolvedValue([orderOn(day)] as never),
+      },
+    } as never;
+    return assertNoLiveOrderOnDays(tx, 'tenant-1', 'site-1', {
+      vehicleId: 'veh-1',
+      scheduledStartAt: start,
+      scheduledEndAt: end,
+    });
+  };
+
+  // [case, day of the live order, requested start, requested end]
+  it.each([
+    [
+      'late evening without offset',
+      '2027-01-12',
+      '2027-01-12T23:00',
+      '2027-01-12T23:45',
+    ],
+    ['date-only end', '2027-01-12', '2027-01-12', '2027-01-13'],
+  ])('%s: the same day blocks', async (_name, day, start, end) => {
+    await expect(guard(day, start, end)).rejects.toMatchObject({
+      response: { code: 'VEHICLE_HAS_ACTIVE_ORDER' },
+    });
+  });
+
+  it.each([
+    [
+      'late evening without offset',
+      '2027-01-13',
+      '2027-01-12T23:00',
+      '2027-01-12T23:45',
+    ],
+    ['date-only end at midnight', '2027-01-13', '2027-01-12', '2027-01-13'],
+    [
+      'unparsable value, left to the field error',
+      '2027-01-12',
+      '2027-W02',
+      '2027-01-12T10:00',
+    ],
+  ])('%s: passes', async (_name, day, start, end) => {
+    await expect(guard(day, start, end)).resolves.toBeUndefined();
+  });
+});

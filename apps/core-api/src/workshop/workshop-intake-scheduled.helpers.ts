@@ -6,6 +6,7 @@ import {
   LIVE_ORDER_STATUSES,
   pickClosestScheduledOrder,
 } from './workshop-intake-query.helpers.js';
+import { parseScheduleInstant } from './workshop-schedule-instant.js';
 import { formatLocalDate } from './workshop-planner.time.js';
 
 /**
@@ -179,8 +180,22 @@ export function liveOrderSharesDay(
 }
 
 /**
+ * The window as the booking will store it (`parseScheduleInstant`, AUT-2514); null when a value is unparsable.
+ */
+function parseAppointmentWindow(
+  startRaw: string,
+  endRaw: string,
+): AppointmentWindow | null {
+  const start = parseScheduleInstant(startRaw);
+  const end = parseScheduleInstant(endRaw);
+  const valid = !Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime());
+  return valid ? { start, end } : null;
+}
+
+/**
  * The guard of a planned order (AUT-3776): a vehicle may have a second appointment next to its live order when
- * they lie on different days. Without a window every live order blocks.
+ * they lie on different days. Without a window every live order blocks; an unparsable value is left to the booking
+ * check, which answers with its field error.
  */
 export async function assertNoLiveOrderOnDays(
   tx: Prisma.TransactionClient,
@@ -212,10 +227,13 @@ export async function assertNoLiveOrderOnDays(
   }
   let clash: (typeof orders)[number] | undefined = orders[0];
   if (dto.scheduledStartAt && dto.scheduledEndAt) {
-    const window = {
-      start: new Date(dto.scheduledStartAt),
-      end: new Date(dto.scheduledEndAt),
-    };
+    const window = parseAppointmentWindow(
+      dto.scheduledStartAt,
+      dto.scheduledEndAt,
+    );
+    if (!window) {
+      return;
+    }
     const timeZone = await resolveSiteTimeZone(tx, tenantId, siteId);
     clash = orders.find((order) => liveOrderSharesDay(order, window, timeZone));
   }
