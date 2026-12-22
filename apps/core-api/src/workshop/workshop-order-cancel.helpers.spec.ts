@@ -33,6 +33,7 @@ function createServices(overrides?: {
     laborEntry: { findFirst: jest.fn().mockResolvedValue(null) },
     invoice: { findFirst: jest.fn().mockResolvedValue(null) },
     loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
+    vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
     partsReservation: {
       findMany: jest.fn().mockResolvedValue(overrides?.reservations ?? []),
     },
