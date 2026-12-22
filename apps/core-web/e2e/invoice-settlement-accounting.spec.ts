@@ -798,7 +798,11 @@ test.describe('Storno of external cash payments (AUT-3319)', () => {
     await dialog.getByRole('button', { name: 'Stornieren' }).click()
     await expect(page.getByText('Fiskalperiode ist gesperrt (Sperrdatum 31.12.2026).', { exact: true })).toBeVisible()
     await expect(dialog).toBeVisible()
-    await testInfo.attach('aut-3319-storno-period-locked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    // toBeVisible ignores opacity: wait until the toast has faded and slid in, else the screenshot misses it.
+    const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: 'Fiskalperiode ist gesperrt' })
+    await expect(toast).toHaveCSS('opacity', '1')
+    await expect(toast).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('aut-3319-storno-period-locked-de-1280', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
   })
 
   test('WHEN the user presses Ctrl+K THEN "Zahlung stornieren" opens the Storno dialog', async ({ page }, testInfo) => {
