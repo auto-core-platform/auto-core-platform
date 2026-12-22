@@ -30,6 +30,15 @@ describe('HrLeaveService', () => {
       update: jest.fn(),
       aggregate: jest.fn(),
     },
+    leaveNotice: {
+      create: jest.fn().mockResolvedValue({ id: 'notice-1' }),
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    notificationOutbox: {
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     user: { findFirst: jest.fn() },
     tenant: {
       findUnique: jest
@@ -67,6 +76,8 @@ describe('HrLeaveService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.leaveNotice.create.mockResolvedValue({ id: 'notice-1' });
+    mockPrisma.notificationOutbox.createMany.mockResolvedValue({ count: 1 });
     service = new HrLeaveService(
       mockPrisma as any,
       mockTenantContext as any,
@@ -1595,6 +1606,12 @@ describe('HrLeaveService', () => {
             });
           }),
         },
+        leaveNotice: {
+          create: jest.fn().mockResolvedValue({ id: 'notice-1' }),
+        },
+        notificationOutbox: {
+          createMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
       };
       mockPrisma.$transaction.mockImplementationOnce(
         (cb: (t: unknown) => unknown) => cb(tx),
@@ -1848,6 +1865,12 @@ describe('HrLeaveService', () => {
                   ...data,
                 }),
               ),
+          },
+          leaveNotice: {
+            create: jest.fn().mockResolvedValue({ id: 'notice-1' }),
+          },
+          notificationOutbox: {
+            createMany: jest.fn().mockResolvedValue({ count: 1 }),
           },
           tenant: {
             findUnique: jest

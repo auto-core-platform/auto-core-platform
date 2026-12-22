@@ -2,6 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   EmployeeRole,
   LeaveDayPart,
+  LeaveNoticeKind,
+  LeaveNoticeScope,
   LeaveRequestStatus,
   LeaveType,
 } from '@prisma/client';
@@ -427,4 +429,36 @@ export class LeaveSettingsDto {
   @ApiProperty({ description: 'Self-booked leave needs OWNER/ADMIN approval' })
   @IsBoolean()
   requiresApproval!: boolean;
+}
+
+export class LeaveNoticeResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  leaveRequestId!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  employeeId!: string;
+
+  @ApiPropertyOptional({ type: String })
+  employeeName?: string;
+
+  @ApiProperty({ enum: LeaveNoticeScope })
+  scope!: LeaveNoticeScope;
+
+  @ApiProperty({ enum: LeaveNoticeKind })
+  kind!: LeaveNoticeKind;
+
+  @ApiProperty({ type: String, format: 'date', example: '2026-09-01' })
+  startOn!: string;
+
+  @ApiProperty({ type: String, format: 'date', example: '2026-09-05' })
+  endOn!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  reason!: string | null;
+
+  @ApiProperty()
+  createdAt!: Date;
 }

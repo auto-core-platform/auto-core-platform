@@ -387,6 +387,23 @@
       "sectionLabel": "Urlaubsfreigabe",
       "reserved": "Vorgemerkt: {{amount}}"
     },
+    "dashboard": {
+      "title": "Urlaubsanträge",
+      "cancelled_one": "{{count}} genehmigter Urlaub storniert",
+      "cancelled_other": "{{count}} genehmigte Urlaube storniert"
+    },
+    "notices": {
+      "approved": "Urlaub genehmigt",
+      "rejected": "Urlaub abgelehnt",
+      "updated": "Urlaub geändert",
+      "cancelledByOffice": "Urlaub storniert",
+      "cancelledByEmployeeTitle_one": "{{count}} Storno eines genehmigten Urlaubs",
+      "cancelledByEmployeeTitle_other": "{{count}} Stornos genehmigter Urlaube",
+      "reason": "Grund: {{reason}}",
+      "markRead": "Gelesen",
+      "markReadFailed": "Hinweis konnte nicht bestätigt werden",
+      "sectionAria": "Urlaubshinweise"
+    },
     "bookLeave": "+ Urlaub",
     "myLeave": "Mein Urlaub {{year}}",
     "previousYear": "Vorheriges Jahr",

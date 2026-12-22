@@ -35,6 +35,7 @@ import {
   CancelLeaveDto,
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
+  LeaveNoticeResponseDto,
   LeaveSettingsDto,
   LeaveBalanceResponseDto,
   LeavePreviewResponseDto,
@@ -254,11 +255,55 @@ export class HrController {
     return this.leave.updateLeaveSettings(dto);
   }
 
+  @Get('me/leave/notices')
+  @MechanicAccessible()
+  @ApiOperation({
+    summary: 'Get unread leave decision/change notices for current employee',
+  })
+  @ApiResponse({ status: 200, type: [LeaveNoticeResponseDto] })
+  async listMyLeaveNotices(): Promise<LeaveNoticeResponseDto[]> {
+    return this.leave.listMyLeaveNotices();
+  }
+
+  @Post('me/leave/notices/:id/read')
+  @HttpCode(HttpStatus.OK)
+  @MechanicAccessible()
+  @ApiOperation({
+    summary: 'Mark an employee leave notice as read',
+  })
+  @ApiResponse({ status: 200 })
+  async markMyLeaveNoticeRead(
+    @Param('id', ResourceIdPipe) id: string,
+  ): Promise<void> {
+    return this.leave.markMyLeaveNoticeRead(id);
+  }
+
   @Get('leave/pending')
   @ApiOperation({ summary: 'Open leave requests (OWNER/ADMIN only)' })
   @ApiResponse({ status: 200, type: [LeaveRequestResponseDto] })
   async listPendingLeave(): Promise<LeaveRequestResponseDto[]> {
     return this.leave.listPendingLeave();
+  }
+
+  @Get('leave/notices')
+  @ApiOperation({
+    summary: 'Unread employee leave cancellation notices (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: [LeaveNoticeResponseDto] })
+  async listManagerLeaveNotices(): Promise<LeaveNoticeResponseDto[]> {
+    return this.leave.listManagerLeaveNotices();
+  }
+
+  @Post('leave/notices/:id/read')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Mark a manager leave notice as read (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200 })
+  async markManagerLeaveNoticeRead(
+    @Param('id', ResourceIdPipe) id: string,
+  ): Promise<void> {
+    return this.leave.markManagerLeaveNoticeRead(id);
   }
 
   @Post('leave/:id/approve')

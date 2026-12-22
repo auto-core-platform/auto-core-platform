@@ -24207,6 +24207,55 @@
         ]
       }
     },
+    "/api/hr/me/leave/notices": {
+      "get": {
+        "operationId": "HrController_listMyLeaveNotices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaveNoticeResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get unread leave decision/change notices for current employee",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/me/leave/notices/{id}/read": {
+      "post": {
+        "operationId": "HrController_markMyLeaveNoticeRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Mark an employee leave notice as read",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/leave/pending": {
       "get": {
         "operationId": "HrController_listPendingLeave",
@@ -24227,6 +24276,55 @@
           }
         },
         "summary": "Open leave requests (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/notices": {
+      "get": {
+        "operationId": "HrController_listManagerLeaveNotices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaveNoticeResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Unread employee leave cancellation notices (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/notices/{id}/read": {
+      "post": {
+        "operationId": "HrController_markManagerLeaveNoticeRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Mark a manager leave notice as read (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -67864,6 +67962,71 @@
         },
         "required": [
           "requiresApproval"
+        ]
+      },
+      "LeaveNoticeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "leaveRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "EMPLOYEE",
+              "MANAGER"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "REJECTED",
+              "UPDATED",
+              "CANCELLED_BY_OFFICE",
+              "CANCELLED_BY_EMPLOYEE"
+            ]
+          },
+          "startOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-01"
+          },
+          "endOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-05"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "leaveRequestId",
+          "employeeId",
+          "scope",
+          "kind",
+          "startOn",
+          "endOn",
+          "createdAt"
         ]
       },
       "RejectLeaveDto": {

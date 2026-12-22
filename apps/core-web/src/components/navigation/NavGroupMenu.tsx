@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown } from 'lucide-react'
@@ -16,6 +16,10 @@ import type { NavAccessContext, NavGroup } from './nav-config'
 import { BookingRequestsNavBadge } from './BookingRequestsNavBadge'
 import { StockTransferNavBadge } from './StockTransferNavBadge'
 import { useSidebarGroupOpen } from './sidebar-state'
+
+const LeavePendingNavBadge = lazy(() =>
+  import('./LeavePendingNavBadge').then((m) => ({ default: m.LeavePendingNavBadge })),
+)
 
 /**
  * Heading style of a group. The shadcn label colour is a 70% tint that falls below the 4.5:1 contrast
@@ -109,6 +113,13 @@ export function SidebarNavItem({ to, label, badge, active, icon, action, onPrefe
 function navItemBadge(itemId: string, activeSiteId: string | null): ReactNode {
   if (itemId === 'stock-transfers' && activeSiteId) return <StockTransferNavBadge activeSiteId={activeSiteId} />
   if (itemId === 'workshop-booking-requests') return <BookingRequestsNavBadge />
+  if (itemId === 'hr') {
+    return (
+      <Suspense fallback={null}>
+        <LeavePendingNavBadge />
+      </Suspense>
+    )
+  }
   return undefined
 }
 
