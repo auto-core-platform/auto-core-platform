@@ -3933,6 +3933,12 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_STALE": {
+      "public": true,
+      "params": [
+        "changedBy"
+      ]
+    },
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": []
@@ -4847,6 +4853,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_NOTICE_CAMPAIGN_DUPLICATE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_NOTICE_DISMISS_WITH_ORDER": {
       "public": true,
       "params": []
@@ -5066,6 +5076,10 @@
       ]
     },
     "VENDOR_COUNTRY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_EMAIL_IN_USE": {
       "public": true,
       "params": []
     },

@@ -277,6 +277,7 @@ export type PermissionId =
   | 'tyre.set.update'
   | 'tyre.settings.read'
   | 'tyre.settings.update'
+  | 'vehicle.campaign.create'
   | 'vehicle.create'
   | 'vehicle.identity.resolve'
   | 'vehicle.inspection_record.create'
