@@ -94,7 +94,8 @@ export class PurchaseInvoiceController {
   @Get('duplicate-check')
   @ApiOperation({
     operationId: 'PurchaseInvoiceController_duplicateCheck',
-    summary: 'Existing bill of the vendor with the same vendor bill number',
+    summary:
+      'Existing bill of the vendor with the same or a similar vendor bill number',
   })
   @ApiQuery({ name: 'vendorId', required: true, schema: { type: 'string' } })
   @ApiQuery({
@@ -103,10 +104,16 @@ export class PurchaseInvoiceController {
     schema: { type: 'string' },
   })
   @ApiQuery({ name: 'excludeId', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'invoiceDate',
+    required: false,
+    schema: { type: 'string' },
+  })
+  @ApiQuery({ name: 'amount', required: false, schema: { type: 'string' } })
   @ApiOkResponse({
     schema: {
       type: 'object',
-      required: ['duplicate'],
+      required: ['duplicate', 'similar'],
       properties: {
         duplicate: {
           nullable: true,
@@ -117,6 +124,17 @@ export class PurchaseInvoiceController {
             vendorInvoiceNumber: { type: 'string' },
           },
         },
+        similar: {
+          nullable: true,
+          type: 'object',
+          required: ['id', 'vendorInvoiceNumber', 'invoiceDate', 'totalAmount'],
+          properties: {
+            id: { type: 'string' },
+            vendorInvoiceNumber: { type: 'string' },
+            invoiceDate: { type: 'string' },
+            totalAmount: { type: 'number' },
+          },
+        },
       },
     },
   })
@@ -124,11 +142,15 @@ export class PurchaseInvoiceController {
     @Query('vendorId') vendorId: string,
     @Query('vendorInvoiceNumber') vendorInvoiceNumber: string,
     @Query('excludeId') excludeId?: string,
+    @Query('invoiceDate') invoiceDate?: string,
+    @Query('amount') amount?: string,
   ) {
     return this.service.checkDuplicate(
       vendorId ?? '',
       vendorInvoiceNumber ?? '',
       excludeId,
+      invoiceDate,
+      amount,
     );
   }
 

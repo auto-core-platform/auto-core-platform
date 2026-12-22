@@ -2712,7 +2712,23 @@
         "operationId": "PurchaseInvoiceController_duplicateCheck",
         "parameters": [
           {
+            "name": "amount",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "excludeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invoiceDate",
             "required": false,
             "in": "query",
             "schema": {
@@ -2744,7 +2760,8 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "duplicate"
+                    "duplicate",
+                    "similar"
                   ],
                   "properties": {
                     "duplicate": {
@@ -2762,6 +2779,30 @@
                           "type": "string"
                         }
                       }
+                    },
+                    "similar": {
+                      "nullable": true,
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "vendorInvoiceNumber",
+                        "invoiceDate",
+                        "totalAmount"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "vendorInvoiceNumber": {
+                          "type": "string"
+                        },
+                        "invoiceDate": {
+                          "type": "string"
+                        },
+                        "totalAmount": {
+                          "type": "number"
+                        }
+                      }
                     }
                   }
                 }
@@ -2769,7 +2810,7 @@
             }
           }
         },
-        "summary": "Existing bill of the vendor with the same vendor bill number",
+        "summary": "Existing bill of the vendor with the same or a similar vendor bill number",
         "tags": [
           "PurchaseInvoice"
         ]

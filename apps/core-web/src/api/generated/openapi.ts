@@ -843,7 +843,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Existing bill of the vendor with the same vendor bill number */
+        /** Existing bill of the vendor with the same or a similar vendor bill number */
         get: operations["PurchaseInvoiceController_duplicateCheck"];
         put?: never;
         post?: never;
@@ -26435,7 +26435,9 @@ export interface operations {
     PurchaseInvoiceController_duplicateCheck: {
         parameters: {
             query: {
+                amount?: string;
                 excludeId?: string;
+                invoiceDate?: string;
                 vendorId: string;
                 vendorInvoiceNumber: string;
             };
@@ -26454,6 +26456,12 @@ export interface operations {
                         duplicate: {
                             id: string;
                             vendorInvoiceNumber: string;
+                        } | null;
+                        similar: {
+                            id: string;
+                            vendorInvoiceNumber: string;
+                            invoiceDate: string;
+                            totalAmount: number;
                         } | null;
                     };
                 };

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { UnbilledReceiptItem } from '@/api/types'
 import {
+  billMatchAmount,
   calculateTotalDifference,
   formatDocumentTotalInput,
   parseDocumentTotal,
@@ -494,5 +495,21 @@ describe('summarizeReceiptInBill', () => {
 
   it('returns zeros when the receipt is not in the bill', () => {
     expect(summarizeReceiptInBill([], 'po-1', new Map())).toEqual({ lineCount: 0, quantity: 0, amount: 0, units: [] })
+  })
+})
+
+describe('billMatchAmount (AUT-3253)', () => {
+  const line = { quantity: 3, unitCost: 0.29, taxRate: 20, taxCode: 'DOMESTIC' } as BillLine
+
+  it('takes the typed paper total first', () => {
+    expect(billMatchAmount('99,90', [line])).toBe(99.9)
+  })
+
+  it('else sums the lines with VAT rounded per line, none for non-domestic codes', () => {
+    expect(billMatchAmount('', [line, { ...line, taxCode: 'REVERSE_CHARGE' }])).toBe(1.91)
+  })
+
+  it('is null without any amount', () => {
+    expect(billMatchAmount('', [])).toBeNull()
   })
 })

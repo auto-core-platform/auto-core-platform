@@ -29,6 +29,7 @@ describe('PurchaseInvoiceService', () => {
       $transaction: jest
         .fn()
         .mockImplementation((cb: (tx: any) => any) => cb(mockPrisma)),
+      $executeRaw: jest.fn().mockResolvedValue(1),
       vendor: {
         findFirst: jest.fn(),
       },
@@ -44,7 +45,7 @@ describe('PurchaseInvoiceService', () => {
       purchaseInvoice: {
         create: jest.fn(),
         findFirst: jest.fn(),
-        findMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn(),
         updateMany: jest.fn(),
       },
@@ -658,6 +659,24 @@ describe('PurchaseInvoiceService', () => {
       );
     });
 
+    it('create takes the tenant and vendor lock before it looks for the number (AUT-3253)', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({ id: 'inv-9' });
+
+      await expect(service.create(dto)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+
+      const [sql, key] = mockPrisma.$executeRaw.mock.calls[0];
+      expect(sql.join('')).toContain('pg_advisory_xact_lock');
+      expect(key).toBe('purchase_invoice_number:tenant-1:vendor-1');
+      expect(
+        mockPrisma.$executeRaw.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        mockPrisma.purchaseInvoice.findFirst.mock.invocationCallOrder[0],
+      );
+    });
+
     it('update excludes the edited bill itself and rejects a duplicate of another bill', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
@@ -693,13 +712,15 @@ describe('PurchaseInvoiceService', () => {
         service.checkDuplicate('vendor-1', 'uia-er-03'),
       ).resolves.toEqual({
         duplicate: { id: 'inv-9', vendorInvoiceNumber: 'UIA-ER-03' },
+        similar: null,
       });
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce(null);
       await expect(
         service.checkDuplicate('vendor-1', 'OTHER'),
-      ).resolves.toEqual({ duplicate: null });
+      ).resolves.toEqual({ duplicate: null, similar: null });
       await expect(service.checkDuplicate('vendor-1', '  ')).resolves.toEqual({
         duplicate: null,
+        similar: null,
       });
     });
   });

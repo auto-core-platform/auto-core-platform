@@ -25,8 +25,7 @@ export const purchaseInvoiceKeys = {
     cappedCounts: () => [...purchaseInvoiceKeys.all, 'capped-count'] as const,
     cappedCount: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.cappedCounts(), filters] as const,
     summary: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.all, 'summary', filters] as const,
-    duplicateCheck: (vendorId: string, number: string, excludeId?: string) =>
-        [...purchaseInvoiceKeys.all, 'duplicate-check', vendorId, number, excludeId ?? null] as const,
+    duplicateCheck: (search: string) => [...purchaseInvoiceKeys.all, 'duplicate-check', search] as const,
     taxPolicy: () => [...purchaseInvoiceKeys.all, 'tax-policy'] as const,
     detail: (id: string) => [...purchaseInvoiceKeys.all, 'detail', id] as const,
     unbilledAll: () => [...purchaseInvoiceKeys.all, 'unbilled'] as const,

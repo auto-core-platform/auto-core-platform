@@ -32,11 +32,13 @@ import {
   DEFAULT_TAX_RATE,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
+  billMatchAmount,
   calculateTotalDifference,
   formatDocumentTotalInput,
   parseDocumentTotal,
   toLocalDateIsoString,
 } from '../bill-utils'
+import { useSimilarBillConfirm } from './useSimilarBillConfirm'
 import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
 import { computeDueDate, computeSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
@@ -366,11 +368,14 @@ export async function executeCreatePurchaseBillDraft(params: {
   onSuccess: (invoice: PurchaseInvoice) => void
   setIsCreating: (val: boolean) => void
   onInvalid?: () => void
+  /** False when the user backs out at the similar-bill warning (AUT-3253). */
+  confirmSimilar?: () => Promise<boolean>
 }) {
   if (!checkBillBeforeSubmit(params)) return
 
   try {
     params.setIsCreating(true)
+    if (params.confirmSimilar && !(await params.confirmSimilar())) return
     const result = await params.createMutation.mutateAsync(
       buildPurchaseInvoiceMutationPayload(
         params.vendorId,
@@ -754,6 +759,7 @@ type SubmitParams = {
   flush: Parameters<typeof executePostPurchaseBill>[0]['flush']
   onSuccess: Parameters<typeof executePostPurchaseBill>[0]['onSuccess']
   onInvalid: Parameters<typeof executePostPurchaseBill>[0]['onInvalid']
+  confirmSimilar: () => Promise<boolean>
 }
 
 type QueuedBillFieldsAll = Required<QueuedBillFields>
@@ -774,6 +780,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       documentFile: params.documentFile,
       onSuccess: params.onSuccess,
       setIsCreating,
+      confirmSimilar: params.confirmSimilar,
     })
 
   const handlePost = () => {
@@ -899,6 +906,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
 
   const required = useRequiredFieldErrors(vendorId, vendorInvoiceNumber, linesManager.lines.length)
 
+  const similarBill = useSimilarBillConfirm()
+
   const { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost } = usePurchaseBillSubmit({
     isEdit,
     initialId: initialData?.id,
@@ -911,6 +920,13 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     flush,
     onSuccess,
     onInvalid: required.handleInvalid,
+    confirmSimilar: () =>
+      similarBill.confirm({
+        vendorId,
+        vendorInvoiceNumber,
+        invoiceDate,
+        amount: billMatchAmount(documentTotal, linesManager.lines),
+      }),
   })
 
   return {
@@ -919,6 +935,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     taxPolicy,
     onCancel,
     requiredErrors: required.requiredErrors,
+    similarBill,
     vendorId,
     vendorInvoiceNumber,
     setVendorInvoiceNumber,

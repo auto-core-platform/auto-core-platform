@@ -113,6 +113,21 @@ export function parseDocumentTotal(value: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed * 100) / 100 : null
 }
 
+/**
+ * Gross amount to look for a similar bill (AUT-3253): the paper total, else the lines with their VAT rounded
+ * like the server does. Only a search value, never shown (amounts on screen come from the server, AUT-2570).
+ */
+export function billMatchAmount(documentTotal: string, lines: BillLine[]): number | null {
+  const entered = parseDocumentTotal(documentTotal)
+  if (entered !== null) return entered
+  const cents = lines.reduce((sum, line) => {
+    const net = toCents(lineNetAmount(line))
+    const rate = line.taxCode === 'DOMESTIC' ? line.taxRate : 0
+    return sum + net + Math.round((net * rate) / 100)
+  }, 0)
+  return cents > 0 ? cents / 100 : null
+}
+
 /** Stored decimal string ("133.20") as the user types it in the app locale ("133,20"); '' when unset. */
 export function formatDocumentTotalInput(stored: string | null | undefined): string {
   if (!stored || !Number.isFinite(Number(stored))) return ''
