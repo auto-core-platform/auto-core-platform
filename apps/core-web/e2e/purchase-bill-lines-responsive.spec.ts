@@ -77,7 +77,7 @@ test.describe('Purchase bill lines without horizontal scrolling (AUT-1550)', () 
       const fields = [
         row.locator('input[value="Bremsscheibe vorne links"]'),
         row.getByRole('spinbutton', { name: deFinance.columns.qty }),
-        row.getByRole('spinbutton', { name: deFinance.columns.unitCost }),
+        row.getByRole('textbox', { name: deFinance.columns.unitCost }),
         row.getByRole('combobox', { name: deFinance.columns.taxPercent }),
         row.getByRole('combobox', { name: deFinance.columns.taxCode }),
         row.getByRole('button', { name: /entfernen|löschen/i }),

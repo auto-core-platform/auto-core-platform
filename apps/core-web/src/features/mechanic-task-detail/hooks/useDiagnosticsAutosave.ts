@@ -85,13 +85,19 @@ export function useDiagnosticsAutosave({
     }
   }, [cancelPendingSave])
 
-  const flushAndSaveNotes = useCallback(async (): Promise<void> => {
+  /** Saves the notes now; `replacement` puts that text into the field first. */
+  const flushAndSaveNotes = useCallback(async (replacement?: string): Promise<void> => {
     cancelPendingSave()
+    if (replacement !== undefined) {
+      setNotesValue(replacement)
+      notesValueRef.current = replacement
+      draft.save(replacement, serverNotesRef.current)
+    }
     const value = notesValueRef.current
     await saveDiagnostics.mutateAsync({ taskId, payload: { mechanicNotes: value } })
     setSaveState('saved')
     markSaved(value)
-  }, [cancelPendingSave, saveDiagnostics, taskId, markSaved])
+  }, [cancelPendingSave, saveDiagnostics, taskId, markSaved, draft, serverNotesRef])
 
   const handleNotesChange = (value: string) => {
     setNotesValue(value)

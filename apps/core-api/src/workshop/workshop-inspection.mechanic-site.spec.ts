@@ -12,11 +12,11 @@ describe('WorkshopInspectionService mechanic checklist (AUT-2705)', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('reads the checklist of a task at any member site, not tied to the active site', async () => {
+  it('reads the checklist at the order site, not the active site, tenant and site scoped', async () => {
     findFirst.mockResolvedValue({ id: 'inspection-1' });
 
     await expect(
-      service.getTaskChecklistForMechanic('order-1', 'task-1'),
+      service.getTaskChecklistForMechanic('order-1', 'task-1', 'site-order'),
     ).resolves.toEqual({ id: 'inspection-1' });
 
     expect(getSiteId).not.toHaveBeenCalled();
@@ -24,6 +24,7 @@ describe('WorkshopInspectionService mechanic checklist (AUT-2705)', () => {
       tenant_id: 'tenant-1',
       workshop_order_id: 'order-1',
       workshop_task_id: 'task-1',
+      workshop_order: { site_id: 'site-order' },
     });
   });
 
@@ -41,7 +42,61 @@ describe('WorkshopInspectionService mechanic checklist (AUT-2705)', () => {
     findFirst.mockResolvedValue(null);
 
     await expect(
-      service.getTaskChecklistForMechanic('order-1', 'task-1'),
+      service.getTaskChecklistForMechanic('order-1', 'task-1', 'site-order'),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  describe('write (AUT-3191)', () => {
+    const updateMany = jest.fn();
+    const orderFindFirst = jest.fn();
+    const tx = {
+      workshopOrder: { findFirst: orderFindFirst },
+      workshopInspectionItem: { updateMany },
+    };
+    const writer = new WorkshopInspectionService(
+      {
+        workshopInspection: {
+          findFirst: () =>
+            Promise.resolve({ id: 'inspection-1', tenant_id: 'tenant-1' }),
+        },
+        workshopInspectionItem: {
+          findMany: () => Promise.resolve([{ id: 'item-1' }]),
+        },
+        $transaction: (run: (client: typeof tx) => Promise<void>) => run(tx),
+      } as never,
+      {
+        getTenantId: () => Promise.resolve('tenant-1'),
+        getAuthenticatedUser: () => ({ role: 'TECH', tenantId: 'tenant-1' }),
+      } as never,
+      { getSiteId } as never,
+    );
+    const save = () =>
+      writer.updateTaskChecklistForMechanic(
+        'order-1',
+        'task-1',
+        { items: [{ id: 'item-1', passed: true }] },
+        'site-order',
+      );
+
+    it('saves at the order site without asking for the active site', async () => {
+      orderFindFirst.mockResolvedValue({ id: 'order-1' });
+
+      await save();
+
+      expect(getSiteId).not.toHaveBeenCalled();
+      expect(orderFindFirst.mock.calls[0][0].where).toEqual({
+        id: 'order-1',
+        tenant_id: 'tenant-1',
+        site_id: 'site-order',
+      });
+      expect(updateMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('writes nothing when the order is not at that site', async () => {
+      orderFindFirst.mockResolvedValue(null);
+
+      await expect(save()).rejects.toBeInstanceOf(NotFoundException);
+      expect(updateMany).not.toHaveBeenCalled();
+    });
   });
 });
