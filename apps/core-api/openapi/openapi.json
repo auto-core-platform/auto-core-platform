@@ -49720,6 +49720,28 @@
           "leaveId"
         ]
       },
+      "PlannerMechanicShareDto": {
+        "type": "object",
+        "properties": {
+          "mechanicId": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "share": {
+            "type": "number",
+            "description": "Fraction of the order's LABOR hours, 0 to 1."
+          }
+        },
+        "required": [
+          "mechanicId",
+          "mechanicName",
+          "share"
+        ]
+      },
       "PlannerCustomerDto": {
         "type": "object",
         "properties": {
@@ -49882,6 +49904,13 @@
           "mechanicName": {
             "type": "string",
             "nullable": true
+          },
+          "mechanicShares": {
+            "description": "Hours split by task mechanic (else the order mechanic); only when a task belongs to someone else.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerMechanicShareDto"
+            }
           },
           "scheduledStartAt": {
             "type": "string"
@@ -51909,6 +51938,24 @@
           "year"
         ]
       },
+      "BoardMechanicHoursDto": {
+        "type": "object",
+        "properties": {
+          "mechanicId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: the order's mechanic."
+          },
+          "hours": {
+            "type": "number",
+            "example": 2.5
+          }
+        },
+        "required": [
+          "mechanicId",
+          "hours"
+        ]
+      },
       "BoardLineItemDto": {
         "type": "object",
         "properties": {
@@ -52109,7 +52156,14 @@
           "plannedLaborHoursOnDay": {
             "type": "number",
             "example": 1.5,
-            "description": "Share of the LABOR hours that falls on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over)."
+            "description": "Open LABOR hours (tasks not DONE) that fall on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over)."
+          },
+          "mechanicHoursOnDay": {
+            "description": "plannedLaborHoursOnDay split by the mechanic of each task.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardMechanicHoursDto"
+            }
           },
           "tasks": {
             "type": "array",

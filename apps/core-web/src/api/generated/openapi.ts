@@ -15425,6 +15425,12 @@ export interface components {
             leaveId: string;
             dayPart?: components["schemas"]["LeaveDayPart"];
         };
+        PlannerMechanicShareDto: {
+            mechanicId: string | null;
+            mechanicName: string | null;
+            /** @description Fraction of the order's LABOR hours, 0 to 1. */
+            share: number;
+        };
         PlannerCustomerDto: {
             id: string;
             displayName: string;
@@ -15469,6 +15475,8 @@ export interface components {
             bayId: string;
             mechanicId?: string | null;
             mechanicName?: string | null;
+            /** @description Hours split by task mechanic (else the order mechanic); only when a task belongs to someone else. */
+            mechanicShares?: components["schemas"]["PlannerMechanicShareDto"][];
             scheduledStartAt: string;
             scheduledEndAt: string;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
@@ -16073,6 +16081,12 @@ export interface components {
             year: number;
             plate?: string | null;
         };
+        BoardMechanicHoursDto: {
+            /** @description Null: the order's mechanic. */
+            mechanicId: string | null;
+            /** @example 2.5 */
+            hours: number;
+        };
         BoardLineItemDto: {
             id: string;
             /** @enum {string} */
@@ -16132,10 +16146,12 @@ export interface components {
              */
             plannedLaborHours?: number;
             /**
-             * @description Share of the LABOR hours that falls on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).
+             * @description Open LABOR hours (tasks not DONE) that fall on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).
              * @example 1.5
              */
             plannedLaborHoursOnDay?: number;
+            /** @description plannedLaborHoursOnDay split by the mechanic of each task. */
+            mechanicHoursOnDay?: components["schemas"]["BoardMechanicHoursDto"][];
             tasks: components["schemas"]["BoardTaskDto"][];
             /** Format: date-time */
             scheduledStartAt?: string | null;

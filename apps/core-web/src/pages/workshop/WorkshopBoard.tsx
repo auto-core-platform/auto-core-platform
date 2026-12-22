@@ -16,6 +16,7 @@ import { BoardViewToggle } from '@/components/workshop/BoardViewToggle'
 import { useDndSensors } from '@/hooks/useDndSensors'
 import { createWorkshopBoardAnnouncements } from './workshop-board-announcements'
 import { WorkshopBoardColumn } from './WorkshopBoardColumn'
+import { mechanicLoadOrders } from './workshop-board-load'
 import { WorkshopBoardCompletedSection } from './WorkshopBoardCompletedSection'
 import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
@@ -197,6 +198,7 @@ export default function WorkshopBoard() {
                   onQuickUnassign={(orderId, kind) => performBoardAssign(orderId, null, kind)}
                   canAssign={lanesAssignable}
                   targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
+                  loadOrders={mechanicLoadOrders(orders, col.id)}
                 />
               ))}
               <WorkshopBoardCompletedSection orders={completedOrders} />
