@@ -2264,6 +2264,14 @@
       "public": true,
       "params": []
     },
+    "INVOICE_NUMBER_ALREADY_USED": {
+      "public": true,
+      "params": [
+        "takenNumber",
+        "nextFreeNumber",
+        "legalEntityId"
+      ]
+    },
     "INVOICE_ORDER_NOT_COMPLETED": {
       "public": true,
       "params": [

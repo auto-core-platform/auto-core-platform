@@ -767,6 +767,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_PREFIX_INVALID',
   'INVOICE_PREFIX_IN_USE',
   'INVOICE_NEXT_NUMBER_TOO_LOW',
+  'INVOICE_NUMBER_ALREADY_USED',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
@@ -1506,6 +1507,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   PLATFORM_TENANT_SLUG_TAKEN: ['existingTenantName', 'suggestedSlug'],
   // Highest issued invoice number of the sequence, so the field can name it (AUT-1652).
   INVOICE_NEXT_NUMBER_TOO_LOW: ['highestIssued'],
+  // Taken number, next free one and the legal entity whose series is meant (AUT-3468).
+  INVOICE_NUMBER_ALREADY_USED: [
+    'takenNumber',
+    'nextFreeNumber',
+    'legalEntityId',
+  ],
   // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [

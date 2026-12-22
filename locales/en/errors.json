@@ -546,6 +546,7 @@
     "INVOICE_NEXT_NUMBER_TOO_LOW": "The next number must be higher than the highest issued number ({{highestIssued}}).",
     "INVOICE_NOT_DRAFT": "Only draft invoices can be issued or changed.",
     "INVOICE_NOT_ISSUED": "Invoice not issued.",
+    "INVOICE_NUMBER_ALREADY_USED": "{{takenNumber}} is already in use. Free from {{nextFreeNumber}}.",
     "INVOICE_ORDER_NOT_COMPLETED": "An invoice needs a completed order (status: $t(enums:status.{{orderStatus}})).",
     "INVOICE_PAYMENT_TERMS_MISSING": "No payment term is set for the customer or the business. Please add a payment term.",
     "INVOICE_PREFIX_INVALID": "The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.",

@@ -5,12 +5,13 @@ import { toast } from 'sonner'
 import { useFinalizeVehicleSale } from '@/api/vehicle-stock'
 import type { VehicleSaleTradeInHandle } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import { getErrorMessage } from '@/lib/error-utils'
+import { invoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { shorteningSaveErrorMessage } from '@/lib/vehicle-sale-warranty'
 import type { VehicleSaleDraft } from './useVehicleSaleAutosave'
 
 /** Invoices the sale once every edit still in flight is saved; `isFinalizing` locks the form meanwhile. */
 export function useVehicleSaleInvoicing() {
-  const { t } = useTranslation('vehicleStock')
+  const { t } = useTranslation(['vehicleStock', 'common'])
   const navigate = useNavigate()
   const finalizeSale = useFinalizeVehicleSale()
   const [isFinalizing, setIsFinalizing] = useState(false)
@@ -34,7 +35,13 @@ export function useVehicleSaleInvoicing() {
       navigate(result.invoice?.id ? `/sales/invoices/${result.invoice.id}` : '/vehicle-stock')
     } catch (error) {
       draft.setShorteningSaveError(shorteningSaveErrorMessage(error))
-      toast.error(getErrorMessage(error, t('sale.finalizeFailed')))
+      const numberTaken = invoiceNumberTakenNotice(error)
+      toast.error(
+        getErrorMessage(error, t('sale.finalizeFailed')),
+        numberTaken
+          ? { action: { label: t('common:invoiceNumber.openSettings'), onClick: () => navigate(numberTaken.settingsPath) } }
+          : undefined,
+      )
     } finally {
       finalizingRef.current = false
       setIsFinalizing(false)

@@ -19,6 +19,9 @@
     "openInFull": "Öffnen",
     "moreActions": "Weitere Aktionen"
   },
+  "invoiceNumber": {
+    "openSettings": "Nummernkreis öffnen"
+  },
   "documentSave": {
     "saving": "Speichern…",
     "saved": "Alle Änderungen gespeichert",

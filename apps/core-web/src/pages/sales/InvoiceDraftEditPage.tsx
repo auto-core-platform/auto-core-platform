@@ -242,6 +242,7 @@ export default function InvoiceDraftEditPage() {
         onOpenChange={finalize.handleOpenChange}
         isFinalizing={finalize.isFinalizing}
         errorMessage={finalize.errorMessage}
+        errorSettingsPath={finalize.errorSettingsPath}
         onConfirm={finalize.confirm}
         customerBlockLevel={editor.customer?.block_level}
         customerBlockReason={editor.customer?.block_reason}
