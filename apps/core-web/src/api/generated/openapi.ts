@@ -6884,6 +6884,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicles/{vehicleId}/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign a recall or campaign to a vehicle */
+        post: operations["VehicleNoticeController_createCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicles/{vehicleId}/notices/{noticeId}": {
         parameters: {
             query?: never;
@@ -15287,6 +15304,11 @@ export interface components {
             invoice?: components["schemas"]["SalesOrderInvoiceSummaryDto"] | null;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description Version of the order; send it back as `expectedUpdatedAt`.
+             */
+            updatedAt?: string;
         };
         SalesOrderPaginatedResponseDto: {
             data: components["schemas"]["SalesOrderResponseDto"][];
@@ -15328,6 +15350,11 @@ export interface components {
             siteId?: string;
             /** Format: uuid */
             expectedSiteId?: string;
+            /**
+             * Format: date-time
+             * @description updatedAt of the order as the client loaded it. A save based on an older version is rejected with 409 SALES_ORDER_STALE.
+             */
+            expectedUpdatedAt?: string;
         };
         ReleaseSalesOrderPicksDto: {
             /**
@@ -20416,6 +20443,14 @@ export interface components {
             type: components["schemas"]["VehicleNoticeManualType"];
             title: string;
             body?: string | null;
+        };
+        CreateVehicleCampaignDto: {
+            type: components["schemas"]["VehicleActionNoticeType"];
+            /** @description Campaign code of the manufacturer, once per vehicle. */
+            external_ref: string;
+            title: string;
+            /** Format: date */
+            due_date?: string | null;
         };
         UpdateVehicleNoticeDto: {
             title?: string;
@@ -38461,6 +38496,52 @@ export interface operations {
             };
             /** @description Role may not modify notices */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleNoticeController_createCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleCampaignDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleNoticeResponseDto"];
+                };
+            };
+            /** @description Role may not create campaigns */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vehicle was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code already assigned to the vehicle */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
