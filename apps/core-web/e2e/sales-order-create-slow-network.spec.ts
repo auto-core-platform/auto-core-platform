@@ -75,7 +75,7 @@ test.describe('New sales order on a slow connection (AUT-3351)', () => {
       await pickCustomerAndPart(page)
       await expect.poll(() => server.created.length).toBe(1)
 
-      const quantity = page.locator('input[type="number"]').first()
+      const quantity = page.locator('input[inputmode="decimal"]').first()
       await quantity.fill('3')
       await expect.poll(() => server.patches.length, { timeout: delayMs + 10000 }).toBe(1)
       await page.waitForTimeout(2500)
