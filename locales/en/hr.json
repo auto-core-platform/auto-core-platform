@@ -186,6 +186,11 @@
   "clock": {
     "pageTitle": "Time Clock",
     "employee": "Employee",
+    "inactiveSuffix": "inactive",
+    "employeeNotFound": {
+      "title": "Employee not found",
+      "placeholder": "Choose employee"
+    },
     "unavailable": "Unavailable",
     "todayTimeline": "Today's timeline",
     "todayTimelineHint": "Events are shown in the tenant's local time.",
@@ -345,6 +350,7 @@
   },
   "punchBar": {
     "clockIn": "Come to work",
+    "clockInInactive": "Inactive: clock-in disabled",
     "clockInOnLeave": "Leave booked: clock-in not possible.",
     "pause": "Pause",
     "doctor": "Doctor",
