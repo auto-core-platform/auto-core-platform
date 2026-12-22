@@ -166,6 +166,36 @@ test.describe('Gewährleistung fällig: Bearbeitungsstand (AUT-1769)', () => {
     })
   }
 
+  for (const width of [1280, 375]) {
+    test(`records a case of another site from "all sites" (${width}px)`, async ({ page }, testInfo) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+        route.fulfill({
+          json: [
+            { id: 'e2e-site-id', code: 'WIE', name: 'Wien', legalEntityId: 'le-1' },
+            { id: 'site-graz', code: 'GRZ', name: 'Graz', legalEntityId: 'le-1' },
+          ],
+        }),
+      )
+      await mockFollowUps(page)
+      const errors = collectBrowserErrors(page)
+      await open(page, width)
+      await page.getByLabel(deVehicles.gewaehrleistungDue.siteAria).selectOption('ALL')
+      await expect(page.getByText('Standort: Alle Standorte')).toBeVisible()
+      if (width < 768) await expectNoPageScroll(page)
+
+      const dialog = await recordFollowUp(page, width, 'W-FU1', followUp.outcomes.REACHED, 'Ruft zurück')
+      await expect(dialog.getByText(followUp.history.empty)).toBeVisible()
+      await expect(dialog.getByText(followUp.history.error)).toHaveCount(0)
+      await dialog.getByRole('button', { name: 'Speichern' }).click()
+      await expect(dialog).toHaveCount(0)
+
+      const row = rowLocator(page, width).filter({ hasText: 'W-FU1' })
+      await expect(row.getByText(followUp.stand.IN_PROGRESS, { exact: true })).toBeVisible()
+      await attach(testInfo, `gewaehrleistung-follow-up-all-sites-de-${width}`, page)
+      expect(errors).toEqual([])
+    })
+  }
+
   test('a finished case leaves the default view and shows under "Erledigt"', async ({ page }, testInfo) => {
     await mockFollowUps(page)
     const errors = collectBrowserErrors(page)
