@@ -18,7 +18,9 @@ const current = {
 };
 
 function build() {
+  const checkIn = jest.fn().mockResolvedValue({ count: 1 });
   const tx = {
+    workshopCheckIn: { updateMany: checkIn },
     $queryRaw: jest.fn().mockResolvedValue([{ id: 'wo-1' }]),
     workshopOrder: {
       findFirstOrThrow: jest.fn().mockResolvedValue(current),
@@ -45,7 +47,7 @@ function build() {
       otherData: {},
       movesOrder: false,
     });
-  return { tx, audit, run };
+  return { tx, audit, run, checkIn };
 }
 
 describe('workshop intake values (AUT-3909)', () => {
@@ -101,5 +103,18 @@ describe('workshop intake values (AUT-3909)', () => {
     expect(tx.vehicle.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: { mileage: 49000 } }),
     );
+  });
+
+  it('carries a corrected reading into the unsigned check-in draft only', async () => {
+    const { checkIn, run } = build();
+
+    await run({ callbackPhone: '+43 1' });
+    expect(checkIn).not.toHaveBeenCalled();
+
+    await run({ fuelLevel: 60 });
+    expect(checkIn).toHaveBeenCalledWith({
+      where: { tenant_id: 't-1', workshop_order_id: 'wo-1', status: 'DRAFT' },
+      data: { fuel_level: 60, revision: { increment: 1 } },
+    });
   });
 });

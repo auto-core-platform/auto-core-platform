@@ -1,5 +1,9 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { AuditLogAction, type Prisma } from '@prisma/client';
+import {
+  AuditLogAction,
+  WorkshopCheckInStatus,
+  type Prisma,
+} from '@prisma/client';
 import type { UpdateWorkshopOrderDto } from './dto/update-workshop-order.dto.js';
 import type { WorkshopIntakeServices } from './workshop-intake-update.helpers.js';
 import { lockWorkshopOrderForUpdate } from './workshop-check-in-lock.helpers.js';
@@ -112,6 +116,31 @@ async function correctVehicleMileage(
   });
 }
 
+/**
+ * Signing the Annahme writes the draft's km and fuel to the order (AUT-3904), so an unsigned draft follows a
+ * correction; the revision moves so an open Annahme reloads. Signed protocols are never touched.
+ */
+async function correctDraftCheckIn(
+  tx: Prisma.TransactionClient,
+  scope: { tenantId: string; orderId: string },
+  columns: Array<keyof IntakeValues>,
+  data: Partial<IntakeValues>,
+): Promise<void> {
+  const reading = {
+    ...(columns.includes('odometer') ? { odometer: data.odometer } : {}),
+    ...(columns.includes('fuel_level') ? { fuel_level: data.fuel_level } : {}),
+  };
+  if (Object.keys(reading).length === 0) return;
+  await tx.workshopCheckIn.updateMany({
+    where: {
+      tenant_id: scope.tenantId,
+      workshop_order_id: scope.orderId,
+      status: WorkshopCheckInStatus.DRAFT,
+    },
+    data: { ...reading, revision: { increment: 1 } },
+  });
+}
+
 export interface ExecuteIntakeValuesUpdateParams {
   services: Pick<WorkshopIntakeServices, 'prisma' | 'auditService'>;
   tenantId: string;
@@ -156,6 +185,7 @@ export async function executeIntakeValuesUpdate(
     if (columns.includes('odometer') && dto.odometer !== undefined) {
       await correctVehicleMileage(tx, scope, current.odometer, dto.odometer);
     }
+    await correctDraftCheckIn(tx, { tenantId, orderId: id }, columns, data);
     if (columns.length > 0) {
       await auditService.recordTenantMutation(
         {

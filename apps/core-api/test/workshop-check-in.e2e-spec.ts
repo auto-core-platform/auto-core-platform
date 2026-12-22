@@ -91,7 +91,12 @@ describe('Workshop check-in (e2e)', () => {
     otherTenantId = tenantB.tenantId;
     authToken = createTestAuthToken(authService, tenantA);
     otherAuthToken = createTestAuthToken(authService, tenantB);
-    techToken = await createMemberBearer(basePrisma, authService, tenantA, 'TECH');
+    techToken = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenantA,
+      'TECH',
+    );
 
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
     const otherPrisma = createTenantAwarePrisma(basePrisma, otherTenantId);
@@ -569,6 +574,8 @@ describe('Workshop check-in (e2e)', () => {
       .set(auth)
       .expect(200);
     expect(signed.body.status).toBe('COMPLETED');
+    // Signing put the signed km and fuel on the order (AUT-3904).
+    const before = await request(server).get(path).set(auth).expect(200);
 
     const patched = await request(server)
       .patch(path)
@@ -596,8 +603,16 @@ describe('Workshop check-in (e2e)', () => {
     expect(history.body.data[0].changes).toEqual([
       { field: 'callbackPhone', before: null, after: '+43 660 9999999' },
       { field: 'approvalLimitCents', before: null, after: '35000' },
-      { field: 'odometer', before: '125000', after: '125400' },
-      { field: 'fuelLevel', before: '40', after: '55' },
+      {
+        field: 'odometer',
+        before: String(before.body.odometer),
+        after: '125400',
+      },
+      {
+        field: 'fuelLevel',
+        before: String(before.body.fuel_level),
+        after: '55',
+      },
     ]);
 
     const after = await request(server)
@@ -639,6 +654,48 @@ describe('Workshop check-in (e2e)', () => {
     });
     expect(order.odometer).toBe(124000);
     expect(order.vehicle.mileage).toBe(124000);
+  });
+
+  it('AUT-3909: WHEN km and fuel are corrected while the Annahme is still a draft THEN the draft follows and signing keeps them', async () => {
+    const source = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId, tenant_id: tenantId },
+      select: { customer_id: true, vehicle_id: true, site_id: true },
+    });
+    const order = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        order_number: `WO-AUT3909-DRAFT-${Date.now()}`,
+        ...source,
+        status: 'INTAKE',
+        odometer: 130000,
+        fuel_level: 20,
+      },
+    });
+    const server = app.getHttpServer();
+    const auth = { Authorization: `Bearer ${authToken}` };
+    const path = `/api/workshop/orders/${order.id}`;
+    const draft = await request(server)
+      .post(`${path}/check-in`)
+      .set(auth)
+      .send({ id: '51500000-0000-4000-8000-000000003909' })
+      .expect(201);
+
+    await request(server)
+      .patch(path)
+      .set(auth)
+      .send({ odometer: 130500, fuelLevel: 80 })
+      .expect(200);
+
+    const followed = await request(server)
+      .get(`${path}/check-in`)
+      .set(auth)
+      .expect(200);
+    expect(followed.body).toMatchObject({
+      status: 'DRAFT',
+      odometer: 130500,
+      fuel_level: 80,
+      revision: draft.body.revision + 1,
+    });
   });
 
   it('AUT-3909: rejects technicians, other tenants, invalid values and mixed requests', async () => {
