@@ -166,7 +166,7 @@ The customer never picks or sees a bay.
 
 ### 6. Capacity rules
 
-Rules 2–5 apply on public verify only (§5). An "online booking" is an unexpired `HELD` request, or a `WorkshopOrder` created from an online request (`WorkshopOrder.online_booking_request_id`, nullable, unique). Accepted bookings are counted **through the order** (its `scheduled_start_at`, any status), so a moved order counts on its new day and a deleted order stops counting.
+Rules 2–5 apply on public verify only (§5). An "online booking" is an unexpired `HELD` request, or a `WorkshopOrder` created from an online request (`WorkshopOrder.online_booking_request_id`, nullable, unique). Accepted bookings are counted **through the order** (its `scheduled_start_at`, any status except `CANCELLED`), so a moved order counts on its new day and a cancelled or deleted order stops counting. A request added to an existing order created none and does not count (AUT-3781).
 
 1. **Verified holds occupy the bay.** `assertBayFree` and `findWorkshopSlots` treat every `WorkshopBookingRequest` with `status = HELD AND hold_expires_at > now` as an occupying window on its bay, for staff bookings and public slots alike. `PENDING_VERIFICATION` requests never occupy. A staff booking that collides with a hold fails with the existing bay-conflict error, and the conflict names the hold as an online request (staff-only text). The planner shows holds as a separate "online request" layer.
 2. **Per-site daily cap:** (online bookings starting on that local day, site timezone) + 1 ≤ `daily_online_cap`.
