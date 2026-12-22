@@ -20,8 +20,9 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 
-/** Note types a user can write by hand; campaigns and recalls come from import or the manufacturer. */
+/** Note types of the free-text note endpoint; campaigns and recalls have their own endpoint and permission. */
 export const MANUAL_NOTICE_TYPES = [
   VehicleNoticeType.REMARK,
   VehicleNoticeType.WARNING,
@@ -46,6 +47,45 @@ export class CreateVehicleNoticeDto {
   @IsString()
   @MaxLength(4000)
   body?: string | null;
+}
+
+export const CAMPAIGN_NOTICE_TYPES = [
+  VehicleNoticeType.RECALL,
+  VehicleNoticeType.CAMPAIGN,
+] as const;
+
+const trimmed = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+export class CreateVehicleCampaignDto {
+  @ApiProperty({
+    enum: CAMPAIGN_NOTICE_TYPES,
+    enumName: 'VehicleActionNoticeType',
+  })
+  @IsIn(CAMPAIGN_NOTICE_TYPES)
+  type!: (typeof CAMPAIGN_NOTICE_TYPES)[number];
+
+  @ApiProperty({
+    maxLength: 100,
+    description: 'Campaign code of the manufacturer, once per vehicle.',
+  })
+  @Transform(trimmed)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  external_ref!: string;
+
+  @ApiProperty({ maxLength: 255 })
+  @Transform(trimmed)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  title!: string;
+
+  @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
+  @IsOptional()
+  @IsCalendarDate('VALIDATION_FAILED')
+  due_date?: string | null;
 }
 
 export class UpdateVehicleNoticeDto {

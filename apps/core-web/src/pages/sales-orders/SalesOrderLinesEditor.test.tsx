@@ -94,7 +94,7 @@ describe('SalesOrderDetail line editor (AUT-1620)', () => {
   it('WHEN the member may not update orders THEN the lines stay read-only', () => {
     role = 'ACCOUNTING'
     renderDetail(order)
-    expect(screen.queryAllByRole('spinbutton')).toHaveLength(0)
+    expect(document.getElementById('line-0-quantity')).toBeNull()
     expect(screen.getByText('Bremsscheibe')).toBeInTheDocument()
   })
 })

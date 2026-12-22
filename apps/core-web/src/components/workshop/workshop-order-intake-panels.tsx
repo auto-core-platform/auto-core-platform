@@ -47,7 +47,7 @@ export function IntakeExistingVehiclePanel({
     <>
       <div className="space-y-1.5">
         <Label htmlFor="order-intake-vehicle-search">{t('orderIntake.searchLabel')}</Label>
-        <Input
+        <Input data-list-filter
           id="order-intake-vehicle-search"
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
@@ -270,7 +270,7 @@ function IntakeCustomerList({
 }) {
   return (
     <div className="space-y-2">
-      <Input value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder={t('orderIntake.searchCustomersPlaceholder')} />
+      <Input data-list-filter value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder={t('orderIntake.searchCustomersPlaceholder')} />
       <div className="border rounded-md max-h-44 overflow-auto">
         {customers.length === 0 && <div className="p-3 text-sm text-muted-foreground">{t('orderIntake.noCustomers')}</div>}
         {customers.map((customer) => (

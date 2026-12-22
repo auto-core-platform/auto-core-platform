@@ -17,6 +17,7 @@ import { PurchaseInvoiceDocumentService } from './purchase-invoice-document.serv
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import { PurchaseReceiptService } from './purchase-receipt.service.js';
+import { PurchaseReceiptReversalService } from './purchase-receipt-reversal.service.js';
 import { PurchaseProposeDraftService } from './purchase-propose-draft.service.js';
 import { PartsRequisitionModule } from '../parts-requisition/parts-requisition.module.js';
 import { SiteModule } from '../site/site.module.js';
@@ -47,6 +48,7 @@ import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.
     PurchaseService,
     PurchaseOrderDispatchService,
     PurchaseReceiptService,
+    PurchaseReceiptReversalService,
     PurchaseInvoiceService,
     PurchaseInvoiceListService,
     PurchaseOrderListService,

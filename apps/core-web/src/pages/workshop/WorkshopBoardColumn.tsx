@@ -58,6 +58,7 @@ function ColumnOrderCards({
   assignmentHintKind,
   pendingMoves,
   mechanicNameById,
+  showWaitingReason,
   onQuickAssign,
   onQuickUnassign,
 }: {
@@ -69,6 +70,7 @@ function ColumnOrderCards({
   assignmentHintKind?: BoardAssignmentTarget['kind'] | null
   pendingMoves: PendingBoardMoves
   mechanicNameById: ReadonlyMap<string, string>
+  showWaitingReason: boolean
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
   onQuickUnassign: (orderId: string, kind: BoardAssignmentTarget['kind']) => void
 }) {
@@ -86,6 +88,7 @@ function ColumnOrderCards({
           quickAssignTargets={quickAssignTargets}
           assignmentHintKind={assignmentHintKind}
           taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
+          showWaitingReason={showWaitingReason}
           onQuickAssign={(target) => onQuickAssign(order.id, target)}
           onQuickUnassign={(kind) => onQuickUnassign(order.id, kind)}
         />
@@ -230,6 +233,7 @@ export function WorkshopBoardColumn({
           assignmentHintKind={assignmentHintKind}
           pendingMoves={pendingMoves}
           mechanicNameById={mechanicNameById}
+          showWaitingReason={id === WORKSHOP_BOARD_WAITING_COLUMN_ID}
           onQuickAssign={onQuickAssign}
           onQuickUnassign={onQuickUnassign}
         />

@@ -6,6 +6,7 @@ export const CANONICAL_EN_MESSAGES = {
   FORBIDDEN_PERMISSION: "You do not have permission for this.",
   AGENT_PROPOSAL_ACTION_NOT_PERMITTED: "You cannot approve this action with your role.",
   WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED: "The vehicle can only be handed over on a completed order.",
+  WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED: "The handover of an invoiced order cannot be undone.",
   CUSTOMER_NOT_FOUND: "Customer not found.",
   BAY_NOT_FOUND: "Bay not found.",
   PURCHASE_ORDER_ITEM_NOT_FOUND: "Purchase order item not found.",
@@ -509,6 +510,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The existing record was not changed. Enable “Update existing” to apply the changes.',
   IMPORT_VALUE_INVALID:
     'A value is invalid. Check the values and their format in this row.',
+  CUSTOM_FIELD_NUMBER_INVALID: 'The custom field needs a number, such as 1,200 or 12.5.',
   IMPORT_INVALID_SOURCE_KEY:
     'Invalid source key. Use only lowercase letters, digits, hyphens and underscores.',
   IMPORT_VALUE_REQUIRED:
@@ -888,6 +890,8 @@ export const CANONICAL_EN_MESSAGES = {
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
   PURCHASE_ORDER_CANCELLED_READ_ONLY:
     "This purchase order is cancelled and can no longer be changed. Create a new order instead.",
+  PURCHASE_ORDER_ITEM_HAS_RECEIPTS:
+    'A line with a goods receipt cannot be deleted, also after a reversal.',
   PURCHASE_ORDER_LAST_ITEM_USE_CANCEL:
     "The last line of a sent purchase order cannot be deleted. Cancel the order instead.",
   PURCHASE_ORDER_SENT_USE_CANCEL:
@@ -899,6 +903,13 @@ export const CANONICAL_EN_MESSAGES = {
   PURCHASE_ORDER_VENDOR_INACTIVE: 'The vendor is inactive. Reactivate it to order.',
   PURCHASE_RECEIPT_DATE_IN_FUTURE: 'The delivery date must not be in the future.',
   PURCHASE_RECEIPT_ITEMS_REQUIRED: 'Add at least one item to the goods receipt.',
+  PURCHASE_RECEIPT_NOT_FOUND: 'The goods receipt was not found.',
+  PURCHASE_RECEIPT_ALREADY_REVERSED: 'This goods receipt was already reversed.',
+  PURCHASE_RECEIPT_REVERSAL_UNLINKED: 'This older goods receipt cannot be reversed.',
+  PURCHASE_RECEIPT_REVERSAL_INVOICED:
+    'The goods of this receipt are already billed. It cannot be reversed.',
+  PURCHASE_RECEIPT_REVERSAL_CONSUMED:
+    'The goods of this receipt are already used, reserved or moved.',
   PURCHASE_ORDER_ITEMS_REQUIRED: 'Add at least one item.',
   VEHICLE_FIELD_TOO_LONG: 'The text is too long.',
   VEHICLE_PLATE_INVALID: 'The plate needs a letter or digit.',
@@ -926,6 +937,8 @@ export const CANONICAL_EN_MESSAGES = {
   VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED: 'Please select a reason.',
   VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH: 'The workshop order belongs to a different vehicle.',
   VEHICLE_NOTICE_WRITE_FORBIDDEN: 'Your role cannot change notices of this vehicle.',
+  WORKSHOP_BOARD_ASSIGNMENT_CHANGED: '{{orderNumber}} has since been assigned to {{assignee}}.',
+  WORKSHOP_BOARD_ASSIGNMENT_REMOVED: 'The assignment of {{orderNumber}} has since been removed.',
   WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED: 'The order already has started work. Please confirm the handover.',
   WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE: 'This mechanic works at a different site.',
   WORKSHOP_BOARD_ORDER_NOT_FOUND: 'Order {{orderNumber}} no longer exists. Board refreshed.',
@@ -987,6 +1000,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_ORDER_ALREADY_INVOICED: "The order is already invoiced.",
   INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
   CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
+  SALES_ORDER_STALE: "The order was changed in the meantime. Check the new version.",
   VENDOR_BRAND_NOT_SUPPORTED: "Vendor {{vendorName}} does not supply brand {{brandName}} (part {{itemNo}}). Choose another vendor.",
   BANK_ALLOCATION_INVALID_AMOUNT: "The amount must be greater than 0.",
   BANK_ALLOCATION_EXCEEDS_BALANCE: "The amount is higher than the open balance of the invoice.",

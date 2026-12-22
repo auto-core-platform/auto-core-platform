@@ -301,6 +301,14 @@ export class BoardOrderDto {
   @ApiProperty({ type: Date, nullable: true, required: false })
   scheduledEndAt?: Date | null;
 
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    required: false,
+    description: 'Pickup time promised to the customer (AUT-3739).',
+  })
+  pickupPromisedAt?: Date | null;
+
   @ApiProperty()
   createdAt!: Date;
 
@@ -330,6 +338,14 @@ export class BoardCompletedOrderDto {
     description: 'Last order update, used as the completion time.',
   })
   completedAt!: Date;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    required: false,
+    description: 'Pickup time promised to the customer (AUT-3739).',
+  })
+  pickupPromisedAt?: Date | null;
 }
 
 export class BoardActiveResponseDto {
