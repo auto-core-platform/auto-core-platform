@@ -14,16 +14,18 @@ export type DataImportResultStepProps = {
   auditLogHref: string
 }
 
-/** What an aborted import already wrote; the history offers the undo. */
+/** What an aborted apply already wrote, and the undo hint when the history offers it. */
 function DataImportWrittenCounts({ job }: { job: ImportJob }) {
   const { t } = useTranslation('settings')
-  if (job.totals.create + job.totals.update === 0) return null
+  const written = job.written
+  if (!written || written.create + written.update === 0) return null
   return (
     <p className="text-sm text-muted-foreground" data-testid="import-failed-written">
       {t('dataImport.result.written', {
-        created: formatNumber(job.totals.create),
-        updated: formatNumber(job.totals.update),
+        created: formatNumber(written.create),
+        updated: formatNumber(written.update),
       })}
+      {job.undoable ? ` ${t('dataImport.result.writtenUndoHint')}` : null}
     </p>
   )
 }

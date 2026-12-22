@@ -2654,7 +2654,8 @@
       "failedReasonFallback": "Der Import ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
       "summary": "Status: {{status}}. Neu {{created}}, aktualisiert {{updated}}, übersprungen {{skipped}}, Fehler {{errors}}.",
       "auditLink": "Audit-Log für diesen Import anzeigen",
-      "written": "Angelegt: {{created}}, geändert: {{updated}}. Rücknahme im Verlauf."
+      "written": "Angelegt: {{created}}, aktualisiert: {{updated}}.",
+      "writtenUndoHint": "Rücknahme im Verlauf."
     },
     "confirm": {
       "title": "Import anwenden?",

@@ -2654,7 +2654,8 @@
       "failedReasonFallback": "The import failed. Please try again.",
       "summary": "Status: {{status}}. Created {{created}}, updated {{updated}}, skipped {{skipped}}, errors {{errors}}.",
       "auditLink": "View audit log for this import job",
-      "written": "Created: {{created}}, updated: {{updated}}. Undo in history."
+      "written": "Created: {{created}}, updated: {{updated}}.",
+      "writtenUndoHint": "Undo in history."
     },
     "confirm": {
       "title": "Apply import?",

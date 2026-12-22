@@ -105,6 +105,15 @@ describe('Vehicle import rows outside the value range (e2e, AUT-3479)', () => {
       false,
     ]);
 
+    const failed = await request(suite.app.getHttpServer())
+      .get(`/api/imports/${job.id}`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(200);
+    expect(failed.body).toMatchObject({
+      written: { create: 2, update: 0 },
+      undoable: true,
+    });
+
     await post(`${job.id}/undo/preview`, suite.otherToken).expect(404);
     const preview = await post(`${job.id}/undo/preview`).expect(200);
     expect(preview.body).toMatchObject({

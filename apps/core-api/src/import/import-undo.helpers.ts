@@ -1,6 +1,9 @@
 import { ImportJobStatus, ImportRowAction, Prisma } from '@prisma/client';
 import { SUPPLIER_PRICE_LIST_ENTITY_TYPE } from './import-undo-plan.js';
-import { isDocOrFinancialImport } from './import-undo.guard.js';
+import {
+  isDocOrFinancialImport,
+  isUndoSupportedEntityType,
+} from './import-undo.guard.js';
 
 export type UndoableRowCheckClient = {
   catalogPriceHistory: {
@@ -261,4 +264,16 @@ export function resolveImportUndoBaseline(job: {
     return appliedAt.getTime() >= failedAt.getTime() ? appliedAt : failedAt;
   }
   return appliedAt ?? failedAt ?? job.createdAt;
+}
+
+/** Whether to point the user at the undo: the history offers it and the type supports it. */
+export async function canOfferUndo(
+  prisma: UndoableBatchCheckClient,
+  tenantId: string,
+  job: PageJob,
+): Promise<boolean> {
+  if (!isUndoSupportedEntityType(job.entity_type)) {
+    return false;
+  }
+  return (await findUndoableJobIds(prisma, tenantId, [job])).has(job.id);
 }

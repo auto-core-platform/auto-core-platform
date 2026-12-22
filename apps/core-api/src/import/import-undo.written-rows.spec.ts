@@ -1,5 +1,5 @@
-import { ImportRowAction, Prisma } from '@prisma/client';
-import { writtenRowsFilter } from './import-undo.helpers.js';
+import { ImportJobStatus, ImportRowAction, Prisma } from '@prisma/client';
+import { canOfferUndo, writtenRowsFilter } from './import-undo.helpers.js';
 
 describe('writtenRowsFilter (AUT-3479)', () => {
   const failedAt = new Date();
@@ -27,5 +27,25 @@ describe('writtenRowsFilter (AUT-3479)', () => {
     ['a type without row marks', { ...aborted, entity_type: 'CATALOG_ITEM' }],
   ])('does not narrow %s', (_label, job) => {
     expect(writtenRowsFilter(job)).toEqual({});
+  });
+});
+
+describe('canOfferUndo (AUT-3479)', () => {
+  it.each([
+    ['VEHICLE', true],
+    ['LEGACY_INVOICE', false],
+    ['STOCK_OPENING_BALANCE', false],
+    ['TYRE_SET', false],
+  ])('%s: %s', async (entityType, expected) => {
+    const client = {
+      $queryRaw: jest.fn().mockResolvedValue([{ import_job_id: 'job-1' }]),
+    };
+    await expect(
+      canOfferUndo(client, 'tenant-1', {
+        id: 'job-1',
+        status: ImportJobStatus.FAILED,
+        entity_type: entityType,
+      }),
+    ).resolves.toBe(expected);
   });
 });

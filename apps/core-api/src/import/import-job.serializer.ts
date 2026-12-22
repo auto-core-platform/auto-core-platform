@@ -50,6 +50,24 @@ function computeUndoJobProgress(
   return { phase: 'undo', ...computeUndoProgress(worker) };
 }
 
+/**
+ * Rows an aborted apply wrote; the apply lock starts its totals at zero. Null
+ * for every other job: a failed dry run still carries its planned totals.
+ */
+function writtenCounts(
+  status: ImportJobStatus,
+  options: ImportJobOptionsPublicView,
+  totals: ImportJobTotals,
+): { create: number; update: number } | null {
+  if (
+    status !== ImportJobStatus.FAILED ||
+    readWorkerState(options)?.phase !== 'apply'
+  ) {
+    return null;
+  }
+  return { create: totals.create, update: totals.update };
+}
+
 export function serializeImportJob(
   job: ImportJobView,
   totals: ImportJobTotals,
@@ -76,6 +94,7 @@ export function serializeImportJob(
     mapping: job.mapping_json,
     options: publicOptions,
     totals,
+    written: writtenCounts(job.status, rawOptions, totals),
     progress,
     stalled,
     recovery_hint: stalled

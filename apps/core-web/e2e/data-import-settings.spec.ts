@@ -21,6 +21,8 @@ type ImportJobMock = {
   created_by: string | null
   created_at: string
   applied_at: string | null
+  written?: { create: number; update: number } | null
+  undoable?: boolean
 }
 
 function createMockImportJob(overrides: Partial<ImportJobMock> = {}): ImportJobMock {
@@ -1391,12 +1393,27 @@ test.describe('AUT-3479: vehicle import with a value out of range (375px)', () =
     await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${mock.id}`), (route) =>
       route.fulfill({ json: mock }),
     )
+    // The shared mocks cover CUSTOMER only, and their `?*` glob misses this query.
+    await page.route(/\/api\/imports\/mapping-profiles\?/, (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/templates/VEHICLE'), (route) =>
+      route.fulfill({ json: { entity_type: 'VEHICLE', fields: [], csv: '' } }),
+    )
+    const failedImportCalls: string[] = []
+    page.on('response', (response) => {
+      if (response.url().includes('/api/imports') && response.status() >= 400) {
+        failedImportCalls.push(`${response.status()} ${response.url()}`)
+      }
+    })
+    page.on('requestfailed', (request) => {
+      if (request.url().includes('/api/imports')) failedImportCalls.push(`failed ${request.url()}`)
+    })
     await page.goto(`/settings/data-import?job=${mock.id}`)
+    return failedImportCalls
   }
 
   test('an implausible mileage is an error row that names the field', async ({ page }, testInfo) => {
     const flowErrors = trackFlowErrors(page)
-    await openJob(page, { totals: { rows: 2, create: 1, update: 0, skip: 0, error: 1 } }, [
+    const failedImportCalls = await openJob(page, { totals: { rows: 2, create: 1, update: 0, skip: 0, error: 1 } }, [
       plannedRow(1, null),
       errorRow(2, 'IMPORT_MILEAGE_INVALID', 'mileage'),
     ])
@@ -1409,11 +1426,12 @@ test.describe('AUT-3479: vehicle import with a value out of range (375px)', () =
       contentType: 'image/png',
     })
     expect(flowErrors.consoleErrors).toEqual([])
+    expect(failedImportCalls).toEqual([])
   })
 
   test('a row that fails during apply leaves the other rows imported', async ({ page }, testInfo) => {
     const flowErrors = trackFlowErrors(page)
-    await openJob(
+    const failedImportCalls = await openJob(
       page,
       { status: 'APPLIED', totals: { rows: 3, create: 2, update: 0, skip: 0, error: 1 } },
       [plannedRow(1, 'v-1'), errorRow(2, 'NUMERIC_VALUE_OUT_OF_RANGE'), plannedRow(3, 'v-3')],
@@ -1428,17 +1446,25 @@ test.describe('AUT-3479: vehicle import with a value out of range (375px)', () =
       contentType: 'image/png',
     })
     expect(flowErrors.consoleErrors).toEqual([])
+    expect(failedImportCalls).toEqual([])
   })
 
   test('an aborted import shows which rows were created', async ({ page }, testInfo) => {
     const flowErrors = trackFlowErrors(page)
-    await openJob(
+    const failedImportCalls = await openJob(
       page,
-      { status: 'FAILED', totals: { rows: 2, create: 1, update: 0, skip: 0, error: 0 } },
+      {
+        status: 'FAILED',
+        totals: { rows: 2, create: 1, update: 0, skip: 0, error: 0 },
+        written: { create: 1, update: 0 },
+        undoable: true,
+      },
       [plannedRow(1, 'v-1'), plannedRow(2, null)],
     )
 
-    await expect(page.getByTestId('import-failed-written')).toBeVisible()
+    await expect(page.getByTestId('import-failed-written')).toContainText(
+      DE_SETTINGS.dataImport.result.writtenUndoHint,
+    )
     await expect(page.getByTestId('import-row-state-1')).toHaveText(dryRunText.rowState.created)
     await expect(page.getByTestId('import-row-state-2')).toHaveText(dryRunText.rowState.notCreated)
     await page
@@ -1450,6 +1476,7 @@ test.describe('AUT-3479: vehicle import with a value out of range (375px)', () =
       contentType: 'image/png',
     })
     expect(flowErrors.consoleErrors).toEqual([])
+    expect(failedImportCalls).toEqual([])
   })
 })
 
