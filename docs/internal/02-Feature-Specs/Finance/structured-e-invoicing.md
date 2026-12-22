@@ -65,12 +65,24 @@ Resolve the persisted document site, its seller, the effective billed customer a
 | Origin | 380 for invoices, 381 for positive seller credits with one BG-3 number and date. Preserve original immutable allocations and remaining quantity checks. Block unsupported originals before CN allocation. A collective v3 line requires one authorized order allocation and applicable vehicle ID. Keep [collective activation](fleet-monthly-collective-invoicing.md) independent. |
 | Public projection | Only typed allowlisted facts enter CII. Omit internal notes, custom fields, accounting allocations and every margin field. Reject margin mode before serialization. No automatic conversion of PDF-visible data. |
 
+### Renderer prerequisite and license boundary
+
+[ADR-0055](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md) governs every renderer. AUT-4291 A → B → C is a mandatory first block for AUT-4298. No hybrid job runs until the entire catalog, preview and direct callers have moved, the browser-free image passes its negative dependency guard and immutable historical reads pass. Preserve the existing eleven Slice 1 issues. Numbering and XML work may proceed independently.
+
+| AUT-4291 checkpoint | Acceptance evidence |
+|---|---|
+| A · Foundation | Pin Typst 0.15.1 by platform digest, strict JSON and isolated root, denied network, hard timeout, shared modules, standard-v1, font and ICC hashes. Prove injection and isolation controls. |
+| B · Templates after A | Every ADR-0055 inventory row and preview passes localized visual and text fixtures including long fields, signatures, transparent logos, legacy snapshots and an unchanged historical archive. Record layout approval. |
+| C · Removal after B | Switch every caller together. Remove browser code, runtime packages, headless shell, browser-only OS dependencies and backend Docker/CI setup. Assert no transitive browser or binary in the image. Keep unrelated web E2E tooling. |
+
+**Release inventory.** [Typst 0.15.1](https://github.com/typst/typst/blob/v0.15.1/Cargo.toml) Apache-2.0, pikepdf 10.18.5 MPL-2.0, qpdf 12.4.2 Apache-2.0, CPython 3.13.6 PSF-2.0, factur-x 7.10 BSD-3-Clause, acp-sans-v1 Noto Sans 5.2.7 OFL-1.1 and Typst’s embedded sRGB v4.2 CC0-1.0. The [dependency and asset inventory](structured-e-invoicing-spike.md#license-and-asset-inventory) includes measured hashes, native and transitive notices and separate test tools. Require zero AGPLv3 components and no proprietary fallback fonts. Block deployment until the actual Linux SBOM, notices, qpdf version discrepancy and hashes are reviewed.
+
 ### Cloud Run execution boundaries
 
 | Service | Resource and execution contract |
 |---|---|
-| `pdf-worker` | At least 1 vCPU and **1 GiB RAM**, `concurrency = 1`. Render one document with Chromium, close the browser and release its process tree, then invoke pikepdf/qpdf. No overlapping render and packaging, JVM, KoSIT sidecar or per-document veraPDF call. The 400.68 MiB Windows render peak leaves too little proven headroom at 512 MiB for the Linux image, Node.js, buffers and runtime variance. This is a sizing floor, not a measured Linux peak. |
-| Private KoSIT validator | Separate Cloud Run service, initially 1 vCPU, 512 MiB, `concurrency = 1`, one validation thread, `-Xmx224m`, `-XX:ActiveProcessorCount=1`, `-XX:+UseSerialGC`. Production `min-instances >= 1`. The cold CLI took 18.253 s. Load the pinned rules and pass a known validation probe before readiness. Reject traffic while warming. Keep schema, code-list and Schematron resolution offline. |
+| `pdf-worker` | Target 1 vCPU and **512 MiB**. Start at `concurrency = 1`. Measure 2 and higher under G1 before enabling parallel jobs. Typst exits before pikepdf/qpdf runs for that job. No browser, JVM, KoSIT sidecar or per-document veraPDF call. |
+| Private KoSIT validator | Separate Cloud Run service, initially 1 vCPU, 1 GiB, `concurrency = 1`, one validation thread, `-Xmx224m`, `-XX:ActiveProcessorCount=1`, `-XX:+UseSerialGC`. Production `min-instances >= 1`. The cold CLI took 18.253 s. Load the pinned rules and pass a known validation probe before readiness. Reject traffic while warming. Keep schema, code-list and Schematron resolution offline. |
 
 Only the `core-api` service identity may invoke the validator during lock-free preflight. Use internal ingress with a verified internal route, disable unauthenticated invocation and grant `roles/run.invoker` only to that identity on this service. Require a Google-signed OIDC ID token with the validator service URL as audience. Reject missing or mismatched tokens. Neither browser clients nor workers have invocation rights. No public raw daemon port. Use the [Cloud Run service identity contract](https://docs.cloud.google.com/run/docs/authenticating/service-to-service).
 
@@ -99,7 +111,7 @@ The TypeScript gate and serializer are local and deterministic. Assign the actua
 Use separate state machines. Financial status never depends on a delivery callback.
 
 - Publication moves from STAGED to VERIFYING to READY. A transient failure moves to RETRYABLE. A mismatch goes to QUARANTINED and requires an authorized review. Claim work with a lease and compare state/version on completion. Expired claims resume the existing publication.
-- Save the canonical bytes before dispatch. Upload XML with create-only generation precondition. ZUGFeRD additionally requires the full PDF/A-3b with embedded identical XML. Reuse the HTML layout and approved fonts. Before publishing, the JVM-free worker checks the sRGB OutputIntent, PDF/A identification (part 3, conformance B), Factur-X XMP including filename, type, version and level, catalog AF and name-tree identity, and `/AFRelationship /Alternative`. Re-extract the sole `factur-x.xml` and compare its SHA-256 to the committed canonical XML digest. Quarantine any mismatch. These checks do not certify full PDF/A conformance. XRechnung delivers standalone XML.
+- Save the canonical bytes before dispatch. Upload XML with create-only generation precondition. ZUGFeRD additionally requires the full PDF/A-3b with embedded identical XML. Use native Typst PDF/A-3b with the approved modules, fonts and sRGB output intent. Before publishing, the JVM-free worker checks the sRGB OutputIntent, PDF/A identification (part 3, conformance B), Factur-X XMP including filename, type, version and level, catalog AF and name-tree identity, and `/AFRelationship /Alternative`. Re-extract the sole `factur-x.xml` and compare its SHA-256 to the committed canonical XML digest. Quarantine any mismatch. These checks do not certify full PDF/A conformance. XRechnung delivers standalone XML.
 - Persist the intended hybrid bytes or an immutable staging reference and digest before upload. A fresh rendering can change metadata. Recover lost acknowledgements by reading the expected key and verifying generation, content digest and document binding. Never substitute a newly rendered object. No partial downloads, stale cached PDF fallback or archive overwrite.
 - One dispatch record per document, recipient and idempotency key. Only READY can queue email. Recheck role, authorized site, recipient, consent, profile and delivery window on dispatch. Reuse an existing message key on retry. An ambiguous provider outcome enters review until reconciled. A new intentional resend is a separate audited action. No XML or bearer links in generic events or logs.
 
@@ -184,14 +196,15 @@ Use German and English strings, shared status badges, top-right page actions, 75
 
 ### Mandatory production activation gates
 
-**Both gates must pass before Slice 1 production activation.** Record evidence against the exact release and seller approval. Failure, missing evidence or a changed image or bundle invalidates the affected approval. Existing mandatory issuance blocks stay in force.
+**All three gates must pass before Slice 1 production activation.** Record evidence against the exact release and seller approval. Failure, missing evidence or a changed image or bundle invalidates the affected approval. Existing mandatory issuance blocks stay in force.
 
 | Gate | Required evidence | Slice 1 ownership |
 |---|---|---|
-| G1 · Linux Cloud Run | Run the actual shipping images with the sizing above. Record cold start to readiness, warm p50/p95/max, queue wait, cgroup peak including children, timeouts, restarts and lock duration under collisions. Exercise a cold replacement, the 100-line pair and the largest approved fixture. Require no OOM or unexpected restart, sequential browser exit before packing, a warm p95 within the 3,000 ms budget and controlled timeout without number loss. Verify the deployed IAM boundary and approved font inventory. | AUT-4291 and AUT-4298 qualify the worker. AUT-4290 and AUT-4295 qualify the validator and preflight. |
+| G1 · Linux Cloud Run | Run the actual shipping images with the sizing above. Record cold start to readiness, warm p50/p95/max, queue wait, cgroup peak including children, timeouts, restarts and lock duration under collisions. Exercise a cold replacement, the 100-line pair and the largest approved fixture at concurrency 1 and at least 2 on the worker. Require no OOM or unexpected restart, compiler exit before packing, verified memory headroom at the selected concurrency, a warm validator p95 within the 3,000 ms budget and controlled timeout without number loss. Verify the deployed IAM boundary and approved font inventory. | AUT-4291 and AUT-4298 qualify the worker. AUT-4290 and AUT-4295 qualify the validator and preflight. |
 | G2 · Complete FeRD bundle | Pin the full ZUGFeRD 2.6 / Factur-X 1.10 EN 16931 XSD, Schematron and code lists by version and checksums. Run positive 380 and 381 fixtures and negative controls for unit, totals, profile and XMP. Bind the actual rule evidence and require the separate veraPDF release suite. Neither the 1.09 XSD nor generic EN 16931 CII acceptance closes this gate. | AUT-4290 owns the bundle. AUT-4293, AUT-4296 and AUT-4298 supply fixtures. |
+| G3 · Human acceptance | Record named, dated design and tax-adviser approval of the release fixtures per seller. Check branding, legibility, pagination, legal text, totals, BG-3, margin PDF exclusion from XML and recipient eligibility. Reapprove affected releases. | AUT-4291 owns visual parity. AUT-4298 collects final hybrid sign-off. |
 
-AUT-4292 must reject activation until both proofs exist. AUT-4300 verifies the same release evidence before enabling delivery. These are acceptance criteria for existing issues, independent of their scheduling dependencies.
+AUT-4292 must reject activation until all three proofs exist. AUT-4300 verifies the same release evidence before enabling delivery. These are acceptance criteria for existing issues, independent of their scheduling dependencies.
 
 ## Open Questions
 
@@ -211,12 +224,12 @@ AUT-4292 must reject activation until both proofs exist. AUT-4300 verifies the s
 |---|---|---|---|
 | 1.1 | [AUT-4289](https://linear.app/auto-core-platform/issue/AUT-4289) Pflicht, Übergangsregel und Empfängervorgaben je Gesellschaft prüfen | — | — |
 | 1.2 | [AUT-4290](https://linear.app/auto-core-platform/issue/AUT-4290) Profilregister, CII-Verträge und KoSIT-Prüfpakete einrichten | — | G1 + G2 |
-| 1.3 | [AUT-4291](https://linear.app/auto-core-platform/issue/AUT-4291) PDF/A-3b-Konvertierung und Lizenzen am Worker-Port nachweisen | — | G1 |
-| 1.4 | [AUT-4292](https://linear.app/auto-core-platform/issue/AUT-4292) Verkäufer-, Käufer- und Zahlungsdaten in Einstellungen und Belegen erfassen | AUT-4289, AUT-4290 | Enforce G1 + G2 |
+| 1.3 | [AUT-4291](https://linear.app/auto-core-platform/issue/AUT-4291) Typst 0.15.1 für alle PDF-Vorlagen einführen und Chromium entfernen | A → B → C internally | G1 + G3 layout |
+| 1.4 | [AUT-4292](https://linear.app/auto-core-platform/issue/AUT-4292) Verkäufer-, Käufer- und Zahlungsdaten in Einstellungen und Belegen erfassen | AUT-4289, AUT-4290 | Enforce G1 + G2 + G3 |
 | 1.5 | [AUT-4293](https://linear.app/auto-core-platform/issue/AUT-4293) STANDARD-Rechnungen aus eingefrorenen Fakten in CII übersetzen | AUT-4292 | G2 |
 | 1.6 | [AUT-4295](https://linear.app/auto-core-platform/issue/AUT-4295) Vorprüfung und atomare Nummernvergabe für alle Ausstellungswege absichern | AUT-4293 | G1 |
 | 1.7 | [AUT-4296](https://linear.app/auto-core-platform/issue/AUT-4296) Rechnungskorrekturen als CII-Gutschrift 381 ausgeben | AUT-4295 | G2 |
 | 1.8 | [AUT-4297](https://linear.app/auto-core-platform/issue/AUT-4297) Sammelrechnungen auf unveränderliche v3-Quellen abbilden | AUT-4295, AUT-652 | — |
-| 1.9 | [AUT-4298](https://linear.app/auto-core-platform/issue/AUT-4298) Hybride im bestehenden PDF-Worker erstellen und prüfen | AUT-4291, AUT-4296 | G1 + G2 |
+| 1.9 | [AUT-4298](https://linear.app/auto-core-platform/issue/AUT-4298) Hybride im reinen Typst-Worker erstellen und prüfen | AUT-4291 (A–C), AUT-4296 | G1 + G2 + G3 |
 | 1.10 | [AUT-4299](https://linear.app/auto-core-platform/issue/AUT-4299) XML, Hybrid und Nachweise ohne Überschreiben archivieren | AUT-4295 | — |
-| 1.11 | [AUT-4300](https://linear.app/auto-core-platform/issue/AUT-4300) Geprüfte E-Rechnungen herunterladen und per Outbox zustellen | AUT-4298, AUT-4299 | Enforce G1 + G2 |
+| 1.11 | [AUT-4300](https://linear.app/auto-core-platform/issue/AUT-4300) Geprüfte E-Rechnungen herunterladen und per Outbox zustellen | AUT-4298, AUT-4299 | Enforce G1 + G2 + G3 |

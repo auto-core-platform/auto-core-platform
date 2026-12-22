@@ -8,7 +8,7 @@ tags: [finance, spike, pdf, en-16931]
 
 # Structured E-Invoicing — packaging, preflight and numbering spike
 
-**Decision for the [outbound specification](structured-e-invoicing.md).** Keep the ACP HTML layout and select pikepdf/qpdf post-processing behind the worker port. No commercial SDK is needed for the tested path. Run KoSIT warm and separately from Chromium and the NestJS runtime. Use one in-flight job per instance, at least 1 GiB for the PDF worker and a private, prewarmed KoSIT service. A read-only sequence preview is viable but cannot guarantee the next allocation. Never validate under the sequence lock.
+**Decision for the [outbound specification](structured-e-invoicing.md).** Complete [ADR-0055](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md) before hybrid packaging. Typst 0.15.1 is the only renderer. Use pikepdf/qpdf for hybrids and a separate warm private KoSIT service outside locks. No commercial SDK. A sequence preview reserves nothing.
 
 The local evidence supports a prototype. It does **not** certify Factur-X 1.10 or production fit on Cloud Run. No customer data, production credentials or cloud resources were used.
 
@@ -16,7 +16,27 @@ The local evidence supports a prototype. It does **not** certify Factur-X 1.10 o
 
 Baseline [334c5409a](https://github.com/auto-core-platform/auto-core-platform/commit/334c5409a81c68c191d92da5e1b773bd053f5c0a), Windows x64, Node 22.18, Python 3.13, Java 21.0.8. The launcher restricted affinity to one logical CPU and assigned the child process tree to a Windows Job Object with a 512 MiB commit limit. Timings use a monotonic wall clock. Peaks are Job Object committed memory, including child processes after assignment, excluding the launcher. Child assignment follows process creation. This is neither Linux cgroup memory nor a Cloud Run CPU quota. Localhost client overhead is included in warm samples. No production API, queue, storage, concurrent tenants or cold container startup were simulated.
 
-## PDF/A-3b and embedded CII
+## Typst 0.15.1 and standard-v1
+
+[Source and reproduction](typst-spike/README.md). Three DE snapshots derived from the same synthetic branded fixture, each with 100 long lines. The template renders seller, buyer, vehicle, bank, service and issue dates, due date, terms where applicable, notes, repeated headers, totals and page counters. Both frozen band colours and the transparent 120 × 360 PNG are present. Decorative text is measured and ellipsized within 80 mm/two lines and 100 mm/one line. The credit shows Stornorechnung and the original number and date matching BG-3. The margin case contains the DE legal note and gross only. It never enters CII or packaging.
+
+| Two runs, one logical CPU | Wall ms (A / B) | Peak committed MiB (A / B) | Pages | Final bytes (B) |
+|---|---:|---:|---:|---:|
+| Invoice 380 compile | 128 / 601 | 21.54 / 21.28 | 7 | 137724 |
+| Credit 381 compile | 123 / 118 | 21.20 / 21.36 | 7 | 138373 |
+| MARGIN_SCHEME PDF compile | 123 / 118 | 22.26 / 21.61 | 7 | 122399 |
+| pikepdf/qpdf package and check both hybrids | 487 / 604 | 40.54 / 40.26 | — | included above |
+| veraPDF 1.30.4 profile 3b, all three in one JVM | 5953 / 6383 | 275.33 / 275.20 | 21 | 3 compliant |
+
+Run A used the initial decompressed fonts. Run B rebuilt the assets with the supplied scripts and preserved font timestamps. The first compilation in B exceeded 150 ms. The cause was not isolated. A separate replay from the source set passed all checks with compiler times of 147, 125 and 122 ms and identical final lengths to B. Each row measures a separate process tree. Compiler time excludes the API, queue, preparation, packing and rasterization. No endpoint latency, concurrent capacity or Linux sizing is established. The local harness limits file roots and disables system and embedded font discovery. Network isolation and sandbox escape tests remain release-image work.
+
+A fixed template reads JSON as data. Literal panic and read calls, dollar, at sign, brackets, backslash and a newline survive extraction. Checks cover all counters, repeated table headings, logo soft masks, Noto Sans subsets, row order, totals, BG-3 and margin exclusion. An initial misplaced footer passed veraPDF and failed the text check. Fixed margins restored all counters. Inspect human-approved raster baselines before release.
+
+Both hybrids pass Factur-X XMP, sole attachment, AF identity and Alternative relationship checks. Re-extraction matched the canonical SHA-256 values below, unchanged from the baseline. The generic CII checks remain insufficient for the full FeRD profile.
+
+## Historical Chromium control only
+
+The following measurements and CSS checks predate the renderer decision. They are retained for offline comparison only. No browser fallback or transition deployment is planned.
 
 Derived the invoice and full credit from the actual [branding fixture builder](../../../../apps/core-api/scripts/document-branding-visual-fixtures.ts) and [render test](../../../../apps/core-api/test/invoice-branding-render.e2e-spec.ts). Used `de-standard-tall-logo-ten-pages`, 100 long lines, transparent 120 × 360 PNG, primary and secondary bands, bundled fonts, long seller fields and the credit adapter. Set fixture VAT to 19%, net EUR 10,000, tax EUR 1,900 and gross EUR 11,900, with the original invoice number on the credit. Injected alternating rgba backgrounds, inset shadows and 0.93 opacity. Executed ACP HTML and header/footer helpers with Playwright Core 1.66.1 and Chromium 159 headless shell. Both documents produced **11 pages**. This harness bypassed NestJS and the production storage and dispatch services.
 
@@ -45,6 +65,8 @@ Measurements are independent. Do not sum isolated peaks or use the lower sequent
 
 ## License and asset inventory
 
+**Selected renderer.** Typst 0.15.1 Apache-2.0, Windows x64 executable SHA-256 `081217a463adb006f8894b44227fe4b9c9e91fc85f5463d5948e8370db9bb31e`. All final output intents contain the same 480-byte sRGB v4.2 profile supplied by Typst, embedded copyright field CC0, SHA-256 `c56e1685d888f5edb92fe07f2750f387f8fe8e91b32ff8fb0b56bfbbb9458353`. Preserve this profile through packaging. No GPL or AGPL ICC file. acp-sans-v1 uses only the manifest’s Noto Sans Regular and Bold Latin subsets (OFL-1.1), decompressed with fontTools 4.69.1 MIT and Brotli 1.2.1 MIT. Require Latin Extended coverage and glyph checks across the full corpus before deployment. No Consolas in the Typst results.
+
 Evidence comes from the installed distributions, wheel notices, runtime versions, fixture sources and both final PDF objects. Separate the Python packaging environment from the renderer, benchmark and validator environments. The packaging experiment invoked no AGPL component. Rebuild the inventory from the selected Linux image before release.
 
 | Packaging dependency | Installed version and license |
@@ -57,14 +79,14 @@ Evidence comes from the installed distributions, wheel notices, runtime versions
 | Metadata and validation helpers | factur-x 7.10 BSD-3-Clause, pypdf 7.4.2 BSD-3-Clause, iso4217 1.16.20260101 public domain, python-stdnum 2.2 LGPL-2.1-or-later, packaging 26.4 Apache-2.0 or BSD-2-Clause. |
 | Transitive HTTP libraries | requests 2.34.2 Apache-2.0, certifi 2026.11.20 MPL-2.0, charset-normalizer 3.5.3 MIT, idna 3.22 BSD-3-Clause and urllib3 2.8.1 MIT. The packer reads local data only. |
 
-**ICC provenance.** The packer called `ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()` through Pillow and [Little CMS](https://github.com/mm2/Little-CMS/blob/master/LICENSE). Both embedded ICC v4.4 streams identify themselves as `sRGB built-in` and carry the literal rights notice `No copyright, use freely`. The library is MIT licensed. No GPL or AGPL ICC file was used. SHA-256 of the extracted output intents:
+**Historical Chromium control only — ICC provenance.** The packer called `ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()` through Pillow and [Little CMS](https://github.com/mm2/Little-CMS/blob/master/LICENSE). Both embedded ICC v4.4 streams identify themselves as `sRGB built-in` and carry the literal rights notice `No copyright, use freely`. The library is MIT licensed. No GPL or AGPL ICC file was used. SHA-256 of the extracted output intents:
 
 - Invoice: `c3dd287ef62e72bfc01286d259263b45ab156bbeec4a4bc4cae1d2edd6af26b4`
 - Credit: `91c92fe27020892347cae2d459d7924fccc457dc5c624467de47fdce25cc0e69`
 
 The two generated profiles differ at byte level. Pin an approved ICC byte sequence and checksum for production.
 
-**Fonts.** Both outputs embed TrueType subsets of Noto Sans Regular and Bold from @fontsource/noto-sans 5.2.7 under [OFL-1.1](../../../../apps/core-api/src/document-branding/assets/FONT-LICENSE.txt). The [manifest](../../../../apps/core-api/src/document-branding/assets/font-manifest.json) pins Latin and Latin Extended WOFF2 assets. Both outputs also embed Consolas via the VIN's generic monospace CSS. Consolas is proprietary under the Microsoft Windows font terms. [Document embedding and redistribution](https://learn.microsoft.com/en-us/typography/fonts/font-faq) require separate review. Do not ship the Windows font in Linux. Pin an approved open font for this fallback and assert embedded font names on the Linux fixtures.
+**Historical Chromium control only — fonts.** Both outputs embed TrueType subsets of Noto Sans Regular and Bold from @fontsource/noto-sans 5.2.7 under [OFL-1.1](../../../../apps/core-api/src/document-branding/assets/FONT-LICENSE.txt). The [manifest](../../../../apps/core-api/src/document-branding/assets/font-manifest.json) pins Latin and Latin Extended WOFF2 assets. Both outputs also embed Consolas via the VIN's generic monospace CSS. Consolas is proprietary under the Microsoft Windows font terms. [Document embedding and redistribution](https://learn.microsoft.com/en-us/typography/fonts/font-faq) require separate review. Do not ship the Windows font in Linux. Pin an approved open font for this fallback and assert embedded font names on the Linux fixtures.
 
 **Separate tooling.** Node.js 22.18.0 (MIT core plus third-party notices), Chromium 159 (BSD-3-Clause core plus third-party notices), Playwright Core 1.66.1, sharp 0.35.6, reflect-metadata 0.2.2 and rxjs 7.8.2 (Apache-2.0), esbuild 0.28.2, @napi-rs/canvas 1.2.1, @nestjs/common 12.7.6, @sentry/node 11.29.0, decimal.js 10.6.0, i18next 27.2.16 and luxon 3.7.2 (MIT) were installed for fixture generation. The harness used psutil 7.2.2 BSD-3-Clause, pywin32 312 PSF, pypdfium2 5.16.0 Apache-2.0 or BSD-3-Clause with PDFium dependency notices, psycopg and psycopg-binary 3.3.10 LGPL-3.0-only, tzdata 2026.6 Apache-2.0 and PostgreSQL 17.11 PostgreSQL License. jdk4py 21.0.8.2 declares GPLv2 with the bundled JDK's Classpath exception on applicable files. KoSIT Validator 1.6.3 is Apache-2.0. [veraPDF](https://verapdf.org/home/) 1.30.4 is GPL-3.0-or-later or MPL-2.0-or-later. Keep these JVM tools out of the PDF image.
 
@@ -98,4 +120,4 @@ Instants were 2026-12-31 22:59:59Z and 23:00:00Z. The first allocation was seede
 
 ## Release blockers
 
-G1 requires actual Linux Cloud Run runs at concurrency one with a PDF worker of at least 1 GiB and a separate warm KoSIT service initially at 512 MiB. G2 requires the complete pinned FeRD 2.6 / Factur-X 1.10 Schematron bundle. Measure cold and warm starts, queue wait, cgroup peak, memory pressure, timeouts and lock duration under collisions. Include year rollover, simultaneous creation of a missing series, stale profile revisions and retry exhaustion. Validate signed-off profile packages and actual production XML against the rendered document. No production activation follows from this spike.
+G1 requires actual Linux Cloud Run runs at concurrency one and higher on the 512 MiB Typst worker and a separate warm 1 GiB KoSIT service with production minimum one instance. G2 requires the complete pinned FeRD 2.6 / Factur-X 1.10 Schematron bundle. G3 requires human layout and seller-specific tax-adviser acceptance. Measure cold and warm starts, queue wait, cgroup peak, memory pressure, timeouts and lock duration under collisions. Include year rollover, simultaneous creation of a missing series, stale profile revisions and retry exhaustion. Validate signed-off profile packages and actual production XML against the rendered document. No production activation follows from this spike.
