@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import {
   WorkshopBookingRequestStatus,
+  WorkshopOrderStatus,
   type Prisma,
   type WorkshopHoliday,
   type WorkshopOpeningHour,
@@ -81,23 +82,6 @@ export function contactWorkshopError(): ConflictException {
   });
 }
 
-/** An unexpired hold, or an accepted request, counts as an online booking (ADR-0041 §6). */
-function onlineBookingWhere(
-  ctx: CapacityContext,
-): Prisma.WorkshopBookingRequestWhereInput {
-  return {
-    tenant_id: ctx.site.tenantId,
-    site_id: ctx.site.siteId,
-    OR: [
-      {
-        status: WorkshopBookingRequestStatus.HELD,
-        hold_expires_at: { gt: ctx.now },
-      },
-      { status: WorkshopBookingRequestStatus.ACCEPTED },
-    ],
-  };
-}
-
 function localDayBounds(ctx: CapacityContext): {
   isoDate: string;
   start: Date;
@@ -125,6 +109,45 @@ function localDayBounds(ctx: CapacityContext): {
       0,
     ),
   };
+}
+
+type BookedWindow = {
+  scheduled_start_at: Date | null;
+  scheduled_end_at: Date | null;
+};
+
+/**
+ * ADR-0041 §6: the online bookings of one local day are the unexpired holds plus the orders created from an online
+ * request. An accepted booking counts through its order (AUT-3781): on the order's current day, not once it is
+ * cancelled, and a request added to an existing order never counts.
+ */
+async function findOnlineBookingsOfDay(
+  ctx: CapacityContext,
+  day: { start: Date; end: Date },
+): Promise<BookedWindow[]> {
+  const startsThatDay = { gte: day.start, lt: day.end };
+  const select = { scheduled_start_at: true, scheduled_end_at: true } as const;
+  const holds = await ctx.tx.workshopBookingRequest.findMany({
+    where: {
+      tenant_id: ctx.site.tenantId,
+      site_id: ctx.site.siteId,
+      scheduled_start_at: startsThatDay,
+      status: WorkshopBookingRequestStatus.HELD,
+      hold_expires_at: { gt: ctx.now },
+    },
+    select,
+  });
+  const orders = await ctx.tx.workshopOrder.findMany({
+    where: {
+      tenant_id: ctx.site.tenantId,
+      site_id: ctx.site.siteId,
+      scheduled_start_at: startsThatDay,
+      online_booking_request_id: { not: null },
+      status: { not: WorkshopOrderStatus.CANCELLED },
+    },
+    select,
+  });
+  return [...holds, ...orders];
 }
 
 function bookableMinutesOfDay(ctx: CapacityContext, isoDate: string): number {
@@ -177,13 +200,7 @@ export async function assertWithinOnlineLimits(
   }
 
   const day = localDayBounds(ctx);
-  const sameDay = await ctx.tx.workshopBookingRequest.findMany({
-    where: {
-      ...onlineBookingWhere(ctx),
-      scheduled_start_at: { gte: day.start, lt: day.end },
-    },
-    select: { scheduled_start_at: true, scheduled_end_at: true },
-  });
+  const sameDay = await findOnlineBookingsOfDay(ctx, day);
   if (sameDay.length + 1 > ctx.site.dailyOnlineCap) {
     throw contactWorkshopError();
   }

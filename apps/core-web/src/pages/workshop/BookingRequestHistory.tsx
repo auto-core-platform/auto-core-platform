@@ -51,6 +51,18 @@ export function useHistoryView() {
   return { tab, q, draft, setDraft, setTab }
 }
 
+/** AUT-3791: shown only when staff booked another start than the customer asked for. */
+function RequestedSlotRow({ requestedStartAt }: { requestedStartAt: string | null }) {
+  const { t } = useTranslation('workshop')
+  if (!requestedStartAt) return null
+  return (
+    <div className="flex flex-wrap gap-x-2">
+      <dt className="text-muted-foreground">{t('bookingRequests.slotRequested')}</dt>
+      <dd>{formatDateTime(requestedStartAt)}</dd>
+    </div>
+  )
+}
+
 function HistoryCard({ item }: { item: BookingRequestHistoryItem }) {
   const { t } = useTranslation('workshop')
   return (
@@ -72,6 +84,7 @@ function HistoryCard({ item }: { item: BookingRequestHistoryItem }) {
             <dt className="text-muted-foreground">{t('bookingRequests.type')}</dt>
             <dd>{item.appointmentTypeName}</dd>
           </div>
+          <RequestedSlotRow requestedStartAt={item.requestedStartAt} />
           {item.slotStartAt ? (
             <div className="flex flex-wrap gap-x-2">
               <dt className="text-muted-foreground">

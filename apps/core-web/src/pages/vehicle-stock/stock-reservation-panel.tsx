@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { NumberField } from '@/components/vehicle-stock/NumberField'
 import { formatCurrency } from '@/lib/utils'
 import {
   defaultReservationUntil,
@@ -45,13 +46,14 @@ import {
   reservedByName,
   reservedCustomerName,
 } from './stock-reservation'
+import { BuyerBlockNotice, useBuyerBlock } from './buyer-block'
 import { toReservedCustomer } from './reserved-customer'
 
 type Confirm = 'change' | 'release' | null
 
 function depositText(deposit: VehicleStockDetail['reservation_deposit']): string {
   if (deposit == null || Number(deposit) === 0) return ''
-  return String(Number(deposit)).replace('.', ',')
+  return String(Number(deposit))
 }
 
 function ReservationDialog({
@@ -73,8 +75,9 @@ function ReservationDialog({
   const [until, setUntil] = useState(() => reservationDay(initial?.reserved_until) ?? defaultReservationUntil(new Date()))
   const [note, setNote] = useState(initial?.reservation_note ?? '')
   const [deposit, setDeposit] = useState(() => depositText(initial?.reservation_deposit))
-  const depositValue = deposit.trim() === '' ? null : Number(deposit.replace(',', '.'))
-  const depositInvalid = depositValue !== null && (!Number.isFinite(depositValue) || depositValue < 0)
+  const buyerBlock = useBuyerBlock(customer?.id, open)
+  const depositValue = deposit === '' ? null : Number(deposit)
+  const depositInvalid = Number.isNaN(depositValue)
 
   const submit = async () => {
     if (!customer) return
@@ -100,6 +103,7 @@ function ReservationDialog({
               {t('reservation.customer')}
             </div>
             <CustomerSearch value={customer} onChange={setCustomer} labelledBy="reservation-customer-label" />
+            <BuyerBlockNotice block={buyerBlock} />
           </div>
           <div>
             <Label htmlFor="reservation-until" className="mb-1 text-xs text-muted-foreground">
@@ -123,13 +127,12 @@ function ReservationDialog({
             <Label htmlFor="reservation-deposit" className="mb-1 text-xs text-muted-foreground">
               {t('reservation.deposit')}
             </Label>
-            <Input
+            <NumberField
+              kind="amount"
               id="reservation-deposit"
-              inputMode="decimal"
               value={deposit}
-              aria-invalid={depositInvalid}
               className="h-11 md:h-9"
-              onChange={(event) => setDeposit(event.target.value)}
+              onValueChange={setDeposit}
             />
           </div>
         </div>
