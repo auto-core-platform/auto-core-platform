@@ -9,6 +9,8 @@ export type ImportJobOptions = {
   include_returned_history?: boolean;
   allow_bin_label_only?: boolean;
   accept_all_price_jumps?: boolean;
+  accept_all_price_losses?: boolean;
+  accepted_loss_row_numbers?: number[];
   accepted_row_numbers?: number[];
   /** Legacy open items: confirms that an older file replaces the newer current snapshot. */
   accept_older_snapshot?: boolean;
@@ -65,6 +67,8 @@ export type ImportJobTotals = {
   skip: number;
   error: number;
   flagged_jumps?: number;
+  price_below_cost?: number;
+  price_no_markup?: number;
   /** Stock opening dry-run valuation against the manifest control sum. */
   stock_value?: {
     total: string;

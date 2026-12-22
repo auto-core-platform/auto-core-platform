@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label'
 import { formatNumber } from '@/lib/format'
 
 import type { ImportEntityTypeUi } from './import-field-labels'
+import { priceLossCount } from './import-price-loss'
 
 export type DataImportApplyDialogProps = {
   open: boolean
@@ -26,11 +27,32 @@ export type DataImportApplyDialogProps = {
   entityType: ImportEntityTypeUi
   acceptAllPriceJumps: boolean
   acceptedRowNumbers: number[]
+  priceLosses?: { acceptAll: boolean; acceptedRowNumbers: number[] }
   isApplying: boolean
   onConfirm: () => void
   olderSnapshotRequired?: boolean
   olderSnapshotAccepted?: boolean
   onOlderSnapshotAcceptedChange?: (accepted: boolean) => void
+}
+
+function ApplyDialogLosses(props: {
+  job: ImportJob | null
+  priceLosses: DataImportApplyDialogProps['priceLosses']
+}) {
+  const { t } = useTranslation(['settings', 'common'])
+  const total = priceLossCount(props.job)
+  if (total === 0) return null
+  const confirmed = props.priceLosses?.acceptAll
+    ? total
+    : (props.priceLosses?.acceptedRowNumbers.length ?? 0)
+  return (
+    <li>
+      {t('dataImport.confirm.priceLosses', {
+        confirmed: formatNumber(confirmed),
+        total: formatNumber(total),
+      })}
+    </li>
+  )
 }
 
 /** Confirmation dialog that applies the dry-run job to the tenant. */
@@ -67,6 +89,7 @@ export function DataImportApplyDialog(props: DataImportApplyDialogProps) {
                     })}
                   </li>
                 ) : null}
+                <ApplyDialogLosses job={job} priceLosses={props.priceLosses} />
               </ul>
               {needsOlderConfirmation ? (
                 <div className="space-y-2 rounded-md border bg-muted/50 p-3">

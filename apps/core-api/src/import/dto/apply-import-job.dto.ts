@@ -22,6 +22,25 @@ export class ApplyImportJobDto {
 
   @ApiPropertyOptional({
     description:
+      'Accept all rows priced below cost or without markup (price list and part imports)',
+    example: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  accept_all_price_losses?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Specific row numbers where a loss price is accepted',
+    type: [Number],
+    example: [3, 4],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsNumber({}, { each: true })
+  accepted_loss_row_numbers?: number[];
+
+  @ApiPropertyOptional({
+    description:
       'Confirm that an open items file older than the current snapshot replaces it',
     example: true,
   })

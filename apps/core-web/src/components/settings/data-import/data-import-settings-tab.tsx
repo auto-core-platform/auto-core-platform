@@ -136,6 +136,7 @@ export function DataImportSettingsTab() {
                   model.wizard.setAcceptAllPriceJumps((prev) => !prev),
                 onToggleRow: model.wizard.toggleRowAcceptance,
               }}
+              priceLosses={model.wizard.priceLosses}
               errorThreshold={model.wizard.errorThreshold}
               onErrorThresholdChange={model.wizard.setErrorThreshold}
               rowFilter={model.wizard.rowFilter}
@@ -169,6 +170,7 @@ export function DataImportSettingsTab() {
             entityType={model.wizard.entityType}
             acceptAllPriceJumps={model.wizard.acceptAllPriceJumps}
             acceptedRowNumbers={model.wizard.acceptedRowNumbers}
+            priceLosses={model.wizard.priceLosses}
             isApplying={model.apply.isPending || model.apply.applyInFlight}
             onConfirm={() => void model.apply.handleApply()}
             olderSnapshotRequired={model.apply.olderSnapshotRequired}

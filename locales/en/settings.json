@@ -2551,7 +2551,9 @@
         "error": "Errors",
         "create": "Create",
         "update": "Update",
-        "skip": "Skip"
+        "skip": "Skip",
+        "belowCost": "Below cost",
+        "noMarkup": "No markup"
       },
       "errorRowsCsv": "Error rows CSV",
       "showing": "Showing {{shown}} of {{total}} rows (page {{page}} of {{pages}})",
@@ -2576,6 +2578,12 @@
       "purged": {
         "title": "Import data purged",
         "description": "The rows for this import have been purged. Please upload the file again."
+      },
+      "priceLosses": {
+        "accept_one": "Confirm loss row ({{count}})",
+        "accept_other": "Confirm loss rows ({{count}})",
+        "acceptedRows": "({{rows}} rows confirmed)",
+        "acceptRow": "Confirm loss"
       }
     },
     "errorReport": {
@@ -2603,7 +2611,8 @@
       "olderSnapshotHint": "The file is older than the current state. Applying replaces it.",
       "olderSnapshotAccept": "I confirm replacing the newer state",
       "olderSnapshotReason": "Confirm the replacement first",
-      "confirm": "Confirm"
+      "confirm": "Confirm",
+      "priceLosses": "Loss rows confirmed: {{confirmed}} of {{total}}"
     },
     "toast": {
       "csvReadFailed": "Could not read CSV file",

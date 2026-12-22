@@ -1,5 +1,8 @@
 import * as React from 'react'
 
+import type { PriceLossAcceptance } from './data-import-loss-acceptance'
+import { useAcceptedRows, usePriceLossAcceptance } from './use-price-loss-acceptance'
+
 import type { ImportJob } from '@/api/imports'
 
 import {
@@ -67,6 +70,7 @@ export type ImportWizardState = {
   setProfileName: (name: string) => void
   acceptAllPriceJumps: boolean
   setAcceptAllPriceJumps: React.Dispatch<React.SetStateAction<boolean>>
+  priceLosses: PriceLossAcceptance
   acceptedRowNumbers: number[]
   fields: ImportFieldDefinition[]
   missingRequired: string[]
@@ -110,7 +114,8 @@ export function useImportWizardState(params: {
   const [appliedJob, setAppliedJob] = React.useState<ImportJob | null>(null)
   const [profileName, setProfileName] = React.useState('')
   const [acceptAllPriceJumps, setAcceptAllPriceJumps] = React.useState(false)
-  const [acceptedRowNumbers, setAcceptedRowNumbers] = React.useState<number[]>([])
+  const [acceptedRowNumbers, setAcceptedRowNumbers, toggleRowAcceptance] = useAcceptedRows()
+  const { priceLosses, resetPriceLosses } = usePriceLossAcceptance()
 
   const fields = React.useMemo(() => getImportFieldsForEntity(entityType), [entityType])
   const missingRequired = validateRequiredMappings(mapping, fields)
@@ -125,7 +130,8 @@ export function useImportWizardState(params: {
     setAppliedJob(null)
     setAcceptAllPriceJumps(false)
     setAcceptedRowNumbers([])
-  }, [])
+    resetPriceLosses()
+  }, [resetPriceLosses, setAcceptedRowNumbers])
 
   const resetMapping = React.useCallback(() => {
     setMapping({})
@@ -148,12 +154,6 @@ export function useImportWizardState(params: {
     setOptions((prev) => ({ ...prev, ...patch }))
   }, [])
 
-  const toggleRowAcceptance = React.useCallback((rowNo: number, accepted: boolean) => {
-    setAcceptedRowNumbers((prev) =>
-      accepted ? [...prev, rowNo] : prev.filter((number) => number !== rowNo),
-    )
-  }, [])
-
   const applyCsvSelection = React.useCallback((selection: ImportCsvSelection) => {
     setFile(selection.file)
     setCsvHeaders(selection.headers)
@@ -169,10 +169,11 @@ export function useImportWizardState(params: {
     setAppliedJob(null)
     setAcceptAllPriceJumps(false)
     setAcceptedRowNumbers([])
+    resetPriceLosses()
     setStep(4)
     setRowFilter('ALL')
     setRowsPage(1)
-  }, [])
+  }, [resetPriceLosses, setAcceptedRowNumbers])
 
   const syncBackgroundJobProgress = React.useCallback((job: ImportJob) => {
     setDryRunJob(job)
@@ -231,13 +232,14 @@ export function useImportWizardState(params: {
       setPreviewRows([])
       setAcceptAllPriceJumps(false)
       setAcceptedRowNumbers([])
+      resetPriceLosses()
       setMapping((job.mapping ?? {}) as Record<string, string>)
       setOptions(restoredOptions)
       setSelectedVendorId(restoredOptions.vendor_id ?? '')
       setFileFingerprint(job.file_sha256 ?? null)
       syncBackgroundJobProgress(job)
     },
-    [syncBackgroundJobProgress],
+    [syncBackgroundJobProgress, resetPriceLosses, setAcceptedRowNumbers],
   )
 
   const applyAppliedResult = React.useCallback((job: ImportJob) => {
@@ -281,6 +283,7 @@ export function useImportWizardState(params: {
     setProfileName,
     acceptAllPriceJumps,
     setAcceptAllPriceJumps,
+    priceLosses,
     acceptedRowNumbers,
     fields,
     missingRequired,

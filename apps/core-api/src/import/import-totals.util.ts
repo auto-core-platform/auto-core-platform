@@ -20,6 +20,14 @@ function isPriceJumpFlagged(row: DryRunTotalsRow): boolean {
   );
 }
 
+function countPriceCheck(totals: ImportJobTotals, check: unknown): void {
+  if (check === 'BELOW_COST') {
+    totals.price_below_cost = (totals.price_below_cost ?? 0) + 1;
+  } else if (check === 'NO_MARKUP') {
+    totals.price_no_markup = (totals.price_no_markup ?? 0) + 1;
+  }
+}
+
 function countAction(totals: ImportJobTotals, action: ImportRowAction): void {
   if (action === ImportRowAction.CREATE) totals.create += 1;
   else if (action === ImportRowAction.UPDATE) totals.update += 1;
@@ -87,6 +95,7 @@ export function computeDryRunTotals(
   for (const row of rows) {
     totals.rows += 1;
     countAction(totals, row.action);
+    countPriceCheck(totals, row.normalized?.price_check);
     if (isPriceJumpFlagged(row)) {
       totals.flagged_jumps = (totals.flagged_jumps ?? 0) + 1;
     }

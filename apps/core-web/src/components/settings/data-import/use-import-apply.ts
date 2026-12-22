@@ -14,18 +14,29 @@ import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import type { ImportEntityTypeUi } from './import-field-labels'
 import { canApplyImport } from './import-wizard-logic'
 
+type LossConfirmation = { acceptAll: boolean; acceptedRowNumbers: number[] }
+
+function buildLossOptions(losses: LossConfirmation | undefined) {
+  if (!losses) return {}
+  if (losses.acceptAll) return { accept_all_price_losses: true }
+  return losses.acceptedRowNumbers.length > 0
+    ? { accepted_loss_row_numbers: losses.acceptedRowNumbers }
+    : {}
+}
+
 function buildApplyPayload(params: {
   entityType: ImportEntityTypeUi
   jobId: string
   acceptAllPriceJumps: boolean
   acceptedRowNumbers: number[]
   acceptOlderSnapshot: boolean
+  priceLosses?: LossConfirmation
 }): ApplyImportJobPayload {
   const olderOptions = params.acceptOlderSnapshot ? { accept_older_snapshot: true } : {}
+  const lossOptions = buildLossOptions(params.priceLosses)
   if (params.entityType !== 'SUPPLIER_PRICE_LIST') {
-    return params.acceptOlderSnapshot
-      ? { jobId: params.jobId, options: olderOptions }
-      : params.jobId
+    const options = { ...olderOptions, ...lossOptions }
+    return Object.keys(options).length > 0 ? { jobId: params.jobId, options } : params.jobId
   }
   return {
     jobId: params.jobId,
@@ -37,6 +48,7 @@ function buildApplyPayload(params: {
           ? params.acceptedRowNumbers
           : undefined,
       ...olderOptions,
+      ...lossOptions,
     },
   }
 }
@@ -86,6 +98,7 @@ export function useImportApply(params: {
   sourceIsCurrent: boolean
   acceptAllPriceJumps: boolean
   acceptedRowNumbers: number[]
+  priceLosses?: LossConfirmation
   onApplied: (job: ImportJob) => void
 }): {
   applyEnabled: boolean
@@ -142,6 +155,7 @@ export function useImportApply(params: {
           acceptAllPriceJumps: params.acceptAllPriceJumps,
           acceptedRowNumbers: params.acceptedRowNumbers,
           acceptOlderSnapshot: olderSnapshotRequired && olderSnapshotAccepted,
+          priceLosses: params.priceLosses,
         }),
       )
       setOlderSnapshotRequired(false)
