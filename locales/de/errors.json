@@ -1157,6 +1157,7 @@
     "VEHICLE_PURCHASE_VIN_INVALID": "Die FIN muss 17 Zeichen haben (A–Z ohne I, O, Q und 0–9).",
     "VEHICLE_PURCHASE_VIN_IN_STOCK": "Dieses Fahrzeug ist bereits im Bestand. Bitte öffnen Sie das vorhandene Fahrzeug.",
     "VEHICLE_PURCHASE_YEAR_INVALID": "Das Baujahr darf nicht nach {{maxYear}} liegen.",
+    "VEHICLE_SALE_CUSTOMER_BLOCKED": "Der Kunde ist gesperrt. Eine Fahrzeugrechnung ist nicht möglich.",
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": "Neu- und Vorführwagen können noch nicht verkauft werden. Verkauft werden nur Gebrauchtfahrzeuge (Differenzbesteuerung).",
     "VEHICLE_SALE_PRICE_INVALID": "Verkaufspreis muss eine Zahl sein.",
     "VEHICLE_SALE_PRICE_REQUIRED": "Verkaufspreis fehlt.",
