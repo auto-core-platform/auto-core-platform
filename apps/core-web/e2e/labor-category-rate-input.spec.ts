@@ -1,6 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_SETTINGS } from './helpers/de-settings';
+import { createMockLaborCategory } from './utils/mock-factories';
 import { mockCommonSettingsApi } from './utils/settings-api-mocks';
 import { trackErrors } from './utils/track-errors';
 
@@ -16,27 +17,8 @@ const NOTATIONS = [
   ['95.50', 95.5],
 ] as const;
 
-type Category = {
-  id: string;
-  name: string;
-  description: null;
-  sort_order: number;
-  parent_id: null;
-  default_hourly_rate: number | null;
-  is_active: boolean;
-  children: never[];
-};
-
-const category = (id: string, name: string, rate: number | null): Category => ({
-  id,
-  name,
-  description: null,
-  sort_order: 10,
-  parent_id: null,
-  default_hourly_rate: rate,
-  is_active: true,
-  children: [],
-});
+const category = (id: string, name: string, rate: number | null) =>
+  createMockLaborCategory({ id, name, default_hourly_rate: rate });
 
 async function json(page: Page, path: string, body: unknown) {
   await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
@@ -45,7 +27,7 @@ async function json(page: Page, path: string, body: unknown) {
 }
 
 /** Stateful category API; `writes` holds every rate the page sent. */
-async function openLabor(page: Page, items: Category[]) {
+async function openLabor(page: Page, items: ReturnType<typeof createMockLaborCategory>[]) {
   const writes: unknown[] = [];
   await page.setViewportSize({ width: 375, height: 812 });
   await mockCommonSettingsApi(page);
@@ -125,11 +107,14 @@ test.describe('AUT-3433: category default hourly rate notation', () => {
     for (const [index, [text, rate]] of NOTATIONS.entries()) {
       await openEdit(page);
       await page.locator('#edit-category-rate').fill(text);
-      if (index === NOTATIONS.length - 1) await shot(page, testInfo, 'aut-3433-rate-edit-dialog-de-375');
       await page.getByRole('button', { name: t.editDialog.submit }).click();
       await expect.poll(() => writes.at(index)).toBe(rate);
       await expect(page.getByRole('alertdialog')).toBeHidden();
     }
+    const saved = page.getByTitle(t.tree.rateTitle);
+    await expect(saved).toHaveText('€ 95,50');
+    await saved.scrollIntoViewIfNeeded();
+    await shot(page, testInfo, 'aut-3433-rate-edit-dialog-de-375');
     expect(errors).toEqual([]);
   });
 
