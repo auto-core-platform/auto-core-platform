@@ -200,7 +200,7 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
     <div className="border rounded-xl bg-muted/40 px-3 py-2">
       <div className="grid grid-cols-[1fr_70px_auto] gap-2">
         <div className="relative">
-          <Input data-list-filter
+          <Input
             ref={itemInputRef}
             value={searchQuery}
             onChange={(e) => changeSearch(e.target.value)}

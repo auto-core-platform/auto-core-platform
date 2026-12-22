@@ -6,8 +6,11 @@
 const edited = new Set<Element>()
 const guards = new Set<() => boolean>()
 
-/** Search and filter boxes only change what is shown; mark those without a matching type or role `data-list-filter`. */
-const FILTER_FIELDS = '[type="search"], [role="searchbox"], [role="combobox"], [role="search"], [data-list-filter]'
+/**
+ * Search and filter boxes only change what is shown; mark those without a matching type or role `data-list-filter`.
+ * A `role="combobox"` alone says nothing: some hold the text that gets saved.
+ */
+const FILTER_FIELDS = '[type="search"], [role="searchbox"], [role="search"], [data-list-filter]'
 
 function remember(event: Event): void {
   const { target } = event

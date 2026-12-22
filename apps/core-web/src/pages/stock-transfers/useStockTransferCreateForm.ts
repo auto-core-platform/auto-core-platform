@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { useAuthSession } from '@/api/auth-session'
 import { useInventory } from '@/api/inventory'
 import { useLocations } from '@/api/locations'
+import { registerUnsavedGuard } from '@/lib/unsaved-input'
 import { useMySites, useSiteDirectory } from '@/api/sites'
 import { buildMemberSiteIdSet, canSuggestSourceBin, resolveDefaultToSiteId } from './stock-transfer-permissions'
 import { useTransferPartStock } from './useTransferPartStock'
@@ -110,6 +111,13 @@ function useTransferDraftLines(initialLines: DraftLine[], setSearchQuery: (query
   return { lines, setLines, focusLineId, clearFocusLine: () => setFocusLineId(null), addLine, updateLine }
 }
 
+/** AUT-3221: picked parts live in state, not in a typed field, so the open dialog reports them itself. */
+function useUnsavedDraftGuard(hasDraft: boolean) {
+  useEffect(() => {
+    if (hasDraft) return registerUnsavedGuard(() => true)
+  }, [hasDraft])
+}
+
 /** Sites, part search and draft lines of the new stock transfer dialog. */
 export function useStockTransferCreateForm(open: boolean, prefill?: StockTransferCreatePrefill) {
   const sessionQuery = useAuthSession()
@@ -132,6 +140,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
   const [searchQuery, setSearchQuery] = useState('')
   const { lines, setLines, focusLineId, clearFocusLine, addLine, updateLine } = useTransferDraftLines(initialDraft(prefill).lines, setSearchQuery)
   const [context, setContext] = useState<TransferContextDraft>(EMPTY_TRANSFER_CONTEXT)
+  useUnsavedDraftGuard(open && lines.length > 0)
 
   const showSourceBin = canSuggestSourceBin(fromSiteId, memberSiteIds)
   const { data: locations = [] } = useLocations({ enabled: open && showSourceBin })
