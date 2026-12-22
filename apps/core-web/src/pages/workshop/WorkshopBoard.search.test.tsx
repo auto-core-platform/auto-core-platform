@@ -201,7 +201,7 @@ describe('WorkshopBoard search and filters', () => {
   it('offers the search over all orders when nothing matches', async () => {
     const { client } = renderBoard('/workshop/board?q=W%20999%20ZZ')
     expect(resultLine()).toHaveTextContent(search.noMatches)
-    expect(allOrdersLink()).toHaveAttribute('href', '/workshop/orders?search=W+999+ZZ')
+    expect(allOrdersLink()).toHaveAttribute('href', '/workshop/orders?search=W+999+ZZ&filter_status=all')
     await laterDayLookupSettled(client, 'success')
     expect(plannedOnLink()).toBeNull()
   })

@@ -31,7 +31,8 @@ export function WorkshopBoardNoMatchLinks({ urlState, boardDay }: WorkshopBoardN
         </Button>
       )}
       <Button variant="outline" size="sm" className="max-md:min-h-11" asChild>
-        <Link to={`/workshop/orders?${new URLSearchParams({ search: query.trim() }).toString()}`}>
+        {/* Without filter_status the order list shows open orders only. */}
+        <Link to={`/workshop/orders?${new URLSearchParams({ search: query.trim(), filter_status: 'all' }).toString()}`}>
           {t('board.search.searchAll')}
         </Link>
       </Button>

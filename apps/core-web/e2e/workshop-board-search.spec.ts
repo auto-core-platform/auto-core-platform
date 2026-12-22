@@ -3,6 +3,7 @@ import { DE_WORKSHOP } from './helpers/de-workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
+import { createMockListResponse } from './utils/mock-factories'
 import { formatLocalDateInZone } from '../src/lib/format/timezone'
 
 const search = DE_WORKSHOP.board.search
@@ -86,9 +87,12 @@ async function openBoard(page: Page, path = '/workshop/board') {
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ data: wanted === 'w-10111t' ? [hit] : [] }),
+      body: JSON.stringify(createMockListResponse(wanted === 'w-10111t' ? [hit] : [])),
     })
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/capped-count'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, isCapped: false }) }),
+  )
   await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate(path)
   await expect(page.getByTestId('workshop-order-card-o4')).toBeVisible()
   return errors
@@ -232,8 +236,15 @@ test.describe('Workshop board search', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    const listRequest = page.waitForRequest((request) => {
+      const url = new URL(request.url())
+      return url.pathname === '/api/workshop/orders' && url.searchParams.get('search') === 'zzzz'
+    })
     await all.click()
     await expect(page).toHaveURL(/\/workshop\/orders\?.*search=zzzz/)
+    // "All orders" includes finished, invoiced and cancelled ones: the list asks for no status.
+    expect(new URL((await listRequest).url()).searchParams.get('statuses')).toBeNull()
+    await expect(page.getByTestId('workshop-order-quick-filter-all')).toHaveAttribute('aria-pressed', 'true')
     expect(errors).toEqual([])
   })
 })
