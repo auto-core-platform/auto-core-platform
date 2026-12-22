@@ -327,26 +327,8 @@ describe('Import background worker (e2e)', () => {
 
   it('answers a re-apply on a running import with 202 instead of IMPORT_APPLY_IN_PROGRESS', async () => {
     const jobId = await uploadBackgroundJob([
-      [
-        'BG-LIVE-1',
-        'PRIVATE',
-        'Lena',
-        'Live',
-        'live1@example.com',
-        '',
-        '',
-        'AT',
-      ],
-      [
-        'BG-LIVE-2',
-        'PRIVATE',
-        'Luis',
-        'Live',
-        'live2@example.com',
-        '',
-        '',
-        'AT',
-      ],
+      ['BG-LIVE-1', 'PRIVATE', 'Lena', 'Live', 'live1@example.com', '', '', 'AT'],
+      ['BG-LIVE-2', 'PRIVATE', 'Luis', 'Live', 'live2@example.com', '', '', 'AT'],
     ]);
 
     const dryRunDone = await runDryRunUntilDone(jobId);
