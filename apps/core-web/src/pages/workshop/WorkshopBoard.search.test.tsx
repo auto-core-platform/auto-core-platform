@@ -8,6 +8,7 @@ import WorkshopBoard from './WorkshopBoard'
 import * as workshopApi from '@/api/workshop'
 import { fetchWithAuth } from '@/api/client'
 import { deWorkshop } from '@/test/de-workshop'
+import { formatLocalDateInZone } from '@/lib/format/timezone'
 
 const accessMock = vi.hoisted(() => ({ current: null as unknown as Access }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessMock.current }))
@@ -59,7 +60,7 @@ const COMPLETED = [
 
 /** Two days after the clock the board uses, so it is always a later day. */
 const LATER = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
-const LATER_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(LATER)
+const LATER_DAY = formatLocalDateInZone(LATER, 'Europe/Vienna')
 
 const listed = (plate: string) => ({
   order_number: 'WO-2026-0020',

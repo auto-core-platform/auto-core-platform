@@ -3,6 +3,7 @@ import { DE_WORKSHOP } from './helpers/de-workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
+import { formatLocalDateInZone } from '../src/lib/format/timezone'
 
 const search = DE_WORKSHOP.board.search
 
@@ -43,7 +44,7 @@ const COMPLETED = ['W-911PS', 'G-500AA'].map((plate, index) => ({
 
 /** The day after tomorrow: never on today's board, whenever the test runs. */
 const LATER = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
-const LATER_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(LATER)
+const LATER_DAY = formatLocalDateInZone(LATER, 'Europe/Vienna')
 const LATER_ORDER = order('o9', 'WO-2026-0009', 'Berger', 'W-10111T', {
   status: 'SCHEDULED',
   scheduledStartAt: LATER.toISOString(),
