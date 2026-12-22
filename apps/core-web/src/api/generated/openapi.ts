@@ -843,7 +843,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Existing bill of the vendor with the same vendor bill number */
+        /** Existing bill of the vendor with the same or a similar vendor bill number */
         get: operations["PurchaseInvoiceController_duplicateCheck"];
         put?: never;
         post?: never;
@@ -3654,6 +3654,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopController_undoOrderNotes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/cancel-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview staged parts and their return bins before cancelling a workshop order (AUT-3124) */
+        get: operations["WorkshopController_getCancelPreview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7538,6 +7555,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tenant-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantMemberController_findAll"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-members/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TenantMemberController_invite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-members/{id}/resend-invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TenantMemberController_resendInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-members/{id}/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantMemberController_getSites"];
+        put: operations["TenantMemberController_setSites"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-members/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["TenantMemberController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["TenantMemberController_update"];
+        trace?: never;
+    };
     "/api/bays": {
         parameters: {
             query?: never;
@@ -8108,86 +8205,6 @@ export interface paths {
         head?: never;
         /** Update runtime operational log level with optional expiration duration */
         patch: operations["AdminLogLevelController_updateLogLevel"];
-        trace?: never;
-    };
-    "/api/tenant-members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["TenantMemberController_findAll"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenant-members/invite": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["TenantMemberController_invite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenant-members/{id}/resend-invite": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["TenantMemberController_resendInvite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenant-members/{id}/sites": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["TenantMemberController_getSites"];
-        put: operations["TenantMemberController_setSites"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenant-members/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["TenantMemberController_remove"];
-        options?: never;
-        head?: never;
-        patch: operations["TenantMemberController_update"];
         trace?: never;
     };
     "/api/tenants/current/locale": {
@@ -11474,7 +11491,7 @@ export interface components {
             quantity: number;
             /**
              * Format: uuid
-             * @description Free-stock bin for unlinked or released items. Required when a linked reservation slice was released.
+             * @description Free-stock bin for unlinked or released items. Defaults to the general bin of the target warehouse.
              */
             locationId?: string;
             /**
@@ -16307,6 +16324,42 @@ export interface components {
             /** @description ISO timestamp of updatedAt immediately after the committed notes edit. */
             expectedUpdatedAt: string;
         };
+        CancelWorkshopOrderPreviewLocationDto: {
+            id: string;
+            code: string;
+            name: string;
+        };
+        CancelWorkshopOrderPreviewItemDto: {
+            reservationId: string;
+            lineItemId: string;
+            itemNo: string | null;
+            description: string;
+            quantity: number;
+            unit: string | null;
+            originLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            defaultLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            resolvedLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            /** @enum {string} */
+            resolutionSource: "origin" | "default" | "none";
+        };
+        CancelWorkshopOrderPreviewResponseDto: {
+            stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
+        };
+        CancelWorkshopOrderReturnLocationDto: {
+            /** Format: uuid */
+            reservationId: string;
+            /** Format: uuid */
+            locationId: string;
+        };
+        CancelWorkshopOrderDto: {
+            /**
+             * Format: uuid
+             * @description Fallback return bin ID for staged parts when no per-reservation override is given.
+             */
+            returnLocationId?: string;
+            /** @description Per-reservation return bin overrides for staged parts. */
+            returnLocations?: components["schemas"]["CancelWorkshopOrderReturnLocationDto"][];
+        };
         CreateWorkshopTaskDto: {
             title: string;
         };
@@ -18450,6 +18503,8 @@ export interface components {
             scheduledDate?: string | null;
             /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */
             blockedByParts: boolean;
+            /** @description True when the task carries the §57a preparation checklist (independent of the task title). Completion needs a verdict on every point. */
+            hasPickerlChecklist?: boolean;
             /** @description Ids of the media this mechanic uploaded for the task that no finding carries yet. */
             mediaIds?: string[];
             /** @description Ids of the mechanic media that an earlier finding of this task already carries. */
@@ -20342,6 +20397,8 @@ export interface components {
             userEmail?: string | null;
             /** @description Display name of the linked login, or null when it has none. */
             userDisplayName?: string | null;
+            /** @description Whether the linked tenant member login is active, or null if no login is linked. */
+            loginActive?: boolean | null;
             /**
              * @description Preferred source language for this employee voice notes (BCP-47).
              * @example pl-PL
@@ -20443,6 +20500,10 @@ export interface components {
             /** Format: date */
             hiredOn?: string | null;
             annualLeaveMinutes?: number;
+            /** @description Only with isActive=false: also deactivate the linked tenant member login. */
+            lockLogin?: boolean;
+            /** @description Only with isActive=true: also reactivate the linked tenant member login. */
+            unlockLogin?: boolean;
         };
         EmployeeDeleteResponseDto: {
             /** Format: uuid */
@@ -20968,6 +21029,77 @@ export interface components {
             /** @description Source review freshness bound (max ~30 days) */
             review_valid_until: string;
         };
+        TenantMemberResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenantId: string;
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            firstName?: string | null;
+            lastName?: string | null;
+            role: components["schemas"]["TenantMemberRole"];
+            isActive: boolean;
+            /**
+             * @description INVITED until the first sign-in; null when the status is unknown.
+             * @enum {string|null}
+             */
+            invitationStatus: "INVITED" | "ACCEPTED" | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        TenantMembersListMetaDto: {
+            total: number;
+            page: number;
+            limit: number;
+            totalPages: number;
+        };
+        TenantMembersListResponseDto: {
+            data: components["schemas"]["TenantMemberResponseDto"][];
+            meta: components["schemas"]["TenantMembersListMetaDto"];
+        };
+        InviteTenantMemberDto: {
+            email: string;
+            role: components["schemas"]["TenantMemberRole"];
+            /** @description Sites the member gets access to; the first one becomes the active site of a new account. */
+            siteIds?: string[];
+        };
+        TenantMemberInviteResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenantId: string;
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            firstName?: string | null;
+            lastName?: string | null;
+            role: components["schemas"]["TenantMemberRole"];
+            isActive: boolean;
+            /**
+             * @description INVITED until the first sign-in; null when the status is unknown.
+             * @enum {string|null}
+             */
+            invitationStatus: "INVITED" | "ACCEPTED" | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description Link to set the password; null when none could be created. */
+            inviteLink: string | null;
+            /** @description True when the invitation e-mail was sent. */
+            emailSent: boolean;
+        };
+        TenantMemberSitesDto: {
+            siteIds: string[];
+        };
+        UpdateTenantMemberDto: {
+            role?: components["schemas"]["TenantMemberRole"];
+            isActive?: boolean;
+        };
         BayResponseDto: {
             /** Format: uuid */
             id: string;
@@ -21204,6 +21336,7 @@ export interface components {
             id: string;
             quantity: string;
             countedAt: string;
+            createdAt: string;
             countedByUserId?: string | null;
             countedByUserName?: string | null;
             installationId?: string | null;
@@ -21215,6 +21348,8 @@ export interface components {
             catalogItemId: string;
             sku: string;
             itemName: string;
+            ean?: string | null;
+            oemNormalized: string[];
             locationId: string;
             locationCode: string;
             /** @description Hidden (null) while a blind count is in progress. */
@@ -21233,12 +21368,20 @@ export interface components {
             /** @description The latest count is far off the quantity at opening (tolerance 50 %); entering the same quantity twice confirms it. Also set on blind counts, which hide the quantity itself. */
             implausible: boolean;
             countedQty?: string | null;
-            /** @description On-hand when the latest entry was counted (completed or posted counts). */
+            /** @description On-hand when the latest entry was counted (counting, completed or posted counts; hidden on blind counts while counting). */
             onHandAtCount?: string | null;
-            /** @description Difference posting books (completed) or booked (posted): counted minus on-hand at count. */
+            /** @description Difference posting books (counting/completed) or booked (posted): counted minus on-hand at count. */
             bookingDifference?: string | null;
+            /** @description Net stock movement on this bin between countedAt and when the entry was recorded (createdAt); null when zero or hidden. */
+            movedBetweenCountAndEntry?: string | null;
             /** @description Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again. */
             alreadyBookedByCountNumber?: string | null;
+            /** @description Workshop order ID when this line sits in a staging tote assigned to an order. */
+            stagingOrderId?: string | null;
+            /** @description Workshop order number (e.g. WO-2026-0070) when this line sits in a staging tote assigned to an order. */
+            stagingOrderNumber?: string | null;
+            /** @description True when parts are currently staged for a workshop order on this item and bin (skipped by "Count as 0"). */
+            hasStagedParts: boolean;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
         InventoryCountResponseDto: {
@@ -21311,6 +21454,15 @@ export interface components {
             quantity: number;
             /** @description autoscan InstallationId for scanner entries. */
             installationId?: string;
+            /** @description Optional count timestamp (ISO 8601). Defaults to now; must lie between openedAt and now. */
+            countedAt?: string;
+            /**
+             * Format: uuid
+             * @description Client id of this entry. Sending it again writes no second entry.
+             */
+            clientEntryId?: string;
+            /** @description True when the entry waited on the device. It is refused if the line has a newer count or recount request. */
+            queued?: boolean;
         };
         CompleteInventoryCountDto: {
             /**
@@ -21429,32 +21581,6 @@ export interface components {
             email: string;
             role: components["schemas"]["PlatformInviteRole"];
         };
-        TenantMemberInviteResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            userId: string;
-            email: string;
-            firstName?: string | null;
-            lastName?: string | null;
-            role: components["schemas"]["TenantMemberRole"];
-            isActive: boolean;
-            /**
-             * @description INVITED until the first sign-in; null when the status is unknown.
-             * @enum {string|null}
-             */
-            invitationStatus: "INVITED" | "ACCEPTED" | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            /** @description Link to set the password; null when none could be created. */
-            inviteLink: string | null;
-            /** @description True when the invitation e-mail was sent. */
-            emailSent: boolean;
-        };
         UpdatePlatformTenantDto: {
             name?: string;
             slug?: string;
@@ -21528,51 +21654,6 @@ export interface components {
              * @example 30
              */
             durationMinutes?: number;
-        };
-        TenantMemberResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            userId: string;
-            email: string;
-            firstName?: string | null;
-            lastName?: string | null;
-            role: components["schemas"]["TenantMemberRole"];
-            isActive: boolean;
-            /**
-             * @description INVITED until the first sign-in; null when the status is unknown.
-             * @enum {string|null}
-             */
-            invitationStatus: "INVITED" | "ACCEPTED" | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        TenantMembersListMetaDto: {
-            total: number;
-            page: number;
-            limit: number;
-            totalPages: number;
-        };
-        TenantMembersListResponseDto: {
-            data: components["schemas"]["TenantMemberResponseDto"][];
-            meta: components["schemas"]["TenantMembersListMetaDto"];
-        };
-        InviteTenantMemberDto: {
-            email: string;
-            role: components["schemas"]["TenantMemberRole"];
-            /** @description Sites the member gets access to; the first one becomes the active site of a new account. */
-            siteIds?: string[];
-        };
-        TenantMemberSitesDto: {
-            siteIds: string[];
-        };
-        UpdateTenantMemberDto: {
-            role?: components["schemas"]["TenantMemberRole"];
-            isActive?: boolean;
         };
         TenantLocaleSettingsResponseDto: {
             default_locale: components["schemas"]["DisplayLanguage"];
@@ -26375,7 +26456,9 @@ export interface operations {
     PurchaseInvoiceController_duplicateCheck: {
         parameters: {
             query: {
+                amount?: string;
                 excludeId?: string;
+                invoiceDate?: string;
                 vendorId: string;
                 vendorInvoiceNumber: string;
             };
@@ -26394,6 +26477,12 @@ export interface operations {
                         duplicate: {
                             id: string;
                             vendorInvoiceNumber: string;
+                        } | null;
+                        similar: {
+                            id: string;
+                            vendorInvoiceNumber: string;
+                            invoiceDate: string;
+                            totalAmount: number;
                         } | null;
                     };
                 };
@@ -31718,6 +31807,27 @@ export interface operations {
             };
         };
     };
+    WorkshopController_getCancelPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelWorkshopOrderPreviewResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_cancelOrder: {
         parameters: {
             query?: {
@@ -31733,7 +31843,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelWorkshopOrderDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -39153,6 +39267,167 @@ export interface operations {
             };
         };
     };
+    TenantMemberController_findAll: {
+        parameters: {
+            query?: {
+                /** @description Include inactive memberships when true */
+                includeInactive?: boolean;
+                limit?: number;
+                /** @description Page number (1-based) */
+                page?: number;
+                /** @description Search by email or user name */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMembersListResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberController_invite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteTenantMemberDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberController_resendInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberController_getSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberSitesDto"];
+                };
+            };
+        };
+    };
+    TenantMemberController_setSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantMemberSitesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberSitesDto"];
+                };
+            };
+        };
+    };
+    TenantMemberController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TenantMemberController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTenantMemberDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberResponseDto"];
+                };
+            };
+        };
+    };
     BayController_findAll: {
         parameters: {
             query?: {
@@ -40175,167 +40450,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    TenantMemberController_findAll: {
-        parameters: {
-            query?: {
-                /** @description Include inactive memberships when true */
-                includeInactive?: boolean;
-                limit?: number;
-                /** @description Page number (1-based) */
-                page?: number;
-                /** @description Search by email or user name */
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TenantMembersListResponseDto"];
-                };
-            };
-        };
-    };
-    TenantMemberController_invite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InviteTenantMemberDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
-                };
-            };
-        };
-    };
-    TenantMemberController_resendInvite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
-                };
-            };
-        };
-    };
-    TenantMemberController_getSites: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TenantMemberSitesDto"];
-                };
-            };
-        };
-    };
-    TenantMemberController_setSites: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TenantMemberSitesDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TenantMemberSitesDto"];
-                };
-            };
-        };
-    };
-    TenantMemberController_remove: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    TenantMemberController_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateTenantMemberDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TenantMemberResponseDto"];
-                };
             };
         };
     };

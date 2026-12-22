@@ -11,7 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useIsBelowWidth } from "@/hooks/use-mobile";
-import { JobReservationLink, ReceiveTarget } from "./JobReservationLink";
+import { LineJobTarget, ReceiveTarget } from "./JobReservationLink";
 import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { ReceiveQuantityInput, openRemainder } from "./ReceiveQuantityInput";
 import { OverDeliveryChoice, overDeliveryExcess, type OverDeliveryDecision } from "./ReceiveOverDelivery";
@@ -37,7 +37,7 @@ function ReceiveLineInfo({ item, warehouseName, needsWarehouse }: Pick<ReceiveLi
     <>
       <div className="whitespace-nowrap font-medium">{item.catalog_item?.sku}</div>
       <div className="text-sm text-muted-foreground">{item.catalog_item?.name}</div>
-      {item.job_reservation ? <JobReservationLink job={item.job_reservation} /> : null}
+      <LineJobTarget item={item} />
       <ReceiveTarget item={item} warehouseName={warehouseName} needsWarehouse={needsWarehouse} />
     </>
   );

@@ -154,11 +154,27 @@
       "handover": "Hand orders over to",
       "unassign": "Remove assignment",
       "confirm": "Deactivate",
+      "lockLogin": "Also lock access for {{email}}",
+      "lockLoginNoEmail": "Also lock linked access",
+      "loginAlreadyLocked": "Access ({{email}}) is already locked.",
+      "loginLockAdminOnly": "Only owners or admins can lock ({{email}})",
+      "loginLockSelf": "Cannot lock your own account ({{email}})",
+      "loginLockOwnerOnly": "Only owners can lock ({{email}})",
+      "loginLockLastAdmin": "Last admin ({{email}}) cannot be locked",
       "status": {
         "SCHEDULED": "Scheduled",
         "INTAKE": "Intake",
         "IN_PROGRESS": "In progress"
       }
+    },
+    "activateDialog": {
+      "title": "Activate {{name}}?",
+      "loginLockedNotice": "The linked access is currently locked.",
+      "unlockLogin": "Also unlock access for {{email}}",
+      "unlockLoginNoEmail": "Also unlock linked access",
+      "unlockLoginAdminOnly": "Only owners or admins can unlock ({{email}})",
+      "unlockLoginAdminOnlyNoEmail": "Only owners or admins can unlock.",
+      "confirm": "Activate"
     },
     "duplicate": {
       "active": "An active employee “{{name}}” already exists.",
@@ -430,6 +446,7 @@
       "chargedDays": "Charged (days)",
       "note": "Note",
       "notePlaceholder": "Optional note",
+      "noteVisibilityHint": "Visible to you and HR management.",
       "cancelReason": "Cancellation reason",
       "employeeFallback": "Employee",
       "createFailed": "Failed to create leave booking",

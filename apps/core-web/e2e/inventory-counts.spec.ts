@@ -18,8 +18,8 @@ const BLOCKED_LINES = 'FILTER-01 @ BIN-A1; BRAKE-02 @ BIN-B2'
 type MockCount = ReturnType<typeof createMockInventoryCount>
 
 const ENTRIES = [
-  { id: 'e1', quantity: '8', countedAt: '2026-12-05T08:15:00.000Z', countedByUserId: 'u1', countedByUserName: 'Ana Admin', installationId: null, assumedZero: false, ledgerSeqAtCount: '5' },
-  { id: 'e2', quantity: '9', countedAt: '2026-12-05T09:40:00.000Z', countedByUserId: 'u2', countedByUserName: 'Ben Berger', installationId: 'scanner-1', assumedZero: false, ledgerSeqAtCount: '6' },
+  { id: 'e1', quantity: '8', countedAt: '2026-12-05T08:15:00.000Z', createdAt: '2026-12-05T08:15:00.000Z', countedByUserId: 'u1', countedByUserName: 'Ana Admin', installationId: null, assumedZero: false, ledgerSeqAtCount: '5' },
+  { id: 'e2', quantity: '9', countedAt: '2026-12-05T09:40:00.000Z', createdAt: '2026-12-05T09:40:00.000Z', countedByUserId: 'u2', countedByUserName: 'Ben Berger', installationId: 'scanner-1', assumedZero: false, ledgerSeqAtCount: '6' },
 ]
 
 function linesFor(status: MockCount['status'], blind = false) {
@@ -50,7 +50,7 @@ type Mock = {
   calls: string[]
   created: unknown[]
   completeBodies: unknown[]
-  blockPost: boolean
+  blockPost: boolean | string
   forceUncounted: boolean
   preview: { positionCount: number; totalValue: string; effectiveDate: string; movementsSinceEffectiveDate: number; surplusCount?: number; surplusValue?: string; shortageCount?: number; shortageValue?: string; topDeviations?: { lineId: string; difference: string; value: string }[]; alreadyBooked?: { lineId: string; sku: string; locationCode: string; bookedByCountNumber: string }[] } | 'fail'
   recounts: string[][]
@@ -88,7 +88,7 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 /** Stateful stub of the stocktake API: every action moves the stored count like the server does. */
-async function mockCounts(page: Page, initial: MockCount | null, options: { createdOverrides?: Partial<MockCount>; blockPost?: boolean; rejectDate?: { minDate: string; maxDate: string }; fail?: boolean; failRecount?: boolean; failFinish?: boolean; preview?: Mock['preview'] } = {}): Promise<Mock> {
+async function mockCounts(page: Page, initial: MockCount | null, options: { createdOverrides?: Partial<MockCount>; blockPost?: boolean | string; rejectDate?: { minDate: string; maxDate: string }; fail?: boolean; failRecount?: boolean; failFinish?: boolean; preview?: Mock['preview'] } = {}): Promise<Mock> {
   const mock: Mock = {
     count: initial ?? countIn('DRAFT'),
     calls: [],
@@ -133,8 +133,8 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
       if (mock.forceUncounted || (uncounted > 0 && !body?.uncountedAsZero)) {
         return route.fulfill(json({ code: 'INVENTORY_COUNT_UNCOUNTED_LINES', uncountedCount: String(Math.max(uncounted, 1)) }, 409))
       }
-      const lines = mock.count.lines.map((l) => (l.countedQty == null ? { ...l, countedQty: '0', entries: [{ ...ENTRIES[0], id: 'e-zero', quantity: '0', assumedZero: true }] } : l))
-      mock.count = countIn('COMPLETED', { lines, countedLineCount: lines.length })
+      const lines = mock.count.lines.map((l) => (l.countedQty == null && !l.hasStagedParts ? { ...l, countedQty: '0', entries: [{ ...ENTRIES[0], id: 'e-zero', quantity: '0', assumedZero: true }] } : l))
+      mock.count = countIn('COMPLETED', { lines, countedLineCount: lines.filter((l) => l.countedQty != null).length })
     } else if (key === `POST /${COUNT_ID}/recount`) {
       const ids = (request.postDataJSON() as { lineIds: string[] }).lineIds
       mock.recounts.push(ids)
@@ -147,7 +147,8 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
     }
     else if (key === `POST /${COUNT_ID}/post`) {
       if (mock.blockPost) {
-        return route.fulfill(json({ code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED', sku: 'FILTER-01', locationCode: 'BIN-A1', blockedLines: BLOCKED_LINES }, 422))
+        const blockedLines = typeof mock.blockPost === 'string' ? mock.blockPost : BLOCKED_LINES
+        return route.fulfill(json({ code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED', sku: 'FILTER-01', locationCode: 'BIN-A1', blockedLines }, 422))
       }
       mock.count = countIn('POSTED', { postedAt: '2026-12-07T10:15:00.000Z', postedByName: 'Cora Chefin' })
     } else if (key === `POST /${COUNT_ID}/cancel`) {
@@ -2114,5 +2115,388 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: T.actions.export, exact: true })).toHaveCount(0)
     await attach(page, testInfo, 'inventory-count-export-forbidden-tech-de-1280')
+  })
+
+  test('AUT-3153: staging tote line shows workshop order link at 375px and navigates to the order', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const flow = collectFlowErrors(page)
+    const toteLine = createMockInventoryCountLine({
+      id: 'tote-line-1',
+      sku: 'FILTER-01',
+      itemName: 'Oil Filter',
+      locationId: 'tote-1',
+      locationCode: 'VIE-TOTE-01',
+      expectedQtySnapshot: '2',
+      countedQty: null,
+      stagingOrderId: 'wo-70',
+      stagingOrderNumber: 'WO-2026-0070',
+      hasStagedParts: true,
+    })
+    await mockCounts(page, countIn('COUNTING', { lines: [toteLine], lineCount: 1, countedLineCount: 0 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const orderNotice = page.getByTestId('inventory-count-staging-order')
+    await expect(orderNotice).toBeVisible()
+    await expect(orderNotice).toContainText(`${T.detail.stagingToteForOrderPrefix} WO-2026-0070`)
+    const link = page.getByTestId('inventory-count-staging-order-link')
+    await expect(link).toHaveAttribute('href', '/workshop/orders/wo-70')
+    expect(await pageOverflow(page)).toBe(0)
+    expect(await controlsShorterThan44(page.getByTestId('inventory-count-line').first())).toEqual([])
+    await orderNotice.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'inventory-count-staging-tote-link-de-375')
+
+    await link.click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/wo-70$/)
+    expect(flow.errors).toEqual([])
+  })
+
+  test('AUT-3153: completing with "Als 0 zählen" names and skips uncounted staging totes with staged parts', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const flow = collectFlowErrors(page)
+    const binLine = createMockInventoryCountLine({
+      id: 'bin-line-1',
+      sku: 'FILTER-01',
+      locationCode: 'BIN-A1',
+      expectedQtySnapshot: '5',
+      countedQty: null,
+    })
+    const toteLine = createMockInventoryCountLine({
+      id: 'tote-line-1',
+      sku: 'BRAKE-02',
+      itemName: 'Brake Pad',
+      locationId: 'tote-1',
+      locationCode: 'VIE-TOTE-01',
+      expectedQtySnapshot: '2',
+      countedQty: null,
+      stagingOrderId: 'wo-70',
+      stagingOrderNumber: 'WO-2026-0070',
+      hasStagedParts: true,
+    })
+    const mock = await mockCounts(page, countIn('COUNTING', { lines: [binLine, toteLine], lineCount: 2, countedLineCount: 0 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    const skipped = dialog.getByTestId('inventory-count-complete-skipped-staged')
+    await expect(skipped).toBeVisible()
+    await expect(skipped).toContainText(T.complete.skippedStaged)
+    await expect(skipped).toContainText('BRAKE-02 @ VIE-TOTE-01 (WO-2026-0070)')
+    await expect(dialog.getByTestId('inventory-count-complete-uncounted')).toContainText('1 von 2 ungezählt')
+    await attach(page, testInfo, 'inventory-count-complete-skips-staged-de-375')
+
+    await dialog.getByRole('button', { name: T.complete.asZero, exact: true }).click()
+    await expect(page.getByText(DE_STATUS.COMPLETED, { exact: true })).toBeVisible()
+    expect(mock.completeBodies).toEqual([{ uncountedAsZero: true }])
+    expect(mock.count.lines.find((l) => l.id === 'tote-line-1')?.countedQty).toBeNull()
+    expect(mock.count.lines.find((l) => l.id === 'bin-line-1')?.countedQty).toBe('0')
+    expect(flow.errors).toEqual([])
+  })
+
+  test('AUT-3153: posting below staged quantity in a tote is blocked and names the tote line', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const toteLine = createMockInventoryCountLine({
+      id: 'tote-line-1',
+      sku: 'FILTER-01',
+      locationId: 'tote-1',
+      locationCode: 'VIE-TOTE-01',
+      expectedQtySnapshot: '2',
+      countedQty: '0',
+      onHandAtCount: '2',
+      bookingDifference: '-2',
+      stagingOrderId: 'wo-70',
+      stagingOrderNumber: 'WO-2026-0070',
+      hasStagedParts: true,
+    })
+    const mock = await mockCounts(page, countIn('COMPLETED', { lines: [toteLine], lineCount: 1, countedLineCount: 1 }), { blockPost: 'FILTER-01 @ VIE-TOTE-01' })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
+
+    const blocked = page.getByTestId('inventory-count-blocked')
+    await expect(blocked).toBeVisible()
+    await expect(blocked).toContainText(T.post.blocked)
+    await expect(blocked).toContainText('FILTER-01 @ VIE-TOTE-01')
+    expect(mock.count.status).toBe('COMPLETED')
+    await attach(page, testInfo, 'inventory-count-post-blocked-staged-de-375')
+  })
+})
+
+test.describe('Inventory counts: EAN & OEM scan search (AUT-3157)', () => {
+  test('scan of exact EAN + Enter focuses quantity field and completes count via keyboard only (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const flow = collectFlowErrors(page)
+    const lines = [
+      createMockInventoryCountLine({ id: 'count-line-1', sku: 'FILTER-01', itemName: 'Oil Filter', ean: '4009026000001', oemNormalized: ['1K0698451'], locationCode: 'BIN-A1' }),
+      createMockInventoryCountLine({ id: 'count-line-2', sku: 'OF-1007-MAH', itemName: 'Ölfilter Mahle', ean: '4009026100071', oemNormalized: ['04E115561T', 'HU7008Z'], locationCode: 'BIN-B2' }),
+    ]
+    const mock = await mockCounts(page, countIn('COUNTING', { lines, lineCount: 2 }))
+    await page.route(/\/api\/inventory(\?.*)?$/, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0, page: 1, limit: 5, pageCount: 1 } }) }),
+    )
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const search = page.getByLabel(T.detail.searchPlaceholder)
+    // Partial EAN must not match ("Eine EAN trifft nur exakt").
+    await search.fill('4009026')
+    await expect(page.getByText(T.detail.noMatches)).toBeVisible()
+
+    // Full EAN scan + Enter focuses the quantity field of the matching line.
+    await search.fill('4009026100071')
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(1)
+    await search.press('Enter')
+    const quantity = page.getByLabel(T.detail.countedAria.replace('{{sku}}', 'OF-1007-MAH').replace('{{location}}', 'BIN-B2'))
+    await expect(quantity).toBeFocused()
+    await attach(page, testInfo, 'inventory-count-ean-scan-de-375')
+
+    await page.keyboard.type('5')
+    await page.keyboard.press('Enter')
+    await expect(page.getByText('OF-1007-MAH @ BIN-B2: 5 erfasst')).toBeVisible()
+    await expect(search).toBeFocused()
+    await expect(search).toHaveValue('')
+    expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
+    expect(await pageOverflow(page), 'page overflows at 375px').toBeLessThanOrEqual(0)
+    expect(await controlsShorterThan44(page.locator('main'))).toEqual([])
+    expect(flow.errors).toEqual([])
+  })
+
+  test('OEM numbers match with and without separators and Enter focuses quantity', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const flow = collectFlowErrors(page)
+    const lines = [
+      createMockInventoryCountLine({ id: 'count-line-1', sku: 'FILTER-01', itemName: 'Oil Filter', ean: '4009026000001', oemNormalized: ['1K0698451'], locationCode: 'BIN-A1' }),
+      createMockInventoryCountLine({ id: 'count-line-2', sku: 'OF-1007-MAH', itemName: 'Ölfilter Mahle', ean: '4009026100071', oemNormalized: ['04E115561T'], locationCode: 'BIN-B2' }),
+    ]
+    await mockCounts(page, countIn('COUNTING', { lines, lineCount: 2 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const search = page.getByLabel(T.detail.searchPlaceholder)
+    await search.fill('04E-115-561-T')
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(1)
+    await expect(page.getByTestId('inventory-count-line')).toContainText('OF-1007-MAH')
+
+    await search.fill('04e115561t')
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(1)
+    await search.press('Enter')
+    await expect(page.getByLabel(T.detail.countedAria.replace('{{sku}}', 'OF-1007-MAH').replace('{{location}}', 'BIN-B2'))).toBeFocused()
+    await attach(page, testInfo, 'inventory-count-oem-scan-de-1280')
+    expect(flow.errors).toEqual([])
+  })
+
+  test('known catalog item not in this stocktake is offered with "Nicht in dieser Inventur. Nachtragen?" (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const flow = collectFlowErrors(page)
+    await mockCounts(page, countIn('COUNTING'))
+    await page.route(/\/api\/inventory(\?.*)?$/, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [createMockInventoryItem({ id: 'item-missing', sku: 'AIR-999', name: 'Luftfilter Mann', ean: '4009026999999' })],
+          meta: { total: 1, page: 1, limit: 5, pageCount: 1 },
+        }),
+      }),
+    )
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const search = page.getByLabel(T.detail.searchPlaceholder)
+    await search.fill('4009026999999')
+
+    const prompt = page.getByTestId('inventory-count-not-in-count')
+    await expect(prompt).toBeVisible()
+    await expect(prompt).toContainText(T.detail.notInCount)
+    await expect(prompt).toContainText('AIR-999')
+    await expect(prompt).toContainText('Luftfilter Mann')
+    expect(await pageOverflow(page), 'page overflows at 375px').toBeLessThanOrEqual(0)
+    expect(await controlsShorterThan44(prompt)).toEqual([])
+    // The attachment is viewport-only: bring the prompt on screen first.
+    await prompt.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await expect(prompt.getByRole('button')).toBeInViewport({ ratio: 1 })
+    await attach(page, testInfo, 'inventory-count-not-in-count-de-375')
+
+    await prompt.getByRole('button').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByTestId('inventory-count-add-item')).toContainText('AIR-999')
+    expect(flow.errors).toEqual([])
+  })
+})
+
+test.describe('Inventory counts: paper count timestamp (AUT-3156)', () => {
+  test('AUT-3156: setting counted-at once applies to following entries, shows diff 0, movement notice, and trail times (1280px)', async ({ page }, testInfo) => {
+    const flow = trackErrors(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const openedAt = new Date(Date.now() - 4 * 3_600_000).toISOString()
+    const countedDate = new Date(Date.now() - 2 * 3_600_000)
+    countedDate.setSeconds(0, 0)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const localInput = `${countedDate.getFullYear()}-${pad(countedDate.getMonth() + 1)}-${pad(countedDate.getDate())}T${pad(countedDate.getHours())}:${pad(countedDate.getMinutes())}`
+    const expectedIso = new Date(localInput).toISOString()
+    const entryCreatedAt = new Date(Date.now() - 60_000).toISOString()
+
+    const line1 = createMockInventoryCountLine({
+      id: 'count-line-1',
+      sku: 'FILTER-01',
+      itemName: 'Oil Filter',
+      locationCode: 'BIN-A1',
+      expectedQtySnapshot: '48',
+    })
+    const line2 = createMockInventoryCountLine({
+      id: 'count-line-2',
+      sku: 'BRAKE-02',
+      itemName: 'Brake Pad',
+      locationCode: 'BIN-B2',
+      expectedQtySnapshot: '10',
+    })
+    let current = countIn('OPEN', {
+      openedAt,
+      lines: [line1, line2],
+      lineCount: 2,
+      countedLineCount: 0,
+    })
+    const postedBodies: Array<{ lineId: string; quantity: number; countedAt?: string }> = []
+
+    await ensureDefaultScopeContextHandshake(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'wh-1', code: 'WH-1', name: 'Hauptlager', type: 'warehouse' }]) }),
+    )
+    await page.route(/\/api\/inventory-counts(\/.*)?(\?.*)?$/, async (route) => {
+      const request = route.request()
+      const path = new URL(request.url()).pathname.replace('/api/inventory-counts', '')
+      if (request.method() === 'GET' && path === `/${COUNT_ID}`) {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(current) })
+      }
+      if (request.method() === 'POST' && path.startsWith(`/${COUNT_ID}/lines/`)) {
+        const lineId = path.split('/')[3]
+        const body = request.postDataJSON() as { quantity: number; countedAt?: string }
+        postedBodies.push({ lineId, ...body })
+        const qty = String(body.quantity)
+        current = countIn('COUNTING', {
+          openedAt,
+          lines: current.lines.map((l) =>
+            l.id === lineId
+              ? {
+                  ...l,
+                  countedQty: qty,
+                  onHandAtCount: l.expectedQtySnapshot,
+                  bookingDifference: '0',
+                  movedBetweenCountAndEntry: l.id === 'count-line-1' ? '-1' : null,
+                  entries: [
+                    {
+                      id: `e-${lineId}`,
+                      quantity: qty,
+                      countedAt: body.countedAt ?? entryCreatedAt,
+                      createdAt: entryCreatedAt,
+                      countedByUserId: 'u1',
+                      countedByUserName: 'Ana Admin',
+                      installationId: null,
+                      assumedZero: false,
+                      ledgerSeqAtCount: '10',
+                    },
+                  ],
+                }
+              : l,
+          ),
+          countedLineCount: postedBodies.length,
+        })
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(current) })
+      }
+      return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'NOT_FOUND' }) })
+    })
+
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    const countedAtField = page.getByTestId('inventory-count-counted-at')
+    await expect(countedAtField).toBeVisible()
+    await countedAtField.fill(localInput)
+
+    const lines = page.getByTestId('inventory-count-line')
+    await lines.nth(0).locator('input[type="number"]').fill('48')
+    await lines.nth(0).getByRole('button', { name: T.detail.enter, exact: true }).click()
+
+    await expect(lines.nth(0).getByTestId('inventory-count-difference')).toHaveText('0')
+    await expect(lines.nth(0).getByTestId('inventory-count-on-hand')).toHaveText('48')
+    await expect(lines.nth(0).getByTestId('inventory-count-moved-between')).toContainText('-1')
+
+    // Second line uses the same session counted-at without re-entering it.
+    await lines.nth(1).locator('input[type="number"]').fill('10')
+    await lines.nth(1).getByRole('button', { name: T.detail.enter, exact: true }).click()
+    await expect(lines.nth(1).getByTestId('inventory-count-difference')).toHaveText('0')
+
+    expect(postedBodies).toEqual([
+      { lineId: 'count-line-1', quantity: 48, countedAt: expectedIso, clientEntryId: expect.any(String) },
+      { lineId: 'count-line-2', quantity: 10, countedAt: expectedIso, clientEntryId: expect.any(String) },
+    ])
+
+    await lines.nth(0).getByRole('button', { name: /Zählverlauf/ }).click()
+    await expect(lines.nth(0).getByTestId('inventory-count-entry-counted-at')).toContainText('Gezählt:')
+    await expect(lines.nth(0).getByTestId('inventory-count-entry-created-at')).toContainText('Erfasst:')
+    await attach(page, testInfo, 'inventory-count-paper-time-de-1280')
+    expect(flow).toEqual([])
+  })
+
+  test('AUT-3156: paper count timestamp control is usable at 375px with 44px touch targets', async ({ page }, testInfo) => {
+    const flow = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const openedAt = new Date(Date.now() - 4 * 3_600_000).toISOString()
+    await mockCounts(page, countIn('OPEN', { openedAt }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const countedAtField = page.getByTestId('inventory-count-counted-at')
+    await expect(countedAtField).toBeVisible()
+    const d = new Date(Date.now() - 3_600_000)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    await countedAtField.fill(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`)
+    const resetBtn = page.getByTestId('inventory-count-counted-at-reset')
+    await expect(resetBtn).toBeVisible()
+
+    expect(await controlsShorterThan44(countedAtField.locator('..'))).toEqual([])
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(2)
+    await countedAtField.locator('../..').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await attach(page, testInfo, 'inventory-count-paper-time-de-375')
+    expect(flow).toEqual([])
+  })
+
+  test('AUT-3156: rejects future counted-at with error message in UI and API', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const openedAt = new Date(Date.now() - 4 * 3_600_000).toISOString()
+    const current = countIn('OPEN', { openedAt })
+
+    await ensureDefaultScopeContextHandshake(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'wh-1', code: 'WH-1', name: 'Hauptlager', type: 'warehouse' }]) }),
+    )
+    await page.route(/\/api\/inventory-counts(\/.*)?(\?.*)?$/, async (route) => {
+      const request = route.request()
+      const path = new URL(request.url()).pathname.replace('/api/inventory-counts', '')
+      if (request.method() === 'GET' && path === `/${COUNT_ID}`) {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(current) })
+      }
+      if (request.method() === 'POST' && path.startsWith(`/${COUNT_ID}/lines/`)) {
+        return route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE', message: 'countedAt must not be in the future.' }),
+        })
+      }
+      return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'NOT_FOUND' }) })
+    })
+
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    const future = new Date(Date.now() + 86_400_000)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    await page.getByTestId('inventory-count-counted-at').fill(
+      `${future.getFullYear()}-${pad(future.getMonth() + 1)}-${pad(future.getDate())}T${pad(future.getHours())}:${pad(future.getMinutes())}`,
+    )
+    await expect(page.getByTestId('inventory-count-counted-at-error')).toBeVisible()
+
+    const firstLine = page.getByTestId('inventory-count-line').first()
+    await firstLine.locator('input[type="number"]').fill('10')
+    await firstLine.getByRole('button', { name: T.detail.enter, exact: true }).click()
+    await expect(page.getByText('Der Zählzeitpunkt muss zwischen dem Öffnen der Inventur und jetzt liegen.')).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-counted-at-error-de-1280')
   })
 })

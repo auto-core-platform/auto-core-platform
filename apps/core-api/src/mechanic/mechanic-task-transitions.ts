@@ -14,6 +14,7 @@ import {
 import type { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js';
 import { assertEstimateApprovedOrAcknowledged } from '../workshop/workshop-estimate-approval-gate.js';
 import { assertTaskPartsComplete } from '../parts-requisition/task-parts-conflict.js';
+import { assertPickerlChecklistComplete } from '../workshop/workshop-inspection-completion.gate.js';
 
 export const MECHANIC_TASK_PARTS_OPEN = 'MECHANIC_TASK_PARTS_OPEN';
 
@@ -138,6 +139,17 @@ export async function startLaborAndTransitionTask(
   const { tenantId, taskId, mechanicId, taskWasAlreadyInProgress } = params;
   const label = params.taskLabel ?? `Task ${taskId}`;
 
+  // AUT-3189: the entry comes first, so a parallel start hits the one-open-entry index before the status guard
+  // and gets the running-time answer. A rejected guard rolls the entry back.
+  await tx.laborEntry.create({
+    data: {
+      tenant_id: tenantId,
+      workshop_task_id: taskId,
+      employee_id: mechanicId,
+      started_at: new Date(),
+    },
+  });
+
   if (!taskWasAlreadyInProgress) {
     const taskUpdate = await tx.workshopTask.updateMany({
       where: {
@@ -156,15 +168,6 @@ export async function startLaborAndTransitionTask(
       );
     }
   }
-
-  await tx.laborEntry.create({
-    data: {
-      tenant_id: tenantId,
-      workshop_task_id: taskId,
-      employee_id: mechanicId,
-      started_at: new Date(),
-    },
-  });
 }
 
 /** A cancelled order takes no work: the start or switch rolls back with its labor entry. */
@@ -289,6 +292,7 @@ export async function completeLaborAndTask(
     MECHANIC_TASK_PARTS_OPEN,
     'Task cannot be completed while part lines are still open.',
   );
+  await assertPickerlChecklistComplete(tx, tenantId, taskId);
   await assertEstimateGateForLastTask(tx, params);
 
   if (openEntryId) {

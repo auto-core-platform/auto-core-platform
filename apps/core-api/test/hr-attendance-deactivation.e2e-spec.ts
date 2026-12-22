@@ -1,8 +1,12 @@
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { INestApplication } from '@nestjs/common';
+import type { TenantMemberRole } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
+import { grantDemoSignIn } from './helpers/demo-sign-in-grant.js';
+import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
 import {
   cleanupTestTenantGraph,
   createTestTenant,
@@ -15,11 +19,14 @@ import { teardownTestApp } from './test-lifecycle.js';
 describe('Employee deactivation vs. attendance (AUT-2590, e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
+  let systemPrisma: SystemPrismaService;
+  let authService: AuthService;
   let tenantId: string;
   let fixtureTenant: Awaited<ReturnType<typeof createTestTenant>>;
   let ownerToken: string;
   let techToken: string;
   let techEmployeeId: string;
+  const demoCleanups: Array<() => Promise<void>> = [];
 
   async function newEmployee(name: string): Promise<string> {
     return runWithTenantContext(tenantId, async () => {
@@ -58,8 +65,10 @@ describe('Employee deactivation vs. attendance (AUT-2590, e2e)', () => {
 
   beforeAll(async () => {
     app = await createE2eApp();
+    stubFirebaseAdminAuthForCustomClaimsE2e();
     basePrisma = app.get<PrismaService>(PrismaService);
-    const authService = app.get<AuthService>(AuthService);
+    systemPrisma = app.get<SystemPrismaService>(SystemPrismaService);
+    authService = app.get<AuthService>(AuthService);
     fixtureTenant = await createTestTenant(basePrisma, 'hr-deact');
     tenantId = fixtureTenant.tenantId;
 
@@ -112,6 +121,9 @@ describe('Employee deactivation vs. attendance (AUT-2590, e2e)', () => {
   });
 
   afterAll(async () => {
+    for (const cleanup of demoCleanups) {
+      await cleanup();
+    }
     if (fixtureTenant) {
       await cleanupTestTenantGraph(basePrisma, tenantId);
     }
@@ -243,5 +255,171 @@ describe('Employee deactivation vs. attendance (AUT-2590, e2e)', () => {
     expect(corrected.body.event.source).toBe('CORRECTION');
     expect(corrected.body.event.correctsEventId).toBe(clockOutId);
     expect(corrected.body.state).toBe('CLOCKED_OUT');
+  });
+
+  describe('Employee login lock/unlock on PATCH /employees/:id (AUT-3043, e2e)', () => {
+    let seq = 0;
+
+    async function seedLinkedMember(role: TenantMemberRole, label: string) {
+      seq += 1;
+      const suffix = `${Date.now()}-${seq}`;
+      return runWithTenantContext(tenantId, async () => {
+        const firebaseUid = `e2e-lock-${role.toLowerCase()}-${suffix}`;
+        const email = `e2e-lock-${role.toLowerCase()}-${suffix}@test.local`;
+        const user = await basePrisma.user.create({
+          data: { firebaseUid, email },
+        });
+        await seedTestTenantMember(basePrisma, {
+          tenantId,
+          userId: user.id,
+          role,
+        });
+        if (role === 'DEMO') {
+          demoCleanups.push(
+            await grantDemoSignIn(systemPrisma, basePrisma, firebaseUid),
+          );
+        }
+        const token = authService.createTestToken({
+          sub: firebaseUid,
+          email,
+          tenantId,
+          role,
+        });
+        const employee = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name: label,
+          role: 'SALES',
+          userId: user.id,
+        });
+        return { userId: user.id, employeeId: employee.id, token };
+      });
+    }
+
+    async function getState(employeeId: string, userId: string) {
+      return runWithTenantContext(tenantId, async () => {
+        const [employee, member] = await Promise.all([
+          basePrisma.employee.findFirstOrThrow({
+            where: { id: employeeId, tenant_id: tenantId },
+            select: { is_active: true },
+          }),
+          basePrisma.tenantMember.findFirstOrThrow({
+            where: { user_id: userId, tenant_id: tenantId },
+            select: { is_active: true },
+          }),
+        ]);
+        return {
+          employeeActive: employee.is_active,
+          memberActive: member.is_active,
+        };
+      });
+    }
+
+    it('locks linked SALES login on PATCH /employees/:id and rejects the old token on GET /api/customers (401/403)', async () => {
+      const target = await seedLinkedMember('SALES', 'Sales Lock Target');
+
+      await request(app.getHttpServer())
+        .get('/api/customers')
+        .set('Authorization', `Bearer ${target.token}`)
+        .expect(200);
+
+      const lockRes = await request(app.getHttpServer())
+        .patch(`/api/employees/${target.employeeId}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ isActive: false, lockLogin: true })
+        .expect(200);
+
+      expect(lockRes.body.isActive).toBe(false);
+      expect(lockRes.body.loginActive).toBe(false);
+
+      const afterLock = await request(app.getHttpServer())
+        .get('/api/customers')
+        .set('Authorization', `Bearer ${target.token}`);
+      expect([401, 403]).toContain(afterLock.status);
+
+      expect(await getState(target.employeeId, target.userId)).toEqual({
+        employeeActive: false,
+        memberActive: false,
+      });
+    });
+
+    it.each(['SALES', 'TECH', 'ACCOUNTING', 'DEMO'] as const)(
+      'forbids %s from locking or unlocking login on PATCH /employees/:id (403) without mutating employee or membership',
+      async (callerRole) => {
+        const caller = await seedLinkedMember(
+          callerRole,
+          `Caller ${callerRole}`,
+        );
+        const target = await seedLinkedMember(
+          'SALES',
+          `Target ${callerRole}`,
+        );
+
+        await request(app.getHttpServer())
+          .patch(`/api/employees/${target.employeeId}`)
+          .set('Authorization', `Bearer ${caller.token}`)
+          .send({ isActive: false, lockLogin: true })
+          .expect(403);
+
+        expect(await getState(target.employeeId, target.userId)).toEqual({
+          employeeActive: true,
+          memberActive: true,
+        });
+
+        await request(app.getHttpServer())
+          .patch(`/api/employees/${target.employeeId}`)
+          .set('Authorization', `Bearer ${ownerToken}`)
+          .send({ isActive: false, lockLogin: true })
+          .expect(200);
+
+        await request(app.getHttpServer())
+          .patch(`/api/employees/${target.employeeId}`)
+          .set('Authorization', `Bearer ${caller.token}`)
+          .send({ isActive: true, unlockLogin: true })
+          .expect(403);
+
+        expect(await getState(target.employeeId, target.userId)).toEqual({
+          employeeActive: false,
+          memberActive: false,
+        });
+      },
+    );
+
+    it.each(['OWNER', 'ADMIN'] as const)(
+      'allows %s to lock and unlock login on PATCH /employees/:id (200)',
+      async (callerRole) => {
+        const callerToken =
+          callerRole === 'OWNER'
+            ? ownerToken
+            : (await seedLinkedMember('ADMIN', 'Admin Caller')).token;
+        const target = await seedLinkedMember(
+          'SALES',
+          `Admin Target ${callerRole}`,
+        );
+
+        const lockRes = await request(app.getHttpServer())
+          .patch(`/api/employees/${target.employeeId}`)
+          .set('Authorization', `Bearer ${callerToken}`)
+          .send({ isActive: false, lockLogin: true })
+          .expect(200);
+        expect(lockRes.body.isActive).toBe(false);
+        expect(lockRes.body.loginActive).toBe(false);
+        expect(await getState(target.employeeId, target.userId)).toEqual({
+          employeeActive: false,
+          memberActive: false,
+        });
+
+        const unlockRes = await request(app.getHttpServer())
+          .patch(`/api/employees/${target.employeeId}`)
+          .set('Authorization', `Bearer ${callerToken}`)
+          .send({ isActive: true, unlockLogin: true })
+          .expect(200);
+        expect(unlockRes.body.isActive).toBe(true);
+        expect(unlockRes.body.loginActive).toBe(true);
+        expect(await getState(target.employeeId, target.userId)).toEqual({
+          employeeActive: true,
+          memberActive: true,
+        });
+      },
+    );
   });
 });

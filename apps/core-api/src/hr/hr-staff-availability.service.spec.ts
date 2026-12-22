@@ -38,6 +38,7 @@ function createService(role: string) {
     employeeWorkSchedule: { findMany: jest.fn().mockResolvedValue([]) },
     leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
     workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopOpeningHour: { findMany: jest.fn().mockResolvedValue([]) },
     attendanceEvent: {
       groupBy: jest.fn().mockResolvedValue([]),
       findMany: jest.fn().mockResolvedValue([]),

@@ -29,7 +29,12 @@ function build(user: {
         id: 'line-1',
         catalog_item_id: 'item-1',
         location_id: 'loc-1',
-        catalog_item: { sku: 'SKU-1', name: 'Item' },
+        catalog_item: {
+          sku: 'SKU-1',
+          name: 'Item',
+          ean: '4009026100071',
+          oem_normalized: ['04E115561T'],
+        },
         location: { code: 'A-1' },
         expected_qty_snapshot: new Prisma.Decimal(3),
         counted_qty: null,
@@ -38,6 +43,7 @@ function build(user: {
             id: 'entry-1',
             quantity: new Prisma.Decimal(3),
             counted_at: new Date('2026-01-01T10:00:00Z'),
+            createdAt: new Date('2026-01-01T10:00:00Z'),
             counted_by_user_id: 'user-1',
             counted_by: actor,
             installation_id: null,
@@ -85,5 +91,49 @@ describe('serializeInventoryCount user labels (AUT-2131)', () => {
     expect(
       names({ firstName: null, lastName: null, employees: [] }).entry,
     ).toBeNull();
+  });
+
+  it('serializes movedBetweenCountAndEntry when non-zero and hides state on blind counts (AUT-3156)', () => {
+    const count = build({ firstName: 'Max', lastName: 'Muster', employees: [] });
+    const state = new Map([
+      [
+        'line-1',
+        {
+          onHandAtCount: new Prisma.Decimal(48),
+          difference: new Prisma.Decimal(0),
+          movedBetweenCountAndEntry: new Prisma.Decimal(-1),
+        },
+      ],
+    ]);
+
+    const openDto = serializeInventoryCount(count, undefined, state);
+    expect(openDto.lines[0]).toMatchObject({
+      onHandAtCount: '48',
+      bookingDifference: '0',
+      movedBetweenCountAndEntry: '-1',
+      alreadyBookedByCountNumber: null,
+    });
+
+    const blindDto = serializeInventoryCount(
+      { ...count, blind_count: true },
+      undefined,
+      state,
+    );
+    expect(blindDto.lines[0]).toMatchObject({
+      onHandAtCount: null,
+      bookingDifference: null,
+      movedBetweenCountAndEntry: null,
+      alreadyBookedByCountNumber: null,
+    });
+  });
+});
+
+describe('serializeInventoryCount catalog codes (AUT-3157)', () => {
+  it('includes ean and oemNormalized on serialized lines', () => {
+    const dto = serializeInventoryCount(
+      build({ firstName: 'Max', lastName: 'Muster', employees: [] }),
+    );
+    expect(dto.lines[0].ean).toBe('4009026100071');
+    expect(dto.lines[0].oemNormalized).toEqual(['04E115561T']);
   });
 });
