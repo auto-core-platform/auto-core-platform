@@ -13,6 +13,25 @@ vi.mock('@/access/use-access', async () => {
 vi.mock('@/api/useFinance', () => ({
   useUpdateRevenueGroup: () => ({ mutateAsync: update, isPending: false }),
 }))
+const profiles = vi.hoisted(() => ({
+  data: [] as unknown[],
+  isError: false,
+  isLoading: false,
+  save: vi.fn(),
+  invalidate: vi.fn(),
+}))
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: profiles.invalidate }) }))
+vi.mock('@/api/site-admin', () => ({
+  siteAdminKeys: { accountingProfiles: () => ['accounting-profile'] },
+  useLegalEntities: ({ enabled }: { enabled: boolean }) => ({
+    data: enabled ? [{ id: 'le-1', name: 'Nord', is_active: true }] : undefined,
+    isLoading: false,
+    isError: false,
+  }),
+  useAccountingProfiles: (ids: string[]) =>
+    ids.map((_, i) => ({ data: profiles.data[i], isLoading: profiles.isLoading, isError: profiles.isError })),
+  useUpdateAccountingProfile: () => ({ mutateAsync: profiles.save, isPending: false }),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const rg = deSettings.revenueGroups
@@ -33,6 +52,9 @@ describe('RevenueGroupRowActions (AUT-2169)', () => {
   afterEach(() => {
     cleanup()
     update.mockReset()
+    profiles.save.mockReset()
+    profiles.invalidate.mockReset()
+    Object.assign(profiles, { data: [], isError: false, isLoading: false })
     access.role = 'ADMIN'
   })
 
@@ -81,5 +103,93 @@ describe('RevenueGroupRowActions (AUT-2169)', () => {
     render(<RevenueGroupRowActions group={group({ is_active: false })} />)
     fireEvent.click(screen.getByRole('button', { name: rg.table.activate }))
     await waitFor(() => expect(update).toHaveBeenCalledWith({ id: 2, is_active: true }))
+  })
+})
+
+describe('account change and accounting profile (AUT-3466)', () => {
+  const profile = {
+    version: 3,
+    mapping_rules: [
+      {
+        sourceCategoryKey: 'revenue_group:2',
+        sourceCategoryLabel: 'Parts',
+        taxMode: 'STANDARD',
+        taxRate: '20.00',
+        revenueAccount: '4000',
+        taxTreatment: 'automatic',
+      },
+    ],
+  }
+  const applyLabel = rg.profileSync.apply.replace('{{names}}', 'Nord (Profil 4000)')
+  const changeAccount = () => {
+    render(<RevenueGroupRowActions group={group()} />)
+    fireEvent.click(screen.getByRole('button', { name: label(rg.table.editAria) }))
+    fireEvent.change(screen.getByLabelText(rg.addDialog.accountNumber), { target: { value: '4010' } })
+  }
+  const submit = () => fireEvent.click(screen.getByRole('button', { name: rg.editDialog.save }))
+
+  afterEach(() => {
+    cleanup()
+    update.mockReset()
+    profiles.save.mockReset()
+    Object.assign(profiles, { data: [], isError: false, isLoading: false })
+    access.role = 'ADMIN'
+  })
+
+  it('saves the new account to the profile too, preselected', async () => {
+    profiles.data = [profile]
+    update.mockResolvedValue({})
+    profiles.save.mockResolvedValue({})
+    changeAccount()
+    expect(screen.getByRole('checkbox', { name: applyLabel })).toBeChecked()
+    submit()
+    await waitFor(() =>
+      expect(profiles.save).toHaveBeenCalledWith({
+        legalEntityId: 'le-1',
+        expectedVersion: 3,
+        mappingRules: [{ ...profile.mapping_rules[0], revenueAccount: '4010' }],
+      }),
+    )
+  })
+
+  it('leaves the profile alone when unchecked', async () => {
+    profiles.data = [profile]
+    update.mockResolvedValue({})
+    changeAccount()
+    fireEvent.click(screen.getByRole('checkbox', { name: applyLabel }))
+    submit()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(profiles.save).not.toHaveBeenCalled()
+  })
+
+  it('names the profile that was not saved, reloads and keeps the dialog open', async () => {
+    profiles.data = [profile]
+    update.mockResolvedValue({})
+    profiles.save.mockRejectedValue(new Error('conflict'))
+    changeAccount()
+    submit()
+    expect(await screen.findByRole('alert')).toHaveTextContent(rg.profileSync.saveFailed.replace('{{names}}', 'Nord'))
+    expect(profiles.invalidate).toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('tells a role without the profile right that the profile stays unchanged (ACCOUNTING)', () => {
+    access.role = 'ACCOUNTING'
+    changeAccount()
+    expect(screen.getByRole('status')).toHaveTextContent(rg.profileSync.blocked)
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it('waits for the profiles and says why saving is disabled', () => {
+    profiles.isLoading = true
+    changeAccount()
+    expect(screen.getByRole('button', { name: rg.editDialog.save })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(rg.profileSync.loading)
+  })
+
+  it('says so when the profiles cannot be loaded', () => {
+    profiles.isError = true
+    changeAccount()
+    expect(screen.getByRole('alert')).toHaveTextContent(rg.profileSync.loadFailed)
   })
 })
