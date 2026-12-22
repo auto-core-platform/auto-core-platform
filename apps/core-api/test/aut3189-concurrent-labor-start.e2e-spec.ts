@@ -25,6 +25,8 @@ const MIGRATION = resolve(
 const INDEX = 'labor_entries_one_open_per_employee_key';
 const HOUR_MS = 60 * 60 * 1000;
 
+type LegacyRow = ['running' | 'shelved', number, number | null];
+
 describe('AUT-3189 parallel start/resume books one open time (e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
@@ -213,62 +215,129 @@ describe('AUT-3189 parallel start/resume books one open time (e2e)', () => {
     expect(loser.status).toBe(status);
   });
 
-  it('the migration ends surplus open times before it adds the rule', async () => {
-    const running = await createTask(WorkshopTaskStatus.IN_PROGRESS);
-    const paused = await createTask(WorkshopTaskStatus.PAUSED);
-    const [cleanup, createIndex] = readFileSync(MIGRATION, 'utf8')
+  /** Seeds the old state (no rule) for a mechanic of its own, runs the migration and rolls everything back. */
+  const migrate = async (rows: LegacyRow[]) => {
+    const statements = readFileSync(MIGRATION, 'utf8')
       .split('\n')
       .filter((line) => !line.startsWith('--'))
       .join('\n')
       .split(';')
       .filter((statement) => statement.trim() !== '');
-    const at = (hoursAgo: number) => new Date(Date.now() - hoursAgo * HOUR_MS);
-    const [stale, kept, twin] = [at(5), at(3), at(2)];
+    const employee = await prisma.employee.create({
+      data: { tenant_id: tenantId, name: 'Legacy', role: 'MECHANIC' },
+    });
+    const taskIds = {
+      running: await createTask(WorkshopTaskStatus.IN_PROGRESS),
+      shelved: await createTask(WorkshopTaskStatus.PAUSED),
+    };
+    const now = Date.now();
+    const at = (hoursAgo: number) => new Date(now - hoursAgo * HOUR_MS);
+    const hoursAgo = (date: Date | null) =>
+      date === null ? null : (now - date.getTime()) / HOUR_MS;
     const rollback = new Error('rollback');
-    let result: Array<{ started_at: Date; ended_at: Date | null }> = [];
-
-    const migrate = () =>
+    let result: Array<[number | null, number | null]> = [];
+    const run = () =>
       basePrisma.$transaction(async (tx: Prisma.TransactionClient) => {
         // Transactional DDL: the old state exists only inside this rolled-back transaction.
         await tx.$executeRawUnsafe(`DROP INDEX "${INDEX}"`);
-        for (const [taskId, startedAt] of [
-          [paused, stale],
-          [running, kept],
-          [running, twin],
-        ] as const) {
-          await tx.laborEntry.create({
+        const ids: string[] = [];
+        for (const [task, started, ended] of rows) {
+          const entry = await tx.laborEntry.create({
             data: {
               tenant_id: tenantId,
-              workshop_task_id: taskId,
-              employee_id: mechanicId,
-              started_at: startedAt,
+              workshop_task_id: taskIds[task],
+              employee_id: employee.id,
+              started_at: at(started),
+              ended_at: ended === null ? null : at(ended),
             },
           });
+          ids.push(entry.id);
         }
-        await tx.$executeRawUnsafe(cleanup);
-        await tx.$executeRawUnsafe(createIndex);
-        result = await tx.laborEntry.findMany({
-          where: {
-            tenant_id: tenantId,
-            employee_id: mechanicId,
-            started_at: { in: [stale, kept, twin] },
-          },
-          orderBy: { started_at: 'asc' },
-          select: { started_at: true, ended_at: true },
+        for (const statement of statements) {
+          await tx.$executeRawUnsafe(statement);
+        }
+        const after = await tx.laborEntry.findMany({
+          where: { tenant_id: tenantId, id: { in: ids } },
+        });
+        result = ids.map((id) => {
+          const entry = after.find((candidate) => candidate.id === id)!;
+          return [hoursAgo(entry.started_at), hoursAgo(entry.ended_at)];
         });
         throw rollback;
       });
 
-    await expect(runWithTenantContext(tenantId, migrate)).rejects.toBe(
-      rollback,
-    );
+    await expect(runWithTenantContext(tenantId, run)).rejects.toBe(rollback);
+    return result;
+  };
 
-    expect(result).toEqual([
-      // Older time on a shelved task ends where the kept one begins.
-      { started_at: stale, ended_at: kept },
-      { started_at: kept, ended_at: null },
-      // A later twin counts no time.
-      { started_at: twin, ended_at: twin },
-    ]);
+  // Rows and results are [hours ago started, hours ago ended]; null = still open.
+  const scenarios: Array<
+    [string, LegacyRow[], Array<[number, number | null]>]
+  > = [
+    [
+      'an earlier surplus time ends where the kept one begins, a later twin counts nothing',
+      [
+        ['shelved', 5, null],
+        ['running', 3, null],
+        ['running', 2, null],
+      ],
+      [
+        [5, 3],
+        [3, null],
+        [2, 2],
+      ],
+    ],
+    [
+      'only the earliest of two earlier surplus times gets a duration',
+      [
+        ['shelved', 6, null],
+        ['shelved', 5, null],
+        ['running', 3, null],
+      ],
+      [
+        [6, 3],
+        [5, 5],
+        [3, null],
+      ],
+    ],
+    [
+      'a surplus time already covered by an ended twin counts nothing',
+      [
+        ['shelved', 6, 4.5],
+        ['shelved', 6, null],
+        ['running', 4, null],
+      ],
+      [
+        [6, 4.5],
+        [6, 6],
+        [4, null],
+      ],
+    ],
+    [
+      'a running time starts after the time an ended twin already books',
+      [
+        ['running', 5, 3],
+        ['running', 5, null],
+      ],
+      [
+        [5, 3],
+        [3, null],
+      ],
+    ],
+    [
+      'a shelved time that overlaps an ended twin counts nothing',
+      [
+        ['shelved', 5, 3],
+        ['shelved', 5, null],
+      ],
+      [
+        [5, 3],
+        [5, 5],
+      ],
+    ],
+  ];
+
+  it.each(scenarios)('migration: %s', async (_name, rows, expected) => {
+    expect(await migrate(rows)).toEqual(expected);
   });
 });

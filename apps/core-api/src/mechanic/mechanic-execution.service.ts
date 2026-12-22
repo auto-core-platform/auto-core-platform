@@ -64,7 +64,10 @@ import {
   LABOR_ENTRY_ALREADY_OPEN,
   LABOR_ENTRY_NOT_FOUND,
 } from './mechanic-error-codes.js';
-import { rethrowAsRunningLaborConflict } from './mechanic-labor-conflict.js';
+import {
+  rethrowAsRunningLaborConflict,
+  runningLaborConflict,
+} from './mechanic-labor-conflict.js';
 import {
   closeLaborEntryAndTransitionTask,
   closeStuckLaborEntry,
@@ -407,12 +410,8 @@ export class MechanicExecutionService {
       openEntryElsewhere.workshop_task.status !==
         WorkshopTaskStatus.IN_PROGRESS;
     if (openEntryElsewhere && !stuckElsewhere) {
-      throw new ConflictException({
-        code: LABOR_ENTRY_ALREADY_OPEN,
-        message:
-          'The mechanic already has an open labor entry. Use the switch endpoint to change tasks.',
-        runningTaskId: openEntryElsewhere.workshop_task_id,
-      });
+      // AUT-3189: a parallel start of this task can commit after the reads above; it then answers like a running task.
+      throw runningLaborConflict(taskId, openEntryElsewhere.workshop_task_id);
     }
     const stuckEntryIds = [
       ...(stuckOnTarget ? [openEntryForTask.id] : []),

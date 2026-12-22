@@ -32,17 +32,25 @@ export async function rethrowAsRunningLaborConflict(
   if (!running) {
     throw error;
   }
-  if (running.workshop_task_id === params.taskId) {
-    throw new UnprocessableEntityException({
+  throw runningLaborConflict(params.taskId, running.workshop_task_id);
+}
+
+/** The answer to a start while time is already running: 422 on the requested task, 409 on another one. */
+export function runningLaborConflict(
+  taskId: string,
+  runningTaskId: string,
+): UnprocessableEntityException | ConflictException {
+  if (runningTaskId === taskId) {
+    return new UnprocessableEntityException({
       code: LABOR_ENTRY_ALREADY_OPEN,
       message: 'This task already has an active labor entry.',
-      runningTaskId: params.taskId,
+      runningTaskId,
     });
   }
-  throw new ConflictException({
+  return new ConflictException({
     code: LABOR_ENTRY_ALREADY_OPEN,
     message:
       'The mechanic already has an open labor entry. Use the switch endpoint to change tasks.',
-    runningTaskId: running.workshop_task_id,
+    runningTaskId,
   });
 }
