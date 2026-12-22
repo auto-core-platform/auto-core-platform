@@ -843,7 +843,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Existing bill of the vendor with the same vendor bill number */
+        /** Existing bill of the vendor with the same or a similar vendor bill number */
         get: operations["PurchaseInvoiceController_duplicateCheck"];
         put?: never;
         post?: never;
@@ -3838,6 +3838,23 @@ export interface paths {
         put?: never;
         /** Undo the latest issue of a part line (counter-booking) */
         post: operations["WorkshopController_undoIssuePartLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/return-staged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return full or partial staged quantity of a part line back to a storage bin */
+        post: operations["WorkshopController_returnStagedPartLine"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7348,6 +7365,40 @@ export interface paths {
         patch: operations["HrController_updateLeaveSettings"];
         trace?: never;
     };
+    "/api/hr/me/leave/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get unread leave decision/change notices for current employee */
+        get: operations["HrController_listMyLeaveNotices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/me/leave/notices/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark an employee leave notice as read */
+        post: operations["HrController_markMyLeaveNoticeRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/leave/pending": {
         parameters: {
             query?: never;
@@ -7359,6 +7410,40 @@ export interface paths {
         get: operations["HrController_listPendingLeave"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unread employee leave cancellation notices (OWNER/ADMIN only) */
+        get: operations["HrController_listManagerLeaveNotices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/notices/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a manager leave notice as read (OWNER/ADMIN only) */
+        post: operations["HrController_markManagerLeaveNoticeRead"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7479,6 +7564,23 @@ export interface paths {
         put?: never;
         /** Create a new version of an employee work schedule */
         post: operations["HrController_createWorkSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/employees/{id}/work-schedule/leave-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview the open leave before and after a new work schedule version (OWNER/ADMIN only) */
+        post: operations["HrController_previewWorkScheduleLeave"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11631,6 +11733,8 @@ export interface components {
             unitPrice: number;
             taxRate?: number;
             taxCode?: components["schemas"]["PurchaseTaxCode"];
+            /** @enum {number|null} */
+            exportTaxRate?: 19 | 7 | null;
         };
         CreatePurchaseInvoiceDto: {
             /** Format: uuid */
@@ -11674,6 +11778,7 @@ export interface components {
             unit_price: string;
             tax_rate: number;
             tax_code: components["schemas"]["PurchaseTaxCode"];
+            export_tax_rate?: number | null;
             /** @example 10.00 */
             line_total: string;
         };
@@ -12081,6 +12186,16 @@ export interface components {
         BmdSerializerParamsDto: {
             steuercodes?: components["schemas"]["BmdSteuercodesDto"];
         };
+        DatevPurchaseTaxKeysDto: {
+            intraCommunity19?: string | null;
+            intraCommunity7?: string | null;
+            reverseCharge19?: string | null;
+            reverseCharge7?: string | null;
+        };
+        DatevSerializerParamsDto: {
+            purchaseTaxKeys?: components["schemas"]["DatevPurchaseTaxKeysDto"];
+            thirdCountryExpenseAccount?: string | null;
+        };
         MarginSchemeSerializerParamsDto: {
             /** @description Lifts the margin-scheme export block for this legal entity on the DATEV profile (AUT-369). Off by default. */
             enabled?: boolean;
@@ -12100,6 +12215,7 @@ export interface components {
             purchaseExpenseAccount?: string | null;
             rzl?: components["schemas"]["RzlSerializerParamsDto"];
             bmd?: components["schemas"]["BmdSerializerParamsDto"];
+            datev?: components["schemas"]["DatevSerializerParamsDto"];
             marginScheme?: components["schemas"]["MarginSchemeSerializerParamsDto"];
         };
         AccountingMappingRuleDto: {
@@ -14296,6 +14412,8 @@ export interface components {
             documentCount: number;
             /** @description Documents the profile cannot book; not in the file. */
             leftOut: components["schemas"]["AccountingExportLeftOutDto"];
+            /** @description Incoming IG/§ 13b bills without a stored export tax rate; 19 % is assumed. */
+            assumedTaxRateBillNumbers?: string[];
             rowCount: number;
             totals: components["schemas"]["AccountingExportTotalsBucketDto"][];
             blockers: components["schemas"]["AccountingExportBlockerDto"][];
@@ -14394,7 +14512,7 @@ export interface components {
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -14423,7 +14541,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             message: string;
         };
         AccountingExportReadinessDocumentDto: {
@@ -15244,6 +15362,8 @@ export interface components {
             openTime?: string | null;
             closeTime?: string | null;
         };
+        /** @enum {string} */
+        LeaveDayPart: "FULL" | "MORNING" | "AFTERNOON";
         PlannerEmployeeAwayDto: {
             employeeId: string;
             name: string;
@@ -15258,6 +15378,7 @@ export interface components {
              */
             endOn: string;
             leaveId: string;
+            dayPart?: components["schemas"]["LeaveDayPart"];
         };
         PlannerCustomerDto: {
             id: string;
@@ -15369,6 +15490,10 @@ export interface components {
             durationMinutes: number;
             slots: components["schemas"]["PlannerFreeSlotDto"][];
         };
+        WorkshopCapacityAbsentMechanicDto: {
+            name: string;
+            dayPart: components["schemas"]["LeaveDayPart"];
+        };
         WorkshopCapacityDayDto: {
             /**
              * Format: date
@@ -15417,6 +15542,8 @@ export interface components {
             presentMechanicCount: number | null;
             /** @description Mechanics on booked leave that day. */
             absentMechanicNames: string[];
+            /** @description Mechanics on booked leave that day with their day part. */
+            absentMechanics?: components["schemas"]["WorkshopCapacityAbsentMechanicDto"][];
         };
         WorkshopCapacityTotalsDto: {
             /** @example 171 */
@@ -15519,6 +15646,8 @@ export interface components {
              * @enum {string|null}
              */
             absence: "LEAVE" | null;
+            /** @description Part of the day the mechanic is on leave (FULL, MORNING, AFTERNOON); null when present. */
+            absenceDayPart?: components["schemas"]["LeaveDayPart"] | null;
         };
         WorkshopCapacityMechanicDto: {
             id: string;
@@ -15867,6 +15996,7 @@ export interface components {
             presentSince: string | null;
             /** @description YYYY-MM-DD */
             leaveUntil: string | null;
+            leaveDayPart?: components["schemas"]["LeaveDayPart"] | null;
             /**
              * @description Net working hours of the board day (default today) from the mechanic's schedule; 0 on a day off, null without a usable schedule.
              * @example 7.7
@@ -16100,6 +16230,16 @@ export interface components {
             qty: number;
             /** @description Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty. */
             pickedQty?: number;
+            /** @description Quantity currently staged in the job tote (order detail only). */
+            stagedQty?: number;
+            /** @description Quantity already consumed/issued from the job tote (order detail only). */
+            consumedQty?: number;
+            /** @description Storage bin to return staged parts to: origin bin, else default bin (order detail only). */
+            returnLocationId?: string | null;
+            /** @description Display label of the return storage bin (order detail only). */
+            returnLocationLabel?: string | null;
+            /** @description Quantity still on order for this line, only when above zero (order detail only). */
+            onOrderQty?: number;
             /** @description EAN of the linked catalog item (order detail only); used to match scanner input. */
             ean?: string | null;
             unitPrice: number;
@@ -16417,6 +16557,12 @@ export interface components {
         AssignWorkshopPartRequestDto: {
             /** Format: uuid */
             catalogItemId: string;
+        };
+        ReturnStagedPartLineDto: {
+            /** Format: uuid */
+            returnLocationId: string;
+            /** @description Quantity to return to stock. Omit to return all staged parts on this line. */
+            quantity?: number;
         };
         WorkshopPickShortagesResponseDto: {
             /** @description Subset of the requested orders with at least one line in Fehlmenge at the active site. */
@@ -20771,6 +20917,32 @@ export interface components {
             /** @description Self-booked leave needs OWNER/ADMIN approval */
             requiresApproval: boolean;
         };
+        LeaveNoticeResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            leaveRequestId: string;
+            /** Format: uuid */
+            employeeId: string;
+            employeeName?: string;
+            /** @enum {string} */
+            scope: "EMPLOYEE" | "MANAGER";
+            /** @enum {string} */
+            kind: "APPROVED" | "REJECTED" | "UPDATED" | "CANCELLED_BY_OFFICE" | "CANCELLED_BY_EMPLOYEE";
+            /**
+             * Format: date
+             * @example 2026-09-01
+             */
+            startOn: string;
+            /**
+             * Format: date
+             * @example 2026-09-05
+             */
+            endOn: string;
+            reason?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
         RejectLeaveDto: {
             reason: string;
         };
@@ -20925,6 +21097,22 @@ export interface components {
              * @example 2026-09-01
              */
             effectiveFrom: string;
+        };
+        WorkScheduleLeavePreviewResponseDto: {
+            /** @description True when the new version is already in effect and rescales the open leave. */
+            applies: boolean;
+            /** @description True for a future-dated version that changes the weekly minutes; it cannot be saved yet. */
+            blocked: boolean;
+            /** @description True when saving is refused because a neighbouring version has other weekly minutes. */
+            neighbourConflict: boolean;
+            /** @description Open leave before the change, in minutes. */
+            remainingBeforeMinutes: number;
+            /** @description Open leave after the change, in minutes. */
+            remainingAfterMinutes: number;
+            /** @description Average workday of the current version. */
+            averageBeforeMinutes: number;
+            /** @description Average workday of the new version. */
+            averageAfterMinutes: number;
         };
         UpdateEmployeeWorkScheduleDto: {
             days: components["schemas"]["EmployeeWorkScheduleDayDto"][];
@@ -26444,7 +26632,9 @@ export interface operations {
     PurchaseInvoiceController_duplicateCheck: {
         parameters: {
             query: {
+                amount?: string;
                 excludeId?: string;
+                invoiceDate?: string;
                 vendorId: string;
                 vendorInvoiceNumber: string;
             };
@@ -26463,6 +26653,12 @@ export interface operations {
                         duplicate: {
                             id: string;
                             vendorInvoiceNumber: string;
+                        } | null;
+                        similar: {
+                            id: string;
+                            vendorInvoiceNumber: string;
+                            invoiceDate: string;
+                            totalAmount: number;
                         } | null;
                     };
                 };
@@ -30009,7 +30205,7 @@ export interface operations {
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
@@ -32059,6 +32255,32 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The issued quantity is staged again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopController_returnStagedPartLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnStagedPartLineDto"];
+            };
+        };
+        responses: {
+            /** @description The staged quantity was returned to stock. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -38891,6 +39113,44 @@ export interface operations {
             };
         };
     };
+    HrController_listMyLeaveNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveNoticeResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_markMyLeaveNoticeRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     HrController_listPendingLeave: {
         parameters: {
             query?: never;
@@ -38907,6 +39167,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LeaveRequestResponseDto"][];
                 };
+            };
+        };
+    };
+    HrController_listManagerLeaveNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveNoticeResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_markManagerLeaveNoticeRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -39099,6 +39397,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmployeeWorkScheduleVersionResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_previewWorkScheduleLeave: {
+        parameters: {
+            query?: {
+                scheduleId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEmployeeWorkScheduleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkScheduleLeavePreviewResponseDto"];
                 };
             };
         };
