@@ -144,7 +144,7 @@ export default function VehiclePurchasePage() {
   const { mutateAsync: updatePurchase } = useUpdateVehiclePurchase(purchaseId)
   const [form, setForm] = useState<PurchaseForm>(emptyForm)
   const { vehicleId: vinInStockId, checkVin, learnFromError } = usePurchaseVinInStock(form.vin)
-  const { receive, stockDiffs, dismissStockDiffs } = useReceiveWithStockDiff(purchaseId, learnFromError)
+  const { receive, stockWarning, dismissStockWarning } = useReceiveWithStockDiff(purchaseId, learnFromError)
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [priceError, setPriceError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -405,9 +405,9 @@ export default function VehiclePurchasePage() {
       </div>
       <PurchaseLeaveDialog open={leaveGuard.dialogOpen} onCancel={leaveGuard.cancel} onDiscard={leaveGuard.discard} />
       <StockDataDiffDialog
-        diffs={stockDiffs}
+        warning={stockWarning}
         onConfirm={() => void receive(purchaseId, true)}
-        onCancel={dismissStockDiffs}
+        onCancel={dismissStockWarning}
       />
     </div>
   )
