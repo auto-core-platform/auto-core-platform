@@ -44,6 +44,9 @@ async function mockDetail(page: Page, status: 'DRAFT' | 'POSTED') {
     route.fulfill(json({ ...bill(status), paid_amount: '0.00', open_amount: '100.00', payments: [] })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json({ data: [VENDOR], total: 1, page: 1, pageSize: 20 })))
+  // Every save reads the supplier's payment terms first; without this answer the autosave never sends its PATCH.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/v-1'), (route) => route.fulfill(json(VENDOR)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/v-1/unbilled-receipts'), (route) => route.fulfill(json([])))
 }
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
