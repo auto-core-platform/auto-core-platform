@@ -3250,7 +3250,9 @@
       "name": "Please enter your name.",
       "email": "Please enter a valid email.",
       "plate": "Please enter the plate.",
-      "code": "Please enter the 6-digit code."
+      "code": "Please enter the 6-digit code.",
+      "phone": "Please enter a valid phone number.",
+      "invalid": "Please check this entry."
     },
     "submit": "Continue",
     "submitting": "Checking …",

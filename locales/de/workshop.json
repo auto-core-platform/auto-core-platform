@@ -3250,7 +3250,9 @@
       "name": "Bitte Namen angeben.",
       "email": "Bitte gültige E-Mail angeben.",
       "plate": "Bitte Kennzeichen angeben.",
-      "code": "Bitte 6-stelligen Code eingeben."
+      "code": "Bitte 6-stelligen Code eingeben.",
+      "phone": "Bitte gültige Telefonnummer angeben.",
+      "invalid": "Bitte Eingabe prüfen."
     },
     "submit": "Weiter",
     "submitting": "Wird geprüft …",
