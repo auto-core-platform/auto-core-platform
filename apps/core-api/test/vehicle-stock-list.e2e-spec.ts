@@ -348,4 +348,61 @@ describe('Vehicle stock trading (e2e)', () => {
       ]);
     });
   });
+
+  it('adds the customer contact to open actions, only for the own tenant (AUT-3661)', async () => {
+    const ref = `CONTACT${Date.now().toString(36)}`;
+    const customer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Erika',
+        last_name: 'Muster',
+        phone: '+43 660 1234567',
+        email: 'erika@example.test',
+      },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customer.id,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2020,
+        vin: vin('CON001'),
+      },
+    });
+    for (const type of ['RECALL', 'CAMPAIGN'] as const) {
+      await prisma.vehicleNotice.create({
+        data: {
+          tenant_id: tenantId,
+          vehicle_id: vehicle.id,
+          type,
+          title: `${ref}-${type}`,
+          external_ref: `${ref}-${type}`,
+        },
+      });
+    }
+    const list = (token: string) =>
+      request(app.getHttpServer())
+        .get('/api/vehicle-notices/open')
+        .query({ external_ref: ref })
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+    const own = await list(authToken);
+    const contact = {
+      id: customer.id,
+      name: 'Erika Muster',
+      phone: '+43 660 1234567',
+      email: 'erika@example.test',
+    };
+    // Without any consent entry: the recall may be called, the campaign may not.
+    expect(
+      own.body.data.map((row: { customer: unknown }) => row.customer),
+    ).toEqual([
+      { ...contact, phone_consent_allowed: true },
+      { ...contact, phone_consent_allowed: false },
+    ]);
+
+    expect((await list(otherAuthToken)).body.data).toEqual([]);
+  });
 });

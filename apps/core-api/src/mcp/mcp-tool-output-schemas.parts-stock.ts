@@ -171,6 +171,8 @@ const marginReportRow = z.object({
   model: z.string(),
   year: z.number().int(),
   invoice_date: nonEmptyString,
+  // Set on a credit note minus row (negative amounts).
+  credit_note_number: nullableString,
   sale_price: decimalString,
   cost_basis_snapshot: nullableDecimalString,
   gross_margin_eur: nullableDecimalString,

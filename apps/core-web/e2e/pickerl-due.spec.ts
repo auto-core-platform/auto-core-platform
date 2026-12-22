@@ -5,6 +5,7 @@ import { DE_COMMON } from './helpers/de-common'
 import { DE_VEHICLES } from './helpers/de-vehicles'
 import AxeBuilder from '@axe-core/playwright'
 import { createMockListResponse } from './utils/mock-factories'
+import { clickPickerlRowAction } from './helpers/pickerl-card-action'
 
 /**
  * Collects console errors, page errors and failed Pickerl list/export responses (status >= 400) of the search flow
@@ -56,7 +57,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     // The site switch is the same dialog on both widths; the 375 step proves the label and the 44px target.
     const openButton = page.getByRole('button', { name: '§57a-Auftrag öffnen' }).first()
 
-    await test.step('375: the open order shows its site and a 44px open button', async () => {
+    await test.step('375: the open order shows its site and a 44px open entry in the card menu', async () => {
       await page.setViewportSize({ width: 375, height: 800 })
       await page.goto('/vehicles/pickerl-due')
       await page.waitForLoadState('networkidle')
@@ -68,8 +69,10 @@ test.describe('Pickerl due list and dashboard widgets', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
-      const openBox = await openButton.boundingBox()
-      expect(openBox?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await page.getByRole('button', { name: /Aktionen für/ }).first().click()
+      const openItem = page.getByRole('menuitem', { name: '§57a-Auftrag öffnen' })
+      expect((await openItem.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect(page.getByRole('menuitem', { name: '§57a-Auftrag anlegen' })).toHaveCount(0)
     })
 
     await test.step('desktop: switching the site opens the order at the other site', async () => {
@@ -891,7 +894,7 @@ test.describe('Neue Plakette eintragen: suggested next plaque (AUT-1803)', () =>
     await page.goto('/vehicles/pickerl-due')
     await page.waitForLoadState('networkidle')
     await expect(page.getByText(plate).first()).toBeVisible()
-    await page.getByRole('button', { name: 'Neue Plakette eintragen' }).first().click()
+    await clickPickerlRowAction(page, 'Neue Plakette eintragen')
     await expect(page.getByRole('dialog')).toBeVisible()
     await expect(page.getByRole('dialog').getByRole('heading', { name: `Neue Plakette eintragen · ${plate}` })).toBeVisible()
   }
@@ -1102,7 +1105,8 @@ test.describe('Pickerl due list: hide vehicles (AUT-1810)', () => {
 
     await page.goto('/vehicles/pickerl-due')
     await page.waitForLoadState('networkidle')
-    const hideButton = page.getByRole('button', { name: 'Nicht mehr erinnern' }).first()
+    await page.getByRole('button', { name: /Aktionen für/ }).first().click()
+    const hideButton = page.getByRole('menuitem', { name: 'Nicht mehr erinnern' })
     await expect(hideButton).toBeVisible()
     expect((await hideButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     await hideButton.click()

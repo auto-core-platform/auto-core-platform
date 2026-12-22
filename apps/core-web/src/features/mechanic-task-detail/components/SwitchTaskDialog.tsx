@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { lockedWhile } from './locked-while'
 import type { MechanicTaskDetail } from '@/api/mechanic'
 import { formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
@@ -51,7 +52,7 @@ export function SwitchTaskDialog({
   const reasonLabel = (reason: SwitchReason) => t(`mechanic.taskDetail.switch.reasons.${reason}`)
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={lockedWhile(pending, onOpenChange)}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('mechanic.taskDetail.switch.title')}</AlertDialogTitle>

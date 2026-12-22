@@ -80,7 +80,7 @@ async function openDraft(
     }),
   )
   await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
-  await expect(page.locator('input[type="number"]').first()).toBeVisible()
+  await expect(page.locator('input[inputmode="decimal"]').first()).toBeVisible()
   return { patches, problems }
 }
 
@@ -88,7 +88,7 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
   for (const { lang, copy, width } of [{ lang: 'de', copy: deSales, width: 375 }] as const) {
     test(`${lang} ${width}px: quantity -2 shows a field error, finalize stays locked, nothing is saved`, { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
       const { patches, problems } = await openDraft(page, lang, width)
-      await page.locator('input[type="number"]').first().fill('-2')
+      await page.locator('input[inputmode="decimal"]').first().fill('-2')
 
       await expect(page.getByText(copy.invoiceEditor.lineItemsTable.errors.quantity)).toBeVisible()
       await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeDisabled()
@@ -113,7 +113,7 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
       })
 
       await page.getByPlaceholder(copy.invoiceEditor.lineItemsTable.descriptionPlaceholder).fill('Brake pads')
-      await page.locator('input[step="0.01"]').first().fill('-50')
+      await page.locator('input[id$="-price"]').first().fill('-50')
       await expect(page.getByText(copy.invoiceEditor.lineItemsTable.errors.totalNegative)).toBeVisible()
       await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeDisabled()
       await page.waitForTimeout(1500)
@@ -217,7 +217,7 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
       await page.getByRole('button', { name: lines.undoRemoveLine }).click()
       await expect(descriptions).toHaveCount(2)
       await expect(descriptions.nth(1)).toHaveValue('Brake disc')
-      await expect(page.locator('input[type="number"]').nth(2)).toHaveValue('2')
+      await expect(page.locator('input[inputmode="decimal"]').nth(2)).toHaveValue('2')
       await expect(page.getByTestId('invoice-line-discount-1')).toContainText('10 %')
       await expect(page.getByText(lines.lastLineHint)).toHaveCount(0)
       await testInfo.attach(`invoice-draft-line-restored-${lang}-${width}`, {
@@ -252,7 +252,7 @@ test.describe('Invoice draft held-back input (AUT-2379)', () => {
       const reason = page.getByTestId('disabled-reason')
       await expect(reason).toHaveCount(0)
 
-      await page.locator('input[type="number"]').first().fill('0')
+      await page.locator('input[inputmode="decimal"]').first().fill('0')
 
       await expect(page.getByText(common.documentSave.invalid)).toBeVisible()
       await expect(page.getByText(common.documentSave.saved)).toHaveCount(0)
@@ -266,7 +266,7 @@ test.describe('Invoice draft held-back input (AUT-2379)', () => {
         contentType: 'image/png',
       })
 
-      await page.locator('input[type="number"]').first().fill('2')
+      await page.locator('input[inputmode="decimal"]').first().fill('2')
 
       await expect(page.getByText(common.documentSave.saved)).toBeVisible()
       await expect(reason).toHaveCount(0)
@@ -275,6 +275,68 @@ test.describe('Invoice draft held-back input (AUT-2379)', () => {
       expect(problems).toEqual([])
       await page.evaluate(() => window.scrollTo(0, 0))
       await testInfo.attach(`invoice-draft-held-back-fixed-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+})
+
+test.describe('Invoice draft price and quantity typed as written in Austria (AUT-3320)', () => {
+  test.use({ locale: 'de-AT' })
+
+  const lines = deSales.invoiceEditor.lineItemsTable
+
+  /** Types over the old value key by key; `fill()` hides the fault. */
+  async function typeOver(page: Page, selector: string, text: string) {
+    const field = page.locator(selector)
+    await field.click()
+    await field.pressSequentially(text, { delay: 30 })
+    return field
+  }
+
+  for (const row of [
+    { selector: '#line-0-price', typed: '1.200', shown: '1.200,00', sent: { unitPrice: 1200 }, name: 'price-thousands' },
+    { selector: '#line-0-price', typed: '1.200,50', shown: '1.200,50', sent: { unitPrice: 1200.5 }, name: 'price-thousands-cents' },
+    { selector: '#line-0-quantity', typed: '1.500', shown: '1.500', sent: { quantity: 1500 }, name: 'quantity-thousands' },
+  ]) {
+    test(`WHEN ${row.typed} is typed into ${row.selector} THEN it is saved as written without a leading 0`, async ({ page }, testInfo) => {
+      const { patches, problems } = await openDraft(page, 'de', 375)
+
+      const field = await typeOver(page, row.selector, row.typed)
+      await expect(field).toHaveValue(row.typed)
+      await field.blur()
+
+      await expect(field).toHaveValue(row.shown)
+      await expect.poll(() => JSON.parse(patches.at(-1) ?? '{}').items?.[0]).toMatchObject(row.sent)
+      expect(problems).toEqual([])
+      await field.scrollIntoViewIfNeeded()
+      await testInfo.attach(`invoice-draft-typed-${row.name}-de-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  for (const row of [
+    { selector: '#line-0-price', typed: '-5', error: lines.errors.totalNegative, name: 'price-negative' },
+    { selector: '#line-0-price', typed: '1e3', error: deSales.lineNumber.format, name: 'price-exponent' },
+    { selector: '#line-0-quantity', typed: '-2', error: lines.errors.quantity, name: 'quantity-negative' },
+  ]) {
+    test(`WHEN ${row.typed} is typed into ${row.selector} THEN it is rejected visibly and nothing is saved`, async ({ page }, testInfo) => {
+      const { patches, problems } = await openDraft(page, 'de', 375)
+
+      const field = await typeOver(page, row.selector, row.typed)
+      await field.blur()
+
+      await expect(field).toHaveValue(row.typed === '-5' ? '-5,00' : row.typed)
+      await expect(page.getByText(row.error)).toBeVisible()
+      await expect(page.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
+      await page.waitForTimeout(1500)
+      expect(patches).toEqual([])
+      expect(problems).toEqual([])
+      await page.getByText(row.error).scrollIntoViewIfNeeded()
+      await testInfo.attach(`invoice-draft-rejected-${row.name}-de-375`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
