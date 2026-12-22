@@ -60,7 +60,12 @@ import {
   collectOpenEntries,
   openEntriesQuery,
 } from './workshop-kpi-open-entries.js';
-import { loadSplitHours, type SplitHours } from './workshop-kpi-split-hours.js';
+import { indexLineTypes, invoiceLineType } from './workshop-kpi-line-types.js';
+import {
+  creditedHours,
+  loadSplitHours,
+  type SplitHours,
+} from './workshop-kpi-split-hours.js';
 import type {
   WorkshopKpiReportQueryDto,
   WorkshopKpiReportResponseDto,
@@ -295,9 +300,6 @@ type InvoiceTotals = InvoiceAmounts & {
   /** Negative sum of credited net amounts in the range. */
   creditedNet: Prisma.Decimal;
 };
-
-/** Workshop line id -> line type: the stable origin of an invoice line. */
-type LineTypeIndex = Map<string, WorkshopLineItemType>;
 
 function rangeLabel(query: WorkshopKpiReportQueryDto): string {
   return `${query.from}–${query.to}`;
@@ -542,14 +544,6 @@ function addClockedHours(
   }
 }
 
-function indexLineTypes(tasks: ReportOrder['tasks']): LineTypeIndex {
-  const index: LineTypeIndex = new Map();
-  for (const task of tasks) {
-    for (const line of task.line_items) index.set(line.id, line.type);
-  }
-  return index;
-}
-
 function emptyAmounts(): InvoiceAmounts {
   return {
     soldHours: new Prisma.Decimal(0),
@@ -557,29 +551,6 @@ function emptyAmounts(): InvoiceAmounts {
     partsRevenue: new Prisma.Decimal(0),
     feesRevenue: new Prisma.Decimal(0),
   };
-}
-
-type ClassifiableLine = {
-  workshop_task_line_item_id: string | null;
-  is_shop_supplies: boolean;
-};
-
-/**
- * Type of an invoice line from the workshop line it references; never from text or
- * revenue group. The shop-supplies surcharge counts as fee; other lines without a
- * workshop line (manual lines) count as parts.
- */
-function invoiceLineType(
-  item: ClassifiableLine,
-  index: LineTypeIndex,
-): WorkshopLineItemType {
-  // The automatic shop-supplies surcharge has no workshop line; a structural flag types it.
-  if (item.is_shop_supplies) return WorkshopLineItemType.FEE;
-  return (
-    (item.workshop_task_line_item_id
-      ? index.get(item.workshop_task_line_item_id)
-      : undefined) ?? WorkshopLineItemType.PART
-  );
 }
 
 function addLine(
@@ -833,11 +804,7 @@ function creditNoteAmounts(
     const net = new Prisma.Decimal(
       (item.snapshot as { net?: string | number } | null)?.net ?? 0,
     );
-    // A split line takes hours back only with the credit that unbills it everywhere.
-    const hours = splitHours.sold.has(original.id)
-      ? (splitHours.credited.get(`${credit.id}:${original.id}`) ??
-        new Prisma.Decimal(0))
-      : item.quantity;
+    const hours = creditedHours(splitHours, credit.id, original.id, item);
     addLine(amounts, invoiceLineType(original, index), net, hours);
   }
   return scaleToDocumentNet(amounts, credit.total_net);
@@ -1072,10 +1039,7 @@ export class WorkshopKpiReportsService {
     const splitHours = await loadSplitHours(
       this.prisma,
       tenantId,
-      [
-        ...data.invoices.map((invoice) => invoice.workshop_order),
-        ...data.creditNotes.map((c) => c.original_invoice.workshop_order),
-      ].filter((order) => !!order),
+      data,
       FINAL_INVOICE_STATUSES,
     );
     const invoiceTotals = addInvoices(

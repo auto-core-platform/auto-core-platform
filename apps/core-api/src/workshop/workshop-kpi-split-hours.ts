@@ -121,14 +121,36 @@ function addLineShares(
   result.credited.set(`${last.id}:${last.itemId}`, distributed);
 }
 
+/** A split line takes hours back only with the credit that unbills it everywhere. */
+export function creditedHours(
+  split: SplitHours,
+  creditNoteId: string,
+  invoiceItemId: string,
+  creditItem: { quantity: Prisma.Decimal },
+): Prisma.Decimal {
+  return split.sold.has(invoiceItemId)
+    ? (split.credited.get(`${creditNoteId}:${invoiceItemId}`) ?? ZERO)
+    : creditItem.quantity;
+}
+
 export async function loadSplitHours(
   prisma: PrismaService,
   tenantId: string,
-  orders: SplitOrder[],
+  report: {
+    invoices: Array<{ workshop_order: SplitOrder | null }>;
+    creditNotes: Array<{
+      original_invoice: { workshop_order: SplitOrder | null };
+    }>;
+  },
   finalStatuses: Prisma.EnumInvoiceStatusFilter['in'],
 ): Promise<SplitHours> {
   const result: SplitHours = { sold: new Map(), credited: new Map() };
-  const hours = splitLineHours(orders);
+  const hours = splitLineHours(
+    [
+      ...report.invoices.map((invoice) => invoice.workshop_order),
+      ...report.creditNotes.map((c) => c.original_invoice.workshop_order),
+    ].filter((order) => !!order),
+  );
   if (hours.size === 0) return result;
   const netSelect = { quantity: true, unit_price: true, line_total: true };
   // All invoices of the line, also those outside the report range or month.
