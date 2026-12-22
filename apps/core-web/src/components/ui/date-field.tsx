@@ -104,7 +104,6 @@ interface DateFieldProps {
   onInvalidChange?: (invalid: boolean) => void
 }
 
-/** Date input that always shows `TT.MM.JJJJ`, whatever the browser locale (native `type="date"` follows it). */
 export { reportInvalidDateField }
 
 /** Wraps a form submit handler: it prevents the default, and does not run while a date text in the form is invalid. */
@@ -205,6 +204,7 @@ function DateFieldCalendar({ value, minDate, maxDate, disabled, ariaLabel, onPic
   )
 }
 
+/** Date input that always shows `TT.MM.JJJJ`, whatever the browser locale (native `type="date"` follows it). */
 export function DateField({
   value,
   onChange,

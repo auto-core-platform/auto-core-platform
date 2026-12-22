@@ -28,12 +28,20 @@ export function hasInvalidDateText(scope: DateScope = document): boolean {
 }
 
 /**
- * The same check for a save without a form. It looks at the open dialog, else at the page, shows the reason at the
- * invalid field and returns true, so the caller must not send the previous date (AUT-3256).
+ * The topmost open dialog that has a date field, else the page. Popovers and the command palette carry the dialog role
+ * too and are still open when their action runs, so a dialog without a date field does not count.
+ */
+function activeDateScope(): DateScope {
+  const dialogs = Array.from(document.querySelectorAll('[role="dialog"]')).reverse()
+  return dialogs.find((dialog) => dateFields(dialog).length > 0) ?? document
+}
+
+/**
+ * The same check for a save without a form. It looks at {@link activeDateScope}, shows the reason at the invalid field
+ * and returns true, so the caller must not send the previous date (AUT-3256).
  */
 export function holdsForInvalidDate(): boolean {
-  const dialogs = document.querySelectorAll('[role="dialog"]')
-  const scope = dialogs[dialogs.length - 1] ?? document
+  const scope = activeDateScope()
   return showAt(dateFields(scope).find((field) => field.validity.customError))
 }
 

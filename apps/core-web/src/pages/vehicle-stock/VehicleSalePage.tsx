@@ -36,7 +36,7 @@ import {
   VehicleSaleTaxPreview,
   VehicleSaleTradeInSummary,
 } from './VehicleSalePreviews'
-import { guardDateSave } from '@/components/ui/date-guard'
+import { guardDateSave, hasInvalidDateText } from '@/components/ui/date-guard'
 
 /** The sale from the route (`new` until it is created) and the stock vehicle it sells. */
 function useVehicleSaleRecord() {
@@ -267,7 +267,8 @@ export default function VehicleSalePage() {
             onFirstRegistrationSaved={() => {
               draft.setShorteningSaveError(null)
               // The refused sale save is retried now that the server knows the date; a new refusal shows inline.
-              void draft.saveIfChanged().catch(() => undefined)
+              // Not with an invalid contract or handover date; the autosave sends it once that is corrected.
+              if (!hasInvalidDateText()) void draft.saveIfChanged().catch(() => undefined)
             }}
           />
           <CapabilityGate capability="nova">

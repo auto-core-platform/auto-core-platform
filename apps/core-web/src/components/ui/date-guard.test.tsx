@@ -12,7 +12,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import deFinance from '../../../../../locales/de/finance.json'
 import deVehicles from '../../../../../locales/de/vehicles.json'
 import deWorkshop from '../../../../../locales/de/workshop.json'
-import { scheduleWhenDatesValid } from './date-guard'
+import { guardDateSave, scheduleWhenDatesValid } from './date-guard'
 
 registerGermanUiForTests()
 
@@ -104,6 +104,35 @@ describe('an invalid date sends nothing (AUT-3256)', () => {
     fireEvent.click(screen.getByRole('button', { name: button }))
 
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+  })
+
+  // The command palette and popovers carry role="dialog" and are still open when their action runs.
+  it.each(['command palette over the page', 'popover over the page'])('holds a save with a %s open', (name) => {
+    render(
+      <>
+        <input data-date-field aria-label="Von" />
+        <div role="dialog" aria-label={name}><input aria-label="Suche" /></div>
+      </>,
+    )
+    ;(screen.getByLabelText('Von') as HTMLInputElement).setCustomValidity('invalid')
+
+    guardDateSave(send)()
+
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('holds the save of a form dialog with a popover open on top of it', () => {
+    render(
+      <>
+        <div role="dialog" aria-label="Formular"><input data-date-field aria-label="Von" /></div>
+        <div role="dialog" aria-label="Hinweis">Text</div>
+      </>,
+    )
+    ;(screen.getByLabelText('Von') as HTMLInputElement).setCustomValidity('invalid')
+
+    guardDateSave(send)()
+
+    expect(send).not.toHaveBeenCalled()
   })
 
   it('makes an autosave wait until the date text is valid again', () => {
