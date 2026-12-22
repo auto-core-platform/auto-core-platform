@@ -568,6 +568,7 @@
       "pdfFailed": "PDF could not be opened",
       "quantityLabel": "Quantity {{item}}",
       "quantityInvalid": "Enter a quantity above 0",
+      "quantityWholeOnly": "Enter whole quantities only",
       "invoices": "Purchase bills",
       "deleteItem": "Delete item",
       "editCost": "Edit unit cost",
@@ -586,7 +587,6 @@
         "costUpdated": "Unit cost updated",
         "updateCostFailed": "Unit cost could not be saved",
         "invalidQuantity": "Invalid quantity",
-        "positiveQuantity": "Please enter a positive number",
         "quantityUpdated": "Quantity updated to {{qty}}",
         "updateItemFailed": "Failed to update item",
         "itemAdded": "Item added to PO",
@@ -618,6 +618,7 @@
         "quantityLabel": "Received quantity {{item}}",
         "takeRest": "Take remaining",
         "quantityRequired": "Enter a quantity",
+        "quantityCheck": "Check the quantity",
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",

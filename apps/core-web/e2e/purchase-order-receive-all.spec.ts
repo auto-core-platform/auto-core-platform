@@ -65,7 +65,7 @@ for (const { width, height } of VIEWPORTS) {
 
     async function expectTouchTargets(dialog: import("@playwright/test").Locator) {
       for (const target of [
-        dialog.getByRole("spinbutton").first(),
+        dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).first(),
         dialog.getByRole("button", { name: D.takeRest }).first(),
         dialog.getByRole("button", { name: D.receiveAll }),
         dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt }),
@@ -93,7 +93,7 @@ for (const { width, height } of VIEWPORTS) {
       ]);
       await expect(dialog.locator("label[for=receive-warehouse]")).toHaveClass(/after:content/);
       await expect(dialog.getByRole("combobox")).toHaveAttribute("aria-required", "true");
-      await dialog.getByRole("spinbutton").first().fill("1");
+      await dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).first().fill("1");
       const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
       await expect(confirm).toBeDisabled();
       await expect(dialog.getByTestId("disabled-reason")).toHaveText(D.warehouseRequired);
@@ -105,7 +105,7 @@ for (const { width, height } of VIEWPORTS) {
 
     test("WHEN a quantity is entered and no reason remains THEN no reason line is shown", async ({ page }, testInfo) => {
       const dialog = await openDialog(page, []);
-      await dialog.getByRole("spinbutton").first().fill("1");
+      await dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).first().fill("1");
       await expect(dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt })).toBeEnabled();
       await expect(dialog.getByTestId("disabled-reason")).toHaveCount(0);
       await testInfo.attach(`po-receive-enabled-no-reason-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
@@ -115,10 +115,10 @@ for (const { width, height } of VIEWPORTS) {
       const bodies: Array<{ items: Array<{ itemId: string; quantity: number }> }> = [];
       const dialog = await openDialog(page, bodies);
       await dialog.getByRole("button", { name: D.receiveAll }).click();
-      const inputs = dialog.getByRole("spinbutton");
+      const inputs = dialog.getByRole("textbox", { name: /^Empfangsmenge/ });
       await expect(inputs).toHaveCount(2);
       await expect(inputs.nth(0)).toHaveValue("6");
-      await expect(inputs.nth(1)).toHaveValue("1.3");
+      await expect(inputs.nth(1)).toHaveValue("1,3");
       await expect(dialog.getByText(D.quantityRequired)).toBeHidden();
       const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
       await expect(confirm).toBeEnabled();
@@ -135,9 +135,9 @@ for (const { width, height } of VIEWPORTS) {
     test("WHEN Rest übernehmen is clicked on one row THEN only that row is filled and touch targets are 44px", async ({ page }, testInfo) => {
       const dialog = await openDialog(page, []);
       await dialog.getByRole("button", { name: D.takeRest }).nth(1).click();
-      const inputs = dialog.getByRole("spinbutton");
+      const inputs = dialog.getByRole("textbox", { name: /^Empfangsmenge/ });
       await expect(inputs.nth(0)).toHaveValue("");
-      await expect(inputs.nth(1)).toHaveValue("1.3");
+      await expect(inputs.nth(1)).toHaveValue("1,3");
       await expect(dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt })).toBeEnabled();
       await expectNoPageScroll(page);
       await expect(dialog.getByText("SKU-1", { exact: true })).toBeInViewport({ ratio: 1 });

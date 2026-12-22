@@ -568,6 +568,7 @@
       "pdfFailed": "PDF konnte nicht geöffnet werden",
       "quantityLabel": "Menge {{item}}",
       "quantityInvalid": "Menge größer als 0 eingeben",
+      "quantityWholeOnly": "Nur ganze Mengen eingeben",
       "invoices": "Eingangsrechnungen",
       "deleteItem": "Position löschen",
       "editCost": "Stückkosten ändern",
@@ -586,7 +587,6 @@
         "costUpdated": "Stückkosten aktualisiert",
         "updateCostFailed": "Stückkosten konnten nicht gespeichert werden",
         "invalidQuantity": "Ungültige Menge",
-        "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "quantityUpdated": "Menge auf {{qty}} aktualisiert",
         "updateItemFailed": "Position konnte nicht aktualisiert werden",
         "itemAdded": "Position zur Bestellung hinzugefügt",
@@ -618,6 +618,7 @@
         "quantityLabel": "Empfangsmenge {{item}}",
         "takeRest": "Rest übernehmen",
         "quantityRequired": "Menge eingeben",
+        "quantityCheck": "Menge prüfen",
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
