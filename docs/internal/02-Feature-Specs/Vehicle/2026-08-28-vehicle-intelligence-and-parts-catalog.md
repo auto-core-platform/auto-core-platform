@@ -557,7 +557,7 @@ CANCELLED → * (none)
 
 Partial receive: increment `quantity_received` and `quantity_staged`; stay `ORDERED` until `quantity_received >= quantity`, then `STAGED`. No `RECEIVED` status.
 
-**Receive vs released:** look up the reservation by `purchase_order_item_id`. If `status = CANCELLED` or `detached_at` is set → free-stock path (`locationId` required). If still allocated → tote-transfer to the job (`quantity_staged += qty`).
+**Receive vs released:** look up the reservation by `purchase_order_item_id`. If `status = CANCELLED` or `detached_at` is set → free-stock path (`locationId` optional; without it the chosen warehouse's general bin, AUT-3284). If still allocated → tote-transfer to the job (`quantity_staged += qty`).
 
 ### Requisition header
 

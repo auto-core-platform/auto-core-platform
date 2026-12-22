@@ -860,7 +860,6 @@
     "PURCHASE_RECEIPT_DATE_IN_FUTURE": "Das Lieferdatum darf nicht in der Zukunft liegen.",
     "PURCHASE_RECEIPT_EXCEEDS_REMAINING": "Höchstens {{remaining}} von {{sku}} noch offen.",
     "PURCHASE_RECEIPT_ITEMS_REQUIRED": "Der Wareneingang braucht mindestens eine Position.",
-    "PURCHASE_RECEIPT_LOCATION_REQUIRED": "Bitte wählen Sie einen Lagerplatz für diese Position. Sie ist keinem Auftrag mehr reserviert.",
     "PURCHASE_RECEIPT_LOCATION_UNAVAILABLE": "Der gewählte Lagerplatz ist an diesem Standort nicht verfügbar. Bitte wählen Sie einen anderen Platz.",
     "PURCHASE_TAX_RATE_UNSUPPORTED": "Für den Steuersatz fehlt der Vorsteuerschlüssel im Exportprofil.",
     "PUSH_MESSAGE_REJECTED": "Der Push-Dienst hat die Nachricht als ungültig abgelehnt.",

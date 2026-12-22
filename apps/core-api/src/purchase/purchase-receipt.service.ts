@@ -155,7 +155,6 @@ interface FreeStockLocationParams {
   tenantId: string;
   siteId: string;
   received: IncomingReceiptItem;
-  reservation: ReceiptPoItem['parts_reservation'];
   generalBinId: string;
 }
 
@@ -651,7 +650,6 @@ export class PurchaseReceiptService {
         tenantId: params.tenantId,
         siteId: params.siteId,
         received: validatedItem.received,
-        reservation,
         generalBinId: params.generalBinId,
       });
       pending.push({
@@ -896,14 +894,6 @@ export class PurchaseReceiptService {
         });
       }
       return location.id;
-    }
-
-    if (params.reservation) {
-      throw new UnprocessableEntityException({
-        code: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_LOCATION_REQUIRED,
-        message:
-          'locationId is required to receive a released purchase order item into free stock.',
-      });
     }
 
     return params.generalBinId;

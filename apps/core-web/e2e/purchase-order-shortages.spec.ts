@@ -135,9 +135,15 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     expect(errors).toEqual([])
   })
 
-  async function openReceiveDialog(page: Page, job: typeof jobReservation | null, onReceive?: (body: unknown) => void) {
+  async function openReceiveDialog(
+    page: Page,
+    job: typeof jobReservation | null,
+    onReceive?: (body: unknown) => void,
+    order?: typeof orderedPo,
+    viewport = DESKTOP,
+  ) {
     await mockShell(page)
-    const po = { ...orderedPo, items: [{ ...orderedPo.items[0], job_reservation: job }] }
+    const po = order ?? { ...orderedPo, items: [{ ...orderedPo.items[0], job_reservation: job }] }
     await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(po)))
     await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
     await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
@@ -145,7 +151,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       onReceive?.(route.request().postDataJSON())
       return route.fulfill(json({ ...po, status: 'COMPLETED' }))
     })
-    await page.setViewportSize(DESKTOP)
+    await page.setViewportSize(viewport)
     await page.goto('/purchase-orders/po-shortage')
     await page.getByRole('button', { name: DE_FINANCE.actions.receiveGoods }).click()
   }
@@ -170,6 +176,36 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await testInfo.attach('receive-no-tote-booked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
+
+  for (const [label, viewport] of [['1280', DESKTOP], ['375', PHONE]] as const) {
+    test(`AUT-3284: a released and a reserved line are received in one step (${label})`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const bodies: unknown[] = []
+      const released = {
+        ...orderedPo.items[0],
+        id: 'item-2',
+        catalog_item_id: 'cat-2',
+        catalog_item: { sku: 'OF-1', name: 'Ölfilter' },
+        job_reservation: { ...jobReservation, status: 'CANCELLED' },
+      }
+      const po = { ...orderedPo, items: [orderedPo.items[0], released] }
+      await openReceiveDialog(page, jobReservation, (body) => bodies.push(body), po, viewport)
+
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('job-released')).toHaveText(DE_FINANCE.purchaseOrders.detail.releasedFromOrder)
+      await expect(dialog.getByTestId('job-reservation')).toHaveCount(1)
+      await testInfo.attach(`receive-released-line-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: DE_FINANCE.purchaseOrders.detail.receiveDialog.receiveAll }).click()
+      await page.getByRole('button', { name: DE_FINANCE.actions.confirmReceipt }).click()
+      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible()
+      expect(bodies).toEqual([
+        expect.objectContaining({ items: [{ itemId: 'item-1', quantity: 1 }, { itemId: 'item-2', quantity: 1 }] }),
+      ])
+      await testInfo.attach(`receive-released-booked-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  }
 
   test('AUT-2780: a make without a linked brand is orderable and posts no brand id', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
