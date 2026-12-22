@@ -1354,7 +1354,7 @@ function LegalEntitySellerForm({
 
   const paymentTermsDaysError = getPaymentTermsDaysError(form.paymentTermsDays, t)
 
-  const { saveStatus, triggerAutoSave } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, clearPendingSave } = useDebouncedAutoSave({
     save: saveSellerSettings,
     shouldSave: (snapshot) =>
       snapshot.name.trim().length > 0 &&
@@ -1387,7 +1387,10 @@ function LegalEntitySellerForm({
         namespace="settings"
         open={leaveGuard.dialogOpen}
         onCancel={leaveGuard.cancel}
-        onDiscard={leaveGuard.discard}
+        onDiscard={() => {
+          clearPendingSave()
+          leaveGuard.discard()
+        }}
       />
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-1.5">
