@@ -20159,6 +20159,14 @@ export interface components {
             inventory_role: components["schemas"]["VehicleInventoryRole"];
             customer_id: string | null;
         };
+        OpenVehicleNoticeCustomerDto: {
+            id: string;
+            name: string;
+            phone: string | null;
+            email: string | null;
+            /** @description May this customer be called about this notice? Safety recalls always, campaigns only with phone consent. */
+            phone_consent_allowed: boolean;
+        };
         OpenVehicleNoticeOrderDto: {
             id: string;
             order_number: string;
@@ -20190,6 +20198,8 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             vehicle: components["schemas"]["OpenVehicleNoticeVehicleDto"];
+            /** @description Customer of the vehicle; null for stock or unassigned ones. */
+            customer: components["schemas"]["OpenVehicleNoticeCustomerDto"] | null;
             /** @description Newest open workshop order of the vehicle at the active site, if any */
             open_order: components["schemas"]["OpenVehicleNoticeOrderDto"] | null;
         };

@@ -8,6 +8,7 @@ import { VehiclePartyController } from './vehicle-party.controller.js';
 import { VehiclePartyService } from './vehicle-party.service.js';
 import { VehicleNoticeController } from './vehicle-notice.controller.js';
 import { VehicleNoticeService } from './vehicle-notice.service.js';
+import { VehicleNoticeContactService } from './vehicle-notice-contact.service.js';
 import { VehicleInspectionRecordService } from './vehicle-inspection-record.service.js';
 import {
   SandboxVehicleIdentityProvider,
@@ -64,6 +65,7 @@ import { VehicleListService } from './vehicle-list.service.js';
     VehicleInspectionRecordService,
     VehiclePartyService,
     VehicleNoticeService,
+    VehicleNoticeContactService,
     VehicleIdentityService,
     VehicleValuationService,
     SandboxVehicleIdentityProvider,
