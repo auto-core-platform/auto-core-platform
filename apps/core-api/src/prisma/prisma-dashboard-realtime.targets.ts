@@ -336,6 +336,51 @@ export async function attachStatuses(
   });
 }
 
+/** True when a write moves a row to another mechanic, so the recipient before and after it differ (AUT-3186). */
+export function changesRecipient(args: unknown): boolean {
+  const data = (args as { data?: unknown } | undefined)?.data;
+  return (
+    !!data &&
+    typeof data === 'object' &&
+    ('mechanic_id' in data || 'mechanic' in data)
+  );
+}
+
+/**
+ * A reassignment is news for both mechanics: the previous one drops the work, the new one gets it. Both only ever see
+ * their own task (AUT-2508); the event carries ids only.
+ */
+export function mergeRecipients(
+  ...lists: (string[] | undefined)[]
+): string[] | undefined {
+  const merged = [...new Set(lists.flatMap((list) => list ?? []))];
+  return merged.length > 0 ? merged : undefined;
+}
+
+/** Reads the recipients of the rows again after the write and adds them to the ones read before it. */
+export async function addRecipientsAfterWrite(
+  ctx: unknown,
+  model: string,
+  type: DashboardEntityType,
+  targets: RealtimeTarget[],
+): Promise<RealtimeTarget[]> {
+  const delegate = getDelegate(ctx, model);
+  if (targets.length === 0 || typeof delegate?.findMany !== 'function') {
+    return targets;
+  }
+  const rows = await delegate.findMany({
+    where: { id: { in: targets.map((target) => target.id) } },
+    select: selectFor(type),
+  });
+  const after = new Map(
+    rows.map((row) => [readEntityId(type, row), readRecipients(type, row)]),
+  );
+  return targets.map((target) => {
+    const recipients = mergeRecipients(target.recipients, after.get(target.id));
+    return recipients ? { ...target, recipients } : target;
+  });
+}
+
 /**
  * True when the routing of a single write cannot be read from its result: the type has a recipient, or its site sits
  * behind a relation the result did not load.

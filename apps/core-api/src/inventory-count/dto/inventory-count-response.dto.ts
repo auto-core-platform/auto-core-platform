@@ -26,6 +26,8 @@ export class InventoryCountLineResponseDto {
   @ApiProperty() catalogItemId!: string;
   @ApiProperty() sku!: string;
   @ApiProperty() itemName!: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) ean!: string | null;
+  @ApiProperty({ type: [String] }) oemNormalized!: string[];
   @ApiProperty() locationId!: string;
   @ApiProperty() locationCode!: string;
   @ApiPropertyOptional({
