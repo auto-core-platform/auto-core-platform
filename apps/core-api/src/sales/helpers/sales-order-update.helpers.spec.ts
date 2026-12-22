@@ -568,6 +568,7 @@ describe('sales-order-update.helpers', () => {
           id: 'so-1',
           tenantId: 'tenant-1',
           currentStatus: SalesOrderStatus.COMPLETED,
+          currentSiteId: 'site-1',
           fieldData: { customer_id: 'cust-2' },
           touchesContent: true,
         }),
@@ -597,12 +598,18 @@ describe('sales-order-update.helpers', () => {
           id: 'so-1',
           tenantId: 'tenant-1',
           currentStatus: SalesOrderStatus.CONFIRMED,
+          currentSiteId: 'site-1',
           fieldData: { customer_id: 'cust-2' },
           touchesContent: true,
         }),
       ).rejects.toMatchObject({
         response: { code: 'SALES_ORDER_CANCELLED' },
       });
+      expect(tx.salesOrder.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'so-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+        }),
+      );
     });
 
     it('updates fields without status when status is unchanged', async () => {

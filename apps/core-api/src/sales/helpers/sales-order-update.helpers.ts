@@ -499,9 +499,10 @@ async function closedOrderConflict(
   tx: Prisma.TransactionClient,
   id: string,
   tenantId: string,
+  siteId: string,
 ): Promise<ConflictException> {
   const current = await tx.salesOrder.findFirst({
-    where: { id, tenant_id: tenantId },
+    where: { id, tenant_id: tenantId, site_id: siteId },
     select: { status: true },
   });
   return current?.status === SalesOrderStatus.CANCELLED
@@ -575,7 +576,15 @@ export async function persistSalesOrderUpdate(
       );
     }
     if (params.touchesContent) {
-      throw await closedOrderConflict(tx, params.id, params.tenantId);
+      throw await closedOrderConflict(
+        tx,
+        params.id,
+        params.tenantId,
+        assertPersistedSiteId(
+          params.currentSiteId,
+          'Sales order site ownership is required',
+        ),
+      );
     }
     throw new NotFoundException('Sales order not found');
   }
