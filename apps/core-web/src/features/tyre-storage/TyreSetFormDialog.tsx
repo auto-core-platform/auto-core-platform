@@ -39,7 +39,7 @@ export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
   }, [])
 
   const updateTyreSet = useUpdateTyreSet()
-  // The dialog stays mounted while closed (customer, vehicle and set pages): load only once it opens.
+  // Customer and vehicle pages mount the closed dialog; only the open one needs the settings.
   const settings = useTyreStorageSettings({ enabled: open }).data
   const [label, setLabel] = useState('')
   const [season, setSeason] = useState<components['schemas']['TyreSeason']>('WINTER')
