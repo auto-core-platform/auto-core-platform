@@ -248,6 +248,7 @@ export function createFinanceFakeTx(options: {
     entityRows: entitySettings.rows,
     tenantRow: tenantSettings.rows[0],
     sequenceRows: sequences.rows,
+    invoiceRows: invoices.rows,
   };
 }
 

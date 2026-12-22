@@ -475,6 +475,7 @@ export class WorkshopBoardService {
         })),
         scheduledStartAt: order.scheduled_start_at,
         scheduledEndAt: order.scheduled_end_at,
+        pickupPromisedAt: order.pickup_promised_at,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
       };
@@ -507,6 +508,7 @@ export class WorkshopBoardService {
           select: { status: true },
         },
         updatedAt: true,
+        pickup_promised_at: true,
         customer: {
           select: {
             id: true,
@@ -546,6 +548,7 @@ export class WorkshopBoardService {
       status: order.status,
       invoiceState: boardInvoiceState(order.invoices),
       completedAt: order.updatedAt,
+      pickupPromisedAt: order.pickup_promised_at,
     }));
   }
 

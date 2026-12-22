@@ -10,6 +10,7 @@ import {
   type WorkOrderHandoverActionContext,
 } from '@/features/actions/work-order-handover-actions'
 import { InfoHint } from '@/components/ui/info-hint'
+import { PickupPromise } from '@/components/workshop/PickupPromise'
 import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { workshopBoardColumnClassName } from './workshop-board-column-styles'
@@ -32,8 +33,17 @@ export function WorkshopBoardCompletedSection({
   const { mutate: handOver, isPending, variables } = useVehicleHandover()
   const handoverAction = React.useMemo(() => createWorkOrderHandoverActions(t)[0], [t])
   const handoverContext = React.useMemo<WorkOrderHandoverActionContext>(
-    () => ({ navigate, page: { handOver: (orderId) => handOver(orderId) } }),
-    [navigate, handOver],
+    () => ({
+      navigate,
+      page: {
+        handOver: (orderId) => {
+          const order = orders.find((candidate) => candidate.id === orderId)
+          if (!order) return
+          handOver({ orderId, orderStatus: order.status, vehicleLabel: order.vehicle.plate || formatVehicleLabel(order.vehicle) })
+        },
+      },
+    }),
+    [navigate, handOver, orders],
   )
   return (
     <div data-testid="board-column-completed" className={workshopBoardColumnClassName}>
@@ -68,6 +78,7 @@ export function WorkshopBoardCompletedSection({
                 {joinLabelParts([order.vehicle.plate ? formatVehicleLabel(order.vehicle) : '', order.orderNumber, name])}
               </p>
               {readyLabel && <p className="text-xs text-foreground mt-1">{readyLabel}</p>}
+              <PickupPromise status="COMPLETED" pickupPromisedAt={order.pickupPromisedAt} />
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Link
                   to={`/workshop/orders/${order.id}`}
@@ -81,7 +92,7 @@ export function WorkshopBoardCompletedSection({
                   record={{ orderId: order.id, orderStatus: order.status, handedOverAt: null }}
                   runContext={handoverContext}
                   access={access}
-                  loading={isPending && variables === order.id}
+                  loading={isPending && variables?.orderId === order.id}
                   variant="outline"
                   size="sm"
                   className="min-h-11"

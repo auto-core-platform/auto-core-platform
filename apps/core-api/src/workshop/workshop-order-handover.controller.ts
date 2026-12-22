@@ -1,12 +1,18 @@
 import {
   Controller,
+  Delete,
   HttpCode,
   HttpStatus,
   Param,
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { WorkshopOrderHandoverDto } from './dto/workshop-order-handover.dto.js';
@@ -25,5 +31,14 @@ export class WorkshopOrderHandoverController {
   @ApiOkResponse({ type: WorkshopOrderHandoverDto })
   handOver(@Param('id', ResourceIdPipe) id: string) {
     return this.handover.handOver(id);
+  }
+
+  /** Takes the handover back (AUT-3750). Repeated calls succeed; an INVOICED order answers 409. */
+  @Delete('orders/:id/handover')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ operationId: 'WorkshopController_revertVehicleHandover' })
+  @ApiNoContentResponse()
+  revert(@Param('id', ResourceIdPipe) id: string) {
+    return this.handover.revert(id);
   }
 }

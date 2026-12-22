@@ -150,7 +150,8 @@
       "prefixInvalid": "Max. 20 characters: letters, digits, - _ / . and {YYYY}.",
       "nextNumberInvalid": "Next number must be at least 1.",
       "prefixHintLabel": "Year placeholder info",
-      "prefixPlaceholder": "INV-{YYYY}-"
+      "prefixPlaceholder": "INV-{YYYY}-",
+      "nextNumberTooHigh": "At most 999999999."
     },
     "saveChanges": "Save Changes",
     "toast": {
@@ -210,6 +211,12 @@
         "vehicleMargin": "Vehicle sale (margin)",
         "manual": "Manual lines"
       }
+    },
+    "jumpDialog": {
+      "title": "Skip numbers?",
+      "skipped": "{{skipped}} numbers will be skipped.",
+      "change": "Next number: {{from}} → {{to}}",
+      "confirm": "Skip"
     }
   },
   "revenueGroups": {
@@ -1933,7 +1940,14 @@
         "body": "The person is signed out and can no longer sign in. Assigned tasks stay in place.",
         "confirm": "Deactivate"
       },
-      "sites": "Sites"
+      "sites": "Sites",
+      "payments": {
+        "label": "May take payments",
+        "info": "Cash and card payments at assigned sites. No cancellations, no bank transfers.",
+        "infoAria": "About taking payments",
+        "saved": "Payment right saved",
+        "failed": "Payment right not saved"
+      }
     },
     "toast": {
       "invited": "Member invited",

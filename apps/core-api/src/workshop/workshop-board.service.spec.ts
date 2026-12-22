@@ -149,6 +149,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
           status: 'COMPLETED',
           invoices: [{ status: 'DRAFT' }],
           updatedAt: done,
+          pickup_promised_at: done,
           customer: null,
           vehicle: {
             id: 'v9',
@@ -179,6 +180,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
         status: 'COMPLETED',
         invoiceState: 'DRAFT',
         completedAt: done,
+        pickupPromisedAt: done,
       },
     ]);
     const where = findMany.mock.calls[1][0].where;
@@ -189,6 +191,23 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
     // AUT-3738: the invoice does not decide whether the car is still here.
     expect(where.invoices).toBeUndefined();
+  });
+
+  it('returns the promised pickup of an open order, null when none was promised (AUT-3739)', async () => {
+    const promised = new Date('2026-12-07T15:00:00.000Z');
+    const { service } = build(
+      jest.fn().mockResolvedValue([
+        { ...baseOrder, pickup_promised_at: promised },
+        { ...baseOrder, id: 'o2', pickup_promised_at: null },
+      ]),
+    );
+
+    const result = await service.getBoardActive();
+
+    expect(result.data.map((o) => o.pickupPromisedAt)).toEqual([
+      promised,
+      null,
+    ]);
   });
 
   it('returns an empty completed list when nothing is waiting for pickup', async () => {

@@ -31,8 +31,10 @@ describe('boardPickupWhere (AUT-3738)', () => {
           status: 'INVOICED',
           invoices: {
             some: {
-              status: { not: 'DRAFT' },
-              date: { gte: HANDOVER_TRACKING_SINCE },
+              snapshot: {
+                path: ['snapshot_created_at'],
+                gte: HANDOVER_TRACKING_SINCE.toISOString(),
+              },
             },
           },
         },

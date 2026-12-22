@@ -4,8 +4,8 @@ import { BoardInvoiceState } from './dto/board-response.dto.js';
 
 /**
  * The handover can be recorded since AUT-2650. An order invoiced before that has no handover date
- * although the car is long gone, so it counts as collected. Judged by the invoice date: issuing sets
- * it and later writes to the order (e.g. a job card PDF) leave it alone.
+ * although the car is long gone, so it counts as collected. Judged by `snapshot_created_at`, which only
+ * issuing an invoice writes. The invoice date is no use: a workshop draft keeps the day it was created.
  */
 export const HANDOVER_TRACKING_SINCE = new Date('2026-12-18T00:00:00.000Z');
 
@@ -19,8 +19,10 @@ export function boardPickupWhere(): Prisma.WorkshopOrderWhereInput {
         status: WorkshopOrderStatus.INVOICED,
         invoices: {
           some: {
-            status: { not: InvoiceStatus.DRAFT },
-            date: { gte: HANDOVER_TRACKING_SINCE },
+            snapshot: {
+              path: ['snapshot_created_at'],
+              gte: HANDOVER_TRACKING_SINCE.toISOString(),
+            },
           },
         },
       },
