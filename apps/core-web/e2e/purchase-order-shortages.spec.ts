@@ -174,7 +174,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await testInfo.attach('receive-target-no-tote-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await page.getByRole('button', { name: DE_FINANCE.purchaseOrders.detail.receiveDialog.receiveAll }).click()
     await page.getByRole('button', { name: DE_FINANCE.actions.confirmReceipt }).click()
-    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible()
+    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received, { exact: true })).toBeVisible()
     await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.receiveFailed)).toHaveCount(0)
     expect(bodies).toHaveLength(1)
     await testInfo.attach('receive-no-tote-booked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
@@ -207,7 +207,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
 
       await page.getByRole('button', { name: DE_FINANCE.purchaseOrders.detail.receiveDialog.receiveAll }).click()
       await page.getByRole('button', { name: DE_FINANCE.actions.confirmReceipt }).click()
-      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible()
+      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received, { exact: true })).toBeVisible()
       expect(bodies).toEqual([
         expect.objectContaining({ items: [{ itemId: 'item-1', quantity: 1 }, { itemId: 'item-2', quantity: 1 }] }),
       ])

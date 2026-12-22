@@ -326,7 +326,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await dialog.getByRole("spinbutton").fill("6");
     await dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt }).click();
 
-    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible();
+    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received, { exact: true })).toBeVisible();
     await expect(dialog).toBeHidden();
     await expect(page.getByText(DE_STATUS.COMPLETED, { exact: true })).toBeVisible();
     const row = page.locator("tbody tr").first();
@@ -601,7 +601,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
         contentType: "image/png",
       });
       await confirm.click();
-      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible();
+      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received, { exact: true })).toBeVisible();
       expect(receiveBody).toMatchObject({ warehouseRootId: "wh-parts" });
       expect(flowErrors).toEqual([]);
     }
