@@ -2236,6 +2236,10 @@
     },
     "INVOICE_DRAFT_STALE": {
       "public": true,
+      "params": []
+    },
+    "INVOICE_DRAFT_VERSION_STALE": {
+      "public": true,
       "params": [
         "changedBy"
       ]

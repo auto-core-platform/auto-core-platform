@@ -13372,7 +13372,7 @@ export interface components {
             items: components["schemas"]["CreateInvoiceItemDto"][];
             /**
              * Format: date-time
-             * @description `updatedAt` of the draft the change is based on. A draft saved in the meantime is refused with 409 INVOICE_DRAFT_STALE.
+             * @description `updatedAt` of the draft the change is based on. A draft saved in the meantime is refused with 409 INVOICE_DRAFT_VERSION_STALE.
              */
             expectedUpdatedAt?: string;
         };

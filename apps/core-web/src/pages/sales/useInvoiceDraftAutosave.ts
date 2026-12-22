@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { trackInvoiceDraftVersion } from "@/api/invoice-draft-version"
+import { trackInvoiceDraftVersion, useInvoiceDraftConflict } from "@/api/invoice-draft-version"
 import type { CreateInvoicePayload, useUpdateInvoice } from "@/api/sales"
 import type { Invoice } from "@/api/types"
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave"
@@ -144,12 +144,18 @@ export function useInvoiceDraftAutosave({
   )
 
   const isValid = editor.isValid
-  const enabled = Boolean(!readOnly && invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
+  // AUT-3323: after a version conflict nothing more is sent, also not when "reload" unmounts the editor.
+  const conflict = useInvoiceDraftConflict(invoiceId ?? "")
+  const enabled = Boolean(!conflict && !readOnly && invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
   const { saveStatus, triggerAutoSave, holdSave, coverUnsaved, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
     save: saveDraft,
     enabled,
     shouldSave,
   })
+
+  React.useEffect(() => {
+    if (conflict) clearPendingSave()
+  }, [conflict, clearPendingSave])
 
   // While paused the latest edits are not saved yet, so the header must not say "saved".
   React.useEffect(() => {

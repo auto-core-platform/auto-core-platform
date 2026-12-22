@@ -58,7 +58,7 @@ export function saveInvoiceDraftInOrder(
       return saved
     } catch (error) {
       const apiError = normalizeApiError(error)
-      if (apiError?.code === 'INVOICE_DRAFT_STALE') {
+      if (apiError?.code === 'INVOICE_DRAFT_VERSION_STALE') {
         entry.conflict = { changedBy: apiError.params.changedBy }
         emit()
       }

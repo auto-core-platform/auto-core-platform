@@ -23,7 +23,7 @@ function createDraftServer() {
         statuses.push(409)
         return route.fulfill({
           status: 409,
-          json: { statusCode: 409, code: 'INVOICE_DRAFT_STALE', message: 'stale', params: { changedBy: stored.changedBy } },
+          json: { statusCode: 409, code: 'INVOICE_DRAFT_VERSION_STALE', message: 'stale', params: { changedBy: stored.changedBy } },
         })
       }
       saves += 1

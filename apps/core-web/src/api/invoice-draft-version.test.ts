@@ -38,7 +38,7 @@ describe('invoice draft version (AUT-3323)', () => {
   it('reports a stale draft with the name until the draft is loaded again, and keeps the old version', async () => {
     trackInvoiceDraftVersion('inv-stale', 'v1')
     const { result } = renderHook(() => useInvoiceDraftConflict('inv-stale'))
-    const stale = { status: 409, data: { code: 'INVOICE_DRAFT_STALE', message: 'stale', params: { changedBy: 'Bernd B' } } }
+    const stale = { status: 409, data: { code: 'INVOICE_DRAFT_VERSION_STALE', message: 'stale', params: { changedBy: 'Bernd B' } } }
     const next = vi.fn(async () => saved('v9'))
 
     await act(async () => {

@@ -115,7 +115,7 @@ describe('Invoice draft version check (AUT-3323, e2e)', () => {
       })
     ).map((item) => item.description);
 
-  it('WHEN the draft was saved by someone else THEN a save on the old version is a 409 INVOICE_DRAFT_STALE naming them and their lines stay', async () => {
+  it('WHEN the draft was saved by someone else THEN a save on the old version is a 409 INVOICE_DRAFT_VERSION_STALE naming them and their lines stay', async () => {
     const opened = await loadedVersion();
 
     await save(adminBearer, 'Andere Person', 500, opened).expect(200);
@@ -123,7 +123,7 @@ describe('Invoice draft version check (AUT-3323, e2e)', () => {
       409,
     );
 
-    expect(conflict.body.code).toBe('INVOICE_DRAFT_STALE');
+    expect(conflict.body.code).toBe('INVOICE_DRAFT_VERSION_STALE');
     expect(conflict.body.params).toEqual({ changedBy: 'Berta Beispiel' });
     expect(await storedLines()).toEqual(['Andere Person']);
   });
