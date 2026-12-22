@@ -13299,6 +13299,8 @@ export interface components {
             date: string;
             /** Format: date-time */
             due_date: string;
+            /** @description True when the due date was set by hand; otherwise it is computed from the issue day. */
+            due_date_manual?: boolean;
             /**
              * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
              * @example 2026-11-30T00:00:00.000Z
@@ -13417,6 +13419,8 @@ export interface components {
             date: string;
             /** Format: date-time */
             due_date: string;
+            /** @description True when the due date was set by hand; otherwise it is computed from the issue day. */
+            due_date_manual?: boolean;
             /**
              * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
              * @example 2026-11-30T00:00:00.000Z
@@ -13526,6 +13530,8 @@ export interface components {
             date: string;
             /** Format: date-time */
             due_date: string;
+            /** @description True when the due date was set by hand; otherwise it is computed from the issue day. */
+            due_date_manual?: boolean;
             /**
              * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
              * @example 2026-11-30T00:00:00.000Z
@@ -24226,6 +24232,8 @@ export interface components {
             vehicleLabel: string | null;
             appointmentTypeName: string;
             slotStartAt: string | null;
+            /** @description The start the customer asked for, when staff accepted with another one. */
+            requestedStartAt: string | null;
             /** @enum {string} */
             status: "ACCEPTED" | "REJECTED" | "EXPIRED";
             /** @enum {string|null} */

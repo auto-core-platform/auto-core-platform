@@ -237,6 +237,7 @@
     "CUSTOM_FIELD_KEY_CONFLICT": "Custom field key conflict.",
     "CUSTOM_FIELD_LIMIT_EXCEEDED": "Custom field limit exceeded.",
     "CUSTOM_FIELD_NOT_FOUND": "Custom field not found.",
+    "CUSTOM_FIELD_NUMBER_INVALID": "The custom field needs a number, such as 1,200 or 12.5.",
     "CUSTOM_FIELD_PURPOSE_REQUIRED": "Custom field purpose required.",
     "CUSTOM_FIELD_REORDER_INVALID": "The order must include every custom field of this area exactly once.",
     "CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED": "Custom field select options required.",

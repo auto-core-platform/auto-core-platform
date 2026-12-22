@@ -73,6 +73,8 @@
       "subject": "Appointment confirmation {{when}}",
       "intro": "Your appointment at {{workshop}} is confirmed.",
       "when": "Time: {{when}}",
+      "movedSubject": "New time {{when}} instead of {{requested}}",
+      "movedIntro": "Your requested time, {{requested}}, is not available at {{workshop}}. We have reserved {{when}} for you instead.",
       "type": "Type: {{type}}",
       "place": "Address: {{address}}",
       "phone": "Phone: {{phone}}",
