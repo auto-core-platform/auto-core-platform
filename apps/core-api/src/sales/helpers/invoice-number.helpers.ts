@@ -90,12 +90,37 @@ export interface InvoiceSeriesPosition {
 }
 
 /** True for a number written exactly like a series writes it (padded to 4 digits). */
-function isSeriesDigits(digits: string): boolean {
+function isSeriesDigits(digits: string, countedUpTo: number): boolean {
   return (
     /^\d+$/.test(digits) &&
-    digits.length <= MAX_SERIES_DIGITS &&
+    (digits.length <= MAX_SERIES_DIGITS || Number(digits) <= countedUpTo) &&
     digits === String(Number(digits)).padStart(4, '0')
   );
+}
+
+/**
+ * Numbers that issued invoices of the tenant carry under this resolved prefix. A longer number
+ * only counts when the series' own counter (`countedUpTo`) has reached it (AUT-3469).
+ */
+export async function listIssuedSeriesNumbers(
+  db: Pick<Prisma.TransactionClient, 'invoice'>,
+  tenantId: string,
+  resolvedPrefix: string,
+  countedUpTo = 0,
+): Promise<number[]> {
+  const invoices = await db.invoice.findMany({
+    where: {
+      tenant_id: tenantId,
+      invoice_number: { startsWith: resolvedPrefix },
+    },
+    select: { invoice_number: true },
+  });
+  return invoices
+    .map((invoice) =>
+      (invoice.invoice_number ?? '').slice(resolvedPrefix.length),
+    )
+    .filter((digits) => isSeriesDigits(digits, countedUpTo))
+    .map(Number);
 }
 
 /**
@@ -107,16 +132,12 @@ export async function assertInvoiceSeriesFree(
   tenantId: string,
   { legalEntityId, prefix, year, nextNumber }: InvoiceSeriesPosition,
 ): Promise<void> {
-  const resolved = resolvePrefixYear(prefix, year);
-  const invoices = await db.invoice.findMany({
-    where: { tenant_id: tenantId, invoice_number: { startsWith: resolved } },
-    select: { invoice_number: true },
-  });
-  const taken = invoices
-    .map((invoice) => (invoice.invoice_number ?? '').slice(resolved.length))
-    .filter((digits) => isSeriesDigits(digits))
-    .map(Number)
-    .filter((value) => value >= nextNumber);
+  const issued = await listIssuedSeriesNumbers(
+    db,
+    tenantId,
+    resolvePrefixYear(prefix, year),
+  );
+  const taken = issued.filter((value) => value >= nextNumber);
   if (taken.length === 0) {
     return;
   }

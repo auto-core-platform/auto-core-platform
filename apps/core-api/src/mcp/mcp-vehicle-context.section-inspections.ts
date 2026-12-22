@@ -19,12 +19,13 @@ function inspectionsOlderThan(cursor: McpKeysetCursor) {
 
 export async function loadInspectionsSection(
   deps: VehicleContextSectionDeps,
-  vehicleId: string,
+  vehicle: { id: string; pickerl_annual: boolean },
   tenantId: string,
   pageSize: number,
   asOf: Date,
   cursor: McpKeysetCursor | null,
 ): Promise<VehicleContextPaginatedSectionResult> {
+  const vehicleId = vehicle.id;
   const cursorWhere = cursor ? { AND: [inspectionsOlderThan(cursor)] } : {};
   const [total, records] = await Promise.all([
     deps.prisma.vehicleInspectionRecord.count({
@@ -53,7 +54,8 @@ export async function loadInspectionsSection(
     records,
     pageSize,
     cursorOf: (record) => keysetCursorOf(record.inspected_on, record.id),
-    mapRow: (record) => toMcpVehicleContextInspectionRow(record, asOf),
+    mapRow: (record) =>
+      toMcpVehicleContextInspectionRow(record, asOf, vehicle.pickerl_annual),
   });
 
   return {

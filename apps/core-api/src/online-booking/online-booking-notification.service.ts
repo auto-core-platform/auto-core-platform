@@ -13,6 +13,7 @@ import type { EmailDraft } from '../notifications/notification-outbox.email-colu
 import {
   renderOnlineBookingAcceptedEmail,
   renderOnlineBookingRejectedEmail,
+  type AttachedOrderTimes,
   type OnlineBookingRejectionReason,
 } from './online-booking-emails.js';
 
@@ -109,26 +110,31 @@ export class OnlineBookingNotificationService {
       tenantId: string;
       siteId: string;
       requestId: string;
-      /** Attached to an existing order: its appointment replaces the requested slot in the mail; `null` names no time. */
-      startAt?: Date | null;
+      /** Set when added to an existing order: the mail names its appointment and drops the wished time. */
+      attached?: AttachedOrderTimes;
     },
   ): Promise<OnlineBookingEmailResult> {
     return this.enqueueInTx(tx, input, {
       eventType: NotificationEventType.ONLINE_BOOKING_ACCEPTED,
       statuses: [WorkshopBookingRequestStatus.ACCEPTED],
       render: (row, locale, recipient) => {
-        // `undefined`: the request's own slot. `null`: attached to an order without a future appointment.
-        const startAt =
-          input.startAt === undefined ? row.scheduled_start_at : input.startAt;
-        if (input.startAt === undefined && !startAt) return null;
-        return renderOnlineBookingAcceptedEmail({
+        const facts = {
           recipientEmail: recipient,
           locale,
           workshop: workshopFacts(row),
           appointmentTypeName: row.appointment_type.name,
-          startAt,
           timeZone: row.site.timezone,
-        });
+        };
+        if (input.attached) {
+          return renderOnlineBookingAcceptedEmail({
+            ...facts,
+            attached: input.attached,
+          });
+        }
+        const startAt = row.scheduled_start_at;
+        return startAt
+          ? renderOnlineBookingAcceptedEmail({ ...facts, startAt })
+          : null;
       },
     });
   }
