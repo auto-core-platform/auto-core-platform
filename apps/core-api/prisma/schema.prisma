@@ -471,6 +471,8 @@ model TenantMember {
   user                   User             @relation(fields: [user_id], references: [id])
   role                   TenantMemberRole
   is_active              Boolean          @default(true)
+  /// AUT-3326: granted by an admin; a SALES member may then collect cash and card payments.
+  can_collect_payment    Boolean          @default(false)
   /// ADR-0038 §2: advances with membership, role and site-scope writers.
   scope_epoch            BigInt           @default(0)
   /// AUT-547 self-service demo memberships expire automatically (enforced in auth session).
