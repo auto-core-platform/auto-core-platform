@@ -441,6 +441,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WARRANTY_CLAIM_LINE_CANCELLED',
   'WARRANTY_CLAIM_LINE_ALREADY_CLAIMED',
   'WARRANTY_CLAIM_STATE_CHANGED',
+  'WORKSHOP_BOARD_ASSIGNMENT_CHANGED',
+  'WORKSHOP_BOARD_ASSIGNMENT_REMOVED',
   'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED',
   'WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE',
   'WORKSHOP_BOARD_ORDER_NOT_FOUND',
@@ -1506,6 +1508,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS: ['startAt', 'endAt'],
   WORKSHOP_BAY_OCCUPIED: ['orderNumber', 'startAt', 'endAt'],
+  // AUT-3747: names the order and who (or which bay) it was assigned to in the meantime.
+  WORKSHOP_BOARD_ASSIGNMENT_CHANGED: ['orderNumber', 'assignee'],
+  WORKSHOP_BOARD_ASSIGNMENT_REMOVED: ['orderNumber'],
   // Existing vehicle (same VIN) found during intake registration.
   VEHICLE_ALREADY_EXISTS: [
     'vehicleId',
