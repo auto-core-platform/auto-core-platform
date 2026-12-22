@@ -3266,7 +3266,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                   "customer_storage",
                   "staging_tote",
                   "vehicle_lot",
-                  "in_transit"
+                  "in_transit",
+                  "blocked"
                 ]
               }
             },
@@ -7142,7 +7143,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "customer_storage",
                 "staging_tote",
                 "vehicle_lot",
-                "in_transit"
+                "in_transit",
+                "blocked"
               ]
             },
             "parent": {
@@ -7170,7 +7172,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                         "customer_storage",
                         "staging_tote",
                         "vehicle_lot",
-                        "in_transit"
+                        "in_transit",
+                        "blocked"
                       ]
                     }
                   },
@@ -13774,7 +13777,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                   "customer_storage",
                   "staging_tote",
                   "vehicle_lot",
-                  "in_transit"
+                  "in_transit",
+                  "blocked"
                 ]
               }
             },
@@ -17650,7 +17654,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "customer_storage",
                 "staging_tote",
                 "vehicle_lot",
-                "in_transit"
+                "in_transit",
+                "blocked"
               ]
             },
             "parent": {
@@ -17678,7 +17683,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                         "customer_storage",
                         "staging_tote",
                         "vehicle_lot",
-                        "in_transit"
+                        "in_transit",
+                        "blocked"
                       ]
                     }
                   },

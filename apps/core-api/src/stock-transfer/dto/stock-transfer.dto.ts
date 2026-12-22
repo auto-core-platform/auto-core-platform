@@ -13,6 +13,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -264,6 +265,7 @@ export class AcceptReturnStockTransferLineDto {
   @ApiProperty()
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.001)
+  @Max(9999999.999)
   acceptQty!: number;
 
   @ApiProperty({ enum: ReturnDisposition })
@@ -282,6 +284,7 @@ export class AcceptReturnStockTransferDto {
   @ApiProperty()
   @IsInt()
   @Min(1)
+  @Max(2147483647)
   expectedVersion!: number;
 
   @ApiProperty()

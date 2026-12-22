@@ -30,45 +30,57 @@ interface TransferSectionProps {
 }
 
 function SiteSwitchHints({ transfer, access }: TransferSectionProps) {
-  const { t } = useTranslation(['inventory'])
+  const { t } = useTranslation(["inventory"]);
+  const source = {
+    siteId: transfer.fromSiteId,
+    siteName: transfer.fromSiteName ?? null,
+    site:
+      transfer.fromSiteName ??
+      t("inventory:stockTransfers.detail.switchToSourceSiteFallback"),
+  };
+  const destination = {
+    siteId: transfer.toSiteId,
+    siteName: transfer.toSiteName ?? null,
+    site:
+      transfer.toSiteName ??
+      t("inventory:stockTransfers.detail.switchToDestSiteFallback"),
+  };
+  const hints = [
+    {
+      needed: access.needsFromSiteForShip,
+      ...source,
+      messageKey: "switchToSourceSite" as const,
+    },
+    {
+      needed: access.needsFromSiteForAccept,
+      ...source,
+      messageKey: "switchToSourceSiteForReturn" as const,
+    },
+    {
+      needed: access.needsToSiteForReceive,
+      ...destination,
+      messageKey: "switchToDestSite" as const,
+    },
+  ];
 
   return (
     <>
-      {access.needsFromSiteForShip ? (
-        <SiteSwitchHint
-          transferId={transfer.id}
-          transferNumber={transfer.transferNumber}
-          siteId={transfer.fromSiteId}
-          siteName={transfer.fromSiteName ?? null}
-          message={t('inventory:stockTransfers.detail.switchToSourceSite', {
-            site: transfer.fromSiteName ?? t('inventory:stockTransfers.detail.switchToSourceSiteFallback'),
-          })}
-        />
-      ) : null}
-      {access.needsFromSiteForAccept ? (
-        <SiteSwitchHint
-          transferId={transfer.id}
-          transferNumber={transfer.transferNumber}
-          siteId={transfer.fromSiteId}
-          siteName={transfer.fromSiteName ?? null}
-          message={t('inventory:stockTransfers.detail.switchToSourceSiteForReturn', {
-            site: transfer.fromSiteName ?? t('inventory:stockTransfers.detail.switchToSourceSiteFallback'),
-          })}
-        />
-      ) : null}
-      {access.needsToSiteForReceive ? (
-        <SiteSwitchHint
-          transferId={transfer.id}
-          transferNumber={transfer.transferNumber}
-          siteId={transfer.toSiteId}
-          siteName={transfer.toSiteName ?? null}
-          message={t('inventory:stockTransfers.detail.switchToDestSite', {
-            site: transfer.toSiteName ?? t('inventory:stockTransfers.detail.switchToDestSiteFallback'),
-          })}
-        />
-      ) : null}
+      {hints
+        .filter((hint) => hint.needed)
+        .map(({ messageKey, siteId, siteName, site }) => (
+          <SiteSwitchHint
+            key={messageKey}
+            transferId={transfer.id}
+            transferNumber={transfer.transferNumber}
+            siteId={siteId}
+            siteName={siteName}
+            message={t(`inventory:stockTransfers.detail.${messageKey}`, {
+              site,
+            })}
+          />
+        ))}
     </>
-  )
+  );
 }
 
 function TransferRouteCard({ transfer }: { transfer: StockTransfer }) {

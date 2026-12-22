@@ -1249,46 +1249,6 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   });
 
   describe('return path and acceptance (AUT-3543)', () => {
-    /** A second user of the tenant with a membership on the given sites. */
-    async function createMemberToken(
-      role: 'SALES' | 'TECH',
-      siteIds: string[],
-    ): Promise<string> {
-      const unique = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
-      const firebaseUid = `e2e-aut3543-${unique}`;
-      const email = `aut3543-${unique}@example.com`;
-      const user = await prisma.user.create({
-        data: {
-          firebaseUid,
-          email,
-          active_tenant_id: tenant.tenantId,
-          memberships: {
-            create: { tenant_id: tenant.tenantId, role, is_active: true },
-          },
-        },
-        select: { id: true },
-      });
-      for (const siteId of siteIds) {
-        await createTenantAwarePrisma(
-          prisma,
-          tenant.tenantId,
-        ).siteMembership.create({
-          data: {
-            tenant_id: tenant.tenantId,
-            user_id: user.id,
-            site_id: siteId,
-            is_active: true,
-          },
-        });
-      }
-      return authService.createTestToken({
-        sub: firebaseUid,
-        email,
-        tenantId: tenant.tenantId,
-        role,
-      });
-    }
-
     function returnLine(
       transferId: string,
       lineId: string,
@@ -1443,7 +1403,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         transferId,
         lineId,
         { disposition: 'BLOCKED' },
-        await createMemberToken(role, sites()),
+        await memberToken(role, sites()),
       ).expect(403);
     });
   });
