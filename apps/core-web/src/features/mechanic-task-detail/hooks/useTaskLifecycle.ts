@@ -11,7 +11,8 @@ export type UseTaskLifecycleOptions = {
   refetch: () => Promise<unknown>
   /** Another task the mechanic is clocked in on: "Start" then opens the switch dialog. */
   runningTask?: MechanicTaskDetail['runningTask']
-  cancelPendingSave: () => void
+  /** Saves open notes; false means they are not on the server and the action must not run. */
+  flushPendingNotes: () => Promise<boolean>
   /** Called once the server has confirmed the completion (the unsynced notes draft is of no use anymore). */
   onCompleted?: () => void
 }
@@ -69,12 +70,21 @@ export async function executeTaskStart({
   }
 }
 
+/** AUT-3187: an action that leaves the task waits for the notes; if they cannot be saved it does not run. */
+async function saveNotesFirst(flushPendingNotes: () => Promise<boolean>, onBlocked?: () => void): Promise<boolean> {
+  if (await flushPendingNotes()) return true
+  toast.error(i18n.t('mechanic.taskDetail.saveState.failed', { ns: 'workshop' }))
+  // Close the dialog so the retry next to the notes is reachable.
+  onBlocked?.()
+  return false
+}
+
 export interface ExecuteTaskPauseParams {
   taskId: string
   reason: PauseReason
   note?: string
   pauseTask: ReturnType<typeof usePauseTask>
-  cancelPendingSave: () => void
+  flushPendingNotes: () => Promise<boolean>
   onSuccess: () => void
 }
 
@@ -83,10 +93,10 @@ export async function executeTaskPause({
   reason,
   note,
   pauseTask,
-  cancelPendingSave,
+  flushPendingNotes,
   onSuccess,
 }: ExecuteTaskPauseParams): Promise<void> {
-  cancelPendingSave()
+  if (!(await saveNotesFirst(flushPendingNotes, onSuccess))) return
   try {
     await pauseTask.mutateAsync({
       taskId,
@@ -108,7 +118,7 @@ export async function executeTaskPause({
 export interface ExecuteTaskCompleteParams {
   taskId: string
   completeTask: ReturnType<typeof useCompleteTask>
-  cancelPendingSave: () => void
+  flushPendingNotes: () => Promise<boolean>
   onSuccess: () => void
   /** Reloads the task after a refused completion so the open parts show up. */
   refetch?: () => Promise<unknown>
@@ -119,12 +129,12 @@ export interface ExecuteTaskCompleteParams {
 export async function executeTaskComplete({
   taskId,
   completeTask,
-  cancelPendingSave,
+  flushPendingNotes,
   onSuccess,
   refetch,
   onFailure,
 }: ExecuteTaskCompleteParams): Promise<void> {
-  cancelPendingSave()
+  if (!(await saveNotesFirst(flushPendingNotes, onFailure))) return
   try {
     await completeTask.mutateAsync({ taskId })
     toast.success(i18n.t('mechanic.taskDetail.lifecycle.toast.taskCompleted', { ns: 'workshop' }))
@@ -200,7 +210,7 @@ export interface ExecuteTaskSwitchParams {
   switchTask: ReturnType<typeof useSwitchTask>
   startTask: ReturnType<typeof useStartTask>
   refetch: () => Promise<unknown>
-  cancelPendingSave: () => void
+  flushPendingNotes: () => Promise<boolean>
   setSwitchRetrying: (retrying: boolean) => void
   onSuccess: () => void
   /** Also book "Kommen" with the switch (AUT-1492). */
@@ -215,13 +225,13 @@ export async function executeTaskSwitch({
   switchTask,
   startTask,
   refetch,
-  cancelPendingSave,
+  flushPendingNotes,
   setSwitchRetrying,
   onSuccess,
   clockIn,
   onAttendanceRequired,
 }: ExecuteTaskSwitchParams): Promise<void> {
-  cancelPendingSave()
+  if (!(await saveNotesFirst(flushPendingNotes, onSuccess))) return
   setSwitchRetrying(false)
 
   try {
@@ -263,7 +273,7 @@ export function useTaskLifecycle({
   taskId,
   refetch,
   runningTask,
-  cancelPendingSave,
+  flushPendingNotes,
   onCompleted,
 }: UseTaskLifecycleOptions) {
   const startTask = useStartTask()
@@ -282,6 +292,16 @@ export function useTaskLifecycle({
   const [clockInForSwitch, setClockInForSwitch] = useState(false)
   const queryClient = useQueryClient()
   const [justCompleted, setJustCompleted] = useState(false)
+  const [savingNotes, setSavingNotes] = useState(false)
+
+  const flushNotes = async () => {
+    setSavingNotes(true)
+    try {
+      return await flushPendingNotes()
+    } finally {
+      setSavingNotes(false)
+    }
+  }
 
   const openSwitchDialog = () => {
     setSelectedSwitchReason(null)
@@ -320,7 +340,7 @@ export function useTaskLifecycle({
         switchTask,
         startTask,
         refetch,
-        cancelPendingSave,
+        flushPendingNotes: flushNotes,
         setSwitchRetrying,
         clockIn: true,
         onSuccess: () => {
@@ -355,7 +375,7 @@ export function useTaskLifecycle({
       switchTask,
       startTask,
       refetch,
-      cancelPendingSave,
+      flushPendingNotes: flushNotes,
       setSwitchRetrying,
       onSuccess: () => setSwitchDialogOpen(false),
       onAttendanceRequired: () => {
@@ -371,7 +391,7 @@ export function useTaskLifecycle({
       reason,
       note,
       pauseTask,
-      cancelPendingSave,
+      flushPendingNotes: flushNotes,
       onSuccess: () => setPauseDialogOpen(false),
     })
   }
@@ -380,7 +400,7 @@ export function useTaskLifecycle({
     await executeTaskComplete({
       taskId,
       completeTask,
-      cancelPendingSave,
+      flushPendingNotes: flushNotes,
       refetch,
       onFailure: () => setCompleteDialogOpen(false),
       onSuccess: () => {
@@ -396,6 +416,7 @@ export function useTaskLifecycle({
     switchTask,
     pauseTask,
     completeTask,
+    savingNotes,
     completeDialogOpen,
     justCompleted,
     setCompleteDialogOpen,

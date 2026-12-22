@@ -18,6 +18,7 @@ type DiagnosticsSectionProps = {
   saveState: SaveState
   disabled: boolean
   onNotesChange: (value: string) => void
+  onRetrySave: () => void
   voiceNoteState: VoiceNoteState
   voiceDraftValue: string
   voiceNoteError: string
@@ -63,6 +64,18 @@ function SentFindingNote({ sentFinding }: { sentFinding: SentFinding }) {
   )
 }
 
+function NotesSaveFailed({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div role="alert" className="mt-2 flex flex-wrap items-center justify-between gap-2">
+      <p className="text-sm text-destructive">{t('mechanic.taskDetail.saveState.failed')}</p>
+      <Button type="button" variant="outline" className="min-h-11" onClick={onRetry}>
+        {t('mechanic.taskDetail.saveState.retry')}
+      </Button>
+    </div>
+  )
+}
+
 function FindingSubmitRow({
   canSubmit,
   pending,
@@ -94,6 +107,7 @@ export function DiagnosticsSection({
   saveState,
   disabled,
   onNotesChange,
+  onRetrySave,
   voiceNoteState,
   voiceDraftValue,
   voiceNoteError,
@@ -140,6 +154,7 @@ export function DiagnosticsSection({
           className="min-h-11 w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-base md:text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
           disabled={disabled}
         />
+        {saveState === 'error' && <NotesSaveFailed onRetry={onRetrySave} />}
         <div className="mt-4 empty:hidden">{mediaSlot}</div>
         {onSubmitFinding && (
           <FindingSubmitRow
