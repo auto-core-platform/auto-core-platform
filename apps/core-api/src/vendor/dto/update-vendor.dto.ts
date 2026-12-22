@@ -11,6 +11,7 @@ import {
   Min,
   ValidateNested,
   ArrayMaxSize,
+  IsObject,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
@@ -22,6 +23,52 @@ import {
   VENDOR_TEXT_ERROR_CODES,
   VendorContactDto,
 } from './create-vendor.dto.js';
+
+/** The values the client had loaded for the fields it sends; a changed value answers 409 (AUT-3701). */
+class VendorExpectedDto {
+  @IsString()
+  @IsOptional()
+  iban?: string | null;
+
+  @IsString()
+  @IsOptional()
+  bic?: string | null;
+
+  @IsString()
+  @IsOptional()
+  addressStreet?: string | null;
+
+  @IsString()
+  @IsOptional()
+  addressZip?: string | null;
+
+  @IsString()
+  @IsOptional()
+  addressCity?: string | null;
+
+  @IsString()
+  @IsOptional()
+  addressCountry?: string | null;
+
+  @IsString()
+  @IsOptional()
+  vatId?: string | null;
+
+  @IsString()
+  @IsOptional()
+  email?: string | null;
+
+  @IsString()
+  @IsOptional()
+  phone?: string | null;
+
+  // Stored entries are only compared, never written: no per-entry rules, so old data stays comparable.
+  @ApiProperty({ type: 'array', items: { type: 'object' }, required: false })
+  @IsArray()
+  @IsObject({ each: true })
+  @IsOptional()
+  contacts?: VendorContactDto[];
+}
 
 export class UpdateVendorDto {
   @TrimmedNonEmptyString(VENDOR_NAME_MAX_LENGTH, VENDOR_TEXT_ERROR_CODES)
@@ -118,4 +165,11 @@ export class UpdateVendorDto {
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
+
+  @ApiProperty({ type: () => VendorExpectedDto, required: false })
+  @IsObject()
+  @ValidateNested()
+  @Type(() => VendorExpectedDto)
+  @IsOptional()
+  expected?: VendorExpectedDto;
 }

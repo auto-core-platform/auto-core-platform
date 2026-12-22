@@ -1120,6 +1120,15 @@
         },
         "change": "{{field}} changed on {{date}} by {{actor}}: {{from}} → {{to}}",
         "unknownActor": "unknown"
+      },
+      "conflict": {
+        "title": "Changed meanwhile by {{actor}}",
+        "unknownActor": "someone else",
+        "current": "{{field}} now: {{value}}",
+        "empty": "empty",
+        "resaveHint": "Saving again applies your input.",
+        "mergedHint": "Merged. Check and save again.",
+        "noChanges": "No changes"
       }
     },
     "dialog": {

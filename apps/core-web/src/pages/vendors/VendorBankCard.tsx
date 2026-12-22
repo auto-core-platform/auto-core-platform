@@ -11,15 +11,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatDateTime } from '@/lib/format/display'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { changedFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
+import { VendorConflictNotice } from './VendorConflictNotice'
 import {
-  formatIban,
-  validateVendorBank,
+  toBankDraft,
+  toBankPayload,
+  validateVendorBankChanges,
   vendorBankErrorsFromIssues,
   type VendorBankErrors,
   type VendorBankField,
 } from './vendor-bank'
-
-type Draft = Record<VendorBankField, string>
 
 function BankHistory({ vendorId }: { vendorId: string }) {
   const { t } = useTranslation('finance')
@@ -52,25 +53,34 @@ function BankHistory({ vendorId }: { vendorId: string }) {
 export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: boolean }) {
   const { t } = useTranslation(['finance', 'errors'])
   const updateVendor = useUpdateVendor()
-  const [draft, setDraft] = useState<Draft>({ iban: formatIban(vendor.iban), bic: vendor.bic ?? '' })
+  const { draft, base, setField: setDraftField, reset, rebase } = useVendorFieldDraft(toBankDraft(vendor))
+  const conflicts = useVendorConflict(vendor.id)
   const [errors, setErrors] = useState<VendorBankErrors>({})
 
   const setField = (field: VendorBankField, value: string) => {
     setErrors((previous) => ({ ...previous, [field]: undefined }))
-    setDraft((previous) => ({ ...previous, [field]: value }))
+    setDraftField(field, value)
   }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    const found = validateVendorBank(draft)
+    const changes = changedFields(toBankPayload(draft), toBankPayload(base))
+    const found = validateVendorBankChanges(changes.data)
     if (Object.keys(found).length > 0) {
       setErrors(found)
       return
     }
+    conflicts.clear()
+    if (changes.isEmpty) {
+      toast.info(t('vendors.detail.conflict.noChanges', { ns: 'finance' }))
+      return
+    }
     try {
-      await updateVendor.mutateAsync({ id: vendor.id, data: { iban: draft.iban, bic: draft.bic } })
+      const saved = await updateVendor.mutateAsync({ id: vendor.id, data: { ...changes.data, expected: changes.expected } })
+      reset(toBankDraft(saved as Vendor))
       toast.success(t('vendors.detail.bank.saved', { ns: 'finance' }))
     } catch (error: unknown) {
+      if (await conflicts.handle(error, (current) => rebase(toBankDraft(current)))) return
       const issues = vendorBankErrorsFromIssues(normalizeApiError(error)?.violations ?? [])
       if (Object.keys(issues).length > 0) setErrors(issues)
       else toast.error(getPermissionAwareErrorMessage(error, t('vendors.detail.bank.saveFailed', { ns: 'finance' })))
@@ -115,6 +125,16 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
               )}
             </div>
           ))}
+          {conflicts.conflict && (
+            <VendorConflictNotice
+              actor={conflicts.conflict.actor}
+              values={conflicts.conflict.fields.map((field) => ({
+                label: t(`vendors.detail.bank.${field as VendorBankField}`, { ns: 'finance' }),
+                value: conflicts.conflict?.current && toBankDraft(conflicts.conflict.current)[field as VendorBankField],
+              }))}
+              hint={t('vendors.detail.conflict.resaveHint', { ns: 'finance' })}
+            />
+          )}
           {canEdit && (
             <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
               {t('vendors.detail.bank.save', { ns: 'finance' })}

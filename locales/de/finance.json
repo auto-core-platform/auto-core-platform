@@ -1120,6 +1120,15 @@
         },
         "change": "{{field}} geändert am {{date}} von {{actor}}: {{from}} → {{to}}",
         "unknownActor": "unbekannt"
+      },
+      "conflict": {
+        "title": "Inzwischen geändert von {{actor}}",
+        "unknownActor": "jemand anderem",
+        "current": "{{field}} jetzt: {{value}}",
+        "empty": "leer",
+        "resaveHint": "Erneut speichern übernimmt Ihre Eingabe.",
+        "mergedHint": "Zusammengeführt. Prüfen und erneut speichern.",
+        "noChanges": "Keine Änderungen"
       }
     },
     "dialog": {
