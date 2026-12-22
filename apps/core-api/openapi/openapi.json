@@ -36753,7 +36753,7 @@
           "locationId": {
             "type": "string",
             "format": "uuid",
-            "description": "Free-stock bin for unlinked or released items. Required when a linked reservation slice was released."
+            "description": "Free-stock bin for unlinked or released items. Defaults to the general bin of the target warehouse."
           },
           "overDelivery": {
             "type": "string",
@@ -60407,6 +60407,10 @@
             "type": "boolean",
             "description": "True while open part lines or reservations block completing the task (same gate as the complete endpoint)."
           },
+          "hasPickerlChecklist": {
+            "type": "boolean",
+            "description": "True when the task carries the §57a preparation checklist (independent of the task title). Completion needs a verdict on every point."
+          },
           "mediaIds": {
             "description": "Ids of the media this mechanic uploaded for the task that no finding carries yet.",
             "type": "array",
@@ -69531,6 +69535,9 @@
           "countedAt": {
             "type": "string"
           },
+          "createdAt": {
+            "type": "string"
+          },
           "countedByUserId": {
             "type": "string",
             "nullable": true
@@ -69554,6 +69561,7 @@
           "id",
           "quantity",
           "countedAt",
+          "createdAt",
           "assumedZero",
           "ledgerSeqAtCount"
         ]
@@ -69572,6 +69580,16 @@
           },
           "itemName": {
             "type": "string"
+          },
+          "ean": {
+            "type": "string",
+            "nullable": true
+          },
+          "oemNormalized": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "locationId": {
             "type": "string"
@@ -69620,17 +69638,36 @@
           "onHandAtCount": {
             "type": "string",
             "nullable": true,
-            "description": "On-hand when the latest entry was counted (completed or posted counts)."
+            "description": "On-hand when the latest entry was counted (counting, completed or posted counts; hidden on blind counts while counting)."
           },
           "bookingDifference": {
             "type": "string",
             "nullable": true,
-            "description": "Difference posting books (completed) or booked (posted): counted minus on-hand at count."
+            "description": "Difference posting books (counting/completed) or booked (posted): counted minus on-hand at count."
+          },
+          "movedBetweenCountAndEntry": {
+            "type": "string",
+            "nullable": true,
+            "description": "Net stock movement on this bin between countedAt and when the entry was recorded (createdAt); null when zero or hidden."
           },
           "alreadyBookedByCountNumber": {
             "type": "string",
             "nullable": true,
             "description": "Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again."
+          },
+          "stagingOrderId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order ID when this line sits in a staging tote assigned to an order."
+          },
+          "stagingOrderNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order number (e.g. WO-2026-0070) when this line sits in a staging tote assigned to an order."
+          },
+          "hasStagedParts": {
+            "type": "boolean",
+            "description": "True when parts are currently staged for a workshop order on this item and bin (skipped by \"Count as 0\")."
           },
           "entries": {
             "type": "array",
@@ -69644,12 +69681,14 @@
           "catalogItemId",
           "sku",
           "itemName",
+          "oemNormalized",
           "locationId",
           "locationCode",
           "addedOnScanner",
           "addedOnWeb",
           "recountRequested",
           "implausible",
+          "hasStagedParts",
           "entries"
         ]
       },
@@ -69901,6 +69940,19 @@
           "installationId": {
             "type": "string",
             "description": "autoscan InstallationId for scanner entries."
+          },
+          "countedAt": {
+            "type": "string",
+            "description": "Optional count timestamp (ISO 8601). Defaults to now; must lie between openedAt and now."
+          },
+          "clientEntryId": {
+            "type": "string",
+            "description": "Client id of this entry. Sending it again writes no second entry.",
+            "format": "uuid"
+          },
+          "queued": {
+            "type": "boolean",
+            "description": "True when the entry waited on the device. It is refused if the line has a newer count or recount request."
           }
         },
         "required": [

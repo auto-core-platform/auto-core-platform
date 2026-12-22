@@ -21,6 +21,7 @@ import {
   parseBlockedLines,
   movedSinceOpen,
   uncountedLineCount,
+  uncountedStagedLines,
   itemListItemsWithoutLines,
   capListedItems,
   groupLinesByLocation,
@@ -33,6 +34,8 @@ function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
     catalogItemId: 'c1',
     sku: 'SKU-1',
     itemName: 'Filter',
+    ean: null,
+    oemNormalized: [],
     locationId: 'b1',
     locationCode: 'BIN-1',
     expectedQtySnapshot: '10',
@@ -43,6 +46,9 @@ function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
     addedOnWeb: false,
     recountRequested: false,
     implausible: false,
+    stagingOrderId: null,
+    stagingOrderNumber: null,
+    hasStagedParts: false,
     countedQty: '8',
     entries: [],
     ...overrides,
@@ -96,6 +102,7 @@ describe('counterProgress', () => {
     id,
     quantity: '1',
     countedAt: '2026-12-05T08:00:00.000Z',
+    createdAt: '2026-12-05T08:00:00.000Z',
     countedByUserId: userId,
     countedByUserName: name,
     installationId,
@@ -197,6 +204,20 @@ describe('filterLines and pageOfLines', () => {
       expect(filterLines(dashed, term, 'all').map((l) => l.id)).toEqual(['x'])
     }
     expect(filterLines(dashed, '--', 'all')).toEqual([])
+  })
+
+  it('AUT-3157: matches EAN only exactly and OEM numbers with or without separators', () => {
+    const coded = [
+      line({ id: 'x', sku: 'OF-1007-MAH', ean: '4009026100071', oemNormalized: ['04E115561T', 'HU7008Z'] }),
+      line({ id: 'y', sku: 'OIL-1', ean: '4009026999999', oemNormalized: ['1K0698451'] }),
+    ]
+    expect(filterLines(coded, '4009026100071', 'all').map((l) => l.id)).toEqual(['x'])
+    expect(filterLines(coded, ' 4009026100071 ', 'all').map((l) => l.id)).toEqual(['x'])
+    expect(filterLines(coded, '4009026', 'all')).toEqual([])
+    for (const oem of ['04E-115-561-T', '04e 115 561 t', '04E115561T', 'hu-7008.z']) {
+      expect(filterLines(coded, oem, 'all').map((l) => l.id)).toEqual(['x'])
+    }
+    expect(filterLines(coded, '04E', 'all')).toEqual([])
   })
 
   it('AUT-2115: the recount filter shows only requested lines and counters default to it while counting', () => {
@@ -301,7 +322,7 @@ describe('difference totals and value sort (AUT-2125)', () => {
 })
 
 describe('isAssumedZero (AUT-2368)', () => {
-  const entry = (assumedZero: boolean) => ({ id: 'e', quantity: '0', countedAt: '2026-12-05T08:00:00.000Z', countedByUserId: 'u1', countedByUserName: 'Ana', installationId: null, assumedZero, ledgerSeqAtCount: '1' })
+  const entry = (assumedZero: boolean) => ({ id: 'e', quantity: '0', countedAt: '2026-12-05T08:00:00.000Z', createdAt: '2026-12-05T08:00:00.000Z', countedByUserId: 'u1', countedByUserName: 'Ana', installationId: null, assumedZero, ledgerSeqAtCount: '1' })
   it('is true when the latest entry was assumed as 0', () => {
     expect(isAssumedZero({ entries: [entry(false), entry(true)] })).toBe(true)
   })
@@ -309,5 +330,16 @@ describe('isAssumedZero (AUT-2368)', () => {
     expect(isAssumedZero({ entries: [entry(false)] })).toBe(false)
     expect(isAssumedZero({ entries: [entry(true), entry(false)] })).toBe(false)
     expect(isAssumedZero({ entries: [] })).toBe(false)
+  })
+})
+
+describe('uncountedStagedLines (AUT-3153)', () => {
+  it('returns only uncounted lines with staged parts', () => {
+    const lines = [
+      line({ id: 'bin-open', countedQty: null, hasStagedParts: false }),
+      line({ id: 'tote-open', countedQty: null, hasStagedParts: true }),
+      line({ id: 'tote-counted', countedQty: '2', hasStagedParts: true }),
+    ]
+    expect(uncountedStagedLines(lines).map((l) => l.id)).toEqual(['tote-open'])
   })
 })
