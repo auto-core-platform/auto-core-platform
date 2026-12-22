@@ -256,7 +256,7 @@ export async function prepareReplacementItems(
   replacementItems: UpdateSalesOrderItemDto[],
   taxPolicy: SalesOrderTaxPolicy,
   storedRates: ReadonlyMap<string, Prisma.Decimal> = new Map(),
-): Promise<{ items: SalesOrderItemCreateData[]; totalAmount: Prisma.Decimal }> {
+): Promise<{ items: SalesOrderItemCreateData[] }> {
   const catalogItemIds = replacementItems
     .map((item) => item.catalog_item_id)
     .filter((id): id is string => typeof id === 'string' && id.length > 0);
@@ -275,7 +275,7 @@ export async function prepareReplacementItems(
     generatedId: !item.id,
   }));
 
-  return { items, totalAmount: sumSalesOrderItemTotals(items) };
+  return { items };
 }
 
 /** A line that is deleted or whose quantity drops, so AS-5c can release its picks. */
@@ -542,6 +542,62 @@ export async function persistSalesOrderUpdate(
     if (params.touchesContent) throw invoicedLockedConflict();
     throw new NotFoundException('Sales order not found');
   }
+}
+
+/**
+ * Locks the order row until the transaction ends (a touch of `updatedAt`, no raw SQL) and reads it
+ * fresh, so concurrent updates of one order queue up and are checked against the committed row.
+ */
+export async function lockSalesOrderForUpdate(
+  tx: Prisma.TransactionClient,
+  params: {
+    id: string;
+    tenantId: string;
+    /** Site the request was checked against; a retarget committed since then is a conflict. */
+    siteId: string;
+    authorizedSiteIds: string[];
+  },
+) {
+  await tx.salesOrder.updateMany({
+    where: { id: params.id, tenant_id: params.tenantId },
+    data: { updatedAt: new Date() },
+  });
+  const order = await tx.salesOrder.findFirst({
+    where: {
+      id: params.id,
+      tenant_id: params.tenantId,
+      site_id: { in: params.authorizedSiteIds },
+    },
+    select: {
+      status: true,
+      site_id: true,
+      customer_id: true,
+      vehicle_id: true,
+      invoice: { select: { id: true } },
+    },
+  });
+  if (!order) throw new NotFoundException('Sales order not found');
+  if (order.site_id !== params.siteId) {
+    throw new ConflictException(
+      'Sales order site changed concurrently. Please refresh.',
+    );
+  }
+  return order;
+}
+
+/** Sets `total_amount` to the sum of the stored lines. Only for updates that change lines. */
+export async function writeSalesOrderTotalFromLines(
+  tx: Prisma.TransactionClient,
+  params: { id: string; tenantId: string },
+): Promise<void> {
+  const { _sum } = await tx.salesOrderItem.aggregate({
+    where: { sales_order_id: params.id, tenant_id: params.tenantId },
+    _sum: { total: true },
+  });
+  await tx.salesOrder.updateMany({
+    where: { id: params.id, tenant_id: params.tenantId },
+    data: { total_amount: _sum.total ?? new Prisma.Decimal(0) },
+  });
 }
 
 /** Orders the stored lines like the request so clients can map ids back to rows. */

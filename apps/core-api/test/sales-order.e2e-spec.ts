@@ -367,6 +367,107 @@ describe('Sales Order Workflow (e2e)', () => {
     });
   });
 
+  describe('order total under concurrent updates (AUT-3356)', () => {
+    const line = (unitPrice: number) => ({
+      catalog_item_id: catalogItemId,
+      description: 'Concurrent part',
+      quantity: 1,
+      unit_price: unitPrice,
+      tax_rate: 20,
+    });
+
+    const createOrder = async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/sales-orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ customer_id: customerId, items: [line(100)] })
+        .expect(201);
+      return res.body.id as string;
+    };
+
+    const patchOrder = (orderId: string, body: object, bearer = authToken) =>
+      request(app.getHttpServer())
+        .patch(`/api/sales-orders/${orderId}`)
+        .set('Authorization', `Bearer ${bearer}`)
+        .send(body);
+
+    const storedTotals = async (orderId: string) => {
+      const order = await prisma.salesOrder.findFirstOrThrow({
+        where: { id: orderId },
+        include: { items: true },
+      });
+      return {
+        order,
+        total: Number(order.total_amount),
+        lineSum: order.items.reduce((sum, item) => sum + Number(item.total), 0),
+      };
+    };
+
+    it('keeps total_amount equal to the line sum after 20 concurrent line, note, status and vehicle changes', async () => {
+      const vehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          customer_id: customerId,
+          make: 'VW',
+          model: 'Golf',
+          year: 2020,
+        },
+      });
+      const orderId = await createOrder();
+      const changes = Array.from({ length: 5 }, (_, i) => [
+        { items: [line(500 + i)] },
+        { notes: `Note ${i}` },
+        { status: 'CONFIRMED' },
+        { vehicle_id: vehicle.id },
+      ]).flat();
+
+      const results = await Promise.all(
+        changes.map((change) => patchOrder(orderId, change)),
+      );
+
+      results.forEach((res, index) => {
+        // A second confirm may lose the status race with 409; every other change succeeds.
+        const allowed = 'status' in changes[index] ? [200, 409] : [200];
+        expect(allowed).toContain(res.status);
+      });
+      const { order, total, lineSum } = await storedTotals(orderId);
+      expect(lineSum).toBeGreaterThanOrEqual(500);
+      expect(total).toBe(lineSum);
+      expect(order.status).toBe('CONFIRMED');
+      expect(order.vehicle_id).toBe(vehicle.id);
+    });
+
+    it('writes no total on a note or status change', async () => {
+      const orderId = await createOrder();
+      // A marker that no line sum produces: any write of the total would replace it.
+      await prisma.salesOrder.updateMany({
+        where: { id: orderId },
+        data: { total_amount: 999 },
+      });
+
+      await patchOrder(orderId, { notes: 'Only a note' }).expect(200);
+      await patchOrder(orderId, { status: 'CONFIRMED' }).expect(200);
+
+      expect((await storedTotals(orderId)).total).toBe(999);
+    });
+
+    it('404 for another tenant and leaves the order unchanged', async () => {
+      const orderId = await createOrder();
+      const before = await storedTotals(orderId);
+      const otherTenant = await createTestTenant(basePrisma);
+
+      await patchOrder(
+        orderId,
+        { items: [line(1)] },
+        createTestAuthToken(app.get(AuthService), otherTenant),
+      ).expect(404);
+
+      const after = await storedTotals(orderId);
+      expect(after.total).toBe(100);
+      expect(after.order.updatedAt).toEqual(before.order.updatedAt);
+    });
+  });
+
   it('should prevent deleting non-draft orders', async () => {
     // Create order
     const createRes = await request(app.getHttpServer())

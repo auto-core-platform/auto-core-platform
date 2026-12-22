@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -142,6 +143,7 @@ describe('SalesOrderService', () => {
       updateMany: jest.fn(),
       deleteMany: jest.fn(),
       createMany: jest.fn(),
+      aggregate: jest.fn().mockResolvedValue({ _sum: { total: null } }),
     },
     customer: {
       findFirst: jest.fn().mockResolvedValue(null),
@@ -152,6 +154,9 @@ describe('SalesOrderService', () => {
     releaseForReductions: jest.fn().mockResolvedValue(undefined),
     releaseForOrder: jest.fn().mockResolvedValue(undefined),
     releasePicks: jest.fn(),
+    findScope: jest
+      .fn()
+      .mockResolvedValue({ tenantId: 'tenant-1', siteId: 'site-1' }),
   };
 
   const mockFinance = {
@@ -482,6 +487,7 @@ describe('SalesOrderService', () => {
     transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
     transactionContext.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',
+      site_id: 'site-1',
       items: [],
     });
     transactionContext.salesOrderItem.findMany.mockResolvedValueOnce([
@@ -519,6 +525,7 @@ describe('SalesOrderService', () => {
           nextQuantity: new Prisma.Decimal(1),
         }),
       ],
+      { tenantId: 'tenant-1', siteId: 'site-1' },
     );
   });
 
@@ -1116,8 +1123,13 @@ describe('SalesOrderService', () => {
     transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
     transactionContext.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',
+      site_id: 'site-1',
+      status: SalesOrderStatus.DRAFT,
       total_amount: new Prisma.Decimal(30),
       items: [],
+    });
+    transactionContext.salesOrderItem.aggregate.mockResolvedValueOnce({
+      _sum: { total: new Prisma.Decimal(30) },
     });
     mockPrisma.$transaction.mockImplementation(async (callback: any) =>
       callback(transactionContext),
@@ -1135,13 +1147,14 @@ describe('SalesOrderService', () => {
       ],
     });
 
-    expect(transactionContext.salesOrder.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          total_amount: new Prisma.Decimal(30),
-        }),
-      }),
-    );
+    expect(transactionContext.salesOrderItem.aggregate).toHaveBeenCalledWith({
+      where: { sales_order_id: 'so-1', tenant_id: 'tenant-1' },
+      _sum: { total: true },
+    });
+    expect(transactionContext.salesOrder.updateMany).toHaveBeenCalledWith({
+      where: { id: 'so-1', tenant_id: 'tenant-1' },
+      data: { total_amount: new Prisma.Decimal(30) },
+    });
     expect(transactionContext.salesOrderItem.createMany).toHaveBeenCalledWith({
       data: [
         expect.objectContaining({
@@ -1163,6 +1176,7 @@ describe('SalesOrderService', () => {
     transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
     transactionContext.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',
+      site_id: 'site-1',
       status: SalesOrderStatus.CONFIRMED,
       items: [],
     });
@@ -1218,6 +1232,7 @@ describe('SalesOrderService', () => {
     transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
     transactionContext.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',
+      site_id: 'site-1',
       status: SalesOrderStatus.DRAFT,
       items: [],
     });
@@ -1228,10 +1243,41 @@ describe('SalesOrderService', () => {
 
     await service.update('so-1', { notes: 'Call customer' });
 
-    const data = transactionContext.salesOrder.updateMany.mock.calls[0][0]
-      .data as Record<string, unknown>;
-    expect(data).not.toHaveProperty('status');
+    for (const [args] of transactionContext.salesOrder.updateMany.mock.calls) {
+      expect(args.where).toMatchObject({ id: 'so-1', tenant_id: 'tenant-1' });
+      expect(args.data).not.toHaveProperty('status');
+      expect(args.data).not.toHaveProperty('total_amount');
+    }
+    expect(transactionContext.salesOrderItem.aggregate).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['is gone', null, NotFoundException],
+    ['moved to another site', { site_id: 'site-2' }, ConflictException],
+    [
+      'was invoiced meanwhile',
+      { site_id: 'site-1', status: SalesOrderStatus.INVOICED },
+      ConflictException,
+    ],
+  ])(
+    'writes no content when the locked order %s',
+    async (_case, lockedRow, error) => {
+      jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
+      transactionContext.salesOrder.findFirst.mockResolvedValueOnce(lockedRow);
+      mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+        callback(transactionContext),
+      );
+
+      await expect(
+        service.update('so-1', { items: [] }),
+      ).rejects.toBeInstanceOf(error);
+      // Only the row lock was written.
+      expect(transactionContext.salesOrder.updateMany).toHaveBeenCalledTimes(1);
+      expect(
+        transactionContext.salesOrderItem.deleteMany,
+      ).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects sales-order status skips that are not adjacent transitions', async () => {
     mockPrisma.salesOrder.findFirst.mockResolvedValue({
@@ -1253,6 +1299,7 @@ describe('SalesOrderService', () => {
     transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
     transactionContext.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',
+      site_id: 'site-1',
       total_amount: new Prisma.Decimal(15),
       items: [],
     });
@@ -1301,6 +1348,11 @@ describe('SalesOrderService', () => {
         { id: 'site-2', is_active: true },
       ]);
       transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
+      // Lock read: still on the old site.
+      transactionContext.salesOrder.findFirst.mockResolvedValueOnce({
+        site_id: 'site-1',
+        status: SalesOrderStatus.DRAFT,
+      });
       transactionContext.salesOrder.findFirst.mockResolvedValue({
         id: 'so-1',
         site_id: 'site-2',

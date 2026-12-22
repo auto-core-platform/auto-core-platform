@@ -56,6 +56,8 @@ import {
   sumSalesOrderItemTotals,
   assertSalesOrderContentEditable,
   touchesSalesOrderContent,
+  lockSalesOrderForUpdate,
+  writeSalesOrderTotalFromLines,
 } from '../helpers/sales-order-update.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
@@ -370,7 +372,6 @@ export class SalesOrderService {
       customer_id: updateDto.customer_id,
       vehicle_id: updateDto.vehicle_id,
       notes: updateDto.notes,
-      total_amount: replacement?.totalAmount ?? order.total_amount,
     };
 
     if (isRetargeting) {
@@ -384,14 +385,30 @@ export class SalesOrderService {
     const statusChanging =
       nextStatus !== undefined && nextStatus !== order.status;
 
+    const pickScope =
+      replacement || isRetargeting
+        ? await this.salesPicks.findScope()
+        : undefined;
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+
     return this.prisma.$transaction(async (tx) => {
+      // Order row before the sites: once locked, every write of that row re-checks its site key, so a
+      // status change that held the site lock while waiting for the row would deadlock.
+      const current = await lockSalesOrderForUpdate(tx, {
+        id,
+        tenantId,
+        siteId: persistedSiteId,
+        authorizedSiteIds,
+      });
+      assertSalesOrderContentEditable(current, updateDto);
+
       if (isRetargeting) {
         await lockSitesAndAssertActive(tx, tenantId, [
           persistedSiteId,
           updateDto.siteId!,
         ]);
         // Picks sit on the old site's pick location, so they go back to their bins first.
-        await this.salesPicks.releaseForOrder(tx, id);
+        await this.salesPicks.releaseForOrder(tx, id, pickScope);
       } else if (statusChanging) {
         await lockSitesAndAssertActive(tx, tenantId, [persistedSiteId]);
       }
@@ -404,7 +421,7 @@ export class SalesOrderService {
         fieldData,
         currentSiteId: persistedSiteId,
         isRetargeting,
-        touchesContent: touchesSalesOrderContent(order, updateDto),
+        touchesContent: touchesSalesOrderContent(current, updateDto),
       });
 
       if (replacement) {
@@ -413,8 +430,9 @@ export class SalesOrderService {
           tenantId,
           items: replacement.items,
           releaseLines: (inner, reductions) =>
-            this.salesPicks.releaseForReductions(inner, reductions),
+            this.salesPicks.releaseForReductions(inner, reductions, pickScope),
         });
+        await writeSalesOrderTotalFromLines(tx, { id, tenantId });
       }
 
       const siteIdAfterWrite = isRetargeting
