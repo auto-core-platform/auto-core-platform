@@ -20,6 +20,7 @@ vi.mock('@/api/workshop', () => ({
   useWorkshopOrders: vi.fn(),
 }))
 vi.mock('@/api/customers', () => ({
+  useCustomer: () => ({ data: undefined }),
   useCustomers: () => ({ data: { data: [{ id: 'cust-9', type: 'PRIVATE', first_name: 'Pilot', last_name: 'Customer' }] } }),
 }))
 

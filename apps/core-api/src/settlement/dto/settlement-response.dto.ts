@@ -79,7 +79,7 @@ class BankPaymentHistoryItemDto {
   @ApiProperty({ enum: ['BANK_TRANSFER', 'CASH', 'CARD'] })
   method!: string;
 
-  @ApiProperty({ enum: ['SETTLED', 'REVERSED'] })
+  @ApiProperty({ enum: ['SETTLED', 'SETTLED_EXTERNAL', 'REVERSED'] })
   status!: string;
 
   @ApiProperty()
