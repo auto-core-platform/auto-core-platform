@@ -3544,8 +3544,12 @@
     "action": "Fahrzeug übergeben",
     "done": "Übergeben {{when}}",
     "invoiceOpen": "Rechnung offen",
-    "success": "Fahrzeug als übergeben vermerkt.",
-    "error": "Übergabe konnte nicht gespeichert werden."
+    "success": "{{vehicle}} übergeben.",
+    "error": "Übergabe konnte nicht gespeichert werden.",
+    "undo": "Rückgängig",
+    "revert": "Übergabe zurücknehmen",
+    "reverted": "Übergabe zurückgenommen.",
+    "revertError": "Übergabe konnte nicht zurückgenommen werden."
   },
   "estimateSignature": {
     "title": "Unterschrift (autosign)",

@@ -306,28 +306,105 @@ describe('FinanceService settings per legal entity (AUT-1651)', () => {
       ).toBe(5);
     });
 
-    it('rejects a next number not above the highest issued with 409', async () => {
-      const { service, mocks, row } = withSequence(5);
+    const YEAR = calendarYearInTimeZone(NOW, 'Europe/Vienna');
+
+    function issue(
+      ctx: ReturnType<typeof build>,
+      number: string,
+      tenantId = TENANT_ID,
+    ) {
+      ctx.invoiceRows.push({
+        id: `inv-${number}-${tenantId}`,
+        tenant_id: tenantId,
+        invoice_number: number,
+      });
+    }
+
+    it('rejects a next number not above the highest issued invoice with 409', async () => {
+      const ctx = withSequence(5);
+      issue(ctx, `RE-${YEAR}-0005`);
       await expect(
-        service.updateSettings({ next_invoice_number: 5 }),
+        ctx.service.updateSettings({ next_invoice_number: 5 }),
       ).rejects.toMatchObject({
         response: { code: 'INVOICE_NEXT_NUMBER_TOO_LOW', highestIssued: '5' },
       });
-      expect(mocks.invoiceSequence.updateMany).not.toHaveBeenCalled();
-      expect(row(LE_SALES)?.next_invoice_number).toBe(1);
+      expect(ctx.mocks.invoiceSequence.updateMany).not.toHaveBeenCalled();
+      expect(ctx.row(LE_SALES)?.next_invoice_number).toBe(1);
     });
 
-    it('reports the concurrent value when the conditional update matches no row', async () => {
-      const { service, mocks } = withSequence(5);
-      mocks.invoiceSequence.updateMany.mockResolvedValue({ count: 0 });
-      mocks.invoiceSequence.findFirst
-        .mockResolvedValueOnce({ id: 's1', current: 5 })
-        .mockResolvedValue({ id: 's1', current: 8 });
-      await expect(
-        service.updateSettings({ next_invoice_number: 6 }),
-      ).rejects.toMatchObject({
-        response: { code: 'INVOICE_NEXT_NUMBER_TOO_LOW', highestIssued: '8' },
+    it('lets a mistyped jump be taken back to the highest issued invoice + 1', async () => {
+      const ctx = withSequence(500);
+      issue(ctx, `RE-${YEAR}-0500`);
+      await ctx.service.updateSettings({ next_invoice_number: 900_501 });
+      expect(ctx.sequenceRows[0].current).toBe(900_500);
+
+      const result = await ctx.service.updateSettings({
+        next_invoice_number: 501,
       });
+      expect(result.next_invoice_number).toBe(501);
+      expect(ctx.sequenceRows[0].current).toBe(500);
+    });
+
+    it('compares numbers numerically, beyond the four-digit padding', async () => {
+      const ctx = withSequence(10_000);
+      issue(ctx, `RE-${YEAR}-9999`);
+      issue(ctx, `RE-${YEAR}-10000`);
+      await expect(
+        ctx.service.updateSettings({ next_invoice_number: 10_000 }),
+      ).rejects.toMatchObject({ response: { highestIssued: '10000' } });
+    });
+
+    it('ignores invoices of another tenant, another series and another year', async () => {
+      const ctx = withSequence(900);
+      issue(ctx, `RE-${YEAR}-0800`, 'tenant-2');
+      issue(ctx, `RE2-${YEAR}-0700`);
+      issue(ctx, `RE-${YEAR - 1}-0600`);
+      issue(ctx, `RE-${YEAR}-7-CORRECTION`);
+      await ctx.service.updateSettings({ next_invoice_number: 1 });
+      expect(ctx.sequenceRows[0].current).toBe(0);
+    });
+
+    it('locks the entity settings row before reading the issued numbers', async () => {
+      const { service, mocks } = withSequence(5);
+      await service.updateSettings({ next_invoice_number: 3 });
+      expect(
+        mocks.legalEntityFinanceSettings.update.mock.invocationCallOrder[0],
+      ).toBeLessThan(mocks.invoice.findMany.mock.invocationCallOrder[0]);
+    });
+
+    it('takes back a number with more than six digits only above the issued one', async () => {
+      const ctx = withSequence(1_000_000);
+      issue(ctx, `RE-${YEAR}-1000000`);
+      await expect(
+        ctx.service.updateSettings({ next_invoice_number: 500 }),
+      ).rejects.toMatchObject({ response: { highestIssued: '1000000' } });
+    });
+
+    it('ignores a longer number the series never counted to', async () => {
+      const ctx = withSequence(3);
+      issue(ctx, `RE-${YEAR}-20260001`);
+      await ctx.service.updateSettings({ next_invoice_number: 2 });
+      expect(ctx.sequenceRows[0].current).toBe(1);
+    });
+
+    it('rejects a prefix change back to one with higher numbers and keeps the counter', async () => {
+      const ctx = withSequence(2);
+      issue(ctx, `ALT-${YEAR}-0040`);
+      await expect(
+        ctx.service.updateSettings({ invoice_prefix: 'ALT-{YYYY}-' }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'INVOICE_NUMBER_ALREADY_USED',
+          nextFreeNumber: '41',
+        },
+      });
+      expect(ctx.sequenceRows[0].current).toBe(2);
+    });
+
+    it('keeps the counter when the new prefix has no higher number', async () => {
+      const ctx = withSequence(12);
+      await ctx.service.updateSettings({ invoice_prefix: 'NEU-{YYYY}-' });
+      expect(ctx.sequenceRows[0].current).toBe(12);
     });
 
     it('stores the trimmed prefix for the entity and mirrors the primary one', async () => {

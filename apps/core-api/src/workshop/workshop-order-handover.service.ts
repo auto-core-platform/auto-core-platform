@@ -21,6 +21,9 @@ export const VEHICLE_HANDOVER_AUDIT_SOURCE = 'workshop-order-vehicle-handover';
 export const WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED =
   'WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED';
 
+export const WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED =
+  'WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED';
+
 function toResult(order: {
   id: string;
   vehicle_handed_over_at: Date;
@@ -146,6 +149,81 @@ export class WorkshopOrderHandoverService {
         vehicle_handed_over_at: handedOverAt,
         vehicle_handed_over_by: actorUserId,
       });
+    });
+  }
+
+  /**
+   * AUT-3750: takes a handover back (wrong car, or the car returned for rework). Idempotent without a handover.
+   * An INVOICED order keeps it: the handover cannot be recorded again there.
+   */
+  async revert(orderId: string): Promise<void> {
+    assertBackOfficeRole(this.tenantContext, 'Reverting the vehicle handover');
+    const scope = await resolveEstimateScope({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      siteContext: this.siteContext,
+    });
+    const actorUserId = await resolveActorUserId({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      tenantId: scope.tenantId,
+    });
+    await this.prisma.$transaction(async (tx) => {
+      const where = {
+        id: orderId,
+        tenant_id: scope.tenantId,
+        site_id: scope.siteId,
+      };
+      const order = await tx.workshopOrder.findFirst({
+        where,
+        select: {
+          status: true,
+          vehicle_handed_over_at: true,
+          vehicle_handed_over_by: true,
+        },
+      });
+      if (!order) throw new NotFoundException('Workshop order not found');
+      if (!order.vehicle_handed_over_at) return;
+      const invoiced = new ConflictException({
+        code: WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED,
+        message: 'The handover of an invoiced order cannot be undone.',
+      });
+      if (order.status === WorkshopOrderStatus.INVOICED) throw invoiced;
+      const cleared = await tx.workshopOrder.updateMany({
+        where: {
+          ...where,
+          status: { not: WorkshopOrderStatus.INVOICED },
+          vehicle_handed_over_at: order.vehicle_handed_over_at,
+        },
+        data: { vehicle_handed_over_at: null, vehicle_handed_over_by: null },
+      });
+      if (cleared.count === 0) {
+        // Lost a race: fine if a parallel call already cleared it, refused if the order got invoiced.
+        const current = await tx.workshopOrder.findFirstOrThrow({
+          where,
+          select: { status: true },
+        });
+        if (current.status === WorkshopOrderStatus.INVOICED) throw invoiced;
+        return;
+      }
+      await this.audit.recordTenantMutation(
+        {
+          entityType: 'WorkshopOrder',
+          entityId: orderId,
+          action: AuditLogAction.UPDATE,
+          actorUserId,
+          source: VEHICLE_HANDOVER_AUDIT_SOURCE,
+          before: {
+            vehicle_handed_over_at: order.vehicle_handed_over_at.toISOString(),
+            vehicle_handed_over_by: order.vehicle_handed_over_by,
+          },
+          after: {
+            vehicle_handed_over_at: null,
+            vehicle_handed_over_by: null,
+          },
+        },
+        tx,
+      );
     });
   }
 }

@@ -4,6 +4,8 @@ export const INVOICE_PREFIX_INVALID_CODE = 'INVOICE_PREFIX_INVALID';
 export const INVOICE_NEXT_NUMBER_TOO_LOW_CODE = 'INVOICE_NEXT_NUMBER_TOO_LOW';
 
 export const INVOICE_PREFIX_MAX_LENGTH = 20;
+/** Highest next number that can be set; leaves the int32 counter room to keep counting. */
+export const MAX_NEXT_INVOICE_NUMBER = 999_999_999;
 const YEAR_PLACEHOLDER = '{YYYY}';
 const PREFIX_LITERAL_PATTERN = /^[A-Za-z0-9\-_/.]*$/;
 
