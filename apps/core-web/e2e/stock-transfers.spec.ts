@@ -2830,8 +2830,10 @@ test.describe('Stock Transfer return acceptance (AUT-3543)', () => {
     const note = page.getByText(detailCopy.blockedNote.replace('{{qty}}', '2')).first()
     await expect(dialog).toBeHidden()
     // The line list re-renders after the refetch, so the node can be replaced while scrolling.
-    await expect(async () => note.scrollIntoViewIfNeeded({ timeout: 1000 })).toPass()
-    await expect(note).toBeVisible()
+    await expect(async () => {
+      await note.evaluate((element) => element.scrollIntoView({ block: 'center' }), undefined, { timeout: 1000 })
+      await expect(note).toBeInViewport({ timeout: 1000 })
+    }).toPass()
     await testInfo.attach('stock-transfer-blocked-note-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 

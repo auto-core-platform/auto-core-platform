@@ -53,7 +53,7 @@ export class StockTransferQueryService {
   }
 
   /**
-   * Steps waiting for the caller at one site (AUT-1682), counted in the database: approve/reject (OWNER/ADMIN)
+   * Steps waiting for the caller at one site (AUT-1682; receive steps are filtered in memory): approve/reject (OWNER/ADMIN)
    * and ship and accept a return at the source site, receive at the destination site. 403 without a membership on the site.
    */
   async countOpenSteps(siteId: string): Promise<{ count: number }> {

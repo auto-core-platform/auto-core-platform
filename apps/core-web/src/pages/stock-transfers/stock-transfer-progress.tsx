@@ -13,7 +13,9 @@ export function returningQty(line: { returningQty?: string }): number {
 
 /** Shipped minus received, returned and on the way back: what the destination can still receive or report. */
 export function outstandingQty(line: QtyLine & { returningQty?: string }): number {
-  return Number(line.shippedQty) - Number(line.receivedQty) - Number(line.returnedQty) - returningQty(line)
+  const rest = Number(line.shippedQty) - Number(line.receivedQty) - Number(line.returnedQty) - returningQty(line)
+  // Quantities have three decimals; rounding drops float remainders such as 0.8 - 0.7 - 0.1.
+  return Math.round(rest * 1000) / 1000
 }
 
 /** True while the destination still has something to receive or report (AUT-3543). */
