@@ -93,7 +93,7 @@ describe('manual transfer in the payments card (AUT-2640)', () => {
     fireEvent.click(screen.getByRole('button', { name: deFinance.settlement.transfer.record }))
     const submit = screen.getByRole('button', { name: deFinance.settlement.transfer.submit })
     expect(submit).toBeDisabled()
-    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.settlement.transfer.disabled.amount)
+    expect(screen.getByLabelText(deFinance.settlement.transfer.amount)).toHaveValue('100,00')
 
     fireEvent.change(screen.getByLabelText(deFinance.settlement.transfer.amount), { target: { value: '60,00' } })
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.settlement.transfer.disabled.reference)
@@ -113,7 +113,9 @@ describe('manual transfer in the payments card (AUT-2640)', () => {
     fireEvent.change(screen.getByLabelText(deFinance.settlement.transfer.amount), { target: { value: '50,01' } })
     fireEvent.change(screen.getByLabelText(deFinance.settlement.transfer.reference), { target: { value: 'x' } })
     expect(screen.getByRole('button', { name: deFinance.settlement.transfer.submit })).toBeDisabled()
-    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.settlement.transfer.disabled.amount)
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.settlement.transfer.disabled.amountTooHigh)
+    fireEvent.change(screen.getByLabelText(deFinance.settlement.transfer.amount), { target: { value: '50,0,0' } })
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.settlement.transfer.disabled.amountFormat)
   })
 
   it('reverses a booked manual transfer only with a reason', () => {

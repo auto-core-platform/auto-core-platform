@@ -432,6 +432,7 @@
       "emptyOpen": "Kein Fachbestand in dieser Auswahl. Gefundene Ware hier nachtragen.",
       "addedWeb": "Nachgetragen (Web)",
       "addedScanner": "Nachgetragen (Scanner)",
+      "stagingToteForOrderPrefix": "Kiste für",
       "itemsWithoutStock_one": "{{count}} Artikel ohne Fachbestand. Platz wählen.",
       "itemsWithoutStockMore_one": "+{{count}} weiterer Artikel",
       "itemsWithoutStockMore_other": "+{{count}} weitere Artikel",
@@ -439,6 +440,14 @@
       "expected": "Soll",
       "onHandAtCount": "Bestand beim Zählen",
       "movedSinceOpen": "{{delta}} seit Öffnen",
+      "movedBetweenCountAndEntry": "{{delta}} zwischen Zählung und Erfassung",
+      "countedAtLabel": "Gezählt um",
+      "countedAtHintLabel": "Hinweis zum Zählzeitpunkt",
+      "countedAtHint": "Optional für Papierlisten: gilt für alle folgenden Erfassungen.",
+      "countedAtReset": "Zurücksetzen",
+      "countedAtInvalid": "Zeitpunkt zwischen Öffnen und jetzt wählen.",
+      "countedAtTime": "Gezählt: {{date}}",
+      "enteredAtTime": "Erfasst: {{date}}",
       "hidden": "Verborgen",
       "counted": "Gezählt",
       "difference": "Differenz",
@@ -458,7 +467,7 @@
       "counterLines_other": "{{count}} Positionen",
       "counterEntries_one": "{{count}} Eintrag",
       "counterEntries_other": "{{count}} Einträge",
-      "searchPlaceholder": "SKU, Artikel oder Lagerplatz suchen…",
+      "searchPlaceholder": "SKU, EAN, OE, Artikel oder Platz…",
       "filter": "Filter",
       "filters": {
         "all": "Alle",
@@ -468,6 +477,8 @@
         "implausible": "Nur Auffällige"
       },
       "noMatches": "Keine passenden Positionen.",
+      "notInCount": "Nicht in dieser Inventur. Nachtragen?",
+      "addMissingLine": "Nachtragen",
       "previous": "Zurück",
       "next": "Weiter",
       "pageOf": "Seite {{page}} von {{total}}",
@@ -543,7 +554,8 @@
       "asZero": "Als 0 zählen",
       "confirmAnyway": "Trotzdem abschließen",
       "unfinished_one": "Noch nicht fertig: {{count}} Zähler",
-      "unfinished_other": "Noch nicht fertig: {{count}} Zähler"
+      "unfinished_other": "Noch nicht fertig: {{count}} Zähler",
+      "skippedStaged": "Bereitgelegte Kisten bleiben ungezählt (nicht als 0 gebucht):"
     },
     "print": {
       "title": "Zählliste {{number}}",
@@ -602,6 +614,22 @@
       "balance": "Saldo",
       "differences": "Differenzen",
       "uncounted": "Ungezählt"
+    },
+    "queue": {
+      "offline": "Keine Verbindung",
+      "waiting_one": "{{count}} Menge wartet",
+      "waiting_other": "{{count}} Mengen warten",
+      "sending_one": "{{count}} Menge wird gesendet",
+      "sending_other": "{{count}} Mengen werden gesendet",
+      "failed_one": "{{count}} nicht gespeichert",
+      "failed_other": "{{count}} nicht gespeichert",
+      "lineWaiting": "Wartet: {{quantity}}",
+      "lineNotSaved": "Nicht gespeichert: {{quantity}}",
+      "kept": "{{sku}} @ {{location}}: {{quantity}} wartet auf Verbindung",
+      "notSent": "Keine Verbindung. Nicht gespeichert.",
+      "discard": "Verwerfen",
+      "waitingHintLabel": "Info zu wartenden Mengen",
+      "waitingHint": "Wartende Mengen bleiben auf diesem Gerät. Gesendet werden sie, sobald diese Zählung mit Verbindung offen ist."
     }
   },
   "stockTransfers": {

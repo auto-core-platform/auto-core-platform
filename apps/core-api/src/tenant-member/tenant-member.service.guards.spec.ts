@@ -45,7 +45,10 @@ function setup(
       }),
     },
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue(target),
+      findFirst: jest.fn(
+        (args?: { select?: { roleAssignments?: unknown } }) =>
+          Promise.resolve(args?.select?.roleAssignments ? null : target),
+      ),
       findUnique: jest.fn().mockResolvedValue(null),
       findFirstOrThrow: jest.fn().mockResolvedValue(target),
       count: jest.fn(() => {

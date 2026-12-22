@@ -210,6 +210,22 @@ export class UpdateEmployeeDto {
   @IsInt()
   @Min(0)
   annualLeaveMinutes?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Only with isActive=false: also deactivate the linked tenant member login.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  lockLogin?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Only with isActive=true: also reactivate the linked tenant member login.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  unlockLogin?: boolean;
 }
 
 export class ListEmployeesQueryDto {
@@ -282,6 +298,14 @@ export class EmployeeResponseDto {
     description: 'Display name of the linked login, or null when it has none.',
   })
   userDisplayName!: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Boolean,
+    description:
+      'Whether the linked tenant member login is active, or null if no login is linked.',
+  })
+  loginActive!: boolean | null;
 
   @ApiPropertyOptional({
     nullable: true,

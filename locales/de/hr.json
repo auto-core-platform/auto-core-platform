@@ -154,11 +154,27 @@
       "handover": "Aufträge übergeben an",
       "unassign": "Zuordnung entfernen",
       "confirm": "Deaktivieren",
+      "lockLogin": "Zugang von {{email}} auch sperren",
+      "lockLoginNoEmail": "Verknüpften Zugang auch sperren",
+      "loginAlreadyLocked": "Zugang ({{email}}) bereits gesperrt.",
+      "loginLockAdminOnly": "Sperren nur durch Inhaber/Admin ({{email}})",
+      "loginLockSelf": "Eigenes Konto ({{email}}) nicht sperrbar",
+      "loginLockOwnerOnly": "Sperren nur durch Inhaber ({{email}})",
+      "loginLockLastAdmin": "Letzter Admin ({{email}}) nicht sperrbar",
       "status": {
         "SCHEDULED": "Geplant",
         "INTAKE": "Annahme",
         "IN_PROGRESS": "In Arbeit"
       }
+    },
+    "activateDialog": {
+      "title": "{{name}} aktivieren?",
+      "loginLockedNotice": "Der verknüpfte Zugang ist derzeit gesperrt.",
+      "unlockLogin": "Zugang von {{email}} auch entsperren",
+      "unlockLoginNoEmail": "Verknüpften Zugang auch entsperren",
+      "unlockLoginAdminOnly": "Entsperren nur durch Inhaber/Admin ({{email}})",
+      "unlockLoginAdminOnlyNoEmail": "Entsperren nur durch Inhaber/Admin.",
+      "confirm": "Aktivieren"
     },
     "duplicate": {
       "active": "Es gibt bereits einen aktiven Mitarbeiter „{{name}}“.",
@@ -430,6 +446,7 @@
       "chargedDays": "Verrechnet (Tage)",
       "note": "Notiz",
       "notePlaceholder": "Optionale Notiz",
+      "noteVisibilityHint": "Sichtbar für Sie und die Personalverwaltung.",
       "cancelReason": "Stornogrund",
       "employeeFallback": "Mitarbeiter",
       "createFailed": "Urlaubsbuchung konnte nicht erstellt werden",

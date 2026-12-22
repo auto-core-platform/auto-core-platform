@@ -10,6 +10,7 @@ export class InventoryCountEntryResponseDto {
   @ApiProperty() id!: string;
   @ApiProperty() quantity!: string;
   @ApiProperty() countedAt!: string;
+  @ApiProperty() createdAt!: string;
   @ApiPropertyOptional({ type: String, nullable: true }) countedByUserId!:
     string | null;
   @ApiPropertyOptional({ type: String, nullable: true }) countedByUserName!:
@@ -25,6 +26,8 @@ export class InventoryCountLineResponseDto {
   @ApiProperty() catalogItemId!: string;
   @ApiProperty() sku!: string;
   @ApiProperty() itemName!: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) ean!: string | null;
+  @ApiProperty({ type: [String] }) oemNormalized!: string[];
   @ApiProperty() locationId!: string;
   @ApiProperty() locationCode!: string;
   @ApiPropertyOptional({
@@ -63,16 +66,23 @@ export class InventoryCountLineResponseDto {
     type: String,
     nullable: true,
     description:
-      'On-hand when the latest entry was counted (completed or posted counts).',
+      'On-hand when the latest entry was counted (counting, completed or posted counts; hidden on blind counts while counting).',
   })
   onHandAtCount!: string | null;
   @ApiPropertyOptional({
     type: String,
     nullable: true,
     description:
-      'Difference posting books (completed) or booked (posted): counted minus on-hand at count.',
+      'Difference posting books (counting/completed) or booked (posted): counted minus on-hand at count.',
   })
   bookingDifference!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Net stock movement on this bin between countedAt and when the entry was recorded (createdAt); null when zero or hidden.',
+  })
+  movedBetweenCountAndEntry!: string | null;
   @ApiPropertyOptional({
     type: String,
     nullable: true,
@@ -80,6 +90,25 @@ export class InventoryCountLineResponseDto {
       'Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again.',
   })
   alreadyBookedByCountNumber!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Workshop order ID when this line sits in a staging tote assigned to an order.',
+  })
+  stagingOrderId!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Workshop order number (e.g. WO-2026-0070) when this line sits in a staging tote assigned to an order.',
+  })
+  stagingOrderNumber!: string | null;
+  @ApiProperty({
+    description:
+      'True when parts are currently staged for a workshop order on this item and bin (skipped by "Count as 0").',
+  })
+  hasStagedParts!: boolean;
   @ApiProperty({ type: [InventoryCountEntryResponseDto] })
   entries!: InventoryCountEntryResponseDto[];
 }
