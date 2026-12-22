@@ -3076,6 +3076,28 @@
       "updated": "Custom field updated.",
       "archived": "Custom field archived.",
       "unarchived": "Custom field restored."
+    },
+    "removal": {
+      "used": {
+        "CUSTOMER_one": "{{count}} customer has “{{value}}”.",
+        "CUSTOMER_other": "{{count}} customers have “{{value}}”.",
+        "VEHICLE_one": "{{count}} vehicle has “{{value}}”.",
+        "VEHICLE_other": "{{count}} vehicles have “{{value}}”."
+      },
+      "choice": "Existing values “{{value}}”",
+      "keep": "Keep, stop offering",
+      "moveTo": "Change to “{{option}}”",
+      "counting": "Loading count.",
+      "countFailed": "Could not load the count."
+    },
+    "archive": {
+      "title": "Archive “{{label}}”?",
+      "affected": {
+        "CUSTOMER_one": "{{count}} customer has a value. It is hidden, not deleted.",
+        "CUSTOMER_other": "{{count}} customers have a value. It is hidden, not deleted.",
+        "VEHICLE_one": "{{count}} vehicle has a value. It is hidden, not deleted.",
+        "VEHICLE_other": "{{count}} vehicles have a value. It is hidden, not deleted."
+      }
     }
   },
   "onlineBooking": {

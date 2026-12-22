@@ -52,7 +52,10 @@ const SOURCES: Record<string, (user: StoredUser) => Promise<unknown>> = {
   },
   'goods receipts (Wareneingang)': async (user) => {
     const prisma = {
-      purchaseOrder: { findFirst: () => Promise.resolve({ id: 'po-1' }) },
+      purchaseOrder: {
+        findFirst: () =>
+          Promise.resolve({ id: 'po-1', status: 'SENT', items: [] }),
+      },
       purchaseReceipt: {
         findMany: () =>
           Promise.resolve([

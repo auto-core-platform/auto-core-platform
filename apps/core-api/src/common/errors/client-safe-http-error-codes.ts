@@ -815,7 +815,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_ORDER_COMPLETED_READ_ONLY',
   'PURCHASE_ORDER_CANCELLED_READ_ONLY',
   'PURCHASE_ORDER_LAST_ITEM_USE_CANCEL',
+  'PURCHASE_ORDER_ITEM_HAS_RECEIPTS',
   'PURCHASE_ORDER_SENT_USE_CANCEL',
+  'PURCHASE_RECEIPT_NOT_FOUND',
+  'PURCHASE_RECEIPT_ALREADY_REVERSED',
+  'PURCHASE_RECEIPT_REVERSAL_UNLINKED',
+  'PURCHASE_RECEIPT_REVERSAL_INVOICED',
+  'PURCHASE_RECEIPT_REVERSAL_CONSUMED',
   'PURCHASE_ORDER_CANCEL_NOT_ALLOWED',
   'PURCHASE_ORDER_RECIPIENT_INVALID',
   'PURCHASE_ORDER_EMAIL_NOT_DELIVERED',
@@ -1545,7 +1551,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'available',
     'pickable',
   ],
-  // Receiving a purchase would change year, make or model of the known vehicle: current vs. incoming values.
+  // Taking over a known vehicle would change its data, owner, plate or mileage, or it has open orders.
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: [
     'currentYear',
     'newYear',
@@ -1553,6 +1559,14 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'newMake',
     'currentModel',
     'newModel',
+    'currentOwner',
+    'sellerName',
+    'currentPlate',
+    'newPlate',
+    'currentMileage',
+    'newMileage',
+    // JSON list of { id, number } of the vehicle's open workshop orders (AUT-3577).
+    'openOrders',
   ],
   // The VIN already belongs to an active dealer-stock vehicle: its id lets the client link to it.
   VEHICLE_PURCHASE_VIN_IN_STOCK: ['vehicleId'],

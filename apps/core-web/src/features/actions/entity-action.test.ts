@@ -338,6 +338,8 @@ describe('entity action registry helpers', () => {
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).cancel,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).createBill,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).receive,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).reverseReceipt,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).correctReceipt,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).quickAdd,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).edit,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).deleteItem,

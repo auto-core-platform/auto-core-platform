@@ -894,6 +894,8 @@ export const CANONICAL_EN_MESSAGES = {
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
   PURCHASE_ORDER_CANCELLED_READ_ONLY:
     "This purchase order is cancelled and can no longer be changed. Create a new order instead.",
+  PURCHASE_ORDER_ITEM_HAS_RECEIPTS:
+    'A line with a goods receipt cannot be deleted, also after a reversal.',
   PURCHASE_ORDER_LAST_ITEM_USE_CANCEL:
     "The last line of a sent purchase order cannot be deleted. Cancel the order instead.",
   PURCHASE_ORDER_SENT_USE_CANCEL:
@@ -905,6 +907,13 @@ export const CANONICAL_EN_MESSAGES = {
   PURCHASE_ORDER_VENDOR_INACTIVE: 'The vendor is inactive. Reactivate it to order.',
   PURCHASE_RECEIPT_DATE_IN_FUTURE: 'The delivery date must not be in the future.',
   PURCHASE_RECEIPT_ITEMS_REQUIRED: 'Add at least one item to the goods receipt.',
+  PURCHASE_RECEIPT_NOT_FOUND: 'The goods receipt was not found.',
+  PURCHASE_RECEIPT_ALREADY_REVERSED: 'This goods receipt was already reversed.',
+  PURCHASE_RECEIPT_REVERSAL_UNLINKED: 'This older goods receipt cannot be reversed.',
+  PURCHASE_RECEIPT_REVERSAL_INVOICED:
+    'The goods of this receipt are already billed. It cannot be reversed.',
+  PURCHASE_RECEIPT_REVERSAL_CONSUMED:
+    'The goods of this receipt are already used, reserved or moved.',
   PURCHASE_ORDER_ITEMS_REQUIRED: 'Add at least one item.',
   VEHICLE_FIELD_TOO_LONG: 'The text is too long.',
   VEHICLE_PLATE_INVALID: 'The plate needs a letter or digit.',

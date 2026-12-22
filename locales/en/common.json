@@ -584,7 +584,9 @@
       "sendFailed": "Purchase order could not be e-mailed",
       "pdfFailed": "Purchase order PDF could not be loaded",
       "updateDeliveryFailed": "Failed to save the delivery date",
-      "cancelFailed": "Failed to cancel PO"
+      "cancelFailed": "Failed to cancel PO",
+      "reverseReceiptFailed": "The goods receipt could not be reversed",
+      "correctReceiptFailed": "The receipt could not be updated"
     },
     "sales": {
       "fetchInvoiceFailed": "Failed to fetch invoice",
@@ -683,7 +685,8 @@
       "any": "Any",
       "from": "From",
       "to": "To"
-    }
+    },
+    "retiredOption": "{{value}} (no longer selectable)"
   },
   "legacyHistory": {
     "banner": "Legacy document from previous system, not created in ACP",
