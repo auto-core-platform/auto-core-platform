@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { financeSavePayload, invoiceFieldState, invoicePrefixIssue, previewInvoiceNumber } from './settings-finance-invoice-number'
+import {
+  financeSavePayload,
+  invoiceFieldState,
+  invoiceNumberJump,
+  invoicePrefixIssue,
+  previewInvoiceNumber,
+} from './settings-finance-invoice-number'
 
 describe('invoicePrefixIssue (AUT-1652)', () => {
   it.each([
@@ -43,6 +49,26 @@ describe('invoiceFieldState', () => {
   it('drops the preview for a next number below 1 or one the API rejected', () => {
     expect(invoiceFieldState({ ...base, nextNumber: 0 })).toMatchObject({ nextNumberInvalid: true, preview: null })
     expect(invoiceFieldState({ ...base, hasNextNumberServerError: true }).preview).toBeNull()
+  })
+})
+
+describe('number limits (AUT-3469)', () => {
+  const base = { prefix: 'RE-', showErrors: true, hasNextNumberServerError: false }
+
+  it('accepts 999999999 and rejects anything above with its own message', () => {
+    expect(invoiceFieldState({ ...base, nextNumber: 999_999_999 }).nextNumberErrorKey).toBeNull()
+    expect(invoiceFieldState({ ...base, nextNumber: 1_000_000_000 })).toMatchObject({
+      nextNumberInvalid: true,
+      nextNumberErrorKey: 'finance.invoicing.nextNumberTooHigh',
+      preview: null,
+    })
+  })
+
+  it('asks for confirmation only when more than 100 numbers are skipped', () => {
+    expect(invoiceNumberJump(501, 601)).toBeNull()
+    expect(invoiceNumberJump(501, 602)).toEqual({ from: 501, to: 602, skipped: 101 })
+    expect(invoiceNumberJump(501, 923)).toMatchObject({ skipped: 422 })
+    expect(invoiceNumberJump(900_501, 501)).toBeNull()
   })
 })
 

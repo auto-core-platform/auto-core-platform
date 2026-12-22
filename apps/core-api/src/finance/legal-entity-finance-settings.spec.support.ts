@@ -90,8 +90,25 @@ export function createFinanceFakeTx(options: {
     },
   ]);
   const sequences = table([]);
+  const invoices = table([]);
 
   const tx = {
+    invoice: {
+      findMany: jest.fn(
+        async ({
+          where,
+        }: {
+          where: { tenant_id: string; invoice_number: { startsWith: string } };
+        }) =>
+          invoices.rows.filter(
+            (row) =>
+              row.tenant_id === where.tenant_id &&
+              String(row.invoice_number).startsWith(
+                where.invoice_number.startsWith,
+              ),
+          ),
+      ),
+    },
     $queryRaw: jest.fn(async () => [{ id: 'fs-1' }]),
     legalEntity: {
       findFirst: jest.fn(
@@ -225,6 +242,7 @@ export function createFinanceFakeTx(options: {
     entityRows: entitySettings.rows,
     tenantRow: tenantSettings.rows[0],
     sequenceRows: sequences.rows,
+    invoiceRows: invoices.rows,
   };
 }
 
