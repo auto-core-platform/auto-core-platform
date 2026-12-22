@@ -46,6 +46,7 @@ import {
   reservedCustomerName,
 } from './stock-reservation'
 import { toReservedCustomer } from './reserved-customer'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 type Confirm = 'change' | 'release' | null
 
@@ -137,7 +138,7 @@ function ReservationDialog({
           <Button variant="outline" className="h-11 md:h-9" onClick={() => onOpenChange(false)}>
             {t('reservation.cancel')}
           </Button>
-          <Button className="h-11 md:h-9" disabled={!customer || depositInvalid || pending} onClick={() => void submit()}>
+          <Button className="h-11 md:h-9" disabled={!customer || depositInvalid || pending} onClick={guardDateSave(submit)}>
             {t('reservation.save')}
           </Button>
         </DialogFooter>

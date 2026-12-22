@@ -44,6 +44,7 @@ import { usePurchaseRequiredState } from './use-purchase-required-state'
 import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAction'
 import { PurchaseVinField, usePurchaseVinInStock } from './PurchaseVinField'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
+import { guardDateSave, scheduleWhenDatesValid } from '@/components/ui/date-guard'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
 
@@ -178,7 +179,7 @@ export default function VehiclePurchasePage() {
     if (!isDraft || !payload || vinInStockId) return
     const serialized = JSON.stringify(payload)
     if (serialized === lastSavedSerialized.current) return
-    const handle = window.setTimeout(() => {
+    return scheduleWhenDatesValid(() => {
       void (async () => {
         setSaveStatus('saving')
         try {
@@ -209,7 +210,6 @@ export default function VehiclePurchasePage() {
         }
       })()
     }, AUTO_SAVE_DEBOUNCE_MS)
-    return () => window.clearTimeout(handle)
   }, [payload, isDraft, purchaseId, navigate, createPurchase, updatePurchase, checkVin, learnFromError, vinInStockId, t])
 
   const access = useActionAccess()
@@ -219,7 +219,7 @@ export default function VehiclePurchasePage() {
     () => ({ id: purchaseId, isDraft: isDraft && !vinInStockId }),
     [isDraft, purchaseId, vinInStockId],
   )
-  const purchaseRunContext = useMemo(() => ({ navigate, receive }), [navigate, receive])
+  const purchaseRunContext = useMemo(() => ({ navigate, receive: guardDateSave(receive) }), [navigate, receive])
   const publishedActions = useMemo(
     () => (purchaseId ? [purchaseActions.back, purchaseActions.receive] : []),
     [purchaseActions.back, purchaseActions.receive, purchaseId],

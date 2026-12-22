@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { useCreateVehicleCost, type VehicleCostCategory } from '@/api/vehicle-stock'
 import { getErrorMessage } from '@/lib/error-utils'
 import { Button } from '@/components/ui/button'
-import { DateField } from '@/components/ui/date-field'
+import { DateField, guardDateSubmit } from '@/components/ui/date-field'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -82,7 +82,7 @@ export function VehicleCostDialog({
         <DialogHeader>
           <DialogTitle>{t('stockDetail.cost.title')}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4" noValidate>
+        <form onSubmit={guardDateSubmit(submit)} className="grid gap-4" noValidate>
           <div className="grid gap-2">
             <Label htmlFor="cost-amount">{t('stockDetail.cost.amount')}</Label>
             <Input

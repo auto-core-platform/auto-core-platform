@@ -22,6 +22,7 @@ import {
   type TradeInDraft,
   type TradeInField,
 } from '@/lib/vehicle-sale-trade-in'
+import { scheduleWhenDatesValid } from '@/components/ui/date-guard'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
 const VALIDATION_MESSAGE_ID = 'trade-in-validation-message'
@@ -127,13 +128,15 @@ export function VehicleSaleTradeInSection({
     const serialized = JSON.stringify(result.input)
     if (serialized === lastSavedSerialized.current) return
     const snapshot = { saleId, input: result.input, serialized }
-    const handle = window.setTimeout(() => {
-      saveTimer.current = null
+    let handle: number | null = null
+    const cancel = scheduleWhenDatesValid(() => {
       saveTradeIn(snapshot).catch((error) => toast.error(getErrorMessage(error, t('sale.tradeIn.saveFailed'))))
-    }, AUTO_SAVE_DEBOUNCE_MS)
-    saveTimer.current = handle
+    }, AUTO_SAVE_DEBOUNCE_MS, (next) => {
+      handle = next
+      saveTimer.current = next
+    })
     return () => {
-      window.clearTimeout(handle)
+      cancel()
       if (saveTimer.current === handle) saveTimer.current = null
     }
     // `result` is derived from `draft` and `salePrice`; those are the real dependencies.

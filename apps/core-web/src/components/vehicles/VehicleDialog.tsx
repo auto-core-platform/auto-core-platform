@@ -46,6 +46,7 @@ import { useVehiclePlateGuard } from './use-vehicle-plate-guard'
 import { CreateCustomFieldsSection } from '@/components/custom-fields/CreateCustomFieldsSection'
 import { VehiclePlateField } from './VehiclePlateField'
 import { VehiclePlateConflictNotice } from './VehiclePlateConflictNotice'
+import { guardDateSubmit } from '@/components/ui/date-field'
 
 interface VehicleDialogProps {
     vehicle?: Vehicle & { customer?: Customer | null }
@@ -243,7 +244,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                     <form
                         id="vehicle-dialog-form"
                         noValidate
-                        onSubmit={form.handleSubmit(guardedSubmit, onInvalid)}
+                        onSubmit={guardDateSubmit(form.handleSubmit(guardedSubmit, onInvalid))}
                         className="space-y-4"
                     >
                         <VehicleCustomerField

@@ -154,9 +154,9 @@ export function useInvoiceDraftAutosave({
   const latestPayloadRef = React.useRef<CreateInvoicePayload | null>(null)
   const flushOnUnmountRef = React.useRef(false)
   React.useEffect(() => {
-    flushOnUnmountRef.current = paused && enabled
+    flushOnUnmountRef.current = paused && enabled && !blocked
     if (paused) markIdle()
-  }, [paused, enabled, markIdle])
+  }, [paused, enabled, blocked, markIdle])
   React.useEffect(
     () => () => {
       const payload = latestPayloadRef.current

@@ -93,7 +93,11 @@ export function InvoiceDraftParties({ editor, dates }: { editor: InvoiceEditor; 
         <DraftDateField
           id="invoice-draft-due-date"
           invalid={dates?.invalid.dueDate}
-          onInvalidChange={dates?.report.dueDate}
+          onInvalidChange={(invalid) => {
+            dates?.report.dueDate(invalid)
+            // An unreadable entry counts as typed, so a new invoice date does not replace it (AUT-3256).
+            if (invalid) editor.setDueDate(editor.dueDate)
+          }}
           label={t("invoices.draft.dueDate")}
           value={editor.dueDate}
           onChange={editor.setDueDate}

@@ -10,7 +10,7 @@ import { SettingsSectionHeading } from "@/components/settings/SettingsSectionHea
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DateField } from '@/components/ui/date-field'
+import { DateField, guardDateSubmit } from '@/components/ui/date-field'
 import { InfoHint } from "@/components/ui/info-hint"
 import { Label } from "@/components/ui/label"
 import {
@@ -183,7 +183,7 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
     }
 
     return (
-        <form onSubmit={form.handleSaveRequest} noValidate className="space-y-8">
+        <form onSubmit={guardDateSubmit(form.handleSaveRequest)} noValidate className="space-y-8">
             <div className="grid gap-6 p-6 bg-card border rounded-lg shadow-sm">
                 <div className="space-y-4">
                     <SettingsSectionHeading title={t('finance.fiscal.title')} />

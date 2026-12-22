@@ -27,6 +27,7 @@ import { transferQtyInputId } from './stock-transfer-part-combobox'
 import { useStockTransferCreateForm, type StockTransferCreatePrefill } from './useStockTransferCreateForm'
 import type { StockTransferCreateRequest } from './useStockTransferPendingCreate'
 import type { ReopenedCreate } from '@/features/interaction/use-list-pending-create'
+import { holdsForInvalidDate } from '@/components/ui/date-guard'
 
 type StockTransferCreateDialogProps = {
   open: boolean
@@ -198,7 +199,7 @@ export function StockTransferCreateDialog({
               className="max-sm:min-h-11"
               disabled={Boolean(quantityReason)}
               aria-describedby={disabledReasonDescribedBy('transfer-submit-reason', quantityReason)}
-              onClick={handleSubmit}
+              onClick={() => { if (!holdsForInvalidDate()) handleSubmit() }}
             >
               {t('inventory:actions.submitRequest')}
             </Button>

@@ -39,6 +39,7 @@ import { useReportDirty } from '@/components/hr/useReportDirty'
 import { WorkScheduleFarFutureDialog } from '@/components/hr/WorkScheduleFarFutureDialog'
 import { WorkScheduleUpcomingList } from '@/components/hr/WorkScheduleUpcomingList'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 export type WorkScheduleEditorProps = {
   employeeId: string
@@ -435,7 +436,7 @@ export function WorkScheduleEditor({
             type='button'
             size='sm'
             disabled={createSchedule.isPending}
-            onClick={() => void handleCreateVersion()}
+            onClick={guardDateSave(() => handleCreateVersion())}
           >
             {createSchedule.isPending ? t('workSchedule.creating') : t('workSchedule.createVersion')}
           </Button>
@@ -450,7 +451,7 @@ export function WorkScheduleEditor({
             type='button'
             size='sm'
             disabled={updateSchedule.isPending}
-            onClick={() => void handleSaveCorrection()}
+            onClick={guardDateSave(handleSaveCorrection)}
           >
             {updateSchedule.isPending ? t('workSchedule.saving') : t('workSchedule.saveCorrection')}
           </Button>
@@ -479,7 +480,7 @@ export function WorkScheduleEditor({
               type='button'
               size='sm'
               disabled={versionSaving}
-              onClick={() => void handleCreateVersion()}
+              onClick={guardDateSave(() => handleCreateVersion())}
             >
               {versionSaveLabel(t, versionSaving, editingVersionId !== null)}
             </Button>

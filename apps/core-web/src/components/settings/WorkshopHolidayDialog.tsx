@@ -20,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { DateField } from '@/components/ui/date-field'
+import { DateField, guardDateSubmit } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { TimeField } from '@/components/ui/time-field'
 import { Label } from '@/components/ui/label'
@@ -186,7 +186,7 @@ export function WorkshopHolidayDialog({
           <DialogTitle>{isEditing ? t('workshopHours.holidayDialog.editTitle') : t('workshopHours.holidayDialog.createTitle')}</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} noValidate className='space-y-4'>
+        <form onSubmit={guardDateSubmit(handleSubmit)} noValidate className='space-y-4'>
           <div className='space-y-2'>
             <Label htmlFor='holiday-name' className={REQUIRED_LABEL_CLASS}>{t('workshopHours.holidayDialog.name')}</Label>
             <Input

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Customer } from '@/api/types'
-import type { useInvoiceEditor } from '@/hooks/useInvoiceEditor'
+import { useInvoiceEditor } from '@/hooks/useInvoiceEditor'
 import { deSales } from '@/test/de-sales'
 import { InvoiceDraftParties } from './InvoiceDraftParties'
 
@@ -108,5 +108,24 @@ describe('InvoiceDraftParties', () => {
     render(<InvoiceDraftParties editor={editorWith({ supplyDateTo: new Date(2026, 8, 1) })} />)
 
     expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.supplyRangeInvalid)
+  })
+})
+
+describe('InvoiceDraftParties unreadable due date (AUT-3256)', () => {
+  function Harness() {
+    const editor = useInvoiceEditor()
+    return <InvoiceDraftParties editor={editor} />
+  }
+
+  it('keeps the typed text when the invoice date changes afterwards', () => {
+    render(<Harness />)
+    const [invoiceDate, dueDate] = Array.from(document.querySelectorAll<HTMLInputElement>('input[data-date-field]'))
+
+    fireEvent.change(dueDate, { target: { value: '31.11.2026' } })
+    fireEvent.blur(dueDate)
+    fireEvent.change(invoiceDate, { target: { value: '02.01.2026' } })
+
+    expect(dueDate).toHaveValue('31.11.2026')
+    expect(dueDate).toHaveAttribute('aria-invalid', 'true')
   })
 })

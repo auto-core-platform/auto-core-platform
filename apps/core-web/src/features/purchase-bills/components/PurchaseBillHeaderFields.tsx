@@ -185,7 +185,11 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
           <DateField
             id="dueDate"
             value={form.dueDate}
-            onInvalidChange={form.invalidDates.report.dueDate}
+            onInvalidChange={(invalid) => {
+              form.invalidDates.report.dueDate(invalid)
+              // An unreadable entry counts as typed, so a new invoice date does not replace it (AUT-3256).
+              if (invalid) form.setDueDate(form.dueDate)
+            }}
             onChange={(dueDate) => {
               form.setDueDate(dueDate)
               form.queueSave({ dueDate }, true)

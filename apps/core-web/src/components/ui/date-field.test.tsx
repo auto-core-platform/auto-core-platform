@@ -198,6 +198,8 @@ describe('DateField short input (AUT-3256)', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(input).toHaveAccessibleDescription('Datum gibt es nicht')
     expect(screen.getByRole('alert')).toHaveTextContent('Datum gibt es nicht')
+    // Only the cleared start of typing was reported, never a date.
+    expect(screen.getByTestId('iso')).toBeEmptyDOMElement()
   })
 
   it('shows the reason only after the field is left and drops it on the next edit', () => {
