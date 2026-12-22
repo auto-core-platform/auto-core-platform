@@ -5729,6 +5729,8 @@ enum NotificationEventType {
   WORKSHOP_APPOINTMENT_RESCHEDULED
   /// AUT-2079: advisor confirms a scheduled workshop appointment to the customer.
   WORKSHOP_APPOINTMENT_CONFIRMATION
+  /// AUT-3784: the customer of an online booking is told that the workshop cancelled the appointment.
+  WORKSHOP_APPOINTMENT_CANCELLED
   /// AUT-2054: every part line of a task is staged in the order tote; in-app notice to the assigned mechanic.
   WORKSHOP_PARTS_READY
   /// AUT-2100: season-swap reminder mailed to the customer of a stored tyre set that is due for the swap.

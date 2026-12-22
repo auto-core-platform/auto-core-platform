@@ -3562,10 +3562,15 @@
       "defaultBinHint": "Herkunftsplatz fehlt oder inaktiv – Standardplatz gewählt.",
       "loadingParts": "Bereitgelegte Teile werden geladen …",
       "previewError": "Bereitgelegte Teile konnten nicht geladen werden.",
-      "missingBinReason": "Lagerplatz für bereitgelegte Teile wählen."
+      "missingBinReason": "Lagerplatz für bereitgelegte Teile wählen.",
+      "notify": "Kunde per E-Mail absagen",
+      "message": "Nachricht (optional)",
+      "loadingReason": "Wird geladen …",
+      "loadErrorReason": "Laden fehlgeschlagen. Dialog neu öffnen."
     },
     "toast": {
       "cancelled": "Auftrag storniert",
+      "cancelledNotified": "Auftrag storniert, Absage wird gesendet",
       "failed": "Stornieren fehlgeschlagen"
     }
   },
