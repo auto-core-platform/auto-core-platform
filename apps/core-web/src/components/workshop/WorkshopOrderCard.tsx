@@ -393,7 +393,7 @@ export function WorkshopOrderCardContent({
   quickAssignTargets,
   assignmentHintKind,
   taskMechanicNames,
-  showWaitingReason = false,
+  showWaitingReason,
   onQuickAssign,
   onQuickUnassign,
   setNodeRef,
@@ -453,7 +453,7 @@ export function WorkshopOrderCardContent({
 
       <WorkshopOrderProgress order={order} />
 
-      {showWaitingReason && <WaitingReasonLine order={order} />}
+      <WaitingReasonLine order={order} show={showWaitingReason} />
 
       <OrderBadgesRow
         order={order}
