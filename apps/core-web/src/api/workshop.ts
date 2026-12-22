@@ -611,6 +611,7 @@ export const useUpdateWorkshopOrder = () => {
       scheduledEndAt,
       billToCustomerId,
       pickupPromisedAt,
+      ...intakeValues
     }: {
       id: string
       notes?: string
@@ -623,6 +624,12 @@ export const useUpdateWorkshopOrder = () => {
       scheduledEndAt?: string
       /** The payer; null clears it. Refused once the order is invoiced. */
       billToCustomerId?: string | null
+      /** Values taken at intake (AUT-3909); null removes the phone number or the approval limit. */
+      callbackPhone?: string | null
+      approvalLimitCents?: number | null
+      odometer?: number
+      fuelLevel?: number
+      confirmLowerOdometer?: boolean
     }) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`, {
         method: 'PATCH',
@@ -636,6 +643,7 @@ export const useUpdateWorkshopOrder = () => {
           scheduledEndAt,
           billToCustomerId,
           pickupPromisedAt,
+          ...intakeValues,
         }),
       })
       if (!response.ok) {
@@ -648,6 +656,9 @@ export const useUpdateWorkshopOrder = () => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
+      // The intake history lives under the detail key, and a corrected odometer is the new last known one.
+      queryClient.invalidateQueries({ queryKey: [...workshopKeys.order(order.id), 'intake-changes'] })
+      if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
     },
   })
 }

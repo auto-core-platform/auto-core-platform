@@ -26,6 +26,10 @@ import {
   findRunningBoardWork,
 } from './workshop-board-handover.helpers.js';
 import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
+import {
+  executeIntakeValuesUpdate,
+  hasIntakeValueFields,
+} from './workshop-intake-values.helpers.js';
 
 export type PositionPlanIntakeHooks = {
   fulfillDeferredReservationsOnIntake(
@@ -334,6 +338,18 @@ export async function executeUpdateOrder(
   const isRetargeting = isOrderRetargeting(dto, persistedSiteId);
   assertActiveSiteMatch(isRetargeting, persistedSiteId, activeSiteId, id);
   assertExpectedSiteMatch(dto.expectedSiteId, persistedSiteId);
+
+  if (hasIntakeValueFields(dto)) {
+    return executeIntakeValuesUpdate({
+      services,
+      tenantId,
+      siteId: persistedSiteId,
+      id,
+      dto,
+      otherData: basicOrderUpdateData(dto),
+      movesOrder: isRetargeting || hasScheduleUpdateFields(dto),
+    });
+  }
 
   if (isRetargeting) {
     return executeUpdateOrderRetargeting({

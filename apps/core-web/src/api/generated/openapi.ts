@@ -3712,6 +3712,23 @@ export interface paths {
         patch: operations["WorkshopController_updateOrder"];
         trace?: never;
     };
+    "/api/workshop/orders/{id}/intake-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of callback number, approval limit, odometer and fuel level changes */
+        get: operations["WorkshopController_intakeChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/notes/undo": {
         parameters: {
             query?: never;
@@ -16604,6 +16621,21 @@ export interface components {
             /** @enum {string|null} */
             source?: "ORDER" | "VEHICLE" | null;
         };
+        WorkshopOrderIntakeChangeDto: {
+            /** @enum {string} */
+            field: "callbackPhone" | "approvalLimitCents" | "odometer" | "fuelLevel";
+            before: string | null;
+            after: string | null;
+        };
+        WorkshopOrderIntakeChangeEntryDto: {
+            id: string;
+            occurredAt: string;
+            actorName: string | null;
+            changes: components["schemas"]["WorkshopOrderIntakeChangeDto"][];
+        };
+        WorkshopOrderIntakeChangesResponseDto: {
+            data: components["schemas"]["WorkshopOrderIntakeChangeEntryDto"][];
+        };
         UpdateWorkshopOrderDto: {
             reportedIssue?: string;
             notes?: string;
@@ -16611,6 +16643,16 @@ export interface components {
             priority?: components["schemas"]["WorkshopOrderPriority"] | null;
             /** @description Pickup time promised to the customer (ISO 8601); null clears it. */
             pickupPromisedAt?: string | null;
+            /** @description Callback number for this order; null or blank clears it. */
+            callbackPhone?: string | null;
+            /** @description Extra work up to this amount (cents) needs no callback; null clears it. */
+            approvalLimitCents?: number | null;
+            /** @description Odometer in km; cannot be cleared. */
+            odometer?: number;
+            /** @description Fuel level in percent; cannot be cleared. */
+            fuelLevel?: number;
+            /** @description Saves an odometer below the last known reading. */
+            confirmLowerOdometer?: boolean;
             /** Format: uuid */
             bayId?: string;
             /** Format: uuid */
@@ -32299,6 +32341,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_intakeChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderIntakeChangesResponseDto"];
                 };
             };
         };

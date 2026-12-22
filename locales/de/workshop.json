@@ -1211,6 +1211,24 @@
     },
     "callbackPhone": "Rückruf unter",
     "approvalLimit": "Freigabegrenze ohne Rückruf",
+    "intakeValues": {
+      "edit": "Ändern",
+      "add": "Hinzufügen",
+      "save": "Speichern",
+      "saveAnyway": "Trotzdem speichern",
+      "clear": "Entfernen",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "invalid": "Ungültiger Wert",
+      "lower": "Kleiner als zuletzt ({{reading}})",
+      "history": {
+        "title": "Änderungsverlauf",
+        "empty": "Noch keine Änderungen",
+        "loading": "Lädt …",
+        "loadFailed": "Verlauf nicht geladen",
+        "retry": "Erneut laden",
+        "unknown": "Unbekannt"
+      }
+    },
     "times": {
       "edit": "Zeit ändern",
       "invalid": "Ende muss nach dem Start liegen",

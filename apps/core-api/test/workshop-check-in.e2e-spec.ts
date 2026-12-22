@@ -560,6 +560,146 @@ describe('Workshop check-in (e2e)', () => {
     expect(signatureRow?.id).toBe(signatureId);
   });
 
+  it('AUT-3909: WHEN intake values are corrected after signing THEN history names person, old and new value and the signed protocol is unchanged', async () => {
+    const server = app.getHttpServer();
+    const path = `/api/workshop/orders/${orderId}`;
+    const auth = { Authorization: `Bearer ${authToken}` };
+    const signed = await request(server)
+      .get(`${path}/check-in`)
+      .set(auth)
+      .expect(200);
+    expect(signed.body.status).toBe('COMPLETED');
+
+    const patched = await request(server)
+      .patch(path)
+      .set(auth)
+      .send({
+        callbackPhone: ' +43 660 9999999 ',
+        approvalLimitCents: 35000,
+        odometer: 125400,
+        fuelLevel: 55,
+      })
+      .expect(200);
+    expect(patched.body).toMatchObject({
+      callback_phone: '+43 660 9999999',
+      approval_limit_cents: 35000,
+      odometer: 125400,
+      fuel_level: 55,
+    });
+
+    const history = await request(server)
+      .get(`${path}/intake-changes`)
+      .set(auth)
+      .expect(200);
+    expect(history.body.data).toHaveLength(1);
+    expect(history.body.data[0].actorName).toBe('Advisor Upload');
+    expect(history.body.data[0].changes).toEqual([
+      { field: 'callbackPhone', before: null, after: '+43 660 9999999' },
+      { field: 'approvalLimitCents', before: null, after: '35000' },
+      { field: 'odometer', before: '125000', after: '125400' },
+      { field: 'fuelLevel', before: '40', after: '55' },
+    ]);
+
+    const after = await request(server)
+      .get(`${path}/check-in`)
+      .set(auth)
+      .expect(200);
+    for (const key of [
+      'odometer',
+      'fuel_level',
+      'content_sha256',
+      'signed_at',
+      'revision',
+    ]) {
+      expect(after.body[key]).toEqual(signed.body[key]);
+    }
+  });
+
+  it('AUT-3909: WHEN the odometer is below the last reading THEN it needs a confirmation, and the vehicle record follows', async () => {
+    const server = app.getHttpServer();
+    const path = `/api/workshop/orders/${orderId}`;
+    const auth = { Authorization: `Bearer ${authToken}` };
+
+    const refused = await request(server)
+      .patch(path)
+      .set(auth)
+      .send({ odometer: 124000 })
+      .expect(409);
+    expect(refused.body.code).toBe('WORKSHOP_ORDER_ODOMETER_LOWER');
+    expect(refused.body.lastOdometer).toBe('125400');
+
+    await request(server)
+      .patch(path)
+      .set(auth)
+      .send({ odometer: 124000, confirmLowerOdometer: true })
+      .expect(200);
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId, tenant_id: tenantId },
+      select: { odometer: true, vehicle: { select: { mileage: true } } },
+    });
+    expect(order.odometer).toBe(124000);
+    expect(order.vehicle.mileage).toBe(124000);
+  });
+
+  it('AUT-3909: rejects technicians, other tenants, invalid values and mixed requests', async () => {
+    const server = app.getHttpServer();
+    const path = `/api/workshop/orders/${orderId}`;
+    const tech = { Authorization: techToken };
+    await request(server)
+      .patch(path)
+      .set(tech)
+      .send({ callbackPhone: '+43 1' })
+      .expect(403);
+    await request(server).get(`${path}/intake-changes`).set(tech).expect(403);
+
+    const foreign = { Authorization: `Bearer ${otherAuthToken}` };
+    await request(server)
+      .patch(path)
+      .set(foreign)
+      .send({ callbackPhone: '+43 1' })
+      .expect(404);
+    await request(server)
+      .get(`${path}/intake-changes`)
+      .set(foreign)
+      .expect(404);
+
+    const auth = { Authorization: `Bearer ${authToken}` };
+    for (const body of [
+      { odometer: null },
+      { fuelLevel: 101 },
+      { approvalLimitCents: -1 },
+    ]) {
+      await request(server).patch(path).set(auth).send(body).expect(400);
+    }
+    const mixed = await request(server)
+      .patch(path)
+      .set(auth)
+      .send({ fuelLevel: 10, mechanicId: null })
+      .expect(400);
+    expect(mixed.body.code).toBe('WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE');
+  });
+
+  it('AUT-3909: WHEN the order is invoiced THEN the values can no longer be changed', async () => {
+    const source = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId, tenant_id: tenantId },
+      select: { customer_id: true, vehicle_id: true, site_id: true },
+    });
+    const invoiced = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        order_number: `WO-AUT3909-${Date.now()}`,
+        ...source,
+        status: 'INVOICED',
+      },
+    });
+    const res = await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${invoiced.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ callbackPhone: '+43 1' })
+      .expect(409);
+    expect(res.body.code).toBe('WORKSHOP_ORDER_ALREADY_INVOICED');
+  });
+
   it('AUT-1815: WHEN an order without km/fuel is checked in THEN the draft is empty, completing needs both and the order receives them', async () => {
     const first = await prisma.workshopOrder.findFirstOrThrow({
       where: { id: orderId },

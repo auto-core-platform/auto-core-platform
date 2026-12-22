@@ -1211,6 +1211,24 @@
     },
     "callbackPhone": "Call back at",
     "approvalLimit": "Approval limit without call",
+    "intakeValues": {
+      "edit": "Change",
+      "add": "Add",
+      "save": "Save",
+      "saveAnyway": "Save anyway",
+      "clear": "Remove",
+      "saveFailed": "Saving failed",
+      "invalid": "Invalid value",
+      "lower": "Below the last reading ({{reading}})",
+      "history": {
+        "title": "Change history",
+        "empty": "No changes yet",
+        "loading": "Loading …",
+        "loadFailed": "History not loaded",
+        "retry": "Reload",
+        "unknown": "Unknown"
+      }
+    },
     "times": {
       "edit": "Change time",
       "invalid": "End must be after start",
