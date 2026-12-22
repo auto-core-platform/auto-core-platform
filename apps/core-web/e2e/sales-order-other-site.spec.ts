@@ -100,7 +100,7 @@ test('WHEN the parts of the order site do not load THEN the search says so', asy
   await openOrder(page, { partsStatus: 500 })
 
   await openPartSearch(page)
-  await expect(page.getByRole('alert').filter({ hasText: deSales.orders.create.partsError })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: deSales.orders.create.partSearchFailed })).toBeVisible()
   await testInfo.attach('sales-order-part-search-error-de-375', {
     body: await page.screenshot(),
     contentType: 'image/png',
