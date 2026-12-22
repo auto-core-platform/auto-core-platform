@@ -13,10 +13,12 @@ export interface CancelCustomerNotice {
 }
 
 /** AUT-3784: offers to email the cancellation to the customer whose online booking was confirmed. */
-export function CancelOrderCustomerNotice({ notice, disabled }: { notice: CancelCustomerNotice; disabled: boolean }) {
+export function CancelOrderCustomerNotice({ notice, disabled }: { notice: CancelCustomerNotice | null; disabled: boolean }) {
   const { t } = useTranslation('workshop')
   const checkboxId = useId()
   const messageId = useId()
+
+  if (!notice) return null
 
   return (
     <div className="space-y-2" data-testid="cancel-order-customer-notice">

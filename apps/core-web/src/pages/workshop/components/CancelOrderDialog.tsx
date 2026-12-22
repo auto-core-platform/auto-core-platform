@@ -246,7 +246,7 @@ export function CancelOrderDialog({
           onReturnLocationChange={onReturnLocationChange}
         />
 
-        {customerNotice ? <CancelOrderCustomerNotice notice={customerNotice} disabled={isCancelling} /> : null}
+        <CancelOrderCustomerNotice notice={customerNotice} disabled={isCancelling} />
 
         <AlertDialogFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-start sm:justify-end">
           <AlertDialogCancel className="min-h-11" disabled={isCancelling}>
