@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { trackInvoiceDraftVersion } from "@/api/invoice-draft-version"
 import type { CreateInvoicePayload, useUpdateInvoice } from "@/api/sales"
 import type { Invoice } from "@/api/types"
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave"
@@ -89,6 +90,7 @@ export function useInvoiceDraftAutosave({
       line_discount_value: item.line_discount_value ?? null,
     }))
     draftNotesRef.current = invoice.notes ?? undefined
+    trackInvoiceDraftVersion(invoice.id, invoice.updatedAt)
     const { supplyDate, supplyDateTo } = draftSupplyDates(invoice)
     editor.hydrateFromSnapshot({
       customer: invoice.customer,

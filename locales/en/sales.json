@@ -183,6 +183,12 @@
       "customerNoteAria": "Remark on the invoice (visible to the customer)",
       "customerNoteSaved": "Remark saved",
       "customerNoteFailed": "Remark was not saved",
+      "conflict": {
+        "changed": "The draft was changed in the meantime",
+        "changedBy": "{{name}} changed this draft in the meantime",
+        "unsaved": "Your latest changes are not saved.",
+        "reload": "Reload"
+      },
       "noteConflict": "Conflict: {{note}}",
       "incompleteDraft": "Invoice draft is incomplete. Add a customer and line items before finalizing.",
       "finalizedSuccess": "Invoice finalized and number generated!",

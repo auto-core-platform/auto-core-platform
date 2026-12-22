@@ -963,6 +963,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_CLOSE_BEFORE_OPEN: "The closing time must be after the opening time.",
   WORKSHOP_BREAK_OUTSIDE_HOURS: "The break must be inside the opening hours.",
   WORKSHOP_ORDER_ALREADY_INVOICED: "The order is already invoiced.",
+  INVOICE_DRAFT_STALE: "The draft was changed in the meantime. Reload it.",
   INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
   CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
   VENDOR_BRAND_NOT_SUPPORTED: "Vendor {{vendorName}} does not supply brand {{brandName}} (part {{itemNo}}). Choose another vendor.",

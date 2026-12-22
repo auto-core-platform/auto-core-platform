@@ -2217,7 +2217,9 @@
     },
     "INVOICE_DRAFT_STALE": {
       "public": true,
-      "params": []
+      "params": [
+        "changedBy"
+      ]
     },
     "INVOICE_DUE_BEFORE_INVOICE_DATE": {
       "public": true,

@@ -1170,6 +1170,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   INVENTORY_COUNT_UNCOUNTED_LINES: ["uncountedCount"],
   INVENTORY_ITEM_SKU_EXISTS: ["sku","itemId"],
   INVITATION_PENDING: ["memberId"],
+  INVOICE_DRAFT_STALE: ["changedBy"],
   INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ["line","rates"],
   INVOICE_NEXT_NUMBER_TOO_LOW: ["highestIssued"],
   INVOICE_ORDER_NOT_COMPLETED: ["orderStatus"],
