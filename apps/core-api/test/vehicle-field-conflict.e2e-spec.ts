@@ -60,19 +60,25 @@ describe('Vehicle concurrent edit (e2e)', () => {
       data: { tenant_id: tenantId, make: 'VW', model: 'Zweier', year: 2019 },
     });
 
+  /** Derived from the record itself: a first registration that is never in the future. */
+  const registrationDay = (created: { createdAt: Date }) =>
+    created.createdAt.toISOString().slice(0, 10);
+
   const stored = (id: string) =>
     prisma.vehicle.findFirstOrThrow({ where: { id, tenant_id: tenantId } });
 
   it('keeps the owner and fields of a colleague when only the engine code is saved', async () => {
     const first = await customer('Mustermann');
     const second = await customer('Sorglos');
-    const { id } = await vehicle();
+    const created = await vehicle();
+    const { id } = created;
+    const registeredOn = registrationDay(created);
     await patch(id, { customer_id: first.id }).expect(200);
     await patch(id, {
       customer_id: second.id,
       model: 'Dreier',
       emission_class: 'EURO6',
-      first_registration_date: '2019-05-01',
+      first_registration_date: registeredOn,
     }).expect(200);
 
     await patch(id, {
@@ -85,7 +91,7 @@ describe('Vehicle concurrent edit (e2e)', () => {
       customer_id: second.id,
       model: 'Dreier',
       emission_class: 'EURO6',
-      first_registration_date: new Date('2019-05-01T00:00:00.000Z'),
+      first_registration_date: new Date(`${registeredOn}T00:00:00.000Z`),
     });
   });
 
@@ -107,11 +113,13 @@ describe('Vehicle concurrent edit (e2e)', () => {
   });
 
   it('accepts a save when the other person entered the same value', async () => {
-    const { id } = await vehicle();
-    await patch(id, { first_registration_date: '2019-05-01' }).expect(200);
+    const created = await vehicle();
+    const { id } = created;
+    const registeredOn = registrationDay(created);
+    await patch(id, { first_registration_date: registeredOn }).expect(200);
 
     await patch(id, {
-      first_registration_date: '2019-05-01',
+      first_registration_date: registeredOn,
       expected_values: { first_registration_date: null },
     }).expect(200);
   });
