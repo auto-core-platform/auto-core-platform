@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
+import { useInvalidDateFields } from '@/hooks/useInvalidDateFields'
 import { AUTO_SAVE_DEBOUNCE_MS, hasOverDelivery, hasUnreadableAmount, isDueBeforeInvoiceDate } from '../bill-utils'
 import type { PurchaseBillSaveStatus, PurchaseBillSnapshot } from '../types'
 
@@ -11,12 +12,13 @@ type SavePurchaseBillSnapshot = (
 
 type UsePurchaseBillAutosaveOptions = {
   enabled: boolean
-  /** A date field holds a text that is no date: nothing is saved until it is one again (AUT-3256). */
-  blocked?: boolean
   save: SavePurchaseBillSnapshot
 }
 
-export function usePurchaseBillAutosave({ enabled, blocked = false, save }: UsePurchaseBillAutosaveOptions) {
+export function usePurchaseBillAutosave({ enabled, save }: UsePurchaseBillAutosaveOptions) {
+  // While a date field holds a text that is no date, nothing is saved (AUT-3256).
+  const invalidDates = useInvalidDateFields(['invoiceDate', 'dueDate'])
+  const blocked = invalidDates.hasInvalid
   const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave, markInvalid } =
     useDebouncedAutoSave<Omit<PurchaseBillSnapshot, 'immediate'>>({
       enabled,
@@ -67,5 +69,6 @@ export function usePurchaseBillAutosave({ enabled, blocked = false, save }: UseP
     flush,
     clearPendingSave,
     abortInFlightSave,
+    invalidDates,
   }
 }

@@ -8,11 +8,11 @@ import { Label } from "@/components/ui/label"
 import type { useInvalidDateFields } from "@/hooks/useInvalidDateFields"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 import { dueBeforeInvoiceDate } from "@/lib/invoice-due-date"
+import type { DRAFT_DATE_FIELDS } from "./invoice-draft-date-fields"
 import { supplyDateRangeError } from "./invoice-draft-supply-dates"
 
 type InvoiceEditor = ReturnType<typeof useInvoiceEditor>
 
-export const DRAFT_DATE_FIELDS = ["date", "dueDate", "supplyDate", "supplyDateTo"] as const
 type InvalidDraftDates = ReturnType<typeof useInvalidDateFields<(typeof DRAFT_DATE_FIELDS)[number]>>
 
 const toIso = (date: Date | null) => (date ? format(date, "yyyy-MM-dd") : "")

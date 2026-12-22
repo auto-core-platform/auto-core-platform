@@ -13,6 +13,8 @@ interface FinalizeBlockInput {
   supplyDateTo: Date | null
   items: InvoiceEditorItem[]
   allowedTaxRates: readonly number[]
+  /** A date field holds a text that is no date; the dates above still hold the values before it. */
+  hasInvalidDate?: boolean
 }
 
 type LineBlockKey = "description" | "quantity" | "taxRate"
@@ -35,6 +37,7 @@ function lineBlock(items: InvoiceEditorItem[], allowedTaxRates: readonly number[
 
 /** Why the draft cannot be issued yet, as one short user-fixable line; null when nothing blocks it. */
 export function invoiceFinalizeBlockReason(input: FinalizeBlockInput, t: TFunction<"sales">): string | null {
+  if (input.hasInvalidDate) return t("invoices.draft.blockReason.invalidDate")
   if (!input.customer) return t("invoices.draft.blockReason.customer")
   if (input.items.length === 0) return t("invoices.draft.blockReason.noLines")
   const line = lineBlock(input.items, input.allowedTaxRates)

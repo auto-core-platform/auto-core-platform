@@ -42,7 +42,6 @@ import {
 import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
 import { computeDueDate, computeSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
-import { useInvalidDateFields } from '@/hooks/useInvalidDateFields'
 import { uploadNewPurchaseInvoiceDocument } from '@/api/purchase-invoice-document'
 import { usePresetReceipt } from './usePresetReceipt'
 
@@ -846,12 +845,9 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const postMutation = usePostPurchaseInvoice()
   const deleteLineMutation = useDeletePurchaseInvoiceLine()
 
-  const invalidDates = useInvalidDateFields(['invoiceDate', 'dueDate'])
-
-  const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave } =
+  const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave, invalidDates } =
     usePurchaseBillAutosave({
       enabled: isEdit,
-      blocked: invalidDates.hasInvalid,
       save: (snapshot) =>
         saveBillSnapshot({ initialData, updateMutation, vendor: vendorData.selectedVendor, setServerInvoice }, snapshot),
     })

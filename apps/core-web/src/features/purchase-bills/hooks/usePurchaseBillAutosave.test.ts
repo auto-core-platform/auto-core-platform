@@ -230,10 +230,10 @@ describe('usePurchaseBillAutosave', () => {
 
   it('saves nothing while a date is invalid and the latest change once it is valid again (AUT-3256)', async () => {
     const save = vi.fn().mockResolvedValue(undefined)
-    const { result, rerender } = renderHook(
-      ({ blocked }) => usePurchaseBillAutosave({ enabled: true, blocked, save }),
-      { initialProps: { blocked: true } },
-    )
+    const { result } = renderHook(() => usePurchaseBillAutosave({ enabled: true, save }))
+    act(() => {
+      result.current.invalidDates.report.invoiceDate(true)
+    })
     const snapshot = {
       vendorId: 'vendor-1',
       vendorInvoiceNumber: 'INV-1',
@@ -253,7 +253,7 @@ describe('usePurchaseBillAutosave', () => {
     expect(result.current.saveStatus).toBe('invalid')
 
     await act(async () => {
-      rerender({ blocked: false })
+      result.current.invalidDates.report.invoiceDate(false)
     })
 
     expect(save).toHaveBeenCalledTimes(1)

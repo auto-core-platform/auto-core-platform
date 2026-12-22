@@ -3,10 +3,12 @@ import * as React from "react"
 import type { CreateInvoicePayload, useUpdateInvoice } from "@/api/sales"
 import type { Invoice } from "@/api/types"
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave"
+import { useInvalidDateFields } from "@/hooks/useInvalidDateFields"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 import { invoiceLineHasError, invoiceTotalIsNegative } from "@/lib/invoice-line-validation"
 import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 import { draftSupplyDates, supplyDatePayload } from "./invoice-draft-supply-dates"
+import { DRAFT_DATE_FIELDS } from "./invoice-draft-date-fields"
 
 type InvoiceEditor = ReturnType<typeof useInvoiceEditor>
 type UpdateInvoiceMutation = ReturnType<typeof useUpdateInvoice>
@@ -40,8 +42,6 @@ interface UseInvoiceDraftAutosaveOptions {
   paused?: boolean
   /** Without edit permission the draft is only shown: no autosave request (AUT-2380). */
   readOnly?: boolean
-  /** A date field holds a text that is no date: nothing is saved until it is one again (AUT-3256). */
-  blocked?: boolean
 }
 
 /**
@@ -57,8 +57,10 @@ export function useInvoiceDraftAutosave({
   draftNotesRef,
   paused = false,
   readOnly = false,
-  blocked = false,
 }: UseInvoiceDraftAutosaveOptions) {
+  // While a date field holds a text that is no date, nothing is saved (AUT-3256).
+  const invalidDates = useInvalidDateFields(DRAFT_DATE_FIELDS)
+  const blocked = invalidDates.hasInvalid
   const lastSavedRef = React.useRef<string | null>(null)
   const hydratedRef = React.useRef(false)
   /** Inputs as loaded (payload plus the dates the payload does not carry); an invalid state only counts after they change. */
@@ -188,5 +190,5 @@ export function useInvoiceDraftAutosave({
     triggerAutoSave(payload)
   }, [buildPayload, triggerAutoSave, markInvalid, markIdle, isValid, paused, blocked, editor.date, editor.dueDate])
 
-  return { saveStatus, clearPendingSave, abortInFlightSave }
+  return { saveStatus, clearPendingSave, abortInFlightSave, invalidDates, isValid: isValid && !blocked }
 }

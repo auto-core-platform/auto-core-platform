@@ -150,12 +150,18 @@ function useDateTextValidity(
   }, [isInvalid, onInvalidChange])
 }
 
-/** Red reason under a field that was left with a text that is no date. A date out of range reaches the parent, which says why. */
-function DateFieldError({ id, state }: { id: string; state: Exclude<DraftState, 'ok'> }) {
+/** States with a red reason under the field once it is left. A date out of range reaches the parent, which says why. */
+const SHOWN_REASONS: Partial<Record<DraftState, (typeof STATE_MESSAGES)[keyof typeof STATE_MESSAGES]>> = {
+  invalid: STATE_MESSAGES.invalid,
+  nonexistent: STATE_MESSAGES.nonexistent,
+}
+
+function DateFieldError({ id, messageKey }: { id: string; messageKey?: (typeof STATE_MESSAGES)[keyof typeof STATE_MESSAGES] }) {
   const { t } = useTranslation('common')
+  if (!messageKey) return null
   return (
     <p id={id} role="alert" className="text-left text-xs text-destructive">
-      {t(STATE_MESSAGES[state])}
+      {t(messageKey)}
     </p>
   )
 }
@@ -242,7 +248,7 @@ export function DateField({
   const isInvalid = state !== 'ok'
 
   useDateTextValidity(inputRef, state, onInvalidChange)
-  const hasReason = isLeft && (state === 'invalid' || state === 'nonexistent')
+  const reason = isLeft ? SHOWN_REASONS[state] : undefined
 
   const handleChange = (rawText: string) => {
     const text = nextDraftText(rawText, draft)
@@ -276,7 +282,7 @@ export function DateField({
           placeholder={t('dateField.placeholder')}
           maxLength={10}
           aria-invalid={invalidAttr(isInvalid, ariaInvalid)}
-          aria-describedby={[ariaDescribedBy, hasReason && errorId].filter(Boolean).join(' ') || undefined}
+          aria-describedby={[ariaDescribedBy, reason && errorId].filter(Boolean).join(' ') || undefined}
           required={required}
           value={draft}
           disabled={disabled}
@@ -302,7 +308,7 @@ export function DateField({
           }}
         />
       </div>
-      {hasReason && <DateFieldError id={errorId} state={state} />}
+      <DateFieldError id={errorId} messageKey={reason} />
     </div>
   )
 }
