@@ -539,6 +539,17 @@
     "dueOn": "Due on {{date}}",
     "dueMileage": "Due at {{mileage}}"
   },
+  "campaign": {
+    "add": "New action",
+    "type": "Type",
+    "code": "Code",
+    "title": "Title",
+    "due": "Due date",
+    "dueInvalid": "Invalid due date",
+    "missing": "Enter code and title",
+    "saved": "Action saved.",
+    "saveFailed": "Could not save the action."
+  },
   "notices": {
     "title": "Notices",
     "add": "Add notice",

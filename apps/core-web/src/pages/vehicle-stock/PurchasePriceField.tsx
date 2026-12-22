@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Input } from '@/components/ui/input'
+import { NumberField } from '@/components/vehicle-stock/NumberField'
 
 /** `hidden`: the API omits the price of a booked purchase without vehicle_stock.cost.read (AUT-3578). */
 export function PurchasePriceField({
@@ -20,14 +20,14 @@ export function PurchasePriceField({
   return (
     <label className="space-y-1 text-sm">
       <span className="text-muted-foreground">{t('purchase.purchasePrice')} *</span>
-      <Input
+      <NumberField
+        kind="amount"
         disabled={disabled}
-        type="number"
         aria-required="true"
         value={value}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? 'purchase-price-invalid' : undefined}
-        onChange={(event) => onChange(event.target.value)}
+        onValueChange={onChange}
       />
       {error && (
         <span id="purchase-price-invalid" role="alert" className="block text-sm text-destructive">

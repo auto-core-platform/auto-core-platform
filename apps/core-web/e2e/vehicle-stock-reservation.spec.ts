@@ -158,7 +158,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
       await confirm.getByRole('button', { name: t.confirm.change.action }).click()
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByLabel(t.note)).toHaveValue('Finanzierung in Prüfung')
-      await expect(dialog.getByLabel(t.deposit)).toHaveValue('500')
+      await expect(dialog.getByLabel(t.deposit)).toHaveValue('500,00')
       await dialog.getByRole('combobox').click()
       await page.getByText('Max Muster', { exact: true }).click()
       await dialog.getByRole('button', { name: t.save }).click()
