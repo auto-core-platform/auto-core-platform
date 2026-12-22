@@ -5,6 +5,7 @@ import { useAcceptedRows, usePriceLossAcceptance } from './use-price-loss-accept
 
 import type { ImportJob } from '@/api/imports'
 
+import { skippedImportColumns } from './import-columns'
 import {
   getImportFieldsForEntity,
   type ImportEntityTypeUi,
@@ -22,6 +23,7 @@ export type ImportCsvSelection = {
   file: File | null
   headers: string[]
   previewRows: string[][]
+  filledColumns?: string[]
   fingerprint: string | null
   mapping: Record<string, string>
   encodingConverted?: boolean
@@ -47,6 +49,8 @@ export type ImportWizardState = {
   setFile: (file: File | null) => void
   csvHeaders: string[]
   previewRows: string[][]
+  /** Columns with content that no field reads. */
+  skippedColumns: string[]
   fileFingerprint: string | null
   encodingConverted: boolean
   mapping: Record<string, string>
@@ -102,6 +106,7 @@ export function useImportWizardState(params: {
   const [encodingConverted, setEncodingConverted] = React.useState(false)
   const [csvHeaders, setCsvHeaders] = React.useState<string[]>([])
   const [previewRows, setPreviewRows] = React.useState<string[][]>([])
+  const [filledColumns, setFilledColumns] = React.useState<string[]>([])
   const [mapping, setMapping] = React.useState<Record<string, string>>({})
   const [options, setOptions] = React.useState<ImportWizardOptions>({
     ...DEFAULT_IMPORT_OPTIONS,
@@ -158,6 +163,7 @@ export function useImportWizardState(params: {
     setFile(selection.file)
     setCsvHeaders(selection.headers)
     setPreviewRows(selection.previewRows)
+    setFilledColumns(selection.filledColumns ?? [])
     setFileFingerprint(selection.fingerprint)
     setEncodingConverted(selection.encodingConverted ?? false)
     setMapping(selection.mapping)
@@ -230,6 +236,7 @@ export function useImportWizardState(params: {
       setFile(null)
       setCsvHeaders([])
       setPreviewRows([])
+      setFilledColumns([])
       setAcceptAllPriceJumps(false)
       setAcceptedRowNumbers([])
       resetPriceLosses()
@@ -260,6 +267,7 @@ export function useImportWizardState(params: {
     setFile,
     csvHeaders,
     previewRows,
+    skippedColumns: skippedImportColumns(filledColumns, mapping),
     fileFingerprint,
     encodingConverted,
     mapping,

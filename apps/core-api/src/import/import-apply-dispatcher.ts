@@ -316,6 +316,12 @@ export class ImportApplyDispatcher {
       effectiveOptions,
       dryRunTotals,
       IMPORT_ENTITY_TYPE_REGISTRY[job.entity_type].applyOrder,
+      (tx) =>
+        handler.onDryRunLocked?.(tx, {
+          tenantId,
+          jobId,
+          options: effectiveOptions,
+        }) ?? Promise.resolve(),
     );
     if (lock.count === 0) {
       const current = await jobStore.findJob(tenantId, jobId);

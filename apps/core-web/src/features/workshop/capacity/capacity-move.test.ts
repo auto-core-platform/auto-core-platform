@@ -68,6 +68,15 @@ describe('capacity move helpers', () => {
     ])
   })
 
+  it.each(['COMPLETED', 'INVOICED'] as const)('AUT-3827: a %s order blocks no move target, its hours still count', (status) => {
+    const done = order('done', '2026-12-07T07:00:00.000Z', 3, { status, occupancyKind: 'UNSCHEDULED_ON_FLOOR' })
+    const cells = {
+      ...week,
+      bays: [week.bays[0], { ...week.bays[1], days: [cell('2026-12-07', 9.5, 3, [done])] }],
+    } as WorkshopCapacityWeek
+    expect(buildMoveOptions(cells, 'b1', '2026-12-07', MOVER).bays).toEqual([{ bayId: 'b2', name: 'Bay 2' }])
+  })
+
   it('offers other bays with room that day and other days with room on the same bay', () => {
     expect(buildMoveOptions(week, 'b1', '2026-12-07', MOVER)).toEqual({
       bays: [

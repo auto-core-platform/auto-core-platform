@@ -28,6 +28,8 @@ export type DataImportApplyDialogProps = {
   acceptAllPriceJumps: boolean
   acceptedRowNumbers: number[]
   priceLosses?: { acceptAll: boolean; acceptedRowNumbers: number[] }
+  /** Rows the Inhaber merges into an existing customer instead of creating one. */
+  sameCustomerCount?: number
   isApplying: boolean
   onConfirm: () => void
   olderSnapshotRequired?: boolean
@@ -55,6 +57,16 @@ function ApplyDialogLosses(props: {
   )
 }
 
+/** Dry-run counts with the "same customer" rows moved out of the new ones. */
+function totalsWithChoices(job: ImportJob | null, moved: number) {
+  const updates = (job?.options as { update_existing?: boolean } | undefined)?.update_existing === true
+  return {
+    create: (job?.totals.create ?? 0) - moved,
+    update: (job?.totals.update ?? 0) + (updates ? moved : 0),
+    skip: (job?.totals.skip ?? 0) + (updates ? 0 : moved),
+  }
+}
+
 /** Confirmation dialog that applies the dry-run job to the tenant. */
 export function DataImportApplyDialog(props: DataImportApplyDialogProps) {
   const { t } = useTranslation(['settings', 'common'])
@@ -64,6 +76,7 @@ export function DataImportApplyDialog(props: DataImportApplyDialogProps) {
     needsOlderConfirmation && props.olderSnapshotAccepted !== true
       ? t('dataImport.confirm.olderSnapshotReason')
       : null
+  const totals = totalsWithChoices(job, props.sameCustomerCount ?? 0)
 
   return (
     <AlertDialog open={props.open} onOpenChange={props.onOpenChange}>
@@ -74,9 +87,9 @@ export function DataImportApplyDialog(props: DataImportApplyDialogProps) {
             <div className="space-y-2 text-sm">
               <p>{t('dataImport.confirm.description')}</p>
               <ul className="list-disc pl-5">
-                <li>{t('dataImport.confirm.create', { value: formatNumber(job?.totals.create ?? 0) })}</li>
-                <li>{t('dataImport.confirm.update', { value: formatNumber(job?.totals.update ?? 0) })}</li>
-                <li>{t('dataImport.confirm.skip', { value: formatNumber(job?.totals.skip ?? 0) })}</li>
+                <li>{t('dataImport.confirm.create', { value: formatNumber(totals.create) })}</li>
+                <li>{t('dataImport.confirm.update', { value: formatNumber(totals.update) })}</li>
+                <li>{t('dataImport.confirm.skip', { value: formatNumber(totals.skip) })}</li>
                 <li>{t('dataImport.confirm.errors', { value: formatNumber(job?.totals.error ?? 0) })}</li>
                 {props.entityType === 'SUPPLIER_PRICE_LIST' ? (
                   <li>

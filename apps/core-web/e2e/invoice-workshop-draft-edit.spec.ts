@@ -32,6 +32,7 @@ async function mockOrderSidePanels(page: Page, orderId: string) {
     '/api/vehicles/veh-123/notices',
   ]
   for (const path of emptyPaths) await mockJson(page, path, { data: [] })
+  await mockJson(page, `/api/workshop/orders/${orderId}/check-in`, null)
   await mockJson(page, '/api/vehicles/veh-123', createMockWorkshopOrder().vehicle)
 }
 

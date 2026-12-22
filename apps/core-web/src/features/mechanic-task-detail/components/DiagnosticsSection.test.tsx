@@ -1,7 +1,8 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage } from '@/lib/i18n'
 import deWorkshop from '../../../../../../locales/de/workshop.json'
+import enWorkshop from '../../../../../../locales/en/workshop.json'
 import { DiagnosticsSection } from './DiagnosticsSection'
 
 afterEach(cleanup)
@@ -18,6 +19,7 @@ describe('DiagnosticsSection notes field (AUT-2695)', () => {
         saveState='idle'
         notesValue=''
         onNotesChange={vi.fn()}
+        onRetrySave={vi.fn()}
         voiceNoteState='idle'
         voiceDraftValue=''
         voiceNoteError=''
@@ -30,5 +32,41 @@ describe('DiagnosticsSection notes field (AUT-2695)', () => {
     )
     const title = deWorkshop.mechanic.taskDetail.diagnostics.title
     expect(screen.getByRole('textbox', { name: title })).toBeInTheDocument()
+  })
+})
+
+describe('DiagnosticsSection failed save (AUT-3187)', () => {
+  const props = {
+    disabled: false,
+    notesValue: 'Brake line rusty',
+    onNotesChange: vi.fn(),
+    voiceNoteState: 'idle' as const,
+    voiceDraftValue: '',
+    voiceNoteError: '',
+    onStartVoiceNote: vi.fn(),
+    onStopVoiceNote: vi.fn(),
+    onVoiceDraftChange: vi.fn(),
+    onAcceptVoiceDraft: vi.fn(),
+    onDiscardVoiceDraft: vi.fn(),
+  }
+
+  it.each([
+    ['de', deWorkshop],
+    ['en', enWorkshop],
+  ])('says so and offers a retry (%s)', async (language, texts) => {
+    await changeUiLanguage(language as 'de' | 'en')
+    const onRetrySave = vi.fn()
+    render(<DiagnosticsSection {...props} saveState="error" onRetrySave={onRetrySave} />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(texts.mechanic.taskDetail.saveState.failed)
+    fireEvent.click(screen.getByRole('button', { name: texts.mechanic.taskDetail.saveState.retry }))
+
+    expect(onRetrySave).toHaveBeenCalledOnce()
+  })
+
+  it.each(['idle', 'saving', 'saved'] as const)('shows no retry while the state is %s', (saveState) => {
+    render(<DiagnosticsSection {...props} saveState={saveState} onRetrySave={vi.fn()} />)
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

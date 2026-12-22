@@ -564,6 +564,7 @@ export class ImportJobStore {
     options: ImportJobOptionsWithWorker,
     dryRunTotals: ImportJobTotals,
     applySequenceOrderKey: ImportApplySequenceOrderKey,
+    onDryRunLocked?: (tx: Prisma.TransactionClient) => Promise<void>,
   ) {
     return lockForBackgroundApplyTx(
       this.prisma,
@@ -572,6 +573,7 @@ export class ImportJobStore {
       options,
       dryRunTotals,
       applySequenceOrderKey,
+      onDryRunLocked,
     );
   }
 }

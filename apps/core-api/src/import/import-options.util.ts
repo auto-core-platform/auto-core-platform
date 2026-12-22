@@ -62,6 +62,10 @@ export function normalizeImportOptions(
       options.price_jump_threshold_percent,
     ),
     vendor_id: trimmedStringOrUndefined(options.vendor_id),
+    ...(options.ambiguous_number_reading === 'thousands' ||
+    options.ambiguous_number_reading === 'decimal'
+      ? { ambiguous_number_reading: options.ambiguous_number_reading }
+      : {}),
     labor_make_prefixes: normalizeLaborMakePrefixes(
       options.labor_make_prefixes,
     ),

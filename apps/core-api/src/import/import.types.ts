@@ -12,9 +12,15 @@ export type ImportJobOptions = {
   accept_all_price_losses?: boolean;
   accepted_loss_row_numbers?: number[];
   accepted_row_numbers?: number[];
+  /** Customer and vendor import: rows merged into the record that already holds their e-mail. */
+  same_customer_row_numbers?: number[];
   /** Legacy open items: confirms that an older file replaces the newer current snapshot. */
   accept_older_snapshot?: boolean;
   price_jump_threshold_percent?: number;
+  /** The user's answer to "1.200: 1200 or 1,20?", for the columns the file leaves open. */
+  ambiguous_number_reading?: 'thousands' | 'decimal';
+  /** Set by the server: fields whose "1.200" means 1200. */
+  thousands_dot_fields?: string[];
   vendor_id?: string;
   /** Labor operations: code prefix per make (normalised make to prefix, for example `MB-`). */
   labor_make_prefixes?: Record<string, string>;

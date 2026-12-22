@@ -8,6 +8,8 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { formatNumber } from '@/lib/format'
 
 import { DataImportDryRunRows } from './data-import-dry-run-rows'
+import type { SameCustomerChoice } from './data-import-email-match'
+import { DataImportSkippedColumns } from './data-import-skipped-columns'
 import {
   DataImportDryRunSupplierPanels,
   DataImportDryRunToolbar,
@@ -32,6 +34,7 @@ export type DataImportDryRunStepProps = {
   options: ImportWizardOptions
   onOptionsChange: (patch: Partial<ImportWizardOptions>) => void
   dryRunStale: boolean
+  skippedColumns: string[]
   priceJumps: {
     acceptAll: boolean
     acceptedRowNumbers: number[]
@@ -41,6 +44,7 @@ export type DataImportDryRunStepProps = {
     onToggleRow: (rowNo: number, accepted: boolean) => void
   }
   priceLosses: PriceLossAcceptance
+  sameCustomer?: Pick<SameCustomerChoice, 'rowNumbers' | 'onChange'>
   errorThreshold: number
   onErrorThresholdChange: (value: number) => void
   rowFilter: ImportRowFilter
@@ -60,6 +64,15 @@ export type DataImportDryRunStepProps = {
   onApply: () => void
   onBackgroundCancelled?: () => void
   onReset?: () => void
+}
+
+function sameCustomerChoice(
+  job: ImportJob,
+  choice: DataImportDryRunStepProps['sameCustomer'],
+): SameCustomerChoice | undefined {
+  if (!choice) return undefined
+  const options = (job.options ?? {}) as ImportWizardOptions
+  return { ...choice, renames: options.update_existing === true && options.fill_empty_only !== true }
 }
 
 /** Wizard step 4: report of the dry-run with the validated rows of the file. */
@@ -161,6 +174,7 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
         acceptedRowNumbers={props.priceJumps.acceptedRowNumbers}
         onToggleRowAcceptance={props.priceJumps.onToggleRow}
         priceLosses={props.priceLosses}
+        sameCustomer={sameCustomerChoice(job, props.sameCustomer)}
       />
 
       {props.rows.totalPages > 1 ? (
@@ -187,6 +201,8 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
           </Button>
         </div>
       ) : null}
+
+      <DataImportSkippedColumns columns={props.skippedColumns} />
 
       <div className="flex flex-wrap gap-2">
         {isExpiredOrPurged ? (
