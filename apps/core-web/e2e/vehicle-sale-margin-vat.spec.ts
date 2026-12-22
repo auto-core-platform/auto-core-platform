@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockNoEmployees } from './utils/mock-employees'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -12,9 +12,6 @@ const { sale: saleText, reports } = deVehicleStock
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
-
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
 async function mockDraftSale(page: Page, figures: Record<string, unknown>) {
   await mockNoEmployees(page)
