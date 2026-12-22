@@ -6,13 +6,12 @@ import { Button } from "@/components/ui/button";
 import { TooltipHint } from "@/components/ui/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MechanicTaskDetail } from "@/api/mechanic";
-import { PICKERL_TASK_TITLE } from "@/features/workshop/pickerl.constants";
 import { DiagnosticsSection } from "./components/DiagnosticsSection";
 import { LaborItemsCard } from "./components/LaborItemsCard";
 import { MediaSection } from "./components/MediaSection";
 import { PartsSection } from "./components/PartsSection";
-import { ChecklistCompleteTaskDialog } from "./components/ChecklistCompleteTaskDialog";
-import { CompleteTaskDialog } from "./components/CompleteTaskDialog";
+import { TaskCompleteDialog } from "./components/ChecklistCompleteTaskDialog";
+import { hasInspectionChecklist } from "./completion-gate";
 import { PauseTaskDialog } from "./components/PauseTaskDialog";
 import { RequestPartDialog } from "./components/RequestPartDialog";
 import { SwitchTaskDialog } from "./components/SwitchTaskDialog";
@@ -89,13 +88,7 @@ export function MechanicTaskDetailView({
     flushAndSaveNotes: diagnostics.flushAndSaveNotes,
   });
 
-  const hasChecklist = task.taskTitle === PICKERL_TASK_TITLE || task.hasPickerlChecklist === true;
-  const completeDialog = {
-    open: lifecycle.completeDialogOpen,
-    pending: lifecycle.completeTask.isPending,
-    onOpenChange: lifecycle.setCompleteDialogOpen,
-    onConfirm: () => void lifecycle.handleComplete(),
-  };
+  const hasChecklist = hasInspectionChecklist(task);
 
   const laborItems = task.lineItems.filter(
     (lineItem) => lineItem.type === "LABOR",
@@ -237,19 +230,19 @@ export function MechanicTaskDetailView({
         onConfirm={() => void lifecycle.handleClockInStart()}
       />
 
-      {hasChecklist ? (
-        <ChecklistCompleteTaskDialog
-          {...completeDialog}
-          taskId={task.taskId}
-          notesValue={diagnostics.notesValue}
-          sentText={submitFinding.sentText}
-          reportPending={submitFinding.submitFindingPending}
-          uploading={mediaUpload.uploadState === "uploading"}
-          onReport={(text) => void submitFinding.reportText(text)}
-        />
-      ) : (
-        <CompleteTaskDialog {...completeDialog} />
-      )}
+      <TaskCompleteDialog
+        hasChecklist={hasChecklist}
+        open={lifecycle.completeDialogOpen}
+        pending={lifecycle.completeTask.isPending}
+        onOpenChange={lifecycle.setCompleteDialogOpen}
+        onConfirm={() => void lifecycle.handleComplete()}
+        taskId={task.taskId}
+        notesValue={diagnostics.notesValue}
+        sentText={submitFinding.sentText}
+        reportPending={submitFinding.submitFindingPending}
+        uploading={mediaUpload.uploadState === "uploading"}
+        onReport={(text) => void submitFinding.reportText(text)}
+      />
 
       <PauseTaskDialog
         open={lifecycle.pauseDialogOpen}

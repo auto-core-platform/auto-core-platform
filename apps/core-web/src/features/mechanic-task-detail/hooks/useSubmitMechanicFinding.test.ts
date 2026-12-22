@@ -34,6 +34,36 @@ describe('useSubmitMechanicFinding', () => {
     })
   })
 
+  it('reportText saves the given text into the notes and reports it as sent (AUT-3190)', async () => {
+    const { result } = renderHook(() =>
+      useSubmitMechanicFinding({ taskId: 'task-1', disabled: false, hasNotes: false, flushAndSaveNotes }),
+    )
+
+    await act(async () => {
+      await result.current.reportText('Mangel: Bremsen – rissig')
+    })
+
+    expect(flushAndSaveNotes).toHaveBeenCalledWith('Mangel: Bremsen – rissig')
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+    expect(result.current.sentText).toBe('Mangel: Bremsen – rissig')
+  })
+
+  it.each([
+    ['the task is done', { disabled: true, uploading: false }],
+    ['a photo is uploading', { disabled: false, uploading: true }],
+  ])('reportText sends nothing while %s (AUT-3190)', async (_state, state) => {
+    const { result } = renderHook(() =>
+      useSubmitMechanicFinding({ taskId: 'task-1', hasNotes: true, flushAndSaveNotes, ...state }),
+    )
+
+    await act(async () => {
+      await result.current.reportText('Mangel')
+    })
+
+    expect(flushAndSaveNotes).not.toHaveBeenCalled()
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
   it('sends the attached photos as media_ids', async () => {
     const { result } = renderHook(() =>
       useSubmitMechanicFinding({

@@ -1,29 +1,29 @@
 import { INestApplication } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
-import { createGlobalValidationPipe } from '../src/common/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   createPickerlTaskAndInspection,
   PICKERL_TEMPLATE_CODE,
 } from '../src/workshop/workshop-pickerl.helpers.js';
+import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   cleanupTestTenantGraph,
+  createMemberBearer,
+  createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
   resolveTestMainSiteId,
   runWithTenantContext,
-  seedTestTenantMember,
+  seedTestEmployee,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 /** AUT-3190: a §57a task is completed only with every point answered and every defect noted, on both routes. */
 describe('§57a task completion rule (e2e)', () => {
   let app: INestApplication;
+  let base: PrismaService;
   let prisma: PrismaService;
-  let fixture: Awaited<ReturnType<typeof createTestTenant>>;
   let tenantId: string;
   let siteId: string;
   let mechanicId: string;
@@ -35,32 +35,21 @@ describe('§57a task completion rule (e2e)', () => {
   let sequence = 0;
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(createGlobalValidationPipe());
-    await app.init();
-
-    prisma = app.get<PrismaService>(PrismaService);
-    const auth = app.get<AuthService>(AuthService);
-    fixture = await createTestTenant(prisma, 'mech-57a');
-    tenantId = fixture.tenantId;
-    siteId = await resolveTestMainSiteId(prisma, tenantId);
-    adminToken = createTestAuthToken(auth, fixture);
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
+    base = app.get(PrismaService);
+    const auth = app.get(AuthService);
+    const tenant = await createTestTenant(base, 'mech-57a');
+    tenantId = tenant.tenantId;
+    prisma = createTenantAwarePrisma(base, tenantId);
+    siteId = await resolveTestMainSiteId(base, tenantId);
+    adminToken = `Bearer ${createTestAuthToken(auth, tenant)}`;
+    techToken = await createMemberBearer(base, auth, tenant, 'TECH');
 
     await runWithTenantContext(tenantId, async () => {
-      const firebaseUid = `e2e-57a-${Date.now()}`;
-      const user = await prisma.user.create({
-        data: { firebaseUid, email: `${firebaseUid}@workshop.local` },
+      const user = await prisma.user.findFirstOrThrow({
+        where: { memberships: { some: { tenant_id: tenantId, role: 'TECH' } } },
       });
       mechanicUserId = user.id;
-      await seedTestTenantMember(prisma, {
-        tenantId,
-        userId: user.id,
-        role: 'TECH',
-      });
       await prisma.siteMembership.create({
         data: {
           tenant_id: tenantId,
@@ -73,20 +62,11 @@ describe('§57a task completion rule (e2e)', () => {
         where: { id: user.id },
         data: { active_site_id: siteId },
       });
-      techToken = auth.createTestToken({
-        sub: firebaseUid,
-        email: user.email,
+      const mechanic = await seedTestEmployee(prisma, {
         tenantId,
-        role: 'TECH',
-      });
-      const mechanic = await prisma.employee.create({
-        data: {
-          tenant_id: tenantId,
-          name: 'E2E Mechanic',
-          role: 'MECHANIC',
-          is_active: true,
-          user_id: user.id,
-        },
+        name: 'E2E Mechanic',
+        role: 'MECHANIC',
+        userId: user.id,
       });
       mechanicId = mechanic.id;
       const customer = await prisma.customer.create({
@@ -131,11 +111,11 @@ describe('§57a task completion rule (e2e)', () => {
   });
 
   afterAll(async () => {
-    if (tenantId) await cleanupTestTenantGraph(prisma, tenantId);
+    if (tenantId) await cleanupTestTenantGraph(base, tenantId);
     if (mechanicUserId) {
-      await prisma.user.deleteMany({ where: { id: mechanicUserId } });
+      await base.user.deleteMany({ where: { id: mechanicUserId } });
     }
-    await teardownTestApp(app, prisma);
+    await teardownTestApp(app, base);
   });
 
   async function seedPickerlOrder() {
@@ -178,19 +158,19 @@ describe('§57a task completion rule (e2e)', () => {
   ) =>
     request(app.getHttpServer())
       .patch(`/api/mechanic/tasks/${taskId}/checklist`)
-      .set('Authorization', `Bearer ${techToken}`)
+      .set('Authorization', techToken)
       .send({ items })
       .expect(200);
 
   const complete = (taskId: string) =>
     request(app.getHttpServer())
       .post(`/api/mechanic/tasks/${taskId}/complete`)
-      .set('Authorization', `Bearer ${techToken}`);
+      .set('Authorization', techToken);
 
   const officeDone = (orderId: string, taskId: string) =>
     request(app.getHttpServer())
       .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
-      .set('Authorization', `Bearer ${adminToken}`)
+      .set('Authorization', adminToken)
       .send({ status: 'DONE' });
 
   const statuses = (orderId: string, taskId: string) =>
