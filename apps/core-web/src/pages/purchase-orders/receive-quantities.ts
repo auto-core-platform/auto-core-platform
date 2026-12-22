@@ -1,5 +1,7 @@
 import type { PurchaseOrderItem } from "@/api/types";
+import { formatQuantityInput } from "@/lib/format";
 import { openRemainder } from "./ReceiveQuantityInput";
+import { checkQuantity, parseQuantityInput, type QuantityError } from "./quantity-input";
 
 export type ReceiveQuantities = Record<string, number>;
 
@@ -11,6 +13,32 @@ export function allRemaining(items: PurchaseOrderItem[]): ReceiveQuantities {
     if (remaining > 0) result[item.id] = remaining;
   }
   return result;
+}
+
+/** Texts typed into the receive dialog, by line id. */
+export type ReceiveTexts = Record<string, string>;
+
+/** "Receive all" and "take rest" fill the fields in the same notation a user types. */
+export function quantityTexts(quantities: ReceiveQuantities): ReceiveTexts {
+  return Object.fromEntries(Object.entries(quantities).map(([id, qty]) => [id, formatQuantityInput(qty)]));
+}
+
+/** One receive field: empty or zero books nothing (0); an unaccepted text is NaN so it blocks the receipt. */
+export function readReceiveQuantity(
+  item: PurchaseOrderItem,
+  text: string,
+): { quantity: number; error: QuantityError | null } {
+  if (text.trim() === "" || parseQuantityInput(text) === 0) return { quantity: 0, error: null };
+  const { value, error } = checkQuantity(text, item.catalog_item?.unit);
+  return { quantity: value ?? Number.NaN, error };
+}
+
+export function readReceiveQuantities(items: PurchaseOrderItem[], texts: ReceiveTexts): ReceiveQuantities {
+  return Object.fromEntries(items.map((item) => [item.id, readReceiveQuantity(item, texts[item.id] ?? "").quantity]));
+}
+
+export function hasInvalidQuantity(quantities: ReceiveQuantities): boolean {
+  return Object.values(quantities).some(Number.isNaN);
 }
 
 export function hasReceiveQuantity(quantities: ReceiveQuantities): boolean {
