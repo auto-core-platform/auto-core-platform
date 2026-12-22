@@ -7,6 +7,7 @@ import {
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -22,6 +23,10 @@ import {
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { isApiKeyPrincipal } from '../auth/types/authenticated-user.js';
+import {
+  legacyAccessOfRole,
+  PermissionResolver,
+} from '../permissions/permission-resolver.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
@@ -43,6 +48,11 @@ import { LIVE_ORDER_STATUSES } from '../workshop/workshop-intake-query.helpers.j
 import { executeCreateOrder } from '../workshop/workshop-intake-insert.helpers.js';
 import { generateNextWorkshopOrderNumber } from '../workshop/workshop-intake-number.helpers.js';
 import { WorkshopScheduleService } from '../workshop/workshop-schedule.service.js';
+import {
+  deviatingRequester,
+  newRequesterPhone,
+  type RequesterCustomer,
+} from './online-booking-requester.js';
 import { createAppointmentTypeTask } from './online-booking-accept-task.helpers.js';
 import {
   AcceptBookingRequestDto,
@@ -341,6 +351,17 @@ function isHeld<T extends WorkshopBookingRequest>(
   return Boolean(row.bay_id && row.scheduled_start_at && row.scheduled_end_at);
 }
 
+/** AUT-3778: "Angefragt von …" for the order note, when name or number differ from the order's customer. */
+function requesterNote(
+  request: HeldRequest,
+  customer: RequesterCustomer,
+): string | null {
+  const requester = deviatingRequester(request, customer);
+  if (!requester) return null;
+  const who = [requester.name, requester.phone].filter(Boolean).join(' · ');
+  return `Angefragt von ${who}`;
+}
+
 /**
  * Staff decisions on verified booking holds (ADR-0041 §4.4, §4.5, §5, §7). Every transition is a guarded
  * `updateMany` on `HELD` with an unexpired hold; a count of 0 is a 409 and nothing else is written.
@@ -355,6 +376,7 @@ export class OnlineBookingDecisionService {
     private readonly domainEventStore: DomainEventStoreService,
     private readonly notifications: OnlineBookingNotificationService,
     private readonly audit: AuditService,
+    private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   /** Open (undecided, unexpired) requests of the active site and the soonest hold expiry (AUT-1885). */
@@ -656,6 +678,7 @@ export class OnlineBookingDecisionService {
         scheduledStartAt: request.scheduled_start_at.toISOString(),
         scheduledEndAt: request.scheduled_end_at.toISOString(),
         reportedIssue: request.message ?? undefined,
+        callbackPhone: undefined as string | undefined,
       };
       const { customer } = await validateCreatePrerequisites(
         tx,
@@ -674,6 +697,12 @@ export class OnlineBookingDecisionService {
           targetEntityType: 'WorkshopOrder',
           targetEntityId: customer.id,
         });
+      }
+      // AUT-3778: a number the customer record lacks becomes the order's callback number.
+      const newPhone = newRequesterPhone(request, customer);
+      createDto.callbackPhone = newPhone ?? undefined;
+      if (dto.savePhoneToCustomer && newPhone && customer) {
+        await this.saveCustomerPhone(tx, tenantId, customer, newPhone);
       }
       const billToCustomerId = await resolveCreateBillToCustomerId(
         tx,
@@ -748,6 +777,15 @@ export class OnlineBookingDecisionService {
         order_number: true,
         notes: true,
         scheduled_start_at: true,
+        callback_phone: true,
+        customer: {
+          select: {
+            first_name: true,
+            last_name: true,
+            company_name: true,
+            phone: true,
+          },
+        },
       },
     });
     if (!order) {
@@ -760,10 +798,22 @@ export class OnlineBookingDecisionService {
     const wish = [type?.name, request.message]
       .filter((part): part is string => Boolean(part))
       .join(': ');
-    const line = `Online-Buchungsanfrage: ${wish || request.plate}`;
+    const line = [
+      `Online-Buchungsanfrage: ${wish || request.plate}`,
+      requesterNote(request, order.customer),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const newPhone = newRequesterPhone(request, order.customer);
     await tx.workshopOrder.updateMany({
       where: { id: order.id, tenant_id: tenantId, site_id: siteId },
-      data: { notes: order.notes ? `${order.notes}\n${line}` : line },
+      data: {
+        notes: order.notes ? `${order.notes}\n${line}` : line,
+        // An existing callback number is never overwritten.
+        ...(newPhone && !order.callback_phone?.trim()
+          ? { callback_phone: newPhone }
+          : {}),
+      },
     });
     await tx.workshopBookingRequest.updateMany({
       where: { id: request.id, tenant_id: tenantId, site_id: siteId },
@@ -950,6 +1000,40 @@ export class OnlineBookingDecisionService {
       select: { id: true },
     });
     return row;
+  }
+
+  /** AUT-3778: the advisor's explicit click; editing a customer needs its own permission on top of accept. */
+  private async saveCustomerPhone(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    customer: { id: string; phone?: string | null },
+    phone: string,
+  ): Promise<void> {
+    const user = this.tenantContext.getAuthenticatedUser();
+    const access =
+      this.permissionResolver && user?.userId
+        ? await this.permissionResolver.resolve(user, {
+            userId: user.userId,
+            tenantId,
+          })
+        : legacyAccessOfRole(user?.role);
+    if (!access?.permissions.has('customer.update')) {
+      throw new ForbiddenException('Missing permission to edit the customer.');
+    }
+    await tx.customer.updateMany({
+      where: { id: customer.id, tenant_id: tenantId },
+      data: withPhoneDigits({ phone }),
+    });
+    await this.audit.recordTenantMutation(
+      {
+        entityType: 'Customer',
+        entityId: customer.id,
+        action: AuditLogAction.UPDATE,
+        before: { phone: customer.phone ?? null },
+        after: { phone },
+      },
+      tx,
+    );
   }
 
   private async createOrder(
