@@ -995,6 +995,7 @@
       "binLabel": "Lagerplatz-Bezeichnung",
       "dimension": "Dimension",
       "dimensionPlaceholder": "245/45 R18",
+      "plannedSwapOn": "Geplanter Wechsel",
       "success": "Reifensatz gespeichert",
       "failed": "Reifensatz konnte nicht gespeichert werden"
     },
