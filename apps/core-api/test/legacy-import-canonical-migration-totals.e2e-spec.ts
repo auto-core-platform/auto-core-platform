@@ -54,8 +54,8 @@ describe('legacy-import.e2e-spec.ts canonical migration totals', () => {
   it('CREATE/ERROR/SKIP/WARNING counts for customers and vehicles', async () => {
     await runCanonicalMigrationFixtureDryRunTotalsCheck(app, authHeader, {
       customers: {
-        totals: { rows: 8, create: 7, error: 1, skip: 0, update: 0 },
-        warningRows: 0,
+        totals: { rows: 8, create: 8, error: 0, skip: 0, update: 0 },
+        warningRows: 1,
       },
       vehicles: {
         totals: { rows: 6, create: 3, error: 3, skip: 0, update: 0 },

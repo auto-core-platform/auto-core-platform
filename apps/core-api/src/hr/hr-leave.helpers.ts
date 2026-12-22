@@ -88,6 +88,32 @@ export async function lockEmployeeForLeave(
   }
 }
 
+/** Takes the leave lock, then reads the annual allowance: a schedule conversion may just have rescaled it. */
+export async function lockAnnualLeaveMinutes(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  employeeId: string,
+): Promise<number> {
+  await lockEmployeeForLeave(tx, tenantId, employeeId);
+  const employee = await tx.employee.findFirstOrThrow({
+    where: { id: employeeId, tenant_id: tenantId },
+    select: { annual_leave_minutes: true },
+  });
+  return employee.annual_leave_minutes;
+}
+
+/**
+ * Change of the current year's stored allowance when the annual allowance is edited. After a schedule conversion
+ * the stored value also carries leave booked at the old workday, so only the difference may be applied.
+ * `previousAnnualMinutes` must come from `lockAnnualLeaveMinutes` in the same transaction.
+ */
+export function currentYearAllowanceChange(
+  previousAnnualMinutes: number,
+  annualMinutes: number,
+): { increment: number } {
+  return { increment: annualMinutes - previousAnnualMinutes };
+}
+
 /** Half days exist for single-day bookings only; a range is always charged in full. */
 export function resolveDayPart(
   dayPart: LeaveDayPart | undefined,

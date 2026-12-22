@@ -39,7 +39,7 @@ export class SettlementController {
   @Post(':id/settlement')
   @ApiOperation({
     summary:
-      'Record full settlement for an issued invoice (OWNER/ADMIN; SALES with the payment right)',
+      'Record a cash or card payment, full or part, on an issued invoice (OWNER/ADMIN; SALES with the payment right)',
   })
   @ApiOkResponse({ type: SettlementResponseDto })
   recordSettlement(@Param('id') id: string, @Body() dto: RecordSettlementDto) {

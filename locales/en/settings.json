@@ -2492,6 +2492,11 @@
       "back": "Back",
       "continue": "Continue"
     },
+    "numberFormat": {
+      "question": "{{value}}: do you mean {{first}} or {{second}}?",
+      "scope": "Column “{{column}}”. Your choice applies to the file.",
+      "reason": "Choose the number format first."
+    },
     "mapping": {
       "title": "3. Column mapping",
       "savedProfile": "Saved profile",
@@ -2540,6 +2545,17 @@
       "resume": "Resume"
     },
     "dryRun": {
+      "emailMatch": {
+        "inUse": "Email already belongs to {{name}}",
+        "inUseWithId": "Email already belongs to {{name}} ({{id}})",
+        "legend": "Customer in row {{row}}",
+        "own": "Own customer",
+        "same": "Same customer",
+        "withoutEmail": "Imported without email",
+        "rename": "Name: {{from}} → {{to}}",
+        "sameRenames": "Same customer: {{from}} → {{to}}",
+        "sameKeeps": "Same customer: {{from}} stays, not {{to}}"
+      },
       "title": "4. Dry-run report",
       "stale": {
         "title": "Stale dry-run",

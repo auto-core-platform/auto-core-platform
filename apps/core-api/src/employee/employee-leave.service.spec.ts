@@ -298,7 +298,13 @@ describe('EmployeeLeaveService', () => {
       },
     } as any;
 
-    await service.updateCurrentYearLeaveBalance(tx, 'tenant-1', 'emp-1', 14000);
+    await service.updateCurrentYearLeaveBalance(
+      tx,
+      'tenant-1',
+      'emp-1',
+      12000,
+      14000,
+    );
 
     expect(tx.employeeLeaveBalance.upsert).toHaveBeenCalledWith({
       where: {
@@ -315,7 +321,7 @@ describe('EmployeeLeaveService', () => {
         allowance_minutes: 14000,
         carryover_minutes: 0,
       },
-      update: { allowance_minutes: 14000 },
+      update: { allowance_minutes: { increment: 2000 } },
     });
   });
 });

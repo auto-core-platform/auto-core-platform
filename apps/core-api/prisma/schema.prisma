@@ -1972,6 +1972,9 @@ model StockTransferLine {
   catalog_item       CatalogItem      @relation(fields: [catalog_item_id], references: [id])
   source_location_id String?
   source_location    StorageLocation? @relation("StockTransferSourceLocation", fields: [tenant_id, from_site_id, source_location_id], references: [tenant_id, site_id, id])
+  /// AUT-3547: set only when the line shipped from several bins: [{locationId, quantity, returnedQty}].
+  /// source_location_id then holds the first of them.
+  source_bins        Json?
   dest_location_id   String?
   dest_location      StorageLocation? @relation("StockTransferDestLocation", fields: [tenant_id, to_site_id, dest_location_id], references: [tenant_id, site_id, id])
   requested_qty      Decimal          @db.Decimal(10, 3)

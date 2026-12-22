@@ -342,7 +342,9 @@
       "saveState": {
         "saving": "Speichern…",
         "saved": "Gespeichert ✓",
-        "error": "Fehler — nicht gespeichert"
+        "error": "Fehler — nicht gespeichert",
+        "failed": "Notiz konnte nicht gespeichert werden.",
+        "retry": "Erneut versuchen"
       },
       "labor": {
         "title": "Arbeit",
