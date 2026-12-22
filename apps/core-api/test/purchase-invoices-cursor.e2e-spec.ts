@@ -252,7 +252,7 @@ describe('Purchase invoices cursor list (AUT-960 e2e)', () => {
       expect(new Set(rows.map((row) => row.id)).size).toBe(amounts.length);
       return rows;
     }
-    const byStatus = [
+    const byStatus: PurchaseInvoiceStatus[] = [
       PurchaseInvoiceStatus.DRAFT,
       PurchaseInvoiceStatus.POSTED,
       PurchaseInvoiceStatus.PAID,
