@@ -3,13 +3,14 @@ import { test, expect, type Locator, type Page, type TestInfo } from '@playwrigh
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
+import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 import { captureDocScreenshot } from './utils/doc-screenshot'
 import { trackFlowErrors } from './helpers/flow-errors'
 
 type ImportJobMock = {
   id: string
-  entity_type: 'CUSTOMER' | 'VEHICLE' | 'LEGACY_OPEN_ITEM'
+  entity_type: 'CUSTOMER' | 'VEHICLE' | 'LEGACY_OPEN_ITEM' | 'VENDOR'
   source_system: string
   file_name: string
   file_sha256: string
@@ -430,6 +431,109 @@ test.describe('Data import settings wizard', () => {
     await sameLabel.click()
     await expect(match.getByRole('radio', { name: emailMatch.same })).toBeChecked()
     await testInfo.attach('import-shared-email-same-customer-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport }).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByText(DE_SETTINGS.dataImport.confirm.update.replace('{{value}}', '1'))).toBeVisible()
+    await dialog.getByRole('button', { name: DE_SETTINGS.dataImport.confirm.confirm }).click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.result.title })).toBeVisible({
+      timeout: 15_000,
+    })
+    expect(applyBodies.map((body) => JSON.parse(body))).toEqual([{ same_customer_row_numbers: [1] }])
+    expect(consoleErrors).toEqual([])
+    expect(failedImports).toEqual([])
+  })
+
+  test('AUT-3705: a supplier matched by email alone shows both names and is renamed only on "Derselbe Lieferant" (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const { consoleErrors } = trackFlowErrors(page)
+    const failedImports: string[] = []
+    page.on('response', (res) => {
+      if (res.url().includes('/api/imports/import-job-1') && res.status() >= 400) failedImports.push(res.url())
+    })
+    await installSettingsShellMocks(page)
+    const emailMatch = DE_SETTINGS.dataImport.dryRun.emailMatch
+    const names = { from: 'Teile Müller GmbH', to: 'Ganz andere Firma KG' }
+    await installImportMocks(page, {
+      job: createMockImportJob({
+        entity_type: 'VENDOR',
+        file_name: 'vendors.csv',
+        mapping: { external_id: 'Lieferanten-Nr', name: 'Name', account_number: 'Kontonummer' },
+        options: { update_existing: true },
+        totals: { rows: 1, create: 1, update: 0, skip: 0, error: 0 },
+      }),
+      rows: [
+        {
+          row_no: 1,
+          external_id: 'L9',
+          action: 'CREATE',
+          entity_id: null,
+          errors: [],
+          warnings: [{ code: 'VENDOR_EMAIL_IN_USE', message: 'Email in use' }],
+          normalized: {
+            email_match: { name: names.from, account_number: '70001', selectable: true },
+            name_change: names,
+          },
+        },
+      ],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), (route) =>
+      route.fulfill({
+        json: { data: [{ entity_type: 'VENDOR', wizard: true, required_fields: ['external_id'] }] },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/templates/VENDOR'), (route) =>
+      route.fulfill({
+        json: {
+          entity_type: 'VENDOR',
+          fields: [{ key: 'external_id', label_de: 'Lieferanten-Nr', required: true }],
+          csv: 'Lieferanten-Nr;Name\n',
+        },
+      }),
+    )
+    const applyBodies: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/import-job-1/apply'), async (route) => {
+      applyBodies.push(route.request().postData() ?? '')
+      await route.fallback()
+    })
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.locator('#import-entity').click()
+    await page.getByRole('option', { name: deEnums.importEntityType.VENDOR }).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'vendors.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Lieferanten-Nr;Name;Kontonummer\nL9;Ganz andere Firma KG;990001\n', 'utf8'),
+    })
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    await page.getByLabel(DE_SETTINGS.dataImport.mapping.options.updateExisting).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+
+    const match = page.getByTestId('dry-run-email-match-1')
+    const hint = emailMatch.inUseWithId.replace('{{name}}', names.from).replace('{{id}}', '70001')
+    await expect(match.getByText(hint)).toBeVisible()
+    await expect(match.getByRole('radio', { name: emailMatch.own_vendor })).toBeChecked()
+    const nameChange = page.getByTestId('dry-run-name-change-1')
+    await expect(nameChange).toHaveText(
+      emailMatch.sameRenames_vendor.replace('{{from}}', names.from).replace('{{to}}', names.to),
+    )
+    await nameChange.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await expect(nameChange).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('import-vendor-email-own-supplier-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    const sameLabel = match.locator('label', { hasText: emailMatch.same_vendor })
+    expect((await sameLabel.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await sameLabel.click()
+    await expect(match.getByRole('radio', { name: emailMatch.same_vendor })).toBeChecked()
+    await testInfo.attach('import-vendor-email-same-supplier-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
