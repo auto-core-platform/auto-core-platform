@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { FormProvider, useForm } from 'react-hook-form'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { changeUiLanguage } from '@/lib/i18n'
 import { CreateCustomFieldsSection } from './CreateCustomFieldsSection'
 
 const mockUseAuthSession = vi.fn()
@@ -80,3 +82,80 @@ describe('CreateCustomFieldsSection', () => {
     expect(screen.getByLabelText('Schlüsselnummer')).toHaveValue('K-9')
   })
 })
+
+describe('CreateCustomFieldsSection number fields in a form (AUT-3526)', () => {
+  afterEach(() => {
+    cleanup()
+    mockUseAuthSession.mockReset()
+    mockUseCustomFieldDefinitions.mockReset()
+  })
+
+  function Harness({ onSubmit }: { onSubmit: (values: unknown) => void }) {
+    const form = useForm<{ custom_fields?: Record<string, unknown> }>()
+    return (
+      <FormProvider {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)}>
+          <CreateCustomFieldsSection
+            entity="CUSTOMER"
+            value={form.watch('custom_fields')}
+            onChange={(value) => form.setValue('custom_fields', value)}
+          />
+          <button type="submit">save</button>
+        </form>
+      </FormProvider>
+    )
+  }
+
+  async function renderForm(language: 'de' | 'en' = 'de') {
+    await changeUiLanguage(language)
+    mockUseAuthSession.mockReturnValue({ data: { customFieldsEnabled: true } })
+    mockUseCustomFieldDefinitions.mockReturnValue({ data: [def({ key: 'laenge', label: 'Länge', type: 'NUMBER' })] })
+    const onSubmit = vi.fn()
+    render(<Harness onSubmit={onSubmit} />)
+    return { onSubmit, input: screen.getByLabelText('Länge') }
+  }
+
+  it.each([
+    ['1.200', 1200],
+    ['12,5', 12.5],
+    ['1 200', 1200],
+  ])('submits "%s" as %d', async (typed, expected) => {
+    const { onSubmit, input } = await renderForm()
+    fireEvent.change(input, { target: { value: typed } })
+    fireEvent.click(screen.getByRole('button', { name: 'save' }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect(onSubmit.mock.calls[0][0]).toEqual({ custom_fields: { laenge: expected } })
+    expect(input).toHaveValue(typed)
+  })
+
+  it.each([
+    ['de', 'abc', 'Länge: Zahl eingeben, z. B. 1.200 oder 12,5.'] as const,
+    ['en', '1.200', 'Länge: 1200 or 1.2? Type it that way.'] as const,
+  ])('asks at the field and does not submit (%s, "%s")', async (language, typed, question) => {
+    try {
+      const { onSubmit, input } = await renderForm(language)
+      fireEvent.change(input, { target: { value: typed } })
+      fireEvent.click(screen.getByRole('button', { name: 'save' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(question)
+      expect(input).toHaveAttribute('aria-invalid', 'true')
+      expect(onSubmit).not.toHaveBeenCalled()
+    } finally {
+      await changeUiLanguage('de')
+    }
+  })
+
+  it('does not submit text, focuses the field and names it with an example', async () => {
+    const { onSubmit, input } = await renderForm()
+    fireEvent.change(input, { target: { value: 'abc' } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Länge: Zahl eingeben, z. B. 1.200 oder 12,5.')
+    await waitFor(() => expect(input).toHaveFocus())
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    fireEvent.change(input, { target: { value: '7' } })
+    fireEvent.click(screen.getByRole('button', { name: 'save' }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+  })
+})
+
