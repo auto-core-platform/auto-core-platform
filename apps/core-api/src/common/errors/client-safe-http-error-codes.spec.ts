@@ -586,6 +586,7 @@ describe('client-safe allowlist parity', () => {
     const codes = clientFacingImportCodes();
 
     expect(codes).toEqual([
+      'IMPORT_AMBIGUOUS_NUMBER_FORMAT',
       'IMPORT_AMBIGUOUS_VENDOR',
       'IMPORT_APPLY_FAILED',
       'IMPORT_APPLY_INTERRUPTED',

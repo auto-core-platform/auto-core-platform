@@ -91,6 +91,7 @@ const baseLine: TransferLine = {
   fromBinName: null,
   toBinCode: null,
   toBinName: null,
+  sourceBins: null,
   availableQty: null,
   availableByBin: null,
 }
@@ -1157,13 +1158,26 @@ describe('StockTransferDetail', () => {
     it('preselects the default bin of the article over a larger bin', async () => {
       setup({
         transfer: { status: 'APPROVED' },
-        lines: [{ ...baseLine }],
+        lines: [{ ...baseLine, approvedQty: '3.000' }],
         defaultLocationIds: ['bin-2'],
       })
       renderPage()
 
       await waitFor(() =>
         expect(within(lineRow()).getByRole('combobox')).toHaveTextContent('A-2 — Regal 2 · 3 Stk.'),
+      )
+    })
+
+    it('preselects the one bin that covers the quantity over a too small default bin (AUT-3547)', async () => {
+      setup({
+        transfer: { status: 'APPROVED' },
+        lines: [{ ...baseLine }],
+        defaultLocationIds: ['bin-2'],
+      })
+      renderPage()
+
+      await waitFor(() =>
+        expect(within(lineRow()).getByRole('combobox')).toHaveTextContent('A-1 — Regal 1 · 8 Stk.'),
       )
     })
 
@@ -1379,7 +1393,7 @@ describe('StockTransferDetail', () => {
         ],
       })
       // The form is pre-filled again from the (mocked, unchanged) open quantity.
-      expect(within(lineRow('SKU-1')).getByPlaceholderText(detail.receiveQtyPlaceholder)).toHaveValue(3)
+      await waitFor(() => expect(within(lineRow('SKU-1')).getByPlaceholderText(detail.receiveQtyPlaceholder)).toHaveValue(3))
     })
 
     it('AUT-1675: fixes the destination bin after the first receive and sends it for the rest', async () => {

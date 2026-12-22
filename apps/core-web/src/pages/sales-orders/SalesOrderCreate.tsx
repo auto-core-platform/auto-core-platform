@@ -117,7 +117,7 @@ function LineRow({
   removal: SalesOrderLineRemoval & { lineKey: string }
   picks?: SalesOrderLinePicks
   allowedRates: readonly number[]
-  /** Available stock of the picked part at the active site; unset for free-text lines. */
+  /** Available stock of the picked part at the order's site; unset for free-text lines. */
   available?: number
   /** Part number of the picked part, shown once under the description. */
   sku?: string
@@ -292,12 +292,15 @@ export function SalesOrderLinesCard({
   lines,
   picks,
   initialSkus,
+  orderId,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
   picks?: SalesOrderLinePicks
   /** Part numbers of stored lines, by catalog item id. */
   initialSkus?: Record<string, string>
+  /** Set for a stored order: the part search shows the stock of that order's site. */
+  orderId?: string
 }) {
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
@@ -346,7 +349,7 @@ export function SalesOrderLinesCard({
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{t('orders.create.lineItems')}</CardTitle>
-        <SalesOrderItemSearch onPick={addItem} onPickFree={addFreeLine} />
+        <SalesOrderItemSearch orderId={orderId} onPick={addItem} onPickFree={addFreeLine} />
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.create.tableAria')}>

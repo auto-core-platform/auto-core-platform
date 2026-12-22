@@ -28,6 +28,7 @@ import {
   SalesOrderLinesEditor,
   SalesOrderLockedNotice,
 } from './SalesOrderLinesEditor'
+import { SalesOrderSiteBadge } from './SalesOrderSiteBadge'
 import { openInvoiceLabelKey } from './sales-order-invoice-link'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
@@ -204,9 +205,10 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
           </Button>
         }
         title={
-          <span className="flex items-center gap-3">
+          <span className="flex flex-wrap items-center gap-3">
             {order.order_number}
             <StatusBadge status={order.status} />
+            <SalesOrderSiteBadge siteId={order.site_id} />
           </span>
         }
         description={t('orders.detail.createdOn', { date: formatDate(order.createdAt) })}

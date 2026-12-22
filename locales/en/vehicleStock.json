@@ -237,6 +237,9 @@
       "title": "Sale not possible",
       "body": "New and demo vehicles (standard taxation) cannot be sold yet. Only used vehicles can be sold."
     },
+    "buyerBlocked": "Customer blocked",
+    "buyerBlockedReason": "Customer blocked: {{reason}}",
+    "buyerBlockedFinalize": "Customer blocked – no invoice possible",
     "reservedBuyerHint": "Reserved for {{name}}",
     "buyer": "Buyer",
     "salePriceGross": "Sale price (gross)",

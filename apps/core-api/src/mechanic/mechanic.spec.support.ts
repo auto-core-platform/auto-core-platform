@@ -25,6 +25,7 @@ export const mockPrisma = {
     findMany: jest.fn(),
     update: jest.fn(),
     updateMany: jest.fn(),
+    count: jest.fn().mockResolvedValue(0),
   },
   workshopTaskLineItem: {
     create: jest.fn(),
@@ -57,6 +58,7 @@ export const mockPrisma = {
   workshopOrder: { findFirst: jest.fn(), updateMany: jest.fn() },
   workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
   $queryRaw: jest.fn().mockResolvedValue([]),
+  $executeRaw: jest.fn().mockResolvedValue(1),
   $transaction: jest.fn(),
 } as unknown as PrismaService;
 

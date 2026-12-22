@@ -20,6 +20,7 @@ import {
   lockFinanceSettingsAndAssertOpen,
 } from '../finance/fiscal-lock.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { hasUnfinishedPayment } from '../settlement/settlement-provider.helpers.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import {
   bankVersionOf,
@@ -591,6 +592,10 @@ export class BankAllocationService {
 
     const created = [];
     for (const line of plan) {
+      // Checked under the site lock: an open Storno blocks the next payment.
+      if (await hasUnfinishedPayment(tx, access.tenantId, line.invoice.id)) {
+        throw bankSettlementPending();
+      }
       created.push(await this.createPayment(context, command, line));
     }
 
