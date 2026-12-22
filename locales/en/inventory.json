@@ -223,8 +223,7 @@
     "siteQuantity": "{{site}}: {{count}} pcs",
     "request": "Request transfer",
     "requestAria": "Request transfer from {{site}}",
-    "failed": "Stock at other sites could not be loaded",
-    "requestFailed": "Transfer could not be created"
+    "failed": "Stock at other sites could not be loaded"
   },
   "moveStock": {
     "action": "Move",

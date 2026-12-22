@@ -42,13 +42,13 @@ function buildPendingTransfer(localId: string, payload: StockTransferCreateReque
   }
 }
 
-/** Transfer create stays server-confirmed behind a pending list row (ADR-0036 R1). */
-export function useStockTransferPendingCreate(serverRows: StockTransfer[], dataUpdatedAt: number) {
+/** The one way both entries (list and article page) send a request, confirm it and word its failure. */
+export function useStockTransferSubmit() {
   const { t } = useTranslation('inventory')
   const navigate = useNavigate()
   const createTransfer = useCreateStockTransfer()
-  const pending = useListPendingCreate<StockTransferCreateRequest, StockTransfer>({
-    create: (request) =>
+  return {
+    create: (request: StockTransferCreateRequest) =>
       createTransfer.mutateAsync({
         fromSiteId: request.fromSiteId,
         toSiteId: request.toSiteId,
@@ -57,18 +57,25 @@ export function useStockTransferPendingCreate(serverRows: StockTransfer[], dataU
         neededBy: request.neededBy,
         workshopOrderId: request.workshopOrderId,
       }),
-    buildRow: buildPendingTransfer,
-    serverRows,
-    dataUpdatedAt,
-    describeError: (error) =>
+    describeError: (error: unknown) =>
       describePendingCreateError(error, {
         unconfirmed: t('stockTransfers.create.createUnconfirmed'),
         failed: t('stockTransfers.create.failed'),
       }),
-    onCreated: (created) => {
+    onCreated: (created: { id: string }) => {
       toast.success(t('stockTransfers.create.success'))
       navigate(`/stock-transfers/${created.id}`)
     },
+  }
+}
+
+/** Transfer create stays server-confirmed behind a pending list row (ADR-0036 R1). */
+export function useStockTransferPendingCreate(serverRows: StockTransfer[], dataUpdatedAt: number) {
+  const pending = useListPendingCreate<StockTransferCreateRequest, StockTransfer>({
+    ...useStockTransferSubmit(),
+    buildRow: buildPendingTransfer,
+    serverRows,
+    dataUpdatedAt,
   })
   return { ...pending, ...useReopenedCreate(pending.reopen) }
 }
