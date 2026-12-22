@@ -91,6 +91,13 @@ async function attach(page: Page, name: string) {
   await test.info().attach(name, { body, contentType: 'image/png' });
 }
 
+async function expectBlocked(page: Page, text: string) {
+  const button = page.getByRole('button', { name: de.action });
+  await expect(button).toBeDisabled();
+  await expect(button).toHaveAccessibleDescription(text);
+  await expect(page.getByText(text)).toBeVisible();
+}
+
 test.describe('Vehicle purchase reversal (AUT-3576)', () => {
   test('WHEN the owner cancels with a reason THEN the purchase is cancelled', async ({ page }) => {
     const problems = watchForErrors(page);
@@ -131,19 +138,17 @@ test.describe('Vehicle purchase reversal (AUT-3576)', () => {
     await attach(page, 'aut3576-reversal-correction-draft-de-1280');
   });
 
-  for (const [code, text, name] of [
-    ['VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD', de.blocked.sold, 'aut3576-reversal-sold-de-375'],
-    ['FISCAL_PERIOD_LOCKED', de.blocked.periodLocked, 'aut3576-reversal-period-locked-de-375'],
-  ] as const) {
-    test(`WHEN the server blocks with ${code} THEN the button is disabled and says why`, async ({ page }) => {
-      await open(page, { blockedCode: code });
-      const button = page.getByRole('button', { name: de.action });
-      await expect(button).toBeDisabled();
-      await expect(button).toHaveAccessibleDescription(text);
-      await expect(page.getByText(text)).toBeVisible();
-      await attach(page, name);
-    });
-  }
+  test('WHEN the vehicle is sold THEN the button is disabled and says why', async ({ page }) => {
+    await open(page, { blockedCode: 'VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD' });
+    await expectBlocked(page, de.blocked.sold);
+    await attach(page, 'aut3576-reversal-sold-de-375');
+  });
+
+  test('WHEN the period is locked THEN the button is disabled and says why', async ({ page }) => {
+    await open(page, { blockedCode: 'FISCAL_PERIOD_LOCKED' });
+    await expectBlocked(page, de.blocked.periodLocked);
+    await attach(page, 'aut3576-reversal-period-locked-de-375');
+  });
 
   test('WHEN the cancellation is refused THEN the English message of the code is shown', async ({ page }) => {
     await open(page, { lang: 'en', reverseError: { status: 409, code: 'VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD' } });
