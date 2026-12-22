@@ -34,6 +34,7 @@ describe('MechanicController', () => {
     resolveMechanic: jest.fn().mockResolvedValue(MECHANIC_ID),
     getMechanicQueue: jest.fn().mockResolvedValue([]),
     getMechanicTaskDetail: jest.fn(),
+    getMechanicTaskScope: jest.fn(),
     startTask: jest.fn(),
     switchTask: jest.fn(),
     pauseTask: jest.fn(),
@@ -128,8 +129,11 @@ describe('MechanicController', () => {
     expect(result).toBe(baseDetail);
   });
 
-  it('scopes mechanic checklist reads through the assigned task detail', async () => {
-    mockMechanicService.getMechanicTaskDetail.mockResolvedValue(baseDetail);
+  it('scopes mechanic checklist reads to the assigned task and its order site', async () => {
+    mockMechanicService.getMechanicTaskScope.mockResolvedValue({
+      orderId: 'order-1',
+      siteId: 'site-order',
+    });
     mockInspectionService.getTaskChecklistForMechanic.mockResolvedValue({
       id: 'inspection-1',
     });
@@ -137,17 +141,20 @@ describe('MechanicController', () => {
     await expect(controller.getTaskChecklist(TASK_ID)).resolves.toEqual({
       id: 'inspection-1',
     });
-    expect(mockMechanicService.getMechanicTaskDetail).toHaveBeenCalledWith(
+    expect(mockMechanicService.getMechanicTaskScope).toHaveBeenCalledWith(
       MECHANIC_ID,
       TASK_ID,
     );
     expect(
       mockInspectionService.getTaskChecklistForMechanic,
-    ).toHaveBeenCalledWith('order-1', TASK_ID);
+    ).toHaveBeenCalledWith('order-1', TASK_ID, 'site-order');
   });
 
-  it('scopes mechanic checklist updates through the assigned task detail', async () => {
-    mockMechanicService.getMechanicTaskDetail.mockResolvedValue(baseDetail);
+  it('scopes mechanic checklist updates to the assigned task and its order site', async () => {
+    mockMechanicService.getMechanicTaskScope.mockResolvedValue({
+      orderId: 'order-1',
+      siteId: 'site-order',
+    });
     mockInspectionService.updateTaskChecklistForMechanic.mockResolvedValue({
       id: 'inspection-1',
     });
@@ -158,7 +165,7 @@ describe('MechanicController', () => {
     ).resolves.toEqual({ id: 'inspection-1' });
     expect(
       mockInspectionService.updateTaskChecklistForMechanic,
-    ).toHaveBeenCalledWith('order-1', TASK_ID, payload);
+    ).toHaveBeenCalledWith('order-1', TASK_ID, payload, 'site-order');
   });
 
   it('startTask calls resolveMechanic then startTask', async () => {

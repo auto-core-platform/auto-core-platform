@@ -5,6 +5,7 @@ import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockGewaehrleistungDueRow } from './utils/gewaehrleistung-due-rows'
+import { addLocalDays, formatLocalDateInZone, zonedWallClockToUtc } from '../src/lib/format/timezone'
 
 /**
  * AUT-1260: a first-time user sees role defaults with real numbers; each links to the filtered order list; the empty
@@ -14,17 +15,19 @@ import { mockGewaehrleistungDueRow } from './utils/gewaehrleistung-due-rows'
 
 const WIDGET_STORAGE_KEY = 'acp:dashboard-widgets:e2e-test-user'
 const TEMPLATES = workshopDe.dashboard.templates
+const SITE_TIME_ZONE = 'Europe/Vienna'
 
-const atLocal = (dayOffset: number, hour: number) => {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, hour).toISOString()
+const atVienna = (dayOffset: number, hour: number) => {
+  const today = formatLocalDateInZone(new Date(), SITE_TIME_ZONE)
+  const [year, month, day] = addLocalDays(today, dayOffset).split('-').map(Number)
+  return zonedWallClockToUtc(SITE_TIME_ZONE, year, month, day, hour, 0).toISOString()
 }
 
 const ORDER_ROWS = [
-  { ...createMockWorkshopOrder({ id: 'o1', order_number: 'WA-1', status: 'SCHEDULED' }), scheduled_start_at: atLocal(0, 10) },
-  { ...createMockWorkshopOrder({ id: 'o2', order_number: 'WA-2', status: 'IN_PROGRESS' }), scheduled_start_at: atLocal(0, 14) },
-  { ...createMockWorkshopOrder({ id: 'o3', order_number: 'WA-3', status: 'COMPLETED' }), scheduled_start_at: atLocal(-1, 9) },
-  { ...createMockWorkshopOrder({ id: 'o4', order_number: 'WA-4', status: 'SCHEDULED' }), scheduled_start_at: atLocal(-2, 9) },
+  { ...createMockWorkshopOrder({ id: 'o1', order_number: 'WA-1', status: 'SCHEDULED' }), scheduled_start_at: atVienna(0, 10) },
+  { ...createMockWorkshopOrder({ id: 'o2', order_number: 'WA-2', status: 'IN_PROGRESS' }), scheduled_start_at: atVienna(0, 14) },
+  { ...createMockWorkshopOrder({ id: 'o3', order_number: 'WA-3', status: 'COMPLETED' }), scheduled_start_at: atVienna(-1, 9) },
+  { ...createMockWorkshopOrder({ id: 'o4', order_number: 'WA-4', status: 'SCHEDULED' }), scheduled_start_at: atVienna(-2, 9) },
 ]
 
 /** Server-side filter of the order API: statuses and a half-open range on the scheduled start. */

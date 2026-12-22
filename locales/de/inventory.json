@@ -467,7 +467,7 @@
       "counterLines_other": "{{count}} Positionen",
       "counterEntries_one": "{{count}} Eintrag",
       "counterEntries_other": "{{count}} Einträge",
-      "searchPlaceholder": "SKU, Artikel oder Lagerplatz suchen…",
+      "searchPlaceholder": "SKU, EAN, OE, Artikel oder Platz…",
       "filter": "Filter",
       "filters": {
         "all": "Alle",
@@ -477,6 +477,8 @@
         "implausible": "Nur Auffällige"
       },
       "noMatches": "Keine passenden Positionen.",
+      "notInCount": "Nicht in dieser Inventur. Nachtragen?",
+      "addMissingLine": "Nachtragen",
       "previous": "Zurück",
       "next": "Weiter",
       "pageOf": "Seite {{page}} von {{total}}",
@@ -615,6 +617,22 @@
       "balance": "Saldo",
       "differences": "Differenzen",
       "uncounted": "Ungezählt"
+    },
+    "queue": {
+      "offline": "Keine Verbindung",
+      "waiting_one": "{{count}} Menge wartet",
+      "waiting_other": "{{count}} Mengen warten",
+      "sending_one": "{{count}} Menge wird gesendet",
+      "sending_other": "{{count}} Mengen werden gesendet",
+      "failed_one": "{{count}} nicht gespeichert",
+      "failed_other": "{{count}} nicht gespeichert",
+      "lineWaiting": "Wartet: {{quantity}}",
+      "lineNotSaved": "Nicht gespeichert: {{quantity}}",
+      "kept": "{{sku}} @ {{location}}: {{quantity}} wartet auf Verbindung",
+      "notSent": "Keine Verbindung. Nicht gespeichert.",
+      "discard": "Verwerfen",
+      "waitingHintLabel": "Info zu wartenden Mengen",
+      "waitingHint": "Wartende Mengen bleiben auf diesem Gerät. Gesendet werden sie, sobald diese Zählung mit Verbindung offen ist."
     }
   },
   "stockTransfers": {

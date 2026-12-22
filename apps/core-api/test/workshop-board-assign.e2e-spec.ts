@@ -316,6 +316,11 @@ describe('Workshop Board Assign (e2e)', () => {
           status: 'IN_PROGRESS',
         },
       });
+      // AUT-3189: a mechanic has one open time at most; end the one of an earlier test.
+      await prisma.laborEntry.updateMany({
+        where: { tenant_id: tenantId, employee_id: mechanicId, ended_at: null },
+        data: { ended_at: new Date() },
+      });
       const entry = await prisma.laborEntry.create({
         data: {
           tenant_id: tenantId,
