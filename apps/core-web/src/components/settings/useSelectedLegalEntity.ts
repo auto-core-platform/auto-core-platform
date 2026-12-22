@@ -41,10 +41,5 @@ export function useSelectedLegalEntity(
     }
   }, [entities, entityId])
 
-  /** A save that ran as the page was left must not switch back to the entity it belongs to. */
-  const updateSelectedEntity = React.useCallback((saved: LegalEntityRecord) => {
-    setSelectedEntity((current) => (current && current.id !== saved.id ? current : saved))
-  }, [])
-
-  return { selectedEntityId: entityId, section, selectedEntity, setSelectedEntity, updateSelectedEntity, openEntity }
+  return { selectedEntityId: entityId, section, selectedEntity, setSelectedEntity, openEntity }
 }

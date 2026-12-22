@@ -15,13 +15,11 @@ const entity = (id: string, name: string) =>
     name,
     country_iso: 'AT',
     is_active: true,
-    payment_terms_days: 14,
     seller_readiness: { is_ready: false, missing_fields: [] },
   }) as unknown as LegalEntityRecord
 
 const created = entity('le-3', 'Dritte GmbH')
 const createAsync = vi.hoisted(() => vi.fn())
-const updateAsync = vi.hoisted(() => vi.fn())
 const entities = [entity('le-1', 'Erste GmbH'), entity('le-2', 'Zweite GmbH')]
 
 vi.mock('@/api/site-admin', async (importOriginal) => {
@@ -31,7 +29,7 @@ vi.mock('@/api/site-admin', async (importOriginal) => {
     ...actual,
     useLegalEntities: () => ({ data: entities, isLoading: false }),
     useCreateLegalEntity: () => ({ mutateAsync: createAsync, isPending: false }),
-    useUpdateLegalEntity: () => ({ mutateAsync: updateAsync, isPending: false }),
+    useUpdateLegalEntity: () => idle,
     useAccountingProfile: () => ({ data: undefined, isLoading: true }),
     useUpdateAccountingProfile: () => idle,
   }
@@ -96,20 +94,5 @@ describe('LegalEntitiesSettingsTab initialEntityId (AUT-1660)', () => {
     await waitFor(() => expect(selectedRowName()).toBeUndefined())
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(selectedRowName()).toBeUndefined()
-  })
-})
-
-describe('LegalEntitiesSettingsTab entity switch (AUT-3322)', () => {
-  it('sends nothing to the next entity after a save for the previous one failed', async () => {
-    updateAsync.mockRejectedValue(new Error('offline'))
-    const { unmount } = renderTab('le-1')
-    fireEvent.change(screen.getByDisplayValue('Erste GmbH'), { target: { value: 'Erste neu GmbH' } })
-    await waitFor(() => expect(updateAsync).toHaveBeenCalledTimes(1), { timeout: 3000 })
-
-    fireEvent.click(screen.getAllByText('Zweite GmbH')[0])
-    await waitFor(() => expect(screen.getByDisplayValue('Zweite GmbH')).toBeInTheDocument())
-    unmount()
-
-    expect(updateAsync.mock.calls.map(([payload]) => payload.id)).toEqual(['le-1'])
   })
 })

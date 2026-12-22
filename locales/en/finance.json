@@ -435,7 +435,9 @@
       "reverseFailed": "The transfer could not be reversed.",
       "disabled": {
         "date": "Pick a date (not in the future)",
-        "amount": "Enter an amount up to the open amount",
+        "amount": "Enter an amount",
+        "amountFormat": "Format not recognised, e.g. 1.200,00",
+        "amountTooHigh": "Amount is higher than the open amount",
         "reference": "Enter a reference",
         "reason": "Enter a reason"
       }
@@ -652,6 +654,7 @@
         "sendFailed": "Order could not be sent"
       },
       "forOrder": "for",
+      "releasedFromOrder": "No longer for the order, goes to stock",
       "onOrderSuggestion": "{{qty}} on order",
       "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",
       "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})",
@@ -751,6 +754,9 @@
       "vendorBillPlaceholder": "VND-2026-…",
       "duplicateBillNumber": "This vendor already has this bill number",
       "duplicateBillOpen": "Open bill",
+      "similarBill": "Similar bill: {{number}} of {{date}}, {{amount}}",
+      "similarBillTitle": "Similar bill found",
+      "similarBillConfirm": "Create anyway",
       "invoiceDate": "Invoice date",
       "dueDate": "Due date",
       "linesLabel": "Lines",
