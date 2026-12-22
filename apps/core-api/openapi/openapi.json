@@ -42551,6 +42551,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "due_date_manual": {
+            "type": "boolean",
+            "description": "True when the due date was set by hand; otherwise it is computed from the issue day."
+          },
           "supply_date_from": {
             "type": "string",
             "nullable": true,
@@ -42878,6 +42882,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "due_date_manual": {
+            "type": "boolean",
+            "description": "True when the due date was set by hand; otherwise it is computed from the issue day."
+          },
           "supply_date_from": {
             "type": "string",
             "nullable": true,
@@ -43174,6 +43182,10 @@
           "due_date": {
             "format": "date-time",
             "type": "string"
+          },
+          "due_date_manual": {
+            "type": "boolean",
+            "description": "True when the due date was set by hand; otherwise it is computed from the issue day."
           },
           "supply_date_from": {
             "type": "string",
