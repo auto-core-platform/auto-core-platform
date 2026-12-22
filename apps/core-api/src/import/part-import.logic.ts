@@ -11,6 +11,10 @@ import {
   CATALOG_ITEM_NAME_MAX_LENGTH,
   CATALOG_ITEM_SKU_MAX_LENGTH,
 } from '../inventory/dto/inventory-item-text.js';
+import {
+  normalizeImportUnit,
+  parseImportAmount,
+} from './import-german-values.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import type {
   DryRunRowResult,
@@ -70,7 +74,7 @@ export type NormalizedPartRow = {
 };
 
 /** At most 2 decimals and 9.999.999,99, the same cap as the REST price DTOs (AUT-2495). */
-const NON_NEGATIVE_MONEY = /^(0|[1-9][0-9]{0,6})(\.\d{1,2})?$/;
+const MAX_MONEY = 9_999_999.99;
 const EAN_LENGTHS = new Set([8, 12, 13, 14]);
 
 export function isValidGs1Ean(ean: string): boolean {
@@ -96,7 +100,8 @@ function parseOptionalMoney(
   if (!raw) {
     return null;
   }
-  if (!NON_NEGATIVE_MONEY.test(raw)) {
+  const amount = parseImportAmount(raw);
+  if (amount === null || amount > MAX_MONEY) {
     issues.push({
       code,
       message: `${field} must be a non-negative net amount`,
@@ -104,7 +109,7 @@ function parseOptionalMoney(
     });
     return null;
   }
-  return Math.round(Number(raw) * 100) / 100;
+  return Math.round(amount * 100) / 100;
 }
 
 function parseOptionalBoolean(
@@ -240,7 +245,7 @@ function readRequiredPartStrings(
     });
   }
 
-  const unit = cell(record, mapping, 'unit');
+  const unit = normalizeImportUnit(cell(record, mapping, 'unit'));
   if (!unit) {
     issues.push({
       code: IMPORT_ERROR_CODES.UNIT_REQUIRED,

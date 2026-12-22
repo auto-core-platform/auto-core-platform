@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
+import DE_ENUMS from '../../../locales/de/enums.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 import { captureDocScreenshot } from './utils/doc-screenshot'
 import { trackFlowErrors } from './helpers/flow-errors'
@@ -319,6 +320,81 @@ async function installImportMocks(
 
   return { getApplyCount: () => applyCount, getUploadBody: () => uploadBody }
 }
+
+const AUT3481_TEMPLATES = {
+  PART: 'Teile-Nr;Artikelnummer;Bezeichnung;Einheit;Einkaufspreis;Verkaufspreis',
+  VENDOR: 'Lieferanten-Nr;Name;Kontonummer;Land;Unterstützte Marken',
+  TYRE_SET:
+    'Reifensatz-Nr;Kunden-Nr;Standort-Code;Bezeichnung;Saison;Anzahl;Felgentyp;Profiltiefe VL;DOT VL;Lagerstatus;Eingelagert seit',
+} as const
+
+test('AUT-3481: the source step lists the allowed German values per data type and maps a German tyre file (375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const flowErrors = trackFlowErrors(page)
+  const failedImportCalls: string[] = []
+  page.on('response', (res) => {
+    if (res.url().includes('/api/imports') && res.status() >= 400) failedImportCalls.push(`${res.status()} ${res.url()}`)
+  })
+  await installSettingsShellMocks(page)
+  await installImportMocks(page, {})
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), (route) =>
+    route.fulfill({
+      json: { data: Object.keys(AUT3481_TEMPLATES).map((entity_type) => ({ entity_type, wizard: true, required_fields: [] })) },
+    }),
+  )
+  for (const [entity, header] of Object.entries(AUT3481_TEMPLATES)) {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/templates/${entity}`), (route) =>
+      route.fulfill({
+        json: {
+          entity_type: entity,
+          fields: header.split(';').map((label) => ({ key: label, label_de: label, required: false })),
+          csv: `${header}\n`,
+        },
+      }),
+    )
+  }
+
+  await page.route(/\/api\/imports\/mapping-profiles\?/, (route) => route.fulfill({ json: { data: [] } }))
+
+  const source = DE_SETTINGS.dataImport.source
+  const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+  await corePage.navigate('/settings/data-import')
+  const entitySelect = page.getByRole('combobox', { name: source.entityLabel })
+  const hint = page.getByRole('button', { name: source.templateFieldsInfo })
+  const names = { PART: 'part', VENDOR: 'vendor', TYRE_SET: 'tyre-set' } as const
+
+  for (const entity of ['PART', 'VENDOR', 'TYRE_SET'] as const) {
+    await entitySelect.click()
+    await page.getByRole('option', { name: DE_ENUMS.importEntityType[entity] }).click()
+    await hint.click()
+    const allowed = page.getByText(source.allowedValues[entity], { exact: true })
+    await expect(allowed).toBeInViewport({ ratio: 1 })
+    await testInfo.attach(`import-source-allowed-values-${names[entity]}-de-375`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.keyboard.press('Escape')
+    await expect(allowed).toBeHidden()
+  }
+
+  await page.getByRole('button', { name: source.continue }).first().click()
+  await page.setInputFiles('#import-file', {
+    name: 'reifen.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`${AUT3481_TEMPLATES.TYRE_SET}\nR-1;K-1;MAIN;Winterräder;Winter;4;Alu;6,5;1024;Eingelagert;10.04.2026\n`, 'utf8'),
+  })
+  await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+  const treadColumn = page.getByText('Profiltiefe VL', { exact: true }).first()
+  await treadColumn.scrollIntoViewIfNeeded()
+  await expect(treadColumn).toBeVisible()
+  await expect(page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun })).toBeEnabled()
+  await testInfo.attach('import-mapping-german-tyre-file-de-375', {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: 'image/png',
+  })
+  expect(flowErrors.consoleErrors).toEqual([])
+  expect(failedImportCalls).toEqual([])
+})
 
 test.describe('Data import settings wizard', () => {
   test('happy path: dry-run and apply (mocked API)', async ({ page }) => {

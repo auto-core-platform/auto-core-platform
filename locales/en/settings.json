@@ -2424,7 +2424,16 @@
       "noSources": "Create a source under \"Source systems\" first.",
       "manageSources": "Manage source systems",
       "templateRequired": "Required fields: {{fields}}",
-      "templateAllowedValues": "Type (customer): PRIVATE or COMPANY (also PRIVAT, FIRMA). Country: ISO code, e.g. AT.",
+      "templateAllowedValues": "Allowed values:",
+      "allowedValues": {
+        "CUSTOMER": "Type: Privat or Firma (PRIVATE, COMPANY). Country: name or code, e.g. Austria or AT.",
+        "VEHICLE": "Mileage: e.g. 45.000. First registration: DD.MM.YYYY or MM/YYYY.",
+        "SUPPLIER_PRICE_LIST": "Amounts: 12,50 or 1.234,56. Unit: pcs, l, m, kg, set.",
+        "LABOR_OPERATION": "Labor units and hourly rate: e.g. 8 or 120,00.",
+        "VENDOR": "Country: name or code, e.g. Austria or AT. Brands with commas: VW, Audi.",
+        "PART": "Amounts: 12,50, 1.200 or 1.234,56. Unit: pcs, l, m, kg, set. Core part: yes/no.",
+        "TYRE_SET": "Season: summer, winter, all_season. Rim type: alloy, steel, none. Status: in_storage, returned. Tread depth: e.g. 6,5. DOT: 4 digits (WWYY)."
+      },
       "templateDateFormat": "Date: DD.MM.YYYY or YYYY-MM-DD.",
       "templateFieldsInfo": "Show template fields"
     },

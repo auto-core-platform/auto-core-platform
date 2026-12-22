@@ -34,7 +34,12 @@ function parseMileage(raw: string): number | null {
   if (!raw.trim()) {
     return null;
   }
-  const parsed = Number.parseInt(raw.replace(/\s+/g, ''), 10);
+  const compact = raw.replace(/\s+/g, '');
+  // "123.456" groups thousands; parseInt alone would read it as 123.
+  const digits = /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(compact)
+    ? compact.replace(/\./g, '')
+    : compact;
+  const parsed = Number.parseInt(digits, 10);
   return Number.isFinite(parsed) ? parsed : null;
 }
 

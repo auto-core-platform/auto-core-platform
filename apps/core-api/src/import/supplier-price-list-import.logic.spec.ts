@@ -41,7 +41,7 @@ describe('supplier-price-list-import.logic', () => {
         brand: 'Brembo',
         cost_price: 1234.5,
         rrp: 1500,
-        unit: 'Stk',
+        unit: 'pcs',
       });
     });
 

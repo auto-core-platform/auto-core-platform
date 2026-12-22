@@ -429,8 +429,8 @@ describe('part-import.logic', () => {
     },
   );
   it.each([
-    ['retail_price', '12.345', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],
-    ['cost_price', '12.345', IMPORT_ERROR_CODES.INVALID_COST_PRICE],
+    ['retail_price', '12,345', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],
+    ['cost_price', '12,345', IMPORT_ERROR_CODES.INVALID_COST_PRICE],
     ['retail_price', '10000000', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],
     ['cost_price', '10000000.00', IMPORT_ERROR_CODES.INVALID_COST_PRICE],
     ['retail_price', '1000000000000000', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],
