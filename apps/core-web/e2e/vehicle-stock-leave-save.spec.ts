@@ -383,6 +383,33 @@ test.describe('Vehicle sale: the trade-in is saved on leaving (AUT-3571)', () =>
     });
   });
 
+  test('WHEN the allowance is emptied while its save runs and the page is left THEN a dialog asks', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    const calls = await openSale(page, { tradeIn: true });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/trade-in`), async (route) => {
+      await held;
+      await route.fallback();
+    });
+    const allowance = page.getByLabel(s.tradeIn.allowanceLabel);
+    const saving = page.waitForRequest((request) => request.url().endsWith('/trade-in'));
+    await allowance.fill('4000');
+    await saving;
+    await allowance.fill('');
+    await sidebarCustomers(page).click();
+    release();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText(p.leave.title);
+    await expect(page).toHaveURL(/\/vehicle-stock\/sales\/sale-1/);
+    expect(calls).toEqual(['trade-in 4000']);
+    expect(errors).toEqual([]);
+    await testInfo.attach('aut3571-sale-trade-in-incomplete-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('WHEN saving the trade-in is refused on leaving THEN a dialog names the reason', async ({ page }, testInfo) => {
     const errors = trackErrors(page, { status: 400, urlSuffix: '/trade-in' });
     await openSale(page, { tradeIn: true, refuse: true });

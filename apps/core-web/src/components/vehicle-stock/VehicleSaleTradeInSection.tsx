@@ -190,6 +190,8 @@ export function VehicleSaleTradeInSection({
         }
         return
       }
+      // Nothing to send, but a running save must finish first: the leave guard retries until none is left.
+      if (result.status !== 'valid') await saveQueue.current
       if (result.status === 'invalid') throw new Error(result.message)
       if (result.status === 'empty') {
         // A blank form with a stored trade-in would still be netted on the invoice, so stop instead.

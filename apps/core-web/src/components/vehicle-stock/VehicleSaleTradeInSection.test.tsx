@@ -51,6 +51,34 @@ describe('VehicleSaleTradeInSection unsaved state', () => {
     expect(upsert).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['incomplete', '4000', ''],
+    ['empty', 'all', ''],
+  ])('lets flush wait for the running save when the form has become %s', async (_name, field, value) => {
+    let answer: (sale: unknown) => void = () => {}
+    upsert.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const ref = renderStored()
+    fireEvent.change(screen.getByDisplayValue('5000'), { target: { value: '4000' } })
+    let first: Promise<void> = Promise.resolve()
+    await act(async () => { first = ref.current!.flush() })
+
+    const emptied = field === 'all' ? ['4000', 'WVWZZZ1JZXW000002', 'Fiat', '500', '2015', '90000'] : [field]
+    for (const shown of emptied) fireEvent.change(screen.getByDisplayValue(shown), { target: { value } })
+    let settled = false
+    let second: Promise<unknown> = Promise.resolve()
+    await act(async () => {
+      second = ref.current!.flush().catch((error: unknown) => error).finally(() => { settled = true })
+    })
+    // Settling now would make the leave guard retry on settled promises only, so the response never arrives.
+    expect(settled).toBe(false)
+
+    await act(async () => {
+      answer({ trade_in_purchase: stored })
+      await Promise.all([first, second])
+    })
+    expect(ref.current?.unsaved()).toEqual({ pending: false, failed: false, unsavable: true })
+  })
+
   it('has nothing to save after the trade-in was removed', async () => {
     remove.mockResolvedValue(undefined)
     const ref = renderStored()
