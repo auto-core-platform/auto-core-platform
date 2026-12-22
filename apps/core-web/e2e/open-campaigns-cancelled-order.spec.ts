@@ -26,7 +26,7 @@ async function attachCentred(page: Page, testInfo: TestInfo, element: Locator, n
 }
 
 /** Releases the planned recall on the order page, returns to the cached list and checks counters and filter. */
-async function releaseAndReturn(page: Page, testInfo: TestInfo, name: string, release: () => Promise<void>) {
+async function releaseAndReturn(page: Page, testInfo: TestInfo, shots: { counters: string; openFilter: string }, release: () => Promise<void>) {
   await mockPlannedRecall(page)
   await page.goto('/vehicles/open-campaigns')
   const list = page.getByTestId('open-campaigns-list')
@@ -44,12 +44,12 @@ async function releaseAndReturn(page: Page, testInfo: TestInfo, name: string, re
   await expectCounters(card, 1, 0)
   await expect(addToOrder).toBeVisible()
   await expect(planned).toHaveCount(0)
-  await attachCentred(page, testInfo, card, `open-campaigns-after-${name}-counters-de-375`)
+  await attachCentred(page, testInfo, card, shots.counters)
 
   await page.getByLabel(deVehicles.openCampaigns.filters.state).selectOption('OPEN')
   await expect(page.getByTestId('open-campaigns-total')).toHaveText('Treffer: 1')
   await expect(list.getByText(recall.title)).toBeVisible()
-  await attachCentred(page, testInfo, addToOrder, `open-campaigns-after-${name}-open-filter-de-375`)
+  await attachCentred(page, testInfo, addToOrder, shots.openFilter)
   return { list, addToOrder }
 }
 
@@ -57,7 +57,10 @@ test('375px: cancelling the planned order puts the recall back to open and it ca
   page,
 }, testInfo) => {
   const errors = trackErrors(page)
-  const { list, addToOrder } = await releaseAndReturn(page, testInfo, 'cancel', async () => {
+  const { list, addToOrder } = await releaseAndReturn(page, testInfo, {
+    counters: 'open-campaigns-after-cancel-counters-de-375',
+    openFilter: 'open-campaigns-after-cancel-open-filter-de-375',
+  }, async () => {
     await page.getByTestId('order-status-trigger').click()
     await page.getByTestId('order-status-item-workOrder.cancel').click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Stornieren' }).click()
@@ -73,7 +76,10 @@ test('375px: cancelling the planned order puts the recall back to open and it ca
 })
 
 test('375px: deleting the campaign task on the order puts the recall back to open', async ({ page }, testInfo) => {
-  await releaseAndReturn(page, testInfo, 'task-delete', async () => {
+  await releaseAndReturn(page, testInfo, {
+    counters: 'open-campaigns-after-task-delete-counters-de-375',
+    openFilter: 'open-campaigns-after-task-delete-open-filter-de-375',
+  }, async () => {
     await page.locator('[data-workshop-task-row="true"]').filter({ hasText: TASK.title }).first().click()
     await page.getByRole('button', { name: deWorkshop.taskList.deleteTask }).click()
     const dialog = page.getByRole('alertdialog')
