@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -95,9 +95,6 @@ async function fillEngineCode(page: Page, value: string, copy: typeof deVehicles
   await dialog.getByRole('textbox', { name: copy.dialog.engineCode, exact: true }).fill(value)
 }
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
-
 async function secondSession(context: BrowserContext) {
   const other = await context.browser()!.newContext()
   return { other, page: await other.newPage() }
@@ -157,7 +154,7 @@ for (const viewport of [
       await expect(dialog.getByRole('textbox', { name: deVehicles.dialog.model, exact: true })).toHaveValue('Vierer')
       expect(server.vehicle.model).toBe('Dreier')
       await expect(notice).toBeInViewport({ ratio: 1 })
-      await attach(page, testInfo, `vehicle-field-conflict-de-${viewport.width}`)
+      await testInfo.attach(`vehicle-field-conflict-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await save.click()
       await expect(dialog).toBeHidden()
@@ -177,7 +174,7 @@ test.describe('Vehicle edit conflict edge cases (AUT-3634)', () => {
 
     await expect(dialog).toBeHidden()
     expect(server.patches).toEqual([])
-    await attach(page, testInfo, 'vehicle-edit-unchanged-closed-de-1280')
+    await testInfo.attach('vehicle-edit-unchanged-closed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN B set an owner on an ownerless vehicle first THEN A sees both owners and B stays', async ({ page }, testInfo) => {
@@ -195,7 +192,7 @@ test.describe('Vehicle edit conflict edge cases (AUT-3634)', () => {
     await expect(notice).toContainText('Halter: Ihr Wert „Max Mustermann“, gespeichert „Susi Sorglos“')
     await expect(notice).not.toContainText(deVehicles.dialog.conflict.overwrite)
     expect(server.vehicle.customer_id).toBe(sorglos.id)
-    await attach(page, testInfo, 'vehicle-owner-conflict-de-1280')
+    await testInfo.attach('vehicle-owner-conflict-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the UI is English THEN the conflict notice is English', async ({ page }, testInfo) => {
@@ -210,6 +207,6 @@ test.describe('Vehicle edit conflict edge cases (AUT-3634)', () => {
     const notice = dialog.getByTestId('vehicle-field-conflict')
     await expect(notice).toContainText(enErrors.codes.VEHICLE_FIELD_CONFLICT)
     await expect(notice).toContainText('Engine code: yours “CUUB”, saved “CAXA”')
-    await attach(page, testInfo, 'vehicle-field-conflict-en-1280')
+    await testInfo.attach('vehicle-field-conflict-en-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
