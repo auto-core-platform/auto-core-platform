@@ -2542,12 +2542,18 @@
         "inUse": "E-Mail gehört schon zu {{name}}",
         "inUseWithId": "E-Mail gehört schon zu {{name}} ({{id}})",
         "legend": "Kunde in Zeile {{row}}",
+        "legend_vendor": "Lieferant in Zeile {{row}}",
         "own": "Eigener Kunde",
+        "own_vendor": "Eigener Lieferant",
         "same": "Derselbe Kunde",
+        "same_vendor": "Derselbe Lieferant",
         "withoutEmail": "Ohne E-Mail importiert",
+        "withoutEmail_vendor": "Als eigener Lieferant",
         "rename": "Name: {{from}} → {{to}}",
         "sameRenames": "Derselbe Kunde: {{from}} → {{to}}",
-        "sameKeeps": "Derselbe Kunde: {{from}} bleibt, nicht {{to}}"
+        "sameRenames_vendor": "Derselbe Lieferant: {{from}} → {{to}}",
+        "sameKeeps": "Derselbe Kunde: {{from}} bleibt, nicht {{to}}",
+        "sameKeeps_vendor": "Derselbe Lieferant: {{from}} bleibt, nicht {{to}}"
       },
       "title": "4. Testlauf-Bericht",
       "stale": {

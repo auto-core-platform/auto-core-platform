@@ -23,7 +23,7 @@ function emptyVendorContext(
   return {
     mappingByExternalId: new Map(),
     vendorByAccountNumber: new Map(),
-    vendorByEmail: new Map(),
+    vendorsByEmail: new Map(),
     vendorById: new Map(),
     brandByName,
     externalIdSeenInFile: new Map(),
@@ -312,4 +312,141 @@ describe('vendor-import.logic', () => {
       IMPORT_ERROR_CODES.NATURAL_KEY_CONFLICT,
     );
   });
+});
+
+describe('vendor-import.logic shared e-mail (AUT-3705)', () => {
+  const email = 'office@mueller-teile.example';
+  const stored = {
+    name: 'Teile Müller GmbH',
+    account_number: '70001' as string | null,
+    email,
+    address_street: 'Werkstraße 1',
+    address_zip: '1010',
+    address_city: 'Wien',
+    address_country: 'AT',
+    brand_ids: [1],
+  };
+
+  function contextWith(overrides: Partial<typeof stored> = {}) {
+    const context = emptyVendorContext();
+    const vendor = { ...stored, ...overrides };
+    context.vendorById.set('vendor-1', vendor);
+    context.vendorsByEmail.set(email, [
+      {
+        id: 'vendor-1',
+        name: vendor.name,
+        account_number: vendor.account_number,
+      },
+    ]);
+    if (vendor.account_number) {
+      context.vendorByAccountNumber.set(vendor.account_number, 'vendor-1');
+    }
+    return context;
+  }
+
+  function plan(
+    context: VendorMatchContext,
+    record: Record<string, string>,
+    options = { update_existing: true },
+  ) {
+    const normalized = normalizeVendorRow(
+      {
+        external_id: 'V-9',
+        name: 'Ganz andere Firma KG',
+        account_number: '990001',
+        email,
+        ...record,
+      },
+      IDENTITY_MAPPING,
+      context,
+    );
+    return planVendorDryRunRow(
+      1,
+      normalized.row!,
+      context,
+      options,
+      normalized.warnings,
+    );
+  }
+
+  it('creates an own supplier and shows both names for another firm with the same e-mail', () => {
+    const planned = plan(contextWith(), {});
+
+    expect(planned.action).toBe(ImportRowAction.CREATE);
+    expect(planned.entity_id).toBeNull();
+    expect(planned.warnings.map((w) => w.code)).toEqual([
+      'VENDOR_EMAIL_IN_USE',
+    ]);
+    expect(planned.normalized).toMatchObject({
+      email,
+      email_match: {
+        name: 'Teile Müller GmbH',
+        account_number: '70001',
+        vendor_id: 'vendor-1',
+        selectable: true,
+      },
+      name_change: { from: 'Teile Müller GmbH', to: 'Ganz andere Firma KG' },
+    });
+  });
+
+  it('asks for a choice when the name matches but the account number differs', () => {
+    const planned = plan(contextWith(), { name: 'Teile Müller GmbH' });
+
+    expect(planned.action).toBe(ImportRowAction.CREATE);
+    expect(planned.normalized).toHaveProperty('email_match');
+    expect(planned.normalized).not.toHaveProperty('name_change');
+  });
+
+  it('updates silently when the name matches and the holder has no account number', () => {
+    const planned = plan(contextWith({ account_number: null }), {
+      name: 'teile  müller gmbh',
+    });
+
+    expect(planned.action).toBe(ImportRowAction.UPDATE);
+    expect(planned.entity_id).toBe('vendor-1');
+    expect(planned.warnings).toEqual([]);
+  });
+
+  it('lets the account number decide over an e-mail held by another supplier', () => {
+    const context = contextWith();
+    context.vendorByAccountNumber.set('990001', 'vendor-2');
+    context.vendorById.set('vendor-2', {
+      ...stored,
+      name: 'Alt KG',
+      account_number: '990001',
+    });
+    const planned = plan(context, {});
+
+    expect(planned.action).toBe(ImportRowAction.UPDATE);
+    expect(planned.entity_id).toBe('vendor-2');
+    expect(planned.errors).toEqual([]);
+    expect(planned.normalized).toMatchObject({
+      name_change: { from: 'Alt KG', to: 'Ganz andere Firma KG' },
+    });
+  });
+
+  it('shows no rename when only empty fields are filled', () => {
+    const planned = plan(
+      contextWith({ address_city: null as unknown as string }),
+      { account_number: '70001', address_city: 'Graz' },
+      { update_existing: true, fill_empty_only: true } as never,
+    );
+
+    expect(planned.action).toBe(ImportRowAction.UPDATE);
+    expect(planned.normalized).not.toHaveProperty('name_change');
+  });
+
+  it.each(['', '[]'])(
+    'treats blank cells and the brand list %p as no change',
+    (supportedBrands) => {
+      const planned = plan(contextWith(), {
+        name: 'Teile Müller GmbH',
+        account_number: '70001',
+        supported_brands: supportedBrands,
+      });
+
+      expect(planned.action).toBe(ImportRowAction.SKIP);
+      expect(planned.entity_id).toBe('vendor-1');
+    },
+  );
 });

@@ -5030,6 +5030,10 @@
       "public": true,
       "params": []
     },
+    "VENDOR_EMAIL_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_FIELD_BLANK": {
       "public": true,
       "params": []

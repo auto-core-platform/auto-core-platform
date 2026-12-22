@@ -22735,7 +22735,7 @@ export interface components {
              */
             accepted_row_numbers?: number[];
             /**
-             * @description Customer import rows to merge into the customer that already holds their email
+             * @description Customer or vendor import rows to merge into the record that already holds their email
              * @example [
              *       3
              *     ]

@@ -15,6 +15,7 @@ import {
   type VendorMatchContext,
   type VendorSnapshot,
 } from './vendor-import.logic.js';
+import type { VendorEmailHolder } from './vendor-import.email-match.js';
 
 export function indexBrandsForImport(
   brands: Array<{ id: number; name: string; normalized_name: string | null }>,
@@ -46,6 +47,7 @@ async function loadVendorMatchContext(
     prisma.vendor.findMany({
       where: { tenant_id: tenantId },
       include: { supportedBrands: { select: { id: true } } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     }),
     prisma.brand.findMany({
       where: { tenant_id: tenantId },
@@ -54,7 +56,7 @@ async function loadVendorMatchContext(
   ]);
 
   const vendorByAccountNumber = new Map<string, string>();
-  const vendorByEmail = new Map<string, string>();
+  const vendorsByEmail = new Map<string, VendorEmailHolder[]>();
   const vendorById = new Map<string, VendorSnapshot>();
 
   for (const vendor of vendors) {
@@ -62,7 +64,14 @@ async function loadVendorMatchContext(
       vendorByAccountNumber.set(vendor.account_number, vendor.id);
     }
     if (vendor.email) {
-      vendorByEmail.set(vendor.email.trim().toLowerCase(), vendor.id);
+      const key = vendor.email.trim().toLowerCase();
+      const holders = vendorsByEmail.get(key) ?? [];
+      holders.push({
+        id: vendor.id,
+        name: vendor.name,
+        account_number: vendor.account_number,
+      });
+      vendorsByEmail.set(key, holders);
     }
     vendorById.set(vendor.id, {
       name: vendor.name,
@@ -81,7 +90,7 @@ async function loadVendorMatchContext(
       mappings.map((row) => [row.external_id, row.entity_id]),
     ),
     vendorByAccountNumber,
-    vendorByEmail,
+    vendorsByEmail,
     vendorById,
     brandByName: indexBrandsForImport(brands),
     externalIdSeenInFile: new Map(),
