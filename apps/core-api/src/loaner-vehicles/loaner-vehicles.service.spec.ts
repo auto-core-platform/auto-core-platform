@@ -881,6 +881,11 @@ describe('LoanerVehiclesService', () => {
     });
   });
   describe('workshop order must match customer and be open (AUT-2005)', () => {
+    // Pinned before the booking period below, which the real clock has passed.
+    beforeEach(() =>
+      setLoanerNowForTests(new Date('2026-12-20T00:00:00.000Z')),
+    );
+    afterEach(() => setLoanerNowForTests(undefined));
     const fleetVehicle = { id: 'lv-1', active: true, status: 'AVAILABLE' };
     const dto = {
       loanerVehicleId: 'lv-1',
