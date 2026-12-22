@@ -8972,7 +8972,10 @@
                 "PURCHASE_NUMBER_UNWRITABLE",
                 "EXPORT_AMOUNT_UNWRITABLE",
                 "PURCHASE_PROFILE_UNSUPPORTED",
-                "PURCHASE_TAX_RATE_UNSUPPORTED"
+                "PURCHASE_TAX_RATE_UNSUPPORTED",
+                "PURCHASE_EXPORT_TAX_KEY_MISSING",
+                "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+                "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
               ]
             }
           },
@@ -12535,6 +12538,56 @@
           }
         },
         "summary": "Undo the latest issue of a part line (counter-booking)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/return-staged": {
+      "post": {
+        "operationId": "WorkshopController_returnStagedPartLine",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnStagedPartLineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The staged quantity was returned to stock."
+          }
+        },
+        "summary": "Return full or partial staged quantity of a part line back to a storage bin",
         "tags": [
           "Workshop"
         ]
@@ -24207,6 +24260,55 @@
         ]
       }
     },
+    "/api/hr/me/leave/notices": {
+      "get": {
+        "operationId": "HrController_listMyLeaveNotices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaveNoticeResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get unread leave decision/change notices for current employee",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/me/leave/notices/{id}/read": {
+      "post": {
+        "operationId": "HrController_markMyLeaveNoticeRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Mark an employee leave notice as read",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/leave/pending": {
       "get": {
         "operationId": "HrController_listPendingLeave",
@@ -24227,6 +24329,55 @@
           }
         },
         "summary": "Open leave requests (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/notices": {
+      "get": {
+        "operationId": "HrController_listManagerLeaveNotices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaveNoticeResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Unread employee leave cancellation notices (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/notices/{id}/read": {
+      "post": {
+        "operationId": "HrController_markManagerLeaveNoticeRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Mark a manager leave notice as read (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -24559,6 +24710,55 @@
           }
         },
         "summary": "Create a new version of an employee work schedule",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/employees/{id}/work-schedule/leave-preview": {
+      "post": {
+        "operationId": "HrController_previewWorkScheduleLeave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scheduleId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmployeeWorkScheduleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkScheduleLeavePreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview the open leave before and after a new work schedule version (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -37293,6 +37493,14 @@
                 "$ref": "#/components/schemas/PurchaseTaxCode"
               }
             ]
+          },
+          "exportTaxRate": {
+            "type": "number",
+            "nullable": true,
+            "enum": [
+              19,
+              7
+            ]
           }
         },
         "required": [
@@ -37441,6 +37649,10 @@
                 "$ref": "#/components/schemas/PurchaseTaxCode"
               }
             ]
+          },
+          "export_tax_rate": {
+            "type": "number",
+            "nullable": true
           },
           "line_total": {
             "type": "string",
@@ -38675,6 +38887,39 @@
           }
         }
       },
+      "DatevPurchaseTaxKeysDto": {
+        "type": "object",
+        "properties": {
+          "intraCommunity19": {
+            "type": "string",
+            "nullable": true
+          },
+          "intraCommunity7": {
+            "type": "string",
+            "nullable": true
+          },
+          "reverseCharge19": {
+            "type": "string",
+            "nullable": true
+          },
+          "reverseCharge7": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "DatevSerializerParamsDto": {
+        "type": "object",
+        "properties": {
+          "purchaseTaxKeys": {
+            "$ref": "#/components/schemas/DatevPurchaseTaxKeysDto"
+          },
+          "thirdCountryExpenseAccount": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "MarginSchemeSerializerParamsDto": {
         "type": "object",
         "properties": {
@@ -38723,6 +38968,9 @@
           },
           "bmd": {
             "$ref": "#/components/schemas/BmdSerializerParamsDto"
+          },
+          "datev": {
+            "$ref": "#/components/schemas/DatevSerializerParamsDto"
           },
           "marginScheme": {
             "$ref": "#/components/schemas/MarginSchemeSerializerParamsDto"
@@ -46225,6 +46473,13 @@
               }
             ]
           },
+          "assumedTaxRateBillNumbers": {
+            "description": "Incoming IG/§ 13b bills without a stored export tax rate; 19 % is assumed.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "rowCount": {
             "type": "number"
           },
@@ -46593,7 +46848,10 @@
               "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
-              "PURCHASE_TAX_RATE_UNSUPPORTED"
+              "PURCHASE_TAX_RATE_UNSUPPORTED",
+              "PURCHASE_EXPORT_TAX_KEY_MISSING",
+              "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+              "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
           "documentCount": {
@@ -46690,7 +46948,10 @@
               "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
-              "PURCHASE_TAX_RATE_UNSUPPORTED"
+              "PURCHASE_TAX_RATE_UNSUPPORTED",
+              "PURCHASE_EXPORT_TAX_KEY_MISSING",
+              "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+              "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
           "message": {
@@ -49367,6 +49628,14 @@
           "isClosed"
         ]
       },
+      "LeaveDayPart": {
+        "type": "string",
+        "enum": [
+          "FULL",
+          "MORNING",
+          "AFTERNOON"
+        ]
+      },
       "PlannerEmployeeAwayDto": {
         "type": "object",
         "properties": {
@@ -49388,6 +49657,13 @@
           },
           "leaveId": {
             "type": "string"
+          },
+          "dayPart": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaveDayPart"
+              }
+            ]
           }
         },
         "required": [
@@ -49825,6 +50101,25 @@
           "slots"
         ]
       },
+      "WorkshopCapacityAbsentMechanicDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "dayPart": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaveDayPart"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "dayPart"
+        ]
+      },
       "WorkshopCapacityDayDto": {
         "type": "object",
         "properties": {
@@ -49896,6 +50191,13 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "absentMechanics": {
+            "description": "Mechanics on booked leave that day with their day part.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityAbsentMechanicDto"
             }
           }
         },
@@ -50160,6 +50462,15 @@
             ],
             "nullable": true,
             "description": "Why the mechanic is away that day (booked leave); null when present. capacityHours is 0 while away."
+          },
+          "absenceDayPart": {
+            "nullable": true,
+            "description": "Part of the day the mechanic is on leave (FULL, MORNING, AFTERNOON); null when present.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaveDayPart"
+              }
+            ]
           }
         },
         "required": [
@@ -51424,6 +51735,14 @@
             "nullable": true,
             "description": "YYYY-MM-DD"
           },
+          "leaveDayPart": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaveDayPart"
+              }
+            ]
+          },
           "targetHoursOnDay": {
             "type": "number",
             "nullable": true,
@@ -52158,6 +52477,28 @@
           "pickedQty": {
             "type": "number",
             "description": "Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty."
+          },
+          "stagedQty": {
+            "type": "number",
+            "description": "Quantity currently staged in the job tote (order detail only)."
+          },
+          "consumedQty": {
+            "type": "number",
+            "description": "Quantity already consumed/issued from the job tote (order detail only)."
+          },
+          "returnLocationId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Storage bin to return staged parts to: origin bin, else default bin (order detail only)."
+          },
+          "returnLocationLabel": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display label of the return storage bin (order detail only)."
+          },
+          "onOrderQty": {
+            "type": "number",
+            "description": "Quantity still on order for this line, only when above zero (order detail only)."
           },
           "ean": {
             "type": "string",
@@ -53319,6 +53660,24 @@
         },
         "required": [
           "catalogItemId"
+        ]
+      },
+      "ReturnStagedPartLineDto": {
+        "type": "object",
+        "properties": {
+          "returnLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 9999999.999,
+            "description": "Quantity to return to stock. Omit to return all staged parts on this line."
+          }
+        },
+        "required": [
+          "returnLocationId"
         ]
       },
       "WorkshopPickShortagesResponseDto": {
@@ -67958,6 +68317,71 @@
           "requiresApproval"
         ]
       },
+      "LeaveNoticeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "leaveRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "EMPLOYEE",
+              "MANAGER"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "REJECTED",
+              "UPDATED",
+              "CANCELLED_BY_OFFICE",
+              "CANCELLED_BY_EMPLOYEE"
+            ]
+          },
+          "startOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-01"
+          },
+          "endOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-05"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "leaveRequestId",
+          "employeeId",
+          "scope",
+          "kind",
+          "startOn",
+          "endOn",
+          "createdAt"
+        ]
+      },
       "RejectLeaveDto": {
         "type": "object",
         "properties": {
@@ -68321,6 +68745,48 @@
           "days",
           "siteId",
           "effectiveFrom"
+        ]
+      },
+      "WorkScheduleLeavePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "applies": {
+            "type": "boolean",
+            "description": "True when the new version is already in effect and rescales the open leave."
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "True for a future-dated version that changes the weekly minutes; it cannot be saved yet."
+          },
+          "neighbourConflict": {
+            "type": "boolean",
+            "description": "True when saving is refused because a neighbouring version has other weekly minutes."
+          },
+          "remainingBeforeMinutes": {
+            "type": "number",
+            "description": "Open leave before the change, in minutes."
+          },
+          "remainingAfterMinutes": {
+            "type": "number",
+            "description": "Open leave after the change, in minutes."
+          },
+          "averageBeforeMinutes": {
+            "type": "number",
+            "description": "Average workday of the current version."
+          },
+          "averageAfterMinutes": {
+            "type": "number",
+            "description": "Average workday of the new version."
+          }
+        },
+        "required": [
+          "applies",
+          "blocked",
+          "neighbourConflict",
+          "remainingBeforeMinutes",
+          "remainingAfterMinutes",
+          "averageBeforeMinutes",
+          "averageAfterMinutes"
         ]
       },
       "UpdateEmployeeWorkScheduleDto": {
