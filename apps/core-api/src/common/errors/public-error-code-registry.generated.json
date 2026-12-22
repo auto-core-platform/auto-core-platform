@@ -3030,6 +3030,10 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_DAY_FULL": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_DISABLED": {
       "public": true,
       "params": []

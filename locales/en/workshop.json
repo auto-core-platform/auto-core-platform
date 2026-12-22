@@ -3217,6 +3217,7 @@
       "callUs": "Please call us:"
     },
     "slotTaken": "This time is no longer free. Please choose again:",
+    "dayFull": "This day is fully booked. Please choose again:",
     "nextSlots": "Next free times",
     "errors": {
       "400": "Check your input and try again.",

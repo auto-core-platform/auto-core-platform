@@ -601,4 +601,107 @@ test.describe('Public booking page /book/<slug>', () => {
     expect(await page.context().cookies()).toEqual([])
     await attach(page, testInfo, 'booking-no-chrome-no-session-de-1280')
   })
+
+  /**
+   * AUT-3432, daily cap 1: the listing has two days, a held day disappears from it, and verify answers DAY_FULL for
+   * a day that someone else holds. `takeFirstDay` is that other customer.
+   */
+  async function mockCappedDays(page: Page) {
+    const firstStart = Date.now() + 48 * 3_600_000
+    const starts = [firstStart, firstStart + 3 * 86_400_000].map((start) => new Date(start).toISOString())
+    const taken = new Set<string>()
+    await page.route('**/api/public/online-booking/*/slots*', (route) => {
+      const url = new URL(route.request().url())
+      const from = Date.parse(url.searchParams.get('from') ?? '')
+      const to = Date.parse(url.searchParams.get('to') ?? '')
+      const slots = starts
+        .filter((start) => !taken.has(start) && Date.parse(start) >= from && Date.parse(start) <= to)
+        .map((startAt) => ({ startAt, endAt: new Date(Date.parse(startAt) + 1_800_000).toISOString() }))
+      return json(route, 200, { timezone: PROFILE.timezone, appointmentType: TYPES[0], slots })
+    })
+    await page.route('**/api/public/online-booking/*/requests/*/verify', (route) => {
+      const { slotStartAt } = route.request().postDataJSON() as { slotStartAt: string }
+      if (taken.has(slotStartAt)) return json(route, 409, { code: 'ONLINE_BOOKING_DAY_FULL' })
+      taken.add(slotStartAt)
+      return json(route, 200, {
+        requestId: REQUEST_ID,
+        status: 'HELD',
+        slotStartAt,
+        slotEndAt: new Date(Date.parse(slotStartAt) + 1_800_000).toISOString(),
+        holdExpiresAt: new Date(Date.parse(slotStartAt) - 3_600_000).toISOString(),
+      })
+    })
+    return { starts, takeFirstDay: () => taken.add(starts[0]) }
+  }
+
+  const freeDays = (page: Page) => page.getByTestId('booking-calendar').locator('button:enabled')
+
+  test('AUT-3432: after the first booking the full day is no longer selectable at 390px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const errors = watchBrowserErrors(page)
+    await mockBookingApi(page)
+    await mockCappedDays(page)
+    const copy = deWorkshop.publicBooking
+    await page.goto(`/book/${SLUG}`)
+    await completeBooking(page, copy)
+    await page.getByRole('button', { name: copy.verify, exact: true }).click()
+    await expect(page.getByTestId('booking-done')).toBeVisible()
+
+    await page.goto(`/book/${SLUG}`)
+    await page.getByRole('radio', { name: /Reifenwechsel/ }).check()
+    await expect(freeDays(page)).toHaveCount(1)
+    await page.getByTestId('booking-calendar').scrollIntoViewIfNeeded()
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'booking-full-day-hidden-de-390')
+  })
+
+  for (const [lang, copy] of [
+    ['de', deWorkshop.publicBooking],
+    ['en', enWorkshop.publicBooking as typeof deWorkshop.publicBooking],
+  ] as const) {
+    test(`AUT-3432: a day that fills up leads back to the calendar and keeps the inputs (${lang})`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      if (lang === 'en') await useEnglish(page)
+      await mockBookingApi(page)
+      const days = await mockCappedDays(page)
+      await page.goto(`/book/${SLUG}`)
+      await completeBooking(page, copy)
+      days.takeFirstDay()
+      await page.getByRole('button', { name: copy.verify, exact: true }).click()
+
+      const alert = page.getByRole('alert').filter({ hasText: copy.dayFull })
+      await expect(alert).toBeInViewport()
+      await expect(freeDays(page)).toHaveCount(1)
+      await expect(page.getByLabel(copy.fields.code, { exact: true })).toHaveValue('123456')
+      await expectNoHorizontalOverflow(page)
+      await attach(page, testInfo, `booking-day-full-next-days-${lang}-390`)
+
+      await page.locator('[data-testid="booking-slots"] button[aria-pressed]').first().click()
+      await page.getByRole('button', { name: copy.verify, exact: true }).click()
+      await expect(page.getByTestId('booking-done')).toBeVisible()
+    })
+  }
+
+  test('AUT-3432: inputs stay after a full day when going back to the contact step', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockBookingApi(page)
+    const days = await mockCappedDays(page)
+    const copy = deWorkshop.publicBooking
+    await page.goto(`/book/${SLUG}`)
+    await completeBooking(page, copy)
+    days.takeFirstDay()
+    await page.getByRole('button', { name: copy.verify, exact: true }).click()
+    await expect(page.getByText(copy.dayFull)).toBeVisible()
+    await page.getByRole('button', { name: copy.changeEmail, exact: true }).click()
+
+    await expect(page.getByLabel(copy.fields.name, { exact: true })).toHaveValue('Erika Muster')
+    await expect(page.getByLabel(copy.fields.email, { exact: true })).toHaveValue('erika@example.com')
+    await expect(page.getByLabel(copy.fields.plate, { exact: true })).toHaveValue('W-12345X')
+    await testInfo.attach('booking-day-full-inputs-kept-de-390', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
 })

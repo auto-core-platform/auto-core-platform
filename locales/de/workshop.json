@@ -3217,6 +3217,7 @@
       "callUs": "Bitte rufen Sie uns an:"
     },
     "slotTaken": "Dieser Termin ist nicht mehr frei. Bitte neu wählen:",
+    "dayFull": "Dieser Tag ist ausgebucht. Bitte neu wählen:",
     "nextSlots": "Nächste freie Termine",
     "errors": {
       "400": "Eingaben prüfen und erneut versuchen.",
