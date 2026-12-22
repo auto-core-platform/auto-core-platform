@@ -159,7 +159,7 @@ export function CustomFieldListFilters({ definitions, filters, onApply }: Props)
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 max-w-(--radix-popover-content-available-width) p-0">
-        <form onSubmit={submit}>
+        <form onSubmit={submit} data-list-filter>
           <div className="max-h-72 space-y-3 overflow-y-auto p-3">
             {definitions.map((definition) => (
               <fieldset className="min-w-0 space-y-1" key={definition.id}>

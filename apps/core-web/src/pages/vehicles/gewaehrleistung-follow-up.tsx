@@ -61,7 +61,7 @@ export function FollowUpStandFilter({ value, onChange }: StandFilterProps) {
   return (
     <label className="block max-w-xs space-y-1 text-sm">
       <span>{t('followUp.filterLabel')}</span>
-      <select
+      <select data-list-filter
         aria-label={t('followUp.filterAria')}
         className="h-10 w-full rounded-md border bg-background px-3 text-base max-sm:min-h-11 md:text-sm"
         value={value}

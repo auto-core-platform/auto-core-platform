@@ -262,6 +262,7 @@ export function PartSearch({
       <Label htmlFor="transfer-part-search">{t('inventory:stockTransfers.create.addParts')}</Label>
       <Input
         id="transfer-part-search"
+        data-list-filter
         role="combobox"
         aria-label={t('inventory:stockTransfers.create.addParts')}
         aria-expanded={open}
