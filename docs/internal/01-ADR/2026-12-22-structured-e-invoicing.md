@@ -18,7 +18,7 @@ tags: [adr, finance, invoicing, en-16931, pdf, germany]
 
 A workshop must be able to issue one numbered document, deliver the format its buyer accepts and retrieve exactly what it sent after either party changes its master data. A failed PDF job can be retried. A missing buyer reference discovered after issuance cannot be repaired by editing a numbered invoice.
 
-The German hybrid invoice's structured component is authoritative. ACP treats the original XML bytes as the binding invoice record and the visual part as a representation of the same frozen facts. Retain the intact structured part under § 14b UStG and applicable GoBD controls. ACP additionally retains the complete hybrid. Neither a PDF alone nor an XML reconstructed from current records satisfies this design. See the BMF letter of 15 October 2025 on mandatory domestic B2B e-invoicing and [§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html).
+The German hybrid invoice's structured component is authoritative. ACP treats the original XML bytes as the binding invoice record and the visual part as a representation of the same frozen facts. Retain the intact structured part under § 14b UStG and applicable GoBD controls. ACP additionally retains the complete hybrid. Neither a PDF alone nor an XML reconstructed from current records satisfies this design. See [§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html) and the BMF letters on mandatory domestic B2B e-invoicing of 15 October 2024 (BStBl I p. 1320), 15 October 2025 (BStBl I p. 1806) and 15 October 2026. The 2025 letter addresses validation and the distinction between format, business rule and content errors. The 2026 letter supplements the rules on service descriptions in structured XML and embedded attachments.
 
 ### Repository baseline
 
@@ -51,10 +51,10 @@ Use one UN/CEFACT Cross Industry Invoice (CII) writer with separate syntax relea
 
 | Registry key | Contract | Delivered artifact |
 |---|---|---|
-| `ZUGFERD_EN16931` | ZUGFeRD 2.5.2 / Factur-X 1.09.2, EN 16931 profile, default for eligible German B2B | PDF/A-3b containing exactly the archived CII as `factur-x.xml` |
+| `ZUGFERD_EN16931` | ZUGFeRD 2.6 / Factur-X 1.10, EN 16931 profile, valid from 2027-01-04, default for eligible German B2B | PDF/A-3b containing exactly the archived CII as `factur-x.xml` |
 | `XRECHNUNG_CII_3_0` | XRechnung 3.0.2 CII with EN 16931 and German BR-DE rules, for public buyers and enterprise contracts | Standalone XML. No compulsory hybrid or assumption that email satisfies a portal mandate. |
 
-Reject MINIMUM and BASIC WL as EN 16931 invoices. A B2G profile does not authorize a delivery channel. Require a release-specific recipient test and approved legal eligibility matrix before enabling a seller. FeRD lists 2.5.2 in its version archive. If its rules or acceptance window are obsolete, block activation and approve a new version with fixtures. Never silently change a pinned document.
+Reject MINIMUM and BASIC WL as EN 16931 invoices. A B2G profile does not authorize a delivery channel. Require a release-specific recipient test and approved legal eligibility matrix before enabling a seller. FeRD published ZUGFeRD 2.6 on 2 December 2026. It uses UN/CEFACT CII D25A-1 and remains backward compatible with D16B. For German invoices, ACP excludes the new gross invoicing elements in line with FeRD guidance and paragraph 19 of the BMF letter of 15 October 2026. Never silently change a pinned document.
 
 ### 3. First-class facts and mappings
 
@@ -182,7 +182,7 @@ Existing PDF-only history and accounting exports retain their contracts. Any fut
 ## References
 
 - [ADR-0009 — Sequential document numbering](2026-04-12-sequential-document-numbering.md) and the ownership and snapshot decisions linked above.
-- [FeRD ZUGFeRD 2.5.2 / Factur-X 1.09.2 release record](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch), [XRechnung 3.0.2 specification](https://xeinkauf.de/app/uploads/2024/07/XRechnung-v3.0.2.pdf) and [KoSIT configuration](https://github.com/itplr-kosit/validator-configuration-xrechnung/blob/master/docs/usage.md).
+- [FeRD ZUGFeRD 2.6 / Factur-X 1.10 release package](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch), [XRechnung 3.0.2 specification and bundles](https://xeinkauf.de/xrechnung/versionen-und-bundles/) and [KoSIT configuration](https://github.com/itplr-kosit/validator-configuration-xrechnung/blob/master/docs/usage.md).
 - [veraPDF validation profiles](https://site.verapdf.org/gui/) and [European Commission ViDA timeline](https://taxation-customs.ec.europa.eu/taxation/vat/vat-digital-age-vida_en).
 
 ## Linear Tracking
