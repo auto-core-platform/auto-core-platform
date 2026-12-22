@@ -380,14 +380,13 @@ function ReceiveGoodsDialog({
   };
 
   const receiveQuantities = readReceiveQuantities(po.items, receiveTexts);
-  const invalid = hasInvalidQuantity(receiveQuantities);
 
   const hasQuantity = hasReceiveQuantity(receiveQuantities);
   const undecided = hasUndecidedExcess(po.items, receiveQuantities, decisions);
   const blockedReason = receiveBlockedReason(t, {
     needsWarehouse,
     warehouseId,
-    invalid,
+    invalid: hasInvalidQuantity(receiveQuantities),
     hasQuantity,
     undecided,
   });
@@ -411,8 +410,7 @@ function ReceiveGoodsDialog({
         };
       });
 
-    if (itemsToReceive.length === 0 || invalid || undecided) return;
-    if (needsWarehouse && !warehouseId) return;
+    if (blockedReason) return;
 
     receiveGoods.mutate(
       {
@@ -512,13 +510,7 @@ function ReceiveGoodsDialog({
               pending={receiveGoods.isPending}
               label={t("actions.confirmReceipt")}
               onClick={handleSubmit}
-              disabled={
-                locations.isLoading ||
-                (needsWarehouse && !warehouseId) ||
-                invalid ||
-                !hasQuantity ||
-                undecided
-              }
+              disabled={locations.isLoading || blockedReason !== null}
               describedBy={disabledReasonDescribedBy(
                 "receive-confirm-reason",
                 blockedReason,
