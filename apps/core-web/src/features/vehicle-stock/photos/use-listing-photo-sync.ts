@@ -27,29 +27,28 @@ export function useListingPhotoSync({
     [updateDraft],
   )
 
-  // The cover is also the first photo of the listing.
-  const onCoverSet = useCallback(
-    (photoId: string) => {
-      updateDraft((current) =>
-        current.photo_ids.includes(photoId)
-          ? { photo_ids: [photoId, ...current.photo_ids.filter((id) => id !== photoId)] }
-          : {},
-      )
-    },
-    [updateDraft],
-  )
-
-  // The API took the photo out of the listing and raised its revision.
-  const onDeleted = useCallback(
-    async (photoId: string) => {
+  // Cover changes and deletions happen in the API, which also changes the listing and its revision.
+  const adoptServerChange = useCallback(
+    async (change: (ids: string[]) => string[]) => {
       clearPendingSave()
       const { data } = await refetchListing()
       if (data) revisionRef.current = data.revision
-      const without = (ids: string[]) => ids.filter((id) => id !== photoId)
-      setSavedDraft((saved) => saved && { ...saved, photo_ids: without(saved.photo_ids) })
-      updateDraft((current) => ({ photo_ids: without(current.photo_ids) }))
+      setSavedDraft((saved) => saved && { ...saved, photo_ids: change(saved.photo_ids) })
+      updateDraft((current) => ({ photo_ids: change(current.photo_ids) }))
     },
     [clearPendingSave, refetchListing, revisionRef, setSavedDraft, updateDraft],
+  )
+
+  // The cover is the first listing photo; a listing without photos stays empty.
+  const onCoverSet = useCallback(
+    (photoId: string) =>
+      adoptServerChange((ids) => (ids.length ? [photoId, ...ids.filter((id) => id !== photoId)] : ids)),
+    [adoptServerChange],
+  )
+
+  const onDeleted = useCallback(
+    (photoId: string) => adoptServerChange((ids) => ids.filter((id) => id !== photoId)),
+    [adoptServerChange],
   )
 
   const photoHandlers = useMemo(() => ({ onCoverSet, onDeleted }), [onCoverSet, onDeleted])

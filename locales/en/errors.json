@@ -1151,6 +1151,8 @@
     "VEHICLE_PARTY_OWNER_IMPORTED_TODAY": "The owner was assigned today by an import and cannot be changed today.",
     "VEHICLE_PARTY_PREVIOUS_OWNER_END_REQUIRED": "A previous owner needs an end date on or before today.",
     "VEHICLE_PARTY_WRITE_FORBIDDEN": "Your role may not change the parties of this vehicle.",
+    "VEHICLE_PHOTO_BUSY": "Other photos are being processed. Please upload again.",
+    "VEHICLE_PHOTO_HEIC_TOO_LARGE": "HEIC photos are limited to 25 megapixels. Please upload a JPEG.",
     "VEHICLE_PHOTO_TOO_LARGE": "Vehicle photo exceeds the 20 MiB upload limit.",
     "VEHICLE_PHOTO_TOO_MANY_PIXELS": "Vehicle photo exceeds the maximum pixel count.",
     "VEHICLE_PHOTO_TYPE_UNSUPPORTED": "Vehicle photos must be JPEG, PNG, WebP, or HEIC.",

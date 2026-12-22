@@ -251,6 +251,80 @@ describe('Vehicle stock photos (e2e)', () => {
     expect(after.body.revision).toBeGreaterThan(listed.body.revision);
   }, 60_000);
 
+  it('keeps cover and first listing photo the same on every path', async () => {
+    const created = await suite.createAndReceive({
+      vin: vin('PHOTO-ORDER'),
+      sellerType: 'VENDOR',
+    });
+    const vehicleId = created.received.vehicle_id;
+    const server = suite.app.getHttpServer();
+    const auth = `Bearer ${suite.authToken}`;
+    const base = `/api/vehicle-stock/${vehicleId}`;
+    const png = await sharp({
+      create: { width: 50, height: 40, channels: 3, background: '#445566' },
+    })
+      .png()
+      .toBuffer();
+    const ids: string[] = [];
+    for (const name of ['a.png', 'b.png']) {
+      const uploaded = await request(server)
+        .post(`${base}/photos`)
+        .set('Authorization', auth)
+        .attach('file', png, name)
+        .expect(201);
+      ids.push(uploaded.body.id as string);
+    }
+    const [a, b] = ids;
+    const coverAndListing = async () => {
+      const gallery = await request(server)
+        .get(`${base}/photos`)
+        .set('Authorization', auth)
+        .expect(200);
+      const listing = await request(server)
+        .get(`${base}/listing`)
+        .set('Authorization', auth)
+        .expect(200);
+      return {
+        cover: gallery.body.find((row: { isCover: boolean }) => row.isCover)?.id,
+        listed: listing.body.photos.map(
+          (row: { media_id: string }) => row.media_id,
+        ),
+        revision: listing.body.revision as number,
+      };
+    };
+
+    const listing = await request(server)
+      .post(`${base}/listing`)
+      .set('Authorization', auth)
+      .send({
+        id: randomUUID(),
+        expected_stock_purchase_id: created.purchase.id,
+      })
+      .expect(201);
+    await request(server)
+      .patch(`${base}/listing`)
+      .set('Authorization', auth)
+      .send({ expected_revision: listing.body.revision, photo_ids: [b, a] })
+      .expect(200);
+    const patched = await coverAndListing();
+    expect(patched).toMatchObject({ cover: b, listed: [b, a] });
+
+    await request(server)
+      .put(`${base}/photos/reorder`)
+      .set('Authorization', auth)
+      .send({ mediaIds: [a, b] })
+      .expect(200);
+    const sorted = await coverAndListing();
+    expect(sorted).toMatchObject({ cover: a, listed: [a, b] });
+    expect(sorted.revision).toBeGreaterThan(patched.revision);
+
+    await request(server)
+      .post(`${base}/photos/${b}/set-cover`)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(await coverAndListing()).toMatchObject({ cover: b, listed: [b, a] });
+  }, 60_000);
+
   it('purges stored photo objects for a vehicle prefix', async () => {
     const created = await suite.createAndReceive({
       vin: vin('PHOTO-PURGE'),

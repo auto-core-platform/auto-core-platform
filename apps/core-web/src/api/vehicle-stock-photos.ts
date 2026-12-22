@@ -2,16 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
+import { vehicleListingKeys } from './vehicle-listing'
 import { vehicleStockKeys } from './vehicle-stock'
+import { vehicleStockPhotoKeys } from './vehicle-stock-photo-keys'
 
 export type VehicleMediaDto = components['schemas']['VehicleMediaDto']
-
-export const vehicleStockPhotoKeys = {
-  all: ['vehicle-stock-photos'] as const,
-  list: (vehicleId: string) => [...vehicleStockPhotoKeys.all, vehicleId] as const,
-  thumbnail: (vehicleId: string, photoId: string) =>
-    [...vehicleStockPhotoKeys.all, 'thumbnail', vehicleId, photoId] as const,
-}
 
 function photosUrl(vehicleId: string, suffix = ''): string {
   return `/api/vehicle-stock/${vehicleId}/photos${suffix}`
@@ -60,14 +55,18 @@ export function useVehiclePhotoThumbnail(vehicleId: string, photoId: string) {
   })
 }
 
-/** Reloads the gallery and the stock list (cover thumbnail) after a change. */
+/** Reloads gallery, stock list (cover thumbnail) and listing after a change: the API keeps them in step. */
 export function useInvalidateVehiclePhotos(vehicleId: string) {
   const queryClient = useQueryClient()
-  return () =>
-    Promise.all([
+  return () => {
+    // A cached listing that nobody shows would open with the old photo order.
+    queryClient.removeQueries({ queryKey: vehicleListingKeys.detail(vehicleId), type: 'inactive' })
+    return Promise.all([
       queryClient.invalidateQueries({ queryKey: vehicleStockPhotoKeys.list(vehicleId) }),
       queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all }),
+      queryClient.invalidateQueries({ queryKey: vehicleListingKeys.detail(vehicleId) }),
     ])
+  }
 }
 
 export async function uploadVehiclePhoto(vehicleId: string, file: File): Promise<VehicleMediaDto> {

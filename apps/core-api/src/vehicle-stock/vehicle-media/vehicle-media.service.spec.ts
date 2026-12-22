@@ -80,9 +80,7 @@ describe('VehicleMediaService', () => {
       readObject: jest.fn(),
       storeProcessedObject: jest
         .fn()
-        .mockImplementation(async (params) =>
-          `key/${params.variantName}.jpg`,
-        ),
+        .mockImplementation(async (params) => `key/${params.variantName}.jpg`),
       deleteObjects: jest.fn(),
       deleteVehicleMediaPrefix: jest.fn(),
       deleteTenantVehicleMediaPrefix: jest.fn(),
@@ -113,7 +111,10 @@ describe('VehicleMediaService', () => {
     }).compile();
 
     service = moduleRef.get(VehicleMediaService);
-    prisma.vehicle.findFirst.mockResolvedValue({ id: vehicleId, site_id: siteId });
+    prisma.vehicle.findFirst.mockResolvedValue({
+      id: vehicleId,
+      site_id: siteId,
+    });
   });
 
   it('rejects reorder lists with foreign photo ids', async () => {
@@ -123,38 +124,47 @@ describe('VehicleMediaService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('enforces a single cover when setting cover', async () => {
+  it('moves the new cover to the front and keeps it the only cover', async () => {
     prisma.vehicleMedia.findFirst.mockResolvedValue({
-      id: 'photo-b',
-      tenant_id: tenantId,
-      vehicle_id: vehicleId,
-    });
-    prisma.vehicleMedia.update.mockResolvedValue({
       id: 'photo-b',
       vehicle_id: vehicleId,
       site_id: siteId,
       sort_order: 1,
-      is_cover: true,
-      content_type: 'image/jpeg',
-      width: 10,
-      height: 10,
-      content_sha256: 'a'.repeat(64),
+      is_cover: false,
       variant_storage_keys: {},
-      created_by_user_id: 'user-1',
       createdAt: new Date(),
       updatedAt: new Date(),
     });
+    prisma.vehicleMedia.findMany.mockResolvedValue([
+      { id: 'photo-a' },
+      { id: 'photo-b' },
+    ]);
+    prisma.vehicleMedia.updateMany.mockResolvedValue({ count: 1 });
 
-    await service.setCover(vehicleId, 'photo-b');
-
-    expect(prisma.vehicleMedia.updateMany).toHaveBeenCalledWith({
-      where: {
-        tenant_id: tenantId,
-        vehicle_id: vehicleId,
-        is_cover: true,
+    await expect(service.setCover(vehicleId, 'photo-b')).resolves.toMatchObject(
+      {
+        id: 'photo-b',
+        isCover: true,
+        sortOrder: 0,
       },
-      data: { is_cover: false },
-    });
+    );
+
+    expect(
+      prisma.vehicleMedia.updateMany.mock.calls.map(([args]) => args),
+    ).toEqual([
+      {
+        where: { tenant_id: tenantId, vehicle_id: vehicleId, is_cover: true },
+        data: { is_cover: false },
+      },
+      {
+        where: { tenant_id: tenantId, vehicle_id: vehicleId, id: 'photo-b' },
+        data: { sort_order: 0, is_cover: true },
+      },
+      {
+        where: { tenant_id: tenantId, vehicle_id: vehicleId, id: 'photo-a' },
+        data: { sort_order: 1, is_cover: false },
+      },
+    ]);
   });
 
   it('strips EXIF when uploading a GPS fixture', async () => {
@@ -162,7 +172,9 @@ describe('VehicleMediaService', () => {
     const before = await sharp(source).metadata();
     expect(exifHasGpsIfd(before.exif!)).toBe(true);
 
-    prisma.vehicleMedia.aggregate.mockResolvedValue({ _max: { sort_order: 0 } });
+    prisma.vehicleMedia.aggregate.mockResolvedValue({
+      _max: { sort_order: 0 },
+    });
     prisma.vehicleMedia.count.mockResolvedValue(1);
     prisma.vehicleMedia.create.mockImplementation(async ({ data }) => ({
       ...data,
@@ -208,7 +220,9 @@ describe('VehicleMediaService', () => {
 
   it('best-effort deletes uploaded objects when the DB insert fails', async () => {
     const source = await readFile(gpsFixture);
-    prisma.vehicleMedia.aggregate.mockResolvedValue({ _max: { sort_order: 0 } });
+    prisma.vehicleMedia.aggregate.mockResolvedValue({
+      _max: { sort_order: 0 },
+    });
     prisma.vehicleMedia.count.mockResolvedValue(0);
     prisma.$transaction.mockRejectedValue(new Error('unique cover conflict'));
 
@@ -233,7 +247,9 @@ describe('VehicleMediaService', () => {
 
   it('surfaces upload and cleanup failures together when both fail', async () => {
     const source = await readFile(gpsFixture);
-    prisma.vehicleMedia.aggregate.mockResolvedValue({ _max: { sort_order: 0 } });
+    prisma.vehicleMedia.aggregate.mockResolvedValue({
+      _max: { sort_order: 0 },
+    });
     prisma.vehicleMedia.count.mockResolvedValue(0);
     prisma.$transaction.mockRejectedValue(new Error('unique cover conflict'));
     storage.deleteObjects.mockRejectedValue(new Error('cleanup failed'));
@@ -259,23 +275,17 @@ describe('VehicleMediaService', () => {
       variant_storage_keys: {},
       is_cover: true,
     };
-    prisma.vehicleMedia.findFirst
-      .mockResolvedValueOnce(row)
-      .mockResolvedValueOnce({ ...row, is_cover: true })
-      .mockResolvedValueOnce({ id: 'next-photo', sort_order: 1 });
+    prisma.vehicleMedia.findFirst.mockResolvedValue(row);
+    prisma.vehicleMedia.findMany.mockResolvedValue([{ id: 'next-photo' }]);
+    prisma.vehicleMedia.updateMany.mockResolvedValue({ count: 1 });
     storage.deleteObjects.mockResolvedValue(undefined);
-    prisma.vehicleMedia.delete.mockResolvedValue(row);
-    prisma.vehicleMedia.update.mockResolvedValue({
-      id: 'next-photo',
-      is_cover: true,
-    });
 
     await service.remove(vehicleId, 'cover-photo');
 
     expect(prisma.$transaction).toHaveBeenCalled();
-    expect(prisma.vehicleMedia.update).toHaveBeenCalledWith({
-      where: { tenant_id: tenantId, id: 'next-photo' },
-      data: { is_cover: true },
+    expect(prisma.vehicleMedia.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: tenantId, vehicle_id: vehicleId, id: 'next-photo' },
+      data: { sort_order: 0, is_cover: true },
     });
   });
 
@@ -323,7 +333,11 @@ describe('VehicleMediaService', () => {
   }, 30_000);
 
   it.each([
-    ['a damaged JPEG', Buffer.from([0xff, 0xd8, 0, 1]), 'VEHICLE_PHOTO_UNREADABLE'],
+    [
+      'a damaged JPEG',
+      Buffer.from([0xff, 0xd8, 0, 1]),
+      'VEHICLE_PHOTO_UNREADABLE',
+    ],
     ['a PDF', Buffer.from('%PDF-1.7'), 'VEHICLE_PHOTO_TYPE_UNSUPPORTED'],
   ])('refuses %s with a reason code', async (_label, bytes, code) => {
     await expect(

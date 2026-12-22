@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { VehicleMediaDto } from '@/api/vehicle-stock-photos'
 import { Badge } from '@/components/ui/badge'
@@ -41,10 +41,16 @@ export function ListingPhotoSection({
   issues: ReactNode
 }) {
   const { t } = useTranslation('vehicleStock')
+  // The first listing photo is the cover, also while the new order is still being saved.
+  const coverId = listed[0]?.id
+  const shown = useMemo(
+    () => (coverId ? photos.map((photo) => ({ ...photo, isCover: photo.id === coverId })) : photos),
+    [coverId, photos],
+  )
   const actions = useVehiclePhotoActions({
     vehicleId,
     entity: 'vehicle_listing',
-    photos,
+    photos: shown,
     sortable: false,
     handlers,
   })
@@ -64,7 +70,7 @@ export function ListingPhotoSection({
       />
       <div className="mr-auto flex items-center gap-2 text-sm">
         <span className="font-medium">{label}</span>
-        {photo.isCover ? <Badge>{t('vehiclePhotos.cover')}</Badge> : null}
+        {(coverId ? photo.id === coverId : photo.isCover) ? <Badge>{t('vehiclePhotos.cover')}</Badge> : null}
       </div>
       <div className="flex flex-wrap gap-2">
         {buttons}
