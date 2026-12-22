@@ -295,7 +295,32 @@
       "lockedHint": "Lines can no longer be changed once invoiced. Corrections go through a credit note.",
       "discountLine": "Discount {{value}}",
       "subtotal": "Subtotal",
-      "discountTotal": "Total discount"
+      "discountTotal": "Total discount",
+      "conflict": {
+        "title": "Order was changed",
+        "titleBy": "Order was changed by {{name}}",
+        "body": "New version loaded, your entries are kept.",
+        "save": "Save my changes",
+        "changed": "{{line}}: theirs {{values}}",
+        "removed": "{{line}}: removed by them",
+        "kept": "{{line}}: changed by them, kept",
+        "otherArticle": "different",
+        "noDiscount": "none",
+        "fields": {
+          "description": "Text",
+          "article": "Article",
+          "quantity": "Quantity",
+          "price": "Price",
+          "tax": "VAT",
+          "discount": "Discount"
+        }
+      },
+      "leave": {
+        "title": "Changes not saved",
+        "message": "Your lines are not saved yet.",
+        "stay": "Stay here",
+        "discard": "Discard and leave"
+      }
     },
     "create": {
       "backAria": "Go back",
