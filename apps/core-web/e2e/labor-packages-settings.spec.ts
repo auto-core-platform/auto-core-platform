@@ -100,12 +100,12 @@ test.describe('Labor packages and shop supplies settings', () => {
   });
 
   const capCases = [
-    { language: 'de', percent: '3,5', typed: '1.500', saved: 1500, shown: '1.500,00', name: 'shop-supplies-cap-1500-reload-de-375' },
-    { language: 'de', percent: '3,5', typed: '1.200,50', saved: 1200.5, shown: '1.200,50', name: 'shop-supplies-cap-1200-50-reload-de-375' },
-    { language: 'en', percent: '3.5', typed: '1,500', saved: 1500, shown: '1,500.00', name: 'shop-supplies-cap-1500-reload-en-375' },
+    { language: 'de', percent: '3,5', typed: '1.500', saved: 1500, shown: '1.500,00', slug: '1500' },
+    { language: 'de', percent: '3,5', typed: '1.200,50', saved: 1200.5, shown: '1.200,50', slug: '1200-50' },
+    { language: 'en', percent: '3.5', typed: '1,500', saved: 1500, shown: '1,500.00', slug: '1500' },
   ] as const;
 
-  for (const { language, percent, typed, saved, shown, name } of capCases) {
+  for (const { language, percent, typed, saved, shown, slug } of capCases) {
     test(`AUT-3392 WHEN the ${language} cap ${typed} is saved and the page reloads THEN it shows ${shown}`, async ({
       page,
     }, testInfo) => {
@@ -132,7 +132,7 @@ test.describe('Labor packages and shop supplies settings', () => {
       await expect(page.locator('#shop-supplies-cap')).toHaveValue(shown);
       await expect(page.locator('#shop-supplies-percent')).toHaveValue(percent);
       await page.locator('#shop-supplies-cap').scrollIntoViewIfNeeded();
-      await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
+      await testInfo.attach(`shop-supplies-cap-${slug}-reload-${language}-375`, { body: await page.screenshot(), contentType: 'image/png' });
       expect(problems).toEqual([]);
     });
   }
