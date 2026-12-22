@@ -63,18 +63,19 @@ export function invoiceFieldState(input: {
   }
 }
 
-/** PATCH body: only what differs from the loaded settings (AUT-3467); a lock date alone leaves the number series alone. */
+/**
+ * PATCH body: only what differs from the loaded settings (AUT-3467); a lock date alone leaves the number series alone.
+ * Prefix and number travel together: the API checks the number the user sees in the field and preview (AUT-3468).
+ */
 export function financeSavePayload(
   form: { invoice_prefix: string; next_invoice_number: number; lock_date: string },
   initial: { invoice_prefix: string; next_invoice_number: number; lock_date: string },
 ) {
-  const prefixChanged = form.invoice_prefix !== initial.invoice_prefix
-  const nextNumberChanged = form.next_invoice_number !== initial.next_invoice_number
+  const seriesChanged =
+    form.invoice_prefix !== initial.invoice_prefix || form.next_invoice_number !== initial.next_invoice_number
   const lockDateChanged = form.lock_date !== '' && form.lock_date !== initial.lock_date
   return {
-    // The API reads the number against the prefix, so a changed number travels with its prefix.
-    ...((prefixChanged || nextNumberChanged) && { invoice_prefix: form.invoice_prefix }),
-    ...(nextNumberChanged && { next_invoice_number: form.next_invoice_number }),
+    ...(seriesChanged && { invoice_prefix: form.invoice_prefix, next_invoice_number: form.next_invoice_number }),
     ...(lockDateChanged && { lock_date: form.lock_date }),
   }
 }

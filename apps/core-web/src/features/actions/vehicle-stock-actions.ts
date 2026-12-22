@@ -68,6 +68,8 @@ export type VehicleSaleActionRecord = {
   invoiceId?: string
   /** Pre-built summary lines for the finalize confirmation. */
   confirmSummary?: string
+  /** The buyer is blocked for invoicing (AUT-3573). */
+  buyerBlocked?: boolean
 }
 
 export type VehicleSaleActionContext = {
@@ -371,7 +373,7 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
     icon: CheckCircle2,
     isAllowed: canOpenVehicleStock,
     isEnabled: (record) =>
-      Boolean(record.id) && record.isDraft && !record.isFinalizing && !record.isSaving,
+      Boolean(record.id) && record.isDraft && !record.isFinalizing && !record.isSaving && !record.buyerBlocked,
     whenUnavailable: 'disable',
     confirm: (record) => ({
       title: t('sale.confirm.title'),

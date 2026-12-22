@@ -102,6 +102,27 @@ export function useCreateInventoryCount() {
   })
 }
 
+/**
+ * One-off status read after a failed post; undefined on any failure. Not a refetch of the detail
+ * query: that would put the page's query into error and never settles while the browser is offline.
+ */
+export function useReadInventoryCountStatus(countId: string) {
+  const queryClient = useQueryClient()
+  return async (): Promise<InventoryCountStatus | undefined> => {
+    try {
+      const response = await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}`)
+      if (!response.ok) return undefined
+      const count = (await response.json()) as InventoryCount
+      queryClient.setQueryData(inventoryCountKeys.detail(countId), count)
+      // Not awaited: the dialog must not wait for the list.
+      void queryClient.invalidateQueries({ queryKey: inventoryCountKeys.list() })
+      return count.status
+    } catch {
+      return undefined
+    }
+  }
+}
+
 export type InventoryCountAction = 'open' | 'finish' | 'complete' | 'post' | 'cancel'
 
 /** An action, or completing with the user's decision to record uncounted lines as 0. */

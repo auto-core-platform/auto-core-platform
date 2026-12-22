@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BayKind, TyreSeason, WorkshopOrderStatus } from '@prisma/client';
+import {
+  BayKind,
+  LeaveDayPart,
+  TyreSeason,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 import { WorkshopOpeningHourDto } from './workshop-settings.dto.js';
 
@@ -86,6 +91,9 @@ export class PlannerEmployeeAwayDto {
 
   @ApiProperty()
   leaveId!: string;
+
+  @ApiPropertyOptional({ enum: LeaveDayPart, enumName: 'LeaveDayPart' })
+  dayPart?: LeaveDayPart;
 }
 
 /** AUT-1895: a verified online request that holds a bay for a time window. */

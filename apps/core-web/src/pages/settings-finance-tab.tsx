@@ -30,6 +30,7 @@ import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-se
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
+import { INVOICE_NUMBER_ALREADY_USED_CODE } from '@/lib/invoice-number-taken'
 import { FinanceLegalEntityPicker } from './settings-finance-legal-entity-picker'
 import {
     MAX_NEXT_INVOICE_NUMBER,
@@ -52,15 +53,15 @@ function useInvoiceServerErrors(fallbackMessage: string) {
         nextNumberServerError: nextNumber,
         prefixServerError: prefix,
         clearNextNumberError: () => setNextNumber(null),
-        clearPrefixError: () => setPrefix(null),
         reset,
         /** Shows a known API code at its field; returns false when the error is something else. */
         showApiError: (error: unknown): boolean => {
             const code = normalizeApiError(error)?.code
             const message = getErrorMessage(error, fallbackMessage)
-            if (code === 'INVOICE_NEXT_NUMBER_TOO_LOW') setNextNumber(message)
+            const atNextNumber = code === 'INVOICE_NEXT_NUMBER_TOO_LOW' || code === INVOICE_NUMBER_ALREADY_USED_CODE
+            if (atNextNumber) setNextNumber(message)
             if (code === 'INVOICE_PREFIX_IN_USE') setPrefix(message)
-            return code === 'INVOICE_NEXT_NUMBER_TOO_LOW' || code === 'INVOICE_PREFIX_IN_USE'
+            return atNextNumber || code === 'INVOICE_PREFIX_IN_USE'
         },
     }
 }
@@ -165,7 +166,8 @@ export function useFinanceSettingsForm(initialLegalEntityId?: string) {
         prefixError,
         nextNumberError,
         clearNextNumberError: serverErrors.clearNextNumberError,
-        clearPrefixError: serverErrors.clearPrefixError,
+        // Both series errors depend on the prefix, so editing it drops them.
+        clearSeriesErrors: resetServerErrors,
         legalEntities,
         selectedLegalEntityId: pickedLegalEntityId ?? settings?.legal_entity_id ?? '',
         selectLegalEntity: setPickedLegalEntityId,
@@ -254,7 +256,7 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                                 aria-invalid={form.prefixError ? true : undefined}
                                 aria-describedby="prefix-error"
                                 onChange={e => {
-                                    form.clearPrefixError()
+                                    form.clearSeriesErrors()
                                     setFormState(prev => ({ ...prev, invoice_prefix: e.target.value }))
                                 }}
                             />

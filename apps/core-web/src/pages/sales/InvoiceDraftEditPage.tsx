@@ -211,12 +211,14 @@ export default function InvoiceDraftEditPage() {
           note={invoiceCustomerNote(draft.invoice)}
           buildPayload={buildPayload}
           draftNotesRef={draftNotesRef}
+          coverUnsaved={autosave.coverUnsaved}
         />
 
         <InvoiceInternalNote
           invoiceId={draft.invoice.id}
           note={invoiceInternalNote(draft.invoice)}
           buildPayload={buildPayload}
+          coverUnsaved={autosave.coverUnsaved}
         />
 
         <div className="flex justify-end border-t pt-8">
@@ -242,6 +244,7 @@ export default function InvoiceDraftEditPage() {
         onOpenChange={finalize.handleOpenChange}
         isFinalizing={finalize.isFinalizing}
         errorMessage={finalize.errorMessage}
+        errorSettingsPath={finalize.errorSettingsPath}
         onConfirm={finalize.confirm}
         customerBlockLevel={editor.customer?.block_level}
         customerBlockReason={editor.customer?.block_reason}

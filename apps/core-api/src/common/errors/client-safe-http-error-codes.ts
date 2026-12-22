@@ -409,6 +409,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_QUANTITY_TOO_MANY_DECIMALS',
   'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',
   'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
+  'PURCHASE_INVOICE_EXPORT_TAX_RATE_INVALID',
   'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
   'PURCHASE_ORDER_ITEM_NOT_FOUND',
   'PURCHASE_ORDER_NOT_FOUND',
@@ -491,6 +492,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_TRANSFER_SHIP_LINE_MISSING',
   'STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED',
   'STOCK_TRANSFER_SHIP_SOURCE_REQUIRED',
+  'STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH',
   'STOCK_TRANSFER_DUPLICATE_LINE',
   'STOCK_TRANSFER_SITE_INACTIVE',
   'STOCK_TRANSFER_CROSS_LEGAL_ENTITY',
@@ -578,6 +580,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD',
   // Selling a reserved vehicle to someone else: the sale page names the reserving customer.
   'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
+  // AUT-3573: a buyer blocked for invoicing gets no vehicle invoice.
+  'VEHICLE_SALE_CUSTOMER_BLOCKED',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
   'SCHEDULED_ORDER_DECISION_REQUIRED',
@@ -588,6 +592,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SITE_DEACTIVATION_BLOCKED',
   // The mechanic task detail names the open part lines; the complete button is disabled with the same gate.
   'MECHANIC_TASK_PARTS_OPEN',
+  // AUT-3190: the §57a checklist is incomplete; the complete dialog shows the same counts.
+  'WORKSHOP_INSPECTION_ITEMS_OPEN',
+  'WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING',
   // Leave booking gates (AUT-1415). The leave dialog shows the message inline.
   'LEAVE_END_BEFORE_START',
   'LEAVE_SPANS_TWO_YEARS',
@@ -646,6 +653,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ATTENDANCE_SHIFT_INVALID',
   'ATTENDANCE_SHIFT_TOO_LONG',
   'CUSTOMER_BILL_TO_SELF',
+  'CUSTOMER_EMAIL_IN_USE',
   'CUSTOMER_EMAIL_TAKEN',
   // AUT-3042: work schedule version date conflicts.
   'HR_WORK_SCHEDULE_VERSION_CONFLICT',
@@ -701,6 +709,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_PART_REQUEST_NOT_OPEN',
   'WORKSHOP_PART_NOT_STAGED',
   'WORKSHOP_PART_NOT_ISSUED',
+  'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT',
+  'WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE',
+  'WORKSHOP_LINE_HAS_STAGED_PARTS',
+  'WORKSHOP_TASK_HAS_CONSUMED_PARTS',
+  'WORKSHOP_TASK_HAS_STAGED_PARTS',
+  'WORKSHOP_TASK_HAS_PARTS_HISTORY',
+  'WORKSHOP_PART_RETURN_QUANTITY_INVALID',
   'WORKSHOP_SCHEDULE_DAY_CLOSED',
   'WORKSHOP_SCHEDULE_FIELDS_REQUIRED',
   'WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED',
@@ -767,6 +782,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_PREFIX_INVALID',
   'INVOICE_PREFIX_IN_USE',
   'INVOICE_NEXT_NUMBER_TOO_LOW',
+  'INVOICE_NUMBER_ALREADY_USED',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
@@ -813,6 +829,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'FISCAL_REGISTER_MISSING',
   'SETTLEMENT_NOT_IN_SLICE',
   'SETTLEMENT_NOTHING_OUTSTANDING',
+  'SETTLEMENT_AMOUNT_INVALID',
+  'SETTLEMENT_AMOUNT_EXCEEDS_OUTSTANDING',
   'CURRENCY_UNSUPPORTED',
   'SETTLEMENT_AMOUNT_MISMATCH',
   'VAT_CONTAINER_UNSUPPORTED',
@@ -955,6 +973,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_VERSION_NOT_SENT',
   'ESTIMATE_VERSION_SUPERSEDED',
   'GEWAEHRLEISTUNG_RULE_NOT_AVAILABLE',
+  'IMPORT_AMBIGUOUS_NUMBER_FORMAT',
   'IMPORT_AMBIGUOUS_VENDOR',
   'IMPORT_APPLY_FAILED',
   'IMPORT_APPLY_IN_PROGRESS',
@@ -1415,6 +1434,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
+  // AUT-3475: the value the import asks about ("1.200") and its column.
+  IMPORT_AMBIGUOUS_NUMBER_FORMAT: ['value', 'column'],
   // AUT-2532: the customer to open when the estimate send is refused for an incomplete address.
   ESTIMATE_CUSTOMER_INCOMPLETE: ['customerId'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
@@ -1505,6 +1526,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   PLATFORM_TENANT_SLUG_TAKEN: ['existingTenantName', 'suggestedSlug'],
   // Highest issued invoice number of the sequence, so the field can name it (AUT-1652).
   INVOICE_NEXT_NUMBER_TOO_LOW: ['highestIssued'],
+  // Taken number, next free one and the legal entity whose series is meant (AUT-3468).
+  INVOICE_NUMBER_ALREADY_USED: [
+    'takenNumber',
+    'nextFreeNumber',
+    'legalEntityId',
+  ],
   // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [
@@ -1575,6 +1602,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
+  // AUT-3190: number of checklist points without a verdict.
+  WORKSHOP_INSPECTION_ITEMS_OPEN: ['open'],
   // The task the mechanic is already clocked in on, so the client can offer to switch.
   LABOR_ENTRY_ALREADY_OPEN: ['runningTaskId'],
   // Comma-joined part lines (number, description, quantity) that block completing a workshop task.
@@ -1671,6 +1700,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STOCK_TRANSFER_SHIP_LINE_MISSING: ['lineId', 'sku'],
   STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED: ['lineId', 'sku'],
   STOCK_TRANSFER_SHIP_SOURCE_REQUIRED: ['lineId', 'sku'],
+  STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH: [
+    'lineId',
+    'sku',
+    'assigned',
+    'requested',
+  ],
   STOCK_TRANSFER_DUPLICATE_LINE: ['lineId'],
   // Names how many lines still have no count entry.
   INVENTORY_COUNT_UNCOUNTED_LINES: ['uncountedCount'],

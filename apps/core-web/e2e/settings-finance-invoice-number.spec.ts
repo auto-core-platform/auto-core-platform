@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_SETTINGS } from './helpers/de-settings';
+import deSettings from '../../../locales/de/settings.json' with { type: 'json' };
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
 import { createMockFinanceSettings } from './utils/mock-factories';
 
@@ -11,6 +12,14 @@ const TOO_LOW = {
   code: 'INVOICE_NEXT_NUMBER_TOO_LOW',
   message: 'next_invoice_number (5) must be greater than the highest issued invoice number (10) for 2026.',
   highestIssued: '10',
+};
+
+const TAKEN = {
+  statusCode: 409,
+  code: 'INVOICE_NUMBER_ALREADY_USED',
+  message: 'Invoice number RE-2026-0001 is already used. Free from 79.',
+  takenNumber: 'RE-2026-0001',
+  nextFreeNumber: '79',
 };
 
 /** Collects console/page errors, failed requests and 4xx/5xx responses, except the intended 409. */
@@ -39,6 +48,8 @@ type OpenOptions = {
   settings?: Parameters<typeof createMockFinanceSettings>[0];
   /** PATCH answer: the intended 409 unless a test needs the saved settings back. */
   patchOk?: boolean;
+  /** Body of that 409. */
+  patchError?: Record<string, unknown>;
 };
 
 async function openFinanceSettings(page: Page, patchPayloads: unknown[], options: OpenOptions = {}) {
@@ -55,18 +66,18 @@ async function openFinanceSettings(page: Page, patchPayloads: unknown[], options
   await page.clock.setFixedTime(new Date(options.now ?? '2026-12-06T10:00:00'));
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
-      const body = route.request().postDataJSON() as { lock_date?: string; next_invoice_number?: number };
+      const body = route.request().postDataJSON() as {
+        lock_date?: string;
+        invoice_prefix?: string;
+        next_invoice_number?: number;
+      };
       patchPayloads.push(body);
       if (options.patchOk) {
-        settings = {
-          ...settings,
-          ...(body.next_invoice_number && { next_invoice_number: body.next_invoice_number }),
-        };
-        settings = { ...settings, ...(body.lock_date && { lock_date: `${body.lock_date}T00:00:00.000Z` }) };
+        settings = { ...settings, ...body, ...(body.lock_date && { lock_date: `${body.lock_date}T00:00:00.000Z` }) };
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(settings) });
         return;
       }
-      await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(TOO_LOW) });
+      await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(options.patchError ?? TOO_LOW) });
       return;
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(settings) });
@@ -101,6 +112,54 @@ for (const width of [1280, 375]) {
 
       await nextNumber.fill('11');
       await expect(fieldError).toBeHidden();
+      expect(problems).toEqual([]);
+    });
+
+    test('AUT-3468: a prefix hitting issued numbers is rejected and names the next free number', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
+      const patchPayloads: unknown[] = [];
+      await openFinanceSettings(page, patchPayloads, { patchError: TAKEN });
+
+      const prefix = page.getByLabel(DE_SETTINGS.finance.invoicing.prefix);
+      const nextNumber = page.getByLabel(DE_SETTINGS.finance.invoicing.nextNumber);
+      await prefix.fill('RE-2026-');
+      await nextNumber.fill('1');
+      await page.getByRole('button', { name: DE_SETTINGS.finance.saveChanges }).click();
+
+      const fieldError = page.getByRole('alert').filter({ hasText: 'RE-2026-0001' });
+      await expect(fieldError).toHaveText(
+        deErrors.codes.INVOICE_NUMBER_ALREADY_USED.replace('{{takenNumber}}', 'RE-2026-0001').replace('{{nextFreeNumber}}', '79'),
+      );
+      await expect(nextNumber).toHaveAttribute('aria-invalid', 'true');
+      expect(patchPayloads).toEqual([{ invoice_prefix: 'RE-2026-', next_invoice_number: 1 }]);
+      await testInfo.attach(`finance-invoice-number-taken-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
+
+      // Editing the prefix drops the message, it belonged to the old series.
+      await prefix.fill('RE-{YYYY}-');
+      await expect(fieldError).toBeHidden();
+      expect(problems).toEqual([]);
+    });
+
+    test('AUT-3468: changing only the prefix sends the shown free number and saves', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
+      const patchPayloads: unknown[] = [];
+      await openFinanceSettings(page, patchPayloads, { settings: { next_invoice_number: 79 }, patchOk: true });
+
+      const prefix = page.getByLabel(DE_SETTINGS.finance.invoicing.prefix);
+      await prefix.fill('RE-2026-');
+      await expect(page.getByTestId('invoice-number-preview')).toHaveText('Nächste Rechnung: RE-2026-0079');
+      await page.getByRole('button', { name: DE_SETTINGS.finance.saveChanges }).click();
+
+      await expect(page.getByText(deSettings.finance.toast.updated)).toBeVisible();
+      expect(patchPayloads).toEqual([{ invoice_prefix: 'RE-2026-', next_invoice_number: 79 }]);
+      await expect(prefix).toHaveValue('RE-2026-');
+      await testInfo.attach(`finance-prefix-only-saved-de-${width}`, {
+        body: await page.screenshot({ fullPage: true, animations: 'disabled' }),
+        contentType: 'image/png',
+      });
       expect(problems).toEqual([]);
     });
 

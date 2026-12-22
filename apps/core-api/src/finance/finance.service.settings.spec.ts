@@ -24,10 +24,12 @@ function build(
     salesLock?: Date | null;
     workshopLock?: Date | null;
     entities?: Array<{ id: string }>;
+    invoiceNumbers?: string[];
   } = {},
 ) {
   const fake = createFinanceFakeTx({
     tenantId: TENANT_ID,
+    invoiceNumbers: options.invoiceNumbers,
     entities: options.entities ?? [{ id: LE_SALES }, { id: LE_WORKSHOP }],
     sites: { [SITE_SALES]: LE_SALES, [SITE_WORKSHOP]: LE_WORKSHOP },
     entityRows: options.entities
@@ -370,20 +372,33 @@ describe('FinanceService settings per legal entity (AUT-1651)', () => {
       ).toBeLessThan(mocks.invoice.findMany.mock.invocationCallOrder[0]);
     });
 
-    it('raises the counter when the prefix changes back to one with higher numbers', async () => {
-      const ctx = withSequence(2);
-      issue(ctx, `ALT-${YEAR}-0040`);
-      await ctx.service.updateSettings({ invoice_prefix: 'ALT-{YYYY}-' });
-      expect(ctx.sequenceRows[0].current).toBe(40);
+    it('takes back a number with more than six digits only above the issued one', async () => {
+      const ctx = withSequence(1_000_000);
+      issue(ctx, `RE-${YEAR}-1000000`);
+      await expect(
+        ctx.service.updateSettings({ next_invoice_number: 500 }),
+      ).rejects.toMatchObject({ response: { highestIssued: '1000000' } });
     });
 
-    it('creates a counter above issued numbers when the new prefix has none', async () => {
-      const ctx = build();
-      issue(ctx, 'ALT-0007');
-      await ctx.service.updateSettings({ invoice_prefix: 'ALT-' });
-      expect(ctx.sequenceRows).toEqual([
-        expect.objectContaining({ year: 0, current: 7 }),
-      ]);
+    it('ignores a longer number the series never counted to', async () => {
+      const ctx = withSequence(3);
+      issue(ctx, `RE-${YEAR}-20260001`);
+      await ctx.service.updateSettings({ next_invoice_number: 2 });
+      expect(ctx.sequenceRows[0].current).toBe(1);
+    });
+
+    it('rejects a prefix change back to one with higher numbers and keeps the counter', async () => {
+      const ctx = withSequence(2);
+      issue(ctx, `ALT-${YEAR}-0040`);
+      await expect(
+        ctx.service.updateSettings({ invoice_prefix: 'ALT-{YYYY}-' }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'INVOICE_NUMBER_ALREADY_USED',
+          nextFreeNumber: '41',
+        },
+      });
+      expect(ctx.sequenceRows[0].current).toBe(2);
     });
 
     it('keeps the counter when the new prefix has no higher number', async () => {
@@ -611,5 +626,79 @@ describe('invoice number in the new year (AUT-3467)', () => {
     await expect(service.getSettings(LE_SALES)).resolves.toMatchObject({
       next_invoice_number: 2,
     });
+  });
+});
+
+describe('number series against issued invoices (AUT-3468)', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const year = calendarYearInTimeZone(NOW, 'Europe/Vienna');
+  const issued = Array.from(
+    { length: 78 },
+    (_, index) => `RE-${year}-${String(index + 1).padStart(4, '0')}`,
+  );
+
+  it('rejects a literal year prefix whose first number is taken and names the free one', async () => {
+    const { service, row, mocks } = build({ invoiceNumbers: issued });
+
+    await expect(
+      service.updateSettings({
+        invoice_prefix: `RE-${year}-`,
+        next_invoice_number: 1,
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: {
+        code: 'INVOICE_NUMBER_ALREADY_USED',
+        takenNumber: `RE-${year}-0001`,
+        nextFreeNumber: '79',
+        legalEntityId: LE_SALES,
+      },
+    });
+    expect(row(LE_SALES)?.invoice_prefix).toBe('RE-{YYYY}-');
+    expect(mocks.invoice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: TENANT_ID }),
+      }),
+    );
+  });
+
+  it('rejects a changed prefix alone when its circle starts at a taken number', async () => {
+    const { service } = build({ invoiceNumbers: issued });
+
+    await expect(
+      service.updateSettings({ invoice_prefix: `RE-${year}-` }),
+    ).rejects.toMatchObject({
+      response: { code: 'INVOICE_NUMBER_ALREADY_USED', nextFreeNumber: '79' },
+    });
+  });
+
+  it('accepts the named free number', async () => {
+    const { service, row } = build({ invoiceNumbers: issued });
+
+    await service.updateSettings({
+      invoice_prefix: `RE-${year}-`,
+      next_invoice_number: 79,
+    });
+
+    expect(row(LE_SALES)?.invoice_prefix).toBe(`RE-${year}-`);
+  });
+
+  it('accepts a prefix without issued invoices and ignores other digit formats', async () => {
+    const { service, row } = build({
+      invoiceNumbers: [`AR-${year}0001`, 'AR-1', 'AR-X'],
+    });
+
+    await service.updateSettings({
+      invoice_prefix: 'AR-',
+      next_invoice_number: 1,
+    });
+
+    expect(row(LE_SALES)?.invoice_prefix).toBe('AR-');
   });
 });

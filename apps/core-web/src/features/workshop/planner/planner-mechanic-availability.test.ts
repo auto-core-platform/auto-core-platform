@@ -13,7 +13,14 @@ const mechanics = [
   { id: 'm-free', name: 'Grok' },
 ]
 // 2026-12-07 is a Monday; Vienna is UTC+1 in December.
-const base = { mechanics, openings, holidays: [], timezone: 'Europe/Vienna', date: '2026-12-07' }
+const base = {
+  mechanics,
+  openings,
+  holidays: [],
+  timezone: 'Europe/Vienna',
+  date: '2026-12-07',
+  slot: { startAt: '2026-12-07T13:00:00Z', endAt: '2026-12-07T15:00:00Z' },
+}
 const booking = (id: string, mechanicId: string, start: string, end: string) => ({
   orderId: id,
   mechanicId,
@@ -35,6 +42,23 @@ describe('buildPlannerMechanicOptions', () => {
     // 07:00–10:00Z merged = 3 h booked of 8 h
     expect(options.find((o) => o.id === 'm-busy')).toMatchObject({ away: false, orderCount: 2, remainingMinutes: 300 })
     expect(options.find((o) => o.id === 'm-free')).toMatchObject({ orderCount: 0, remainingMinutes: 480 })
+  })
+
+  // Noon in Vienna is 11:00Z; the opening window is 07:00–15:00Z.
+  it.each([
+    ['an afternoon order', '13:00', '15:00', false, 120],
+    ['a morning order', '08:00', '10:00', true, 240],
+  ])('handles a morning leave for %s', (_name, start, end, away, remainingMinutes) => {
+    const options = buildPlannerMechanicOptions({
+      ...base,
+      slot: { startAt: `2026-12-07T${start}:00Z`, endAt: `2026-12-07T${end}:00Z` },
+      employeesAway: [
+        { employeeId: 'm-busy', name: 'Lukas', startOn: '2026-12-07', endOn: '2026-12-07', leaveId: 'l1', dayPart: 'MORNING' },
+      ],
+      bookings: [booking('o1', 'm-busy', start, end)],
+    })
+
+    expect(options.find((o) => o.id === 'm-busy')).toMatchObject({ away, remainingMinutes })
   })
 
   it('ignores leave that ended before the day and bookings of other days', () => {

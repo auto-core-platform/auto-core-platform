@@ -230,6 +230,7 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
         invoice_prefix: "RE-2027-",
+        next_invoice_number: mockSettings.next_invoice_number,
       });
     });
   });
@@ -533,6 +534,7 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
         invoice_prefix: "RE-X-",
+        next_invoice_number: mockSettings.next_invoice_number,
       });
     });
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();

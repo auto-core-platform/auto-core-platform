@@ -19,10 +19,7 @@ import {
   type LegalEntityFinanceSettingsRow,
 } from './legal-entity-finance-settings.helpers.js';
 import { withNormalizedInvoicePrefix } from './finance-invoice-prefix.helpers.js';
-import {
-  raiseCounterAboveIssued,
-  setNextInvoiceNumber,
-} from './invoice-number-series.helpers.js';
+import { setNextInvoiceNumber } from './invoice-number-series.helpers.js';
 import type { RevenueGroupWarningDto as RevenueGroupWarning } from './dto/finance-response.dto.js';
 import { CreateRevenueGroupDto } from './dto/create-revenue-group.dto.js';
 import {
@@ -42,6 +39,7 @@ import {
   assertTenantOwner,
 } from '../site/site.authorization.js';
 import {
+  assertInvoiceSeriesFree,
   calendarDateInTimeZone,
   calendarYearInTimeZone,
   DEFAULT_INVOICE_PREFIX,
@@ -173,22 +171,53 @@ async function applyInvoiceSeriesChange(
 ): Promise<void> {
   const prefix = data.invoice_prefix ?? current.invoice_prefix;
   const nextNumber = data.next_invoice_number;
-  if (nextNumber === undefined && prefix === current.invoice_prefix) {
+  if (nextNumber === undefined) {
     return;
   }
   const timeZone = await resolveSiteTimeZone(tx, series.tenantId, activeSiteId);
-  const target = {
-    ...series,
-    settingsId: current.id,
-    storedPrefix: current.invoice_prefix,
+  await setNextInvoiceNumber(
+    tx,
+    {
+      ...series,
+      settingsId: current.id,
+      storedPrefix: current.invoice_prefix,
+      prefix,
+      sequenceYear: prefix.includes('{YYYY}')
+        ? calendarYearInTimeZone(new Date(), timeZone)
+        : 0,
+    },
+    nextNumber,
+  );
+}
+
+/** A new prefix or next number must not lead into already issued numbers (AUT-3468). */
+async function assertNewSeriesFree(
+  tx: Prisma.TransactionClient,
+  current: LegalEntityFinanceSettingsRow,
+  input: EntitySettingsUpdate,
+): Promise<void> {
+  const { tenantId, legalEntityId, siteId, nextInvoiceNumber } = input;
+  const prefix = input.invoicePrefix ?? current.invoice_prefix;
+  if (nextInvoiceNumber === undefined && prefix === current.invoice_prefix) {
+    return;
+  }
+  await assertInvoiceSeriesFree(tx, tenantId, {
+    legalEntityId,
     prefix,
-    sequenceYear: prefix.includes('{YYYY}')
-      ? calendarYearInTimeZone(new Date(), timeZone)
-      : 0,
-  };
-  await (nextNumber === undefined
-    ? raiseCounterAboveIssued(tx, target)
-    : setNextInvoiceNumber(tx, target, nextNumber));
+    year: calendarYearInTimeZone(
+      new Date(),
+      await resolveSiteTimeZone(tx, tenantId, siteId),
+    ),
+    nextNumber:
+      nextInvoiceNumber ??
+      (await currentNextInvoiceNumber(
+        tx,
+        tenantId,
+        legalEntityId,
+        { ...current, invoice_prefix: prefix },
+        siteId,
+      )),
+  });
 }
 
 /**
@@ -293,6 +322,7 @@ async function updateEntitySettings(
     { tenantId, legalEntityId },
     { invoice_prefix: invoicePrefix, next_invoice_number: nextInvoiceNumber },
   );
+  await assertNewSeriesFree(tx, current, input);
 
   const entityData = {
     ...(invoicePrefix !== undefined && { invoice_prefix: invoicePrefix }),

@@ -631,7 +631,13 @@ describe('Workshop Intake Module (e2e)', () => {
     await request(app.getHttpServer())
       .patch(`/api/mechanic/tasks/${taskId}/checklist`)
       .set('Authorization', `Bearer ${techAuthToken}`)
-      .send({ items: [{ id: checklist.body.items[0].id, passed: true }] })
+      // AUT-3190: completion needs a verdict on every point.
+      .send({
+        items: checklist.body.items.map((item: { id: string }) => ({
+          id: item.id,
+          passed: true,
+        })),
+      })
       .expect(200);
 
     await request(app.getHttpServer())

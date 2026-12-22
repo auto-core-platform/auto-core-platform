@@ -250,6 +250,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The vehicle no longer belongs to the buyer or was sold again.",
   VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK:
     'New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.',
+  VEHICLE_SALE_CUSTOMER_BLOCKED:
+    'The customer is blocked. No vehicle invoice can be issued.',
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:
     'This vehicle is reserved for {{customerName}}. Select that customer as the buyer or release the reservation first.',
   GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW:
@@ -314,6 +316,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Another legal entity already uses this prefix. Choose a different one.',
   INVOICE_NEXT_NUMBER_TOO_LOW:
     'The next number must be higher than the highest issued number ({{highestIssued}}).',
+  INVOICE_NUMBER_ALREADY_USED:
+    '{{takenNumber}} is already in use. Free from {{nextFreeNumber}}.',
   IMPORT_AMBIGUOUS_VENDOR:
     'The supplier could not be matched unambiguously. Select the correct supplier.',
   IMPORT_APPLY_FAILED:
@@ -446,6 +450,8 @@ export const CANONICAL_EN_MESSAGES = {
     'A record with this name may already exist. Check for duplicates.',
   IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE:
     'The price change needs approval. Check the affected rows and approve the new prices.',
+  IMPORT_AMBIGUOUS_NUMBER_FORMAT:
+    'Unclear number format: “{{value}}” in column “{{column}}”. Choose how it is meant.',
   IMPORT_ROW_LIMIT_EXCEEDED:
     'The file contains too many rows. Split it into smaller files.',
   IMPORT_ROW_STALE:
@@ -779,6 +785,10 @@ export const CANONICAL_EN_MESSAGES = {
     '{{mechanicName}} is working on this task. End the time first.',
   WORKSHOP_TASK_PARTS_INCOMPLETE:
     'Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.',
+  WORKSHOP_INSPECTION_ITEMS_OPEN:
+    'Cannot complete: {{open}} checklist points are still open.',
+  WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING:
+    'Cannot complete: every defect needs a note.',
   TASK_HAS_OPEN_PART_REQUEST:
     'Cannot complete: open part request ({{parts}}). Fulfil or cancel it first.',
   WORKSHOP_INVALID_CATALOG_ITEM:
@@ -788,6 +798,20 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
+  WORKSHOP_LINE_ITEMS_VERSION_CONFLICT:
+    'This order was updated by another user. Data was refreshed — please review and try again.',
+  WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE:
+    'Undo the part issue first before reducing the quantity or removing the line.',
+  WORKSHOP_LINE_HAS_STAGED_PARTS:
+    'Parts are staged or on order. Return or cancel them before reducing the quantity or removing the line.',
+  WORKSHOP_TASK_HAS_CONSUMED_PARTS:
+    'Undo the part issue first before deleting the task.',
+  WORKSHOP_TASK_HAS_STAGED_PARTS:
+    'Return staged or reserved parts to stock first before deleting the task.',
+  WORKSHOP_TASK_HAS_PARTS_HISTORY:
+    'Task has parts booking history and cannot be deleted.',
+  WORKSHOP_PART_RETURN_QUANTITY_INVALID:
+    'Return quantity must be positive and at most the staged quantity.',
   CREDIT_NOTE_REQUIRES_ISSUED_INVOICE:
     'Credit notes are only possible for issued invoices.',
   CREDIT_DATE_BEFORE_INVOICE:
