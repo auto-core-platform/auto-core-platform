@@ -139,6 +139,21 @@ function WorkshopBoardColumnHeader({
   )
 }
 
+/** Body of a column without shown cards: a drop slot while a card is dragged over it, else the empty hint. */
+function EmptyColumnBody({ isDropTarget }: { isDropTarget: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (isDropTarget) {
+    return (
+      <div
+        data-testid="board-drop-slot"
+        aria-hidden="true"
+        className="h-20 rounded-md border-2 border-dashed border-muted-foreground/40"
+      />
+    )
+  }
+  return <p className="text-xs text-muted-foreground text-center mt-4">{t('board.emptyColumn')}</p>
+}
+
 export function WorkshopBoardColumn({
   id,
   label,
@@ -175,7 +190,6 @@ export function WorkshopBoardColumn({
   /** The hours this mechanic owns, also on other mechanics' cards. */
   loadOrders: Pick<BoardOrder, 'plannedLaborHoursOnDay'>[]
 }) {
-  const { t } = useTranslation('workshop')
   const { isOver, setNodeRef } = useDroppable({
     id,
     disabled: id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
@@ -219,16 +233,7 @@ export function WorkshopBoardColumn({
           onQuickAssign={onQuickAssign}
           onQuickUnassign={onQuickUnassign}
         />
-        {shownCount === 0 && isDragging && isOver && (
-          <div
-            data-testid="board-drop-slot"
-            aria-hidden="true"
-            className="h-20 rounded-md border-2 border-dashed border-muted-foreground/40"
-          />
-        )}
-        {shownCount === 0 && !(isDragging && isOver) && (
-          <p className="text-xs text-muted-foreground text-center mt-4">{t('board.emptyColumn')}</p>
-        )}
+        {shownCount === 0 && <EmptyColumnBody isDropTarget={isDragging && isOver} />}
       </div>
     </div>
   )
