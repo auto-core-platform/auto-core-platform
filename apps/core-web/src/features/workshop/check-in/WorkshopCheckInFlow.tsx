@@ -31,6 +31,7 @@ import { CheckInConditionStep } from './CheckInConditionStep'
 import { TyreMeasurementSection } from '@/features/tyre-report/TyreMeasurementSection'
 import type { TyreMeasurementFormState } from '@/features/tyre-report/TyreMeasurementForm'
 import { CheckInReviewStep } from './CheckInReviewStep'
+import { createSignatureInk } from './signature-ink'
 import { CheckInFooterReasonLine, checkInCompletionGate } from './CheckInFooterReason'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInConflictDialog } from './CheckInConflictDialog'
@@ -309,6 +310,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const [signedByName, setSignedByName] = useState('')
   const [acknowledged, setAcknowledged] = useState(false)
   const [signatureMediaId, setSignatureMediaId] = useState<string | null>(null)
+  const signatureInkRef = useRef(createSignatureInk())
   const [step, setStep] = useState<CheckInStep>('vehicle')
   const [tyreFormState, setTyreFormState] = useState({ isDirty: false, isSubmitting: false })
   const tyreMeasurementPending = tyreFormState.isDirty || tyreFormState.isSubmitting
@@ -831,6 +833,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           onSignatureCanvasClear={() => setSignatureMediaId(null)}
           onInkChange={setPadHasInk}
           missing={missingFields}
+          signatureInkRef={signatureInkRef}
+          signatureBasis={JSON.stringify([draft, inspectionQuery.data])}
           media={checkInMedia}
           localPreviewUrls={localPreviewUrls}
         />
