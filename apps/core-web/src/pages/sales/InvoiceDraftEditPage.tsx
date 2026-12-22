@@ -21,7 +21,8 @@ import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action"
 import { useActionParamOpen, useActionDialogParam } from "@/features/actions/use-action-dialog-param"
 import { useAuthSession } from "@/api/auth-session"
 import { InvoiceDraftHeader } from "./InvoiceDraftHeader"
-import { InvoiceDraftParties } from "./InvoiceDraftParties"
+import { DRAFT_DATE_FIELDS, InvoiceDraftParties } from "./InvoiceDraftParties"
+import { useInvalidDateFields } from "@/hooks/useInvalidDateFields"
 import { InvoiceDraftStatus } from "./InvoiceDraftStatus"
 import { InvoiceInternalNote, invoiceCustomerNote, invoiceInternalNote } from "./InvoiceInternalNote"
 import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
@@ -141,6 +142,8 @@ export default function InvoiceDraftEditPage() {
   const readOnly = !canEditInvoiceDraft(access)
   const { draftNotesRef, buildPayload } = useInvoiceDraftPayload(editor, record.invoice)
   const { removeItemWithUndo, hasPendingUndo } = useRemoveInvoiceLineWithUndo(editor)
+  const dates = useInvalidDateFields(DRAFT_DATE_FIELDS)
+  const isValid = editor.isValid && !dates.hasInvalid
   const autosave = useInvoiceDraftAutosave({
     invoiceId,
     invoice: record.invoice,
@@ -149,6 +152,7 @@ export default function InvoiceDraftEditPage() {
     buildPayload,
     draftNotesRef,
     paused: hasPendingUndo,
+    blocked: dates.hasInvalid,
     readOnly,
   })
   const finalize = useInvoiceFinalize({
@@ -168,7 +172,7 @@ export default function InvoiceDraftEditPage() {
   })
   const finalizeParam = useFinalizeParamOpen({
     isEditable: draft.view === "editable",
-    isValid: editor.isValid,
+    isValid,
     salesOrderBlocksFinalize: record.salesOrderBlocksFinalize,
     isFinalizeBusy: finalize.isFinalizeBusy,
     canOpenDetail: canIssueInvoice(access),
@@ -186,14 +190,14 @@ export default function InvoiceDraftEditPage() {
         saveStatus={autosave.saveStatus}
         salesOrderStatus={record.salesOrderStatus}
         salesOrderBlocksFinalize={record.salesOrderBlocksFinalize}
-        isValid={editor.isValid}
-        blockReason={invoiceFinalizeBlockReason(editor, t)}
+        isValid={isValid}
+        blockReason={dates.hasInvalid ? t("invoices.draft.blockReason.invalidDate") : invoiceFinalizeBlockReason(editor, t)}
         isFinalizeBusy={finalize.isFinalizeBusy}
         onFinalize={() => finalizeParam.onOpenChange(true)}
       />
 
       <DraftEditorFrame readOnly={readOnly}>
-        <InvoiceDraftParties editor={editor} />
+        <InvoiceDraftParties editor={editor} dates={dates} />
 
         <InvoiceLineItemsTable
           items={editor.items}

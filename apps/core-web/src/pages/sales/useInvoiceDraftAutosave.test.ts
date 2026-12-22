@@ -47,12 +47,14 @@ const renderAutosave = ({
   mutateAsync = vi.fn(),
   buildPayload = vi.fn(() => null),
   paused = false,
+  blocked = false,
 }: {
   editor?: Editor
   loaded?: Invoice | null
   mutateAsync?: ReturnType<typeof vi.fn>
   buildPayload?: () => CreateInvoicePayload | null
   paused?: boolean
+  blocked?: boolean
 } = {}) => {
   const draftNotesRef: { current: string | undefined } = { current: undefined }
   const hook = renderHook(({ isPaused }: { isPaused: boolean }) =>
@@ -64,6 +66,7 @@ const renderAutosave = ({
       buildPayload,
       draftNotesRef,
       paused: isPaused,
+      blocked,
     }),
     { initialProps: { isPaused: paused } },
   )
@@ -367,5 +370,25 @@ describe('useInvoiceDraftAutosave', () => {
       rerender({ isPaused: false })
       expect(result.current.saveStatus).toBe('invalid')
     })
+  })
+})
+
+describe('useInvoiceDraftAutosave with an invalid date (AUT-3256)', () => {
+  it('saves nothing and reports the draft as not saved', async () => {
+    vi.useFakeTimers()
+    const mutateAsync = vi.fn()
+    const { result } = renderAutosave({
+      mutateAsync,
+      blocked: true,
+      buildPayload: () => ({ customerId: 'cust-1', items: [] }) as unknown as CreateInvoicePayload,
+    })
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS * 2)
+    })
+
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(result.current.saveStatus).toBe('invalid')
+    vi.useRealTimers()
   })
 })

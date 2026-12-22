@@ -5,11 +5,15 @@ import { CustomerSearch } from "@/components/sales/CustomerSearch"
 import { CustomerBlockBadge } from "@/components/customers/CustomerBlockBadge"
 import { DateField } from "@/components/ui/date-field"
 import { Label } from "@/components/ui/label"
+import type { useInvalidDateFields } from "@/hooks/useInvalidDateFields"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 import { dueBeforeInvoiceDate } from "@/lib/invoice-due-date"
 import { supplyDateRangeError } from "./invoice-draft-supply-dates"
 
 type InvoiceEditor = ReturnType<typeof useInvoiceEditor>
+
+export const DRAFT_DATE_FIELDS = ["date", "dueDate", "supplyDate", "supplyDateTo"] as const
+type InvalidDraftDates = ReturnType<typeof useInvalidDateFields<(typeof DRAFT_DATE_FIELDS)[number]>>
 
 const toIso = (date: Date | null) => (date ? format(date, "yyyy-MM-dd") : "")
 const fromIso = (iso: string) => {
@@ -18,7 +22,7 @@ const fromIso = (iso: string) => {
 }
 
 /** One date input of the draft; an empty value stays empty and shows a field error instead of crashing. */
-function DraftDateField({ id, label, value, onChange, optional = false, error }: {
+function DraftDateField({ id, label, value, onChange, optional = false, error, invalid, onInvalidChange }: {
   id: string
   label: string
   value: Date | null
@@ -27,6 +31,9 @@ function DraftDateField({ id, label, value, onChange, optional = false, error }:
   optional?: boolean
   /** A specific error that replaces the required message. */
   error?: string
+  /** The field holds a text that is no date; it shows its own reason. */
+  invalid?: boolean
+  onInvalidChange?: (invalid: boolean) => void
 }) {
   const { t } = useTranslation("sales")
   const errorId = `${id}-error`
@@ -40,8 +47,9 @@ function DraftDateField({ id, label, value, onChange, optional = false, error }:
         className="@2xl:text-right"
         value={toIso(value)}
         onChange={(iso) => onChange(fromIso(iso))}
+        onInvalidChange={onInvalidChange}
       />
-      {(error || (!value && !optional)) && (
+      {!invalid && (error || (!value && !optional)) && (
         <p id={errorId} role="alert" className="text-xs text-destructive">
           {error ?? t("invoices.draft.dateRequired")}
         </p>
@@ -51,7 +59,7 @@ function DraftDateField({ id, label, value, onChange, optional = false, error }:
 }
 
 /** The bill-to customer with its address, and the invoice and due dates. */
-export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
+export function InvoiceDraftParties({ editor, dates }: { editor: InvoiceEditor; dates?: InvalidDraftDates }) {
   const { t } = useTranslation("sales")
 
   return (
@@ -76,12 +84,16 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
       <div className="space-y-4 @2xl:text-right">
         <DraftDateField
           id="invoice-draft-date"
+          invalid={dates?.invalid.date}
+          onInvalidChange={dates?.report.date}
           label={t("invoices.draft.invoiceDate")}
           value={editor.date}
           onChange={editor.setDate}
         />
         <DraftDateField
           id="invoice-draft-due-date"
+          invalid={dates?.invalid.dueDate}
+          onInvalidChange={dates?.report.dueDate}
           label={t("invoices.draft.dueDate")}
           value={editor.dueDate}
           onChange={editor.setDueDate}
@@ -89,6 +101,8 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
         />
         <DraftDateField
           id="invoice-draft-supply-date"
+          invalid={dates?.invalid.supplyDate}
+          onInvalidChange={dates?.report.supplyDate}
           label={t("invoices.draft.supplyDate")}
           value={editor.supplyDate}
           onChange={editor.setSupplyDate}
@@ -96,6 +110,8 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
         />
         <DraftDateField
           id="invoice-draft-supply-date-to"
+          invalid={dates?.invalid.supplyDateTo}
+          onInvalidChange={dates?.report.supplyDateTo}
           label={t("invoices.draft.supplyDateTo")}
           value={editor.supplyDateTo}
           onChange={editor.setSupplyDateTo}

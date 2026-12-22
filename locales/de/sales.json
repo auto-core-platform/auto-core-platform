@@ -196,6 +196,7 @@
         "totalNegative": "Summe unter 0 – Gutschrift verwenden",
         "date": "Rechnungsdatum fehlt",
         "dueDate": "Fälligkeitsdatum fehlt",
+        "invalidDate": "Ungültiges Datum korrigieren",
         "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
         "dueBeforeDate": "Fälligkeit vor Rechnungsdatum"
       }

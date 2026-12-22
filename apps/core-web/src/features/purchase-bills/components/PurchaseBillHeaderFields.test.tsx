@@ -21,6 +21,7 @@ function renderFields(
 ) {
   const form = {
     requiredErrors,
+    invalidDates: { report: {}, invalid: {}, hasInvalid: false },
     vendorId: 'vendor-1',
     vendorInvoiceNumber: 'UIA-ER-03',
     setVendorInvoiceNumber: vi.fn(),

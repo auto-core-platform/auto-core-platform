@@ -40,6 +40,8 @@ interface UseInvoiceDraftAutosaveOptions {
   paused?: boolean
   /** Without edit permission the draft is only shown: no autosave request (AUT-2380). */
   readOnly?: boolean
+  /** A date field holds a text that is no date: nothing is saved until it is one again (AUT-3256). */
+  blocked?: boolean
 }
 
 /**
@@ -55,6 +57,7 @@ export function useInvoiceDraftAutosave({
   draftNotesRef,
   paused = false,
   readOnly = false,
+  blocked = false,
 }: UseInvoiceDraftAutosaveOptions) {
   const lastSavedRef = React.useRef<string | null>(null)
   const hydratedRef = React.useRef(false)
@@ -168,6 +171,10 @@ export function useInvoiceDraftAutosave({
     const inputs = [payload, editor.date, editor.dueDate]
     loadedInputsRef.current ??= JSON.stringify(inputs)
     if (paused) return
+    if (blocked) {
+      markInvalid()
+      return
+    }
     // Held-back input (bad line, empty date) must not leave the header on "saved". A draft that opens
     // already invalid has nothing pending, so it stays idle until the user edits it.
     const serializedInputs = JSON.stringify(inputs)
@@ -179,7 +186,7 @@ export function useInvoiceDraftAutosave({
     // Valid inputs are saved next, so "nothing pending" from here on means "equal to the last saved state".
     loadedInputsRef.current = serializedInputs
     triggerAutoSave(payload)
-  }, [buildPayload, triggerAutoSave, markInvalid, markIdle, isValid, paused, editor.date, editor.dueDate])
+  }, [buildPayload, triggerAutoSave, markInvalid, markIdle, isValid, paused, blocked, editor.date, editor.dueDate])
 
   return { saveStatus, clearPendingSave, abortInFlightSave }
 }

@@ -22,7 +22,9 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
 
   const { isEdit, initialData, totals, totalDifference, saveStatus, isPostLocked, isCreating, isPosting } = form
 
-  const postBlockedReason = totals && totals.grandTotal <= 0 ? t('purchaseBills.form.postDisabledTotal') : null
+  const dateBlockedReason = form.invalidDates.hasInvalid ? t('purchaseBills.form.dateBlocked') : null
+  const postBlockedReason =
+    dateBlockedReason ?? (totals && totals.grandTotal <= 0 ? t('purchaseBills.form.postDisabledTotal') : null)
 
   const postReasonRef = disabledReasonDescribedBy('post-bill-disabled-reason', postBlockedReason)
   const [postOpen, setPostOpen] = useState(false)
@@ -99,7 +101,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
               <DisabledReason id="post-bill-disabled-reason" reason={postBlockedReason} className="w-full" />
             </div>
           ) : (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="outline" disabled={isCreating} asChild>
                 <Link
                   to={APP_ROUTE_PATHS.purchaseBills}
@@ -120,7 +122,10 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
                 loading={isCreating}
                 className="max-md:min-h-11"
                 aria-busy={isCreating}
+                disabled={Boolean(dateBlockedReason)}
+                aria-describedby={disabledReasonDescribedBy('create-bill-disabled-reason', dateBlockedReason)}
               />
+              <DisabledReason id="create-bill-disabled-reason" reason={dateBlockedReason} className="w-full" />
             </div>
           )}
         </div>

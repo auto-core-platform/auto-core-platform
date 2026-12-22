@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Input } from '@/components/ui/input'
+import { completeDateText } from '@/components/ui/date-text'
 import { cn } from '@/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
@@ -35,8 +36,13 @@ export function parseDisplayDate(text: string): string | null {
   return isPlausible && format(date, DISPLAY_FORMAT) === text ? format(date, ISO_FORMAT) : null
 }
 
+// A one-digit day or month closed by a typed dot ("1." or "01.1."): re-grouping the digits would change the date.
+const HAND_DOTTED = /^(\d\.|\d+\.\d\.)/
+
 /** Inserts the dots while digits are typed, so a numeric keypad without a "." key still works. */
 export function autoDotDate(text: string): string {
+  const typed = text.replace(/[^\d.]/g, '')
+  if (HAND_DOTTED.test(typed)) return typed.slice(0, 10)
   const digits = text.replace(/\D/g, '').slice(0, 8)
   const parts = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean)
   const dotted = parts.join('.')
@@ -47,12 +53,24 @@ function invalidAttr(draftInvalid: boolean, forced?: boolean): true | undefined 
   return draftInvalid || forced ? true : undefined
 }
 
-type DraftState = 'ok' | 'invalid' | 'outOfRange'
+type DraftState = 'ok' | 'invalid' | 'nonexistent' | 'outOfRange'
+
+const STATE_MESSAGES = {
+  invalid: 'dateField.invalid',
+  nonexistent: 'dateField.nonexistent',
+  outOfRange: 'dateField.outOfRange',
+} as const
+
+/** Why a text that is no date is refused: a full `TT.MM.JJJJ` that the calendar lacks (31.11.) or anything else. */
+function unparsedState(draft: string): DraftState {
+  const isFullShape = /^\d{2}\.\d{2}\.\d{4}$/.test(draft)
+  return isFullShape && !isValid(parse(draft, DISPLAY_FORMAT, new Date())) ? 'nonexistent' : 'invalid'
+}
 
 function draftState(draft: string, minDate?: string, maxDate?: string): DraftState {
   if (draft === '') return 'ok'
   const parsed = parseDisplayDate(draft)
-  if (parsed === null) return 'invalid'
+  if (parsed === null) return unparsedState(draft)
   return (minDate && parsed < minDate) || (maxDate && parsed > maxDate) ? 'outOfRange' : 'ok'
 }
 
@@ -124,12 +142,23 @@ function useDateTextValidity(
 ) {
   const { t } = useTranslation('common')
   React.useEffect(() => {
-    inputRef.current?.setCustomValidity(state === 'ok' ? '' : t(state === 'invalid' ? 'dateField.invalid' : 'dateField.outOfRange'))
+    inputRef.current?.setCustomValidity(state === 'ok' ? '' : t(STATE_MESSAGES[state]))
   }, [inputRef, state, t])
   const isInvalid = state !== 'ok'
   React.useEffect(() => {
     onInvalidChange?.(isInvalid)
   }, [isInvalid, onInvalidChange])
+}
+
+/** Red reason under a field that was left with a text that cannot be saved. */
+function DateFieldError({ id, state }: { id: string; state: DraftState }) {
+  const { t } = useTranslation('common')
+  if (state === 'ok') return null
+  return (
+    <p id={id} role="alert" className="text-left text-xs text-destructive">
+      {t(STATE_MESSAGES[state])}
+    </p>
+  )
 }
 
 /** Draft text after an edit: an ISO paste is shown as `TT.MM.JJJJ`, a deletion stays as typed, typing gets its dots. */
@@ -202,6 +231,8 @@ export function DateField({
 }: DateFieldProps) {
   const { t } = useTranslation('common')
   const [draft, setDraft] = React.useState(() => toDisplay(value))
+  const [isLeft, setIsLeft] = React.useState(false)
+  const errorId = React.useId()
 
   React.useEffect(() => {
     setDraft((current) => (parseDisplayDate(current) === value ? current : toDisplay(value)))
@@ -212,54 +243,67 @@ export function DateField({
   const isInvalid = state !== 'ok'
 
   useDateTextValidity(inputRef, state, onInvalidChange)
+  const shownState = isLeft ? state : 'ok'
 
   const handleChange = (rawText: string) => {
     const text = nextDraftText(rawText, draft)
+    setIsLeft(false)
     setDraft(text)
     const iso = text === '' ? '' : parseDisplayDate(text)
     if (iso !== null) onChange(iso)
   }
 
+  // The text is never put back to the old date: what cannot be completed stays visible with its reason.
+  const handleBlur = () => {
+    setIsLeft(true)
+    const completed = completeDateText(draft)
+    if (completed === draft) return
+    setDraft(completed)
+    const iso = parseDisplayDate(completed)
+    if (iso !== null) onChange(iso)
+  }
+
   return (
-    // On a phone the calendar button sits inside the field, so the date text keeps the whole width of a half-width filter.
-    <div className="relative flex w-full min-w-[10.5rem] items-center gap-1">
-      <Input
-        ref={inputRef}
-        {...{ [DATE_FIELD_ATTRIBUTE]: '' }}
-        id={id}
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder={t('dateField.placeholder')}
-        maxLength={10}
-        aria-invalid={invalidAttr(isInvalid, ariaInvalid)}
-        aria-describedby={ariaDescribedBy}
-        required={required}
-        value={draft}
-        disabled={disabled}
-        aria-label={ariaLabel}
-        data-testid={testId}
-        className={cn(
-          'w-full min-w-0 flex-1 max-sm:min-h-11 max-sm:pr-12 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive',
-          className,
-        )}
-        onChange={(event) => handleChange(event.target.value)}
-        // Inside a form, or with a parent that guards the text itself, an invalid text stays (red, and the submit is blocked); reverting it here would let a click on Submit save the old date unnoticed.
-        onBlur={(event) => {
-          if (!event.currentTarget.form && !onInvalidChange) setDraft(toDisplay(value))
-        }}
-      />
-      <DateFieldCalendar
-        value={value}
-        minDate={minDate}
-        maxDate={maxDate}
-        disabled={disabled}
-        ariaLabel={ariaLabel}
-        onPick={(iso) => {
-          setDraft(toDisplay(iso))
-          onChange(iso)
-        }}
-      />
+    <div className="w-full min-w-[10.5rem] space-y-1">
+      {/* On a phone the calendar button sits inside the field, so the date text keeps the whole width of a half-width filter. */}
+      <div className="relative flex items-center gap-1">
+        <Input
+          ref={inputRef}
+          {...{ [DATE_FIELD_ATTRIBUTE]: '' }}
+          id={id}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder={t('dateField.placeholder')}
+          maxLength={10}
+          aria-invalid={invalidAttr(isInvalid, ariaInvalid)}
+          aria-describedby={[ariaDescribedBy, shownState !== 'ok' && errorId].filter(Boolean).join(' ') || undefined}
+          required={required}
+          value={draft}
+          disabled={disabled}
+          aria-label={ariaLabel}
+          data-testid={testId}
+          className={cn(
+            'w-full min-w-0 flex-1 max-sm:min-h-11 max-sm:pr-12 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive',
+            className,
+          )}
+          onChange={(event) => handleChange(event.target.value)}
+          onBlur={handleBlur}
+        />
+        <DateFieldCalendar
+          value={value}
+          minDate={minDate}
+          maxDate={maxDate}
+          disabled={disabled}
+          ariaLabel={ariaLabel}
+          onPick={(iso) => {
+            setIsLeft(false)
+            setDraft(toDisplay(iso))
+            onChange(iso)
+          }}
+        />
+      </div>
+      <DateFieldError id={errorId} state={shownState} />
     </div>
   )
 }

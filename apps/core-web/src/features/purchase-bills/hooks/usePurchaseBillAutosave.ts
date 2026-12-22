@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { AUTO_SAVE_DEBOUNCE_MS, hasOverDelivery, isDueBeforeInvoiceDate } from '../bill-utils'
 import type { PurchaseBillSaveStatus, PurchaseBillSnapshot } from '../types'
@@ -11,10 +11,12 @@ type SavePurchaseBillSnapshot = (
 
 type UsePurchaseBillAutosaveOptions = {
   enabled: boolean
+  /** A date field holds a text that is no date: nothing is saved until it is one again (AUT-3256). */
+  blocked?: boolean
   save: SavePurchaseBillSnapshot
 }
 
-export function usePurchaseBillAutosave({ enabled, save }: UsePurchaseBillAutosaveOptions) {
+export function usePurchaseBillAutosave({ enabled, blocked = false, save }: UsePurchaseBillAutosaveOptions) {
   const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave, markInvalid } =
     useDebouncedAutoSave<Omit<PurchaseBillSnapshot, 'immediate'>>({
       enabled,
@@ -25,8 +27,16 @@ export function usePurchaseBillAutosave({ enabled, save }: UsePurchaseBillAutosa
       shouldSave: (snapshot) => Boolean(snapshot.vendorId && snapshot.vendorInvoiceNumber.trim()),
     })
 
+  /** The latest change made while blocked; it is saved once the block ends. */
+  const heldRef = useRef<PurchaseBillSnapshot | null>(null)
+
   const triggerPurchaseBillAutoSave = useCallback(
     (snapshot: PurchaseBillSnapshot) => {
+      if (blocked) {
+        heldRef.current = { ...snapshot, immediate: true }
+        markInvalid()
+        return
+      }
       if (
         isDueBeforeInvoiceDate(snapshot.invoiceDate, snapshot.dueDate) ||
         hasOverDelivery(snapshot.lines)
@@ -37,8 +47,18 @@ export function usePurchaseBillAutosave({ enabled, save }: UsePurchaseBillAutosa
       const { immediate, ...rest } = snapshot
       triggerAutoSave(rest, { immediate })
     },
-    [triggerAutoSave, markInvalid],
+    [blocked, triggerAutoSave, markInvalid],
   )
+
+  useEffect(() => {
+    if (blocked) {
+      markInvalid()
+      return
+    }
+    const held = heldRef.current
+    heldRef.current = null
+    if (held) triggerPurchaseBillAutoSave(held)
+  }, [blocked, markInvalid, triggerPurchaseBillAutoSave])
 
   return {
     saveStatus: saveStatus as PurchaseBillSaveStatus,
