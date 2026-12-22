@@ -126,7 +126,7 @@ export class InvoiceFinalizationService {
             tenantId,
             invoice: fullInvoice,
             invoiceNumber: fullInvoice.invoice_number ?? '',
-            redateIfLocked: true,
+            issueNow: true,
           });
 
           span.setAttribute('step', 'allocate_number');

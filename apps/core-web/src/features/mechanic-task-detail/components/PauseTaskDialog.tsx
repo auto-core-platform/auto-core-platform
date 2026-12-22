@@ -13,12 +13,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { lockedWhile } from './locked-while'
 import { PAUSE_REASONS, PAUSE_NOTE_MAX_LENGTH } from '../constants'
 import type { PauseReason } from '../types'
 
 type PauseTaskDialogProps = {
   open: boolean
   pending: boolean
+  savingNotes: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: (reason: PauseReason, note?: string) => void
 }
@@ -31,7 +33,7 @@ export function PauseTaskDialog(props: PauseTaskDialogProps) {
   return <PauseTaskDialogBody key={props.open ? 'open' : 'closed'} {...props} />
 }
 
-function PauseTaskDialogBody({ open, pending, onOpenChange, onConfirm }: PauseTaskDialogProps) {
+function PauseTaskDialogBody({ open, pending, savingNotes, onOpenChange, onConfirm }: PauseTaskDialogProps) {
   const { t } = useTranslation('workshop')
   const [otherOpen, setOtherOpen] = useState(false)
   const [note, setNote] = useState('')
@@ -52,7 +54,7 @@ function PauseTaskDialogBody({ open, pending, onOpenChange, onConfirm }: PauseTa
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={lockedWhile(savingNotes, onOpenChange)}>
       <AlertDialogContent aria-describedby={undefined}>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('mechanic.taskDetail.pause.title')}</AlertDialogTitle>
@@ -92,7 +94,7 @@ function PauseTaskDialogBody({ open, pending, onOpenChange, onConfirm }: PauseTa
         ) : null}
 
         <AlertDialogFooter>
-          <AlertDialogCancel className="min-h-11">{t('actions.cancel')}</AlertDialogCancel>
+          <AlertDialogCancel className="min-h-11" disabled={savingNotes}>{t('actions.cancel')}</AlertDialogCancel>
           {otherOpen ? (
             <div className="flex flex-col items-end gap-1">
               <Button

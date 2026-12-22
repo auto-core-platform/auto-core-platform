@@ -36,10 +36,33 @@ export async function attachLineAvailability(
     return;
   }
 
+  const byItem = await loadBinAvailability(
+    client,
+    tenantId,
+    transfer.fromSiteId,
+    itemIds,
+  );
+
+  for (const line of transfer.lines) {
+    const bins = byItem.get(line.catalogItemId) ?? [];
+    line.availableByBin = bins;
+    line.availableQty = bins
+      .reduce((sum, bin) => sum.add(bin.qty), new Decimal(0))
+      .toString();
+  }
+}
+
+/** Available quantity (on hand minus reserved) per item in the active bins of one site. */
+export async function loadBinAvailability(
+  client: AvailabilityClient,
+  tenantId: string,
+  siteId: string,
+  itemIds: string[],
+): Promise<Map<string, NonNullable<SerializedTransferLine['availableByBin']>>> {
   const stocks = await client.inventoryStock.findMany({
     where: {
       tenant_id: tenantId,
-      site_id: transfer.fromSiteId,
+      site_id: siteId,
       catalog_item_id: { in: itemIds },
       // Shipping only accepts active bins (assertSourceBinsValid); transit and tote stock cannot be shipped.
       location: { type: LocationType.bin, deletedAt: null },
@@ -74,12 +97,5 @@ export async function attachLineAvailability(
     });
     byItem.set(stock.catalog_item_id, bins);
   }
-
-  for (const line of transfer.lines) {
-    const bins = byItem.get(line.catalogItemId) ?? [];
-    line.availableByBin = bins;
-    line.availableQty = bins
-      .reduce((sum, bin) => sum.add(bin.qty), new Decimal(0))
-      .toString();
-  }
+  return byItem;
 }

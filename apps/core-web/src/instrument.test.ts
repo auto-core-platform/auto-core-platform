@@ -36,4 +36,16 @@ describe('instrument', () => {
       expect(init).toHaveBeenCalledWith(expect.objectContaining({ dsn: DSN }))
     }
   })
+
+  it.each([
+    { path: '/login?mode=signIn&oobCode=X', replay: false },
+    { path: '/login', replay: true },
+  ])('AUT-2739: records replay on $path: $replay', async ({ path, replay }) => {
+    window.history.pushState({}, '', path)
+
+    await import('./instrument')
+
+    const names = init.mock.calls[0][0].integrations.map((integration: { name: string }) => integration.name)
+    expect(names.includes('replay')).toBe(replay)
+  })
 })
