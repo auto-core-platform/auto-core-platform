@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockNoEmployees } from './utils/mock-employees'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { settledBoxes } from './utils/settled-boxes'
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
 
 /** AUT-3568: the margin VAT deducts the purchase price only; old sales are listed as CSV. */
@@ -98,10 +99,27 @@ async function mockReports(page: Page, corrections: (route: Route) => Promise<vo
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/margin-vat-corrections'), corrections)
 }
 
+/** Waits until the toast is opaque and at rest, and checks that the phone navigation does not cover it. */
+async function expectSettledToast(page: Page, text: string, width: number) {
+  const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: text })
+  await expect(toast).toHaveCSS('opacity', '1')
+  const { box } = await settledBoxes(page, { box: toast })
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height)
+  if (width < 640) {
+    const nav = await page.locator('nav[data-phone-nav]').boundingBox()
+    expect(box.y + box.height).toBeLessThanOrEqual(nav!.y)
+  }
+}
+
 for (const width of WIDTHS) {
   test.describe(`Margin VAT correction list (AUT-3568) ${width}`, () => {
     test.use({ viewport: { width, height: 900 } })
     const button = (page: Page) => page.getByRole('button', { name: reports.vatCorrections })
+    test.beforeEach(async ({ page }) => {
+      // The toaster drops its entry transition with reduced motion.
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+    })
 
     test('WHEN old sales are affected THEN the CSV lists old and new VAT', async ({ page }, testInfo) => {
       await mockReports(page, (route) =>
@@ -135,9 +153,10 @@ for (const width of WIDTHS) {
       await mockReports(page, (route) => json(route, { data: [] }))
       await page.goto('/vehicle-stock/reports')
       await button(page).click()
-      await expect(page.getByText(reports.vatCorrectionsEmpty)).toBeVisible()
+      await expectSettledToast(page, reports.vatCorrectionsEmpty, width)
       await testInfo.attach(`vat-corrections-empty-de-${width}`, {
-        body: await page.screenshot({ fullPage: true }),
+        // Viewport only: a fixed toast is misplaced in a full-page capture.
+        body: await page.screenshot({ animations: 'disabled' }),
         contentType: 'image/png',
       })
     })
@@ -146,9 +165,10 @@ for (const width of WIDTHS) {
       await mockReports(page, (route) => json(route, { statusCode: 500 }, 500))
       await page.goto('/vehicle-stock/reports')
       await button(page).click()
-      await expect(page.getByText(reports.exportFailed)).toBeVisible()
+      await expectSettledToast(page, reports.exportFailed, width)
       await testInfo.attach(`vat-corrections-error-de-${width}`, {
-        body: await page.screenshot({ fullPage: true }),
+        // Viewport only: a fixed toast is misplaced in a full-page capture.
+        body: await page.screenshot({ animations: 'disabled' }),
         contentType: 'image/png',
       })
     })

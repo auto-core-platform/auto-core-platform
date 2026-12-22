@@ -763,9 +763,6 @@ describe('VehicleStockReportsService', () => {
 
     const marginAggregates = () => {
       prisma.invoice.findMany.mockResolvedValue([]);
-    prisma.site.findMany.mockResolvedValue([
-      { id: 'site-1', legal_entity: { country_iso: 'AT' } },
-    ]);
       prisma.vehicleSale.count.mockResolvedValue(3);
       prisma.vehicleSale.aggregate.mockResolvedValue({
         _sum: { cost_basis_snapshot: null },

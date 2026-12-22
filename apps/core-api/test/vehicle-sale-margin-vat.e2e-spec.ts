@@ -1,4 +1,6 @@
 import request from 'supertest';
+import { buildDatevAllocationRules } from '../src/finance/accounting-export/accounting-export-allocation-rules.js';
+import { buildInvoiceRows } from '../src/finance/accounting-export/accounting-export-booking-rows.js';
 import {
   createVehicleStockSuite,
   disposeVehicleStockSuite,
@@ -58,6 +60,28 @@ describe('Vehicle sale margin VAT on the purchase price (e2e)', () => {
       .post(`/api/vehicle-sales/${saleId}/finalize`)
       .set('Authorization', auth());
 
+  /** The margin VAT the DATEV export books for this invoice: the rows on the margin VAT account. */
+  async function exportedMarginVat(invoiceId: string) {
+    const invoice = await suite.prisma.invoice.findFirstOrThrow({
+      where: { id: invoiceId, tenant_id: suite.tenantId },
+      include: { items: true },
+    });
+    const rules = buildDatevAllocationRules({
+      enabled: true,
+      vatAccount: '1776',
+    });
+    const rows = buildInvoiceRows(
+      invoice,
+      invoice.date.toISOString().slice(0, 10),
+      rules,
+    );
+    // The net sale is booked as well, so an empty export cannot pass as "no VAT".
+    expect(rows.length).toBeGreaterThan(0);
+    return rows
+      .filter((row) => row.revenueAccount === '1776')
+      .map((row) => row.tax);
+  }
+
   async function sell(vehicleId: string, salePrice: number) {
     const saleId = await draftSale(vehicleId, salePrice);
     const preview = await get(`/api/vehicle-sales/${saleId}`);
@@ -78,7 +102,7 @@ describe('Vehicle sale margin VAT on the purchase price (e2e)', () => {
     ['VAT-12000', 12000, '333.33'],
     ['VAT-9000', 9000, '0.00'],
   ])(
-    'AT %s: preview, invoice and snapshot agree on the VAT of sale %d',
+    'AT %s: preview, invoice, snapshot and export agree on the VAT of sale %d',
     async (tag, salePrice, vat) => {
       const vehicleId = await stockWithCosts(tag);
       const sold = await sell(vehicleId, salePrice);
@@ -89,12 +113,15 @@ describe('Vehicle sale margin VAT on the purchase price (e2e)', () => {
       expect(Number(sold.invoice.total_tax).toFixed(2)).toBe(vat);
       expect(sold.sale.margin_vat_snapshot?.toFixed(2)).toBe(vat);
       expect(sold.sale.purchase_price_snapshot?.toFixed(2)).toBe('10000.00');
+      expect(await exportedMarginVat(sold.invoice.id)).toEqual(
+        vat === '0.00' ? [] : [vat],
+      );
       // Rohertrag keeps counting all costs.
       expect(sold.sale.cost_basis_snapshot?.toFixed(2)).toBe('12400.00');
     },
   );
 
-  it('uses 19 % for a German selling entity, in the preview, the invoice and the stock report', async () => {
+  it('uses 19 % for a German selling entity, in the preview, the invoice, the export and the stock report', async () => {
     const vehicleId = await stockWithCosts('VAT-DE');
     const setCountry = (country_iso: 'AT' | 'DE') =>
       suite.prisma.legalEntity.updateMany({
@@ -104,7 +131,9 @@ describe('Vehicle sale margin VAT on the purchase price (e2e)', () => {
     await setCountry('DE');
     try {
       const saleId = await draftSale(vehicleId, 16000);
-      const report = await get('/api/vehicle-stock/reports/stock-age?limit=100');
+      const report = await get(
+        '/api/vehicle-stock/reports/stock-age?limit=100',
+      );
       const row = report.body.data.find(
         (entry: { id: string }) => entry.id === vehicleId,
       );
@@ -114,6 +143,9 @@ describe('Vehicle sale margin VAT on the purchase price (e2e)', () => {
       expect(Number(preview.body.margin_vat_preview)).toBe(957.98);
       const finalized = await finalize(saleId).expect(201);
       expect(Number(finalized.body.invoice.total_tax)).toBe(957.98);
+      expect(await exportedMarginVat(finalized.body.invoice.id)).toEqual([
+        '957.98',
+      ]);
     } finally {
       await setCountry('AT');
     }
