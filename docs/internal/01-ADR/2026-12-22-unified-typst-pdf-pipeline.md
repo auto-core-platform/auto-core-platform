@@ -58,10 +58,16 @@ Target 1 vCPU and 512 MiB per worker, initially concurrency 1. Enable concurrenc
 
 ## Mandatory cutover order
 
-1. **Foundation (AUT-4291 A).** Pin binary, modules, dependencies, fonts and ICC. Build the isolated JSON contract and shared branding primitives. Prove negative cases and reproducible fixtures.
-2. **Template parity (AUT-4291 B, after A).** Cover every inventory row, previews, legacy versions, locales, long text, signatures and transparent logos. Compare frozen pre-cutover references offline. Require page, text, amount, clipping and visual checks with human layout approval. Test archive reads independently. No production traffic during qualification of the candidate.
-3. **Single deployment (AUT-4291 C, after B).** Remove Playwright, Chromium, browser-only OS packages, env, caches, API package dependencies, lockfile edges, Docker steps and backend CI coupling. Fail CI on browser imports, transitive runtime packages, executable or browser assets in the built worker. Run all fixture smoke tests with no network. Drain tasks, pause consumers, switch all callers and resume against one revision. On failure pause and retain queued jobs for a corrected Typst revision. Never route individual failures to Chromium.
-4. **Hybrid packaging (AUT-4298, after C and AUT-4296).** Add Factur-X XMP, AF and exact XML through pikepdf/qpdf. Require the [three production gates](../02-Feature-Specs/Finance/structured-e-invoicing.md#mandatory-production-activation-gates).
+[AUT-4291](https://linear.app/auto-core-platform/issue/AUT-4291) coordinates three separately reviewed PRs. Close the parent after C and its acceptance evidence. Phase B changes routing in the candidate. Keep production on one revision until C has removed all browser dependencies.
+
+| Phase and PR | Blocked by | Scope and exit criteria |
+|---|---|---|
+| A · [AUT-4318](https://linear.app/auto-core-platform/issue/AUT-4318) Foundation | — | Pin binary, modules, dependencies, fonts and ICC. Build the isolated JSON contract, standard-v1 modules and basic fixture harness. Prove injection, timeout and sandbox controls. Keep Playwright and existing routes unchanged. |
+| B · [AUT-4319](https://linear.app/auto-core-platform/issue/AUT-4319) Migration | AUT-4318 | Migrate every inventory row. Switch all seven worker endpoints, direct callers and synthetic previews together to Typst without fallback. Cover legacy versions, locales, long text, signatures and transparent logos. Compare offline references, text, amounts, clipping and scans. Require human layout review and immutable archive tests. Include v3 if available, otherwise gate future v3 activation on its own Typst fixture under AUT-652/AUT-4297. |
+| C · [AUT-4320](https://linear.app/auto-core-platform/issue/AUT-4320) Cleanup | AUT-4319 | Remove Playwright, Chromium, obsolete HTML code, browser-only OS packages, env, caches, API runtime dependencies and lockfile edges. Clean Dockerfile*, cloudbuild*.yaml and backend CI. Guard imports, transitive packages, executables and browser assets in the built worker. Run isolated smoke tests. Leave apps/core-web/e2e and frontend Playwright intact. |
+| D · [AUT-4298](https://linear.app/auto-core-platform/issue/AUT-4298) Packaging | AUT-4320, AUT-4291 and AUT-4296 | Add Factur-X XMP, AF and exact XML through pikepdf/qpdf. Require the [three production gates](../02-Feature-Specs/Finance/structured-e-invoicing.md#mandatory-production-activation-gates). |
+
+At C, pause dispatch, drain in-flight tasks, switch callers and resume against one browser-free revision. On failure pause and retain queued jobs for a corrected Typst revision. Never route individual failures to Chromium.
 
 ## Consequences
 

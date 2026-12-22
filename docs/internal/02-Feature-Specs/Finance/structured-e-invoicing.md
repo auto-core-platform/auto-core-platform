@@ -67,13 +67,14 @@ Resolve the persisted document site, its seller, the effective billed customer a
 
 ### Renderer prerequisite and license boundary
 
-[ADR-0055](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md) governs every renderer. AUT-4291 A → B → C is a mandatory first block for AUT-4298. No hybrid job runs until the entire catalog, preview and direct callers have moved, the browser-free image passes its negative dependency guard and immutable historical reads pass. Preserve the existing eleven Slice 1 issues. Numbering and XML work may proceed independently.
+[ADR-0055](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md) governs every renderer. AUT-4291 coordinates three separately reviewed implementation PRs. Close it only after AUT-4318 → AUT-4319 → AUT-4320 and their acceptance evidence. No hybrid job runs until the entire catalog, preview and direct callers have moved, the browser-free image passes its negative dependency guard and immutable historical reads pass. The three sub-issues sit under the existing eleven top-level Slice 1 issues. Numbering and XML work may proceed independently.
 
-| AUT-4291 checkpoint | Acceptance evidence |
+| Phase and PR | Acceptance evidence |
 |---|---|
-| A · Foundation | Pin Typst 0.15.1 by platform digest, strict JSON and isolated root, denied network, hard timeout, shared modules, standard-v1, font and ICC hashes. Prove injection and isolation controls. |
-| B · Templates after A | Every ADR-0055 inventory row and preview passes localized visual and text fixtures including long fields, signatures, transparent logos, legacy snapshots and an unchanged historical archive. Record layout approval. |
-| C · Removal after B | Switch every caller together. Remove browser code, runtime packages, headless shell, browser-only OS dependencies and backend Docker/CI setup. Assert no transitive browser or binary in the image. Keep unrelated web E2E tooling. |
+| A · [AUT-4318](https://linear.app/auto-core-platform/issue/AUT-4318) Foundation | Keep Playwright and existing routes. Build the baseline harness. Pin Typst 0.15.1 by platform digest, strict JSON and isolated root, denied network, hard timeout, shared modules, standard-v1, font and ICC hashes. Prove injection and isolation controls. |
+| B · [AUT-4319](https://linear.app/auto-core-platform/issue/AUT-4319) after AUT-4318 | Switch all seven worker endpoints and direct callers to Typst in the candidate. Include v1/v2 and v3 if available. Require a Typst fixture before future collective v3 activation. Every ADR-0055 inventory row and preview passes localized visual and text fixtures including long fields, signatures, transparent logos, legacy snapshots and an unchanged historical archive. Record layout approval. |
+| C · [AUT-4320](https://linear.app/auto-core-platform/issue/AUT-4320) after AUT-4319 | Release the candidate only after cleanup. Remove browser code, runtime packages, headless shell, browser-only OS dependencies and backend Docker/CI setup. Assert no transitive browser or binary in the image. Keep apps/core-web/e2e and frontend Playwright untouched. |
+| D · [AUT-4298](https://linear.app/auto-core-platform/issue/AUT-4298) after AUT-4320, AUT-4291 and AUT-4296 | Package and verify Factur-X hybrids on the browser-free worker. Enforce G1–G3 before activation. |
 
 **Release inventory.** [Typst 0.15.1](https://github.com/typst/typst/blob/v0.15.1/Cargo.toml) Apache-2.0, pikepdf 10.18.5 MPL-2.0, qpdf 12.4.2 Apache-2.0, CPython 3.13.6 PSF-2.0, factur-x 7.10 BSD-3-Clause, acp-sans-v1 Noto Sans 5.2.7 OFL-1.1 and Typst’s embedded sRGB v4.2 CC0-1.0. The [dependency and asset inventory](structured-e-invoicing-spike.md#license-and-asset-inventory) includes measured hashes, native and transitive notices and separate test tools. Require zero AGPLv3 components and no proprietary fallback fonts. Block deployment until the actual Linux SBOM, notices, qpdf version discrepancy and hashes are reviewed.
 
@@ -224,12 +225,12 @@ AUT-4292 must reject activation until all three proofs exist. AUT-4300 verifies 
 |---|---|---|---|
 | 1.1 | [AUT-4289](https://linear.app/auto-core-platform/issue/AUT-4289) Pflicht, Übergangsregel und Empfängervorgaben je Gesellschaft prüfen | — | — |
 | 1.2 | [AUT-4290](https://linear.app/auto-core-platform/issue/AUT-4290) Profilregister, CII-Verträge und KoSIT-Prüfpakete einrichten | — | G1 + G2 |
-| 1.3 | [AUT-4291](https://linear.app/auto-core-platform/issue/AUT-4291) Typst 0.15.1 für alle PDF-Vorlagen einführen und Chromium entfernen | A → B → C internally | G1 + G3 layout |
+| 1.3 | [AUT-4291](https://linear.app/auto-core-platform/issue/AUT-4291) Typst-Cutover koordinieren und abnehmen | Close after AUT-4318 → AUT-4319 → AUT-4320 | G1 + G3 layout |
 | 1.4 | [AUT-4292](https://linear.app/auto-core-platform/issue/AUT-4292) Verkäufer-, Käufer- und Zahlungsdaten in Einstellungen und Belegen erfassen | AUT-4289, AUT-4290 | Enforce G1 + G2 + G3 |
 | 1.5 | [AUT-4293](https://linear.app/auto-core-platform/issue/AUT-4293) STANDARD-Rechnungen aus eingefrorenen Fakten in CII übersetzen | AUT-4292 | G2 |
 | 1.6 | [AUT-4295](https://linear.app/auto-core-platform/issue/AUT-4295) Vorprüfung und atomare Nummernvergabe für alle Ausstellungswege absichern | AUT-4293 | G1 |
 | 1.7 | [AUT-4296](https://linear.app/auto-core-platform/issue/AUT-4296) Rechnungskorrekturen als CII-Gutschrift 381 ausgeben | AUT-4295 | G2 |
 | 1.8 | [AUT-4297](https://linear.app/auto-core-platform/issue/AUT-4297) Sammelrechnungen auf unveränderliche v3-Quellen abbilden | AUT-4295, AUT-652 | — |
-| 1.9 | [AUT-4298](https://linear.app/auto-core-platform/issue/AUT-4298) Hybride im reinen Typst-Worker erstellen und prüfen | AUT-4291 (A–C), AUT-4296 | G1 + G2 + G3 |
+| 1.9 | [AUT-4298](https://linear.app/auto-core-platform/issue/AUT-4298) Phase D · Factur-X-Hybride im Typst-Worker erstellen und prüfen | AUT-4320, AUT-4291, AUT-4296 | G1 + G2 + G3 |
 | 1.10 | [AUT-4299](https://linear.app/auto-core-platform/issue/AUT-4299) XML, Hybrid und Nachweise ohne Überschreiben archivieren | AUT-4295 | — |
 | 1.11 | [AUT-4300](https://linear.app/auto-core-platform/issue/AUT-4300) Geprüfte E-Rechnungen herunterladen und per Outbox zustellen | AUT-4298, AUT-4299 | Enforce G1 + G2 + G3 |
