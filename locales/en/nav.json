@@ -25,7 +25,9 @@
     "bookingRequestsOpen_one": "{{count}} open booking request",
     "bookingRequestsOpen_other": "{{count}} open booking requests",
     "bookingRequestsOpenExpiring_one": "{{count}} open booking request, one expires soon",
-    "bookingRequestsOpenExpiring_other": "{{count}} open booking requests, one expires soon"
+    "bookingRequestsOpenExpiring_other": "{{count}} open booking requests, one expires soon",
+    "leavePendingRequests_one": "{{count}} open leave request",
+    "leavePendingRequests_other": "{{count}} open leave requests"
   },
   "phoneNav": {
     "aria": "Quick access",

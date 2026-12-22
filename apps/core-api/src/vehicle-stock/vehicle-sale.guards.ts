@@ -1,9 +1,11 @@
 import {
+  BadRequestException,
   ConflictException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
   Prisma,
+  type CustomerBlockLevel,
   VehicleAcquisitionKind,
   VehicleInventoryRole,
   VehiclePurchaseSellerType,
@@ -12,6 +14,7 @@ import {
   VehicleStockStatus,
   type VehiclePurchase,
 } from '@prisma/client';
+import { isCustomerBlockedForAction } from '../customer/customer-block.helpers.js';
 import type { PatchVehicleSaleDto } from './dto/patch-vehicle-sale.dto.js';
 import {
   assertTradeInIsNotSoldVehicle,
@@ -43,6 +46,20 @@ export const VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK =
 
 export const VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER =
   'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER';
+
+export const VEHICLE_SALE_CUSTOMER_BLOCKED = 'VEHICLE_SALE_CUSTOMER_BLOCKED';
+
+/** AUT-3573: a buyer blocked for invoicing (INVOICING or ALL) gets no vehicle invoice. */
+export function assertBuyerNotBlockedForInvoicing(buyer: {
+  block_level: CustomerBlockLevel | null;
+}): void {
+  if (isCustomerBlockedForAction(buyer.block_level, 'INVOICING')) {
+    throw new BadRequestException({
+      code: VEHICLE_SALE_CUSTOMER_BLOCKED,
+      message: 'Customer is blocked for invoicing.',
+    });
+  }
+}
 
 const reservedForName = (vehicle: VehicleSellability): string => {
   const customer = vehicle.reserved_for_customer;

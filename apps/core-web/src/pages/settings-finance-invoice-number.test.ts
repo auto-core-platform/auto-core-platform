@@ -66,9 +66,11 @@ describe('financeSavePayload', () => {
     })
   })
 
-  it('sends only the prefix when only the prefix changed', () => {
-    expect(financeSavePayload({ ...form, invoice_prefix: 'VK-{YYYY}-' }, initial)).toEqual({
-      invoice_prefix: 'VK-{YYYY}-',
+  it('sends the shown number with a changed prefix, so the API checks that one (AUT-3468)', () => {
+    const loaded = { ...initial, next_invoice_number: 79 }
+    expect(financeSavePayload({ ...loaded, invoice_prefix: 'RE-2026-' }, loaded)).toEqual({
+      invoice_prefix: 'RE-2026-',
+      next_invoice_number: 79,
     })
   })
 })

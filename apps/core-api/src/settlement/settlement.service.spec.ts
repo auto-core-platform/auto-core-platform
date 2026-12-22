@@ -494,7 +494,7 @@ describe('SettlementService', () => {
       },
       $transaction: jest.fn().mockImplementation(async (callback) => {
         const tx = {
-          $queryRaw: jest.fn().mockResolvedValue([]),
+          $queryRaw: jest.fn().mockResolvedValue([{ id: siteId, is_active: true }]),
           financeSettings: {
             findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
           },
@@ -607,7 +607,16 @@ describe('SettlementService', () => {
         await callback({
           fiscalReceipt: { update: fiscalUpdate },
           payment: { update: jest.fn() },
-          invoice: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+          invoice: {
+            findFirstOrThrow: jest.fn().mockResolvedValue({
+              total_gross: '120.00',
+              credit_notes: [],
+              payments: [
+                { status: PaymentStatus.SETTLED, amount: '120.00' },
+              ],
+            }),
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          },
         });
       });
 
@@ -731,7 +740,7 @@ describe('SettlementService', () => {
       },
       $transaction: jest.fn().mockImplementation(async (callback) =>
         callback({
-          $queryRaw: jest.fn().mockResolvedValue([]),
+          $queryRaw: jest.fn().mockResolvedValue([{ id: siteId, is_active: true }]),
           financeSettings: {
             findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
           },

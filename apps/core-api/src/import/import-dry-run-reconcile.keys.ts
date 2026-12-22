@@ -46,7 +46,13 @@ function trackCustomerKeys(
   groups: Map<string, number[]>,
   row: ImportJobRowReconcileKeySource,
 ): void {
-  const email = normalizedString(row.normalized_json, 'email');
+  // A row planned without the shared e-mail still belongs to its holder's group.
+  const email =
+    normalizedString(row.normalized_json, 'email') ??
+    normalizedString(
+      (row.normalized_json as { email_match?: unknown } | null)?.email_match,
+      'email',
+    );
   if (email) {
     trackKey(groups, `email:${email.toLowerCase()}`, row.row_no);
   }

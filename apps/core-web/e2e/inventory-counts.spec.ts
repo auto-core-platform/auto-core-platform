@@ -237,9 +237,9 @@ test.describe('Inventory counts: who did each step (AUT-2122)', () => {
     await page.getByRole('button', { name: T.actions.post, exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
 
-    const refusal = page.locator('[data-sonner-toast]').filter({ hasText: /muss eine zweite Person buchen/ })
+    const refusal = page.getByRole('dialog').getByTestId('inventory-count-post-error')
     await expect(refusal).toBeVisible()
-    await expect(refusal).toHaveCSS('opacity', '1')
+    await expect(refusal).toContainText(/muss eine zweite Person buchen/)
     expect(mock.count.status).toBe('COMPLETED')
     await attach(page, testInfo, 'inventory-count-four-eyes-refused-de-1280')
     expect(errors.errors.filter((e) => !e.startsWith('409'))).toEqual([])
@@ -2220,6 +2220,110 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     expect(mock.count.status).toBe('COMPLETED')
     await attach(page, testInfo, 'inventory-count-post-blocked-staged-de-375')
   })
+})
+
+test.describe('AUT-3154: post dialog progress and abort recovery', () => {
+  for (const width of [375, 1280]) {
+    test(`${width}px: dialog shows posting progress while request is in flight and completes cleanly`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      const flow = collectFlowErrors(page)
+      const mock = await mockCounts(page, countIn('COMPLETED'), {
+        preview: { positionCount: 1, totalValue: '-5', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
+      })
+      let releasePost: (() => void) | undefined
+      const postGate = new Promise<void>((resolve) => {
+        releasePost = resolve
+      })
+      await page.route(`**/api/inventory-counts/${COUNT_ID}/post`, async (route) => {
+        await postGate
+        mock.count = countIn('POSTED', { postedAt: '2026-12-07T10:15:00.000Z', postedByName: 'Cora Chefin' })
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mock.count) })
+      })
+
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('inventory-count-post-summary')).toBeVisible()
+
+      await dialog.getByRole('button', { name: T.actions.post, exact: true }).click()
+      await expect(dialog.getByTestId('inventory-count-post-progress')).toContainText(T.post.postingProgress)
+      await expect(dialog.getByRole('button', { name: T.post.postingAction })).toBeDisabled()
+      await expect(dialog.getByRole('button', { name: DE_COMMON_ACTIONS.cancel, exact: true })).toBeDisabled()
+      if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await attach(page, testInfo, `inventory-count-post-progress-de-${width}`)
+
+      releasePost?.()
+      await expect(page.getByText('1 Korrektur gebucht.')).toBeVisible()
+      await expect(page.getByTestId('inventory-count-history-posted')).toBeVisible()
+      expect(flow.errors).toEqual([])
+    })
+
+    test(`${width}px: aborted post books nothing and tells the user what to do`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      const flow = collectFlowErrors(page)
+      const mock = await mockCounts(page, countIn('COMPLETED'), {
+        preview: { positionCount: 1, totalValue: '-5', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
+      })
+      await page.route(`**/api/inventory-counts/${COUNT_ID}/post`, (route) =>
+        route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'HTTP_500', message: 'Transaction timeout' }) }),
+      )
+
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('inventory-count-post-summary')).toBeVisible()
+
+      await dialog.getByRole('button', { name: T.actions.post, exact: true }).click()
+      const errorAlert = dialog.getByTestId('inventory-count-post-error')
+      await expect(errorAlert).toBeVisible()
+      await expect(errorAlert).toHaveText(T.errors.postFailed)
+      await expect(dialog.getByRole('button', { name: T.actions.post, exact: true })).toBeEnabled()
+      expect(mock.count.status).toBe('COMPLETED')
+      if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await attach(page, testInfo, `inventory-count-post-abort-error-de-${width}`)
+      expect(flow.errors.filter((e) => !e.startsWith('500'))).toEqual([])
+    })
+
+    test(`${width}px: lost connection while posting keeps page and dialog and says the status is unknown`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.clock.install()
+      const flow = collectFlowErrors(page)
+      await mockCounts(page, countIn('COMPLETED'), {
+        preview: { positionCount: 1, totalValue: '-5', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
+      })
+      let offline = false
+      let abortedReads = 0
+      await page.route(new RegExp(`/api/inventory-counts/${COUNT_ID}(/post)?$`), (route) => {
+        const isPost = route.request().url().endsWith('/post')
+        if (!offline && !isPost) return route.fallback()
+        if (!isPost) abortedReads += 1
+        return route.abort()
+      })
+
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      const postButton = page.getByRole('button', { name: T.actions.post, exact: true })
+      await expect(postButton).toBeVisible()
+
+      // A background refetch of the stale count fails (first try and retry): the loaded page stays.
+      offline = true
+      await page.clock.fastForward('01:00')
+      await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+      await expect.poll(() => abortedReads).toBeGreaterThanOrEqual(2)
+
+      await postButton.click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('inventory-count-post-summary')).toBeVisible()
+      const readsBeforePost = abortedReads
+      await dialog.getByRole('button', { name: T.actions.post, exact: true }).click()
+
+      await expect(dialog.getByTestId('inventory-count-post-error')).toHaveText(T.errors.postOutcomeUnknown)
+      expect(abortedReads).toBeGreaterThan(readsBeforePost)
+      await expect(page.getByText(T.detail.notFound)).toHaveCount(0)
+      if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await attach(page, testInfo, `inventory-count-post-unknown-outcome-de-${width}`)
+      expect(flow.errors).toEqual([])
+    })
+  }
 })
 
 test.describe('Inventory counts: EAN & OEM scan search (AUT-3157)', () => {

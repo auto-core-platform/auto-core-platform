@@ -1,4 +1,8 @@
 {
+  "dayPart": {
+    "MORNING": "Morning",
+    "AFTERNOON": "Afternoon"
+  },
   "command": {
     "openAction": "Workshop command (text or voice)",
     "openActionHint": "Review and apply proposal",
@@ -196,6 +200,7 @@
       "paused": "On break",
       "atDoctor": "At doctor",
       "onLeave": "On leave until {{date}}",
+      "onLeaveHalfDay": "On leave until {{date}} ({{part}})",
       "notPresent": "not in yet",
       "absentAssigned": "{{name}} is absent ({{status}}). Assigned."
     },
@@ -337,7 +342,9 @@
       "saveState": {
         "saving": "Saving…",
         "saved": "Saved ✓",
-        "error": "Error — not saved"
+        "error": "Error — not saved",
+        "failed": "Note could not be saved.",
+        "retry": "Try again"
       },
       "labor": {
         "title": "Labor",
@@ -681,6 +688,7 @@
       "moreOrders_other": "Show {{count}} more orders on {{date}}",
       "inactiveBay": "inactive",
       "awayLabel": "Away",
+      "awayHalfDay": "Away ({{part}})",
       "mechanicAway": "Away",
       "affected_one": "{{count}} order affected",
       "affected_other": "{{count}} orders affected",
@@ -1539,6 +1547,7 @@
       "absence": {
         "LEAVE": "Leave"
       },
+      "absenceHalfDay": "Leave ({{part}})",
       "absenceWithOrders": "Leave, orders planned"
     },
     "chip": {
@@ -3469,6 +3478,27 @@
     "undo": "Undo",
     "undone": "Issue undone.",
     "undoFailed": "Undo failed.",
+    "undoIssue": "Undo issue",
+    "undoIssueAria": "Undo issue: {{label}}",
+    "returnToStock": "Return to stock",
+    "returnToStockAria": "Return to stock: {{label}}",
+    "returned": "Part returned to stock.",
+    "returnFailed": "Return to stock failed.",
+    "returnDialog": {
+      "returnTitle": "Return to stock",
+      "removeTitle": "Remove line?",
+      "removeDescriptionWithLocation": "Return {{qty}} pcs to {{location}} and remove line?",
+      "removeOnOrder": "{{qty}} pcs are still on order and will be detached from the purchase order.",
+      "removeDescriptionGeneric": "Return staged parts ({{qty}} pcs) to stock and remove line?",
+      "quantityLabel": "Return quantity",
+      "locationLabel": "Storage bin",
+      "locationPlaceholder": "Select storage bin …",
+      "confirmReturn": "Return to stock",
+      "confirmRemove": "Return & remove",
+      "returning": "Returning …",
+      "locationRequired": "Select a storage bin first.",
+      "quantityInvalid": "Enter a quantity between 0.001 and {{max}}."
+    },
     "cancelled": "Request cancelled.",
     "cancelFailed": "Cancelling failed.",
     "blockedTitle": "Task cannot be completed",

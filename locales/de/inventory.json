@@ -537,7 +537,9 @@
       "surplus_other": "Mehr ({{count}} Pos.)",
       "shortage_one": "Minder ({{count}} Pos.)",
       "shortage_other": "Minder ({{count}} Pos.)",
-      "topDeviations": "Größte Abweichungen"
+      "topDeviations": "Größte Abweichungen",
+      "postingAction": "Wird gebucht…",
+      "postingProgress": "Differenzen werden gebucht…"
     },
     "finish": {
       "title": "Zählung fertig melden?",
@@ -572,7 +574,8 @@
       "openFailed": "Inventur konnte nicht geöffnet werden.",
       "completeFailed": "Inventur konnte nicht abgeschlossen werden.",
       "finishFailed": "Fertigmeldung fehlgeschlagen.",
-      "postFailed": "Inventur konnte nicht gebucht werden.",
+      "postFailed": "Buchung abgebrochen, nichts wurde gebucht. Bitte erneut versuchen.",
+      "postOutcomeUnknown": "Buchungsstatus unklar. Inventur neu laden und prüfen.",
       "postPreviewFailed": "Vorschau nicht verfügbar.",
       "cancelFailed": "Inventur konnte nicht storniert werden.",
       "entryFailed": "Zählung konnte nicht gespeichert werden.",
@@ -690,6 +693,18 @@
       },
       "confirmSourceBin": "Quell-Lagerplatz bestätigen",
       "noSourceStock": "Kein Bestand an diesem Standort",
+      "split": {
+        "part": "{{qty}} aus {{code}}",
+        "start": "Aufteilen",
+        "add": "Fach hinzufügen",
+        "single": "Nur ein Fach",
+        "remove": "Fach {{number}} entfernen",
+        "binLabel": "Lagerplatz {{number}}",
+        "qtyLabel": "Menge Fach {{number}}",
+        "assigned": "{{assigned}} von {{requested}} zugeteilt",
+        "pickBin": "Fach wählen",
+        "shipBlocked": "Fächer prüfen: {{assigned}} von {{requested}} zugeteilt"
+      },
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} Stk.",
       "receiveQtyPlaceholder": "Empfangsmenge",
       "destinationBin": "Ziel-Lagerplatz",
@@ -995,6 +1010,7 @@
       "binLabel": "Lagerplatz-Bezeichnung",
       "dimension": "Dimension",
       "dimensionPlaceholder": "245/45 R18",
+      "plannedSwapOn": "Geplanter Wechsel",
       "success": "Reifensatz gespeichert",
       "failed": "Reifensatz konnte nicht gespeichert werden"
     },
