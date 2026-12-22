@@ -1,4 +1,4 @@
-import { ImportEntityType } from '@prisma/client';
+import { ImportEntityType, type Prisma } from '@prisma/client';
 import request from 'supertest';
 import {
   createImportTestClient,
@@ -48,7 +48,7 @@ describe('Vehicle import rows outside the value range (e2e, AUT-3479)', () => {
         normalized_json: {
           ...(planned.normalized_json as Record<string, string>),
           ...patch,
-        },
+        } as Prisma.InputJsonValue,
       },
     });
   };

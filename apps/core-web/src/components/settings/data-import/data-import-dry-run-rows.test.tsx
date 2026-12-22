@@ -51,8 +51,8 @@ describe('DataImportDryRunRows after an aborted import (AUT-3479)', () => {
   const rows = [
     { ...row(1, null), entity_id: 'vehicle-1' },
     row(2, null),
-    { ...row(3, null), action: 'UPDATE' as const, entity_id: 'vehicle-3' },
-  ]
+    { ...row(3, null), action: 'UPDATE', entity_id: 'vehicle-3' },
+  ] as unknown as ImportJobRow[]
 
   function renderVehicleRows(markCreated: boolean) {
     render(
