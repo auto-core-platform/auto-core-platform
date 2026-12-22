@@ -42,7 +42,7 @@ describe('useTaskLifecycle', () => {
   const mockPauseMutateAsync = vi.fn()
   const mockCompleteMutateAsync = vi.fn()
   const mockRefetch = vi.fn()
-  const mockCancelPendingSave = vi.fn()
+  const mockFlushPendingNotes = vi.fn()
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -68,6 +68,7 @@ describe('useTaskLifecycle', () => {
     } as unknown as ReturnType<typeof mechanicApi.useCompleteTask>)
 
     mockRefetch.mockResolvedValue({})
+    mockFlushPendingNotes.mockResolvedValue(true)
   })
 
   const runningTask = {
@@ -85,7 +86,7 @@ describe('useTaskLifecycle', () => {
           taskId: TASK_ID,
           refetch: mockRefetch,
           runningTask: running,
-          cancelPendingSave: mockCancelPendingSave,
+          flushPendingNotes: mockFlushPendingNotes,
         }),
       { wrapper },
     )
@@ -233,7 +234,7 @@ describe('useTaskLifecycle', () => {
         await result.current.handlePauseConfirm('OTHER', 'Bühne belegt')
       })
 
-      expect(mockCancelPendingSave).toHaveBeenCalled()
+      expect(mockFlushPendingNotes).toHaveBeenCalledOnce()
       expect(mockPauseMutateAsync).toHaveBeenCalledWith({
         taskId: TASK_ID,
         payload: { pauseReason: 'OTHER', pauseNote: 'Bühne belegt' },
@@ -254,7 +255,7 @@ describe('useTaskLifecycle', () => {
         await result.current.handlePauseConfirm('WAITING_PARTS')
       })
 
-      expect(mockCancelPendingSave).toHaveBeenCalled()
+      expect(mockFlushPendingNotes).toHaveBeenCalledOnce()
       expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskPauseFailed)
       expect(result.current.pauseDialogOpen).toBe(false)
     })
@@ -288,7 +289,7 @@ describe('useTaskLifecycle', () => {
         await result.current.handleComplete()
       })
 
-      expect(mockCancelPendingSave).toHaveBeenCalled()
+      expect(mockFlushPendingNotes).toHaveBeenCalledOnce()
       expect(mockCompleteMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID })
       expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskCompleted)
       expect(mockNavigate).not.toHaveBeenCalled()
@@ -319,7 +320,7 @@ describe('useTaskLifecycle', () => {
           useTaskLifecycle({
             taskId: TASK_ID,
             refetch: mockRefetch,
-            cancelPendingSave: mockCancelPendingSave,
+            flushPendingNotes: mockFlushPendingNotes,
             onCompleted,
           }),
         { wrapper },
@@ -344,7 +345,7 @@ describe('useTaskLifecycle', () => {
         await result.current.handleComplete()
       })
 
-      expect(mockCancelPendingSave).toHaveBeenCalled()
+      expect(mockFlushPendingNotes).toHaveBeenCalledOnce()
       expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskCompleteFailed)
       expect(mockNavigate).not.toHaveBeenCalled()
     })
@@ -397,6 +398,30 @@ describe('useTaskLifecycle', () => {
     })
   })
 
+  it('reports the notes as being saved until the flush is through, and only then sends the action (AUT-3187)', async () => {
+    let finishFlush: (saved: boolean) => void = () => undefined
+    mockFlushPendingNotes.mockReturnValue(new Promise<boolean>((resolve) => (finishFlush = resolve)))
+    const { result } = renderHook(
+      () => useTaskLifecycle({ taskId: TASK_ID, refetch: mockRefetch, flushPendingNotes: mockFlushPendingNotes }),
+      { wrapper },
+    )
+
+    let completion: Promise<void> = Promise.resolve()
+    act(() => {
+      completion = result.current.handleComplete()
+    })
+    expect(result.current.savingNotes).toBe(true)
+    expect(result.current.pending.complete).toBe(true)
+    expect(mockCompleteMutateAsync).not.toHaveBeenCalled()
+
+    await act(async () => {
+      finishFlush(true)
+      await completion
+    })
+    expect(result.current.savingNotes).toBe(false)
+    expect(mockCompleteMutateAsync).toHaveBeenCalledOnce()
+  })
+
   describe('handleSwitchConfirm', () => {
     it('cancels pending save, switches task, closes dialog, and shows toast', async () => {
       mockSwitchMutateAsync.mockResolvedValueOnce({})
@@ -411,7 +436,7 @@ describe('useTaskLifecycle', () => {
         await result.current.handleSwitchConfirm()
       })
 
-      expect(mockCancelPendingSave).toHaveBeenCalled()
+      expect(mockFlushPendingNotes).toHaveBeenCalledOnce()
       expect(mockSwitchMutateAsync).toHaveBeenCalledWith({
         taskId: TASK_ID,
         payload: { previousPauseReason: 'WAITING_PARTS' },
@@ -575,6 +600,77 @@ describe('useTaskLifecycle', () => {
       expect(mockStartMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID })
       expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskStartFailed)
       expect(result.current.switchRetrying).toBe(false)
+    })
+  })
+
+  describe('open diagnosis note (AUT-3187)', () => {
+    const notesFailed = deWorkshop.mechanic.taskDetail.saveState.failed
+
+    const actions = [
+      {
+        name: 'complete',
+        mutate: mockCompleteMutateAsync,
+        open: (api: ReturnType<typeof useTaskLifecycle>) => api.setCompleteDialogOpen(true),
+        run: (api: ReturnType<typeof useTaskLifecycle>) => api.handleComplete(),
+        isOpen: (api: ReturnType<typeof useTaskLifecycle>) => api.completeDialogOpen,
+      },
+      {
+        name: 'pause',
+        mutate: mockPauseMutateAsync,
+        open: (api: ReturnType<typeof useTaskLifecycle>) => api.setPauseDialogOpen(true),
+        run: (api: ReturnType<typeof useTaskLifecycle>) => api.handlePauseConfirm('WAITING_PARTS'),
+        isOpen: (api: ReturnType<typeof useTaskLifecycle>) => api.pauseDialogOpen,
+      },
+      {
+        name: 'switch',
+        mutate: mockSwitchMutateAsync,
+        open: (api: ReturnType<typeof useTaskLifecycle>) => {
+          api.setSwitchDialogOpen(true)
+          api.setSelectedSwitchReason('SWITCHED_TO_HIGHER_PRIORITY')
+        },
+        run: (api: ReturnType<typeof useTaskLifecycle>) => api.handleSwitchConfirm(),
+        isOpen: (api: ReturnType<typeof useTaskLifecycle>) => api.switchDialogOpen,
+      },
+    ]
+
+    it.each(actions)('$name runs only after the note is saved', async ({ mutate, open, run }) => {
+      let finishSave: (saved: boolean) => void = () => undefined
+      mockFlushPendingNotes.mockImplementation(() => new Promise<boolean>((resolve) => (finishSave = resolve)))
+      mutate.mockResolvedValue({})
+      const { result } = setupHook()
+      act(() => open(result.current))
+
+      let done: Promise<void> = Promise.resolve()
+      act(() => {
+        done = run(result.current)
+      })
+
+      expect(result.current.pending).toEqual({ start: true, switch: true, pause: true, complete: true })
+      expect(mutate).not.toHaveBeenCalled()
+
+      await act(async () => {
+        finishSave(true)
+        await done
+      })
+
+      expect(mutate).toHaveBeenCalledOnce()
+      expect(result.current.pending).toEqual({ start: false, switch: false, pause: false, complete: false })
+    })
+
+    it.each(actions)('$name does not run when the note cannot be saved', async ({ mutate, open, run, isOpen }) => {
+      mockFlushPendingNotes.mockResolvedValue(false)
+      const { result } = setupHook()
+      act(() => open(result.current))
+
+      await act(async () => {
+        await run(result.current)
+      })
+
+      expect(mutate).not.toHaveBeenCalled()
+      expect(isOpen(result.current)).toBe(false)
+      expect(result.current.justCompleted).toBe(false)
+      expect(toast.error).toHaveBeenCalledWith(notesFailed)
+      expect(toast.success).not.toHaveBeenCalled()
     })
   })
 })
