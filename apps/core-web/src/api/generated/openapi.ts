@@ -16308,11 +16308,16 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /** @enum {string} */
+        BoardInvoiceState: "NONE" | "DRAFT" | "OPEN" | "PAID";
         BoardCompletedOrderDto: {
             id: string;
             orderNumber: string;
             customer?: components["schemas"]["BoardCustomerDto"] | null;
             vehicle: components["schemas"]["BoardVehicleDto"];
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
+            invoiceState: components["schemas"]["BoardInvoiceState"];
             /**
              * Format: date-time
              * @description Last order update, used as the completion time.
@@ -16326,7 +16331,7 @@ export interface components {
         };
         BoardActiveResponseDto: {
             data: components["schemas"]["BoardOrderDto"][];
-            /** @description Completed orders without a live invoice (ready for pickup); not assignable. */
+            /** @description Finished orders not handed over yet (ready for pickup); not assignable. */
             completed: components["schemas"]["BoardCompletedOrderDto"][];
         };
         AssignBoardDto: {
