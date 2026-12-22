@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useTranslation } from 'react-i18next'
 import { GripVertical } from 'lucide-react'
-import { useEffect, useState, type PointerEvent, type SyntheticEvent } from 'react'
+import { type PointerEvent, type SyntheticEvent } from 'react'
 import { StatusBadge, formatStatusLabel } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -24,10 +24,13 @@ import {
   getBoardScheduleDelay,
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
+import { useNowMinute } from '@/pages/workshop/useNowMinute'
+import { PickupPromise } from './PickupPromise'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { EstimateStateBadge } from './EstimateStateBadge'
 import { PartsBorderText, PartsStatusBadge } from './PartsStatusBadge'
+import { WaitingReasonLine } from './WaitingReasonLine'
 import type {
   BoardAssignmentTarget,
   BoardOrder,
@@ -48,6 +51,8 @@ interface WorkshopOrderCardContentProps {
   assignmentHintKind?: BoardAssignmentTarget['kind'] | null
   /** Mechanics that own tasks of this order other than the order's own mechanic. */
   taskMechanicNames?: string[]
+  /** Waiting lane only: the card names why it waits. */
+  showWaitingReason?: boolean
   onQuickAssign?: (target: BoardAssignmentTarget) => void
   onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
   setNodeRef?: (element: HTMLElement | null) => void
@@ -172,15 +177,6 @@ function OrderAssignmentNotes({
       <TaskMechanicsLine orderId={order.id} names={taskMechanicNames} />
     </>
   )
-}
-
-function useNowMinute(): number {
-  const [nowMs, setNowMs] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000)
-    return () => window.clearInterval(timer)
-  }, [])
-  return nowMs
 }
 
 function useDelayLabel(delay: BoardScheduleDelay | null): string | null {
@@ -390,6 +386,7 @@ export function WorkshopOrderCardContent({
   quickAssignTargets,
   assignmentHintKind,
   taskMechanicNames,
+  showWaitingReason,
   onQuickAssign,
   onQuickUnassign,
   setNodeRef,
@@ -447,7 +444,11 @@ export function WorkshopOrderCardContent({
 
       <OrderSchedule order={order} />
 
+      <PickupPromise status={order.status} pickupPromisedAt={order.pickupPromisedAt} />
+
       <WorkshopOrderProgress order={order} />
+
+      <WaitingReasonLine order={order} show={showWaitingReason} />
 
       <OrderBadgesRow
         order={order}
@@ -472,6 +473,7 @@ interface WorkshopOrderCardProps {
   taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
   onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
+  showWaitingReason?: boolean
   /** False: view-only card without drag handle, drag listeners or assign menu. */
   canAssign?: boolean
 }
@@ -494,6 +496,7 @@ export function WorkshopOrderCard({ canAssign = true, searchMatch, ...props }: W
           quickAssignTargets={props.quickAssignTargets}
           assignmentHintKind={props.assignmentHintKind}
           taskMechanicNames={props.taskMechanicNames}
+          showWaitingReason={props.showWaitingReason}
           readOnly
         />
       )}

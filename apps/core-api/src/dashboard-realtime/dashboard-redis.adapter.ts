@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { Server } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { Redis } from 'ioredis';
+import { REDACTED_SOURCE_LINE_FIELDS } from '../stock-transfer/stock-transfer-serializer.js';
 
 export function resolveRedisUrl(
   redisUrl: string | undefined = process.env.REDIS_URL,
@@ -184,9 +185,7 @@ export function redactTransferForSockets(transfer: {
     ...transfer,
     lines: (transfer.lines ?? []).map((line) => ({
       ...line,
-      sourceLocationId: null,
-      fromBinCode: null,
-      fromBinName: null,
+      ...REDACTED_SOURCE_LINE_FIELDS,
     })),
   };
 }

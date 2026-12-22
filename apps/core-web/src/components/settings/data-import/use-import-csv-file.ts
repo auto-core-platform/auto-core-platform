@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 
 import { getErrorMessage } from '@/lib/error-utils'
 
+import { filledImportColumns, importColumnKeys } from './import-columns'
 import type { ImportEntityTypeUi, ImportFieldDefinition } from './import-field-labels'
 import { suggestColumnMapping } from './import-mapping-suggest'
 import {
@@ -39,13 +40,15 @@ export function useImportCsvFile(params: {
       const fingerprint = usesDirectImportUpload(uploadFile)
         ? null
         : await sha256HexFromFile(uploadFile)
+      const headers = importColumnKeys(parsed.headers)
       return {
         file: uploadFile,
         encodingConverted: parsed.convertedFromWindows1252,
-        headers: parsed.headers,
+        headers,
+        filledColumns: filledImportColumns(headers, parsed.rows),
         previewRows: parsed.rows.slice(0, PREVIEW_ROW_LIMIT),
         fingerprint,
-        mapping: suggestColumnMapping(parsed.headers, params.entityType, params.fields),
+        mapping: suggestColumnMapping(headers, params.entityType, params.fields),
       }
     } catch (error) {
       toast.error(getErrorMessage(error, t('dataImport.toast.csvReadFailed')))

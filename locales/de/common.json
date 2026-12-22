@@ -19,6 +19,9 @@
     "openInFull": "Öffnen",
     "moreActions": "Weitere Aktionen"
   },
+  "invoiceNumber": {
+    "openSettings": "Nummernkreis öffnen"
+  },
   "documentSave": {
     "saving": "Speichern…",
     "saved": "Alle Änderungen gespeichert",
@@ -26,7 +29,10 @@
     "invalid": "Nicht gespeichert – Eingaben prüfen",
     "checkConnection": "Bitte prüfen Sie Ihre Internetverbindung.",
     "invalidFields": "Eingabe ungültig: {{fields}}",
-    "conflict": "Zwischenzeitlich geändert – bitte neu laden."
+    "conflict": "Zwischenzeitlich geändert – bitte neu laden.",
+    "leaveError": "Änderung nicht gespeichert",
+    "leaveInvalid": "Ungültige Eingabe nicht gespeichert",
+    "leaveBack": "Zurück zur Eingabe"
   },
   "appVersion": {
     "available": "Neue Version verfügbar",
@@ -578,7 +584,9 @@
       "sendFailed": "Bestellung konnte nicht per E-Mail gesendet werden",
       "pdfFailed": "Bestell-PDF konnte nicht geladen werden",
       "updateDeliveryFailed": "Liefertermin konnte nicht gespeichert werden",
-      "cancelFailed": "Bestellung konnte nicht storniert werden"
+      "cancelFailed": "Bestellung konnte nicht storniert werden",
+      "reverseReceiptFailed": "Wareneingang konnte nicht zurückgenommen werden",
+      "correctReceiptFailed": "Beleg konnte nicht geändert werden"
     },
     "sales": {
       "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden",
@@ -677,7 +685,8 @@
       "any": "Beliebig",
       "from": "Von",
       "to": "Bis"
-    }
+    },
+    "retiredOption": "{{value}} (nicht mehr wählbar)"
   },
   "legacyHistory": {
     "banner": "Altbeleg aus Vorsystem, nicht in ACP erstellt",

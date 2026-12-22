@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
-import { useBeforeUnloadGuard } from '@/hooks/useBeforeUnloadGuard'
 import { InfoHint } from '@/components/ui/info-hint'
 import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { SalesOrderLinesCard, toSalesOrderPayload } from './SalesOrderCreate'
 import { orderItemsToForm, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
 import { registerOrderFlush } from './sales-order-edit-flush'
-import { useSalesOrderDraft } from './useSalesOrderDraft'
+import { SalesOrderConflictNotice } from './SalesOrderConflictNotice'
+import { useSyncedSalesOrderDraft } from './useSyncedSalesOrderDraft'
+import { useSalesOrderLeaveGuard } from './useSalesOrderLeaveGuard'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
 /** Order lines stay editable until an invoice exists for the order. */
@@ -36,14 +37,15 @@ export function SalesOrderLinesEditor({
     defaultValues: { customer_id: order.customer.id, notes: '', items: orderItemsToForm(order.items) },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const { saveStatus, flush, hasUnsavedEntries } = useSalesOrderDraft(form, toItemsPayload, order.id)
-  const blocked = saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid'
+  const { saveStatus, flush, hasUnsavedEntries, discardOnLeave, conflict, saveOwnChanges } =
+    useSyncedSalesOrderDraft(form, toItemsPayload, order, lines)
+  const blocked = Boolean(conflict) || saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid'
   useEffect(() => registerOrderFlush(order.id, flush))
   useEffect(() => {
     onBlockedChange(blocked)
     return () => onBlockedChange(false)
   }, [blocked, onBlockedChange])
-  useBeforeUnloadGuard(blocked || hasUnsavedEntries())
+  const leaveDialog = useSalesOrderLeaveGuard({ held: Boolean(conflict), flush, hasUnsavedEntries, discardOnLeave })
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
   const storedItems = useMemo(() => Object.fromEntries(order.items.map((item) => [item.id, item])), [order.items])
@@ -63,15 +65,18 @@ export function SalesOrderLinesEditor({
       <div className="flex items-center justify-end gap-2">
         <DocumentSaveIndicator status={saveStatus} />
       </div>
+      {conflict && <SalesOrderConflictNotice conflict={conflict} onSave={saveOwnChanges} />}
       <SalesOrderLinesCard
         form={form}
         lines={lines}
+        orderId={order.id}
         initialSkus={initialSkus}
         picks={{
           storedItems,
           onReleaseLine: canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined,
         }}
       />
+      {leaveDialog}
     </div>
   )
 }

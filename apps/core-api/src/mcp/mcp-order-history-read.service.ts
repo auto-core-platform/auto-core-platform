@@ -166,6 +166,7 @@ export class McpOrderHistoryReadService {
         year: true,
         plate: true,
         first_registration_date: true,
+        pickerl_annual: true,
         inspection_records: {
           orderBy: [{ inspected_on: 'desc' }, { id: 'desc' }],
           select: {

@@ -27,6 +27,10 @@ import {
   toCapacityOrderRows,
 } from './workshop-capacity.helpers.js';
 import {
+  FINISHED_CAPACITY_STATUSES,
+  loadCompletionDays,
+} from './workshop-capacity.finished.js';
+import {
   buildCapacityMechanics,
   buildCapacityStaffing,
   worksAtSiteOn,
@@ -134,6 +138,19 @@ export class WorkshopCapacityService {
       ? { lt: to }
       : { gte: from, lt: to };
 
+    const completionDays = await loadCompletionDays(this.prisma, {
+      tenantId,
+      siteId,
+      from,
+      to,
+      timezone,
+    });
+    // Multi-day orders that began earlier and still run into the week.
+    const runningIntoWeek = {
+      scheduled_start_at: { lt: from },
+      scheduled_end_at: { gt: from },
+    };
+
     const [bays, holidays, orders, holds] = await Promise.all([
       this.prisma.bay.findMany({
         where: { tenant_id: tenantId, site_id: siteId, is_active: true },
@@ -153,15 +170,25 @@ export class WorkshopCapacityService {
         where: {
           tenant_id: tenantId,
           site_id: siteId,
-          status: { in: ACTIVE_STATUSES },
           OR: [
-            { scheduled_start_at: plannedStartFilter },
-            // Multi-day orders that began earlier and still run into the week.
             {
-              scheduled_start_at: { lt: from },
-              scheduled_end_at: { gt: from },
+              status: { in: ACTIVE_STATUSES },
+              OR: [
+                { scheduled_start_at: plannedStartFilter },
+                runningIntoWeek,
+                { scheduled_start_at: null, status: { in: ON_FLOOR_STATUSES } },
+              ],
             },
-            { scheduled_start_at: null, status: { in: ON_FLOOR_STATUSES } },
+            // AUT-3827: finished work stays on its days; the ids cover walk-ins
+            // and overdue orders finished in the shown week.
+            {
+              status: { in: FINISHED_CAPACITY_STATUSES },
+              OR: [
+                { scheduled_start_at: { gte: from, lt: to } },
+                runningIntoWeek,
+                { id: { in: [...completionDays.keys()] } },
+              ],
+            },
           ],
         },
         select: {
@@ -217,7 +244,10 @@ export class WorkshopCapacityService {
       this.tenantContext.getAuthenticatedUser()?.role,
     ).permissions.has('online_booking.request.read');
     const orderRows = [
-      ...orders,
+      ...orders.map((order) => ({
+        ...order,
+        completedOn: completionDays.get(order.id) ?? null,
+      })),
       ...holds.map((hold) =>
         holdToCapacitySource({
           ...hold,
@@ -381,7 +411,12 @@ export class WorkshopCapacityService {
             },
             end_on: { gte: new Date(`${dates[0]}T00:00:00.000Z`) },
           },
-          select: { employee_id: true, start_on: true, end_on: true },
+          select: {
+            employee_id: true,
+            start_on: true,
+            end_on: true,
+            day_part: true,
+          },
         })
       : [];
     return shown.map((mechanic) => ({
@@ -391,6 +426,7 @@ export class WorkshopCapacityService {
         .map((leave) => ({
           startOn: formatUtcDate(leave.start_on),
           endOn: formatUtcDate(leave.end_on),
+          dayPart: leave.day_part,
         })),
     }));
   }

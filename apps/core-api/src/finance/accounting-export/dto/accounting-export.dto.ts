@@ -169,6 +169,13 @@ export class AccountingExportPreviewResponseDto {
   })
   leftOut!: AccountingExportLeftOutDto;
 
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Incoming IG/§ 13b bills without a stored export tax rate; 19 % is assumed.',
+  })
+  assumedTaxRateBillNumbers?: string[];
+
   @ApiProperty()
   rowCount!: number;
 

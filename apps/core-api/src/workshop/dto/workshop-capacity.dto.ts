@@ -1,9 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BayKind } from '@prisma/client';
+import { BayKind, LeaveDayPart } from '@prisma/client';
 import { IsOptional, IsUUID, Matches } from 'class-validator';
 
 export type WorkshopCapacityOrderStatus =
-  'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
+  'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS' | 'COMPLETED' | 'INVOICED';
+const WORKSHOP_CAPACITY_ORDER_STATUSES: WorkshopCapacityOrderStatus[] = [
+  'SCHEDULED',
+  'INTAKE',
+  'IN_PROGRESS',
+  'COMPLETED',
+  'INVOICED',
+];
 
 export type WorkshopCapacityOccupancyKind =
   'BOOKING' | 'UNSCHEDULED_ON_FLOOR' | 'ONLINE_HOLD';
@@ -41,7 +48,7 @@ export class WorkshopCapacityOrderDto {
   @ApiProperty()
   orderNumber!: string;
 
-  @ApiProperty({ enum: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] })
+  @ApiProperty({ enum: WORKSHOP_CAPACITY_ORDER_STATUSES })
   status!: WorkshopCapacityOrderStatus;
 
   @ApiProperty({
@@ -105,6 +112,14 @@ export class WorkshopCapacityOrderDto {
   carriedOverFrom!: string | null;
 }
 
+export class WorkshopCapacityAbsentMechanicDto {
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ enum: LeaveDayPart, enumName: 'LeaveDayPart' })
+  dayPart!: LeaveDayPart;
+}
+
 export class WorkshopCapacityDayDto {
   @ApiProperty({ type: String, format: 'date', example: '2026-10-12' })
   date!: string;
@@ -124,7 +139,7 @@ export class WorkshopCapacityDayDto {
   @ApiProperty({
     example: 6.5,
     description:
-      'Planned hours of all active orders that day, including orders without a bay.',
+      'Planned hours of all open and finished orders that day, including orders without a bay. Cancelled orders do not count.',
   })
   bookedHours!: number;
 
@@ -182,6 +197,12 @@ export class WorkshopCapacityDayDto {
     description: 'Mechanics on booked leave that day.',
   })
   absentMechanicNames!: string[];
+
+  @ApiPropertyOptional({
+    type: [WorkshopCapacityAbsentMechanicDto],
+    description: 'Mechanics on booked leave that day with their day part.',
+  })
+  absentMechanics?: WorkshopCapacityAbsentMechanicDto[];
 }
 
 export class WorkshopCapacityTotalsDto {
@@ -257,6 +278,15 @@ export class WorkshopCapacityMechanicCellDto extends WorkshopCapacityCellDto {
       'Why the mechanic is away that day (booked leave); null when present. capacityHours is 0 while away.',
   })
   absence!: 'LEAVE' | null;
+
+  @ApiPropertyOptional({
+    enum: LeaveDayPart,
+    enumName: 'LeaveDayPart',
+    nullable: true,
+    description:
+      'Part of the day the mechanic is on leave (FULL, MORNING, AFTERNOON); null when present.',
+  })
+  absenceDayPart?: LeaveDayPart | null;
 }
 
 export class WorkshopCapacityMechanicDto {
@@ -296,7 +326,7 @@ export class WorkshopCapacityWeekDto {
   @ApiProperty({
     type: [WorkshopCapacityCellDto],
     description:
-      'Active orders without a bay, one cell per day (no capacity of their own).',
+      'Open and finished orders without a bay, one cell per day (no capacity of their own).',
   })
   unassigned!: WorkshopCapacityCellDto[];
 
@@ -310,7 +340,7 @@ export class WorkshopCapacityWeekDto {
   @ApiProperty({
     type: [WorkshopCapacityCellDto],
     description:
-      'Active orders without a mechanic, one cell per day (no capacity of their own).',
+      'Open and finished orders without a mechanic, one cell per day (no capacity of their own).',
   })
   unassignedMechanic!: WorkshopCapacityCellDto[];
 }

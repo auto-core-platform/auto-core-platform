@@ -7,6 +7,7 @@ import { isMcpComplianceReadToolName } from './mcp-read-tool-catalog.aut605.js';
 import type { McpToolNameWithCompliance } from './mcp-read-tool-catalog.aut605.js';
 import { mcpComplianceReadInputSchemas } from './mcp-tool-schemas.compliance-reads.js';
 import { capMcpToolPayload } from './mcp-output.util.js';
+import { VehicleCostVisibility } from '../vehicle-stock/vehicle-cost-visibility.js';
 import { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 
 /** Routes AUT-605 compliance read tools without editing {@link McpToolHandlerService}. */
@@ -16,6 +17,7 @@ export class McpToolHandlerComplianceWrapper {
     private readonly core: McpToolHandlerService,
     private readonly agentActionLog: AgentActionLogService,
     private readonly complianceReads: McpComplianceReadFacade,
+    private readonly costVisibility: VehicleCostVisibility,
   ) {}
 
   async executeTool(
@@ -43,7 +45,9 @@ export class McpToolHandlerComplianceWrapper {
         return runMcpComplianceReadTool(this.complianceReads, toolName, parsed);
       },
     );
-    return capMcpToolPayload(record.workResult);
+    return capMcpToolPayload(
+      await this.costVisibility.redact(record.workResult),
+    );
   }
 
   recordInvalidWriteArguments(
