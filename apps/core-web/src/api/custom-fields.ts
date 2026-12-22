@@ -11,6 +11,8 @@ export type CustomFieldDefinition = components['schemas']['CustomFieldDefinition
 export type CreateCustomFieldDefinitionPayload = components['schemas']['CreateCustomFieldDefinitionDto']
 export type UpdateCustomFieldDefinitionPayload = components['schemas']['UpdateCustomFieldDefinitionDto']
 export type ReorderCustomFieldDefinitionsPayload = components['schemas']['ReorderCustomFieldDefinitionsDto']
+export type CustomFieldUsage = components['schemas']['CustomFieldUsageResponseDto']
+export type CustomFieldOptionReplacement = components['schemas']['CustomFieldOptionReplacementDto']
 
 export const customFieldKeys = {
   all: ['custom-fields'] as const,
@@ -38,6 +40,25 @@ export function useCustomFieldDefinitions(
         { signal },
       )
     },
+  })
+}
+
+export function fetchCustomFieldUsage(id: string, signal?: AbortSignal) {
+  return fetchJsonWithAuth<CustomFieldUsage>(
+    `/api/custom-fields/definitions/${id}/usage`,
+    i18n.t('settings:customFields.removal.countFailed'),
+    { signal },
+  )
+}
+
+/** Always read fresh: the count is shown right before a destructive change. */
+export function useCustomFieldUsage(id: string | undefined) {
+  return useQuery<CustomFieldUsage>({
+    queryKey: [...customFieldKeys.all, 'usage', id],
+    enabled: id !== undefined,
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: ({ signal }) => fetchCustomFieldUsage(id as string, signal),
   })
 }
 

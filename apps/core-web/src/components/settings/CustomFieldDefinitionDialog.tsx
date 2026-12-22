@@ -30,6 +30,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { OptionRemovalQuestion } from './OptionRemovalQuestion'
+import { useOptionRemoval } from './use-option-removal'
 
 const FIELD_TYPES: readonly CustomFieldType[] = ['TEXT', 'NUMBER', 'DATE', 'SELECT', 'BOOLEAN']
 
@@ -69,6 +71,8 @@ export function CustomFieldDefinitionDialog({
   const [needsArt9Confirm, setNeedsArt9Confirm] = React.useState(false)
   const [confirmNoArt9, setConfirmNoArt9] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
+  const removal = useOptionRemoval()
+  const resetRemoval = removal.reset
 
   React.useEffect(() => {
     if (!open) return
@@ -94,11 +98,12 @@ export function CustomFieldDefinitionDialog({
     setNeedsArt9Confirm(false)
     setConfirmNoArt9(false)
     setErrorMessage(null)
-  }, [open, editing])
+    resetRemoval()
+  }, [open, editing, resetRemoval])
 
   const effectiveType = editing ? editing.type : type
   const searchableAllowed = canSearchType(effectiveType)
-  const isPending = createMutation.isPending || updateMutation.isPending
+  const isPending = createMutation.isPending || updateMutation.isPending || removal.checking
 
   const parseOptions = () =>
     optionsText
@@ -106,12 +111,25 @@ export function CustomFieldDefinitionDialog({
       .map((line) => line.trim())
       .filter((line) => line.length > 0)
 
+  const removalQuestion = removal.questionFor(parseOptions())
+
+  /** `null`: the admin still has to answer what happens to removed options that are in use. */
+  const selectOptionsData = async (definition: CustomFieldDefinition) => {
+    if (definition.type !== 'SELECT') return {}
+    const options = parseOptions()
+    const replacements = await removal.confirm(definition, options)
+    if (replacements === null) return null
+    return { options, ...(replacements.length > 0 ? { option_replacements: replacements } : {}) }
+  }
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     setErrorMessage(null)
 
     try {
       if (editing) {
+        const selectData = await selectOptionsData(editing)
+        if (selectData === null) return
         await updateMutation.mutateAsync({
           id: editing.id,
           data: {
@@ -119,7 +137,7 @@ export function CustomFieldDefinitionDialog({
             purpose: purpose.trim(),
             personal_data: personalData,
             ...displayFlags(effectiveType, searchable, showAsColumn),
-            ...(editing.type === 'SELECT' ? { options: parseOptions() } : {}),
+            ...selectData,
             ...(confirmNoArt9 ? { confirmNoArt9: true } : {}),
           },
         })
@@ -212,6 +230,15 @@ export function CustomFieldDefinitionDialog({
                 rows={4}
                 placeholder={t('settings:customFields.dialog.optionsPlaceholder')}
               />
+              {removalQuestion && (
+                <OptionRemovalQuestion
+                  entity={entity}
+                  used={removalQuestion}
+                  options={parseOptions()}
+                  targets={removal.targets}
+                  onTarget={removal.setTarget}
+                />
+              )}
             </div>
           )}
 

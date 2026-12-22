@@ -28,6 +28,12 @@ type CustomFieldsSectionProps = {
   onSaveField: (key: string, value: string | number | boolean | null) => Promise<unknown>
 }
 
+/** AUT-3531: a stored value whose option was removed stays visible, but cannot be picked again. */
+function retiredValue(def: CustomFieldDefinition, rawValue: unknown): string | null {
+  if (typeof rawValue !== 'string' || rawValue === '') return null
+  return (def.options ?? []).includes(rawValue) ? null : rawValue
+}
+
 function CustomFieldRow({
   def,
   rawValue,
@@ -69,6 +75,7 @@ function CustomFieldRow({
 
   if (def.type === 'SELECT') {
     const current = typeof rawValue === 'string' ? rawValue : CLEAR_SELECT_VALUE
+    const retired = retiredValue(def, rawValue)
     return (
       <div>
         <div className="text-xs text-muted-foreground mb-1" title={def.purpose}>
@@ -93,6 +100,11 @@ function CustomFieldRow({
                 {option}
               </SelectItem>
             ))}
+            {retired !== null && (
+              <SelectItem value={retired} disabled>
+                {t('customFields.retiredOption', { value: retired })}
+              </SelectItem>
+            )}
           </SelectContent>
         </Select>
       </div>

@@ -426,4 +426,114 @@ describe('CustomFieldsSettingsTab', () => {
       confirmNoArt9: true,
     })
   })
+
+  const selectDefinition = {
+    id: 'def-card',
+    entity: 'CUSTOMER',
+    key: 'kartentyp',
+    label: 'Kartentyp',
+    type: 'SELECT',
+    options: ['Gold', 'Silber'],
+    retired_options: null,
+    purpose: 'Kundenbindung',
+    personal_data: true,
+    retention_class: 'PARENT_OBJECT',
+    archived: false,
+    searchable: false,
+    show_as_column: false,
+    sort_order: 0,
+  }
+
+  function mockCardApi(usage: () => Promise<unknown>) {
+    mockFetchJsonWithAuth.mockImplementation(async (url: string) =>
+      url.endsWith('/usage') ? usage() : [selectDefinition],
+    )
+  }
+
+  const patchBodies = () =>
+    mockFetchJsonWithAuth.mock.calls
+      .filter((call) => (call[2] as { method?: string } | undefined)?.method === 'PATCH')
+      .map((call) => JSON.parse((call[2] as { body: string }).body) as Record<string, unknown>)
+
+  async function removeGold() {
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }))
+    fireEvent.change(screen.getByLabelText(dialogCopy.de.options), { target: { value: 'Silber' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  }
+
+  const goldInUse = async () => ({ total: 12, values: [{ value: 'Gold', count: 12 }] })
+
+  it('AUT-3531: removing a used option names the count first and keeps the values by default', async () => {
+    mockCardApi(goldInUse)
+    await removeGold()
+
+    expect(await screen.findByText('12 Kunden haben „Gold“.')).toBeInTheDocument()
+    expect(patchBodies()).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => expect(patchBodies()).toHaveLength(1))
+    expect(patchBodies()[0]).toMatchObject({ options: ['Silber'] })
+    expect(patchBodies()[0]).not.toHaveProperty('option_replacements')
+  })
+
+  it('AUT-3531: choosing a new option sends the conversion', async () => {
+    mockCardApi(goldInUse)
+    await removeGold()
+
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Vorhandene Werte „Gold“' }), {
+      target: { value: 'Silber' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() =>
+      expect(patchBodies()[0]).toMatchObject({ option_replacements: [{ from: 'Gold', to: 'Silber' }] }),
+    )
+  })
+
+  it('AUT-3531: removing an unused option saves without a question', async () => {
+    mockCardApi(async () => ({ total: 0, values: [] }))
+    await removeGold()
+
+    await waitFor(() => expect(patchBodies()).toHaveLength(1))
+    expect(screen.queryByTestId('option-removal-question')).not.toBeInTheDocument()
+  })
+
+  it('AUT-3531: a failed count is shown and nothing is saved', async () => {
+    mockCardApi(async () => {
+      throw { status: 500, data: { statusCode: 500, message: 'boom' } }
+    })
+    await removeGold()
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(patchBodies()).toHaveLength(0)
+  })
+
+  it('AUT-3531: archiving names the affected records and archives only after confirming', async () => {
+    mockCardApi(goldInUse)
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: 'Archivieren' }))
+
+    expect(
+      await screen.findByText('12 Kunden haben einen Wert. Er wird ausgeblendet, nicht gelöscht.'),
+    ).toBeInTheDocument()
+    expect(patchBodies()).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Archivieren' }))
+
+    await waitFor(() => expect(patchBodies()).toEqual([{ archived: true }]))
+  })
+
+  it('AUT-3531: archiving stays blocked with a reason when the count cannot be loaded', async () => {
+    mockCardApi(async () => {
+      throw new Error('HTTP 500')
+    })
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: 'Archivieren' }))
+
+    expect(await screen.findByText('Anzahl konnte nicht geladen werden.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Archivieren' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    expect(patchBodies()).toHaveLength(0)
+  })
 })
+

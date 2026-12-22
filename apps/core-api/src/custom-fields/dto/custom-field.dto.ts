@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CustomFieldEntity, CustomFieldType } from '@prisma/client';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayNotEmpty,
@@ -15,6 +15,7 @@ import {
   IsUUID,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import {
   MAX_CUSTOM_FIELD_KEY_LENGTH,
@@ -118,6 +119,18 @@ export class CreateCustomFieldDefinitionDto {
   confirmNoArt9?: boolean;
 }
 
+export class CustomFieldOptionReplacementDto {
+  @ApiProperty({ description: 'Removed option whose stored values move.' })
+  @IsString()
+  @IsNotEmpty()
+  from!: string;
+
+  @ApiProperty({ description: 'One of the new options.' })
+  @IsString()
+  @IsNotEmpty()
+  to!: string;
+}
+
 export class UpdateCustomFieldDefinitionDto {
   @ApiPropertyOptional({ maxLength: MAX_CUSTOM_FIELD_LABEL_LENGTH })
   @IsOptional()
@@ -136,6 +149,18 @@ export class UpdateCustomFieldDefinitionDto {
   @ArrayMaxSize(MAX_CUSTOM_FIELD_SELECT_OPTIONS)
   @IsString({ each: true })
   options?: string[];
+
+  @ApiPropertyOptional({
+    type: [CustomFieldOptionReplacementDto],
+    description:
+      'Removed SELECT options whose stored values are converted. Removed options without an entry stay visible on the records.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_CUSTOM_FIELD_SELECT_OPTIONS)
+  @ValidateNested({ each: true })
+  @Type(() => CustomFieldOptionReplacementDto)
+  option_replacements?: CustomFieldOptionReplacementDto[];
 
   @ApiPropertyOptional({ maxLength: MAX_CUSTOM_FIELD_PURPOSE_LENGTH })
   @IsOptional()
@@ -217,6 +242,9 @@ export class CustomFieldDefinitionResponseDto {
   @ApiPropertyOptional({ type: [String], nullable: true })
   options?: string[] | null;
 
+  @ApiPropertyOptional({ type: [String], nullable: true })
+  retired_options?: string[] | null;
+
   @ApiProperty()
   purpose!: string;
 
@@ -243,4 +271,20 @@ export class CustomFieldDefinitionResponseDto {
 
   @ApiProperty()
   updatedAt!: Date;
+}
+
+export class CustomFieldValueUsageDto {
+  @ApiProperty()
+  value!: string;
+
+  @ApiProperty()
+  count!: number;
+}
+
+export class CustomFieldUsageResponseDto {
+  @ApiProperty()
+  total!: number;
+
+  @ApiProperty({ type: [CustomFieldValueUsageDto] })
+  values!: CustomFieldValueUsageDto[];
 }

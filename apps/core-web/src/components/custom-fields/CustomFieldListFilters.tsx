@@ -100,6 +100,7 @@ function BooleanFilter({ definition, filters }: FilterInputProps) {
 }
 
 function FilterInput({ definition, filters }: FilterInputProps) {
+  const { t } = useTranslation('common')
   switch (definition.type) {
     case 'TEXT':
       return <TextFilter definition={definition} filters={filters} />
@@ -108,10 +109,13 @@ function FilterInput({ definition, filters }: FilterInputProps) {
       const exact = filters.get(`${id}[eq]`) ?? filters.get(id)
       const name = `${id}[in]`
       const selected = new Set([...filters.getAll(name), ...(exact === null ? [] : [exact])])
-      return (definition.options ?? []).map((option) => (
+      const retired = definition.retired_options ?? []
+      return [...(definition.options ?? []), ...retired].map((option) => (
         <label key={option} className="flex min-h-8 items-center gap-2 text-sm max-sm:min-h-11">
           <input type="checkbox" className="size-4 accent-primary" name={name} value={option} defaultChecked={selected.has(option)} />
-          <span className="min-w-0 wrap-anywhere">{option}</span>
+          <span className="min-w-0 wrap-anywhere">
+            {retired.includes(option) ? t('customFields.retiredOption', { value: option }) : option}
+          </span>
         </label>
       ))
     }

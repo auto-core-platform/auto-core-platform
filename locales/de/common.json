@@ -677,7 +677,8 @@
       "any": "Beliebig",
       "from": "Von",
       "to": "Bis"
-    }
+    },
+    "retiredOption": "{{value}} (nicht mehr wählbar)"
   },
   "legacyHistory": {
     "banner": "Altbeleg aus Vorsystem, nicht in ACP erstellt",
