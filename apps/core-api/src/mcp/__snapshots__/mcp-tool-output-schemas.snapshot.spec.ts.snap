@@ -12936,6 +12936,21 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             },
             "on_leave": {
               "type": "boolean"
+            },
+            "leave_day_part": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "FULL",
+                    "MORNING",
+                    "AFTERNOON"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -12944,7 +12959,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "role",
             "present_now",
             "scheduled_hours",
-            "on_leave"
+            "on_leave",
+            "leave_day_part"
           ],
           "additionalProperties": false
         }

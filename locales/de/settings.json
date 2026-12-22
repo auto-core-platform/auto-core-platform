@@ -2108,7 +2108,26 @@
         "info": "Nur Ziffern (1–9). Ohne dieses Konto werden Eingangsrechnungen im Export als blockiert angezeigt."
       },
       "datev": {
-        "title": "DATEV-Export aktiviert"
+        "title": "DATEV-Export aktiviert",
+        "purchaseTaxTitle": "Steuerschlüssel Eingangsrechnungen (IG / § 13b / Drittland)",
+        "purchaseTaxInfoAria": "Hinweis zu den DATEV-Steuerschlüsseln",
+        "purchaseTaxInfo": "Vorbelegte Schlüssel für innergemeinschaftlichen Erwerb (IG) und Reverse Charge (§ 13b) bei 19 % und 7 %. Bei leerem Feld wird der Beleg in Bereitschaft und Vorschau blockiert.",
+        "testImportHint": "Werte mit der Kanzlei abgleichen, Testimport machen.",
+        "dismissHint": "Hinweis schließen",
+        "suggestedBadge": "Vorschlag",
+        "automaticAccountWarning": "Warnung: Konto {{account}} ist ein Automatikkonto. Ein zusätzlicher Steuerschlüssel kann in DATEV zu Fehlbuchungen führen.",
+        "automaticThirdCountryWarning": "Warnung: Konto {{account}} ist ein Automatikkonto. Für Drittland ein Konto ohne Automatik verwenden; das passende Konto mit der Steuerberatung klären.",
+        "keys": {
+          "intraCommunity19": "IG 19 %",
+          "intraCommunity7": "IG 7 %",
+          "reverseCharge19": "§ 13b 19 %",
+          "reverseCharge7": "§ 13b 7 %"
+        },
+        "thirdCountryExpenseAccount": {
+          "label": "Aufwandskonto Drittland",
+          "infoAria": "Hinweis zum Aufwandskonto Drittland",
+          "info": "Kein Steuerschlüssel; eigenes Aufwandskonto für Drittland. Einfuhrumsatzsteuer getrennt buchen."
+        }
       },
       "rzl": {
         "title": "RZL-Exportkonfiguration",
@@ -2296,6 +2315,7 @@
       "title": "Vorschauergebnisse",
       "summary": "Profil v{{version}} · {{documents}} Belege · {{rows}} Buchungszeilen",
       "blockers": "Blockierende Probleme",
+      "assumedTaxRate": "Für {{count}} IG-/§ 13b-Rechnung(en) ist kein Export-Steuersatz gespeichert, 19 % wurde angenommen: {{numbers}}. Steuerschlüssel mit der Kanzlei abstimmen. Ist für eine Rechnung 7 % richtig: Rechnung stornieren, als Entwurf kopieren, dort 7 % wählen und neu buchen.",
       "blockersNote": "Behebbare Probleme sperren den Export. Belege, die das Profil nicht buchen kann, fehlen in der Datei und stehen im Block „Belege fehlen in der Datei“.",
       "blockersInfoAria": "Hinweis zu blockierenden Belegen anzeigen",
       "emptyPeriod": "Keine exportierbaren Belege im Zeitraum.",
