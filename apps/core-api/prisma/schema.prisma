@@ -4905,9 +4905,10 @@ model PurchaseInvoiceLine {
   description String
   quantity    Decimal         @db.Decimal(10, 3)
   unit_price  Decimal         @db.Decimal(10, 2)
-  tax_rate    Decimal         @default(20) @db.Decimal(5, 2)
-  tax_code    PurchaseTaxCode @default(DOMESTIC)
-  line_total  Decimal         @db.Decimal(10, 2)
+  tax_rate        Decimal         @default(20) @db.Decimal(5, 2)
+  tax_code        PurchaseTaxCode @default(DOMESTIC)
+  export_tax_rate Decimal?        @db.Decimal(5, 2)
+  line_total      Decimal         @db.Decimal(10, 2)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

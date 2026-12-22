@@ -8972,7 +8972,10 @@
                 "PURCHASE_NUMBER_UNWRITABLE",
                 "EXPORT_AMOUNT_UNWRITABLE",
                 "PURCHASE_PROFILE_UNSUPPORTED",
-                "PURCHASE_TAX_RATE_UNSUPPORTED"
+                "PURCHASE_TAX_RATE_UNSUPPORTED",
+                "PURCHASE_EXPORT_TAX_KEY_MISSING",
+                "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+                "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
               ]
             }
           },
@@ -37349,6 +37352,14 @@
                 "$ref": "#/components/schemas/PurchaseTaxCode"
               }
             ]
+          },
+          "exportTaxRate": {
+            "type": "number",
+            "nullable": true,
+            "enum": [
+              19,
+              7
+            ]
           }
         },
         "required": [
@@ -37497,6 +37508,10 @@
                 "$ref": "#/components/schemas/PurchaseTaxCode"
               }
             ]
+          },
+          "export_tax_rate": {
+            "type": "number",
+            "nullable": true
           },
           "line_total": {
             "type": "string",
@@ -38731,6 +38746,39 @@
           }
         }
       },
+      "DatevPurchaseTaxKeysDto": {
+        "type": "object",
+        "properties": {
+          "intraCommunity19": {
+            "type": "string",
+            "nullable": true
+          },
+          "intraCommunity7": {
+            "type": "string",
+            "nullable": true
+          },
+          "reverseCharge19": {
+            "type": "string",
+            "nullable": true
+          },
+          "reverseCharge7": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "DatevSerializerParamsDto": {
+        "type": "object",
+        "properties": {
+          "purchaseTaxKeys": {
+            "$ref": "#/components/schemas/DatevPurchaseTaxKeysDto"
+          },
+          "thirdCountryExpenseAccount": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "MarginSchemeSerializerParamsDto": {
         "type": "object",
         "properties": {
@@ -38779,6 +38827,9 @@
           },
           "bmd": {
             "$ref": "#/components/schemas/BmdSerializerParamsDto"
+          },
+          "datev": {
+            "$ref": "#/components/schemas/DatevSerializerParamsDto"
           },
           "marginScheme": {
             "$ref": "#/components/schemas/MarginSchemeSerializerParamsDto"
@@ -46281,6 +46332,13 @@
               }
             ]
           },
+          "assumedTaxRateBillNumbers": {
+            "description": "Incoming IG/§ 13b bills without a stored export tax rate; 19 % is assumed.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "rowCount": {
             "type": "number"
           },
@@ -46649,7 +46707,10 @@
               "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
-              "PURCHASE_TAX_RATE_UNSUPPORTED"
+              "PURCHASE_TAX_RATE_UNSUPPORTED",
+              "PURCHASE_EXPORT_TAX_KEY_MISSING",
+              "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+              "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
           "documentCount": {
@@ -46746,7 +46807,10 @@
               "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
-              "PURCHASE_TAX_RATE_UNSUPPORTED"
+              "PURCHASE_TAX_RATE_UNSUPPORTED",
+              "PURCHASE_EXPORT_TAX_KEY_MISSING",
+              "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+              "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
           "message": {

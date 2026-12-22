@@ -3377,6 +3377,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_EXPORT_TAX_KEY_MISSING": {
+      "public": false,
+      "params": []
+    },
     "PURCHASE_FIELD_TOO_LONG": {
       "public": true,
       "params": []
@@ -3390,6 +3394,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_DUPLICATE_NUMBER": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_EXPORT_TAX_RATE_INVALID": {
       "public": true,
       "params": []
     },
@@ -3587,6 +3595,10 @@
       "public": false,
       "params": []
     },
+    "PURCHASE_RATED_LINE_NOT_EXPORTABLE": {
+      "public": false,
+      "params": []
+    },
     "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
       "public": true,
       "params": []
@@ -3611,6 +3623,10 @@
       "params": []
     },
     "PURCHASE_TAX_RATE_UNSUPPORTED": {
+      "public": false,
+      "params": []
+    },
+    "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": {
       "public": false,
       "params": []
     },
