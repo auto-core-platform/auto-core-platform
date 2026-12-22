@@ -13,7 +13,7 @@ import { StockTransferHistoryCard } from './StockTransferHistoryCard'
 import { formatNeededBy, WorkshopOrderLink } from './stock-transfer-context-display'
 import { StockTransferLinesCard } from './StockTransferLinesCard'
 import type { TransferAccess } from './stock-transfer-detail-logic'
-import { canSubmitShip, findSplitProblem } from './stock-transfer-permissions'
+import { canSubmitShip } from './stock-transfer-permissions'
 import {
   useFulfilmentActions,
   useRequestActions,
@@ -157,10 +157,9 @@ export default function StockTransferDetail() {
         transfer={transfer}
         access={access}
         shipReady={canSubmitShip(transfer, inputs.sourceLocationByLine, inputs.splitByLine)}
-        splitProblem={access.showShipControls ? findSplitProblem(transfer, inputs.splitByLine) : null}
+        inputs={inputs}
         requestActions={requestActions}
         fulfilmentActions={fulfilmentActions}
-        approveQtyByLine={inputs.approveQtyByLine}
       />
       <SiteSwitchHints transfer={transfer} access={access} />
       <div className="space-y-6">
