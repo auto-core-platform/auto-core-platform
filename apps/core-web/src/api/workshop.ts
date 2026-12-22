@@ -4,6 +4,7 @@ import { i18n } from '@/lib/i18n'
 import { can, isMechanicProfile } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { fetchWithAuth } from './client'
+import { vehicleKeys } from './vehicles'
 import type { components } from './generated/openapi'
 import type {
   CatalogSearchResponse,
@@ -590,6 +591,8 @@ export const useCreateWorkshopOrder = () => {
       // The infinite list never refetches by itself: invalidation offers "Liste aktualisieren" (ADR-0035 §7).
       queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      // AUT-3662: the due list shows the open §57a order of a vehicle.
+      queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
       // The new reading is now the last known one for this vehicle.
       if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
     },

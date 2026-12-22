@@ -9,12 +9,17 @@ export function pickerlRowContextActions({
   onRecordContact,
   onHide,
   onUnhide,
+  planHref,
+  onPlan,
 }: {
   row: PickerlDueRow
   t: TFunction<'vehicles'>
   onRecordContact: (row: PickerlDueRow) => void
   onHide: (row: PickerlDueRow) => void
   onUnhide: (vehicleId: string) => void
+  /** Planner link of this row; null when there is nothing to plan. */
+  planHref: string | null
+  onPlan: (href: string) => void
 }) {
   if (row.hidden) {
     return [
@@ -25,7 +30,11 @@ export function pickerlRowContextActions({
       },
     ]
   }
+  const plan = planHref
+    ? [{ id: 'due.planAppointment', label: t('dueRowActions.plan'), onClick: () => onPlan(planHref) }]
+    : []
   return [
+    ...plan,
     {
       id: ENTITY_ACTION_IDS.vehiclePickerlContact,
       label: t('pickerlDue.recordContact'),

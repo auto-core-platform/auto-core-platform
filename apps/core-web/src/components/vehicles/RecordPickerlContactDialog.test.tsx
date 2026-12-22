@@ -64,3 +64,45 @@ describe('RecordPickerlContactDialog consent grant', () => {
     expect(mutateAsync.mock.calls[0][0].no_consent_reason).toBeUndefined()
   })
 })
+
+describe('RecordPickerlContactDialog appointment result (AUT-3662)', () => {
+  afterEach(() => {
+    cleanup()
+    mutateAsync.mockReset()
+  })
+
+  async function save(outcome: string) {
+    const onAppointmentBooked = vi.fn()
+    render(
+      <RecordPickerlContactDialog
+        vehicleId='v-1'
+        plate='W-1'
+        phoneConsentAllowed
+        open
+        onOpenChange={vi.fn()}
+        onAppointmentBooked={onAppointmentBooked}
+      />,
+    )
+    fireEvent.click(screen.getByRole('combobox', { name: 'Ergebnis' }))
+    fireEvent.click(screen.getByRole('option', { name: outcome }))
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    return onAppointmentBooked
+  }
+
+  it('reports a saved "Termin vereinbart"', async () => {
+    mutateAsync.mockResolvedValue({})
+    const booked = await save('Termin vereinbart')
+    await waitFor(() => expect(booked).toHaveBeenCalledTimes(1))
+  })
+
+  it('does not report other results', async () => {
+    mutateAsync.mockResolvedValue({})
+    expect(await save('Keine Antwort')).not.toHaveBeenCalled()
+  })
+
+  it('does not report a failed save', async () => {
+    mutateAsync.mockRejectedValue(new Error('nope'))
+    expect(await save('Termin vereinbart')).not.toHaveBeenCalled()
+  })
+})

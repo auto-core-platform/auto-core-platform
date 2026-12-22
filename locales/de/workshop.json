@@ -805,7 +805,8 @@
       "durationHours": "{{hours}} h",
       "durationDay": "Ganzer Tag",
       "durationNeedsStart": "Zuerst Startzeit wählen.",
-      "durationMinutes": "{{minutes}} min"
+      "durationMinutes": "{{minutes}} min",
+      "pickerlType": "§57a-Begutachtung"
     },
     "tyre": {
       "urgent": "Dringend",

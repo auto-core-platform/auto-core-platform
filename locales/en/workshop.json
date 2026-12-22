@@ -805,7 +805,8 @@
       "durationHours": "{{hours}} h",
       "durationDay": "Full day",
       "durationNeedsStart": "Choose a start time first.",
-      "durationMinutes": "{{minutes}} min"
+      "durationMinutes": "{{minutes}} min",
+      "pickerlType": "§57a inspection"
     },
     "tyre": {
       "urgent": "Urgent",

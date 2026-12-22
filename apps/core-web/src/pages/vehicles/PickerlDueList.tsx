@@ -18,6 +18,7 @@ import { RecordPickerlDialog } from '@/components/vehicles/RecordPickerlDialog'
 import { pickerlRowContextActions } from '@/components/vehicles/pickerl-row-context-actions'
 import { HidePickerlDialog, useUnhidePickerlAction } from '@/components/vehicles/HidePickerlDialog'
 import { RecordPickerlContactDialog } from '@/components/vehicles/RecordPickerlContactDialog'
+import { useFocusReturnedRow, usePickerlPlanning } from '@/components/vehicles/usePickerlPlanning'
 import { PickerlDueUnknownHint } from '@/components/vehicles/PickerlDueUnknownHint'
 import { PickerlDueFilters } from '@/components/vehicles/PickerlDueFilters'
 import {
@@ -93,6 +94,7 @@ type PickerlDueDialogsProps = {
   setHideVehicle: (row: PickerlDueRow | null) => void
   contactVehicle: PickerlDueRow | null
   setContactVehicle: (row: PickerlDueRow | null) => void
+  onAppointmentBooked: (row: PickerlDueRow) => void
 }
 
 function PickerlDueDialogs({
@@ -104,6 +106,7 @@ function PickerlDueDialogs({
   setHideVehicle,
   contactVehicle,
   setContactVehicle,
+  onAppointmentBooked,
 }: PickerlDueDialogsProps) {
   return (
     <>
@@ -141,6 +144,7 @@ function PickerlDueDialogs({
           phoneConsentAllowed={contactVehicle.phoneConsentAllowed}
           open={!!contactVehicle}
           onOpenChange={(open) => !open && setContactVehicle(null)}
+          onAppointmentBooked={() => onAppointmentBooked(contactVehicle)}
         />
       )}
     </>
@@ -188,6 +192,8 @@ function usePickerlDueColumns(args: PickerlDueColumnsArgs) {
   const { hiddenView, canManagePickerl, emDash, t, unhide } = args
   const { setHideVehicle, setContactVehicle, setRecordPickerlVehicle, setIntakeVehicleId } = args
   const openOrder = useOpenPickerlOrder()
+  const planning = usePickerlPlanning(openOrder.request)
+  const { getPlanHref } = planning
   const columns = useMemo(
     () =>
       buildPickerlDueColumns({
@@ -200,10 +206,11 @@ function usePickerlDueColumns(args: PickerlDueColumnsArgs) {
         onRecordPickerl: (row) => setRecordPickerlVehicle({ id: row.id, plate: row.plate }),
         onOpenOrder: openOrder.request,
         onCreateOrder: setIntakeVehicleId,
+        getPlanHref,
       }).filter((column) => hiddenView || column.id !== 'hidden'),
-    [canManagePickerl, emDash, hiddenView, openOrder.request, setContactVehicle, setHideVehicle, setIntakeVehicleId, setRecordPickerlVehicle, t, unhide],
+    [canManagePickerl, emDash, getPlanHref, hiddenView, openOrder.request, setContactVehicle, setHideVehicle, setIntakeVehicleId, setRecordPickerlVehicle, t, unhide],
   )
-  return { columns, openOrder }
+  return { columns, openOrder, planning }
 }
 
 export default function PickerlDueList() {
@@ -255,10 +262,7 @@ export default function PickerlDueList() {
   )
 
 
-  const getRowContextActions = (row: PickerlDueRow) =>
-    pickerlRowContextActions({ row, t, onRecordContact: setContactVehicle, onHide: setHideVehicle, onUnhide: unhide })
-
-  const { columns, openOrder } = usePickerlDueColumns({
+  const { columns, openOrder, planning } = usePickerlDueColumns({
     hiddenView,
     canManagePickerl,
     emDash,
@@ -269,6 +273,18 @@ export default function PickerlDueList() {
     setRecordPickerlVehicle,
     setIntakeVehicleId,
   })
+  useFocusReturnedRow(rows.length > 0)
+
+  const getRowContextActions = (row: PickerlDueRow) =>
+    pickerlRowContextActions({
+      row,
+      t,
+      onRecordContact: setContactVehicle,
+      onHide: setHideVehicle,
+      onUnhide: unhide,
+      planHref: planning.getPlanHref(row),
+      onPlan: navigate,
+    })
 
   return (
     <div className="space-y-6">
@@ -331,6 +347,7 @@ export default function PickerlDueList() {
         setHideVehicle={setHideVehicle}
         contactVehicle={contactVehicle}
         setContactVehicle={setContactVehicle}
+        onAppointmentBooked={planning.onAppointmentBooked}
       />
 
       <PickerlOtherSiteOrderDialog
