@@ -31,27 +31,16 @@ export function invoiceEditorLineDiscount(item: InvoiceEditorItem): number {
     )
 }
 
-/** Default payment term: 14 days after the invoice date. */
-function defaultDueDate(from: Date): Date {
-    const d = new Date(from)
-    d.setDate(d.getDate() + 14)
-    return d
-}
-
 export function useInvoiceEditor() {
     const [customer, setCustomer] = useState<Customer | null>(null)
-    const [date, setDateState] = useState<Date | null>(new Date())
-    const [dueDate, setDueDateState] = useState<Date | null>(() => defaultDueDate(new Date()))
-    /** True once the user typed the due date; until then it follows the invoice date. */
+    /** Null while nobody set one: the server then counts the payment term from the issue day. */
+    const [dueDate, setDueDateState] = useState<Date | null>(null)
+    /** True once the due date was set by hand, now or in an earlier session. */
     const [dueDateManual, setDueDateManual] = useState(false)
     const setDueDate = useCallback((next: Date | null) => {
         setDueDateManual(true)
         setDueDateState(next)
     }, [])
-    const setDate = useCallback((next: Date | null) => {
-        setDateState(next)
-        if (!dueDateManual && next) setDueDateState(defaultDueDate(next))
-    }, [dueDateManual])
     const [supplyDate, setSupplyDate] = useState<Date | null>(() => new Date())
     const [supplyDateTo, setSupplyDateTo] = useState<Date | null>(null)
     const [items, setItems] = useState<InvoiceEditorItem[]>([])
@@ -123,8 +112,8 @@ export function useInvoiceEditor() {
 
     const hydrateFromSnapshot = useCallback((snapshot: {
         customer: Customer | null
-        date: Date | null
         dueDate: Date | null
+        dueDateManual?: boolean
         supplyDate: Date | null
         supplyDateTo: Date | null
         items: InvoiceEditorItem[]
@@ -132,23 +121,20 @@ export function useInvoiceEditor() {
     }) => {
         if (snapshot.allowedTaxRates?.length) setAllowedTaxRates(snapshot.allowedTaxRates)
         setCustomer(snapshot.customer)
-        setDateState(snapshot.date)
         setDueDateState(snapshot.dueDate)
-        setDueDateManual(false)
+        setDueDateManual(snapshot.dueDateManual ?? false)
         setSupplyDate(snapshot.supplyDate)
         setSupplyDateTo(snapshot.supplyDateTo)
         setItems(snapshot.items)
     }, [])
 
     const isValid = useMemo(() => {
-        return !!customer && !!date && !!dueDate && !dueBeforeInvoiceDate(date, dueDate) && !(supplyDate && supplyDateTo && supplyDateTo < supplyDate) && items.length > 0 && items.every(i => !invoiceLineHasError(i, allowedTaxRates)) && !invoiceTotalIsNegative(items)
-    }, [customer, date, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates])
+        return !!customer && !dueBeforeInvoiceDate(new Date(), dueDate) && !(supplyDate && supplyDateTo && supplyDateTo < supplyDate) && items.length > 0 && items.every(i => !invoiceLineHasError(i, allowedTaxRates)) && !invoiceTotalIsNegative(items)
+    }, [customer, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates])
 
     return {
         customer,
         setCustomer,
-        date,
-        setDate,
         dueDate,
         setDueDate,
         dueDateManual,

@@ -137,7 +137,6 @@
         "outstanding": "Outstanding"
       },
       "vehicle": "Vehicle",
-      "workshopOrder": "Workshop order",
       "salesOrder": "Sales order"
     },
     "draft": {
@@ -163,12 +162,14 @@
       "noStreet": "No street provided",
       "emailLabel": "Email: {{email}}",
       "invoiceDate": "Invoice Date",
+      "setOnIssue": "Set when issued",
       "dueDate": "Due Date",
+      "dueDateHintLabel": "About the due date",
+      "dueDateHint": "Leave empty: the payment term counts from the issue date.",
       "supplyDate": "Supply date",
       "supplyDateTo": "Supply end (optional)",
       "supplyRangeInvalid": "End before start",
-      "dueBeforeInvoiceDate": "Due date not before invoice date",
-      "dateRequired": "Date required",
+      "dueBeforeInvoiceDate": "Due date is before the issue date",
       "subtotal": "Subtotal",
       "taxVat": "Tax (VAT)",
       "total": "Total",
@@ -194,10 +195,8 @@
         "quantity": "Quantity in line {{position}} must be above 0",
         "taxRate": "Choose a VAT rate in line {{position}}",
         "totalNegative": "Total below 0 – use a credit note",
-        "date": "Invoice date is missing",
-        "dueDate": "Due date is missing",
         "supplyRange": "Supply period: end is before start",
-        "dueBeforeDate": "Due date before invoice date"
+        "dueBeforeDate": "Due date before issue date"
       }
     }
   },
@@ -314,7 +313,11 @@
       "total": "Total",
       "internalNotes": "Internal Notes",
       "addItem": "Add Item",
-      "stock": {"available": "{{count}} available", "none": "out of stock", "location": "Bin {{location}}"},
+      "stock": {
+        "available": "{{count}} available",
+        "none": "out of stock",
+        "location": "Bin {{location}}"
+      },
       "searchPartsBySku": "Search parts by SKU or Name...",
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
       "fieldAria": "{{field}}: {{label}}",

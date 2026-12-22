@@ -4,6 +4,7 @@ import type { CreateInvoicePayload, useUpdateInvoice } from "@/api/sales"
 import type { Invoice } from "@/api/types"
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
+import { dueDatePayload } from "@/lib/invoice-due-date"
 import { invoiceLineHasError, invoiceTotalIsNegative } from "@/lib/invoice-line-validation"
 import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 import { draftSupplyDates, supplyDatePayload } from "./invoice-draft-supply-dates"
@@ -90,10 +91,13 @@ export function useInvoiceDraftAutosave({
     }))
     draftNotesRef.current = invoice.notes ?? undefined
     const { supplyDate, supplyDateTo } = draftSupplyDates(invoice)
+    // A default due date counts from the draft day, which is not the issue day: only a hand-set one is shown.
+    const dueDateManual = Boolean(invoice.due_date_manual)
+    const dueDate = dueDateManual ? new Date(invoice.due_date) : null
     editor.hydrateFromSnapshot({
       customer: invoice.customer,
-      date: new Date(invoice.date),
-      dueDate: new Date(invoice.due_date),
+      dueDate,
+      dueDateManual,
       supplyDate,
       supplyDateTo,
       items,
@@ -104,6 +108,7 @@ export function useInvoiceDraftAutosave({
           customerId: invoice.customer.id,
           items: items.map(invoiceEditorLineToPayloadItem),
           ...supplyDatePayload(supplyDate, supplyDateTo),
+          ...dueDatePayload(dueDateManual, dueDate),
           notes: draftNotesRef.current,
           ...(invoice.internal_notes ? { internalNotes: invoice.internal_notes } : {}),
         })
@@ -165,7 +170,7 @@ export function useInvoiceDraftAutosave({
     const payload = buildPayload()
     if (!payload || !hydratedRef.current) return
     latestPayloadRef.current = payload
-    const inputs = [payload, editor.date, editor.dueDate]
+    const inputs = [payload, editor.dueDate]
     loadedInputsRef.current ??= JSON.stringify(inputs)
     if (paused) return
     // Held-back input (bad line, empty date) must not leave the header on "saved". A draft that opens
@@ -179,7 +184,7 @@ export function useInvoiceDraftAutosave({
     // Valid inputs are saved next, so "nothing pending" from here on means "equal to the last saved state".
     loadedInputsRef.current = serializedInputs
     triggerAutoSave(payload)
-  }, [buildPayload, triggerAutoSave, markInvalid, markIdle, isValid, paused, editor.date, editor.dueDate])
+  }, [buildPayload, triggerAutoSave, markInvalid, markIdle, isValid, paused, editor.dueDate])
 
   return { saveStatus, clearPendingSave, abortInFlightSave }
 }
