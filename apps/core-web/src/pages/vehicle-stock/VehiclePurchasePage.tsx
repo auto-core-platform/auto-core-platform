@@ -26,6 +26,7 @@ import { normalizeApiError } from '@/api/api-error'
 import { StockDataDiffDialog } from './StockDataDiffDialog'
 import { PurchaseVehicleLookup } from './PurchaseVehicleLookup'
 import { PurchaseYearField } from './PurchaseYearField'
+import { PurchasePriceField } from './PurchasePriceField'
 import {
   PurchaseRegistrationFields,
   emptyRegistration,
@@ -116,10 +117,6 @@ function buildPurchaseFormFromExisting(existing: ExistingVehiclePurchase): Purch
     purchase_price: String(existing.purchase_price ?? ''),
     ...registrationFromExisting(existing),
   }
-}
-
-function isPriceHidden(existing: ExistingVehiclePurchase | undefined): boolean {
-  return existing !== undefined && existing.purchase_price === undefined
 }
 
 function buildCustomerFromExisting(existing: ExistingVehiclePurchase): Customer | null {
@@ -381,29 +378,16 @@ export default function VehiclePurchasePage() {
             onChange={(event) => setForm((current) => ({ ...current, mileage: event.target.value }))}
           />
         </label>
-        {/* The API omits the price of a booked purchase without vehicle_stock.cost.read (AUT-3578). */}
-        {isPriceHidden(existing) ? null : (
-          <label className="space-y-1 text-sm">
-            <span className="text-muted-foreground">{t('purchase.purchasePrice')} *</span>
-            <Input
-              disabled={!isDraft}
-              type="number"
-              aria-required="true"
-              value={form.purchase_price}
-              aria-invalid={priceError ? true : undefined}
-              aria-describedby={priceError ? 'purchase-price-invalid' : undefined}
-              onChange={(event) => {
-                setPriceError(null)
-                setForm((current) => ({ ...current, purchase_price: event.target.value }))
-              }}
-            />
-            {priceError && (
-              <span id="purchase-price-invalid" role="alert" className="block text-sm text-destructive">
-                {priceError}
-              </span>
-            )}
-          </label>
-        )}
+        <PurchasePriceField
+          value={form.purchase_price}
+          hidden={existing !== undefined && existing.purchase_price === undefined}
+          disabled={!isDraft}
+          error={priceError}
+          onChange={(purchase_price) => {
+            setPriceError(null)
+            setForm((current) => ({ ...current, purchase_price }))
+          }}
+        />
         <PurchaseRegistrationFields
           form={form}
           disabled={!isDraft}
