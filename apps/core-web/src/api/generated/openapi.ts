@@ -651,6 +651,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/{id}/receipts/{receiptId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a goods receipt back (stock, order, reservation) */
+        post: operations["PurchaseController_reverseReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/receipts/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct delivery note number, date or note of a goods receipt */
+        patch: operations["PurchaseController_correctReceipt"];
+        trace?: never;
+    };
     "/api/purchase-orders/{id}/mark-as-sent": {
         parameters: {
             query?: never;
@@ -11660,6 +11694,12 @@ export interface components {
             purchase_order_item_id: string;
             quantity: number;
         };
+        PurchaseReceiptReversedResponseDto: {
+            /** Format: date-time */
+            at: string;
+            reason: string | null;
+            by: components["schemas"]["PurchaseReceiptUserResponseDto"] | null;
+        };
         PurchaseReceiptResponseDto: {
             id: string;
             delivery_note_number: string | null;
@@ -11670,6 +11710,28 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             lines: components["schemas"]["PurchaseReceiptLineResponseDto"][];
+            /** @description Set when the receipt was taken back. */
+            reversed: components["schemas"]["PurchaseReceiptReversedResponseDto"] | null;
+            /**
+             * @description Why the receipt cannot be reversed; null when it can.
+             * @enum {string|null}
+             */
+            reversal_block: "PURCHASE_RECEIPT_ALREADY_REVERSED" | "PURCHASE_ORDER_CANCELLED_READ_ONLY" | "PURCHASE_RECEIPT_REVERSAL_UNLINKED" | "PURCHASE_RECEIPT_REVERSAL_INVOICED" | "PURCHASE_RECEIPT_REVERSAL_CONSUMED" | null;
+        };
+        ReversePurchaseReceiptDto: {
+            /** @description Why the goods receipt is taken back (mandatory). Shown in the order history with the user. */
+            reason: string;
+        };
+        CorrectPurchaseReceiptDto: {
+            /** @description Empty clears it. */
+            deliveryNoteNumber?: string;
+            /**
+             * @description YYYY-MM-DD.
+             * @example 2026-12-09
+             */
+            receivedOn?: string;
+            /** @description Empty clears it. */
+            note?: string;
         };
         CancelPurchaseOrderDto: {
             /** @description Why the order is cancelled (mandatory). Shown in the order history with the user. */
@@ -11693,7 +11755,7 @@ export interface components {
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         /** @enum {string} */
-        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED";
+        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED" | "RECEIPT_DELIVERY_NOTE_CORRECTED" | "RECEIPT_DATE_CORRECTED" | "RECEIPT_NOTE_CORRECTED";
         PurchaseOrderHistoryActorDto: {
             userId: string | null;
             name: string | null;
@@ -11709,11 +11771,11 @@ export interface components {
             itemId: string | null;
             /** @description SKU and name of the line, when the line is known. */
             itemLabel: string | null;
-            /** @description Old quantity or unit cost. Null when the event has no previous value. */
+            /** @description Old quantity, unit cost or receipt field. Null when the event has no previous value. */
             from: string | null;
-            /** @description New quantity or unit cost, or the quantity received (negative when reversed). */
+            /** @description New quantity, unit cost or receipt field, or the quantity received (negative when reversed). */
             to: string | null;
-            /** @description Reason given when the order was cancelled. */
+            /** @description Reason given when the order was cancelled or a goods receipt reversed. */
             reason: string | null;
             /** @description True when a line was added, removed or changed after the order was sent. */
             afterSent: boolean;
@@ -13008,6 +13070,13 @@ export interface components {
             /** @description Workshop order that already carries the campaign task. */
             workshop_order_id: string | null;
         };
+        CustomerHistoryMetaDto: {
+            page: number;
+            pageSize: number;
+            totalCount: number;
+            pageCount: number;
+            hasMore: boolean;
+        };
         /** @enum {string} */
         PickerlHideReason: "DEREGISTERED" | "SOLD_OR_OTHER_KEEPER" | "OTHER_WORKSHOP" | "CUSTOMER_DECLINED";
         PickerlHiddenDto: {
@@ -13070,6 +13139,10 @@ export interface components {
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
             /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
             open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** @description Detail only: paging of the workshop order history. */
+            workshop_orders_meta?: components["schemas"]["CustomerHistoryMetaDto"];
+            /** @description Detail only: paging of the invoice history. */
+            invoices_meta?: components["schemas"]["CustomerHistoryMetaDto"];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -13758,13 +13831,6 @@ export interface components {
             status: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
             date: string;
             total_gross: string;
-        };
-        CustomerHistoryMetaDto: {
-            page: number;
-            pageSize: number;
-            totalCount: number;
-            pageCount: number;
-            hasMore: boolean;
         };
         CustomerBillToSummaryDto: {
             id: string;
@@ -15825,6 +15891,10 @@ export interface components {
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
             /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
             open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** @description Detail only: paging of the workshop order history. */
+            workshop_orders_meta?: components["schemas"]["CustomerHistoryMetaDto"];
+            /** @description Detail only: paging of the invoice history. */
+            invoices_meta?: components["schemas"]["CustomerHistoryMetaDto"];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -15911,6 +15981,10 @@ export interface components {
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
             /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
             open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** @description Detail only: paging of the workshop order history. */
+            workshop_orders_meta?: components["schemas"]["CustomerHistoryMetaDto"];
+            /** @description Detail only: paging of the invoice history. */
+            invoices_meta?: components["schemas"]["CustomerHistoryMetaDto"];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -15983,6 +16057,10 @@ export interface components {
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
             /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
             open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** @description Detail only: paging of the workshop order history. */
+            workshop_orders_meta?: components["schemas"]["CustomerHistoryMetaDto"];
+            /** @description Detail only: paging of the invoice history. */
+            invoices_meta?: components["schemas"]["CustomerHistoryMetaDto"];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -18077,15 +18155,15 @@ export interface components {
             model?: string;
             year?: number;
             engine_code?: string;
-            plate?: string;
-            color?: string;
-            mileage?: number;
-            key_number?: string;
-            registration_certificate_no?: string;
+            plate?: string | null;
+            color?: string | null;
+            mileage?: number | null;
+            key_number?: string | null;
+            registration_certificate_no?: string | null;
             /** Format: date */
-            first_registration_date?: string;
-            fuel_type?: string;
-            power_kw?: number;
+            first_registration_date?: string | null;
+            fuel_type?: string | null;
+            power_kw?: number | null;
             purchase_price?: number;
             location_id?: Record<string, never>;
             /** @description Target site ID to retarget vehicle purchase to (DRAFT only) */
@@ -20159,6 +20237,14 @@ export interface components {
             inventory_role: components["schemas"]["VehicleInventoryRole"];
             customer_id: string | null;
         };
+        OpenVehicleNoticeCustomerDto: {
+            id: string;
+            name: string;
+            phone: string | null;
+            email: string | null;
+            /** @description May this customer be called about this notice? Safety recalls always, campaigns only with phone consent. */
+            phone_consent_allowed: boolean;
+        };
         OpenVehicleNoticeOrderDto: {
             id: string;
             order_number: string;
@@ -20190,6 +20276,8 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             vehicle: components["schemas"]["OpenVehicleNoticeVehicleDto"];
+            /** @description Customer of the vehicle; null for stock or unassigned ones. */
+            customer: components["schemas"]["OpenVehicleNoticeCustomerDto"] | null;
             /** @description Newest open workshop order of the vehicle at the active site, if any */
             open_order: components["schemas"]["OpenVehicleNoticeOrderDto"] | null;
         };
@@ -26337,6 +26425,54 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PurchaseReceiptResponseDto"][];
                 };
+            };
+        };
+    };
+    PurchaseController_reverseReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReversePurchaseReceiptDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PurchaseController_correctReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectPurchaseReceiptDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -37813,7 +37949,10 @@ export interface operations {
     };
     VehicleController_findOne: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page of the workshop order and invoice history (20 each). */
+                historyPage?: number;
+            };
             header?: never;
             path: {
                 id: string;

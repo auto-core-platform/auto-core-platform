@@ -217,7 +217,7 @@ describe('SalesOrderCreate autosave', () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
     await waitFor(() => expect(createMutation).toHaveBeenCalledTimes(1), { timeout: 3000 })
 
-    const quantity = screen.getAllByRole('spinbutton')[0]
+    const quantity = document.getElementById('line-0-quantity')!
     quantity.focus()
     expect(quantity).toHaveFocus()
 
@@ -250,8 +250,9 @@ describe('SalesOrderCreate autosave', () => {
 
     const description = await screen.findByDisplayValue('Altbatterie Pfand')
     expect(description).toBeInTheDocument()
-    const [quantity, price] = screen.getAllByRole('spinbutton')
-    expect(quantity).toHaveValue(1)
+    const quantity = document.getElementById('line-0-quantity')!
+    const price = document.getElementById('line-0-price')!
+    expect(quantity).toHaveValue('1')
     await waitFor(() => expect(price).toHaveFocus())
   })
 
@@ -272,7 +273,8 @@ describe('SalesOrderCreate autosave', () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
     fireEvent.click(await screen.findByText(deSales.orders.create.freeLine))
 
-    expect(await screen.findAllByRole('spinbutton')).toHaveLength(3)
+    await waitFor(() => expect(document.getElementById('line-0-price')).toHaveValue('0,00'))
+    expect(document.getElementById('line-0-discount')).toHaveValue('')
     expect(screen.getByRole('alert')).toHaveTextContent(deSales.orders.create.errors.descriptionRequired)
   })
 
@@ -379,7 +381,7 @@ describe('SalesOrderCreate autosave', () => {
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
     await addLine()
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
-    fireEvent.change(screen.getAllByRole('spinbutton')[0], { target: { value: '0' } })
+    fireEvent.change(document.getElementById('line-0-quantity')!, { target: { value: '0' } })
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.done }))
 
     await act(async () => {
