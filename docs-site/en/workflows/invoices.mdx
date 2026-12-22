@@ -54,6 +54,8 @@ Need who changed a draft line yesterday? **OWNER** / **ADMIN** → [Audit logs](
 
     On an issued invoice from a sales order, **Settlement** shows **Payment method** **Cash** or **Card** when fiscal settlement is on. Otherwise the notice above applies. Sales who can issue but cannot record payment see **Payment by cashier/admin** instead of the till. **OWNER** and **ADMIN** record the payment.
 
+    Wrong cash or card payment with an external receipt: **OWNER** and **ADMIN** choose **Reverse** in the **Payments** card and enter a **Reason**. The invoice is open again and can be settled anew; the reversed payment stays visible with reason and person. Also reverse it in the cash register. A locked period blocks the reversal; payments through the ACP cash register are not covered.
+
     A link with a status filter opens the list on that filter. Unknown values: **Unknown status filter ignored:** If the order already has a draft, **Open invoice draft** opens it; the toast is **Order already has an invoice**.
   </Accordion>
 </AccordionGroup>
