@@ -302,12 +302,22 @@ export function assertPurchaseOrderItemCanBeDeleted(
   item: {
     quantity_received: Decimal | number;
     parts_reservation?: { quantity_staged: Decimal | number } | null;
+    _count?: { receipt_lines: number };
   },
 ): void {
   if (new Decimal(item.quantity_received).gt(0)) {
     throw new BadRequestException(
       'Cannot delete an item that has already been received',
     );
+  }
+
+  // A reversed receipt still names the line: its record stays.
+  if (item._count?.receipt_lines) {
+    throw new ConflictException({
+      code: PURCHASE_ERROR_CODES.PURCHASE_ORDER_ITEM_HAS_RECEIPTS,
+      message:
+        'A line with a goods receipt cannot be deleted, also after a reversal.',
+    });
   }
 
   const linkedReservation = item.parts_reservation;

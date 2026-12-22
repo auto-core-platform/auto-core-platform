@@ -546,6 +546,7 @@ describe('PurchaseReceiptService', () => {
       });
       mockPrismaService.user.findUnique.mockResolvedValue({ id: 'user-1' });
       mockPrismaService.tenantMember.findFirst.mockResolvedValue({ id: 'm-1' });
+      mockLedgerService.recordTransactions.mockResolvedValue(['ledger-0']);
 
       await service.receiveItems(
         'order-1',
@@ -578,6 +579,7 @@ describe('PurchaseReceiptService', () => {
             receipt_id: 'receipt-1',
             purchase_order_item_id: 'poi-1',
             quantity: new Decimal(4),
+            ledger_transaction_id: 'ledger-0',
           },
         ],
       });
@@ -747,7 +749,9 @@ describe('PurchaseReceiptService', () => {
         },
         data: { part_execution_status: 'STAGED' },
       });
-      expect(mockPrismaService.notificationOutbox.createMany).toHaveBeenCalledWith(
+      expect(
+        mockPrismaService.notificationOutbox.createMany,
+      ).toHaveBeenCalledWith(
         expect.objectContaining({
           data: [
             expect.objectContaining({
