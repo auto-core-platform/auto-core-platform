@@ -1819,6 +1819,7 @@
     "removeDialog": {
       "title": "Remove {{name}}?",
       "body": "Loses access to {{site}}.",
+      "selfBody": "You are removing yourself. No more access to {{site}}.",
       "role": "Role: {{role}}",
       "confirm": "Remove"
     }

@@ -4074,6 +4074,14 @@
       "public": true,
       "params": []
     },
+    "SITE_MEMBERSHIP_OWNER_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "SITE_MEMBERSHIP_OWN_LAST_SITE": {
+      "public": true,
+      "params": []
+    },
     "SITE_MISMATCH": {
       "public": true,
       "params": []

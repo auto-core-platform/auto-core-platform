@@ -10,12 +10,17 @@ export type TeamMemberAccess = {
   locked: boolean
 }
 
+/** Accounts are matched by e-mail, case-insensitive: the web knows no user id of the signed-in person. */
+export function isOwnAccount(memberEmail: string, callerEmail: string | null | undefined): boolean {
+  return !!callerEmail && callerEmail.toLowerCase() === memberEmail.toLowerCase()
+}
+
 /** Mirrors the API guards: no self-change, and only an owner may touch an owner. */
 export function getTeamMemberAccess(
   member: Pick<TenantMember, 'email' | 'role'>,
   caller: { email: string | null | undefined; role: string | undefined },
 ): TeamMemberAccess {
-  const isSelf = !!caller.email && caller.email.toLowerCase() === member.email.toLowerCase()
+  const isSelf = isOwnAccount(member.email, caller.email)
   const lockReason: TeamMemberLockReason = isSelf
     ? 'self'
     : member.role === 'OWNER' && caller.role !== 'OWNER'
