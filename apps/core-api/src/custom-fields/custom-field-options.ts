@@ -1,11 +1,16 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import { CustomFieldEntity, Prisma } from '@prisma/client';
-import { CUSTOM_FIELD_VALUE_INVALID_CODE } from './custom-fields.constants.js';
+import { CustomFieldEntity, CustomFieldType, Prisma } from '@prisma/client';
+import {
+  CUSTOM_FIELD_CONVERSION_BATCH_SIZE,
+  CUSTOM_FIELD_VALUE_INVALID_CODE,
+} from './custom-fields.constants.js';
 import { asPlainRecord } from './custom-fields.validation.js';
 
 export type OptionReplacement = { from: string; to: string };
 
 export type OptionChange = {
+  /** The new options, plus removed ones whose records are not all converted yet. */
+  options: string[];
   retired: string[] | null;
   replaced: (OptionReplacement & { count: number })[];
 };
@@ -41,37 +46,65 @@ function countValue(
     : tx.vehicle.count({ where });
 }
 
+/** Records with the same JSON get the same result, so each such group is one write. */
+function groupByValues(
+  rows: { id: string; custom_fields: Prisma.JsonValue }[],
+) {
+  const groups = new Map<string, { values: unknown; ids: string[] }>();
+  for (const row of rows) {
+    const signature = JSON.stringify(row.custom_fields);
+    const group = groups.get(signature);
+    if (group) group.ids.push(row.id);
+    else groups.set(signature, { values: row.custom_fields, ids: [row.id] });
+  }
+  return [...groups.values()];
+}
+
 /**
- * Rewrites one key of every record holding `from`. The first write locks those rows (as in
- * the single-record update path), so the values read afterwards are the latest ones.
+ * Rewrites one key of at most `limit` records holding `from`. The first write locks those
+ * rows (as in the single-record update path), so the values read afterwards are the latest.
  */
 async function replaceValue(
   tx: Prisma.TransactionClient,
   target: CustomFieldTarget,
   { from, to }: OptionReplacement,
+  limit: number,
 ): Promise<number> {
-  const where = whereValue(target, from);
-  const data = { updatedAt: new Date() };
-  const select = { id: true, custom_fields: true };
   const isCustomer = target.entity === CustomFieldEntity.CUSTOMER;
-  if (isCustomer) await tx.customer.updateMany({ where, data });
-  else await tx.vehicle.updateMany({ where, data });
-  const rows = isCustomer
-    ? await tx.customer.findMany({ where, select })
-    : await tx.vehicle.findMany({ where, select });
+  const batch = {
+    where: whereValue(target, from),
+    select: { id: true },
+    orderBy: { id: 'asc' as const },
+    take: limit,
+  };
+  const ids = (
+    isCustomer
+      ? await tx.customer.findMany(batch)
+      : await tx.vehicle.findMany(batch)
+  ).map((row) => row.id);
+  if (ids.length === 0) return 0;
 
-  for (const row of rows) {
+  const where = { ...whereValue(target, from), id: { in: ids } };
+  const lock = { where, data: { updatedAt: new Date() } };
+  const read = { where, select: { id: true, custom_fields: true } };
+  if (isCustomer) await tx.customer.updateMany(lock);
+  else await tx.vehicle.updateMany(lock);
+  const rows = isCustomer
+    ? await tx.customer.findMany(read)
+    : await tx.vehicle.findMany(read);
+
+  for (const group of groupByValues(rows)) {
     const update = {
-      where: { id: row.id, tenant_id: target.tenantId },
+      where: { id: { in: group.ids }, tenant_id: target.tenantId },
       data: {
         custom_fields: {
-          ...asPlainRecord(row.custom_fields),
+          ...asPlainRecord(group.values),
           [target.key]: to,
         } as Prisma.InputJsonObject,
       },
     };
-    if (isCustomer) await tx.customer.update(update);
-    else await tx.vehicle.update(update);
+    if (isCustomer) await tx.customer.updateMany(update);
+    else await tx.vehicle.updateMany(update);
   }
   return rows.length;
 }
@@ -95,8 +128,9 @@ function assertReplacements(
 }
 
 /**
- * Moves stored values of removed options as requested; removed options that stay
- * in use are remembered as retired (visible and filterable, not selectable).
+ * Moves stored values of removed options as requested, one bounded batch per call. A removed
+ * option stays selectable until its records are converted; the same update sent again goes on.
+ * Removed options that stay in use are remembered as retired (visible and filterable).
  */
 export async function applyOptionChange(
   tx: Prisma.TransactionClient,
@@ -111,45 +145,64 @@ export async function applyOptionChange(
   assertReplacements(replacements, removed, nextOptions);
 
   const replaced: OptionChange['replaced'] = [];
+  let budget = CUSTOM_FIELD_CONVERSION_BATCH_SIZE;
   for (const replacement of replacements) {
-    const count = await replaceValue(tx, target, replacement);
+    if (budget === 0) break;
+    const count = await replaceValue(tx, target, replacement, budget);
+    budget -= count;
     replaced.push({ ...replacement, count });
   }
 
+  const converting = new Set(replacements.map((r) => r.from));
+  const pending: string[] = [];
   const retired = optionList(previous.retired_options).filter(
     (option) => !nextOptions.includes(option),
   );
   for (const option of removed) {
-    if ((await countValue(tx, target, option)) > 0) retired.push(option);
+    if ((await countValue(tx, target, option)) === 0) continue;
+    (converting.has(option) ? pending : retired).push(option);
   }
 
-  return { retired: retired.length > 0 ? retired : null, replaced };
+  return {
+    options: [...nextOptions, ...pending],
+    retired: retired.length > 0 ? retired : null,
+    replaced,
+  };
 }
 
-/** Records of the tenant that hold a value for this field, in total and per value. */
+/**
+ * Records of the tenant that hold a value for this field, counted in the database.
+ * Only SELECT fields list counts per value; other values never leave the database.
+ */
 export async function loadCustomFieldUsage(
   tx: Prisma.TransactionClient,
-  { tenantId, entity, key }: CustomFieldTarget,
+  target: CustomFieldTarget,
+  definition: {
+    type: CustomFieldType;
+    options: unknown;
+    retired_options: unknown;
+  },
 ): Promise<{ total: number; values: { value: string; count: number }[] }> {
-  const args = {
-    where: {
-      tenant_id: tenantId,
-      custom_fields: { path: [key], not: Prisma.AnyNull },
-    },
-    select: { custom_fields: true },
+  const where = {
+    tenant_id: target.tenantId,
+    custom_fields: { path: [target.key], not: Prisma.AnyNull },
   };
-  const rows =
-    entity === CustomFieldEntity.CUSTOMER
-      ? await tx.customer.findMany(args)
-      : await tx.vehicle.findMany(args);
+  const total =
+    target.entity === CustomFieldEntity.CUSTOMER
+      ? await tx.customer.count({ where })
+      : await tx.vehicle.count({ where });
 
-  const counts = new Map<string, number>();
-  for (const row of rows) {
-    const value = String(asPlainRecord(row.custom_fields)[key]);
-    counts.set(value, (counts.get(value) ?? 0) + 1);
+  const options =
+    definition.type === CustomFieldType.SELECT
+      ? new Set([
+          ...optionList(definition.options),
+          ...optionList(definition.retired_options),
+        ])
+      : [];
+  const values: { value: string; count: number }[] = [];
+  for (const value of options) {
+    const count = await countValue(tx, target, value);
+    if (count > 0) values.push({ value, count });
   }
-  return {
-    total: rows.length,
-    values: [...counts].map(([value, count]) => ({ value, count })),
-  };
+  return { total, values };
 }

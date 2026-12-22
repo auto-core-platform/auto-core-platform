@@ -67,14 +67,20 @@ export function useDefinitionUpdate() {
     const isSelect = definition.type === 'SELECT'
     const replacements = isSelect ? await confirm(definition, options) : []
     if (replacements === null) return false
-    await mutation.mutateAsync({
+    const payload = {
       id: definition.id,
       data: {
         ...data,
         ...(isSelect ? { options } : {}),
         ...(replacements.length > 0 ? { option_replacements: replacements } : {}),
       },
-    })
+    }
+    // The server converts in batches and keeps an old option until all its records have moved.
+    let pending = true
+    while (pending) {
+      const updated = await mutation.mutateAsync(payload)
+      pending = replacements.some(({ from }) => updated.options?.includes(from))
+    }
     return true
   }
 

@@ -162,7 +162,7 @@ export class UpdateCustomFieldDefinitionDto {
   @ApiPropertyOptional({
     type: [CustomFieldOptionReplacementDto],
     description:
-      'Removed SELECT options whose stored values are converted. Removed options without an entry stay visible on the records.',
+      'Removed SELECT options whose stored values are converted, in batches: while the response still lists a `from` option, send the same update again. Removed options without an entry stay visible on the records.',
   })
   @IsOptional()
   @IsArray()

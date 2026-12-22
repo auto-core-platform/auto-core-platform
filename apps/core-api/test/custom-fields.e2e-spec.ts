@@ -1207,6 +1207,25 @@ describe('Custom fields (AUT-1043 e2e)', () => {
       }
     });
 
+    it('WHEN the usage of a TEXT field is read THEN only the total is returned, no stored texts', async () => {
+      const def = await prismaA.customFieldDefinition.create({
+        data: {
+          tenant_id: tenantAId,
+          entity: 'CUSTOMER',
+          key: 'freitext_count',
+          label: 'freitext_count',
+          type: 'TEXT',
+          purpose: 'Werkstattsteuerung',
+          sort_order: 600,
+        },
+      });
+      await addCustomer({ freitext_count: 'Stammkunde' });
+      await addCustomer({ freitext_count: 'Zahlt bar' });
+
+      const res = await usage(def.id).expect(200);
+      expect(res.body).toEqual({ total: 2, values: [] });
+    });
+
     it('WHEN nobody holds a value THEN usage is empty and removing the option retires nothing', async () => {
       const def = await addSelect('CUSTOMER', 'kartentyp_unused');
       const res = await usage(def.id).expect(200);

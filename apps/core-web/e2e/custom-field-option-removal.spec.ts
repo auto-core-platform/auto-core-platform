@@ -46,8 +46,9 @@ async function mockSettings(page: Page, usage: { total: number; values: { value:
     usage ? route.fulfill({ json: usage }) : route.fulfill({ status: 500, json: { statusCode: 500, message: "boom" } }),
   );
   await page.route(AutoCorePage.apiRouteMatcher("/api/custom-fields/definitions/def-card"), (route) => {
-    patches.push(route.request().postDataJSON());
-    return route.fulfill({ json: cardDefinition() });
+    const patch = route.request().postDataJSON();
+    patches.push(patch);
+    return route.fulfill({ json: cardDefinition(patch) });
   });
   return patches;
 }

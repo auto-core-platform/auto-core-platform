@@ -491,6 +491,24 @@ describe('CustomFieldsSettingsTab', () => {
     )
   })
 
+  it('AUT-3531: a conversion done in batches is repeated until the old option is gone', async () => {
+    let patchCount = 0
+    mockFetchJsonWithAuth.mockImplementation(async (url: string, _fallback: unknown, init?: { method?: string }) => {
+      if (url.endsWith('/usage')) return goldInUse()
+      if (init?.method !== 'PATCH') return [selectDefinition]
+      patchCount += 1
+      return { ...selectDefinition, options: patchCount < 3 ? ['Silber', 'Gold'] : ['Silber'] }
+    })
+    await removeGold()
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Vorhandene Werte „Gold“' }), {
+      target: { value: 'Silber' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(patchBodies()).toHaveLength(3)
+  })
+
   it('AUT-3531: removing an unused option saves without a question', async () => {
     mockCardApi(async () => ({ total: 0, values: [] }))
     await removeGold()

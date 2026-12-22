@@ -60,8 +60,8 @@ function escapeCsvCell(value: string | boolean): string {
   return safe;
 }
 
-// Converting stored SELECT values writes one row per record that holds the old option.
-const CONVERSION_TRANSACTION = { maxWait: 5_000, timeout: 60_000 };
+// One batch of converted SELECT values can write row by row (distinct JSON per record).
+const CONVERSION_TRANSACTION = { maxWait: 5_000, timeout: 30_000 };
 
 @Injectable()
 export class CustomFieldsService {
@@ -193,8 +193,13 @@ export class CustomFieldsService {
   async getUsage(id: string) {
     assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
-    const { entity, key } = await this.requireDefinition(id, tenantId);
-    return loadCustomFieldUsage(this.prisma, { tenantId, entity, key });
+    const definition = await this.requireDefinition(id, tenantId);
+    const { entity, key } = definition;
+    return loadCustomFieldUsage(
+      this.prisma,
+      { tenantId, entity, key },
+      definition,
+    );
   }
 
   /** Stored values follow the change of the SELECT options in the same transaction. */
@@ -210,7 +215,10 @@ export class CustomFieldsService {
     nextOptions: unknown,
     replacements: OptionReplacement[] = [],
   ): Promise<{
-    data: { retired_options?: string[] | typeof Prisma.DbNull };
+    data: {
+      options?: string[];
+      retired_options?: string[] | typeof Prisma.DbNull;
+    };
     replaced: OptionChange['replaced'];
   }> {
     if (!Array.isArray(nextOptions)) {
@@ -228,7 +236,10 @@ export class CustomFieldsService {
       replacements,
     );
     return {
-      data: { retired_options: change.retired ?? Prisma.DbNull },
+      data: {
+        options: change.options,
+        retired_options: change.retired ?? Prisma.DbNull,
+      },
       replaced: change.replaced,
     };
   }
