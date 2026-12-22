@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -28,6 +29,8 @@ import {
   collectCustomerErasureBlockers,
   type ErasureBlockerSummary,
 } from './customer-erasure-blockers.js';
+import { viennaToday } from '../finance/receivables/receivables-bucket.js';
+import { lockSingleTenantTableRow } from '../purchase/purchase-lock.helpers.js';
 import { asPlainRecord } from './custom-fields.validation.js';
 
 export interface Art15CustomFieldEntry {
@@ -428,18 +431,8 @@ export class CustomFieldsGdprService {
    * Refuses erasure when open receivables, credits/deposits, orders, or warranty claims exist (AUT-2819).
    */
   async eraseCustomerPersonalData(customerId: string) {
-    assertTenantAdmin(this.tenantContext);
-    const tenantId = await this.tenantContext.getTenantId();
-    const actorUserId =
-      this.tenantContext.getAuthenticatedUser()?.userId ?? null;
-
-    const existing = await this.prisma.customer.findFirst({
-      where: { id: customerId, tenant_id: tenantId },
-      select: { id: true, email: true },
-    });
-    if (!existing) {
-      throw new NotFoundException(`Customer with ID ${customerId} not found`);
-    }
+    const { tenantId, actorUserId, existing } =
+      await this.requireErasureCustomer(customerId);
 
     // A second erase is a no-op: no write and no audit row (AUT-2665).
     if (await this.isCustomerErased(tenantId, customerId)) {
@@ -454,6 +447,7 @@ export class CustomFieldsGdprService {
     if (preCheck.blocked) {
       throw buildErasureBlockedException(preCheck);
     }
+    assertErasureReplySent(existing);
 
     // The signature event references users.id; the token carries the Firebase uid.
     const signatureActor = actorUserId
@@ -474,7 +468,15 @@ export class CustomFieldsGdprService {
         });
 
         // Waits for orders and invoices that are being created for this customer, so the re-check below sees them.
-        await lockCustomerRow(tx, tenantId, customerId);
+        await lockSingleTenantTableRow(tx, 'customers', tenantId, customerId);
+        const locked = await tx.customer.findFirst({
+          where: { id: customerId, tenant_id: tenantId },
+          select: {
+            erasure_requested_at: true,
+            erasure_response_completed_at: true,
+          },
+        });
+        assertErasureReplySent(locked);
 
         await tx.customer.updateMany({
           where: { id: customerId, tenant_id: tenantId },
@@ -610,30 +612,22 @@ export class CustomFieldsGdprService {
   }
 
   /**
-   * Records a GDPR erasure request ("Löschung vormerken"): stores request date,
-   * locks marketing immediately (ERASURE_PENDING + privacy_objection/mail_stop),
-   * and creates the 1-month "Antwort an den Kunden" task (AUT-2819).
+   * Records a GDPR erasure request ("Löschung vormerken"): stores the receipt date and the
+   * one-month reply deadline and locks marketing through privacy_objection/mail_stop. The
+   * processing status stays ACTIVE, so order communication keeps working (AUT-2819).
    */
   async requestCustomerErasure(
     customerId: string,
+    receivedOn?: string,
   ): Promise<CustomerErasureStatusResult> {
-    assertTenantAdmin(this.tenantContext);
-    const tenantId = await this.tenantContext.getTenantId();
-    const actorUserId =
-      this.tenantContext.getAuthenticatedUser()?.userId ?? null;
-
-    const existing = await this.prisma.customer.findFirst({
-      where: { id: customerId, tenant_id: tenantId },
-      select: { id: true },
-    });
-    if (!existing) {
-      throw new NotFoundException(`Customer with ID ${customerId} not found`);
-    }
+    const { tenantId, actorUserId } =
+      await this.requireErasureCustomer(customerId);
+    const receivedAt = receivedOn ? parseReceivedOn(receivedOn) : null;
 
     await this.prisma.$transaction(async (tx) => {
       // Read under the row lock: a concurrent erase must not get its data written back, and a second request
       // must not move the request date or write a second audit row.
-      await lockCustomerRow(tx, tenantId, customerId);
+      await lockSingleTenantTableRow(tx, 'customers', tenantId, customerId);
       if (await this.isCustomerErased(tenantId, customerId, tx)) return;
       const current = await tx.customer.findFirst({
         where: { id: customerId, tenant_id: tenantId },
@@ -648,7 +642,9 @@ export class CustomFieldsGdprService {
         throw new NotFoundException(`Customer with ID ${customerId} not found`);
       }
 
-      const requestedAt = current.erasure_requested_at ?? new Date();
+      // The one-month period counts from receipt, which can lie before the day it is recorded.
+      const requestedAt =
+        current.erasure_requested_at ?? receivedAt ?? new Date();
       const dueAt =
         current.erasure_response_due_at ?? addOneCalendarMonth(requestedAt);
       const requestedBy = current.erasure_requested_by_user_id ?? actorUserId;
@@ -665,36 +661,6 @@ export class CustomFieldsGdprService {
           }) as Prisma.InputJsonValue,
         },
       });
-
-      const legalEntities = await tx.legalEntity.findMany({
-        where: { tenant_id: tenantId },
-        select: { id: true },
-      });
-
-      for (const le of legalEntities) {
-        await tx.customerCommunicationState.upsert({
-          where: {
-            tenant_id_controller_legal_entity_id_customer_id: {
-              tenant_id: tenantId,
-              controller_legal_entity_id: le.id,
-              customer_id: customerId,
-            },
-          },
-          create: {
-            tenant_id: tenantId,
-            controller_legal_entity_id: le.id,
-            customer_id: customerId,
-            processing_status:
-              CustomerCommunicationProcessingStatus.ERASURE_PENDING,
-            revision: 1,
-          },
-          update: {
-            processing_status:
-              CustomerCommunicationProcessingStatus.ERASURE_PENDING,
-            revision: { increment: 1 },
-          },
-        });
-      }
 
       if (!current.erasure_requested_at) {
         await this.auditService.recordTenantMutation(
@@ -724,18 +690,8 @@ export class CustomFieldsGdprService {
   async completeErasureResponseTask(
     customerId: string,
   ): Promise<CustomerErasureStatusResult> {
-    assertTenantAdmin(this.tenantContext);
-    const tenantId = await this.tenantContext.getTenantId();
-    const actorUserId =
-      this.tenantContext.getAuthenticatedUser()?.userId ?? null;
-
-    const existing = await this.prisma.customer.findFirst({
-      where: { id: customerId, tenant_id: tenantId },
-      select: { id: true },
-    });
-    if (!existing) {
-      throw new NotFoundException(`Customer with ID ${customerId} not found`);
-    }
+    const { tenantId, actorUserId } =
+      await this.requireErasureCustomer(customerId);
 
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
@@ -766,6 +722,27 @@ export class CustomFieldsGdprService {
     return this.buildErasureStatus(tenantId, customerId);
   }
 
+  private async requireErasureCustomer(customerId: string) {
+    assertTenantAdmin(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    const actorUserId =
+      this.tenantContext.getAuthenticatedUser()?.userId ?? null;
+
+    const existing = await this.prisma.customer.findFirst({
+      where: { id: customerId, tenant_id: tenantId },
+      select: {
+        id: true,
+        email: true,
+        erasure_requested_at: true,
+        erasure_response_completed_at: true,
+      },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Customer with ID ${customerId} not found`);
+    }
+    return { tenantId, actorUserId, existing };
+  }
+
   private async buildErasureStatus(
     tenantId: string,
     customerId: string,
@@ -774,7 +751,6 @@ export class CustomFieldsGdprService {
       where: { id: customerId, tenant_id: tenantId },
       select: {
         id: true,
-        address_country: true,
         erasure_requested_at: true,
         erasure_response_due_at: true,
         erasure_response_completed_at: true,
@@ -803,9 +779,6 @@ export class CustomFieldsGdprService {
       customer.erasure_response_completed_at,
     );
 
-    const countryIso = (customer.address_country ?? 'AT').toUpperCase();
-    const retentionYears = countryIso === 'DE' ? 8 : 7;
-
     return {
       customerId,
       state,
@@ -815,8 +788,6 @@ export class CustomFieldsGdprService {
         customer.erasure_response_due_at?.toISOString() ?? null,
       erasureResponseCompletedAt:
         customer.erasure_response_completed_at?.toISOString() ?? null,
-      countryIso,
-      retentionYears,
       blockers,
       tasks,
     };
@@ -857,21 +828,37 @@ export interface CustomerErasureStatusResult {
   erasureRequestedAt: string | null;
   erasureResponseDueAt: string | null;
   erasureResponseCompletedAt: string | null;
-  countryIso: string;
-  retentionYears: number;
   blockers: ErasureBlockerSummary;
   tasks: CustomerErasureTask[];
 }
 
-async function lockCustomerRow(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  customerId: string,
-): Promise<void> {
-  // eslint-disable-next-line no-restricted-syntax -- tenant-qualified customer row lock (FOR UPDATE) for GDPR erasure.
-  await tx.$queryRaw(
-    Prisma.sql`SELECT id FROM customers WHERE id = ${customerId} AND tenant_id = ${tenantId} FOR UPDATE`,
-  );
+/** A recorded request must be answered first: the erasure removes the address the reply goes to. */
+function assertErasureReplySent(
+  customer: {
+    erasure_requested_at?: Date | null;
+    erasure_response_completed_at?: Date | null;
+  } | null,
+): void {
+  if (
+    customer?.erasure_requested_at &&
+    !customer.erasure_response_completed_at
+  ) {
+    throw new ConflictException({
+      code: 'CUSTOMER_ERASURE_REPLY_PENDING',
+      message: 'Reply to the customer before erasing their data.',
+    });
+  }
+}
+
+/** Receipt day of the request at noon UTC; today in Vienna at the latest. */
+function parseReceivedOn(receivedOn: string): Date {
+  if (receivedOn > viennaToday()) {
+    throw new BadRequestException({
+      code: 'CUSTOMER_ERASURE_RECEIVED_IN_FUTURE',
+      message: 'The receipt date must not lie in the future.',
+    });
+  }
+  return new Date(`${receivedOn}T12:00:00.000Z`);
 }
 
 function buildErasureBlockedException(summary: ErasureBlockerSummary) {
@@ -889,12 +876,11 @@ function buildErasureBlockedException(summary: ErasureBlockerSummary) {
 
 /** One calendar month after the Vienna day of the request, at noon UTC so it shows as that day. */
 export function addOneCalendarMonth(date: Date): Date {
-  const [year, month, day] = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Vienna',
-  })
-    .format(date)
-    .split('-')
-    .map(Number) as [number, number, number];
+  const [year, month, day] = viennaToday(date).split('-').map(Number) as [
+    number,
+    number,
+    number,
+  ];
   // `month` is 1-based, so it is the zero-based index of the following month.
   const daysInTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   return new Date(Date.UTC(year, month, Math.min(day, daysInTargetMonth), 12));

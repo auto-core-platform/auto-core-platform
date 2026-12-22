@@ -261,6 +261,41 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
     );
   });
 
+  const line = (cost_bearer: string | null, unit_price = '10.00') => ({
+    cost_bearer,
+    unit_price: new Prisma.Decimal(unit_price),
+    part_execution_status: null,
+  });
+  const completed = (tasks: unknown[]) => ({
+    id: 'wo-done',
+    order_number: 'WO-2026-0100',
+    status: 'COMPLETED',
+    tasks,
+  });
+
+  it.each([
+    ['internal on the line', 'CUSTOMER', [line('INTERNAL')], 0],
+    ['internal on the task', 'INTERNAL', [line(null)], 0],
+    ['a customer line on an internal task', 'INTERNAL', [line('CUSTOMER')], 1],
+    ['mixed lines', 'CUSTOMER', [line('INTERNAL'), line(null)], 1],
+    ['free lines only', 'CUSTOMER', [line(null, '0.00')], 0],
+  ])(
+    'judges completed uninvoiced work by its billable lines: %s',
+    async (_name, cost_bearer, line_items, expected) => {
+      const client = createMockClient({
+        workshopOrders: [completed([{ cost_bearer, line_items }])],
+      });
+
+      const summary = await collectCustomerErasureBlockers(
+        client,
+        tenantId,
+        customerId,
+      );
+
+      expect(summary.totalCount).toBe(expected);
+    },
+  );
+
   it('blocks on completed work that no invoice covers yet', async () => {
     const client = createMockClient();
 

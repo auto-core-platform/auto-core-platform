@@ -120,6 +120,8 @@ describe('Customer notes & GDPR (e2e)', () => {
   });
 
   afterAll(async () => {
+    // The shared cleanup does not remove payments, and they keep the invoice from being deleted.
+    await prismaA.payment.deleteMany({ where: { tenant_id: tenantAId } });
     await cleanupTestTenantGraph(basePrisma, tenantAId);
     await cleanupTestTenantGraph(basePrisma, tenantBId);
     await teardownTestApp(app);

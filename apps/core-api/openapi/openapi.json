@@ -7178,6 +7178,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerErasureRequestDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -44257,12 +44267,6 @@
             "type": "string",
             "nullable": true
           },
-          "countryIso": {
-            "type": "string"
-          },
-          "retentionYears": {
-            "type": "number"
-          },
           "blockers": {
             "$ref": "#/components/schemas/ErasureBlockerSummaryDto"
           },
@@ -44280,11 +44284,18 @@
           "erasureRequestedAt",
           "erasureResponseDueAt",
           "erasureResponseCompletedAt",
-          "countryIso",
-          "retentionYears",
           "blockers",
           "tasks"
         ]
+      },
+      "CustomerErasureRequestDto": {
+        "type": "object",
+        "properties": {
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
       },
       "CustomerNoteRetentionClass": {
         "type": "string",

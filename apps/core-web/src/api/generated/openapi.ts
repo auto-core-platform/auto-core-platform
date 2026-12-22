@@ -13764,10 +13764,12 @@ export interface components {
             erasureRequestedAt: string | null;
             erasureResponseDueAt: string | null;
             erasureResponseCompletedAt: string | null;
-            countryIso: string;
-            retentionYears: number;
             blockers: components["schemas"]["ErasureBlockerSummaryDto"];
             tasks: components["schemas"]["CustomerErasureTaskDto"][];
+        };
+        CustomerErasureRequestDto: {
+            /** Format: date */
+            receivedOn?: string;
         };
         /** @enum {string} */
         CustomerNoteRetentionClass: "OPERATIONAL" | "CLAIMS_3Y";
@@ -29151,7 +29153,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerErasureRequestDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

@@ -7,6 +7,8 @@ import {
   addOneCalendarMonth,
   CustomFieldsGdprService,
 } from './custom-fields-gdpr.service.js';
+import { canContact } from '../customer-consent/customer-consent.permissions.js';
+import { readMarketingContactFlags } from '../customer/customer-marketing-flags.js';
 
 describe('CustomFieldsGdprService', () => {
   const signatureRequests = {
@@ -588,10 +590,7 @@ describe('CustomFieldsGdprService', () => {
           return { count: 1 };
         }),
       },
-      legalEntity: { findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]) },
-      customerCommunicationState: {
-        upsert: jest.fn().mockResolvedValue({}),
-      },
+      customerCommunicationState: { upsert: jest.fn() },
       auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
       invoice: { findMany: jest.fn().mockResolvedValue([]) },
       legacyDocument: {
@@ -637,16 +636,8 @@ describe('CustomFieldsGdprService', () => {
         completedAt: null,
       },
     ]);
-    expect(prisma.customerCommunicationState.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: expect.objectContaining({
-          processing_status: 'ERASURE_PENDING',
-        }),
-        update: expect.objectContaining({
-          processing_status: 'ERASURE_PENDING',
-        }),
-      }),
-    );
+    // The processing status stays ACTIVE: any other value would also stop order e-mails.
+    expect(prisma.customerCommunicationState.upsert).not.toHaveBeenCalled();
     expect(prisma.customer.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -654,6 +645,23 @@ describe('CustomFieldsGdprService', () => {
         }),
       }),
     );
+    const flags = readMarketingContactFlags(
+      prisma.customer.updateMany.mock.calls[0]![0].data.custom_fields,
+    );
+    const contact = (purpose: 'ORDER_COMMUNICATION' | 'NEWSLETTER') =>
+      canContact({
+        purpose,
+        channel: 'EMAIL',
+        events: [],
+        processingRestricted: false,
+        ...flags,
+        transactionalProjection: { orderEmailConfirmed: true },
+      });
+    expect(contact('ORDER_COMMUNICATION').allowed).toBe(true);
+    expect(contact('NEWSLETTER')).toEqual({
+      allowed: false,
+      reason: 'PROCESSING_RESTRICTED',
+    });
   });
 
   it('reports READY_FOR_ERASURE when last blocker disappears without auto-erasing, and completes reply task (AUT-2819)', async () => {
@@ -664,7 +672,6 @@ describe('CustomFieldsGdprService', () => {
       customer: {
         findFirst: jest.fn().mockImplementation(async () => ({
           id: customerId,
-          address_country: 'DE',
           erasure_requested_at: requestedAt,
           erasure_response_due_at: dueAt,
           erasure_response_completed_at: completedAt,
@@ -700,7 +707,6 @@ describe('CustomFieldsGdprService', () => {
     const statusBefore = await service.getCustomerErasureStatus(customerId);
     expect(statusBefore.state).toBe('READY_FOR_ERASURE');
     expect(statusBefore.erased).toBe(false);
-    expect(statusBefore.retentionYears).toBe(8);
     expect(statusBefore.tasks.map((t) => t.kind)).toEqual([
       'REPLY_TO_CUSTOMER',
       'ERASURE_READY_FOR_CONFIRMATION',
@@ -811,5 +817,73 @@ describe('CustomFieldsGdprService', () => {
     ['2026-12-15T10:00:00.000Z', '2027-01-15T12:00:00.000Z'],
   ])('sets the reply deadline one Vienna month after %s', (from, due) => {
     expect(addOneCalendarMonth(new Date(from)).toISOString()).toBe(due);
+  });
+
+  it.each([
+    ['refuses erasure while the reply to a recorded request is open', null],
+    ['erases once the reply is done', new Date('2026-12-02T12:00:00.000Z')],
+  ])('%s (AUT-2819)', async (_name, completedAt) => {
+    const prisma = createRacePrisma({
+      customer: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: customerId,
+          email: null,
+          erasure_requested_at: new Date('2026-12-01T12:00:00.000Z'),
+          erasure_response_completed_at: completedAt,
+        }),
+        updateMany: jest.fn(),
+      },
+      auditLog: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValueOnce(null)
+          .mockResolvedValue({ id: 'erasure-1' }),
+      },
+    });
+    const erase = createRaceService(prisma, {}).eraseCustomerPersonalData(
+      customerId,
+    );
+
+    if (completedAt) {
+      await expect(erase).resolves.toMatchObject({ erased: true });
+      expect(prisma.$transaction).toHaveBeenCalled();
+    } else {
+      await expect(erase).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_ERASURE_REPLY_PENDING' },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    }
+  });
+
+  it('counts the reply deadline from the day of receipt and rejects a future day (AUT-2819)', async () => {
+    const prisma = createRacePrisma({
+      customer: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: customerId,
+          custom_fields: {},
+          erasure_requested_at: null,
+        }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    });
+    const service = createRaceService(prisma, {
+      recordTenantMutation: jest.fn(),
+    });
+
+    await service.requestCustomerErasure(customerId, '2026-01-15');
+
+    expect(prisma.customer.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          erasure_requested_at: new Date('2026-01-15T12:00:00.000Z'),
+          erasure_response_due_at: new Date('2026-02-15T12:00:00.000Z'),
+        }),
+      }),
+    );
+    await expect(
+      service.requestCustomerErasure(customerId, '2999-01-01'),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_ERASURE_RECEIVED_IN_FUTURE' },
+    });
   });
 });

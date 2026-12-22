@@ -1,4 +1,5 @@
 import {
+  CostBearer,
   InvoiceStatus,
   LegacyDocumentType,
   MigrationRunStatus,
@@ -14,6 +15,7 @@ import {
   computeInvoiceBalance,
   computeInvoiceCredit,
 } from '../finance/receivables/invoice-balance.js';
+import { effectiveLineCostBearer } from '../invoices/invoice-split.helpers.js';
 
 export const CUSTOMER_ERASURE_BLOCKED_CODE = 'CUSTOMER_ERASURE_BLOCKED';
 
@@ -227,29 +229,11 @@ async function checkWorkshopOrderBlockers(
                 ],
               },
             },
-            // Completed customer work with priced lines that no invoice covers yet.
+            // Completed customer work that no invoice covers yet; its lines are judged below.
             {
               status: WorkshopOrderStatus.COMPLETED,
               purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
               invoices: { none: { status: { not: InvoiceStatus.CANCELLED } } },
-              tasks: {
-                some: {
-                  line_items: {
-                    some: {
-                      tenant_id: tenantId,
-                      unit_price: { gt: new Prisma.Decimal(0) },
-                      OR: [
-                        { part_execution_status: null },
-                        {
-                          part_execution_status: {
-                            not: WorkshopPartLineExecutionStatus.CANCELLED,
-                          },
-                        },
-                      ],
-                    },
-                  },
-                },
-              },
             },
           ],
         },
@@ -258,10 +242,38 @@ async function checkWorkshopOrderBlockers(
     select: {
       id: true,
       order_number: true,
+      status: true,
+      tasks: {
+        select: {
+          cost_bearer: true,
+          line_items: {
+            select: {
+              cost_bearer: true,
+              unit_price: true,
+              part_execution_status: true,
+            },
+          },
+        },
+      },
     },
   });
 
-  return orders.map((order) => ({
+  const open = orders.filter(
+    (order) =>
+      order.status !== WorkshopOrderStatus.COMPLETED ||
+      order.tasks.some((task) =>
+        task.line_items.some(
+          (line) =>
+            line.unit_price.gt(0) &&
+            line.part_execution_status !==
+              WorkshopPartLineExecutionStatus.CANCELLED &&
+            // Internal lines are never invoiced, so they must not block for good.
+            effectiveLineCostBearer(task, line) !== CostBearer.INTERNAL,
+        ),
+      ),
+  );
+
+  return open.map((order) => ({
     category: 'OPEN_WORKSHOP_ORDER',
     id: order.id,
     reference: order.order_number,

@@ -144,6 +144,59 @@ describe('Customer erasure leaves no personal data in the audit log (AUT-2665, e
     },
   );
 
+  it('AUT-2819: a recorded request has to be answered before the erasure', async () => {
+    const server = app.getHttpServer();
+    const auth = `Bearer ${ownerToken}`;
+    const { body: created } = await request(server)
+      .post('/api/customers')
+      .set('Authorization', auth)
+      .send({ type: 'PRIVATE', first_name: 'Paul', last_name: 'Frist' })
+      .expect(201);
+    const path = `/api/customers/${created.id}`;
+
+    await request(server)
+      .post(`${path}/erase-request`)
+      .set('Authorization', auth)
+      .send({ receivedOn: '2026-01-15' })
+      .expect(200);
+
+    const { body: status } = await request(server)
+      .get(`${path}/erasure-status`)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(status.erasureRequestedAt).toBe('2026-01-15T12:00:00.000Z');
+    expect(status.erasureResponseDueAt).toBe('2026-02-15T12:00:00.000Z');
+
+    // The erasure columns stay behind the status endpoint.
+    const { body: customer } = await request(server)
+      .get(path)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(customer.last_name).toBe('Frist');
+    expect(customer).not.toHaveProperty('erasure_requested_at');
+    expect(customer).not.toHaveProperty('erasure_requested_by_user_id');
+
+    const audit = await prismaT.auditLog.findMany({
+      where: { tenant_id: tenantId, entity_id: created.id, action: 'UPDATE' },
+    });
+    expect(JSON.stringify(audit)).toContain('2026-02-15T12:00:00.000Z');
+
+    const refused = await request(server)
+      .post(`${path}/erase`)
+      .set('Authorization', auth)
+      .expect(409);
+    expect(refused.body.code).toBe('CUSTOMER_ERASURE_REPLY_PENDING');
+
+    await request(server)
+      .post(`${path}/erasure-response-complete`)
+      .set('Authorization', auth)
+      .expect(200);
+    await request(server)
+      .post(`${path}/erase`)
+      .set('Authorization', auth)
+      .expect(201);
+  });
+
   describe('after the erasure', () => {
     let rowCountAfterFirstErase: number;
 

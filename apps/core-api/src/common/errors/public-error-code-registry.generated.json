@@ -866,6 +866,14 @@
         "currency"
       ]
     },
+    "CUSTOMER_ERASURE_RECEIVED_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_ERASURE_REPLY_PENDING": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_HAS_ACTIVE_REFERENCES": {
       "public": true,
       "params": []

@@ -64,6 +64,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderAuditHistory: 'workOrder.auditHistory',
   customerDelete: 'customer.delete',
   customerGdprErase: 'customer.gdprErase',
+  customerGdprRequestErasure: 'customer.gdprRequestErasure',
   customerGdprCompleteResponse: 'customer.gdprCompleteResponse',
   workOrderEditBillTo: 'workOrder.editBillTo',
   workOrderOpen: 'workOrder.open',

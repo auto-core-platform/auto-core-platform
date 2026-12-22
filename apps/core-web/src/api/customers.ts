@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type {
     Customer,
     NormalizedCustomer,
@@ -417,6 +417,14 @@ export function useDeleteCustomerNote(customerId: string) {
     })
 }
 
+/** Detail (with everything keyed under it) and every customer list and count. */
+function invalidateCustomerViews(queryClient: QueryClient, id: string) {
+    void queryClient.invalidateQueries({ queryKey: customerKeys.detail(id) })
+    void queryClient.invalidateQueries({ queryKey: customerKeys.lists() })
+    void queryClient.invalidateQueries({ queryKey: customerKeys.cursorLists() })
+    void queryClient.invalidateQueries({ queryKey: customerKeys.cappedCounts() })
+}
+
 export function useLiftCustomerLegacyRestriction() {
     const queryClient = useQueryClient()
     return useMutation<Customer, Error, string>({
@@ -430,12 +438,7 @@ export function useLiftCustomerLegacyRestriction() {
             }
             return response.json()
         },
-        onSuccess: (_data, id) => {
-            void queryClient.invalidateQueries({ queryKey: customerKeys.detail(id) })
-            void queryClient.invalidateQueries({ queryKey: customerKeys.lists() })
-            void queryClient.invalidateQueries({ queryKey: customerKeys.cursorLists() })
-            void queryClient.invalidateQueries({ queryKey: customerKeys.cappedCounts() })
-        },
+        onSuccess: (_data, id) => invalidateCustomerViews(queryClient, id),
     })
 }
 
@@ -475,8 +478,6 @@ export type CustomerErasureStatus = {
     erasureRequestedAt: string | null
     erasureResponseDueAt: string | null
     erasureResponseCompletedAt: string | null
-    countryIso: string
-    retentionYears: number
     blockers: {
         blocked: boolean
         totalCount: number
@@ -502,21 +503,28 @@ export function useCustomerErasureStatus(customerId: string, enabled = true) {
     })
 }
 
+async function postCustomerErasure<T>(
+    customerId: string,
+    path: 'erase-request' | 'erasure-response-complete' | 'erase',
+    errorKey: 'requestFailed' | 'responseCompleteFailed' | 'eraseFailed',
+    body?: { receivedOn?: string },
+): Promise<T> {
+    const response = await fetchWithAuth(`/api/customers/${customerId}/${path}`, {
+        method: 'POST',
+        ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    })
+    if (!response.ok) {
+        await throwApiResponseError(response, i18n.t(`customers:erasure.${errorKey}`))
+    }
+    return response.json()
+}
+
 export function useRequestCustomerErasure(customerId: string) {
     const queryClient = useQueryClient()
-    return useMutation<CustomerErasureStatus, Error, void>({
+    return useMutation<CustomerErasureStatus, Error, { receivedOn?: string }>({
         mutationKey: ['customers', 'erase-request', customerId],
-        mutationFn: async () => {
-            const response = await fetchWithAuth(`/api/customers/${customerId}/erase-request`, {
-                method: 'POST',
-            })
-            if (!response.ok) {
-                await throwApiResponseError(response, i18n.t('customers:erasure.requestFailed'))
-            }
-            return response.json()
-        },
+        mutationFn: (body) => postCustomerErasure(customerId, 'erase-request', 'requestFailed', body),
         onSuccess: () => {
-            void queryClient.invalidateQueries({ queryKey: customerKeys.erasureStatus(customerId) })
             void queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) })
         },
     })
@@ -526,15 +534,7 @@ export function useCompleteErasureResponseTask(customerId: string) {
     const queryClient = useQueryClient()
     return useMutation<CustomerErasureStatus, Error, void>({
         mutationKey: ['customers', 'erasure-response-complete', customerId],
-        mutationFn: async () => {
-            const response = await fetchWithAuth(`/api/customers/${customerId}/erasure-response-complete`, {
-                method: 'POST',
-            })
-            if (!response.ok) {
-                await throwApiResponseError(response, i18n.t('customers:erasure.responseCompleteFailed'))
-            }
-            return response.json()
-        },
+        mutationFn: () => postCustomerErasure(customerId, 'erasure-response-complete', 'responseCompleteFailed'),
         onSuccess: () => {
             void queryClient.invalidateQueries({ queryKey: customerKeys.erasureStatus(customerId) })
         },
@@ -545,22 +545,7 @@ export function useEraseCustomer(customerId: string) {
     const queryClient = useQueryClient()
     return useMutation<{ id: string; erased: boolean; already_erased?: boolean }, Error, void>({
         mutationKey: ['customers', 'erase', customerId],
-        mutationFn: async () => {
-            const response = await fetchWithAuth(`/api/customers/${customerId}/erase`, {
-                method: 'POST',
-            })
-            if (!response.ok) {
-                await throwApiResponseError(response, i18n.t('customers:erasure.eraseFailed'))
-            }
-            return response.json()
-        },
-        onSuccess: () => {
-            void queryClient.invalidateQueries({ queryKey: customerKeys.erasureStatus(customerId) })
-            void queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) })
-            void queryClient.invalidateQueries({ queryKey: customerKeys.lists() })
-            void queryClient.invalidateQueries({ queryKey: customerKeys.cursorLists() })
-            void queryClient.invalidateQueries({ queryKey: customerKeys.cappedCounts() })
-        },
+        mutationFn: () => postCustomerErasure(customerId, 'erase', 'eraseFailed'),
+        onSuccess: () => invalidateCustomerViews(queryClient, customerId),
     })
 }
-

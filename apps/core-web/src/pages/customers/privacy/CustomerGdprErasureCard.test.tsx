@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as accessHook from '@/access/use-access'
 import * as customersApi from '@/api/customers'
 import { accessForRole } from '@/access/test-access'
+import { viennaToday } from '@/lib/remaining-days'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { CustomerGdprErasureCard, CustomerGdprErasureDialog } from './CustomerGdprErasureCard'
 
@@ -77,8 +78,6 @@ describe('CustomerGdprErasureCard & Dialog (AUT-2819)', () => {
         erasureRequestedAt: null,
         erasureResponseDueAt: null,
         erasureResponseCompletedAt: null,
-        countryIso: 'AT',
-        retentionYears: 7,
         blockers: {
           blocked: true,
           totalCount: 2,
@@ -122,8 +121,13 @@ describe('CustomerGdprErasureCard & Dialog (AUT-2819)', () => {
     expect(screen.getByTestId('gdpr-erasure-confirm-btn')).toBeDisabled()
     expect(screen.getByText('Offene Vorgänge verhindern die sofortige Löschung')).toBeInTheDocument()
 
+    expect(screen.getByTestId('gdpr-reply-first-hint')).toBeInTheDocument()
+
+    // The marketing lock cannot be lifted, so the request needs a second click.
     fireEvent.click(screen.getByTestId('gdpr-erasure-request-btn'))
-    await waitFor(() => expect(requestMutate).toHaveBeenCalledTimes(1))
+    expect(requestMutate).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('gdpr-erasure-request-confirm-btn'))
+    await waitFor(() => expect(requestMutate).toHaveBeenCalledWith({ receivedOn: viennaToday() }))
   })
 
   it('shows READY_FOR_ERASURE banner and requires human confirmation to erase', async () => {
@@ -137,9 +141,7 @@ describe('CustomerGdprErasureCard & Dialog (AUT-2819)', () => {
         erased: false,
         erasureRequestedAt: '2026-12-01T10:00:00.000Z',
         erasureResponseDueAt: '2027-01-01T10:00:00.000Z',
-        erasureResponseCompletedAt: null,
-        countryIso: 'AT',
-        retentionYears: 7,
+        erasureResponseCompletedAt: '2026-12-02T10:00:00.000Z',
         blockers: {
           blocked: false,
           totalCount: 0,
@@ -149,7 +151,6 @@ describe('CustomerGdprErasureCard & Dialog (AUT-2819)', () => {
           countsByCategory: {},
         },
         tasks: [
-          { kind: 'REPLY_TO_CUSTOMER', dueAt: '2027-01-01T10:00:00.000Z', completedAt: null },
           { kind: 'ERASURE_READY_FOR_CONFIRMATION', dueAt: null, completedAt: null },
         ],
       },
@@ -172,5 +173,37 @@ describe('CustomerGdprErasureCard & Dialog (AUT-2819)', () => {
 
     fireEvent.click(screen.getByTestId('gdpr-erasure-confirm-btn'))
     await waitFor(() => expect(eraseMutate).toHaveBeenCalledTimes(1))
+  })
+
+  it('keeps erase disabled with its reason until the reply to the customer is done', () => {
+    vi.mocked(accessHook.useAccess).mockReturnValue(accessForRole('ADMIN'))
+    setupMutations()
+    vi.mocked(customersApi.useCustomerErasureStatus).mockReturnValue({
+      data: {
+        customerId: 'cust-1',
+        state: 'READY_FOR_ERASURE',
+        erased: false,
+        erasureRequestedAt: '2026-12-01T12:00:00.000Z',
+        erasureResponseDueAt: '2027-01-01T12:00:00.000Z',
+        erasureResponseCompletedAt: null,
+        blockers: { blocked: false, totalCount: 0, totalAmount: '0.00', currency: 'EUR', items: [], countsByCategory: {} },
+        tasks: [{ kind: 'REPLY_TO_CUSTOMER', dueAt: '2027-01-01T12:00:00.000Z', completedAt: null }],
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof customersApi.useCustomerErasureStatus>)
+
+    render(
+      <MemoryRouter>
+        <CustomerGdprErasureDialog customerId='cust-1' open onOpenChange={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByTestId('gdpr-erasure-confirm-btn')).toBeDisabled()
+    expect(screen.getByText('Zuerst die Antwort an den Kunden als beantwortet markieren')).toBeInTheDocument()
+    expect(screen.getByTestId('gdpr-erasure-reply-draft')).not.toHaveTextContent('Jahre')
+    expect(screen.queryByTestId('gdpr-erasure-request-btn')).not.toBeInTheDocument()
   })
 })

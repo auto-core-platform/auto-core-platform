@@ -74,8 +74,6 @@ function buildStatusPayload(state: ErasureMockState) {
     erasureRequestedAt: state.requestedAt,
     erasureResponseDueAt: state.dueAt,
     erasureResponseCompletedAt: state.completedAt,
-    countryIso: 'AT',
-    retentionYears: 7,
     blockers: {
       blocked: state.blocked,
       totalCount: items.length,
@@ -201,6 +199,7 @@ test.describe('Customer GDPR erasure (AUT-2819)', () => {
     const dialog = page.getByTestId('gdpr-erasure-dialog')
     await expect(dialog).toBeVisible()
     await dialog.getByTestId('gdpr-erasure-request-btn').click()
+    await dialog.getByTestId('gdpr-erasure-request-confirm-btn').click()
 
     await expect(dialog.getByTestId('gdpr-marketing-locked-badge')).toBeVisible()
     await expect(dialog.getByTestId('gdpr-erasure-reply-task')).toBeVisible()
@@ -215,6 +214,8 @@ test.describe('Customer GDPR erasure (AUT-2819)', () => {
     await page.reload()
     await page.getByTestId('customer-gdpr-erasure-card').getByRole('button', { name: 'DSGVO-Löschung' }).click()
     await expect(dialog.getByTestId('gdpr-ready-banner')).toContainText('Löschung jetzt möglich')
+    await expect(dialog.getByTestId('gdpr-erasure-confirm-btn')).toBeDisabled()
+    await dialog.getByRole('button', { name: 'Als beantwortet markieren' }).click()
     await expect(dialog.getByTestId('gdpr-erasure-confirm-btn')).toBeEnabled()
     await testInfo.attach('gdpr-erasure-ready-de-1280', {
       body: await page.screenshot(),

@@ -149,6 +149,7 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
       ...dialogAction(ids.customerGdprErase, t('erasure.actionLabel'), customerPath, canEraseCustomer, Trash2, 'consent'),
       searchKeywords: t('erasure.searchKeywords'),
     },
+    gdprRequestErasure: dialogAction(ids.customerGdprRequestErasure, t('erasure.requestButton'), customerPath, canEraseCustomer, undefined, 'consent'),
     gdprCompleteResponse: dialogAction(ids.customerGdprCompleteResponse, t('erasure.markReplied'), customerPath, canEraseCustomer, undefined, 'consent'),
   }
 }

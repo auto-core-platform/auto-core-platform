@@ -1,4 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional } from 'class-validator';
+import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import type { ErasureBlockerCategory } from '../../custom-fields/customer-erasure-blockers.js';
 import type { CustomerErasureWorkflowState } from '../../custom-fields/custom-fields-gdpr.service.js';
 
@@ -88,15 +90,17 @@ export class CustomerErasureStatusDto {
   @ApiProperty({ type: String, nullable: true })
   erasureResponseCompletedAt!: string | null;
 
-  @ApiProperty()
-  countryIso!: string;
-
-  @ApiProperty()
-  retentionYears!: number;
-
   @ApiProperty({ type: ErasureBlockerSummaryDto })
   blockers!: ErasureBlockerSummaryDto;
 
   @ApiProperty({ type: [CustomerErasureTaskDto] })
   tasks!: CustomerErasureTaskDto[];
+}
+
+export class CustomerErasureRequestDto {
+  /** Day the request was received (`YYYY-MM-DD`); today when left out. */
+  @ApiPropertyOptional({ type: String, format: 'date' })
+  @IsOptional()
+  @IsCalendarDate('DATE_INVALID')
+  receivedOn?: string;
 }

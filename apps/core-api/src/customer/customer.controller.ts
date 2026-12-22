@@ -44,7 +44,10 @@ import { CustomerActivityQueryDto } from './dto/customer-activity-query.dto.js';
 import { CustomerActivityResponseDto } from './dto/customer-activity-response.dto.js';
 import { CustomerDetailResponseDto } from './dto/customer-detail-response.dto.js';
 import { CustomerResponseDto } from './dto/customer-response.dto.js';
-import { CustomerErasureStatusDto } from './dto/customer-erasure.dto.js';
+import {
+  CustomerErasureRequestDto,
+  CustomerErasureStatusDto,
+} from './dto/customer-erasure.dto.js';
 import {
   assertNoPageModeLimit,
   parsePageModeParams,
@@ -325,8 +328,11 @@ export class CustomerController {
   @Post(':id/erase-request')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: CustomerErasureStatusDto })
-  requestErasure(@Param('id') id: string): Promise<CustomerErasureStatusDto> {
-    return this.customFieldsGdpr.requestCustomerErasure(id);
+  requestErasure(
+    @Param('id') id: string,
+    @Body() dto: CustomerErasureRequestDto,
+  ): Promise<CustomerErasureStatusDto> {
+    return this.customFieldsGdpr.requestCustomerErasure(id, dto.receivedOn);
   }
 
   @Post(':id/erasure-response-complete')

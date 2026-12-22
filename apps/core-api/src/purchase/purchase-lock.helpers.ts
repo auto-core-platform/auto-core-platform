@@ -26,6 +26,7 @@ export const LOCKABLE_TENANT_TABLES = [
   'agent_proposals',
   'inventory_price_operations',
   'catalog_items',
+  'customers',
 ] as const;
 
 export type LockableTenantTable = (typeof LOCKABLE_TENANT_TABLES)[number];
