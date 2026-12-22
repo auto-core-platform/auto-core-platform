@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,8 @@ import SalesOrderDetail from './SalesOrderDetail'
 import { isSalesOrderEditable, toItemsPayload } from './SalesOrderLinesEditor'
 import * as salesOrdersApi from '@/api/sales-orders'
 import { accessForRole } from '@/access/test-access'
+import { guardedNavigation } from '@/lib/navigation-guard'
+import { deSales } from '@/test/de-sales'
 import type { SalesOrder } from '@/api/types'
 
 let role: 'ADMIN' | 'ACCOUNTING' = 'ADMIN'
@@ -96,5 +98,23 @@ describe('SalesOrderDetail line editor (AUT-1620)', () => {
     renderDetail(order)
     expect(document.getElementById('line-0-quantity')).toBeNull()
     expect(screen.getByText('Bremsscheibe')).toBeInTheDocument()
+  })
+
+  it('WHEN the quantity is emptied and the page is left THEN it asks with line and field, and "stay" focuses it', async () => {
+    const update = renderDetail(order)
+    const quantity = document.getElementById('line-0-quantity') as HTMLInputElement
+    fireEvent.change(quantity, { target: { value: '' } })
+    const proceed = vi.fn()
+    guardedNavigation(proceed)
+
+    const reason = deSales.orders.detail.leave.line
+      .replace('{{line}}', '1')
+      .replace('{{reason}}', deSales.orders.detail.leave.quantityMissing)
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(reason)
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.leave.stay }))
+
+    await waitFor(() => expect(quantity).toHaveFocus())
+    expect(proceed).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
   })
 })

@@ -301,6 +301,8 @@
         "title": "Änderungen nicht gespeichert",
         "line": "Zeile {{line}}, {{reason}}",
         "quantityMissing": "Menge fehlt",
+        "priceMissing": "Preis fehlt",
+        "field": "{{field}}: {{reason}}",
         "saveFailed": "Speichern fehlgeschlagen"
       }
     },

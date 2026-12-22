@@ -17,6 +17,10 @@ import { findLineProblem, type LineProblem } from './sales-order-line-problem'
 
 type Blocked = { proceed: () => void; problem: LineProblem | null }
 
+function inputText(fieldId: string): string {
+  return (document.getElementById(fieldId) as HTMLInputElement | null)?.value ?? ''
+}
+
 /**
  * Leaving the detail page with entries the server does not have: saves them first and goes on when that worked.
  * Otherwise (invalid line or failed save) asks; "stay" jumps to the invalid field, "discard" drops the entries.
@@ -33,7 +37,7 @@ export function useSalesOrderLeaveGuard(
     // An invalid line makes flush() resolve false without sending anything.
     void draft.flush().then((saved) => {
       if (saved) proceed()
-      else setBlocked({ proceed, problem: findLineProblem(form.getValues('items')) })
+      else setBlocked({ proceed, problem: findLineProblem(form.getValues('items'), inputText) })
     })
   })
 
@@ -49,6 +53,10 @@ export function useSalesOrderLeaveGuard(
   }
 
   const problem = blocked?.problem
+  const reason = (found: LineProblem) =>
+    found.columnKey
+      ? t('orders.detail.leave.field', { field: t(found.columnKey), reason: t(found.reasonKey) })
+      : t(found.reasonKey)
   return (
     <AlertDialog open={blocked !== null} onOpenChange={(open) => !open && stay()}>
       <AlertDialogContent
@@ -65,7 +73,7 @@ export function useSalesOrderLeaveGuard(
           <AlertDialogTitle>{t('orders.detail.leave.title')}</AlertDialogTitle>
           <AlertDialogDescription>
             {problem
-              ? t('orders.detail.leave.line', { line: problem.line, reason: t(problem.reasonKey) })
+              ? t('orders.detail.leave.line', { line: problem.line, reason: reason(problem) })
               : t('orders.detail.leave.saveFailed')}
           </AlertDialogDescription>
         </AlertDialogHeader>

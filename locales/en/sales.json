@@ -301,6 +301,8 @@
         "title": "Changes not saved",
         "line": "Line {{line}}, {{reason}}",
         "quantityMissing": "Quantity missing",
+        "priceMissing": "Price missing",
+        "field": "{{field}}: {{reason}}",
         "saveFailed": "Saving failed"
       }
     },
