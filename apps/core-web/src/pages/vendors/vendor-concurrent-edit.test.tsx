@@ -136,6 +136,51 @@ describe('changed fields only (AUT-3701)', () => {
     expect(onSave.mock.calls[1][0].expected.contacts?.map((row) => row.name)).toEqual(['Theirs'])
   })
 
+  it('WHEN the notice closes in a browser whose scrollIntoView returns a Promise THEN nothing crashes', async () => {
+    Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve()) as unknown as Element['scrollIntoView']
+    serveConflict('iban', { iban: NEW_IBAN })
+    const view = renderWithClient(<VendorBankCard vendor={vendor} canEdit />)
+    fill(bank.iban, 'GB82 WEST 1234 5698 7654 32')
+    press(bank.save)
+    await screen.findByTestId('vendor-conflict')
+
+    press(bank.save)
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(bank.saved))
+    expect(screen.queryByTestId('vendor-conflict')).toBeNull()
+    expect(() => view.unmount()).not.toThrow()
+    delete (Element.prototype as Partial<Element>).scrollIntoView
+  })
+
+  it('WHEN the new values cannot be loaded THEN the notice says so instead of showing them as empty', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation((input, init) => {
+      if (init?.method === 'PUT') return Promise.resolve(json(409, conflictBody('iban')))
+      return Promise.resolve(String(input).endsWith('bank-history') ? json(200, []) : json(500, {}))
+    })
+    renderWithClient(<VendorBankCard vendor={vendor} canEdit />)
+    fill(bank.iban, 'GB82 WEST 1234 5698 7654 32')
+    press(bank.save)
+
+    const notice = await screen.findByTestId('vendor-conflict')
+    expect(notice).toHaveTextContent(conflict.loadFailed)
+    expect(notice).not.toHaveTextContent(conflict.empty)
+    expect(screen.getByLabelText(bank.iban)).toHaveValue('GB82 WEST 1234 5698 7654 32')
+  })
+
+  it('WHEN only the e-mail conflicts in the contacts dialog THEN it does not claim a merge', async () => {
+    serveConflict('email', { email: 'theirs@example.test' })
+    const onSave = vi.fn(async () => {
+      throw { status: 409, data: conflictBody('email') }
+    })
+    renderWithClient(<VendorContactDetails vendor={vendor} canEdit onSave={onSave} />)
+    press(contacts.edit)
+    fill(contacts.email, 'mine@example.test')
+    press(deFinance.actions.save)
+
+    const notice = await screen.findByTestId('vendor-conflict')
+    expect(notice).toHaveTextContent(conflict.resaveHint)
+    expect(notice).not.toHaveTextContent(conflict.mergedHint)
+  })
+
   it('WHEN the server value changes while another field is edited THEN the untouched field follows and the input stays', () => {
     const view = renderWithClient(<VendorBankCard vendor={vendor} canEdit />)
     fill(bank.bic, 'BKAUATWW')

@@ -131,6 +131,7 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
           {conflicts.conflict && (
             <VendorConflictNotice
               actor={conflicts.conflict.actor}
+              loadFailed={!conflicts.conflict.current}
               values={conflicts.conflict.fields.map((key) => {
                 const field = ADDRESS_FIELD_BY_PAYLOAD_KEY[key as keyof VendorAddressPayload]
                 return {

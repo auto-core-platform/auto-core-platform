@@ -1128,6 +1128,7 @@
         "current": "{{field}} now: {{value}}",
         "empty": "empty",
         "resaveHint": "Saving again applies your input.",
+        "loadFailed": "New values not loaded. Reload the page.",
         "mergedHint": "Merged. Check and save again.",
         "noChanges": "No changes"
       }

@@ -128,6 +128,7 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
           {conflicts.conflict && (
             <VendorConflictNotice
               actor={conflicts.conflict.actor}
+              loadFailed={!conflicts.conflict.current}
               values={conflicts.conflict.fields.map((field) => ({
                 label: t(`vendors.detail.bank.${field as VendorBankField}`, { ns: 'finance' }),
                 value: conflicts.conflict?.current && toBankDraft(conflicts.conflict.current)[field as VendorBankField],

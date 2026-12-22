@@ -122,11 +122,11 @@ export default function VendorDetail() {
             onDismissField={dismissField}
           />
           <VendorAddressCard
-            key={vendor.id}
+            key={`address:${vendor.id}`}
             vendor={vendor}
             canEdit={canEdit}
           />
-          <VendorBankCard key={vendor.id} vendor={vendor} canEdit={canEdit} />
+          <VendorBankCard key={`bank:${vendor.id}`} vendor={vendor} canEdit={canEdit} />
           <VendorPaymentTermsCard
             key={`${vendor.id}:${vendor.payment_term_days}:${vendor.skonto_days}:${vendor.skonto_percent}`}
             vendor={vendor}

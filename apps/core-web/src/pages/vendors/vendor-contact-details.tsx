@@ -148,10 +148,11 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
       {conflicts.conflict && (
         <VendorConflictNotice
           actor={conflicts.conflict.actor}
+          loadFailed={!conflicts.conflict.current}
           values={conflicts.conflict.fields
             .filter((field) => field === 'email' || field === 'phone')
             .map((field) => ({ label: t(`vendors.detail.contacts.${field}`), value: conflicts.conflict?.current?.[field] }))}
-          hint={t('vendors.detail.conflict.mergedHint')}
+          hint={t(conflicts.conflict.fields.includes('contacts') ? 'vendors.detail.conflict.mergedHint' : 'vendors.detail.conflict.resaveHint')}
         />
       )}
       <DialogFooter>

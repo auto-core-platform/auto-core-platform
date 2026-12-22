@@ -3,6 +3,8 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockVendor } from './utils/mock-factories'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import enCommon from '../../../locales/en/common.json' with { type: 'json' }
 
 /** AUT-3701: two sessions on one vendor file (synthetic data, mocked API with the server's precondition). */
 const VENDOR_ID = 'vendor-concurrent-3701'
@@ -65,6 +67,13 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 }
 
+/** The error boundary logs nowhere the listeners can hear, so the page itself is checked. */
+async function expectNoErrorPage(page: Page) {
+  for (const title of [deCommon.errorBoundary.unexpectedTitle, enCommon.errorBoundary.unexpectedTitle]) {
+    await expect(page.getByText(title)).toHaveCount(0)
+  }
+}
+
 const bankForm = (page: Page) => page.getByTestId('vendor-bank-form')
 const addressForm = (page: Page) => page.getByTestId('vendor-address-form')
 
@@ -92,6 +101,8 @@ for (const width of [375, 1280]) {
 
       await expect(page.getByLabel(DE.bank.iban, { exact: true })).toHaveValue(NEW_IBAN_SHOWN)
       expect(server).toMatchObject({ iban: NEW_IBAN, bic: 'BKAUATWW' })
+      await expectNoErrorPage(page)
+      await expectNoErrorPage(accountingPage)
       await shot(page, testInfo, `vendor-concurrent-bic-keeps-iban-de-${width}`)
       expect([...parts, ...accounting]).toEqual([])
     })
@@ -111,6 +122,14 @@ for (const width of [375, 1280]) {
       expect(server.iban).toBe(NEW_IBAN)
       await expectFitsViewport(page, width)
       await shot(page, testInfo, `vendor-concurrent-iban-conflict-de-${width}`)
+
+      await bankForm(page).getByRole('button', { name: DE.bank.save }).click()
+      await expect(page.getByText(DE.bank.saved)).toBeVisible()
+      await expect(notice).toHaveCount(0)
+      await expect(page.getByLabel(DE.bank.iban, { exact: true })).toHaveValue('GB82 WEST 1234 5698 7654 32')
+      expect(server.iban).toBe('GB82WEST12345698765432')
+      await expectNoErrorPage(page)
+      await shot(page, testInfo, `vendor-concurrent-iban-resaved-de-${width}`)
       expect(errors).toEqual([])
     })
 
@@ -127,6 +146,14 @@ for (const width of [375, 1280]) {
       expect(server.address_city).toBe('Graz')
       await expectFitsViewport(page, width)
       await shot(page, testInfo, `vendor-concurrent-address-conflict-de-${width}`)
+
+      await addressForm(page).getByRole('button', { name: DE.address.save }).click()
+      await expect(page.getByText(DE.address.saved)).toBeVisible()
+      await expect(page.getByTestId('vendor-conflict')).toHaveCount(0)
+      await expect(addressForm(page).getByLabel(DE.address.city, { exact: true })).toHaveValue('Linz')
+      expect(server.address_city).toBe('Linz')
+      await expectNoErrorPage(page)
+      await shot(page, testInfo, `vendor-concurrent-address-resaved-de-${width}`)
       expect(errors).toEqual([])
     })
 
@@ -149,6 +176,10 @@ for (const width of [375, 1280]) {
 
       await dialog.getByRole('button', { name: deFinance.actions.save }).click()
       await expect(dialog).toBeHidden()
+      for (const name of ['Huber', 'Maier']) {
+        await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible()
+      }
+      await expectNoErrorPage(page)
       expect((server.contacts as Array<{ name: string }>).map((row) => row.name)).toEqual(['Huber', 'Maier'])
       await shot(page, testInfo, `vendor-concurrent-contacts-both-kept-de-${width}`)
       expect(errors).toEqual([])
@@ -172,6 +203,7 @@ test.describe('Vendor concurrent edits in English (AUT-3701)', () => {
     await expect(page.getByTestId('vendor-conflict')).toContainText(`Changed meanwhile by ${ACTOR}`)
     await expectFitsViewport(page, 375)
     await shot(page, testInfo, 'vendor-concurrent-iban-conflict-en-375')
+    await expectNoErrorPage(page)
     expect(errors).toEqual([])
   })
 })
