@@ -66,7 +66,10 @@ test.describe('Workshop board overdue and finished orders', () => {
     const errors = await openBoard(page, [order('open', 'WO-2026-0001', 'IN_PROGRESS')])
     await expectFinishedCardsNotOverdue(page)
     await expect(card(page, 'open')).toContainText('Überfällig seit 45 Tg.')
-    await testInfo.attach('board-finished-done-since-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    // The "Fertig" lane is off-screen at 1280px: shoot the lane itself so both finished cards are in the image.
+    const doneLane = page.getByTestId('board-column-done')
+    await doneLane.scrollIntoViewIfNeeded()
+    await testInfo.attach('board-finished-done-since-de-1280', { body: await doneLane.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 
