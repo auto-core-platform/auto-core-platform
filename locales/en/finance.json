@@ -511,6 +511,7 @@
       "allVendors": "All vendors",
       "brandFilter": "Filter by brand",
       "brandAll": "All brands",
+      "selectedVendor": "Supplier: {{name}}",
       "noVendors": "No vendors yet.",
       "noMatch": "No vendor found.",
       "createButton": "Create purchase order"

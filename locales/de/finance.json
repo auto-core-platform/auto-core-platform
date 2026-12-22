@@ -511,6 +511,7 @@
       "allVendors": "Alle Lieferanten",
       "brandFilter": "Marke filtern",
       "brandAll": "Alle Marken",
+      "selectedVendor": "Lieferant: {{name}}",
       "noVendors": "Keine Lieferanten angelegt.",
       "noMatch": "Kein Lieferant gefunden.",
       "createButton": "Bestellung anlegen"
