@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -14,27 +13,16 @@ import {
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { useDuplicateBillNumber } from '@/api/usePurchaseBillDuplicate'
 import type { PurchaseBillFormModel } from '../form-model'
-import type { PurchaseBillFormErrorKey } from '../hooks/usePurchaseBillForm'
 import { useVendorChangeConfirm } from '../hooks/useVendorChangeConfirm'
 import { isDueBeforeInvoiceDate, isUnreadableAmount } from '../bill-utils'
 import { PurchaseBillAmountError } from './PurchaseBillAmountError'
 import { SkontoText } from './SkontoText'
-
-function FieldError({ id, messageKey }: { id: string; messageKey?: PurchaseBillFormErrorKey }) {
-  const { t } = useTranslation('finance')
-  if (!messageKey) return null
-  return (
-    <p id={id} role="alert" className="text-sm text-destructive">
-      {t(messageKey)}
-    </p>
-  )
-}
-
-const REQUIRED_LABEL = "after:ml-1 after:text-destructive after:content-['*']"
+import { FieldError } from './PurchaseBillFieldError'
+import { PurchaseBillNumberField } from './PurchaseBillNumberField'
 
 function PurchaseBillVendorField({
   form,
@@ -46,7 +34,7 @@ function PurchaseBillVendorField({
   const { t } = useTranslation('finance')
   return (
     <div className="space-y-2 max-w-md">
-      <Label htmlFor="vendor-combobox" className={REQUIRED_LABEL}>
+      <Label htmlFor="vendor-combobox" className={REQUIRED_LABEL_CLASS}>
         {t('columns.vendor')}
       </Label>
       <VendorCombobox
@@ -99,13 +87,6 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
 
   const vendorChange = useVendorChangeConfirm(form.vendorId, form.lines.length, form.applyVendorChange)
   const dueBeforeInvoice = isDueBeforeInvoiceDate(form.invoiceDate, form.dueDate)
-  const [checkedNumber, setCheckedNumber] = useState('')
-  const duplicate = useDuplicateBillNumber(
-    form.vendorId,
-    checkedNumber,
-    form.initialData?.id,
-  ).data
-
   return (
     <>
       <PurchaseBillVendorField form={form} onChange={vendorChange.handleVendorChange} />
@@ -124,50 +105,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
         </AlertDialogContent>
       </AlertDialog>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="vendorInvoiceNumber" className={REQUIRED_LABEL}>
-            {t('purchaseBills.form.vendorBillNumber')}
-          </Label>
-          <Input
-            id="vendorInvoiceNumber"
-            maxLength={64}
-            value={form.vendorInvoiceNumber}
-            onChange={(event) => {
-              form.setVendorInvoiceNumber(event.target.value)
-              setCheckedNumber('')
-              form.queueSave({ vendorInvoiceNumber: event.target.value })
-            }}
-            onBlur={(event) => setCheckedNumber(event.target.value)}
-            required
-            aria-invalid={duplicate || form.requiredErrors.number ? true : undefined}
-            aria-describedby={
-              form.requiredErrors.number
-                ? 'vendorInvoiceNumber-error'
-                : duplicate
-                  ? 'vendorInvoiceNumber-duplicate'
-                  : undefined
-            }
-            className="aria-[invalid=true]:border-destructive"
-            placeholder={t('purchaseBills.form.vendorBillPlaceholder')}
-          />
-          <FieldError id="vendorInvoiceNumber-error" messageKey={form.requiredErrors.number} />
-          {duplicate && (
-            <p
-              id="vendorInvoiceNumber-duplicate"
-              role="alert"
-              className="text-sm text-destructive"
-              data-testid="vendor-bill-duplicate-hint"
-            >
-              {t('purchaseBills.form.duplicateBillNumber')}{' '}
-              <Link
-                to={`/purchase-bills/${duplicate.id}`}
-                className="inline-flex min-h-11 items-center font-medium underline"
-              >
-                {t('purchaseBills.form.duplicateBillOpen')}
-              </Link>
-            </p>
-          )}
-        </div>
+        <PurchaseBillNumberField form={form} />
         <div className="space-y-2">
           <Label htmlFor="invoiceDate">{t('purchaseBills.form.invoiceDate')}</Label>
           <DateField

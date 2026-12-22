@@ -84,6 +84,7 @@ export function leaveBooking(kind: HrLeaveMockKind, startOn: string, status = 'B
 /** AUT-1425: managers also load the open requests and the approval setting (none open, setting off). */
 export async function mockLeaveApprovalDefaults(page: Page): Promise<void> {
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/pending'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/notices'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/settings'), (route) =>
     route.fulfill(json({ requiresApproval: false })),
   )

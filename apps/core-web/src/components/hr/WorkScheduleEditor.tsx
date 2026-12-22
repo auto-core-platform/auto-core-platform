@@ -34,6 +34,7 @@ import {
   isMoreThanMonthsAhead,
   splitScheduleHistory,
 } from '@/components/hr/work-schedule-form'
+import { WorkScheduleLeavePreview } from '@/components/hr/WorkScheduleLeavePreview'
 import { deleteScheduleVersion, saveScheduleVersion, versionSaveLabel } from '@/components/hr/work-schedule-version-actions'
 import { useReportDirty } from '@/components/hr/useReportDirty'
 import { WorkScheduleFarFutureDialog } from '@/components/hr/WorkScheduleFarFutureDialog'
@@ -475,6 +476,7 @@ export function WorkScheduleEditor({
             <DateField id='schedule-new-effective-from' value={effectiveFrom} onChange={setEffectiveFrom} />
           </div>
           <ScheduleDaysTable t={t} days={newVersionDays} canEdit onChange={updateNewVersionDay} />
+          <WorkScheduleLeavePreview employeeId={employeeId} effectiveFrom={effectiveFrom} siteId={newVersionSiteId} days={newVersionDays} scheduleId={editingVersionId} />
           <div className='flex flex-wrap gap-2'>
             <Button
               type='button'

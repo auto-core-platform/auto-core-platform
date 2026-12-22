@@ -3,6 +3,7 @@ import {
   CustomerType,
   EmployeeRole,
   LaborPauseReason,
+  LeaveDayPart,
   WorkshopLineItemType,
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
@@ -41,6 +42,14 @@ export class WorkshopMechanicDto {
 
   @ApiProperty({ type: String, nullable: true, description: 'YYYY-MM-DD' })
   leaveUntil!: string | null;
+
+  @ApiProperty({
+    enum: LeaveDayPart,
+    enumName: 'LeaveDayPart',
+    nullable: true,
+    required: false,
+  })
+  leaveDayPart?: LeaveDayPart | null;
 
   @ApiProperty({
     type: Number,
