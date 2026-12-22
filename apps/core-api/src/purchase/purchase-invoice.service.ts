@@ -37,9 +37,11 @@ import {
   resolvePurchaseTaxPolicy,
   validatePoItemsAvailability,
   normalizeVendorInvoiceNumber,
+  lockVendorBillNumbers,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
 
+import { findSimilarVendorInvoice } from './purchase-invoice-similar.js';
 import {
   omitDocumentStorage,
   toDetailWithDocument,
@@ -274,12 +276,13 @@ export class PurchaseInvoiceService {
   }
 
   private async assertVendorInvoiceNumberUnique(
-    client: Prisma.TransactionClient | PrismaService,
+    client: Prisma.TransactionClient,
     tenantId: string,
     vendorId: string,
     vendorInvoiceNumber: string,
     excludeId?: string,
   ) {
+    await lockVendorBillNumbers(client, tenantId, vendorId);
     const duplicate = await this.findDuplicateVendorInvoice(
       client,
       tenantId,
@@ -300,6 +303,8 @@ export class PurchaseInvoiceService {
     vendorId: string,
     vendorInvoiceNumber: string,
     excludeId?: string,
+    invoiceDate?: string,
+    amount?: string,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const duplicate = await this.findDuplicateVendorInvoice(
@@ -316,6 +321,15 @@ export class PurchaseInvoiceService {
             vendorInvoiceNumber: duplicate.vendor_invoice_number,
           }
         : null,
+      similar: duplicate
+        ? null
+        : await findSimilarVendorInvoice(this.prisma, tenantId, {
+            vendorId,
+            vendorInvoiceNumber,
+            excludeId,
+            invoiceDate,
+            amount,
+          }),
     };
   }
 

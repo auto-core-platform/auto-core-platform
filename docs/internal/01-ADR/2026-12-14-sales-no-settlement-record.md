@@ -1,5 +1,5 @@
 ---
-title: "ADR-0048: SALES Issues Invoices but Does Not Record Payments"
+title: "ADR-0050: SALES Issues Invoices but Does Not Record Payments"
 date: "2026-12-14"
 status: accepted
 deciders: "Engineering Team"
@@ -10,7 +10,7 @@ tags:
   - permissions
 ---
 
-# ADR-0048: SALES Issues Invoices but Does Not Record Payments
+# ADR-0050: SALES Issues Invoices but Does Not Record Payments
 
 ## Status
 

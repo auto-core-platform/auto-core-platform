@@ -140,6 +140,14 @@ async function mockMixedQueue(page: Page) {
   ]);
 }
 
+/**
+ * After a tote is chosen the drawer moves the focus to the scan field. `fill()` types into the focused element, so a
+ * fill that starts earlier can land there instead of in the quantity field.
+ */
+async function expectScanFieldFocused(page: Page): Promise<void> {
+  await expect(page.getByTestId('pick-scan-input')).toBeFocused();
+}
+
 async function mockPickQueueBaseRoutes(
   page: Page,
   orderId = 'ws-123',
@@ -1632,6 +1640,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
 
     // "Alles kommissionieren" resets an over-typed value to the bookable quantity, not the open one.
     const quantityInput = dialog.getByRole('spinbutton', { name: /06J-115-403-Q/ });
+    await expectScanFieldFocused(page);
     await quantityInput.fill('39');
     await dialog.getByRole('button', { name: PICK.drawer.pickAll, exact: true }).click();
     await expect(quantityInput).toHaveValue('38');
@@ -1723,14 +1732,31 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     const { mockedOrder: baseOrder } = await mockPickQueueBaseRoutes(page);
     const mockedOrder = { ...baseOrder, mechanic_name: 'Max Mechaniker' };
     await mockQueueOrders(page, [mockedOrder]);
+    // The order detail reports the line as staged from the pick on: the app reloads it right after the pick answers.
+    let picked = false;
     await page.route(
       new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
-      (route) =>
-        route.fulfill({
+      (route) => {
+        picked = true;
+        return route.fulfill({
           status: 201,
           contentType: 'application/json',
           body: JSON.stringify({ id: mockedOrder.id, stagingLocationId: 'loc-tote-001', transferGroupId: 'g', movedLines: [] }),
+        });
+      },
+    );
+    await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...mockedOrder,
+          tasks: mockedOrder.tasks.map((task) => ({
+            ...task,
+            lineItems: task.lineItems.map((line) => (picked ? { ...line, pickedQty: 2 } : line)),
+          })),
         }),
+      }),
     );
 
     await page.goto('/workshop/pick-list');
@@ -1743,20 +1769,6 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       .getByRole('button', { name: PICK.drawer.confirm, exact: true })
       .click();
 
-    // After the pick the order detail reports the line as staged.
-    await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          ...mockedOrder,
-          tasks: mockedOrder.tasks.map((task) => ({
-            ...task,
-            lineItems: task.lineItems.map((line) => ({ ...line, pickedQty: 2 })),
-          })),
-        }),
-      }),
-    );
     const successToast = page.locator('[data-sonner-toast]', { hasText: PICK.drawer.success });
     await expect(successToast).toBeVisible();
     await successToast.getByRole('button', { name: PICK.drawer.printSlip }).click();
@@ -2102,6 +2114,7 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
       );
       const open = await quantityInput.inputValue();
       await expect(quantityInput).toHaveAttribute('max', open);
+      await expectScanFieldFocused(page);
       await quantityInput.fill('99');
       await page
         .locator('[data-pick-drawer-header="true"]')

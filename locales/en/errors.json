@@ -1217,6 +1217,8 @@
     "WORKSHOP_HOLIDAY_FIELD_TOO_LONG": "The value is too long.",
     "WORKSHOP_HOLIDAY_REGION_INVALID": "The holiday country or region is invalid. Choose a region of the selected country.",
     "WORKSHOP_HOLIDAY_VALIDATION_FAILED": "Some fields are invalid.",
+    "WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING": "Cannot complete: every defect needs a note.",
+    "WORKSHOP_INSPECTION_ITEMS_OPEN": "Cannot complete: {{open}} checklist points are still open.",
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "This email already belongs to a customer with another name.",
     "WORKSHOP_INVALID_CATALOG_ITEM": "The selected stock article does not exist. Search for the part again.",
     "WORKSHOP_KPI_TARGET_INVALID": "A target must be between 1 and 200 percent (at most 2 decimals).",

@@ -5177,6 +5177,16 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_INSPECTION_ITEMS_OPEN": {
+      "public": true,
+      "params": [
+        "open"
+      ]
+    },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
       "public": true,
       "params": [

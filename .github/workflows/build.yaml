@@ -167,6 +167,9 @@ jobs:
       - name: Verify CI path filter script (unit tests)
         run: npm run ci-path-filter:test
 
+      - name: Verify required aggregate gates fail on red jobs (unit tests)
+        run: npm run aggregate-gates:test
+
       - name: Verify CODEOWNERS critical path coverage
         run: |
           node .github/scripts/check-codeowners-coverage.mjs
@@ -780,17 +783,29 @@ jobs:
           echo "backend-e2e: $E2E"
           echo "backend-ui-audit-seed: $UI_AUDIT_SEED"
           echo "pdf-worker-image: $PDF_WORKER_IMAGE"
-          test "$CHANGES_RESULT" = success
+          # Exit explicitly: `bash -e` ignores a failing `test` inside an `&&` list, so a chain would let red jobs pass.
+          require() {
+            if [ "$2" != "$3" ]; then
+              echo "::error::$1 is '$2', expected '$3'"
+              exit 1
+            fi
+          }
+          require changes "$CHANGES_RESULT" success
           case "$NEED_BACKEND" in
-            true) test "$LINT_BUILD" = success && test "$UNIT" = success && test "$E2E" = success && test "$UI_AUDIT_SEED" = success ;;
-            false) test "$LINT_BUILD" = skipped && test "$UNIT" = skipped && test "$E2E" = skipped && test "$UI_AUDIT_SEED" = skipped ;;
+            true) backend_expected=success ;;
+            false) backend_expected=skipped ;;
             *) echo "Unexpected need_backend value: '$NEED_BACKEND'"; exit 1 ;;
           esac
+          require backend "$LINT_BUILD" "$backend_expected"
+          require backend-unit "$UNIT" "$backend_expected"
+          require backend-e2e "$E2E" "$backend_expected"
+          require backend-ui-audit-seed "$UI_AUDIT_SEED" "$backend_expected"
           case "$NEED_DOCKER" in
-            true) test "$PDF_WORKER_IMAGE" = success ;;
-            false) test "$PDF_WORKER_IMAGE" = skipped ;;
+            true) docker_expected=success ;;
+            false) docker_expected=skipped ;;
             *) echo "Unexpected need_docker value: '$NEED_DOCKER'"; exit 1 ;;
           esac
+          require pdf-worker-image "$PDF_WORKER_IMAGE" "$docker_expected"
 
   frontend-unit:
     # Lint, build and Vitest. Runs in parallel with frontend-e2e; the `frontend` job below is the

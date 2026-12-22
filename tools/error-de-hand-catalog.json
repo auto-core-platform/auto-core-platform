@@ -1060,6 +1060,8 @@
   "WORKSHOP_ORDER_NOT_ESTIMATABLE": "Dieser Auftrag ist nicht mehr offen. Kostenvoranschläge werden nur für offene Aufträge gesendet.",
   "WORKSHOP_ORDER_NOT_OPEN": "Wartende Aufgaben können nur fortgesetzt werden, solange der Auftrag offen ist.",
   "WORKSHOP_TASK_LABOR_RUNNING": "{{mechanicName}} arbeitet gerade daran. Erst die Zeit beenden.",
+  "WORKSHOP_INSPECTION_ITEMS_OPEN": "Abschließen nicht möglich: {{open}} Prüfpunkte sind noch offen.",
+  "WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING": "Abschließen nicht möglich: Zu jedem Mangel gehört eine Notiz.",
   "WORKSHOP_TASK_PARTS_INCOMPLETE": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Erst kommissionieren und ausgeben.",
   "TASK_HAS_OPEN_PART_REQUEST": "Abschließen nicht möglich: offene Teileanforderung ({{parts}}). Erst erfüllen oder stornieren.",
   "WORKSHOP_INVALID_CATALOG_ITEM": "Der gewählte Lagerartikel existiert nicht. Teil neu suchen.",
