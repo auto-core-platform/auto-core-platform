@@ -199,9 +199,10 @@
       "present": "in since {{time}}",
       "paused": "On break",
       "atDoctor": "At doctor",
-      "onLeave": "On leave until {{date}}",
-      "onLeaveHalfDay": "On leave until {{date}} ({{part}})",
+      "onLeave": "Absent until {{date}}",
+      "onLeaveHalfDay": "Absent until {{date}} ({{part}})",
       "notPresent": "not in yet",
+      "leaveAssigned": "{{name}}: {{status}} – assigned",
       "absentAssigned": "{{name}} is absent ({{status}}). Assigned."
     },
     "loadError": {
