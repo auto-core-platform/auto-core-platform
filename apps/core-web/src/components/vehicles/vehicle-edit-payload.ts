@@ -33,6 +33,7 @@ export function formValuesFromVehicle(vehicle: Vehicle): VehicleFormValues {
         engine_code: vehicle.engine_code || '',
         vin: vehicle.vin || '',
         plate: vehicle.plate || '',
+        pickerl_annual: vehicle.pickerl_annual === true,
     }
 }
 
@@ -44,9 +45,14 @@ export function buildVehiclePayload(
     return { ...data, make: data.make.trim(), model: data.model.trim(), vin: normalizeVin(data.vin), ...regulatory, year: Number(data.year), customer_id: customer?.id || null }
 }
 
+/** Custom fields are read-only in an edit. */
+const isComparedField = (key: keyof CreateVehicleDto): key is Exclude<keyof CreateVehicleDto, 'custom_fields'> =>
+    key !== 'custom_fields'
+
 /** The value as stored, which the server compares against; the owner is read from the loaded customer. */
 function storedValue(vehicle: EditedVehicle, field: VehicleEditField): unknown {
     if (field === 'customer_id') return vehicle.customer?.id ?? null
+    if (field === 'pickerl_annual') return vehicle.pickerl_annual === true
     return (vehicle as unknown as Record<string, unknown>)[field] ?? null
 }
 
@@ -56,10 +62,11 @@ function storedValue(vehicle: EditedVehicle, field: VehicleEditField): unknown {
  */
 export function buildVehicleEdit(payload: CreateVehicleDto, base: EditedVehicle): UpdateVehicleDto | null {
     const before = buildVehiclePayload(formValuesFromVehicle(base), regulatoryFromVehicle(base), base.customer ?? null)
-    const changed = (Object.keys(payload) as (keyof CreateVehicleDto)[]).filter(
+    // Typed without a cast: a dialog field the API cannot check (not in VehicleExpectedValuesDto) fails the type check.
+    const changed: VehicleEditField[] = (Object.keys(payload) as (keyof CreateVehicleDto)[])
+        .filter(isComparedField)
         // The dialog cannot change an owner the vehicle already has, so it never sends one then.
-        (key) => key !== 'custom_fields' && !(key === 'customer_id' && base.customer) && payload[key] !== before[key],
-    ) as VehicleEditField[]
+        .filter((key) => !(key === 'customer_id' && base.customer) && payload[key] !== before[key])
     if (changed.length === 0) return null
     return {
         ...Object.fromEntries(changed.map((field) => [field, payload[field]])),

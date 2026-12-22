@@ -23,4 +23,11 @@ describe('VehicleExpectedValuesDto (AUT-3634)', () => {
       ]);
     }
   });
+
+  it('takes the annual flag as a boolean, never null', async () => {
+    expect(await failedFields({ pickerl_annual: false })).toEqual([]);
+    expect(await failedFields({ pickerl_annual: null })).toEqual([
+      'pickerl_annual',
+    ]);
+  });
 });

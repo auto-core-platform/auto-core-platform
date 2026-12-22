@@ -42,6 +42,20 @@ describe('vehicle edit payload (AUT-3634)', () => {
     expect(buildVehicleEdit(withoutPick, base)).toBeNull()
   })
 
+  it('fills an annual vehicle as checked and sends the box with its seen value', () => {
+    const annual = { ...base, pickerl_annual: true }
+    const form = formValuesFromVehicle(annual)
+
+    expect(form.pickerl_annual).toBe(true)
+    expect(
+      buildVehicleEdit(buildVehiclePayload({ ...form, pickerl_annual: false }, regulatoryFromVehicle(annual), owner), annual),
+    ).toEqual({ pickerl_annual: false, expected_values: { pickerl_annual: true } })
+  })
+
+  it('expects false, never null, for a vehicle without a stored annual flag', () => {
+    expect(buildVehicleEdit({ ...unchanged(), pickerl_annual: true }, base)?.expected_values).toEqual({ pickerl_annual: false })
+  })
+
   it('reports only fields that someone else moved to a third value', () => {
     const edit = buildVehicleEdit({ ...unchanged(), model: 'Dreier', engine_code: 'CUUB', first_registration_date: '2020-02-02' }, base)!
     const current = { ...base, model: 'Vierer', engine_code: 'CUUB', first_registration_date: '2019-05-01T00:00:00.000Z' }

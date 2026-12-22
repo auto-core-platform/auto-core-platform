@@ -60,6 +60,8 @@ export function useVehicleDialogSubmit({ vehicleId, baseRef, onOwnerConflict, is
     const updateMutation = useUpdateVehicle()
     const inFlight = useRef(false)
     const isOpenRef = useRef(isOpen)
+    /** Counts closings, so an answer is only shown in the opening that sent the request. */
+    const openingRef = useRef(0)
     const [vinRefusal, setVinRefusal] = useState<VinRefusal | null>(null)
     const [conflict, setConflict] = useState<VehicleConflictState | null>(null)
     const [isReadingStored, setIsReadingStored] = useState(false)
@@ -67,6 +69,7 @@ export function useVehicleDialogSubmit({ vehicleId, baseRef, onOwnerConflict, is
     useEffect(() => {
         isOpenRef.current = isOpen
         if (isOpen) return
+        openingRef.current += 1
         setVinRefusal(null)
         setConflict(null)
     }, [isOpen])
@@ -102,19 +105,25 @@ export function useVehicleDialogSubmit({ vehicleId, baseRef, onOwnerConflict, is
         )
     }
 
-    const showConflict = async (error: unknown, edit: UpdateVehicleDto) => {
+    const showConflict = async (error: unknown, edit: UpdateVehicleDto, isStale: () => boolean) => {
         setIsReadingStored(true)
         const current = await readStoredVehicle(vehicleId)
         setIsReadingStored(false)
-        if (!isOpenRef.current) return
+        if (isStale()) return
         const rows = current ? acceptStored(current, findFieldConflicts(edit, current)) : []
         setConflict({ message: getErrorMessage(error), rows })
     }
 
-    const showRefusal = async (error: unknown, payload: CreateVehicleDto, edit: UpdateVehicleDto | undefined) => {
-        // An answer that arrives after the dialog was closed must not resurface on the next opening.
-        if (!isOpenRef.current) return
-        if (edit && normalizeApiError(error)?.code === FIELD_CONFLICT_CODE) await showConflict(error, edit)
+    const showRefusal = async (
+        error: unknown,
+        payload: CreateVehicleDto,
+        edit: UpdateVehicleDto | undefined,
+        opening: number,
+    ) => {
+        // An answer that arrives after the dialog was closed must not resurface, not even once it is open again.
+        const isStale = () => !isOpenRef.current || openingRef.current !== opening
+        if (isStale()) return
+        if (edit && normalizeApiError(error)?.code === FIELD_CONFLICT_CODE) await showConflict(error, edit, isStale)
         else if (isVinShownAtField(error)) setVinRefusal({ error, vin: normalizeVin(payload.vin) })
         else toast.error(t('dialog.saveFailed'))
     }
@@ -124,13 +133,14 @@ export function useVehicleDialogSubmit({ vehicleId, baseRef, onOwnerConflict, is
         const edit = editFor(payload, baseRef?.current)
         if (edit === null) return finish()
         inFlight.current = true
+        const opening = openingRef.current
         setVinRefusal(null)
         setConflict(null)
         try {
             await save(payload, edit)
             finish()
         } catch (error) {
-            await showRefusal(error, payload, edit)
+            await showRefusal(error, payload, edit, opening)
         } finally {
             inFlight.current = false
         }

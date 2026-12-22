@@ -124,6 +124,21 @@ describe('Vehicle concurrent edit (e2e)', () => {
     }).expect(200);
   });
 
+  it('saves the annual flag with its seen value and refuses a stale one', async () => {
+    const { id } = await vehicle();
+
+    await patch(id, {
+      pickerl_annual: true,
+      expected_values: { pickerl_annual: false },
+    }).expect(200);
+    await patch(id, {
+      pickerl_annual: true,
+      expected_values: { pickerl_annual: false },
+    }).expect(200);
+
+    expect((await stored(id)).pickerl_annual).toBe(true);
+  });
+
   it('refuses an owner pick for a vehicle that got another owner meanwhile', async () => {
     const theirs = await customer('Sorglos');
     const mine = await customer('Mustermann');

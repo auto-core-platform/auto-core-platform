@@ -13,6 +13,7 @@ const DIALOG_LABEL_KEYS = {
     vin: 'dialog.vin',
     plate: 'dialog.plate',
     customer_id: 'dialog.customer',
+    pickerl_annual: 'dialog.conflict.annual',
 } as const
 
 const REGULATORY_LABELS = {
@@ -23,6 +24,9 @@ const REGULATORY_LABELS = {
     nova_class: VEHICLE_REGULATORY_FIELDS.novaClass,
     emission_class: VEHICLE_REGULATORY_FIELDS.emissionClass,
 } as const
+
+/** Fails the type check when a new editable field has no label. */
+const LABELLED: Record<VehicleEditField, unknown> = { ...DIALOG_LABEL_KEYS, ...REGULATORY_LABELS }
 
 export type VehicleConflictState = { message: string; rows: VehicleFieldConflict[] }
 
@@ -39,11 +43,12 @@ export function VehicleFieldConflictNotice({ conflict }: { conflict: VehicleConf
 
     const label = (field: VehicleEditField) =>
         field in REGULATORY_LABELS
-            ? localized(REGULATORY_LABELS[field as keyof typeof REGULATORY_LABELS])
-            : t(DIALOG_LABEL_KEYS[field as keyof typeof DIALOG_LABEL_KEYS])
+            ? localized(LABELLED[field] as (typeof REGULATORY_LABELS)[keyof typeof REGULATORY_LABELS])
+            : t(LABELLED[field] as (typeof DIALOG_LABEL_KEYS)[keyof typeof DIALOG_LABEL_KEYS])
 
     const text = (field: VehicleEditField, value: unknown) => {
         if (value === null || value === undefined || value === '') return '—'
+        if (typeof value === 'boolean') return t(value ? 'dialog.conflict.yes' : 'dialog.conflict.no')
         if (field === 'first_registration_date') return formatIsoDateOnlyLocalized(String(value).slice(0, 10), i18n.language)
         const nova = field === 'nova_class' ? VEHICLE_NOVA_CLASS_OPTIONS.find((option) => option.value === value) : undefined
         return nova ? localized(nova.copy) : String(value)

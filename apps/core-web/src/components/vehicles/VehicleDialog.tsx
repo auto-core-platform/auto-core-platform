@@ -44,6 +44,8 @@ import { describeVinSaveError } from './vehicle-vin-duplicate'
 import { useVehiclePlateGuard } from './use-vehicle-plate-guard'
 import { CreateCustomFieldsSection } from '@/components/custom-fields/CreateCustomFieldsSection'
 import { VehiclePlateField } from './VehiclePlateField'
+import { PickerlAnnualField } from './PickerlAnnualField'
+import { CapabilityGate } from '@/components/CapabilityGate'
 import { VehiclePlateConflictNotice } from './VehiclePlateConflictNotice'
 
 interface VehicleDialogProps {
@@ -321,6 +323,15 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     if ('first_registration_date' in patch) suggestYear(patch.first_registration_date)
                                 }}
                             />
+                            <CapabilityGate capability="pickerl57a">
+                                <FormField
+                                    control={form.control}
+                                    name="pickerl_annual"
+                                    render={({ field }) => (
+                                        <PickerlAnnualField checked={field.value === true} onChange={field.onChange} />
+                                    )}
+                                />
+                            </CapabilityGate>
                         </VehicleMoreDetails>
 
                         <CreateCustomFieldsSection

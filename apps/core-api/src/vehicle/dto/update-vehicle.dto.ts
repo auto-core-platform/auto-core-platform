@@ -23,9 +23,9 @@ import {
   VehicleMaxLength,
   VehiclePlate,
 } from './vehicle-text-limits.js';
-import { VehicleRegulatoryFieldsDto } from './vehicle-regulatory-fields.dto.js';
+import { VehicleMasterDataFieldsDto } from './vehicle-regulatory-fields.dto.js';
 
-export class UpdateVehicleDto extends VehicleRegulatoryFieldsDto {
+export class UpdateVehicleDto extends VehicleMasterDataFieldsDto {
   @ApiProperty({ required: false })
   @TrimText()
   @IsString()

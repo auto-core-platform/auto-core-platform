@@ -52,6 +52,7 @@ describe('work order action run context: assign mechanic (Cmd+K and peek)', () =
     expect(assignMutateAsync).toHaveBeenLastCalledWith({
       orderId: 'order-1',
       mechanicId: 'mech-2',
+      expectedMechanicId: 'mech-1',
       handover: 'OPEN_TASKS_ONLY',
     })
     expect(toast.success).toHaveBeenCalledTimes(1)

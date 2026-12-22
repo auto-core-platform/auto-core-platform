@@ -150,7 +150,8 @@
       "prefixInvalid": "Max. 20 Zeichen: Buchstaben, Ziffern, - _ / . und {YYYY}.",
       "nextNumberInvalid": "Nächste Nummer muss mindestens 1 sein.",
       "prefixHintLabel": "Hinweis zum Jahresplatzhalter",
-      "prefixPlaceholder": "RE-{YYYY}-"
+      "prefixPlaceholder": "RE-{YYYY}-",
+      "nextNumberTooHigh": "Höchstens 999999999."
     },
     "saveChanges": "Änderungen speichern",
     "toast": {
@@ -210,6 +211,12 @@
         "vehicleMargin": "Fahrzeugverkauf (Marge)",
         "manual": "Manuelle Positionen"
       }
+    },
+    "jumpDialog": {
+      "title": "Nummern überspringen?",
+      "skipped": "{{skipped}} Nummern werden übersprungen.",
+      "change": "Nächste Nummer: {{from}} → {{to}}",
+      "confirm": "Überspringen"
     }
   },
   "revenueGroups": {
@@ -2055,6 +2062,7 @@
       },
       "invalidFieldsNotSaved": "Ungültige Felder werden nicht gespeichert.",
       "errors": {
+        "nameRequired": "Name eingeben.",
         "paymentTermsDaysRequired": "Zahlungsziel (Tage) ist erforderlich.",
         "paymentTermsDaysRange": "Bitte geben Sie eine ganze Zahl zwischen 0 und 365 ein."
       },

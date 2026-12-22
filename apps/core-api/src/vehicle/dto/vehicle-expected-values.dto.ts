@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsInt,
   IsISO8601,
   IsOptional,
@@ -93,6 +94,11 @@ export class VehicleExpectedValuesDto {
   @IsString()
   @MaxLength(STORED_TEXT_MAX)
   emission_class?: string | null;
+
+  @ApiPropertyOptional({ type: Boolean })
+  @NotUndefined()
+  @IsBoolean()
+  pickerl_annual?: boolean;
 
   @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
   @IsOptional()

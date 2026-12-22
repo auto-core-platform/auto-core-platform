@@ -12,6 +12,7 @@ import { VehicleDialog } from './VehicleDialog'
 registerGermanUiForTests()
 
 vi.mock('@/api/vehicles')
+vi.mock('@/components/CapabilityGate', () => ({ CapabilityGate: ({ children }: { children: React.ReactNode }) => children }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 
 const mutateAsync = vi.fn()
@@ -79,6 +80,45 @@ describe('VehicleDialog edit by two people (AUT-3634)', () => {
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
     expect(mutateAsync.mock.calls[1][0].data).toEqual({ model: 'Vierer', expected_values: { model: 'Zweier' } })
+  })
+
+  it('opens an annual vehicle with the box checked and names a conflict on it readably', async () => {
+    mutateAsync.mockRejectedValue({ status: 409, data: { code: 'VEHICLE_FIELD_CONFLICT' } })
+    vi.mocked(vehiclesApi.requestVehicleJson).mockResolvedValue(vehicle({ vin: null, pickerl_annual: true, model: 'Dreier' }))
+    render(dialog(vehicle({ vin: null, pickerl_annual: true })))
+
+    expect(screen.getByRole('checkbox', { name: deVehicles.pickerlAnnual.label })).toBeChecked()
+
+    const { VehicleFieldConflictNotice } = await import('./VehicleFieldConflictNotice')
+    cleanup()
+    render(<VehicleFieldConflictNotice conflict={{ message: 'x', rows: [{ field: 'pickerl_annual', mine: false, theirs: true }] }} />)
+
+    expect(screen.getByTestId('vehicle-field-conflict')).toHaveTextContent('Jährlich fällig: Ihr Wert „Nein“, gespeichert „Ja“')
+  })
+
+  it('shows no late refusal in a dialog that was closed and opened again meanwhile', async () => {
+    let refuse: () => void = () => undefined
+    mutateAsync.mockReturnValueOnce(
+      new Promise((_resolve, reject) => { refuse = () => reject({ status: 409, data: { code: 'VEHICLE_FIELD_CONFLICT' } }) }),
+    )
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <VehicleDialog vehicle={vehicle({ vin: null })} trigger={<button type="button">open</button>} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'open' }))
+    type('Zweier', 'Dreier')
+    save()
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: deCommon.actions.cancel }))
+    fireEvent.click(screen.getByRole('button', { name: 'open' }))
+
+    await act(async () => refuse())
+
+    expect(vehiclesApi.requestVehicleJson).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('vehicle-field-conflict')).not.toBeInTheDocument()
   })
 
   it('accepts the untouched old VIN after a colleague corrected it while the dialog is open', async () => {
