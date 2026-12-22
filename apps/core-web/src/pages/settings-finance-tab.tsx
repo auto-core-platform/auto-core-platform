@@ -30,8 +30,15 @@ import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-se
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
+import { INVOICE_NUMBER_ALREADY_USED_CODE } from '@/lib/invoice-number-taken'
 import { FinanceLegalEntityPicker } from './settings-finance-legal-entity-picker'
-import { financeSavePayload, invoiceFieldState } from './settings-finance-invoice-number'
+import {
+    MAX_NEXT_INVOICE_NUMBER,
+    financeSavePayload,
+    invoiceFieldState,
+    invoiceNumberJump,
+} from './settings-finance-invoice-number'
+import { InvoiceNumberJumpDialog } from './settings-finance-jump-dialog'
 import { formatLockDate, isLockDateNotPast, latestLockDate, previousMonthEnd } from './settings-finance-lock-date'
 
 /** Field messages the API returned for the number series; cleared when the user edits the field or switches entity. */
@@ -46,15 +53,15 @@ function useInvoiceServerErrors(fallbackMessage: string) {
         nextNumberServerError: nextNumber,
         prefixServerError: prefix,
         clearNextNumberError: () => setNextNumber(null),
-        clearPrefixError: () => setPrefix(null),
         reset,
         /** Shows a known API code at its field; returns false when the error is something else. */
         showApiError: (error: unknown): boolean => {
             const code = normalizeApiError(error)?.code
             const message = getErrorMessage(error, fallbackMessage)
-            if (code === 'INVOICE_NEXT_NUMBER_TOO_LOW') setNextNumber(message)
+            const atNextNumber = code === 'INVOICE_NEXT_NUMBER_TOO_LOW' || code === INVOICE_NUMBER_ALREADY_USED_CODE
+            if (atNextNumber) setNextNumber(message)
             if (code === 'INVOICE_PREFIX_IN_USE') setPrefix(message)
-            return code === 'INVOICE_NEXT_NUMBER_TOO_LOW' || code === 'INVOICE_PREFIX_IN_USE'
+            return atNextNumber || code === 'INVOICE_PREFIX_IN_USE'
         },
     }
 }
@@ -74,6 +81,7 @@ export function useFinanceSettingsForm(initialLegalEntityId?: string) {
         next_invoice_number: 0
     })
     const [isAlertOpen, setIsAlertOpen] = React.useState(false)
+    const [numberJump, setNumberJump] = React.useState<ReturnType<typeof invoiceNumberJump>>(null)
     const [showInvoiceErrors, setShowInvoiceErrors] = React.useState(false)
     const serverErrors = useInvoiceServerErrors(t('finance.toast.updateFailed'))
     const { nextNumberServerError, prefixServerError, reset: resetServerErrors } = serverErrors
@@ -86,7 +94,7 @@ export function useFinanceSettingsForm(initialLegalEntityId?: string) {
     })
     const prefixError = prefixServerError ?? (fields.prefixErrorKey ? t(fields.prefixErrorKey) : null)
     const nextNumberError = nextNumberServerError
-        ?? (showInvoiceErrors && fields.nextNumberInvalid ? t('finance.invoicing.nextNumberInvalid') : null)
+        ?? (fields.nextNumberErrorKey ? t(fields.nextNumberErrorKey) : null)
     const invoiceNumberPreview = fields.preview
 
     const initialLockDate = settings?.lock_date ? format(new Date(settings.lock_date), 'yyyy-MM-dd') : ""
@@ -105,6 +113,8 @@ export function useFinanceSettingsForm(initialLegalEntityId?: string) {
     // A stored lock date that is already today or later (set before the API rule) stays valid while unchanged.
     const lockDateNotPast = formState.lock_date !== initialLockDate && isLockDateNotPast(formState.lock_date)
 
+    const pendingJump = invoiceNumberJump(settings?.next_invoice_number ?? 0, formState.next_invoice_number)
+
     const handleSaveRequest = (e: React.FormEvent) => {
         e.preventDefault()
         setShowInvoiceErrors(true)
@@ -115,6 +125,12 @@ export function useFinanceSettingsForm(initialLegalEntityId?: string) {
             toast.error(t('finance.fiscal.lockDateCannotRewind'))
             return
         }
+        setNumberJump(pendingJump)
+        if (!pendingJump) saveAfterNumberCheck()
+    }
+
+    const saveAfterNumberCheck = () => {
+        setNumberJump(null)
         if (formState.lock_date && formState.lock_date !== initialLockDate) {
             setIsAlertOpen(true)
         } else {
@@ -150,7 +166,8 @@ export function useFinanceSettingsForm(initialLegalEntityId?: string) {
         prefixError,
         nextNumberError,
         clearNextNumberError: serverErrors.clearNextNumberError,
-        clearPrefixError: serverErrors.clearPrefixError,
+        // Both series errors depend on the prefix, so editing it drops them.
+        clearSeriesErrors: resetServerErrors,
         legalEntities,
         selectedLegalEntityId: pickedLegalEntityId ?? settings?.legal_entity_id ?? '',
         selectLegalEntity: setPickedLegalEntityId,
@@ -159,7 +176,10 @@ export function useFinanceSettingsForm(initialLegalEntityId?: string) {
         isAlertOpen,
         setIsAlertOpen,
         handleSaveRequest,
-        handleSave
+        handleSave,
+        numberJump,
+        cancelNumberJump: () => setNumberJump(null),
+        confirmNumberJump: saveAfterNumberCheck,
     }
 }
 
@@ -236,7 +256,7 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                                 aria-invalid={form.prefixError ? true : undefined}
                                 aria-describedby="prefix-error"
                                 onChange={e => {
-                                    form.clearPrefixError()
+                                    form.clearSeriesErrors()
                                     setFormState(prev => ({ ...prev, invoice_prefix: e.target.value }))
                                 }}
                             />
@@ -252,6 +272,7 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                                 id="next_number"
                                 type="number"
                                 min={1}
+                                max={MAX_NEXT_INVOICE_NUMBER}
                                 className="min-h-11"
                                 value={formState.next_invoice_number}
                                 disabled={!canEdit}
@@ -283,6 +304,11 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                     </Button>
                 </div>
             ) : null}
+            <InvoiceNumberJumpDialog
+                jump={form.numberJump}
+                onCancel={form.cancelNumberJump}
+                onConfirm={form.confirmNumberJump}
+            />
         </form>
     )
 }

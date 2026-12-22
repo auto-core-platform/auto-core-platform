@@ -43,20 +43,23 @@ Retrieval date for WKO URLs: **2026-10-02**. The rule engine implements these ta
 | `m1-kfg42-intervals` | From **2027-05-19**: **4–2–2–2–1** for M1; applies to vehicles registered before that date | [WKO — Begutachtungstermine ab 2027](https://www.wko.at/paragraph-57a/begutachtungstermine) |
 | `m1-kfg42-tolerance` | From **2027-05-19**: tolerance **−4 / +0** months | Same WKO page |
 | `transition-2027-tolerance` | Due months **Jan–Oct 2027**: legacy **−1/+4** capped at end of **November 2027** (§132 Abs 37 Z 3 on WKO page) | Same WKO page |
+| `annual-vehicles` | Vehicles flagged `pickerl_annual` (AUT-3664): first due **Erstzulassung + 1 year**, then every year; **−3 / +0** months until 2027-05-18, **−4 / +0** from 2027-05-19; no 2027 transition. Without any record `OVERDUE` for 12 months, then `UNKNOWN` | [§57a Abs. 3 KFG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10011384&Paragraf=57a); not reviewed by a lawyer |
 | `austauschplakette-punching` | Punching hint: **Erstzulassung + 4 years** without periodic inspection on file; else **last inspection + 2 years** | Same WKO page (§4) |
 
 ## Vehicle classes
 
 | Class | Engine support in AUT-377 | Notes |
 |-------|---------------------------|-------|
-| **M1** (ordinary Pkw) | **Yes** | Assumed for all vehicles until `vehicle_class` exists on `Vehicle` |
-| M2, M3, N, O, L, taxis, historical, etc. | **Not supported yet** | Documented only; engine emits `VEHICLE_CLASS_ASSUMED_M1` until class is modeled |
+| **M1** (ordinary Pkw) | **Yes** | Assumed for every vehicle without the `pickerl_annual` flag |
+| Taxi, ambulance, N1–N3, M2/M3, trailers over 3.5 t | **Yes, by flag** | `vehicles.pickerl_annual`, set by the user (Austrian businesses) |
+| L and trailers up to 3.5 t | **Yes** | Same intervals as M1; leave the flag off |
+| Historical vehicles | **Not supported yet** | Every 2 years; documented only |
 
 ## API warnings (emitted by rule engine)
 
 | Warning code | When |
 |--------------|------|
-| `VEHICLE_CLASS_ASSUMED_M1` | Always (until `vehicle_class` exists). Audit code only: the UI never shows it; MCP delivers it as a bare code without message |
+| `VEHICLE_CLASS_ASSUMED_M1` | Every vehicle without the `pickerl_annual` flag. Audit code only: the UI never shows it; MCP delivers it as a bare code without message |
 | `WKO_GUIDANCE_NOT_RIS_VERIFIED` | Always; interval/tolerance tables are WKO-sourced. Internal source hint: never shown in the UI, not part of the MCP output |
 | `NO_INSPECTION_RECORDS` | No records and `onDate` is past the first-interval tolerance window |
 | `TRANSITION_2027_TOLERANCE` | Due month is 2027-01 … 2027-10 (legacy tolerance with Nov 2027 cap; WKO-sourced) |

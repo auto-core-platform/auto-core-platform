@@ -1,4 +1,6 @@
 import { test, expect, type Locator } from '@playwright/test'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import { DE_STATUS } from './helpers/de-enums'
 import {
   DE_WORKSHOP,
@@ -257,6 +259,9 @@ test.describe('Blueprint: Workshop Board', () => {
         tasks: [{ id: 't-9', title: 'Bremsen', status: 'WAITING_CUSTOMER', mechanicId: null, lineItems: [] }],
       }),
       statusOrder('st-6', 'WO-2026-0006', { status: 'COMPLETED' }),
+      statusOrder('st-10', 'WO-2026-0010', { status: 'INTAKE', estimateState: 'PENDING' }),
+      // Planned appointment with unpicked parts: stays planned (AUT-3746).
+      statusOrder('st-11', 'WO-2026-0011', { status: 'SCHEDULED', partsStatus: 'WAITING' }),
       statusOrder('st-7', 'WO-2026-0007', { status: 'INVOICED', partsStatus: 'WAITING' }),
       // COMPLETED with a draft invoice: not in the pickup section, so the lane keeps it (AUT-2648).
       statusOrder('st-8', 'WO-2026-0008', { status: 'COMPLETED', hasDraftInvoice: true }),
@@ -299,7 +304,7 @@ test.describe('Blueprint: Workshop Board', () => {
       return boardUrls
     }
 
-    test('WHEN "Nach Status" is chosen THEN the URL carries view=status and Wartet lists parts and approval waits', async ({ page }, testInfo) => {
+    test('WHEN "Nach Status" is chosen THEN the URL carries view=status and Wartet lists estimate, parts and approval waits', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await page.addInitScript(() => window.localStorage.removeItem('workshop-board-view-mode'))
       const boardUrls = await setup(page)
@@ -310,8 +315,11 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(page).toHaveURL(/[?&]view=status/)
 
       const waiting = page.getByTestId('board-column-waiting')
-      await expect(waiting.getByText('WO-2026-0003')).toBeVisible()
+      // Unpicked parts alone are no wait (AUT-3746).
+      await expect(page.getByTestId('board-column-inProgress').getByText('WO-2026-0003')).toBeVisible()
       await expect(waiting.getByText('WO-2026-0004')).toBeVisible()
+      await expect(waiting.getByText('WO-2026-0010')).toBeVisible()
+      await expect(page.getByTestId('board-column-scheduled').getByText('WO-2026-0011')).toBeVisible()
       await expect(waiting.getByText('WO-2026-0009')).toBeVisible()
       await expect(waiting.getByText('WO-2026-0005')).toHaveCount(0)
       await expect(page.getByTestId('board-column-inProgress').getByText('WO-2026-0005')).toBeVisible()
@@ -366,11 +374,68 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(card.getByRole('button')).toHaveCount(2)
       await expect(card.getByTestId('parts-status-st-3')).toBeVisible()
       await expect(card.locator('[data-dnd-grip-handle]')).toHaveCount(0)
+      await expect(page.getByTestId('order-card-waiting-reason-st-10')).toHaveText('Grund: KVA ausstehend')
+      await expect(page.getByTestId('order-card-waiting-reason-st-4')).toHaveText('Grund: Teile fehlen')
+      await expect(page.getByTestId('order-card-waiting-reason-st-9')).toHaveText('Grund: Pause: Kunde')
       await testInfo.attach('status-view-readonly-de-1920', {
         body: await page.getByTestId('board-column-waiting').screenshot(),
         contentType: 'image/png',
       })
     })
+
+    for (const locale of ['de', 'en'] as const) {
+      test(`WHEN the waiting hint is opened THEN it states the rule (${locale}, AUT-3746)`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        await page.addInitScript((value) => window.localStorage.setItem('acp:ui-language', value), locale)
+        await page.setViewportSize({ width: 375, height: 812 })
+        await setup(page)
+        const messages = locale === 'de' ? deWorkshop : enWorkshop
+        await new AutoCorePage(page, messages.board.title).navigate('/workshop/board?view=status')
+        const waiting = page.getByTestId('board-column-waiting')
+        await waiting.scrollIntoViewIfNeeded()
+        await expect(page.getByTestId('order-card-waiting-reason-st-10')).toContainText(
+          messages.orderCard.waitingReasons.estimatePending,
+        )
+        await testInfo.attach(`status-view-waiting-reason-${locale}-375`, {
+          body: await waiting.screenshot(),
+          contentType: 'image/png',
+        })
+        await waiting.getByRole('button', { name: messages.board.statusWaitingHintAria }).click()
+        await expect(page.getByText(messages.board.statusWaitingHint)).toBeVisible()
+        await testInfo.attach(`status-view-waiting-hint-${locale}-375`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        expect(errors).toEqual([])
+      })
+    }
+
+    for (const decision of ['APPROVED', 'DECLINED'] as const) {
+      test(`WHEN the sent estimate is ${decision} THEN the order leaves Wartet (AUT-3746)`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        await setup(page)
+        let estimateState: string = 'PENDING'
+        await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+          route.fulfill({
+            json: { data: [statusOrder('st-10', 'WO-2026-0010', { status: 'INTAKE', estimateState })], completed: [] },
+          }),
+        )
+        await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+        await expect(page.getByTestId('board-column-waiting').getByText('WO-2026-0010')).toBeVisible()
+
+        estimateState = decision
+        await page.reload()
+
+        await expect(page.getByTestId('board-column-intake').getByText('WO-2026-0010')).toBeVisible()
+        await expect(page.getByTestId('board-column-waiting').getByText('WO-2026-0010')).toHaveCount(0)
+        await expect(page.getByTestId('order-card-waiting-reason-st-10')).toHaveCount(0)
+        await testInfo.attach(`status-view-estimate-${decision.toLowerCase()}-de-1920`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        expect(errors).toEqual([])
+      })
+    }
 
     test('WHEN the board has no orders THEN all five lanes show the empty text', async ({ page }, testInfo) => {
       await setup(page, false, true)

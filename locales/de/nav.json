@@ -25,7 +25,9 @@
     "bookingRequestsOpen_one": "{{count}} offene Buchungsanfrage",
     "bookingRequestsOpen_other": "{{count}} offene Buchungsanfragen",
     "bookingRequestsOpenExpiring_one": "{{count}} offene Buchungsanfrage, eine läuft bald ab",
-    "bookingRequestsOpenExpiring_other": "{{count}} offene Buchungsanfragen, eine läuft bald ab"
+    "bookingRequestsOpenExpiring_other": "{{count}} offene Buchungsanfragen, eine läuft bald ab",
+    "leavePendingRequests_one": "{{count}} offener Urlaubsantrag",
+    "leavePendingRequests_other": "{{count}} offene Urlaubsanträge"
   },
   "phoneNav": {
     "aria": "Schnellzugriff",
@@ -328,6 +330,11 @@
     "backTo": "Zurück zu {{name}}",
     "close": "Schließen",
     "backFailed": "Wechsel nicht möglich. Bitte Seite neu laden.",
-    "bodyUnknown": "Sie arbeiten inzwischen in einem anderen Autohaus. Nichts wurde gespeichert. Ihre Eingaben bleiben stehen."
+    "bodyUnknown": "Sie arbeiten inzwischen in einem anderen Autohaus. Nichts wurde gespeichert. Ihre Eingaben bleiben stehen.",
+    "movedTitle": "Autohaus gewechselt",
+    "movedBody": "Sie arbeiten jetzt in {{active}}. Beim Laden gehen Ihre Eingaben verloren.",
+    "movedBodyUnknown": "Sie arbeiten in einem anderen Autohaus. Beim Laden gehen Ihre Eingaben verloren.",
+    "load": "{{name}} laden",
+    "reload": "Neu laden"
   }
 }

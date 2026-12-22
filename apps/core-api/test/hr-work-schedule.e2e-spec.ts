@@ -22,6 +22,9 @@ const scheduleDays = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
   breakMinutes: 0,
 }));
 
+/** Today (UTC) for previews, which never persist a version. */
+const previewDate = () => new Date().toISOString().slice(0, 10);
+
 describe('HR Work Schedule API (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -40,6 +43,34 @@ describe('HR Work Schedule API (e2e)', () => {
   let realtimeService: DashboardRealtimeService;
   let emitEntityUpdatedSpy: jest.SpyInstance;
 
+  /** Days of the latest stored version: a later-dated version with the same weekly minutes needs no leave conversion. */
+  async function latestStoredDays() {
+    const response = await request(app.getHttpServer())
+      .get(`/api/hr/employees/${employeeId}/work-schedule`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    const history = response.body.history as Array<{
+      effectiveFrom: string;
+      days: Array<{
+        weekday: number;
+        isWorking: boolean;
+        startTime: string | null;
+        endTime: string | null;
+        breakMinutes: number;
+      }>;
+    }>;
+    const latest = [...history].sort((a, b) =>
+      b.effectiveFrom.localeCompare(a.effectiveFrom),
+    )[0];
+    return latest.days.map((day) => ({
+      weekday: day.weekday,
+      isWorking: day.isWorking,
+      startTime: day.startTime,
+      endTime: day.endTime,
+      breakMinutes: day.breakMinutes,
+    }));
+  }
+
   // Far enough from today (30+ days) that the tenant timezone never changes the answer.
   function isoDaysFromNow(days: number): string {
     return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
@@ -50,10 +81,13 @@ describe('HR Work Schedule API (e2e)', () => {
   }
 
   async function createOwnerVersion(effectiveFrom: string) {
+    // A version that has not started may not change the weekly minutes (its leave cannot be converted yet).
+    const days =
+      effectiveFrom > previewDate() ? await latestStoredDays() : scheduleDays;
     const response = await request(app.getHttpServer())
       .post(`/api/hr/employees/${employeeId}/work-schedule`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ siteId, effectiveFrom, days: scheduleDays })
+      .send({ siteId, effectiveFrom, days })
       .expect(201);
 
     return response.body as { id: string };
@@ -68,7 +102,16 @@ describe('HR Work Schedule API (e2e)', () => {
     emitEntityUpdatedSpy = jest.spyOn(realtimeService, 'emitEntityUpdated');
     const tenant = await createTestTenant(prisma, 'hr-schedule');
     tenantId = tenant.tenantId;
-    siteId = await runWithTenantContext(tenantId, async () => (await prisma.site.findFirstOrThrow({ where: { tenant_id: tenantId }, select: { id: true } })).id);
+    siteId = await runWithTenantContext(
+      tenantId,
+      async () =>
+        (
+          await prisma.site.findFirstOrThrow({
+            where: { tenant_id: tenantId },
+            select: { id: true },
+          })
+        ).id,
+    );
     unauthorizedSiteId = await runWithTenantContext(tenantId, async () => {
       const mainSite = await prisma.site.findFirstOrThrow({
         where: { tenant_id: tenantId },
@@ -92,7 +135,16 @@ describe('HR Work Schedule API (e2e)', () => {
     ownerToken = createTestAuthToken(authService, tenant);
     const foreignTenant = await createTestTenant(prisma, 'hr-schedule-foreign');
     foreignTenantId = foreignTenant.tenantId;
-    foreignSiteId = await runWithTenantContext(foreignTenantId, async () => (await prisma.site.findFirstOrThrow({ where: { tenant_id: foreignTenantId }, select: { id: true } })).id);
+    foreignSiteId = await runWithTenantContext(
+      foreignTenantId,
+      async () =>
+        (
+          await prisma.site.findFirstOrThrow({
+            where: { tenant_id: foreignTenantId },
+            select: { id: true },
+          })
+        ).id,
+    );
 
     await runWithTenantContext(tenantId, async () => {
       const salesFirebaseUid = `e2e-sales-schedule-${Date.now()}`;
@@ -254,6 +306,48 @@ describe('HR Work Schedule API (e2e)', () => {
       .expect(403);
   });
 
+  it('rejects the leave preview from SALES and TECH', async () => {
+    for (const token of [salesToken, techToken]) {
+      await request(app.getHttpServer())
+        .post(`/api/hr/employees/${employeeId}/work-schedule/leave-preview`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ siteId, effectiveFrom: previewDate(), days: scheduleDays })
+        .expect(403);
+    }
+  });
+
+  it('returns the leave preview to OWNER and ADMIN', async () => {
+    for (const token of [ownerToken, adminToken]) {
+      const response = await request(app.getHttpServer())
+        .post(`/api/hr/employees/${employeeId}/work-schedule/leave-preview`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ siteId, effectiveFrom: previewDate(), days: scheduleDays })
+        .expect(200);
+
+      expect(response.body).toEqual(
+        expect.objectContaining({
+          applies: expect.any(Boolean),
+          blocked: expect.any(Boolean),
+          remainingBeforeMinutes: expect.any(Number),
+          remainingAfterMinutes: expect.any(Number),
+        }),
+      );
+    }
+  });
+
+  it('refuses to change the weekly minutes of a planned version', async () => {
+    const { id: scheduleId } = await createOwnerVersion(isoDaysFromNow(400));
+    const shorter = scheduleDays.map((day) =>
+      day.weekday === 1 ? { ...day, endTime: '12:00' } : day,
+    );
+
+    await request(app.getHttpServer())
+      .patch(`/api/hr/employees/${employeeId}/work-schedule/${scheduleId}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ days: shorter })
+      .expect(400);
+  });
+
   it('rejects schedule corrections from SALES', async () => {
     const { id: scheduleId } = await createOwnerVersion('2026-11-01');
 
@@ -268,7 +362,11 @@ describe('HR Work Schedule API (e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/hr/employees/${employeeId}/work-schedule`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ siteId, effectiveFrom: '2026-10-01', days: scheduleDays.slice(0, 6) })
+      .send({
+        siteId,
+        effectiveFrom: '2026-10-01',
+        days: scheduleDays.slice(0, 6),
+      })
       .expect(400);
   });
 
@@ -288,7 +386,9 @@ describe('HR Work Schedule API (e2e)', () => {
     const { id: scheduleId } = await createOwnerVersion('2027-01-01');
 
     const correctedDays = scheduleDays.map((day) =>
-      day.weekday === 1 ? { ...day, startTime: '08:00' } : day,
+      day.weekday === 1
+        ? { ...day, startTime: '08:00', endTime: '17:30' }
+        : day,
     );
     const response = await request(app.getHttpServer())
       .patch(`/api/hr/employees/${employeeId}/work-schedule/${scheduleId}`)
@@ -415,10 +515,15 @@ describe('HR Work Schedule API (e2e)', () => {
   });
 
   it('creates a new schedule version for ADMIN', async () => {
+    const days = await latestStoredDays();
     const response = await request(app.getHttpServer())
       .post(`/api/hr/employees/${employeeId}/work-schedule`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ siteId, effectiveFrom: '2028-01-01', days: scheduleDays })
+      .send({
+        siteId,
+        effectiveFrom: '2028-01-01',
+        days,
+      })
       .expect(201);
 
     expect(response.body.effectiveFrom).toBe('2028-01-01');
@@ -438,7 +543,7 @@ describe('HR Work Schedule API (e2e)', () => {
   });
 
   it('accepts omitted times on non-working days', async () => {
-    const daysWithOmittedTimes = scheduleDays.map((day) => {
+    const daysWithOmittedTimes = (await latestStoredDays()).map((day) => {
       if (day.isWorking) {
         return day;
       }
@@ -455,11 +560,16 @@ describe('HR Work Schedule API (e2e)', () => {
 
   it('emits EMPLOYEE_WORK_SCHEDULE realtime events on POST and PATCH', async () => {
     emitEntityUpdatedSpy.mockClear();
+    const days = await latestStoredDays();
 
     const createResponse = await request(app.getHttpServer())
       .post(`/api/hr/employees/${employeeId}/work-schedule`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ siteId, effectiveFrom: '2028-04-01', days: scheduleDays })
+      .send({
+        siteId,
+        effectiveFrom: '2028-04-01',
+        days,
+      })
       .expect(201);
 
     expect(emitEntityUpdatedSpy).toHaveBeenCalledWith(
@@ -500,7 +610,11 @@ describe('HR Work Schedule API (e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/hr/employees/${foreignEmployeeId}/work-schedule`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ siteId: foreignSiteId, effectiveFrom: '2027-03-01', days: scheduleDays })
+      .send({
+        siteId: foreignSiteId,
+        effectiveFrom: '2027-03-01',
+        days: scheduleDays,
+      })
       .expect(404);
 
     await request(app.getHttpServer())

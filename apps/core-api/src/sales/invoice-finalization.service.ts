@@ -80,9 +80,8 @@ export class InvoiceFinalizationService {
       tx,
       tenantId,
       invoice,
-      invoice.date,
-      // AUT-3314: a draft date inside the fiscal lock is replaced by today.
-      { fallbackDate: new Date() },
+      // AUT-3315: the invoice is dated on the day it is issued.
+      null,
     );
     await this.snapshotCommit.lockInvoiceRow(tx, tenantId, invoice.id);
 
