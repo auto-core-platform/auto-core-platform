@@ -18,7 +18,14 @@ type FormState = { type: CampaignNoticeType; code: string; title: string; dueDat
 const EMPTY_FORM: FormState = { type: 'RECALL', code: '', title: '', dueDate: '' }
 const REASON_ID = 'campaign-save-reason'
 
-function CampaignFields({ form, onChange }: { form: FormState; onChange: (form: FormState) => void }) {
+type CampaignFieldsProps = {
+  form: FormState
+  onChange: (form: FormState) => void
+  /** The date text is not a real day: the parent must not save, or the due date would be lost. */
+  onDueInvalidChange: (invalid: boolean) => void
+}
+
+function CampaignFields({ form, onChange, onDueInvalidChange }: CampaignFieldsProps) {
   const { t } = useTranslation('vehicles')
   return (
     <>
@@ -63,10 +70,21 @@ function CampaignFields({ form, onChange }: { form: FormState; onChange: (form: 
       </div>
       <div className='space-y-2'>
         <Label htmlFor='campaign-due'>{t('campaign.due')}</Label>
-        <DateField id='campaign-due' value={form.dueDate} onChange={(dueDate) => onChange({ ...form, dueDate })} />
+        <DateField
+          id='campaign-due'
+          value={form.dueDate}
+          onChange={(dueDate) => onChange({ ...form, dueDate })}
+          onInvalidChange={onDueInvalidChange}
+        />
       </div>
     </>
   )
+}
+
+/** The translation key of what still blocks saving, or null. */
+function blockedReason(form: FormState, dueInvalid: boolean) {
+  if (!form.code.trim() || !form.title.trim()) return 'campaign.missing' as const
+  return dueInvalid ? ('campaign.dueInvalid' as const) : null
 }
 
 function CampaignForm({ vehicleId, onClose }: { vehicleId: string; onClose: () => void }) {
@@ -74,7 +92,9 @@ function CampaignForm({ vehicleId, onClose }: { vehicleId: string; onClose: () =
   const create = useCreateVehicleCampaign(vehicleId)
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
-  const reason = form.code.trim() && form.title.trim() ? null : t('campaign.missing')
+  const [dueInvalid, setDueInvalid] = useState(false)
+  const reasonKey = blockedReason(form, dueInvalid)
+  const reason = reasonKey ? t(reasonKey) : null
 
   const save = async () => {
     setError(null)
@@ -96,6 +116,7 @@ function CampaignForm({ vehicleId, onClose }: { vehicleId: string; onClose: () =
     <div className='space-y-4'>
       <CampaignFields
         form={form}
+        onDueInvalidChange={setDueInvalid}
         onChange={(next) => {
           setError(null)
           setForm(next)

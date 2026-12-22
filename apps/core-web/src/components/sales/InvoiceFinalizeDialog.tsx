@@ -13,12 +13,15 @@ import {
 } from "@/components/ui/alert-dialog"
 import { isCustomerBlocked } from "@/components/customers/CustomerBlockBadge"
 import { CustomerBlockOverrideControl } from "@/components/customers/CustomerBlockOverrideControl"
+import { InvoiceNumberSettingsLink } from "./InvoiceNumberSettingsLink"
 
 interface InvoiceFinalizeDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   isFinalizing: boolean
   errorMessage: string | null
+  /** Set when the error is fixed in the settings (taken invoice number). */
+  errorSettingsPath?: string | null
   onConfirm: () => void
   customerBlockLevel?: string | null
   customerBlockReason?: string | null
@@ -47,6 +50,7 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
     onOpenChange,
     isFinalizing,
     errorMessage,
+    errorSettingsPath,
     onConfirm,
     customerBlockLevel,
     customerBlockReason,
@@ -83,6 +87,7 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
               {errorMessage}
             </p>
           ) : null}
+          {errorSettingsPath ? <InvoiceNumberSettingsLink to={errorSettingsPath} /> : null}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isFinalizing}>{t('common:actions.cancel')}</AlertDialogCancel>

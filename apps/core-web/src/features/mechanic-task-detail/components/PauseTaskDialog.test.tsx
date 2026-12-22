@@ -8,7 +8,7 @@ const pause = deWorkshop.mechanic.taskDetail.pause
 
 function setup(pending = false) {
   const onConfirm = vi.fn()
-  render(<PauseTaskDialog open pending={pending} onOpenChange={vi.fn()} onConfirm={onConfirm} />)
+  render(<PauseTaskDialog open pending={pending} savingNotes={false} onOpenChange={vi.fn()} onConfirm={onConfirm} />)
   return onConfirm
 }
 
@@ -58,7 +58,7 @@ describe('PauseTaskDialog', () => {
 
   it('forgets "Sonstiges" and its text when the dialog is closed and opened again', () => {
     const onConfirm = vi.fn()
-    const props = { pending: false, onOpenChange: vi.fn(), onConfirm }
+    const props = { pending: false, savingNotes: false, onOpenChange: vi.fn(), onConfirm }
     const { rerender } = render(<PauseTaskDialog open {...props} />)
     fireEvent.click(screen.getByRole('button', { name: reasons.OTHER }))
     fireEvent.change(screen.getByTestId('pause-note-input'), { target: { value: 'Bühne belegt' } })

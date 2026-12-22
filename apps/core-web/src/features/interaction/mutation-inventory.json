@@ -177,6 +177,20 @@
       "serverConfirmedReason": "Marking a purchase order sent also moves linked parts reservations to ordered and recomputes requisitions. That stock effect is not predictable."
     },
     {
+      "operationId": "purchase-order.reverse-receipt",
+      "owningHook": "useReverseReceipt",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A reversal books stock, order and reservation back and may be refused. The result stays server-confirmed."
+    },
+    {
+      "operationId": "purchase-order.correct-receipt",
+      "owningHook": "useCorrectReceipt",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A receipt correction is logged in the order history and refused for reversed receipts."
+    },
+    {
       "operationId": "purchase-order.receive",
       "owningHook": "useReceiveGoods",
       "sourceFile": "api/purchase-orders.ts",

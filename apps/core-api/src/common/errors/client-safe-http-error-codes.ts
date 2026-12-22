@@ -492,6 +492,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_TRANSFER_SHIP_LINE_MISSING',
   'STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED',
   'STOCK_TRANSFER_SHIP_SOURCE_REQUIRED',
+  'STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH',
   'STOCK_TRANSFER_DUPLICATE_LINE',
   'STOCK_TRANSFER_SITE_INACTIVE',
   'STOCK_TRANSFER_CROSS_LEGAL_ENTITY',
@@ -579,6 +580,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD',
   // Selling a reserved vehicle to someone else: the sale page names the reserving customer.
   'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
+  // AUT-3573: a buyer blocked for invoicing gets no vehicle invoice.
+  'VEHICLE_SALE_CUSTOMER_BLOCKED',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
   'SCHEDULED_ORDER_DECISION_REQUIRED',
@@ -650,6 +653,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ATTENDANCE_SHIFT_INVALID',
   'ATTENDANCE_SHIFT_TOO_LONG',
   'CUSTOMER_BILL_TO_SELF',
+  'CUSTOMER_EMAIL_IN_USE',
   'CUSTOMER_EMAIL_TAKEN',
   // AUT-3042: work schedule version date conflicts.
   'HR_WORK_SCHEDULE_VERSION_CONFLICT',
@@ -778,6 +782,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_PREFIX_INVALID',
   'INVOICE_PREFIX_IN_USE',
   'INVOICE_NEXT_NUMBER_TOO_LOW',
+  'INVOICE_NUMBER_ALREADY_USED',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
@@ -807,7 +812,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_ORDER_COMPLETED_READ_ONLY',
   'PURCHASE_ORDER_CANCELLED_READ_ONLY',
   'PURCHASE_ORDER_LAST_ITEM_USE_CANCEL',
+  'PURCHASE_ORDER_ITEM_HAS_RECEIPTS',
   'PURCHASE_ORDER_SENT_USE_CANCEL',
+  'PURCHASE_RECEIPT_NOT_FOUND',
+  'PURCHASE_RECEIPT_ALREADY_REVERSED',
+  'PURCHASE_RECEIPT_REVERSAL_UNLINKED',
+  'PURCHASE_RECEIPT_REVERSAL_INVOICED',
+  'PURCHASE_RECEIPT_REVERSAL_CONSUMED',
   'PURCHASE_ORDER_CANCEL_NOT_ALLOWED',
   'PURCHASE_ORDER_RECIPIENT_INVALID',
   'PURCHASE_ORDER_EMAIL_NOT_DELIVERED',
@@ -1522,6 +1533,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   PLATFORM_TENANT_SLUG_TAKEN: ['existingTenantName', 'suggestedSlug'],
   // Highest issued invoice number of the sequence, so the field can name it (AUT-1652).
   INVOICE_NEXT_NUMBER_TOO_LOW: ['highestIssued'],
+  // Taken number, next free one and the legal entity whose series is meant (AUT-3468).
+  INVOICE_NUMBER_ALREADY_USED: [
+    'takenNumber',
+    'nextFreeNumber',
+    'legalEntityId',
+  ],
   // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [
@@ -1532,7 +1549,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'available',
     'pickable',
   ],
-  // Receiving a purchase would change year, make or model of the known vehicle: current vs. incoming values.
+  // Taking over a known vehicle would change its data, owner, plate or mileage, or it has open orders.
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: [
     'currentYear',
     'newYear',
@@ -1540,6 +1557,14 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'newMake',
     'currentModel',
     'newModel',
+    'currentOwner',
+    'sellerName',
+    'currentPlate',
+    'newPlate',
+    'currentMileage',
+    'newMileage',
+    // JSON list of { id, number } of the vehicle's open workshop orders (AUT-3577).
+    'openOrders',
   ],
   // The VIN already belongs to an active dealer-stock vehicle: its id lets the client link to it.
   VEHICLE_PURCHASE_VIN_IN_STOCK: ['vehicleId'],
@@ -1690,6 +1715,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STOCK_TRANSFER_SHIP_LINE_MISSING: ['lineId', 'sku'],
   STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED: ['lineId', 'sku'],
   STOCK_TRANSFER_SHIP_SOURCE_REQUIRED: ['lineId', 'sku'],
+  STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH: [
+    'lineId',
+    'sku',
+    'assigned',
+    'requested',
+  ],
   STOCK_TRANSFER_DUPLICATE_LINE: ['lineId'],
   // Names how many lines still have no count entry.
   INVENTORY_COUNT_UNCOUNTED_LINES: ['uncountedCount'],

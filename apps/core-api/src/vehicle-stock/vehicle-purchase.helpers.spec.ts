@@ -404,9 +404,18 @@ describe('vehicle-purchase.helpers', () => {
     });
   });
 
+  /** A known vehicle without owner, parties or open orders. */
+  function noWarnings() {
+    return {
+      vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+  }
+
   describe('updateExistingStockVehicleHelper', () => {
     it('throws ConflictException when updateMany returns count 0', async () => {
       const tx = {
+        ...noWarnings(),
         brand: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicle: {
@@ -458,6 +467,7 @@ describe('vehicle-purchase.helpers', () => {
 
     it('rejects a differing year without the explicit flag and writes nothing', async () => {
       const tx = {
+        ...noWarnings(),
         vehicle: { updateMany: jest.fn() },
       } as any;
 

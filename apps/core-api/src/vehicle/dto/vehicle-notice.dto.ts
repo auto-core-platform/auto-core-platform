@@ -345,6 +345,26 @@ export class OpenVehicleNoticeVehicleDto {
   customer_id!: string | null;
 }
 
+export class OpenVehicleNoticeCustomerDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  phone!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  email!: string | null;
+
+  @ApiProperty({
+    description:
+      'May this customer be called about this notice? Safety recalls always, campaigns only with phone consent.',
+  })
+  phone_consent_allowed!: boolean;
+}
+
 export class OpenVehicleNoticeOrderDto {
   @ApiProperty()
   id!: string;
@@ -359,6 +379,13 @@ export class OpenVehicleNoticeOrderDto {
 export class OpenVehicleNoticeItemDto extends VehicleNoticeResponseDto {
   @ApiProperty({ type: () => OpenVehicleNoticeVehicleDto })
   vehicle!: OpenVehicleNoticeVehicleDto;
+
+  @ApiProperty({
+    type: () => OpenVehicleNoticeCustomerDto,
+    nullable: true,
+    description: 'Customer of the vehicle; null for stock or unassigned ones.',
+  })
+  customer!: OpenVehicleNoticeCustomerDto | null;
 
   @ApiProperty({
     type: () => OpenVehicleNoticeOrderDto,

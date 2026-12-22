@@ -11,6 +11,7 @@ import {
 } from "@/lib/invoice-line-validation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { LineDecimalInput } from "@/components/sales/LineDecimalInput"
 import { mobileNativeSelectClass } from "@/lib/mobile-field-text"
 import { cn, formatCurrency } from "@/lib/utils"
 
@@ -93,17 +94,14 @@ function QuantityCell({ item, index, id, onUpdateItem }: LineCellProps) {
   return (
     <div role="cell" className="min-w-0">
       <FieldLabel htmlFor={`${id}-quantity`}>{t('invoiceEditor.lineItemsTable.qty')}</FieldLabel>
-      <Input
+      <LineDecimalInput
         id={`${id}-quantity`}
         className="min-h-11"
-        type="number"
-        min="0"
+        kind="qty"
         value={item.quantity}
-        onChange={(e) => onUpdateItem(index, { quantity: parseFloat(e.target.value) || 0 })}
-        aria-invalid={hasError || undefined}
-        aria-describedby={hasError ? `${id}-quantity-error` : undefined}
+        onValueChange={(value) => onUpdateItem(index, { quantity: Number(value) })}
+        error={hasError ? t('invoiceEditor.lineItemsTable.errors.quantity') : null}
       />
-      {hasError && <FieldError id={`${id}-quantity-error`}>{t('invoiceEditor.lineItemsTable.errors.quantity')}</FieldError>}
     </div>
   )
 }
@@ -113,14 +111,12 @@ function PriceCell({ item, index, id, onUpdateItem }: LineCellProps) {
   return (
     <div role="cell" className="min-w-0">
       <FieldLabel htmlFor={`${id}-price`}>{t('invoiceEditor.lineItemsTable.price')}</FieldLabel>
-      <Input
+      <LineDecimalInput
         id={`${id}-price`}
         className="min-h-11"
-        type="number"
-        min="0"
-        step="0.01"
+        kind="price"
         value={item.unit_price}
-        onChange={(e) => onUpdateItem(index, { unit_price: parseFloat(e.target.value) || 0 })}
+        onValueChange={(value) => onUpdateItem(index, { unit_price: Number(value) })}
       />
     </div>
   )
@@ -165,7 +161,7 @@ function TotalCell({ item, index }: { item: InvoiceEditorItem; index: number }) 
       <span className="mr-2 text-sm font-normal text-muted-foreground @2xl:hidden">
         {t('invoiceEditor.lineItemsTable.total')}
       </span>
-      {formatCurrency(item.quantity * item.unit_price - discount)}
+      {formatCurrency((item.quantity * item.unit_price || 0) - discount)}
       {discount > 0 && (
         <div className="text-xs font-normal text-muted-foreground" data-testid={`invoice-line-discount-${index}`}>
           {t('invoiceEditor.lineItemsTable.discountLine', { value: discountLabel(item) })}

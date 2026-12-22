@@ -83,4 +83,39 @@ describe('VehicleCampaignCreate', () => {
     expect((await screen.findByRole('alert')).textContent).not.toBe('')
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
+
+  const fillRequired = () => {
+    fireEvent.change(field(deVehicles.campaign.code), { target: { value: 'R-1' } })
+    fireEvent.change(field(deVehicles.campaign.title), { target: { value: 'Synthetic recall' } })
+  }
+  const typeDue = (text: string) => {
+    fireEvent.change(field(deVehicles.campaign.due), { target: { value: text } })
+    fireEvent.blur(field(deVehicles.campaign.due))
+  }
+
+  it('sends a valid due date as ISO day', async () => {
+    createMutation.mockResolvedValue({})
+    setup('OWNER', '/vehicles/v-1?action=vehicle.campaignAdd')
+    fillRequired()
+    typeDue('31.03.2027')
+    fireEvent.click(saveButton())
+
+    await waitFor(() => expect(createMutation).toHaveBeenCalledWith(expect.objectContaining({ due_date: '2027-03-31' })))
+  })
+
+  it.each([
+    ['a day that does not exist', ['31.02.2027']],
+    ['an incomplete day', ['31.03.20']],
+    ['a valid day edited to an invalid one', ['31.03.2027', '31.03.20']],
+  ])('keeps the text and sends nothing for %s', (_case, texts) => {
+    setup('OWNER', '/vehicles/v-1?action=vehicle.campaignAdd')
+    fillRequired()
+    texts.forEach(typeDue)
+
+    expect(field(deVehicles.campaign.due)).toHaveProperty('value', texts.at(-1))
+    expect(saveButton()).toHaveProperty('disabled', true)
+    expect(screen.getByTestId('disabled-reason').textContent).toBe(deVehicles.campaign.dueInvalid)
+    fireEvent.click(saveButton())
+    expect(createMutation).not.toHaveBeenCalled()
+  })
 })

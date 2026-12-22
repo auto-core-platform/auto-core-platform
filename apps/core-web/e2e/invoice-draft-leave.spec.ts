@@ -47,11 +47,11 @@ async function setUp(page: Page, width: number, patchStatus = 200) {
   return savedPrices
 }
 
-const priceField = (page: Page) => page.locator('input[step="0.01"]').first()
+const priceField = (page: Page) => page.locator('#line-0-price')
 
 const backToOrder = (page: Page) => page.getByRole('link', { name: deSales.invoices.draft.backToOrderAria })
 
-async function openDraft(page: Page, price = '10') {
+async function openDraft(page: Page, price = '10,00') {
   await page.goto(EDIT_PATH)
   await expect(priceField(page)).toHaveValue(price)
 }
@@ -82,7 +82,7 @@ test.describe('Leaving the invoice draft right after an edit (AUT-3322)', () => 
 
     await expect(page).toHaveURL(/\/sales-orders\/so-leave-1$/)
     await expect.poll(() => savedPrices).toEqual([33])
-    await openDraft(page, '33')
+    await openDraft(page, '33,00')
     await showPrice(page)
     await attach(page, testInfo, 'invoice-draft-leave-back-link-saved-de-375')
   })
@@ -96,14 +96,14 @@ test.describe('Leaving the invoice draft right after an edit (AUT-3322)', () => 
       window.history.pushState({ idx: 1, key: 'draft', usr: null }, '', path)
       window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
     }, EDIT_PATH)
-    await expect(priceField(page)).toHaveValue('10')
+    await expect(priceField(page)).toHaveValue('10,00')
 
     await priceField(page).fill('33')
     await page.goBack()
 
     await expect(page).toHaveURL(/\/sales\/invoices$/)
     await expect.poll(() => savedPrices).toEqual([33])
-    await openDraft(page, '33')
+    await openDraft(page, '33,00')
     await showPrice(page)
     await attach(page, testInfo, 'invoice-draft-leave-browser-back-saved-de-375')
   })
@@ -117,7 +117,7 @@ test.describe('Leaving the invoice draft right after an edit (AUT-3322)', () => 
 
     await expect(page).toHaveURL(/\/sales\/invoices$/)
     await expect.poll(() => savedPrices).toEqual([33])
-    await openDraft(page, '33')
+    await openDraft(page, '33,00')
     await showPrice(page)
     await attach(page, testInfo, 'invoice-draft-leave-menu-saved-de-1280')
   })
@@ -126,7 +126,7 @@ test.describe('Leaving the invoice draft right after an edit (AUT-3322)', () => 
     const savedPrices = await setUp(page, 375)
     await openDraft(page)
 
-    await page.locator('input[type="number"]').first().fill('-2')
+    await page.locator('#line-0-quantity').fill('-2')
     await backToOrder(page).click()
 
     await expect(page.getByText(deCommon.documentSave.leaveInvalid)).toBeVisible()
@@ -160,7 +160,7 @@ test.describe('Leaving the invoice draft right after an edit (AUT-3322)', () => 
     await openDraft(page)
 
     // Invalid input stays unsaved, so the check does not race the debounce.
-    await page.locator('input[type="number"]').first().fill('-2')
+    await page.locator('#line-0-quantity').fill('-2')
     const dialog = page.waitForEvent('dialog')
     await page.close({ runBeforeUnload: true })
 

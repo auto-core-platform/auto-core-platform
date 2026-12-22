@@ -542,7 +542,10 @@
           "PRICE_CHANGED": "EK geändert",
           "GOODS_RECEIVED": "Wareneingang",
           "GOODS_RECEIPT_REVERSED": "Wareneingang storniert",
-          "ORDER_CANCELLED": "Bestellung storniert"
+          "ORDER_CANCELLED": "Bestellung storniert",
+          "RECEIPT_DELIVERY_NOTE_CORRECTED": "Lieferschein-Nr. geändert",
+          "RECEIPT_DATE_CORRECTED": "Eingangsdatum geändert",
+          "RECEIPT_NOTE_CORRECTED": "Eingangsnotiz geändert"
         },
         "afterSent": "Nach Versand geändert",
         "reason": "Grund: {{reason}}"
@@ -578,6 +581,7 @@
       "pdfFailed": "PDF konnte nicht geöffnet werden",
       "quantityLabel": "Menge {{item}}",
       "quantityInvalid": "Menge größer als 0 eingeben",
+      "quantityWholeOnly": "Nur ganze Mengen eingeben",
       "invoices": "Eingangsrechnungen",
       "deleteItem": "Position löschen",
       "editCost": "Stückkosten ändern",
@@ -596,7 +600,6 @@
         "costUpdated": "Stückkosten aktualisiert",
         "updateCostFailed": "Stückkosten konnten nicht gespeichert werden",
         "invalidQuantity": "Ungültige Menge",
-        "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "quantityUpdated": "Menge auf {{qty}} aktualisiert",
         "updateItemFailed": "Position konnte nicht aktualisiert werden",
         "itemAdded": "Position zur Bestellung hinzugefügt",
@@ -628,6 +631,7 @@
         "quantityLabel": "Empfangsmenge {{item}}",
         "takeRest": "Rest übernehmen",
         "quantityRequired": "Menge eingeben",
+        "quantityCheck": "Menge prüfen",
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
@@ -675,7 +679,33 @@
         "colDeliveryNote": "Lieferschein",
         "colQuantities": "Mengen",
         "colBy": "Wer",
-        "colNote": "Notiz"
+        "colNote": "Notiz",
+        "reverse": "Zurücknehmen",
+        "correct": "Beleg ändern",
+        "reverseTitle": "Wareneingang zurücknehmen",
+        "correctTitle": "Wareneingangsbeleg ändern",
+        "reversedBadge": "Zurückgenommen",
+        "reversedBy": "{{name}}: {{reason}}",
+        "receipt": "Wareneingang",
+        "none": "Kein Wareneingang dafür vorhanden.",
+        "hintLabel": "Folgen der Rücknahme",
+        "effect": "Bestand, Bestellung und Auftragskiste werden gemeinsam zurückgebucht.",
+        "reasonLabel": "Grund",
+        "reasonRequired": "Grund eintragen",
+        "dateRequired": "Datum wählen (nicht in der Zukunft)",
+        "noChange": "Noch nichts geändert",
+        "back": "Abbrechen",
+        "save": "Speichern",
+        "reversedDone": "Wareneingang zurückgenommen",
+        "correctedDone": "Beleg geändert",
+        "block": {
+          "PURCHASE_RECEIPT_ALREADY_REVERSED": "Gesperrt: bereits zurückgenommen",
+          "PURCHASE_RECEIPT_REVERSAL_INVOICED": "Gesperrt: Ware ist bereits berechnet",
+          "PURCHASE_RECEIPT_REVERSAL_CONSUMED": "Gesperrt: Ware verbraucht oder umgelagert",
+          "PURCHASE_RECEIPT_REVERSAL_UNLINKED": "Gesperrt: älterer Eingang ohne Lagerbuchung",
+          "PURCHASE_ORDER_CANCELLED_READ_ONLY": "Gesperrt: Bestellung ist storniert"
+        },
+        "receiptRequired": "Wareneingang wählen"
       },
       "readOnlyCancelled": "Storniert, nur lesbar",
       "cancelledNote": "Storniert am {{date}}: {{reason}}",
@@ -1620,6 +1650,17 @@
       "lines": "Position wählen"
     },
     "ordered": "Bestellung {{orderNumber}} angelegt",
-    "orderFailed": "Bestellung konnte nicht angelegt werden."
+    "orderFailed": "Bestellung konnte nicht angelegt werden.",
+    "otherSiteFree": "{{site}}: {{quantity}} frei",
+    "transfer": "Umlagern",
+    "transferLine": "{{item}} aus {{site}} umlagern",
+    "transferState": {
+      "REQUESTED": "{{quantity}} angefragt aus {{site}}",
+      "APPROVED": "{{quantity}} freigegeben aus {{site}}",
+      "SHIPPED": "{{quantity}} unterwegs aus {{site}}"
+    },
+    "transferAlreadyOpen": "Umlagerung schon offen:",
+    "transferRequested": "Umlagerung {{number}} angefordert",
+    "transferFailed": "Umlagerung konnte nicht angefordert werden."
   }
 }
