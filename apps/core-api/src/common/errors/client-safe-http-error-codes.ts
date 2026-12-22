@@ -696,6 +696,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog
   // maps these codes too.
   'ESTIMATE_NOT_DRAFT',
+  'ESTIMATE_TOTAL_CHANGED',
   'ESTIMATE_FOLLOW_UP_NOT_SENT',
   'ESTIMATE_FOLLOW_UP_CALL_NOT_ALLOWED',
   'ESTIMATE_NO_CUSTOMER',

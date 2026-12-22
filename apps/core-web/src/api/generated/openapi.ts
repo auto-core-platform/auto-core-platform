@@ -17370,6 +17370,8 @@ export interface components {
             /** @description False until CUSTOMER_ESTIMATE_SEND_ENABLED is on (legal copy approval pending). Sending is refused with 503 while false. */
             send_enabled: boolean;
             overrun_threshold_pct: string;
+            /** @description Gross total of the order lines as they are now, i.e. what sending the draft or a new version would freeze (AUT-3874). */
+            live_total_gross: string;
             /** @description Gross total of the order now, priced like the approved version. Null while no version is approved. */
             current_total_gross: string | null;
             /** @description Deviation of the current gross total from the approved gross total in percent, one decimal. Null while no version is approved. */
@@ -17608,6 +17610,8 @@ export interface components {
         SendWorkshopEstimateVersionDto: {
             /** @default false */
             notifyCustomerByEmail: boolean;
+            /** @example 300.00 */
+            expectedTotalGross?: string;
             signature?: components["schemas"]["EstimateSignatureInputDto"];
         };
         AutosignClientDto: {

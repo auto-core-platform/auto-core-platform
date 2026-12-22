@@ -305,6 +305,7 @@
     "ESTIMATE_SEND_CHANNEL_CONFLICT": "Ein Kostenvoranschlag wird entweder per E-Mail-Link oder per Unterschrift (autosign) versendet, nicht beides.",
     "ESTIMATE_SEND_CHANNEL_UNSUPPORTED": "Für den Versand von Kostenvoranschlägen wird nur der E-Mail-Kanal unterstützt.",
     "ESTIMATE_SEND_DISABLED": "Der Versand an Kunden ist derzeit deaktiviert.",
+    "ESTIMATE_TOTAL_CHANGED": "Die Summe hat sich geändert. Bitte prüfen Sie den Betrag und senden Sie erneut.",
     "ESTIMATE_TOTAL_TOO_LARGE": "Die Summe der Positionen ist zu hoch (max. 9.999.999,99).",
     "ESTIMATE_VALID_UNTIL_INVALID": "Das Gültigkeitsende des Kostenvoranschlags muss nach dem Ausstellungszeitpunkt liegen.",
     "ESTIMATE_VEHICLE_INCOMPLETE": "Die Fahrzeugdaten sind unvollständig. Bitte ergänzen Sie sie vor dem Versand.",

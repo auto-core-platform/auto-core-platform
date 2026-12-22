@@ -56120,6 +56120,10 @@
           "overrun_threshold_pct": {
             "type": "string"
           },
+          "live_total_gross": {
+            "type": "string",
+            "description": "Gross total of the order lines as they are now, i.e. what sending the draft or a new version would freeze (AUT-3874)."
+          },
           "current_total_gross": {
             "type": "string",
             "nullable": true,
@@ -56152,6 +56156,7 @@
           "overrun_warning",
           "send_enabled",
           "overrun_threshold_pct",
+          "live_total_gross",
           "current_total_gross",
           "deviation_pct",
           "deviates",
@@ -57008,6 +57013,10 @@
           "notifyCustomerByEmail": {
             "type": "boolean",
             "default": false
+          },
+          "expectedTotalGross": {
+            "type": "string",
+            "example": "300.00"
           },
           "signature": {
             "$ref": "#/components/schemas/EstimateSignatureInputDto"
