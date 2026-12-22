@@ -25,8 +25,9 @@ import {
 } from './check-in-zones'
 import { CheckInVehicleSketch } from './CheckInVehicleSketch'
 import { CheckInRejectedPhotos } from './CheckInRejectedPhotos'
+import { CheckInAddMarkerButton } from './CheckInAddMarkerButton'
+import { withoutRejected } from './check-in-queued-photos'
 import type { CheckInQueuedPhotoRecord } from './check-in-offline-store'
-import { DisabledReason } from '@/components/ui/disabled-reason'
 
 const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp'
 
@@ -44,8 +45,8 @@ type Props = {
   onQueuePhoto: (file: File, clientUploadId: string) => Promise<void>
   pendingUploadIds: string[]
   onRetryUploads: () => void
-  rejectedPhotos: CheckInQueuedPhotoRecord[]
-  onRemoveRejected: () => void
+  /** Photos the API refused for good, and how to discard them. */
+  rejected: { photos: CheckInQueuedPhotoRecord[]; onRemove: () => void }
 }
 
 export function CheckInConditionStep({
@@ -62,8 +63,7 @@ export function CheckInConditionStep({
   onQueuePhoto,
   pendingUploadIds,
   onRetryUploads,
-  rejectedPhotos,
-  onRemoveRejected,
+  rejected,
 }: Props) {
   const { t } = useTranslation('workshop')
   const [isCapturing, setIsCapturing] = useState(false)
@@ -129,7 +129,7 @@ export function CheckInConditionStep({
       zone_id: zoneId,
       type: damageType,
       note: note.trim(),
-      media_ids: selectedMediaIds.filter((id) => !rejectedIds.has(id)),
+      media_ids: withoutRejected(selectedMediaIds, String, rejected.photos),
     }
     onPatch({ damage_markers: [...draft.damage_markers, marker] })
     setNote('')
@@ -144,8 +144,7 @@ export function CheckInConditionStep({
     )
   }
 
-  const rejectedIds = new Set(rejectedPhotos.map((photo) => photo.clientUploadId))
-  const allMedia = media.filter((item) => !rejectedIds.has(item.id))
+  const allMedia = withoutRejected(media, (item) => item.id, rejected.photos)
   const markedZoneIds = new Set(draft.damage_markers.map((marker) => marker.zone_id))
 
   return (
@@ -197,8 +196,8 @@ export function CheckInConditionStep({
         )}
         <CheckInRejectedPhotos
           orderId={orderId}
-          photos={rejectedPhotos}
-          onRemove={onRemoveRejected}
+          photos={rejected.photos}
+          onRemove={rejected.onRemove}
         />
         {allMedia.length > 0 && (
           <ul className="flex flex-wrap gap-3" aria-label={t('checkIn.media.galleryAria')}>
@@ -288,20 +287,10 @@ export function CheckInConditionStep({
               value={note}
               onChange={(event) => setNote(event.target.value)}
             />
-            <Button
-              data-action-exempt="ui-state"
-              type="button"
-              className="min-h-11"
-              disabled={readOnly || isCapturing}
-              aria-describedby={isCapturing ? 'check-in-add-marker-reason' : undefined}
-              onClick={addMarker}
-              data-testid="check-in-add-marker"
-            >
-              {t('checkIn.actions.addDamageMarker')}
-            </Button>
-            <DisabledReason
-              id="check-in-add-marker-reason"
-              reason={isCapturing ? t('checkIn.media.addMarkerBlocked') : null}
+            <CheckInAddMarkerButton
+              readOnly={readOnly}
+              isCapturing={isCapturing}
+              onAdd={addMarker}
             />
           </div>
           <ul className="space-y-2" aria-label={t('checkIn.damageListAria')}>

@@ -822,8 +822,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           }}
           pendingUploadIds={waitingPhotoIds}
           onRetryUploads={offline.retryFailedUploads}
-          rejectedPhotos={rejectedPhotos}
-          onRemoveRejected={() => void removeRejectedPhotos()}
+          rejected={{ photos: rejectedPhotos, onRemove: () => void removeRejectedPhotos() }}
         />
       )}
       <CheckInTyreStep
