@@ -21,12 +21,22 @@ import { FiskalySignAtFixtureProvider } from './fiskaly-sign-at-fixture.provider
 import { FiskalySignAtHttpAdapter } from './fiskaly-sign-at-http.adapter.js';
 import type { FiskalySignAtProvider } from './fiskaly-sign-at.types.js';
 import { SettlementService } from './settlement.service.js';
+import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 import { hashSettlementRecordRequest } from './settlement-request-hash.js';
 
 describe('SettlementService', () => {
   const tenantId = 'tenant-1';
   const siteId = 'site-1';
   const invoiceId = 'invoice-1';
+
+  /** Resolves the session role as the real resolver would, without the payment grant. */
+  function permissionsFor(role: string) {
+    return {
+      resolveUser: jest
+        .fn()
+        .mockImplementation(() => Promise.resolve(legacyAccessOfRole(role))),
+    };
+  }
 
   function createService(
     prisma: PrismaService,
@@ -53,6 +63,7 @@ describe('SettlementService', () => {
         siteContext,
         dashboardRealtime as never,
         provider,
+        permissionsFor(options?.role ?? 'OWNER') as never,
       ),
       provider,
       dashboardRealtime,

@@ -390,3 +390,28 @@ describe('AUT-2382: external Kasse receipt date defaults to today', () => {
     expect(recordMutate).not.toHaveBeenCalled()
   })
 })
+
+describe('SALES with the payment right (AUT-3326)', () => {
+  it('offers recording, but neither reconciling nor cancelling a receipt', () => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: {
+        rksvMode: 'REQUIRED_ACP_RKSV',
+        outstanding: '120.00',
+        payment: null,
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+    const base = accessForRole('SALES')
+    const access = {
+      ...base,
+      permissions: new Set([...base.permissions, 'invoice.settlement.read', 'invoice.settlement.record'] as const),
+    }
+
+    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={access} /></MemoryRouter>)
+
+    expect(screen.getByRole('button', { name: deFinance.actions.recordSettlement })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.actions.reconcile })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.settlement.cancelFiscalReceipt })).not.toBeInTheDocument()
+    expect(screen.queryByText(deFinance.settlement.adminOnly)).not.toBeInTheDocument()
+  })
+})

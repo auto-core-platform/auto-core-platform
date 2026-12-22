@@ -1933,7 +1933,14 @@
         "body": "Die Person wird abgemeldet und kann sich nicht mehr anmelden. Zugewiesene Aufgaben bleiben bestehen.",
         "confirm": "Deaktivieren"
       },
-      "sites": "Standorte"
+      "sites": "Standorte",
+      "payments": {
+        "label": "Darf kassieren",
+        "hint": "Bar- und Kartenzahlung an zugewiesenen Standorten. Kein Storno, keine Überweisung.",
+        "hintLabel": "Info zum Kassieren",
+        "saved": "Kassierrecht gespeichert",
+        "failed": "Kassierrecht nicht gespeichert"
+      }
     },
     "toast": {
       "invited": "Mitglied eingeladen",

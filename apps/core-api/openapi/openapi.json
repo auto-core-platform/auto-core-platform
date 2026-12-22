@@ -30370,7 +30370,7 @@
             }
           }
         },
-        "summary": "Record full settlement for an issued invoice (OWNER/ADMIN)",
+        "summary": "Record full settlement for an issued invoice (OWNER/ADMIN; SALES with the payment right)",
         "tags": [
           "Settlement"
         ]
@@ -68509,6 +68509,9 @@
           "isActive": {
             "type": "boolean"
           },
+          "canCollectPayment": {
+            "type": "boolean"
+          },
           "invitationStatus": {
             "type": "string",
             "enum": [
@@ -68534,6 +68537,7 @@
           "email",
           "role",
           "isActive",
+          "canCollectPayment",
           "invitationStatus",
           "createdAt",
           "updatedAt"
@@ -68642,6 +68646,9 @@
           "isActive": {
             "type": "boolean"
           },
+          "canCollectPayment": {
+            "type": "boolean"
+          },
           "invitationStatus": {
             "type": "string",
             "enum": [
@@ -68676,6 +68683,7 @@
           "email",
           "role",
           "isActive",
+          "canCollectPayment",
           "invitationStatus",
           "createdAt",
           "updatedAt",
@@ -68709,6 +68717,10 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "canCollectPayment": {
+            "type": "boolean",
+            "description": "Right to collect cash and card payments; only kept for SALES members."
           }
         }
       },

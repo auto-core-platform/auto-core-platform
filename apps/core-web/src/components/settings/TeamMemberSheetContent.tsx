@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { MemberRoleField, MemberStatusToggle } from './team-member-confirm'
 
+import { MemberPaymentRight } from './MemberPaymentRight'
 import { MemberSitesSection } from './MemberSitesSection'
 import { getDisplayName, type TeamMemberAccess } from '@/access/team-member-access'
 
@@ -50,6 +51,8 @@ export function TeamMemberSheetContent({
         isPending={isPending}
         onRoleChange={onRoleChange}
       />
+
+      <MemberPaymentRight member={member} locked={access.locked} />
 
       <MemberSitesSection member={member} locked={access.locked} />
 

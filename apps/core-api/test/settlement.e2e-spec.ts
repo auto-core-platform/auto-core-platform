@@ -30,6 +30,7 @@ import {
 import { teardownTestApp } from './test-lifecycle.js';
 import { grantDemoSignIn } from './helpers/demo-sign-in-grant.js';
 import { createRoleBearer } from './helpers/role-session.js';
+import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
 import { createWorkshopInvoiceViaApi } from './helpers/workshop-invoice-factory.js';
 
 describe('Settlement credit-note block (e2e)', () => {
@@ -46,6 +47,7 @@ describe('Settlement credit-note block (e2e)', () => {
   let vehicleId: string;
 
   beforeAll(async () => {
+    stubFirebaseAdminAuthForCustomClaimsE2e();
     app = await createE2eApp(undefined, { productionErrorFilter: true });
     prisma = app.get<PrismaService>(PrismaService);
     authService = app.get<AuthService>(AuthService);
@@ -107,7 +109,7 @@ describe('Settlement credit-note block (e2e)', () => {
   const createIssuedWorkshopInvoice = () =>
     createWorkshopInvoiceViaApi(app, authToken, { customerId, vehicleId });
 
-  async function createFinalizedSalesOrderInvoice() {
+  async function createFinalizedSalesOrderInvoice(invoicingToken = authToken) {
     const orderRes = await request(app.getHttpServer())
       .post('/api/sales-orders')
       .set('Authorization', `Bearer ${authToken}`)
@@ -129,11 +131,11 @@ describe('Settlement credit-note block (e2e)', () => {
     });
     const draftRes = await request(app.getHttpServer())
       .post(`/api/sales-orders/${orderRes.body.id}/create-invoice`)
-      .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${invoicingToken}`)
       .expect(201);
     const finalizedRes = await request(app.getHttpServer())
       .put(`/api/sales/invoices/${draftRes.body.id}/finalize`)
-      .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${invoicingToken}`)
       .expect(200);
     return finalizedRes.body as { id: string; total_gross: string };
   }
@@ -237,7 +239,13 @@ describe('Settlement credit-note block (e2e)', () => {
 
   it('WHEN a full credit note brings the outstanding amount to 0 THEN settlement is refused with SETTLEMENT_NOTHING_OUTSTANDING and nothing is written', async () => {
     const invoice = await createIssuedWorkshopInvoice();
-    await createCreditNote(invoice.id, invoice.date, invoice.items[0].id, 2, true);
+    await createCreditNote(
+      invoice.id,
+      invoice.date,
+      invoice.items[0].id,
+      2,
+      true,
+    );
 
     const res = await request(app.getHttpServer())
       .post(`/api/invoices/${invoice.id}/settlement`)
@@ -291,7 +299,13 @@ describe('Settlement credit-note block (e2e)', () => {
 
   it('WHEN the same settlement request is repeated after a partial credit note THEN it is idempotent and returns the original payment', async () => {
     const invoice = await createIssuedWorkshopInvoice();
-    await createCreditNote(invoice.id, invoice.date, invoice.items[0].id, 1, true);
+    await createCreditNote(
+      invoice.id,
+      invoice.date,
+      invoice.items[0].id,
+      1,
+      true,
+    );
     const body = { idempotencyKey: randomUUID(), method: 'CASH' };
 
     const first = await request(app.getHttpServer())
@@ -417,7 +431,13 @@ describe('Settlement credit-note block (e2e)', () => {
 
   it('WHEN a user without the settlement permission requests settlement THEN the API still returns 403', async () => {
     const invoice = await createIssuedWorkshopInvoice();
-    await createCreditNote(invoice.id, invoice.date, invoice.items[0].id, 1, true);
+    await createCreditNote(
+      invoice.id,
+      invoice.date,
+      invoice.items[0].id,
+      1,
+      true,
+    );
 
     const salesUser = await tenantPrisma.user.create({
       data: {
@@ -455,6 +475,167 @@ describe('Settlement credit-note block (e2e)', () => {
       .expect(403);
   });
 
+  describe('sales member with the payment right (AUT-3326)', () => {
+    async function createSalesMember(
+      options: {
+        granted?: boolean;
+        role?: TenantMemberRole;
+        site?: string;
+      } = {},
+    ) {
+      const role = options.role ?? TenantMemberRole.SALES;
+      const firebaseUid = `fb-collect-${randomUUID()}`;
+      const email = `collect-${randomUUID()}@example.com`;
+      const user = await prisma.user.create({
+        data: {
+          firebaseUid,
+          email,
+          active_tenant_id: tenant.tenantId,
+          active_site_id: options.site ?? siteId,
+        },
+      });
+      const member = await tenantPrisma.tenantMember.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: user.id,
+          role,
+          is_active: true,
+          can_collect_payment: options.granted ?? false,
+        },
+      });
+      await tenantPrisma.siteMembership.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: options.site ?? siteId,
+          user_id: user.id,
+        },
+      });
+      const token = createTestAuthToken(
+        authService,
+        { ...tenant, firebaseUid, email, role },
+        { role },
+      );
+      return { userId: user.id, memberId: member.id, token };
+    }
+
+    const collect = (token: string, invoiceId: string, method = 'CASH') =>
+      request(app.getHttpServer())
+        .post(`/api/invoices/${invoiceId}/settlement`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ idempotencyKey: randomUUID(), method });
+
+    const grant = (token: string, memberId: string, value: boolean) =>
+      request(app.getHttpServer())
+        .patch(`/api/tenant-members/${memberId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ canCollectPayment: value });
+
+    it.each(['CASH', 'CARD'])(
+      'WHEN a granted sales member collects %s THEN the invoice is PAID and the payment names that member',
+      async (method) => {
+        const invoice = await createIssuedWorkshopInvoice();
+        const sales = await createSalesMember({ granted: true });
+
+        const res = await collect(sales.token, invoice.id, method).expect(201);
+        expect(res.body.invoiceStatus).toBe('PAID');
+
+        const payment = await tenantPrisma.payment.findFirstOrThrow({
+          where: { tenant_id: tenant.tenantId, invoice_id: invoice.id },
+        });
+        expect(payment.recorded_by_user_id).toBe(sales.userId);
+        expect(payment.method).toBe(method);
+      },
+    );
+
+    it('WHEN a granted sales member invoices an order and collects cash THEN the invoice is PAID', async () => {
+      const sales = await createSalesMember({ granted: true });
+      const invoice = await createFinalizedSalesOrderInvoice(sales.token);
+
+      const res = await collect(sales.token, invoice.id).expect(201);
+      expect(res.body.invoiceStatus).toBe('PAID');
+    });
+
+    it('WHEN the admin grants and then revokes the right THEN collecting is 201 and then 403', async () => {
+      const sales = await createSalesMember();
+      const first = await createIssuedWorkshopInvoice();
+      await collect(sales.token, first.id).expect(403);
+
+      const granted = await grant(authToken, sales.memberId, true).expect(200);
+      expect(granted.body.canCollectPayment).toBe(true);
+      await collect(sales.token, first.id).expect(201);
+
+      await grant(authToken, sales.memberId, false).expect(200);
+      const second = await createIssuedWorkshopInvoice();
+      await collect(sales.token, second.id).expect(403);
+    });
+
+    it.each([TenantMemberRole.SALES, TenantMemberRole.ACCOUNTING])(
+      'WHEN %s tries to grant the payment right THEN it gets 403 and nothing changes',
+      async (role) => {
+        const target = await createSalesMember();
+        const actor = await createSalesMember({ role, granted: true });
+
+        await grant(actor.token, target.memberId, true).expect(403);
+
+        const stored = await tenantPrisma.tenantMember.findFirstOrThrow({
+          where: { id: target.memberId, tenant_id: tenant.tenantId },
+        });
+        expect(stored.can_collect_payment).toBe(false);
+      },
+    );
+
+    it.each([
+      ['/api/invoices/:id/settlement/reconcile', {}],
+      ['/api/fiscal-receipts/:id/cancellation', { reason: 'x' }],
+      ['/api/invoices/:id/transfer-payments', {}],
+      ['/api/invoices/:id/transfer-payments/:id/reverse', { reason: 'x' }],
+      ['/api/invoices/:id/credit-payouts', {}],
+    ] as const)(
+      'WHEN a granted sales member posts %s THEN it stays 403',
+      async (path, body) => {
+        const invoice = await createIssuedWorkshopInvoice();
+        const sales = await createSalesMember({ granted: true });
+        await request(app.getHttpServer())
+          .post(path.replaceAll(':id', invoice.id))
+          .set('Authorization', `Bearer ${sales.token}`)
+          .send({ idempotencyKey: randomUUID(), ...body })
+          .expect(403);
+      },
+    );
+
+    it('WHEN a granted sales member works at another site THEN collecting is 404 and no payment exists', async () => {
+      const invoice = await createIssuedWorkshopInvoice();
+      const otherSite = await tenantPrisma.site.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          legal_entity_id: legalEntityId,
+          name: `Other ${randomUUID()}`,
+          code: `O${randomUUID().slice(0, 6)}`,
+        },
+      });
+      const sales = await createSalesMember({
+        granted: true,
+        site: otherSite.id,
+      });
+
+      await collect(sales.token, invoice.id).expect(404);
+      expect(
+        await tenantPrisma.payment.count({
+          where: { tenant_id: tenant.tenantId, invoice_id: invoice.id },
+        }),
+      ).toBe(0);
+    });
+
+    it('WHEN a TECH member carries the flag THEN collecting stays 403', async () => {
+      const invoice = await createIssuedWorkshopInvoice();
+      const mechanic = await createSalesMember({
+        role: TenantMemberRole.TECH,
+        granted: true,
+      });
+      await collect(mechanic.token, invoice.id).expect(403);
+    });
+  });
+
   it('WHEN ACCOUNTING reads settlement THEN the API returns 200 with the payment state', async () => {
     const invoice = await createIssuedWorkshopInvoice();
     const accToken = await createRoleBearer(
@@ -473,11 +654,24 @@ describe('Settlement credit-note block (e2e)', () => {
   });
 
   it.each(
-    [TenantMemberRole.ACCOUNTING, TenantMemberRole.SALES].flatMap((role) => [
-      [role, 'POST', '/api/invoices/:invoice/settlement', { method: 'CASH' }],
-      [role, 'POST', '/api/invoices/:invoice/settlement/reconcile', {}],
-      [role, 'POST', '/api/fiscal-receipts/:invoice/cancellation', { reason: 'x' }],
-    ] as const),
+    [TenantMemberRole.ACCOUNTING, TenantMemberRole.SALES].flatMap(
+      (role) =>
+        [
+          [
+            role,
+            'POST',
+            '/api/invoices/:invoice/settlement',
+            { method: 'CASH' },
+          ],
+          [role, 'POST', '/api/invoices/:invoice/settlement/reconcile', {}],
+          [
+            role,
+            'POST',
+            '/api/fiscal-receipts/:invoice/cancellation',
+            { reason: 'x' },
+          ],
+        ] as const,
+    ),
   )(
     // SALES: AUT-1602 (issues invoices, does not record payments)
     'WHEN %s calls %s %s THEN it stays 403',
@@ -642,7 +836,9 @@ describe('Settlement REQUIRED_ACP_RKSV fail-closed (e2e)', () => {
       .expect(200);
 
     await request(app.getHttpServer())
-      .patch(`/api/workshop/orders/${orderRes.body.id}/tasks/${taskRes.body.id}`)
+      .patch(
+        `/api/workshop/orders/${orderRes.body.id}/tasks/${taskRes.body.id}`,
+      )
       .set('Authorization', `Bearer ${authToken}`)
       .send({ status: 'DONE' })
       .expect(200);
@@ -685,4 +881,3 @@ describe('Settlement REQUIRED_ACP_RKSV fail-closed (e2e)', () => {
     expect(storedInvoice.status).toBe(InvoiceStatus.ISSUED);
   });
 });
-
