@@ -58,6 +58,23 @@ describe('TyreMeasurementForm state', () => {
 })
 
 describe('TyreMeasurementForm payload', () => {
+  it('AUT-3908: saves without a tyre photo that was removed from the check-in gallery', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    const onPhoto = vi.fn().mockResolvedValue('gallery-photo')
+    const props = { season: 'SUMMER' as const, onSave, onPhoto, mediaUrls: { 'gallery-photo': 'blob:tyre' } }
+    const { rerender } = render(<TyreMeasurementForm {...props} />)
+    fillTreads()
+    fireEvent.change(screen.getByLabelText('Vorne links Reifenfoto aufnehmen'), { target: { files: [new File(['photo'], 'tyre.png', { type: 'image/png' })] } })
+    await screen.findByRole('img')
+
+    rerender(<TyreMeasurementForm {...props} removedMediaIds={['gallery-photo']} />)
+    await waitFor(() => expect(screen.queryByRole('img')).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', SAVE))
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(JSON.stringify(onSave.mock.calls[0][0])).not.toContain('gallery-photo')
+  })
+
   it('posts all 4 wheels with the front axle data and the set season when the rear is not abweichend', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     render(<TyreMeasurementForm season="WINTER" onSave={onSave} />)

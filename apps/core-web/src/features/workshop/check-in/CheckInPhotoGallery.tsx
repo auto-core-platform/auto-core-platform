@@ -18,6 +18,7 @@ type Props = {
   localPreviewUrls: Record<string, string>
   pendingUploadIds: string[]
   selectedMediaIds: string[]
+  removingMediaIds: string[]
   readOnly: boolean
   onToggle: (mediaId: string) => void
   onRemove: (mediaId: string) => void
@@ -59,7 +60,7 @@ function PhotoThumbnail({ src, pendingUpload }: { src: string | undefined; pendi
 }
 
 export function CheckInPhotoGallery(props: Props) {
-  const { media, localPreviewUrls, pendingUploadIds, selectedMediaIds, readOnly, onToggle } = props
+  const { media, localPreviewUrls, pendingUploadIds, selectedMediaIds, removingMediaIds, readOnly, onToggle } = props
   const { t } = useTranslation('workshop')
   const removal = usePhotoRemoval(props)
   if (media.length === 0) return null
@@ -67,14 +68,15 @@ export function CheckInPhotoGallery(props: Props) {
     <ul className="flex flex-wrap gap-4" aria-label={t('checkIn.media.galleryAria')}>
       {media.map((item, index) => {
         const selected = selectedMediaIds.includes(item.id)
+        const removing = removingMediaIds.includes(item.id)
         return (
-          <li key={item.id} className="relative" data-testid="check-in-photo">
+          <li key={item.id} className={removing ? 'relative opacity-50' : 'relative'} aria-busy={removing} data-testid="check-in-photo">
             <button
               type="button"
               className={`h-28 w-28 overflow-hidden rounded-md border-2 ${
                 selected ? 'border-primary' : 'border-transparent'
               }`}
-              disabled={readOnly}
+              disabled={readOnly || removing}
               onClick={() => onToggle(item.id)}
               aria-pressed={selected}
               aria-label={t('checkIn.media.selectPhoto', { id: item.id.slice(0, 8) })}
@@ -92,6 +94,7 @@ export function CheckInPhotoGallery(props: Props) {
                 runContext={removal.context}
                 access={removal.access}
                 variant="outline"
+                disabled={removing}
                 size="icon"
                 label=""
                 icon={X}

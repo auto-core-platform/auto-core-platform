@@ -24,6 +24,7 @@ type Props = {
   onRegisterPreview: (mediaId: string, objectUrl: string) => void
   onPatch: (patch: CheckInDraftPatch) => void
   onRemovePhoto: (mediaId: string) => Promise<boolean>
+  removingPhotoIds: string[]
   onRevisionBump: () => void
   onMediaUploaded: (media: WorkshopCheckInMedia) => void
   onQueuePhoto: (file: File, clientUploadId: string) => Promise<void>
@@ -41,6 +42,7 @@ export function CheckInConditionStep({
   onRegisterPreview,
   onPatch,
   onRemovePhoto,
+  removingPhotoIds,
   onRevisionBump,
   onMediaUploaded,
   onQueuePhoto,
@@ -99,6 +101,7 @@ export function CheckInConditionStep({
   }
 
   const removePhoto = async (mediaId: string) => {
+    damage.deselectPhoto(mediaId)
     if (await onRemovePhoto(mediaId)) {
       damage.dropPhoto(mediaId)
     }
@@ -157,6 +160,7 @@ export function CheckInConditionStep({
           localPreviewUrls={localPreviewUrls}
           pendingUploadIds={pendingUploadIds}
           selectedMediaIds={damage.form.mediaIds}
+          removingMediaIds={removingPhotoIds}
           readOnly={readOnly}
           onToggle={damage.togglePhoto}
           onRemove={(mediaId) => void removePhoto(mediaId)}

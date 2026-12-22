@@ -1,7 +1,13 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { deleteWorkshopCheckInMedia } from '@/api/workshop-check-in'
 import { describeWorkshopCheckInError } from './check-in-errors'
+import { wasCheckInPhotoSent } from './check-in-offline-photo-queue'
+import {
+  currentCheckInRevision,
+  noteCheckInRevision,
+  runWithCheckInRevision,
+} from './check-in-revision-lock'
 
 type Options = {
   orderId: string
@@ -16,31 +22,56 @@ type Options = {
 
 /** Removes a check-in photo from the offline queue and, when it was already sent, from the server. */
 export function useCheckInPhotoRemoval(options: Options) {
-  // One removal at a time: every server delete bumps the check-in revision.
-  const chainRef = useRef<Promise<unknown>>(Promise.resolve())
+  // A removal can wait for its turn, so it reads the options of the render in which it runs.
+  const optionsRef = useRef(options)
+  useEffect(() => {
+    optionsRef.current = options
+  })
+  const [removingIds, setRemovingIds] = useState<string[]>([])
+  const [removedIds, setRemovedIds] = useState<string[]>([])
+
+  const isOnServer = (mediaId: string, queued: boolean) =>
+    !queued ||
+    wasCheckInPhotoSent(mediaId) ||
+    Boolean(optionsRef.current.serverMedia?.some((item) => item.id === mediaId))
+
+  /**
+   * The delete holds the revision lock, so no queued photo is sent between reading the revision and the delete.
+   * The draft is saved before, because that save takes the same lock.
+   */
+  const deleteOnServer = async (mediaId: string) => {
+    await optionsRef.current.flushDraft()
+    return runWithCheckInRevision(optionsRef.current.orderId, async () => {
+      const { orderId, refetchRevision } = optionsRef.current
+      const known = await refetchRevision()
+      if (known === undefined) return false
+      const deleted = await deleteWorkshopCheckInMedia(orderId, mediaId, currentCheckInRevision(orderId, known))
+      if (deleted) noteCheckInRevision(orderId, deleted.revision)
+      await refetchRevision()
+      return true
+    })
+  }
 
   const removeOne = async (mediaId: string): Promise<boolean> => {
-    const queued = options.queuedUploadIds.includes(mediaId)
+    const queued = optionsRef.current.queuedUploadIds.includes(mediaId)
+    if (queued) await optionsRef.current.removeQueuedPhoto(mediaId)
+    if (isOnServer(mediaId, queued) && !(await deleteOnServer(mediaId))) return false
+    await optionsRef.current.onRemoved(mediaId)
+    setRemovedIds((previous) => [...previous, mediaId])
+    return true
+  }
+
+  const remove = async (mediaId: string): Promise<boolean> => {
+    setRemovingIds((previous) => [...previous, mediaId])
     try {
-      if (queued) await options.removeQueuedPhoto(mediaId)
-      if (!queued || options.serverMedia?.some((item) => item.id === mediaId)) {
-        await options.flushDraft()
-        const revision = await options.refetchRevision()
-        if (revision === undefined) return false
-        await deleteWorkshopCheckInMedia(options.orderId, mediaId, revision)
-        await options.refetchRevision()
-      }
-      await options.onRemoved(mediaId)
-      return true
+      return await removeOne(mediaId)
     } catch (error: unknown) {
       toast.error(describeWorkshopCheckInError(error))
       return false
+    } finally {
+      setRemovingIds((previous) => previous.filter((id) => id !== mediaId))
     }
   }
 
-  return (mediaId: string): Promise<boolean> => {
-    const next = chainRef.current.then(() => removeOne(mediaId))
-    chainRef.current = next
-    return next
-  }
+  return { remove, removingIds, removedIds }
 }

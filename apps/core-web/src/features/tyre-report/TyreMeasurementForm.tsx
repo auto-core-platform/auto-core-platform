@@ -42,6 +42,7 @@ type Props = {
   onPhoto?: (file: File) => Promise<string>
   pendingMediaIds?: string[]
   mediaUrls?: Record<string, string>
+  removedMediaIds?: string[]
 }
 
 const ENTER_FIELDS = 'input:not([type=checkbox]):not([type=file]):not([type=hidden]), select'
@@ -274,6 +275,18 @@ function usePhotoCapture(form: Form, onPhoto: Props['onPhoto']) {
   return { uploading, capturePhoto: onPhoto ? capturePhoto : undefined }
 }
 
+/** A deleted photo must not be sent with the measurement, or saving it fails. */
+function useDropRemovedPhotos(form: Form, removedMediaIds: string[] | undefined) {
+  useEffect(() => {
+    if (!removedMediaIds?.length) return
+    form.getValues('wheels').forEach((wheel, index) => {
+      if (wheel.mediaId && removedMediaIds.includes(wheel.mediaId)) {
+        form.setValue(`wheels.${index}.mediaId`, undefined, { shouldDirty: true })
+      }
+    })
+  }, [form, removedMediaIds])
+}
+
 function useMeasurementSubmit({ form, busy, onSave, requestFocus }: {
   form: Form
   busy: boolean
@@ -329,6 +342,7 @@ export function useTyreMeasurementForm(props: Props) {
   const form = useForm<TyreMeasurementValues>({ defaultValues: defaults })
   const { fields, append, remove } = useFieldArray({ control: form.control, name: 'wheels' })
   const { uploading, capturePhoto } = usePhotoCapture(form, onPhoto)
+  useDropRemovedPhotos(form, props.removedMediaIds)
   const pending = hasPendingPhoto(form, pendingMediaIds)
   const saving = form.formState.isSubmitting
 

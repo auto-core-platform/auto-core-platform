@@ -1,5 +1,6 @@
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetCheckInRevisionLock } from './check-in-revision-lock'
 import { useCheckInPhotoRemoval } from './useCheckInPhotoRemoval'
 
 const deleteWorkshopCheckInMedia = vi.fn()
@@ -22,11 +23,15 @@ function setup(queuedUploadIds: string[], serverMediaIds: string[]) {
     onRemoved: vi.fn().mockResolvedValue(undefined),
   }
   const { result } = renderHook(() => useCheckInPhotoRemoval(options))
-  return { options, remove: result.current }
+  return { options, remove: (id: string) => act(() => result.current.remove(id)), result }
 }
 
 describe('AUT-3908: useCheckInPhotoRemoval', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    resetCheckInRevisionLock()
+    deleteWorkshopCheckInMedia.mockResolvedValue({ revision: 8 })
+  })
 
   it('removes a queued photo without a server call', async () => {
     const { options, remove } = setup(['a'], [])

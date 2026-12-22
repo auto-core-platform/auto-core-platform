@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetCheckInRevisionLock } from './check-in-revision-lock'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import type { WorkshopCheckIn } from '@/api/workshop-check-in'
 
@@ -42,6 +43,9 @@ const baseRecord = {
 } as unknown as WorkshopCheckIn
 
 describe('useCheckInDraftAutosave', () => {
+  // The last saved revision per order outlives a render, so each case starts without it.
+  beforeEach(resetCheckInRevisionLock)
+
   it('replaces local draft with server values after CHECK_IN_CONFLICT', async () => {
     mutateAsync
       .mockRejectedValueOnce({ code: 'CHECK_IN_CONFLICT', message: 'stale' })

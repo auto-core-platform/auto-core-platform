@@ -85,6 +85,7 @@ type CheckInTyreStepProps = {
   localPreviewUrls: Record<string, string>
   queuedUploadIds: string[]
   onEnqueuePhoto: (file: File) => Promise<string>
+  removedMediaIds: string[]
 }
 
 function CheckInTyreStep({
@@ -97,6 +98,7 @@ function CheckInTyreStep({
   localPreviewUrls,
   queuedUploadIds,
   onEnqueuePhoto,
+  removedMediaIds,
 }: CheckInTyreStepProps) {
   const serverPreviews = Object.fromEntries(
     (mediaList ?? [])
@@ -115,6 +117,7 @@ function CheckInTyreStep({
         mediaUrls={mediaUrls}
         pendingMediaIds={queuedUploadIds}
         onPhoto={onEnqueuePhoto}
+        removedMediaIds={removedMediaIds}
       />
     </div>
   )
@@ -559,7 +562,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   )
 
   const gallery = useCheckInQueuedMedia(offline.queuedPhotos, checkInMedia, localPreviewUrls)
-  const removePhoto = useCheckInPhotoRemoval({
+  const photoRemoval = useCheckInPhotoRemoval({
     orderId,
     queuedUploadIds: offline.queuedPhotos.map((photo) => photo.clientUploadId),
     serverMedia: mediaQuery.data,
@@ -798,7 +801,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           expectedRevision={checkInQuery.data.revision}
           media={gallery.media}
           localPreviewUrls={gallery.previewUrls}
-          onRemovePhoto={removePhoto}
+          onRemovePhoto={photoRemoval.remove}
+          removingPhotoIds={photoRemoval.removingIds}
           onRegisterPreview={registerPreview}
           onMediaUploaded={(item) =>
             setSessionMedia((previous) =>
@@ -830,6 +834,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         localPreviewUrls={localPreviewUrls}
         queuedUploadIds={offline.queuedPhotos.map((photo) => photo.clientUploadId)}
         onEnqueuePhoto={handleEnqueueTyrePhoto}
+        removedMediaIds={photoRemoval.removedIds}
       />
       {step === 'review' && (
         <CheckInReviewStep

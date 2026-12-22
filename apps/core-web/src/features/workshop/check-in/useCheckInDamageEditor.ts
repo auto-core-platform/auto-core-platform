@@ -55,7 +55,7 @@ export function useCheckInDamageEditor({
       zone_id: zoneId,
       type: damageType,
       note: form.note.trim(),
-      media_ids: form.mediaIds,
+      media_ids: form.mediaIds.filter((id) => !removedPhotoIdsRef.current.has(id)),
     }
     onPatch((draft) => ({
       damage_markers: editingId
@@ -112,20 +112,25 @@ export function useCheckInDamageEditor({
         : { ...previous, mediaIds: [...previous.mediaIds, mediaId] },
     )
 
-  /** A deleted photo leaves the form and every damage marker. */
-  const dropPhoto = (mediaId: string) => {
-    removedPhotoIdsRef.current.add(mediaId)
+  const deselectPhoto = (mediaId: string) =>
     setForm((previous) => ({
       ...previous,
       mediaIds: previous.mediaIds.filter((id) => id !== mediaId),
     }))
-    if (!markers.some((marker) => marker.media_ids.includes(mediaId))) return
-    onPatch((draft) => ({
-      damage_markers: draft.damage_markers.map((marker) => ({
-        ...marker,
-        media_ids: marker.media_ids.filter((id) => id !== mediaId),
-      })),
-    }))
+
+  /** A deleted photo leaves the form and every damage marker, also one saved while the delete ran. */
+  const dropPhoto = (mediaId: string) => {
+    removedPhotoIdsRef.current.add(mediaId)
+    deselectPhoto(mediaId)
+    onPatch((draft) => {
+      if (!draft.damage_markers.some((marker) => marker.media_ids.includes(mediaId))) return null
+      return {
+        damage_markers: draft.damage_markers.map((marker) => ({
+          ...marker,
+          media_ids: marker.media_ids.filter((id) => id !== mediaId),
+        })),
+      }
+    })
   }
 
   const reasonKey = missingChoiceKey(form)
@@ -140,6 +145,7 @@ export function useCheckInDamageEditor({
     remove,
     togglePhoto,
     selectPhoto,
+    deselectPhoto,
     dropPhoto,
   }
 }

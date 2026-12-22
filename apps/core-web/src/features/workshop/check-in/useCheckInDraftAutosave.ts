@@ -17,6 +17,7 @@ import {
   snapshotsEqual,
   type CheckInDraftSnapshot,
 } from './check-in-draft'
+import { sendAtCurrentRevision } from './check-in-revision-lock'
 import { useCheckInDraftHydration } from './useCheckInDraftHydration'
 import { isQuotaExceededError } from './check-in-offline-quota'
 
@@ -97,10 +98,12 @@ export function useCheckInDraftAutosave({
         }
       }
       try {
-        const result = await updateDraftRef.current.mutateAsync({
+        const result = await sendAtCurrentRevision(
           orderId,
-          body: buildUpdatePayload(revisionRef.current, snapshot),
-        })
+          () => revisionRef.current,
+          (revision) =>
+            updateDraftRef.current.mutateAsync({ orderId, body: buildUpdatePayload(revision, snapshot) }),
+        )
         if (signal.aborted) {
           return
         }
@@ -193,6 +196,9 @@ export function useCheckInDraftAutosave({
           return current
         }
         const changes = typeof patch === 'function' ? patch(current) : patch
+        if (!changes) {
+          return current
+        }
         const next = { ...current, ...changes }
         void persistDraftLocallyRef.current?.(next, true, false)
         triggerAutoSave(next)

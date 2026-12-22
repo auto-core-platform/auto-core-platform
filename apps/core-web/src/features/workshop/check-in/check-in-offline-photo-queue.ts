@@ -5,6 +5,12 @@ import {
 } from '@/api/workshop-check-in'
 import { CHECK_IN_OFFLINE_UPLOAD_RETRY_DELAYS_MS } from './check-in-offline-constants'
 import {
+  currentCheckInRevision,
+  noteCheckInRevision,
+  resetCheckInRevisionLock,
+  runWithCheckInRevision,
+} from './check-in-revision-lock'
+import {
   buildCheckInOfflineScopeKey,
   type CheckInOfflineScope,
 } from './check-in-offline-scope'
@@ -34,6 +40,12 @@ const inFlightUploadIdsByScope = new Map<string, Set<string>>()
 
 /** Photos the user removed while they were queued; the processor must neither send nor re-queue them. */
 const removedUploadIds = new Set<string>()
+const sentUploadIds = new Set<string>()
+
+/** True once the server has the photo, even while the queue list on screen still shows it. */
+export function wasCheckInPhotoSent(clientUploadId: string): boolean {
+  return sentUploadIds.has(clientUploadId)
+}
 
 export async function removeQueuedCheckInPhoto(
   clientUploadId: string,
@@ -55,6 +67,7 @@ async function discardRemovedUpload(
       revision,
     )
     if (!removed) return revision
+    noteCheckInRevision(context.scope.orderId, removed.revision)
     context.onRevisionChange(removed.revision)
     return removed.revision
   } catch {
@@ -80,7 +93,8 @@ async function settleUpload(
   item: CheckInQueuedPhotoRecord,
   { media, httpStatus }: { media: WorkshopCheckInMedia; httpStatus: number },
   previous: number,
-): Promise<number> {
+): Promise<void> {
+  sentUploadIds.add(item.clientUploadId)
   await deleteQueuedPhoto(item.clientUploadId)
   const removed = removedUploadIds.has(item.clientUploadId)
   if (!removed) context.onUploaded(media)
@@ -88,11 +102,13 @@ async function settleUpload(
   let revision = previous
   if (httpStatus === 201) {
     revision += 1
+    noteCheckInRevision(context.scope.orderId, revision)
     context.onRevisionChange(revision)
   } else {
     revision = (await context.onRefreshRevision()) ?? revision
+    noteCheckInRevision(context.scope.orderId, revision)
   }
-  return removed ? discardRemovedUpload(context, media, revision) : revision
+  if (removed) await discardRemovedUpload(context, media, revision)
 }
 
 function trackInFlightUpload(
@@ -133,6 +149,8 @@ export function resetCheckInPhotoQueueProcessorLocks(): void {
   pendingRerunByScope.clear()
   inFlightUploadIdsByScope.clear()
   removedUploadIds.clear()
+  sentUploadIds.clear()
+  resetCheckInRevisionLock()
 }
 
 function scheduleQueueRetry(
@@ -221,6 +239,95 @@ export function canScheduleAutomaticCheckInPhotoRetry(
   return attempts <= CHECK_IN_OFFLINE_UPLOAD_RETRY_DELAYS_MS.length
 }
 
+async function markUploadStopped(item: CheckInQueuedPhotoRecord, lastErrorCode: string): Promise<void> {
+  await upsertQueuedPhoto({
+    ...item,
+    status: 'failed',
+    attempts: item.attempts + 1,
+    nextRetryAt: null,
+    lastErrorCode,
+  })
+}
+
+/** Keeps the photo for a later try and schedules one while automatic retries are left. */
+async function keepForRetry(
+  context: PhotoQueueUploadContext,
+  scopeKey: string,
+  item: CheckInQueuedPhotoRecord,
+  error: unknown,
+): Promise<void> {
+  const attempts = item.attempts + 1
+  const retryDelay = nextRetryDelayMs(attempts)
+  const retryable = isRetryableUploadError(error)
+  const scheduled = retryable && canScheduleAutomaticCheckInPhotoRetry(attempts)
+  await upsertQueuedPhoto({
+    ...item,
+    status: retryable ? 'failed' : 'queued',
+    attempts,
+    nextRetryAt: scheduled ? Date.now() + retryDelay : null,
+    lastErrorCode: readErrorCode(error),
+  })
+  if (scheduled) {
+    scheduleQueueRetry(scopeKey, retryDelay, () => {
+      void processCheckInPhotoQueue(context)
+    })
+  }
+}
+
+/** `false` stops the pass: the user has to sign in again or resolve a conflict first. */
+async function handleUploadFailure(
+  context: PhotoQueueUploadContext,
+  scopeKey: string,
+  item: CheckInQueuedPhotoRecord,
+  error: unknown,
+): Promise<boolean> {
+  if (removedUploadIds.has(item.clientUploadId)) return true
+  if (isAuthUploadError(error)) {
+    await markUploadStopped(item, `HTTP_${readHttpStatus(error) ?? 401}`)
+    context.onAuthError?.()
+    return false
+  }
+  if (isUploadConflict(error)) {
+    await markUploadStopped(item, 'CHECK_IN_CONFLICT')
+    context.onUploadConflict?.()
+    return false
+  }
+  await keepForRetry(context, scopeKey, item, error)
+  return true
+}
+
+/**
+ * Sends one queued photo while holding the revision lock. `false` stops the pass (sign-in or conflict).
+ */
+async function uploadQueuedPhoto(
+  context: PhotoQueueUploadContext,
+  scopeKey: string,
+  item: CheckInQueuedPhotoRecord,
+): Promise<boolean> {
+  if (!(await claimQueuedPhoto(item))) return true
+  trackInFlightUpload(scopeKey, item.clientUploadId, true)
+  const revision = currentCheckInRevision(context.scope.orderId, context.getExpectedRevision())
+
+  try {
+    const file = new File([item.blob], item.fileName, { type: item.mimeType })
+    const { media, httpStatus } = await uploadWorkshopCheckInMedia(
+      context.scope.orderId,
+      {
+        file,
+        clientUploadId: item.clientUploadId,
+        expectedRevision: revision,
+        purpose: 'CHECK_IN',
+      },
+    )
+    await settleUpload(context, item, { media, httpStatus }, revision)
+  } catch (error: unknown) {
+    return handleUploadFailure(context, scopeKey, item, error)
+  } finally {
+    trackInFlightUpload(scopeKey, item.clientUploadId, false)
+  }
+  return true
+}
+
 export async function processCheckInPhotoQueue(
   context: PhotoQueueUploadContext,
 ): Promise<void> {
@@ -237,81 +344,14 @@ export async function processCheckInPhotoQueue(
 
   try {
     const queued = await listQueuedPhotosForScope(context.scope)
-    const pending = pickNextRunnable(queued)
-    let revision = context.getExpectedRevision()
-
-    for (const item of pending) {
+    for (const item of pickNextRunnable(queued)) {
       if (context.isPaused()) {
         return
       }
-
-      if (!(await claimQueuedPhoto(item))) continue
-      trackInFlightUpload(scopeKey, item.clientUploadId, true)
-
-      try {
-        const file = new File([item.blob], item.fileName, { type: item.mimeType })
-        const { media, httpStatus } = await uploadWorkshopCheckInMedia(
-          context.scope.orderId,
-          {
-            file,
-            clientUploadId: item.clientUploadId,
-            expectedRevision: revision,
-            purpose: 'CHECK_IN',
-          },
-        )
-        revision = await settleUpload(context, item, { media, httpStatus }, revision)
-      } catch (error: unknown) {
-        if (removedUploadIds.has(item.clientUploadId)) continue
-        if (isAuthUploadError(error)) {
-          const status = readHttpStatus(error) ?? 401
-          await upsertQueuedPhoto({
-            ...item,
-            status: 'failed',
-            attempts: item.attempts + 1,
-            nextRetryAt: null,
-            lastErrorCode: `HTTP_${status}`,
-          })
-          context.onAuthError?.()
-          return
-        }
-
-        if (isUploadConflict(error)) {
-          await upsertQueuedPhoto({
-            ...item,
-            status: 'failed',
-            attempts: item.attempts + 1,
-            nextRetryAt: null,
-            lastErrorCode: 'CHECK_IN_CONFLICT',
-          })
-          context.onUploadConflict?.()
-          return
-        }
-
-        const attempts = item.attempts + 1
-        const retryDelay = nextRetryDelayMs(attempts)
-        const failed: CheckInQueuedPhotoRecord = {
-          ...item,
-          status: isRetryableUploadError(error) ? 'failed' : 'queued',
-          attempts,
-          nextRetryAt:
-            isRetryableUploadError(error) &&
-            canScheduleAutomaticCheckInPhotoRetry(attempts)
-              ? Date.now() + retryDelay
-              : null,
-          lastErrorCode: readErrorCode(error),
-        }
-        await upsertQueuedPhoto(failed)
-        if (
-          isRetryableUploadError(error) &&
-          canScheduleAutomaticCheckInPhotoRetry(attempts)
-        ) {
-          scheduleQueueRetry(scopeKey, retryDelay, () => {
-            void processCheckInPhotoQueue(context)
-          })
-        }
-      } finally {
-        trackInFlightUpload(scopeKey, item.clientUploadId, false)
-      }
+      const goOn = await runWithCheckInRevision(context.scope.orderId, () =>
+        uploadQueuedPhoto(context, scopeKey, item),
+      )
+      if (!goOn) return
     }
 
     const afterPass = await listQueuedPhotosForScope(context.scope)

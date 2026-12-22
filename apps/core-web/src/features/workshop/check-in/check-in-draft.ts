@@ -18,10 +18,10 @@ export type CheckInDraftSnapshot = {
   damage_markers: CheckInDamageMarker[]
 }
 
-/** A change to the draft; a function sees the latest draft (undo, photo removal). */
+/** A change to the draft; a function sees the latest draft (undo, photo removal) and returns `null` for none. */
 export type CheckInDraftPatch =
   | Partial<CheckInDraftSnapshot>
-  | ((current: CheckInDraftSnapshot) => Partial<CheckInDraftSnapshot>)
+  | ((current: CheckInDraftSnapshot) => Partial<CheckInDraftSnapshot> | null)
 
 function parseTyreSeason(value: unknown): CheckInTyreSeason {
   if (
