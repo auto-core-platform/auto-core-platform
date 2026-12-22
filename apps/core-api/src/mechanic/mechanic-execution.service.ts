@@ -178,6 +178,39 @@ export class MechanicExecutionService {
   }
 
   /**
+   * AUT-3191: order and order site of a task the mechanic may work on (same guard as the task detail, else 404).
+   * Actions that live outside this service use that site instead of the session's active site.
+   */
+  async getMechanicTaskScope(
+    mechanicId: string,
+    taskId: string,
+  ): Promise<{ orderId: string; siteId: string }> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const task = await this.prisma.workshopTask.findFirst({
+      where: { id: taskId, tenant_id: tenantId },
+      select: {
+        id: true,
+        bay_id: true,
+        mechanic_id: true,
+        workshop_order_id: true,
+        workshop_order: {
+          select: { mechanic_id: true, bay_id: true, site_id: true },
+        },
+      },
+    });
+    assertTaskAccessible(
+      task,
+      taskId,
+      mechanicId,
+      await this.siteAccess.memberSiteIds(),
+    );
+    return {
+      orderId: task.workshop_order_id,
+      siteId: task.workshop_order.site_id,
+    };
+  }
+
+  /**
    * Returns the restricted task-detail projection for a single task.
    *
    * Access is denied when the task is not reachable by the mechanic
