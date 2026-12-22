@@ -3,6 +3,8 @@ import { getLegalEntityChoice } from '../legal-entity-choice'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { generateId } from '@/lib/id'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useInventory } from '@/api/inventory'
 import type { CreatePurchaseInvoiceDto, InventoryItem, PurchaseInvoice } from '@/api/types'
 import {
@@ -476,7 +478,8 @@ export function usePurchaseBillVendorData(
     () => selectedVendor?.supportedBrands?.map((brand) => brand.name) ?? [],
     [selectedVendor?.supportedBrands],
   )
-  const shouldSearchInventory = debouncedSearchQuery.length > 0
+  // Without stock.read (ACCOUNTING) there is no part search: every line is a free text line (AUT-3257).
+  const shouldSearchInventory = can(useAccess(), 'stock.read') && debouncedSearchQuery.length > 0
   const { data: inventoryResponse, isFetching: isInventoryFetching } = useInventory(
     {
       search: debouncedSearchQuery || undefined,
