@@ -1,4 +1,5 @@
 import {
+  deleteWorkshopCheckInMedia,
   uploadWorkshopCheckInMedia,
   type WorkshopCheckInMedia,
 } from '@/api/workshop-check-in'
@@ -30,6 +31,69 @@ const retryTimers = new Map<string, ReturnType<typeof setTimeout>>()
 const processingScopeKeys = new Set<string>()
 const pendingRerunByScope = new Map<string, boolean>()
 const inFlightUploadIdsByScope = new Map<string, Set<string>>()
+
+/** Photos the user removed while they were queued; the processor must neither send nor re-queue them. */
+const removedUploadIds = new Set<string>()
+
+export async function removeQueuedCheckInPhoto(
+  clientUploadId: string,
+): Promise<void> {
+  removedUploadIds.add(clientUploadId)
+  await deleteQueuedPhoto(clientUploadId)
+}
+
+/** An upload that finished after the user removed the photo is deleted on the server again. */
+async function discardRemovedUpload(
+  context: PhotoQueueUploadContext,
+  media: WorkshopCheckInMedia,
+  revision: number,
+): Promise<number> {
+  try {
+    const removed = await deleteWorkshopCheckInMedia(
+      context.scope.orderId,
+      media.id,
+      revision,
+    )
+    if (!removed) return revision
+    context.onRevisionChange(removed.revision)
+    return removed.revision
+  } catch {
+    // Show the photo again, so it can be removed by hand.
+    removedUploadIds.delete(media.id)
+    context.onUploaded(media)
+    return revision
+  }
+}
+
+/** Marks a queued photo as uploading; `false` when the user removed it meanwhile. */
+async function claimQueuedPhoto(item: CheckInQueuedPhotoRecord): Promise<boolean> {
+  if (removedUploadIds.has(item.clientUploadId)) return false
+  await upsertQueuedPhoto({ ...item, status: 'uploading' })
+  if (!removedUploadIds.has(item.clientUploadId)) return true
+  await deleteQueuedPhoto(item.clientUploadId)
+  return false
+}
+
+/** Drops a sent photo from the queue and returns the check-in revision after it. */
+async function settleUpload(
+  context: PhotoQueueUploadContext,
+  item: CheckInQueuedPhotoRecord,
+  { media, httpStatus }: { media: WorkshopCheckInMedia; httpStatus: number },
+  previous: number,
+): Promise<number> {
+  await deleteQueuedPhoto(item.clientUploadId)
+  const removed = removedUploadIds.has(item.clientUploadId)
+  if (!removed) context.onUploaded(media)
+
+  let revision = previous
+  if (httpStatus === 201) {
+    revision += 1
+    context.onRevisionChange(revision)
+  } else {
+    revision = (await context.onRefreshRevision()) ?? revision
+  }
+  return removed ? discardRemovedUpload(context, media, revision) : revision
+}
 
 function trackInFlightUpload(
   scopeKey: string,
@@ -68,6 +132,7 @@ export function resetCheckInPhotoQueueProcessorLocks(): void {
   processingScopeKeys.clear()
   pendingRerunByScope.clear()
   inFlightUploadIdsByScope.clear()
+  removedUploadIds.clear()
 }
 
 function scheduleQueueRetry(
@@ -180,11 +245,7 @@ export async function processCheckInPhotoQueue(
         return
       }
 
-      const uploading: CheckInQueuedPhotoRecord = {
-        ...item,
-        status: 'uploading',
-      }
-      await upsertQueuedPhoto(uploading)
+      if (!(await claimQueuedPhoto(item))) continue
       trackInFlightUpload(scopeKey, item.clientUploadId, true)
 
       try {
@@ -198,19 +259,9 @@ export async function processCheckInPhotoQueue(
             purpose: 'CHECK_IN',
           },
         )
-        await deleteQueuedPhoto(item.clientUploadId)
-        context.onUploaded(media)
-
-        if (httpStatus === 201) {
-          revision += 1
-          context.onRevisionChange(revision)
-        } else {
-          const refreshed = await context.onRefreshRevision()
-          if (typeof refreshed === 'number') {
-            revision = refreshed
-          }
-        }
+        revision = await settleUpload(context, item, { media, httpStatus }, revision)
       } catch (error: unknown) {
+        if (removedUploadIds.has(item.clientUploadId)) continue
         if (isAuthUploadError(error)) {
           const status = readHttpStatus(error) ?? 401
           await upsertQueuedPhoto({

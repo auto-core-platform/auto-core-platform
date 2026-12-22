@@ -18,6 +18,11 @@ export type CheckInDraftSnapshot = {
   damage_markers: CheckInDamageMarker[]
 }
 
+/** A change to the draft; a function sees the latest draft (undo, photo removal). */
+export type CheckInDraftPatch =
+  | Partial<CheckInDraftSnapshot>
+  | ((current: CheckInDraftSnapshot) => Partial<CheckInDraftSnapshot>)
+
 function parseTyreSeason(value: unknown): CheckInTyreSeason {
   if (
     typeof value === 'string' &&

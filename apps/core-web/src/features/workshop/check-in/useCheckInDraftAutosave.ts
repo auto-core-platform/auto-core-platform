@@ -12,6 +12,7 @@ import {
 } from './check-in-errors'
 import {
   buildUpdatePayload,
+  type CheckInDraftPatch,
   type CheckInOrderPrefill,
   snapshotsEqual,
   type CheckInDraftSnapshot,
@@ -186,12 +187,13 @@ export function useCheckInDraftAutosave({
   })
 
   const patchDraft = useCallback(
-    (patch: Partial<CheckInDraftSnapshot>) => {
+    (patch: CheckInDraftPatch) => {
       setDraft((current) => {
         if (!current) {
           return current
         }
-        const next = { ...current, ...patch }
+        const changes = typeof patch === 'function' ? patch(current) : patch
+        const next = { ...current, ...changes }
         void persistDraftLocallyRef.current?.(next, true, false)
         triggerAutoSave(next)
         return next

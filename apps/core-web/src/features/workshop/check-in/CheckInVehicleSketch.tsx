@@ -9,7 +9,7 @@ import {
 const SKETCH_ZONE_IDS = CHECK_IN_ZONE_IDS.filter((id) => id !== 'OTHER')
 
 type Props = {
-  selectedZoneId: CheckInZoneId
+  selectedZoneId: CheckInZoneId | null
   markedZoneIds: ReadonlySet<string>
   disabled: boolean
   onZoneSelect: (zoneId: CheckInZoneId) => void

@@ -45,6 +45,8 @@ import {
   savePendingCheckInCreate,
 } from './check-in-offline-store'
 import { useCheckInOffline } from './useCheckInOffline'
+import { useCheckInPhotoRemoval } from './useCheckInPhotoRemoval'
+import { useCheckInQueuedMedia } from './useCheckInQueuedMedia'
 import { useAuthSession } from '@/api/auth-session'
 
 const STEPS = ['vehicle', 'condition', 'review'] as const
@@ -556,6 +558,20 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     [mediaQuery.isError, mediaQuery.data, sessionMedia],
   )
 
+  const gallery = useCheckInQueuedMedia(offline.queuedPhotos, checkInMedia, localPreviewUrls)
+  const removePhoto = useCheckInPhotoRemoval({
+    orderId,
+    queuedUploadIds: offline.queuedPhotos.map((photo) => photo.clientUploadId),
+    serverMedia: mediaQuery.data,
+    removeQueuedPhoto: offline.removeQueuedPhoto,
+    flushDraft: flushBeforeNavigate,
+    refetchRevision: onRefreshRevision,
+    onRemoved: async (mediaId) => {
+      setSessionMedia((previous) => previous.filter((entry) => entry.id !== mediaId))
+      await mediaQuery.refetch()
+    },
+  })
+
   if (checkInQuery.isError) {
     return (
       <div className="space-y-4">
@@ -780,8 +796,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           draft={draft}
           readOnly={readOnly}
           expectedRevision={checkInQuery.data.revision}
-          media={checkInMedia}
-          localPreviewUrls={localPreviewUrls}
+          media={gallery.media}
+          localPreviewUrls={gallery.previewUrls}
+          onRemovePhoto={removePhoto}
           onRegisterPreview={registerPreview}
           onMediaUploaded={(item) =>
             setSessionMedia((previous) =>
@@ -831,8 +848,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           onSignatureCanvasClear={() => setSignatureMediaId(null)}
           onInkChange={setPadHasInk}
           missing={missingFields}
-          media={checkInMedia}
-          localPreviewUrls={localPreviewUrls}
+          media={gallery.media}
+          localPreviewUrls={gallery.previewUrls}
         />
       )}
 

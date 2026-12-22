@@ -6,6 +6,7 @@ import { snapshotsEqual } from './check-in-draft'
 import {
   flushPhotoQueueRetries,
   processCheckInPhotoQueue,
+  removeQueuedCheckInPhoto,
 } from './check-in-offline-photo-queue'
 import {
   evaluateCheckInOfflineQuota,
@@ -390,6 +391,14 @@ export function useCheckInOffline({
     [buildQueueContext, orderId, readOnly, refreshQueuedPhotos, scope],
   )
 
+  const removeQueuedPhoto = useCallback(
+    async (clientUploadId: string) => {
+      await removeQueuedCheckInPhoto(clientUploadId)
+      await refreshQueuedPhotos()
+    },
+    [refreshQueuedPhotos],
+  )
+
   const retryFailedUploads = useCallback(() => {
     if (!scope) {
       return
@@ -453,6 +462,7 @@ export function useCheckInOffline({
     markDraftSynced,
     enqueuePhoto,
     queuedPhotos,
+    removeQueuedPhoto,
     retryFailedUploads,
     discardLocalDraft,
     pauseQueue,

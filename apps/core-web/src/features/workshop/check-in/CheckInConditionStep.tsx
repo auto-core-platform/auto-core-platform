@@ -4,26 +4,13 @@ import { CheckInRegistryButton } from './CheckInRegistryButton'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { generateId } from '@/lib/id'
-import type { CheckInDamageMarker, WorkshopCheckInMedia } from '@/api/workshop-check-in'
+import type { WorkshopCheckInMedia } from '@/api/workshop-check-in'
 import { describeWorkshopCheckInError } from './check-in-errors'
-import type { CheckInDraftSnapshot } from './check-in-draft'
-import {
-  CHECK_IN_DAMAGE_TYPES,
-  CHECK_IN_ZONE_IDS,
-  type CheckInDamageType,
-  type CheckInZoneId,
-} from './check-in-zones'
-import { CheckInVehicleSketch } from './CheckInVehicleSketch'
+import type { CheckInDraftPatch, CheckInDraftSnapshot } from './check-in-draft'
+import { CheckInDamageSection } from './CheckInDamageSection'
+import { CheckInPhotoGallery } from './CheckInPhotoGallery'
+import { useCheckInDamageEditor } from './useCheckInDamageEditor'
 
 const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp'
 
@@ -35,7 +22,8 @@ type Props = {
   media: WorkshopCheckInMedia[]
   localPreviewUrls: Record<string, string>
   onRegisterPreview: (mediaId: string, objectUrl: string) => void
-  onPatch: (patch: Partial<CheckInDraftSnapshot>) => void
+  onPatch: (patch: CheckInDraftPatch) => void
+  onRemovePhoto: (mediaId: string) => Promise<boolean>
   onRevisionBump: () => void
   onMediaUploaded: (media: WorkshopCheckInMedia) => void
   onQueuePhoto: (file: File, clientUploadId: string) => Promise<void>
@@ -52,6 +40,7 @@ export function CheckInConditionStep({
   localPreviewUrls,
   onRegisterPreview,
   onPatch,
+  onRemovePhoto,
   onRevisionBump,
   onMediaUploaded,
   onQueuePhoto,
@@ -61,10 +50,7 @@ export function CheckInConditionStep({
   const { t } = useTranslation('workshop')
   const [isCapturing, setIsCapturing] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [zoneId, setZoneId] = useState<CheckInZoneId>('FRONT_BUMPER')
-  const [damageType, setDamageType] = useState<CheckInDamageType>('SCRATCH')
-  const [note, setNote] = useState('')
-  const [selectedMediaIds, setSelectedMediaIds] = useState<string[]>([])
+  const damage = useCheckInDamageEditor({ markers: draft.damage_markers, onPatch })
   const previewUrlsRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
@@ -86,11 +72,7 @@ export function CheckInConditionStep({
       const preview = URL.createObjectURL(file)
       previewUrlsRef.current.add(preview)
       onRegisterPreview(clientUploadId, preview)
-      setSelectedMediaIds((previous) =>
-        previous.includes(clientUploadId)
-          ? previous
-          : [...previous, clientUploadId],
-      )
+      damage.selectPhoto(clientUploadId)
       await onQueuePhoto(file, clientUploadId)
       onMediaUploaded({
         id: clientUploadId,
@@ -116,32 +98,11 @@ export function CheckInConditionStep({
     }
   }
 
-  const addMarker = () => {
-    if (readOnly) {
-      return
+  const removePhoto = async (mediaId: string) => {
+    if (await onRemovePhoto(mediaId)) {
+      damage.dropPhoto(mediaId)
     }
-    const marker: CheckInDamageMarker = {
-      id: generateId(),
-      zone_id: zoneId,
-      type: damageType,
-      note: note.trim(),
-      media_ids: selectedMediaIds,
-    }
-    onPatch({ damage_markers: [...draft.damage_markers, marker] })
-    setNote('')
-    setSelectedMediaIds([])
   }
-
-  const toggleMediaSelection = (mediaId: string) => {
-    setSelectedMediaIds((previous) =>
-      previous.includes(mediaId)
-        ? previous.filter((id) => id !== mediaId)
-        : [...previous, mediaId],
-    )
-  }
-
-  const allMedia = media
-  const markedZoneIds = new Set(draft.damage_markers.map((marker) => marker.zone_id))
 
   return (
     <div className="space-y-8" data-testid="check-in-step-condition">
@@ -190,127 +151,23 @@ export function CheckInConditionStep({
             />
           </div>
         )}
-        {allMedia.length > 0 && (
-          <ul className="flex flex-wrap gap-3" aria-label={t('checkIn.media.galleryAria')}>
-            {allMedia.map((item) => {
-              const src = localPreviewUrls[item.id] ?? item.preview_url ?? undefined
-              const selected = selectedMediaIds.includes(item.id)
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className={`relative h-24 w-24 overflow-hidden rounded-md border-2 ${
-                      selected ? 'border-primary' : 'border-transparent'
-                    }`}
-                    disabled={readOnly}
-                    onClick={() => toggleMediaSelection(item.id)}
-                    aria-pressed={selected}
-                    aria-label={t('checkIn.media.selectPhoto', { id: item.id.slice(0, 8) })}
-                  >
-                    {src ? (
-                      <img src={src} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      <span className="flex h-full items-center justify-center px-1 text-center text-xs text-muted-foreground">
-                        {pendingUploadIds.includes(item.id)
-                          ? t('checkIn.media.pendingUpload')
-                          : t('checkIn.media.pending')}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
+        <CheckInPhotoGallery
+          orderId={orderId}
+          media={media}
+          localPreviewUrls={localPreviewUrls}
+          pendingUploadIds={pendingUploadIds}
+          selectedMediaIds={damage.form.mediaIds}
+          readOnly={readOnly}
+          onToggle={damage.togglePhoto}
+          onRemove={(mediaId) => void removePhoto(mediaId)}
+        />
       </section>
 
-      <section aria-labelledby="check-in-damage-heading" className="space-y-4">
-        <h2 id="check-in-damage-heading" className="text-xl font-semibold">
-          {t('checkIn.steps.condition.damageTitle')}
-        </h2>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <CheckInVehicleSketch
-            selectedZoneId={zoneId}
-            markedZoneIds={markedZoneIds}
-            disabled={readOnly}
-            onZoneSelect={setZoneId}
-          />
-          <div className="space-y-3">
-            <Label htmlFor="check-in-zone">{t('checkIn.fields.damageZone')}</Label>
-            <Select
-              disabled={readOnly}
-              value={zoneId}
-              onValueChange={(value) => setZoneId(value as CheckInZoneId)}
-            >
-              <SelectTrigger id="check-in-zone" className="min-h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CHECK_IN_ZONE_IDS.map((id) => (
-                  <SelectItem key={id} value={id} className="min-h-11">
-                    {t(`checkIn.zones.${id}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Label htmlFor="check-in-damage-type">{t('checkIn.fields.damageType')}</Label>
-            <Select
-              disabled={readOnly}
-              value={damageType}
-              onValueChange={(value) => setDamageType(value as CheckInDamageType)}
-            >
-              <SelectTrigger id="check-in-damage-type" className="min-h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CHECK_IN_DAMAGE_TYPES.map((type) => (
-                  <SelectItem key={type} value={type} className="min-h-11">
-                    {t(`checkIn.damageTypes.${type}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Label htmlFor="check-in-damage-note">{t('checkIn.fields.damageNote')}</Label>
-            <Input
-              id="check-in-damage-note"
-              className="min-h-11"
-              disabled={readOnly}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-            />
-            <Button
-              data-action-exempt="ui-state"
-              type="button"
-              className="min-h-11"
-              disabled={readOnly}
-              onClick={addMarker}
-              data-testid="check-in-add-marker"
-            >
-              {t('checkIn.actions.addDamageMarker')}
-            </Button>
-          </div>
-          <ul className="space-y-2" aria-label={t('checkIn.damageListAria')}>
-            {draft.damage_markers.length === 0 ? (
-              <li className="text-sm text-muted-foreground">{t('checkIn.damageEmpty')}</li>
-            ) : (
-              draft.damage_markers.map((marker) => (
-                <li
-                  key={marker.id}
-                  className="rounded-md border px-3 py-2 text-sm"
-                  data-testid="check-in-damage-marker"
-                >
-                  <span className="font-medium">
-                    {t(`checkIn.zones.${marker.zone_id as CheckInZoneId}`)}
-                  </span>
-                  {' · '}
-                  {t(`checkIn.damageTypes.${marker.type}`)}
-                  {marker.note ? ` — ${marker.note}` : ''}
-                </li>
-              ))
-            )}
-          </ul>
-        </div>
-      </section>
+      <CheckInDamageSection
+        editor={damage}
+        markers={draft.damage_markers}
+        readOnly={readOnly}
+      />
     </div>
   )
 }

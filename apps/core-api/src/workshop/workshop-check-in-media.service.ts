@@ -18,8 +18,10 @@ import {
   persistCheckInMediaInTransaction,
   uploadIdReusedError,
 } from './workshop-check-in-media-persist.js';
+import { deleteCheckInPhotoInTransaction } from './workshop-check-in-media-delete.js';
 import { deleteCheckInStoredPhotoIfUnreferenced } from './workshop-check-in-media-storage-cleanup.js';
 import type {
+  WorkshopCheckInMediaDeleteResponseDto,
   WorkshopCheckInMediaItemDto,
   WorkshopCheckInMediaListDto,
 } from './dto/workshop-check-in-media.dto.js';
@@ -182,6 +184,41 @@ export class WorkshopCheckInMediaService {
       created: uploadOutcome.created,
       item: await this.toMediaDto(uploadOutcome.row),
     };
+  }
+
+  /** Removes one photo of an unsigned check-in (row, damage marker references, stored object). */
+  async remove(
+    orderId: string,
+    mediaId: string,
+    expectedRevision: number,
+  ): Promise<WorkshopCheckInMediaDeleteResponseDto> {
+    const { tenantId, siteId } = await resolveEstimateScope({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      siteContext: this.siteContext,
+    });
+    const checkIn = await this.findCheckInForOrder(tenantId, siteId, orderId);
+    if (!checkIn) {
+      throw new NotFoundException('Workshop check-in not found');
+    }
+
+    const removed = await this.prisma.$transaction((tx) =>
+      deleteCheckInPhotoInTransaction(tx, {
+        tenantId,
+        orderId,
+        checkInId: checkIn.id,
+        mediaId,
+        expectedRevision,
+      }),
+    );
+    await deleteCheckInStoredPhotoIfUnreferenced(
+      this.prisma,
+      this.mediaStorage,
+      tenantId,
+      removed.storage_bucket,
+      removed.storage_key,
+    );
+    return { revision: removed.revision };
   }
 
   private writeToStorage(params: {
