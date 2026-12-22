@@ -17,6 +17,9 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
 
+/** Generous: the stored texts these are compared with have no limit of their own. */
+const EXPECTED_TEXT_MAX_LENGTH = 100_000;
+
 /** A phone-booked §57a order may omit km/fuel (the real intake records them); a sent value is still validated. */
 function isPhoneBookedPickerlWithout(
   dto: CreateWorkshopOrderDto,
@@ -172,6 +175,7 @@ export class CreateWorkshopOrderDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(EXPECTED_TEXT_MAX_LENGTH)
   expectedReportedIssue?: string;
 
   @ApiPropertyOptional({
@@ -180,6 +184,7 @@ export class CreateWorkshopOrderDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(EXPECTED_TEXT_MAX_LENGTH)
   expectedNotes?: string;
 
   @ApiPropertyOptional()
