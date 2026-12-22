@@ -106,8 +106,8 @@ describe('CreateCustomFieldsSection number fields in a form (AUT-3526)', () => {
     )
   }
 
-  async function renderForm() {
-    await changeUiLanguage('de')
+  async function renderForm(language: 'de' | 'en' = 'de') {
+    await changeUiLanguage(language)
     mockUseAuthSession.mockReturnValue({ data: { customFieldsEnabled: true } })
     mockUseCustomFieldDefinitions.mockReturnValue({ data: [def({ key: 'laenge', label: 'Länge', type: 'NUMBER' })] })
     const onSubmit = vi.fn()
@@ -126,6 +126,22 @@ describe('CreateCustomFieldsSection number fields in a form (AUT-3526)', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
     expect(onSubmit.mock.calls[0][0]).toEqual({ custom_fields: { laenge: expected } })
     expect(input).toHaveValue(typed)
+  })
+
+  it.each([
+    ['de', 'abc', 'Länge: Zahl eingeben, z. B. 1.200 oder 12,5.'] as const,
+    ['en', '1.200', 'Länge: 1200 or 1.2? Type it that way.'] as const,
+  ])('asks at the field and does not submit (%s, "%s")', async (language, typed, question) => {
+    try {
+      const { onSubmit, input } = await renderForm(language)
+      fireEvent.change(input, { target: { value: typed } })
+      fireEvent.click(screen.getByRole('button', { name: 'save' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(question)
+      expect(input).toHaveAttribute('aria-invalid', 'true')
+      expect(onSubmit).not.toHaveBeenCalled()
+    } finally {
+      await changeUiLanguage('de')
+    }
   })
 
   it('does not submit text, focuses the field and names it with an example', async () => {

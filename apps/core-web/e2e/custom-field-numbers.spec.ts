@@ -13,7 +13,7 @@ const definition = {
 const fieldError = 'Länge: Zahl eingeben, z. B. 1.200 oder 12,5.'
 const viewport = { width: 375, height: 812 }
 
-async function setup(page: Page) {
+async function setup(page: Page, language = 'de') {
   const problems: string[] = []
   // Notes, activity and other parts of the record page have no backend in this suite and are not part of the flow.
   const inFlow = (url: string) => /\/api\/(customers(\/cust-1|\/rec-new|\/capped-count)?$|custom-fields\/)/.test(new URL(url).pathname)
@@ -27,10 +27,10 @@ async function setup(page: Page) {
   page.on('response', (response) => {
     if (response.status() >= 400 && inFlow(response.url())) problems.push(`http ${response.status()}: ${response.url()}`)
   })
-  await page.addInitScript(() => {
-    window.localStorage.setItem('acp:ui-language', 'de')
+  await page.addInitScript((uiLanguage) => {
+    window.localStorage.setItem('acp:ui-language', uiLanguage)
     window.localStorage.setItem('e2e-custom-fields-enabled', 'true')
-  })
+  }, language)
   await page.route(AutoCorePage.apiRouteMatcher('/api/custom-fields/definitions'), (route) => route.fulfill({ json: [definition] }))
   return problems
 }
@@ -39,27 +39,33 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
+/** The customer file of `cust-1`; returns the values its NUMBER field was saved with. */
+async function mockCustomerFile(page: Page, initial?: number) {
+  let stored: unknown = initial
+  const saved: unknown[] = []
+  await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-1'), async (route) => {
+    if (route.request().method() === 'PATCH') {
+      stored = route.request().postDataJSON().custom_fields.laenge
+      saved.push(stored)
+    }
+    await route.fulfill({
+      json: {
+        id: 'cust-1', type: 'PRIVATE', first_name: 'Erika', last_name: 'Musterfrau', legacy_ids: [], vehicles: [], vehicle_parties: [],
+        sales_orders: [], workshop_orders: [], invoices: [],
+        workshop_orders_meta: { page: 1, pageSize: 5, totalCount: 0, pageCount: 1, hasMore: false },
+        invoices_meta: { page: 1, pageSize: 5, totalCount: 0, pageCount: 1, hasMore: false },
+        block_level: 'NONE', custom_fields: stored === undefined ? {} : { laenge: stored },
+      },
+    })
+  })
+  return saved
+}
+
 test.describe('Custom number fields (AUT-3526)', () => {
   test('WHEN numbers are edited in the customer file THEN they are saved as numbers and shown in German', async ({ page }, testInfo) => {
     await page.setViewportSize(viewport)
     const problems = await setup(page)
-    let stored: unknown
-    const saved: unknown[] = []
-    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-1'), async (route) => {
-      if (route.request().method() === 'PATCH') {
-        stored = route.request().postDataJSON().custom_fields.laenge
-        saved.push(stored)
-      }
-      await route.fulfill({
-        json: {
-          id: 'cust-1', type: 'PRIVATE', first_name: 'Erika', last_name: 'Musterfrau', legacy_ids: [], vehicles: [], vehicle_parties: [],
-          sales_orders: [], workshop_orders: [], invoices: [],
-          workshop_orders_meta: { page: 1, pageSize: 5, totalCount: 0, pageCount: 1, hasMore: false },
-          invoices_meta: { page: 1, pageSize: 5, totalCount: 0, pageCount: 1, hasMore: false },
-          block_level: 'NONE', custom_fields: stored === undefined ? {} : { laenge: stored },
-        },
-      })
-    })
+    const saved = await mockCustomerFile(page)
     await page.goto('/customers/cust-1')
     const section = page.getByTestId('custom-fields-section-customer')
     const input = section.getByRole('textbox', { name: 'Länge' })
@@ -88,6 +94,25 @@ test.describe('Custom number fields (AUT-3526)', () => {
     await decimal.evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await shot(page, testInfo, 'custom-number-detail-12-5-de-375')
     expect(saved).toEqual([1200, 12.5])
+    expect(problems).toEqual([])
+  })
+
+  test('WHEN "1.200" is typed in the English UI THEN the field asks and nothing is saved', async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport)
+    const problems = await setup(page, 'en')
+    const saved = await mockCustomerFile(page, 12.5)
+    await page.goto('/customers/cust-1')
+    const section = page.getByTestId('custom-fields-section-customer')
+    await section.getByRole('button', { name: '12.5', exact: true }).click()
+    const input = section.getByRole('textbox', { name: 'Länge' })
+    await input.fill('1.200')
+    await input.press('Enter')
+
+    await expect(section.getByRole('alert')).toHaveText('Länge: 1200 or 1.2? Type it that way.')
+    await expect(input).toHaveValue('1.200')
+    expect(saved).toEqual([])
+    await input.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await shot(page, testInfo, 'custom-number-detail-ambiguous-en-375')
     expect(problems).toEqual([])
   })
 

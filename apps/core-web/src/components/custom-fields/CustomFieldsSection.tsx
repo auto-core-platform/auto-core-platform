@@ -190,8 +190,10 @@ function CustomNumberRow({
         emptyText={t('customFields.emptyValue')}
         ariaLabel={def.label}
         onSave={async (nextText) => {
+          if (!nextText.trim()) return onSave(null)
+          // Only an emptied field clears the value; an unreadable or ambiguous one saves nothing.
           const parsed = parseLocalizedNumber(nextText, language)
-          await onSave(parsed.status === 'ok' ? parsed.value : null)
+          if (parsed.status === 'ok') await onSave(parsed.value)
         }}
       />
     </div>

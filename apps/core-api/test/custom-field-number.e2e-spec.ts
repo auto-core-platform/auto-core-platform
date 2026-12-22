@@ -123,4 +123,30 @@ describe('Custom number fields (AUT-3526, e2e)', () => {
     expect(response.body.code).toBe('CUSTOM_FIELD_NUMBER_INVALID');
     expect(await storedByLastName()).toEqual({});
   });
+
+  it('WHEN the API gets numbers on create and update THEN they are read back from the database', async () => {
+    const auth = { Authorization: `Bearer ${suite.token}` };
+    const created = await request(suite.app.getHttpServer())
+      .post('/api/customers')
+      .set(auth)
+      .send({
+        type: 'PRIVATE',
+        first_name: 'Synthetic',
+        last_name: 'Numeric',
+        custom_fields: { laenge: 1200 },
+      })
+      .expect(201);
+    expect(await storedByLastName()).toMatchObject({
+      Numeric: { laenge: 1200 },
+    });
+
+    await request(suite.app.getHttpServer())
+      .patch(`/api/customers/${created.body.id}`)
+      .set(auth)
+      .send({ custom_fields: { laenge: 12.5 } })
+      .expect(200);
+    expect(await storedByLastName()).toMatchObject({
+      Numeric: { laenge: 12.5 },
+    });
+  });
 });

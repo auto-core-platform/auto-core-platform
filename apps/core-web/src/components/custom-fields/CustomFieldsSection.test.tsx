@@ -154,11 +154,11 @@ describe('CustomFieldsSection', () => {
 
   const numberDef = { ...dateDef, id: 'def-number', key: 'laenge', label: 'Länge', type: 'NUMBER' }
 
-  async function editNumber(current: unknown, typed: string) {
+  async function editNumber(current: unknown, typed: string, language: 'de' | 'en' = 'de') {
     const onSaveField = vi.fn().mockResolvedValue(undefined)
     mockUseAuthSession.mockReturnValue({ data: { customFieldsEnabled: true } })
     mockUseCustomFieldDefinitions.mockReturnValue({ data: [numberDef] })
-    await changeUiLanguage('de')
+    await changeUiLanguage(language)
     renderSection({ values: current === undefined ? {} : { laenge: current }, onSaveField })
     fireEvent.click(screen.getByRole('button'))
     const input = await screen.findByRole('textbox', { name: 'Länge' })
@@ -183,6 +183,18 @@ describe('CustomFieldsSection', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Länge: Zahl eingeben, z. B. 1.200 oder 12,5.')
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(onSaveField).not.toHaveBeenCalled()
+  })
+
+  it('asks at the field about "1.200" in the English UI and keeps the stored value', async () => {
+    try {
+      const { input, onSaveField } = await editNumber(12.5, '1.200', 'en')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Länge: 1200 or 1.2? Type it that way.')
+      expect(input).toHaveAttribute('aria-invalid', 'true')
+      expect(input).toHaveValue('1.200')
+      expect(onSaveField).not.toHaveBeenCalled()
+    } finally {
+      await changeUiLanguage('de')
+    }
   })
 
   it('clears a NUMBER field by saving null', async () => {
