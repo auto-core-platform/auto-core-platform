@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { IntakeOdometerField } from '@/components/workshop/IntakeOdometerField'
 import { createConfirmCheckInOdometerAction } from '@/features/actions/page-control-actions'
 import { CheckInRegistryButton } from './CheckInRegistryButton'
@@ -15,6 +16,7 @@ type Props = {
 
 /** The intake dialog's km field on the check-in; only a valid and, if lower, confirmed reading is saved. */
 export function CheckInOdometerField({ orderId, vehicleId, value, readOnly, onChange, onPendingChange }: Props) {
+  const { t } = useTranslation('workshop')
   const odometer = useCheckInOdometer({ vehicleId: vehicleId ?? '', value, readOnly, onChange })
 
   useEffect(() => {
@@ -34,6 +36,11 @@ export function CheckInOdometerField({ orderId, vehicleId, value, readOnly, onCh
         warning={odometer.warning}
         confirmed={odometer.confirmed}
       />
+      {odometer.lastUnavailable && !readOnly ? (
+        <p className="text-xs text-muted-foreground" data-testid="odometer-last-unavailable">
+          {t('checkIn.odometer.lastUnavailable')}
+        </p>
+      ) : null}
       {odometer.needsConfirm ? (
         <CheckInRegistryButton
           createAction={createConfirmCheckInOdometerAction}

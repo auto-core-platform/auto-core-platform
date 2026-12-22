@@ -7,7 +7,7 @@ import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
 const ORDER_ID = 'ws-check-in-km-1'
 
-async function open(page: Page, lastOdometer: number | null) {
+async function open(page: Page, lastOdometer: number | null, beforeLast: () => Promise<number> = async () => 200) {
   const saved: Array<number | undefined> = []
   const failures: string[] = []
   // Unmocked shell requests end in "Failed to load resource" (no backend); script errors and the flow's own requests count.
@@ -48,9 +48,10 @@ async function open(page: Page, lastOdometer: number | null) {
   })
   await page.route(route('/check-in/media'), (r) => r.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/workshop-(orders|check-ins)\/[^/]+\/tyre-measurements(\/media)?$/), (r) => r.fulfill(json({ data: [] })))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/last-odometer'), (r) =>
-    r.fulfill(json({ odometer: lastOdometer, recordedAt: null, orderNumber: null, source: lastOdometer === null ? null : 'VEHICLE' })),
-  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/last-odometer'), async (r) => {
+    const status = await beforeLast()
+    await r.fulfill({ ...json({ odometer: lastOdometer, recordedAt: null, orderNumber: null, source: lastOdometer === null ? null : 'VEHICLE' }), status })
+  })
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
   const field = page.locator('#check-in-odometer')
   await expect(field).toHaveValue('120.000')
@@ -117,6 +118,28 @@ for (const width of [375, 1280]) {
       await expect(page.getByTestId('check-in-next')).not.toHaveAttribute('aria-disabled', 'true')
       expect(failures).toEqual([])
       await testInfo.attach(`check-in-km-lower-confirmed-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+
+    test('WHEN the last reading arrives after the typing THEN the lower value is still not saved', async ({ page }, testInfo) => {
+      let release = () => {}
+      const gate = new Promise<void>((resolve) => { release = resolve })
+      const { saved, stored, retype } = await open(page, 150000, async () => { await gate; return 200 })
+      await retype('125.000')
+      expect(await stored()).toBe(120000)
+      await expect(page.getByTestId('check-in-next')).toHaveAttribute('aria-disabled', 'true')
+      release()
+      await expect(page.getByRole('button', { name: deWorkshop.checkIn.odometer.confirm })).toBeVisible()
+      expect(await stored()).toBe(120000)
+      expect(saved).not.toContain(125000)
+      await testInfo.attach(`check-in-km-late-last-reading-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+
+    test('WHEN the last reading cannot be loaded THEN the value is saved and the field says so', async ({ page }, testInfo) => {
+      const { stored, retype } = await open(page, null, async () => 500)
+      await expect(page.getByTestId('odometer-last-unavailable')).toHaveText(deWorkshop.checkIn.odometer.lastUnavailable, { timeout: 15_000 })
+      await retype('125.000')
+      expect(await stored()).toBe(125000)
+      await testInfo.attach(`check-in-km-last-unavailable-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     })
   })
 }

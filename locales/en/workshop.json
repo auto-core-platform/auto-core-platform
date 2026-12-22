@@ -2776,6 +2776,7 @@
   },
   "checkIn": {
     "odometer": {
+      "lastUnavailable": "Last reading unavailable",
       "confirm": "Confirm reading",
       "confirmPalette": "Confirm odometer",
       "nextBlocked": "Check the odometer"
