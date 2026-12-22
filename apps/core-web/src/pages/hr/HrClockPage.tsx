@@ -698,7 +698,7 @@ function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps
     <div className='flex flex-wrap items-end gap-3 max-sm:flex-col max-sm:items-stretch max-lg:w-full max-lg:[&_button]:min-h-11 pointer-coarse:[&_button]:min-h-11' data-testid='hr-clock-manager-actions'>
       <div className='space-y-1'>
         <label htmlFor='attendance-employee' className='text-sm font-medium'>{t('clock.employee')}</label>
-        <select
+        <select data-list-filter
           id='attendance-employee'
           value={selection.selectedEmployeeId}
           disabled={selection.isEmployeesLoading}
