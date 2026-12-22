@@ -24,41 +24,53 @@ import {
   VendorContactDto,
 } from './create-vendor.dto.js';
 
+/** Wider than any write limit: a stored legacy value must stay comparable. */
+const EXPECTED_VALUE_MAX_LENGTH = 1000;
+
 /** The values the client had loaded for the fields it sends; a changed value answers 409 (AUT-3701). */
 class VendorExpectedDto {
   @IsString()
+  @MaxLength(EXPECTED_VALUE_MAX_LENGTH)
   @IsOptional()
   iban?: string | null;
 
   @IsString()
+  @MaxLength(EXPECTED_VALUE_MAX_LENGTH)
   @IsOptional()
   bic?: string | null;
 
   @IsString()
+  @MaxLength(EXPECTED_VALUE_MAX_LENGTH)
   @IsOptional()
   addressStreet?: string | null;
 
   @IsString()
+  @MaxLength(EXPECTED_VALUE_MAX_LENGTH)
   @IsOptional()
   addressZip?: string | null;
 
   @IsString()
+  @MaxLength(EXPECTED_VALUE_MAX_LENGTH)
   @IsOptional()
   addressCity?: string | null;
 
   @IsString()
+  @MaxLength(EXPECTED_VALUE_MAX_LENGTH)
   @IsOptional()
   addressCountry?: string | null;
 
   @IsString()
+  @MaxLength(EXPECTED_VALUE_MAX_LENGTH)
   @IsOptional()
   vatId?: string | null;
 
   @IsString()
+  @MaxLength(EXPECTED_VALUE_MAX_LENGTH)
   @IsOptional()
   email?: string | null;
 
   @IsString()
+  @MaxLength(EXPECTED_VALUE_MAX_LENGTH)
   @IsOptional()
   phone?: string | null;
 
