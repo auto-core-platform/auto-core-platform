@@ -159,12 +159,13 @@ function useGroupOrder(group: ShortageGroup, vendors: Vendor[]) {
   const order = useOrderShortages()
   const orderable = group.shortages.filter(isOrderable)
   // Lines that free stock (AUT-2763) or an open transfer (AUT-3545) already covers start unselected, so nothing is bought twice.
-  const [toggled, setToggled] = useState<Set<string>>(new Set())
+  // The user's own choice is kept per line: a refetch may change the default, never what the user ticked or unticked.
+  const [choices, setChoices] = useState<Record<string, boolean>>({})
   const [costs, setCosts] = useState<Record<string, string>>({})
   const [chosenVendorId, setVendorId] = useState('')
 
   const costOf = (shortage: PartsShortage) => costs[shortage.workshopTaskLineItemId] ?? shortage.suggestedUnitCost ?? ''
-  const isSelected = (shortage: PartsShortage) => !(isCoveredByStock(shortage) || isCoveredByTransfer(shortage)) !== toggled.has(shortage.workshopTaskLineItemId)
+  const isSelected = (shortage: PartsShortage) => choices[shortage.workshopTaskLineItemId] ?? !(isCoveredByStock(shortage) || isCoveredByTransfer(shortage))
   const selected = orderable.filter(isSelected)
   const parsed = selected.map((shortage) => ({ shortage, unitCost: parseUnitCost(costOf(shortage)) }))
   const brandIds = articleBrandIds(selected)
@@ -205,11 +206,7 @@ function useGroupOrder(group: ShortageGroup, vendors: Vendor[]) {
     setCost: (shortage: PartsShortage, value: string) =>
       setCosts((previous) => ({ ...previous, [shortage.workshopTaskLineItemId]: value })),
     toggle: (shortage: PartsShortage) =>
-      setToggled((previous) => {
-        const next = new Set(previous)
-        if (!next.delete(shortage.workshopTaskLineItemId)) next.add(shortage.workshopTaskLineItemId)
-        return next
-      }),
+      setChoices((previous) => ({ ...previous, [shortage.workshopTaskLineItemId]: !isSelected(shortage) })),
   }
 }
 

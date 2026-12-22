@@ -432,6 +432,34 @@ describe('PartsShortageQueue', () => {
       expect(screen.getByRole('checkbox')).not.toBeChecked()
     })
 
+    const refetch = (view: ReturnType<typeof renderPage>, data: PartsShortage[]) => {
+      setShortages({ data })
+      view.rerender(
+        <MemoryRouter>
+          <PartsShortageQueue />
+        </MemoryRouter>,
+      )
+    }
+
+    it('keeps a line the user unticked unticked when the refetch brings a covering transfer', () => {
+      setShortages({ data: [inWien] })
+      const view = renderPage()
+      fireEvent.click(screen.getByRole('checkbox'))
+      refetch(view, [onTheWay])
+      expect(screen.getByTestId('shortage-transfer')).toBeInTheDocument()
+      expect(screen.getByRole('checkbox')).not.toBeChecked()
+    })
+
+    it('keeps a covered line the user ticked ticked when its transfer disappears and comes back', () => {
+      setShortages({ data: [onTheWay] })
+      const view = renderPage()
+      fireEvent.click(screen.getByRole('checkbox'))
+      refetch(view, [inWien])
+      expect(screen.getByRole('checkbox')).toBeChecked()
+      refetch(view, [onTheWay])
+      expect(screen.getByRole('checkbox')).toBeChecked()
+    })
+
     it('hints at the open transfer when the same part is requested a second time', () => {
       setShortages({ data: [onTheWay] })
       renderPage()
