@@ -33,9 +33,17 @@ import type {
 } from './dto/inventory-count-response.dto.js';
 import {
   markCounterFinished,
+  parseAndAssertCountedAt,
   recordCountEntry,
   recordZeroEntries,
 } from './inventory-count-entry.js';
+import {
+  assertQueuedEntryIsCurrent,
+  claimEntry,
+  clampQueuedCountedAt,
+  isConcurrentReplay,
+  isReplayedEntry,
+} from './inventory-count-entry-replay.js';
 import { loadLineProgress } from './inventory-count-line-progress.js';
 import { assertEffectiveDateInRange } from './inventory-count-effective-date.js';
 import { resolveInventoryCountName } from './inventory-count-default-name.js';
@@ -46,6 +54,10 @@ import {
   type CountLineState,
 } from './inventory-count-posting.service.js';
 import { snapshotCountScope } from './inventory-count-scope.helpers.js';
+import {
+  filterZeroableUncountedLineIds,
+  loadStagingContextForLines,
+} from './inventory-count-staging.helpers.js';
 import {
   INVENTORY_COUNT_ACTOR_INCLUDE,
   INVENTORY_COUNT_INCLUDE,
@@ -257,25 +269,47 @@ export class InventoryCountService {
     assertStockQuantityWithinLimit(dto.quantity);
     const access = await this.access();
     const userId = await this.resolveUserId();
-    await this.prisma.$transaction(async (tx) => {
-      const count = await this.requireStatus(tx, access, id, [OPEN, COUNTING]);
-      const line = await tx.inventoryCountLine.findFirst({
-        where: { id: lineId, count_id: count.id, tenant_id: access.tenantId },
-        select: { id: true },
+    const request = { lineId, dto };
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        // Before the status check: a resend is answered even after the count was completed.
+        if (await isReplayedEntry(tx, access, request)) return;
+        const count = await this.requireStatus(tx, access, id, [
+          OPEN,
+          COUNTING,
+        ]);
+        const countedAt = parseAndAssertCountedAt(
+          clampQueuedCountedAt(dto),
+          count.opened_at,
+        );
+        const line = await tx.inventoryCountLine.findFirst({
+          where: { id: lineId, count_id: count.id, tenant_id: access.tenantId },
+          select: { id: true, recount_requested: true, updatedAt: true },
+        });
+        if (!line) {
+          throw new NotFoundException(
+            `Inventory count line ${lineId} not found`,
+          );
+        }
+        await assertQueuedEntryIsCurrent(tx, access, line, {
+          queued: dto.queued,
+          countedAt,
+        });
+        await claimEntry(tx, access, request);
+        if (count.status === OPEN) {
+          await transitionInventoryCount(tx, access, id, [OPEN], COUNTING);
+        }
+        await recordCountEntry(tx, access, {
+          lineId: line.id,
+          quantity: new Decimal(dto.quantity),
+          userId,
+          installationId: dto.installationId ?? null,
+          countedAt,
+        });
       });
-      if (!line) {
-        throw new NotFoundException(`Inventory count line ${lineId} not found`);
-      }
-      if (count.status === OPEN) {
-        await transitionInventoryCount(tx, access, id, [OPEN], COUNTING);
-      }
-      await recordCountEntry(tx, access, {
-        lineId: line.id,
-        quantity: new Decimal(dto.quantity),
-        userId,
-        installationId: dto.installationId ?? null,
-      });
-    });
+    } catch (error) {
+      if (!isConcurrentReplay(error, dto)) throw error;
+    }
     return this.load(this.prisma, access, id);
   }
 
@@ -312,7 +346,12 @@ export class InventoryCountService {
           count_id: id,
           counted_qty: null,
         },
-        select: { id: true },
+        select: {
+          id: true,
+          catalog_item_id: true,
+          location_id: true,
+          location: { select: { type: true } },
+        },
         orderBy: { id: 'asc' },
       });
       if (uncounted.length > 0 && !dto.uncountedAsZero) {
@@ -322,8 +361,11 @@ export class InventoryCountService {
           uncountedCount: String(uncounted.length),
         });
       }
+      const zeroLineIds = dto.uncountedAsZero
+        ? await filterZeroableUncountedLineIds(tx, access, uncounted)
+        : [];
       await recordZeroEntries(tx, access, {
-        lineIds: uncounted.map((line) => line.id),
+        lineIds: zeroLineIds,
         userId: dto.uncountedAsZero ? userId : null,
       });
       await transitionInventoryCount(tx, access, id, [COUNTING], COMPLETED, {
@@ -341,7 +383,8 @@ export class InventoryCountService {
         data: { recount_requested: false },
       });
       await this.auditCount(tx, id, 'inventory_count.complete', {
-        uncountedAsZeroCount: uncounted.length,
+        uncountedAsZeroCount: zeroLineIds.length,
+        skippedStagedCount: uncounted.length - zeroLineIds.length,
       });
     });
     return this.load(this.prisma, access, id);
@@ -470,17 +513,16 @@ export class InventoryCountService {
     if (!count) {
       throw new NotFoundException(`Inventory count ${id} not found`);
     }
-    const states = await this.posting.lineStates(
-      access,
-      id,
-      count.status,
-      count.count_number,
-    );
+    const [states, stagingContext] = await Promise.all([
+      this.posting.lineStates(access, id, count.status, count.count_number),
+      loadStagingContextForLines(client, access, count.lines),
+    ]);
     return serializeInventoryCount(
       count,
       undefined,
       states,
       await this.lineCosts(client, access, count, states),
+      stagingContext,
     );
   }
 

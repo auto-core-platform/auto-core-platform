@@ -9,7 +9,7 @@ import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { motionDurationMs } from "@/lib/motion-tokens";
-import { JobReservationLink } from "./JobReservationLink";
+import { LineJobTarget } from "./JobReservationLink";
 import { lineQuantityName } from "./receive-quantities";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
@@ -139,7 +139,7 @@ export function ItemNameCell({ item, name }: { item: PurchaseOrderItem; name: st
   return (
     <>
       {name}
-      {item.job_reservation ? <JobReservationLink job={item.job_reservation} /> : null}
+      <LineJobTarget item={item} />
     </>
   );
 }

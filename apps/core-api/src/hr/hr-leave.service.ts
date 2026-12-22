@@ -484,8 +484,20 @@ export class HrLeaveService {
       },
     });
 
-    const maskSick = user?.role !== 'OWNER' && user?.role !== 'ADMIN';
-    return rows.map((row) => toLeaveRequestDto(row, { maskSick }));
+    const canManageLeave = await callerHoldsPermission(
+      this.tenantContext,
+      this.permissionResolver,
+      'hr.leave.update',
+    );
+    const myEmployeeId = canManageLeave
+      ? null
+      : await this.resolveOptionalEmployeeId(tenantId);
+    return rows.map((row) =>
+      toLeaveRequestDto(row, {
+        maskSick: !canManageLeave,
+        maskNotes: !canManageLeave && row.employee_id !== myEmployeeId,
+      }),
+    );
   }
 
   async updateLeave(
@@ -1228,6 +1240,31 @@ export class HrLeaveService {
       },
       update: {},
     });
+  }
+
+  private async resolveOptionalEmployeeId(
+    tenantId: string,
+  ): Promise<string | null> {
+    const user = this.tenantContext.getAuthenticatedUser();
+    if (!user?.userId && !user?.email) {
+      return null;
+    }
+
+    const employee = await this.prisma.employee.findFirst({
+      where: {
+        tenant_id: tenantId,
+        is_active: true,
+        user: {
+          OR: [
+            ...(user.userId ? [{ firebaseUid: user.userId }] : []),
+            ...(user.email ? [{ email: user.email }] : []),
+          ],
+        },
+      },
+      select: { id: true },
+    });
+
+    return employee?.id ?? null;
   }
 
   private async resolvePostgresUserId(): Promise<string | null> {

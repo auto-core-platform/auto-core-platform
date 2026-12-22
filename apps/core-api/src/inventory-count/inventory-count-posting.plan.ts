@@ -14,11 +14,15 @@ export interface CountPostingLineInput {
   onHandAtCount: Decimal;
   currentOnHand: Decimal;
   currentReserved: Decimal;
+  /** Staged quantity for workshop orders in this bin (staging tote); posting cannot go below reserved + staged. */
+  currentStaged?: Decimal;
   /**
    * Another stocktake already booked an INVENTORY_COUNT adjustment on this
    * item/bin after the entry's ledger position (overlapping counts): its number.
    */
   countPostedSinceEntry?: string | null;
+  /** Net stock movement between counted_at and entry createdAt. */
+  movedBetweenCountAndEntry?: Decimal;
 }
 
 export interface CountPostingRow {
@@ -46,9 +50,9 @@ export interface CountPostingPlan {
 /**
  * Difference = counted − on-hand at the entry's ledger position, so moves
  * after the count entry stay in the books. A line whose result would fall
- * below reserved (which also covers below zero) blocks the whole posting, and
- * so does a line another stocktake already posted since the entry (it would
- * book the same difference twice).
+ * below reserved or staged (which also covers below zero) blocks the whole
+ * posting, and so does a line another stocktake already posted since the
+ * entry (it would book the same difference twice).
  */
 export function planInventoryCountPosting(
   lines: readonly CountPostingLineInput[],
@@ -70,7 +74,8 @@ export function planInventoryCountPosting(
     if (difference.isZero()) {
       continue;
     }
-    if (line.currentOnHand.add(difference).lt(line.currentReserved)) {
+    const minimumStock = line.currentReserved.add(line.currentStaged ?? 0);
+    if (line.currentOnHand.add(difference).lt(minimumStock)) {
       blocked.push({
         lineId: line.lineId,
         sku: line.sku,

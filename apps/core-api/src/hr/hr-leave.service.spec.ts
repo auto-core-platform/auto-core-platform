@@ -559,6 +559,80 @@ describe('HrLeaveService', () => {
         expect(row.leaveType).toBe('ABSENT');
         expect(row.note).toBeNull();
       });
+
+      it('redacts foreign notes, cancelReason and rejectReason on all leave types for SALES while keeping own notes visible', async () => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          userId: 'fb-sales',
+          email: 'sales@example.com',
+          role: 'SALES',
+        });
+        mockPrisma.employee.findFirst.mockResolvedValue({ id: 'emp-sales' });
+        mockPrisma.leaveRequest.findMany.mockResolvedValue([
+          {
+            ...rows[0],
+            id: 'foreign-special',
+            employee_id: 'emp-colleague',
+            leave_type: 'SPECIAL',
+            note: 'Arzttermin Gynäkologin',
+            cancel_reason: 'Verschoben',
+            reject_reason: 'Besetzung',
+          },
+          {
+            ...rows[0],
+            id: 'own-vacation',
+            employee_id: 'emp-sales',
+            leave_type: 'VACATION',
+            note: 'Familienurlaub',
+            cancel_reason: 'Selbst storniert',
+            reject_reason: 'Eigene Ablehnung',
+          },
+        ]);
+
+        const result = await service.listTeamLeave({});
+        expect(mockPrisma.employee.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+          }),
+        );
+        expect(result[0]).toMatchObject({
+          id: 'foreign-special',
+          leaveType: 'SPECIAL',
+          note: null,
+          cancelReason: null,
+          rejectReason: null,
+        });
+        expect(result[1]).toMatchObject({
+          id: 'own-vacation',
+          leaveType: 'VACATION',
+          note: 'Familienurlaub',
+          cancelReason: 'Selbst storniert',
+          rejectReason: 'Eigene Ablehnung',
+        });
+      });
+
+      it('keeps all notes, cancelReason and rejectReason visible for ADMIN/OWNER', async () => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          role: 'ADMIN',
+        });
+        mockPrisma.leaveRequest.findMany.mockResolvedValue([
+          {
+            ...rows[0],
+            id: 'foreign-special',
+            employee_id: 'emp-colleague',
+            leave_type: 'SPECIAL',
+            note: 'Pflegefreistellung Sohn Max',
+            cancel_reason: 'Verschoben',
+            reject_reason: 'Besetzung',
+          },
+        ]);
+
+        const [row] = await service.listTeamLeave({});
+        expect(row).toMatchObject({
+          note: 'Pflegefreistellung Sohn Max',
+          cancelReason: 'Verschoben',
+          rejectReason: 'Besetzung',
+        });
+      });
     });
 
     it('locks the employee and runs all checks and the write on the same transaction client', async () => {
