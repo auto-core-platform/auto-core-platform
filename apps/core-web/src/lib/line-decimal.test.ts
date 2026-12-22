@@ -17,6 +17,22 @@ describe('line decimal input', () => {
     expect(parseLineDecimal(kind, raw)).toEqual({ value, error: null })
   })
 
+  // The input table of AUT-3354 (sales order line, typed as written in Austria).
+  it.each<[LineDecimalKind, string, number]>([
+    ['price', '1.200', 1200],
+    ['price', '1.200,00', 1200],
+    ['price', '1200', 1200],
+    ['price', '1200,00', 1200],
+    ['price', '1.234,56', 1234.56],
+    ['price', '1234,56', 1234.56],
+    ['price', '12.5', 12.5],
+    ['qty', '1.500', 1500],
+    ['qty', '2.000', 2000],
+    ['qty', '1.234,5', 1234.5],
+  ])('AUT-3354: reads %s %j as %d', (kind, raw, value) => {
+    expect(parseLineDecimal(kind, raw)).toEqual({ value, error: null })
+  })
+
   it.each<[LineDecimalKind, string, string]>([
     ['price', '1e3', 'format'],
     ['price', '12,345', 'format'],
