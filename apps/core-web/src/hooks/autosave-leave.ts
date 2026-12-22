@@ -4,12 +4,15 @@ import { i18n } from '@/lib/i18n'
 import { guardedNavigation } from '@/lib/navigation-guard'
 import { getSaveErrorMessage } from '@/lib/save-error-message'
 
+/** A change not sent yet, with the save function of the record it was made on. */
+export type WaitingSave<TSnapshot> = { snapshot: TSnapshot; send: (snapshot: TSnapshot) => Promise<boolean> }
+
 /** What would be lost if the page went away now. */
 export type AutoSaveLeaveState<TSnapshot> = {
-  pending: { snapshot: TSnapshot } | null
+  pending: WaitingSave<TSnapshot> | null
   inFlight: Promise<boolean> | null
-  /** The latest save failed; it is tried once more on leave. */
-  failed: { snapshot: TSnapshot } | null
+  /** The latest save failed. It is only reported on leave, never sent again: the data may have moved on. */
+  failed: boolean
   /** The input is not saveable (markInvalid). */
   invalid: boolean
   /** The component is gone: a failure can only be reported with a link back. */
@@ -44,32 +47,31 @@ export function reportLeaveSaveError(error: unknown, returnPath: string) {
   showLeaveToast(i18n.t('common:documentSave.leaveError'), returnPath, getSaveErrorMessage(error))
 }
 
-/** Sends what is still unsaved after a running save, or says that invalid input was not saved. */
-function saveOnLeaving<TSnapshot>(
-  state: AutoSaveLeaveState<TSnapshot>,
-  save: (snapshot: TSnapshot) => Promise<boolean>,
-) {
+/** Sends the waiting change after a running save, or says what was not saved. */
+function saveOnLeaving<TSnapshot>(state: AutoSaveLeaveState<TSnapshot>) {
   if (state.invalid) showLeaveToast(i18n.t('common:documentSave.leaveInvalid'), state.returnPath)
 
-  const unsaved = state.pending ?? state.failed
+  const waiting = state.pending
   state.pending = null
-  if (!unsaved) return
+  if (!waiting) {
+    if (state.failed) showLeaveToast(i18n.t('common:documentSave.leaveError'), state.returnPath)
+    return
+  }
 
   if (!state.inFlight) {
-    void save(unsaved.snapshot)
+    void waiting.send(waiting.snapshot)
     return
   }
   state.queued = true
   void state.inFlight.then(() => {
     state.queued = false
-    return save(unsaved.snapshot)
+    return waiting.send(waiting.snapshot)
   })
 }
 
-type LeaveOptions<TSnapshot> = {
+type LeaveOptions = {
   enabled: boolean
   saveOnLeave: boolean
-  save: (snapshot: TSnapshot) => Promise<boolean>
   stopTimer: () => void
   abortInFlightSave: () => void
 }
@@ -77,7 +79,7 @@ type LeaveOptions<TSnapshot> = {
 /** Warns before the tab closes on unsaved input, and saves or reports it when the component goes away. */
 export function useSaveOnLeaving<TSnapshot>(
   stateRef: RefObject<AutoSaveLeaveState<TSnapshot>>,
-  options: LeaveOptions<TSnapshot>,
+  options: LeaveOptions,
 ) {
   const latestRef = useRef(options)
   useEffect(() => {
@@ -101,7 +103,7 @@ export function useSaveOnLeaving<TSnapshot>(
       // A running save is left to finish: aborting it would lose the change just as silently.
       if (latest.saveOnLeave && latest.enabled) {
         state.left = true
-        saveOnLeaving(state, latest.save)
+        saveOnLeaving(state)
       } else {
         state.pending = null
         latest.abortInFlightSave()
@@ -112,12 +114,16 @@ export function useSaveOnLeaving<TSnapshot>(
 
 /** Forgets what would be saved or reported on leave. */
 export function discardUnsaved<TSnapshot>(state: AutoSaveLeaveState<TSnapshot>) {
-  state.failed = null
+  state.failed = false
   state.invalid = false
 }
 
 /** The change that is waiting to be sent: its debounce timer, holding it and dropping it. */
-export function useWaitingSave<TSnapshot>(stateRef: RefObject<AutoSaveLeaveState<TSnapshot>>, enabled: boolean) {
+export function useWaitingSave<TSnapshot>(
+  stateRef: RefObject<AutoSaveLeaveState<TSnapshot>>,
+  enabled: boolean,
+  send: WaitingSave<TSnapshot>['send'],
+) {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const stopTimer = useCallback(() => {
@@ -143,10 +149,10 @@ export function useWaitingSave<TSnapshot>(stateRef: RefObject<AutoSaveLeaveState
     (snapshot: TSnapshot) => {
       if (!enabled) return
       clearPendingSave()
-      stateRef.current.pending = { snapshot }
+      stateRef.current.pending = { snapshot, send }
       stateRef.current.returnPath = currentPath()
     },
-    [clearPendingSave, enabled, stateRef],
+    [clearPendingSave, enabled, send, stateRef],
   )
 
   return { timerRef, stopTimer, cancelWaitingSave, clearPendingSave, holdSave }

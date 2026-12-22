@@ -1681,7 +1681,7 @@ function LegalEntityDetail({
     <div className="space-y-4">
       <LegalEntitySectionNav entityId={entity.id} section={section} />
       <div hidden={section !== 'invoice-data'}>
-        <LegalEntitySellerForm entity={entity} onSaved={onSaved} />
+        <LegalEntitySellerForm key={entity.id} entity={entity} onSaved={onSaved} />
       </div>
       <div hidden={section !== 'shop-supplies'}>
         <ShopSuppliesCard entity={entity} onSaved={onSaved} />
@@ -1701,7 +1701,7 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
   const updateMutation = useUpdateLegalEntity()
   const [name, setName] = React.useState('')
   const [countryIso, setCountryIso] = React.useState<'AT' | 'DE'>('AT')
-  const { selectedEntityId, section, selectedEntity, setSelectedEntity, openEntity } =
+  const { selectedEntityId, section, selectedEntity, setSelectedEntity, updateSelectedEntity, openEntity } =
     useSelectedLegalEntity(entities, initialEntityId)
   const [nameError, setNameError] = React.useState<string | null>(null)
   const [deactivateTarget, setDeactivateTarget] = React.useState<LegalEntityRecord | null>(null)
@@ -1815,7 +1815,7 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
       ) : null}
 
       {selectedEntity && selectedEntity.id === selectedEntityId ? (
-        <LegalEntityDetail entity={selectedEntity} section={section} onSaved={setSelectedEntity} />
+        <LegalEntityDetail entity={selectedEntity} section={section} onSaved={updateSelectedEntity} />
       ) : null}
     </div>
   )

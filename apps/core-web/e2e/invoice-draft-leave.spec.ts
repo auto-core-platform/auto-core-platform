@@ -62,6 +62,12 @@ async function waitForToast(page: Page) {
   await page.waitForTimeout(600)
 }
 
+/** The saved price is the evidence, and on a phone it starts below the fold. */
+async function showPrice(page: Page) {
+  await priceField(page).evaluate((field) => field.scrollIntoView({ block: 'center', inline: 'center' }))
+  await expect(priceField(page)).toBeInViewport({ ratio: 1 })
+}
+
 async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
@@ -77,6 +83,7 @@ test.describe('Leaving the invoice draft right after an edit (AUT-3322)', () => 
     await expect(page).toHaveURL(/\/sales-orders\/so-leave-1$/)
     await expect.poll(() => savedPrices).toEqual([33])
     await openDraft(page, '33')
+    await showPrice(page)
     await attach(page, testInfo, 'invoice-draft-leave-back-link-saved-de-375')
   })
 
@@ -97,6 +104,7 @@ test.describe('Leaving the invoice draft right after an edit (AUT-3322)', () => 
     await expect(page).toHaveURL(/\/sales\/invoices$/)
     await expect.poll(() => savedPrices).toEqual([33])
     await openDraft(page, '33')
+    await showPrice(page)
     await attach(page, testInfo, 'invoice-draft-leave-browser-back-saved-de-375')
   })
 
@@ -110,6 +118,7 @@ test.describe('Leaving the invoice draft right after an edit (AUT-3322)', () => 
     await expect(page).toHaveURL(/\/sales\/invoices$/)
     await expect.poll(() => savedPrices).toEqual([33])
     await openDraft(page, '33')
+    await showPrice(page)
     await attach(page, testInfo, 'invoice-draft-leave-menu-saved-de-1280')
   })
 
@@ -136,6 +145,12 @@ test.describe('Leaving the invoice draft right after an edit (AUT-3322)', () => 
     await expect(page.getByText(deCommon.documentSave.leaveError)).toBeVisible()
     await waitForToast(page)
     await attach(page, testInfo, 'invoice-draft-leave-save-failed-de-375')
+    const touchTarget = await page.locator('[data-sonner-toast] [data-close-button]').evaluate((button) => {
+      const area = getComputedStyle(button, '::after')
+      return { width: parseFloat(area.width), height: parseFloat(area.height) }
+    })
+    expect(touchTarget.width).toBeGreaterThanOrEqual(44)
+    expect(touchTarget.height).toBeGreaterThanOrEqual(44)
     await page.getByRole('button', { name: deCommon.documentSave.leaveBack }).click()
     await expect(page).toHaveURL(new RegExp(`${EDIT_PATH}$`))
   })

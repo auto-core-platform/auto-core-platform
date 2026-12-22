@@ -77,8 +77,8 @@ describe('useDebouncedAutoSave on leave', () => {
     expect(assign).toHaveBeenCalledWith('/sales/invoices/inv-1/edit')
   })
 
-  it('tries a save that had failed once more when the page is left', async () => {
-    const save = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined)
+  it('reports a failed save on leave without sending it again, as the data may have moved on', async () => {
+    const save = vi.fn().mockRejectedValue(new Error('offline'))
     const { result, unmount } = render({ save, onError: vi.fn() })
     act(() => void result.current.triggerAutoSave('33'))
     await settle()
@@ -87,8 +87,56 @@ describe('useDebouncedAutoSave on leave', () => {
     unmount()
     await settle()
 
-    expect(save).toHaveBeenCalledTimes(2)
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(toast.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends a waiting change through the save of the record it was made on', async () => {
+    const saveA = vi.fn().mockResolvedValue(undefined)
+    const saveB = vi.fn().mockResolvedValue(undefined)
+    const { result, rerender, unmount } = renderHook(({ save }) => useDebouncedAutoSave<string>({ save }), {
+      initialProps: { save: saveA },
+    })
+    act(() => void result.current.triggerAutoSave('33'))
+
+    rerender({ save: saveB })
+    unmount()
+    await settle()
+
+    expect(saveA).toHaveBeenCalledTimes(1)
+    expect(saveB).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a failed', true],
+    ['a waiting', false],
+  ])('neither sends nor reports %s change that another save has stored', async (_, fails) => {
+    const save = vi.fn().mockRejectedValue(new Error('offline'))
+    const { result, unmount } = render({ save, onError: vi.fn() })
+    act(() => void result.current.triggerAutoSave('33'))
+    if (fails) await settle()
+
+    act(() => result.current.coverUnsaved()())
+    unmount()
+    await settle()
+
+    expect(save).toHaveBeenCalledTimes(fails ? 1 : 0)
     expect(toast.error).not.toHaveBeenCalled()
+    expect(result.current.saveStatus).toBe(fails ? 'saved' : 'idle')
+  })
+
+  it('keeps a change made after the other save started', async () => {
+    const save = vi.fn().mockResolvedValue(undefined)
+    const { result, unmount } = render({ save })
+    act(() => void result.current.triggerAutoSave('33'))
+    let covered = () => {}
+    act(() => void (covered = result.current.coverUnsaved()))
+    act(() => void result.current.triggerAutoSave('44'))
+
+    act(() => covered())
+    unmount()
+
+    expect(save).toHaveBeenCalledWith('44', expect.anything())
   })
 
   it('reports invalid input instead of saving it', async () => {

@@ -138,7 +138,7 @@ export function useInvoiceDraftAutosave({
 
   const isValid = editor.isValid
   const enabled = Boolean(!readOnly && invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
-  const { saveStatus, triggerAutoSave, holdSave, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, holdSave, coverUnsaved, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
     save: saveDraft,
     enabled,
     shouldSave,
@@ -173,5 +173,5 @@ export function useInvoiceDraftAutosave({
     triggerAutoSave(payload)
   }, [buildPayload, triggerAutoSave, holdSave, markInvalid, markIdle, isValid, paused, editor.date, editor.dueDate])
 
-  return { saveStatus, clearPendingSave, abortInFlightSave }
+  return { saveStatus, clearPendingSave, abortInFlightSave, coverUnsaved }
 }

@@ -433,6 +433,8 @@ export async function executePostPurchaseBill(params: {
   }
   /** Saves a waiting or running autosave first; the post below then sends the final state. */
   flush: () => Promise<boolean>
+  /** The save before posting stores everything, so an earlier failed autosave is obsolete. */
+  clearPendingSave: () => void
   onSuccess: (invoice: PurchaseInvoice) => void
   setIsPosting: (val: boolean) => void
   onInvalid?: () => void
@@ -456,6 +458,7 @@ export async function executePostPurchaseBill(params: {
         params.savedSkonto,
       ),
     })
+    params.clearPendingSave()
     const posted = await params.postMutation.mutateAsync({
       id: params.initialId,
       acknowledgeTotalDifference: params.acknowledgeTotalDifference,
@@ -791,6 +794,7 @@ type SubmitParams = {
     deleteLineMutation: ReturnType<typeof useDeletePurchaseInvoiceLine>
   }
   flush: Parameters<typeof executePostPurchaseBill>[0]['flush']
+  clearPendingSave: () => void
   onSuccess: Parameters<typeof executePostPurchaseBill>[0]['onSuccess']
   onInvalid: Parameters<typeof executePostPurchaseBill>[0]['onInvalid']
 }
@@ -827,6 +831,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       updateMutation,
       postMutation,
       flush: params.flush,
+      clearPendingSave: params.clearPendingSave,
       onSuccess: params.onSuccess,
       setIsPosting,
       onInvalid: params.onInvalid,
@@ -952,6 +957,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     acknowledgeTotalDifference: Boolean(totalDifference),
     mutations: { createMutation, updateMutation, postMutation, deleteLineMutation },
     flush,
+    clearPendingSave,
     onSuccess,
     onInvalid: required.handleInvalid,
   })

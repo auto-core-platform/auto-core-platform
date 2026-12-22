@@ -89,13 +89,13 @@ async function executeSave<TSnapshot>(snapshot: TSnapshot, ctx: SaveContext<TSna
   )
   if (outcome.kind === 'failed') {
     ctx.track.lastOk = false
-    ctx.track.failed = { snapshot }
+    ctx.track.failed = true
     ctx.setSaveStatus('error')
     reportFailedSave(outcome.error, ctx.track, ctx.onError)
   }
   if (outcome.kind === 'saved') {
     ctx.track.lastOk = true
-    ctx.track.failed = null
+    ctx.track.failed = false
     ctx.setSaveStatus('saved')
   }
   return outcome.kind === 'saved'
@@ -151,15 +151,13 @@ export function useDebouncedAutoSave<TSnapshot>({
   const trackRef = useRef<SaveTracking<TSnapshot>>({
     pending: null,
     inFlight: null,
-    failed: null,
+    failed: false,
     invalid: false,
     left: false,
     queued: false,
     returnPath: '',
     lastOk: isOkStatus(initialStatus),
   })
-
-  const { timerRef, stopTimer, cancelWaitingSave, clearPendingSave, holdSave } = useWaitingSave(trackRef, enabled)
 
   const abortInFlightSave = useCallback(() => {
     abortControllerRef.current?.abort()
@@ -184,6 +182,12 @@ export function useDebouncedAutoSave<TSnapshot>({
   const performAutoSave = useCallback(
     (snapshot: TSnapshot): Promise<boolean> => trackInFlight(trackRef.current, runSave(snapshot)),
     [runSave],
+  )
+
+  const { timerRef, stopTimer, cancelWaitingSave, clearPendingSave, holdSave } = useWaitingSave(
+    trackRef,
+    enabled,
+    performAutoSave,
   )
 
   const triggerAutoSave = useCallback(
@@ -223,10 +227,26 @@ export function useDebouncedAutoSave<TSnapshot>({
   useSaveOnLeaving(trackRef, {
     enabled,
     saveOnLeave,
-    save: performAutoSave,
     stopTimer,
     abortInFlightSave,
   })
+
+  /**
+   * For a save that stores the same data another way: call before it, and run the result once it succeeded.
+   * The change that was waiting or had failed by then is stored, so it is neither sent nor reported later.
+   */
+  const coverUnsaved = useCallback(() => {
+    const covered = trackRef.current.pending
+    return () => {
+      const track = trackRef.current
+      if (covered && track.pending === covered) cancelWaitingSave()
+      if (track.failed) {
+        track.failed = false
+        track.lastOk = true
+        setSaveStatus('saved')
+      }
+    }
+  }, [cancelWaitingSave])
 
   const markIdle = useCallback(() => {
     trackRef.current.invalid = false
@@ -253,6 +273,7 @@ export function useDebouncedAutoSave<TSnapshot>({
     saveStatus,
     triggerAutoSave,
     holdSave,
+    coverUnsaved,
     flush,
     clearPendingSave,
     abortInFlightSave,
