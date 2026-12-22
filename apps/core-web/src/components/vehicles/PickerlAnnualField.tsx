@@ -5,24 +5,25 @@ import { InfoHint } from '@/components/ui/info-hint'
 
 type PickerlAnnualFieldProps = {
   checked: boolean
-  /** A returned promise keeps the box disabled until the save finished; its error is reported by the caller. */
+  /** A rejected promise restores the stored value; the caller reports the error. */
   onChange: (next: boolean) => void | Promise<void>
 }
 
 /** "Jährlich fällig" switch of a vehicle (AUT-3664); shown to Austrian businesses only. */
 export function PickerlAnnualField({ checked, onChange }: PickerlAnnualFieldProps) {
   const { t } = useTranslation('vehicles')
-  const [saving, setSaving] = useState(false)
+  // The chosen value stays shown, and the box disabled, until the refetched vehicle carries it.
+  const [pending, setPending] = useState<boolean | null>(null)
   const id = useId()
+  if (pending !== null && pending === checked) setPending(null)
 
   const change = async (next: boolean) => {
-    setSaving(true)
+    setPending(next)
     try {
       await onChange(next)
     } catch {
-      // The save already showed its error; the box keeps the stored value.
-    } finally {
-      setSaving(false)
+      // The save already showed its error; the box goes back to the stored value.
+      setPending(null)
     }
   }
 
@@ -31,8 +32,8 @@ export function PickerlAnnualField({ checked, onChange }: PickerlAnnualFieldProp
       <label htmlFor={id} className="flex min-h-11 items-center gap-3">
         <Checkbox
           id={id}
-          checked={checked}
-          disabled={saving}
+          checked={pending ?? checked}
+          disabled={pending !== null}
           onCheckedChange={(next) => void change(next === true)}
         />
         <span>{t('pickerlAnnual.label')}</span>

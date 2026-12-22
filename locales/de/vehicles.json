@@ -184,7 +184,7 @@
     "statusDueSoon": "Bald fällig",
     "statusOverdue": "Abgelaufen",
     "statusInGrace": "In Nachfrist",
-    "statusInfo": "Bald fällig: Fälligkeitsmonat läuft (ab 1 Monat vorher). In Nachfrist: Monat vorbei, Toleranz läuft bis „Spätestens bis“. Abgelaufen: keine gültige Plakette mehr, das Fahrzeug darf so nicht fahren.",
+    "statusInfo": "Bald fällig: Fälligkeitsmonat läuft oder steht kurz bevor. In Nachfrist: Monat vorbei, Toleranz läuft bis „Spätestens bis“. Abgelaufen: keine gültige Plakette mehr, das Fahrzeug darf so nicht fahren.",
     "statusInfoAria": "Status erklärt",
     "graceRemaining_one": "noch {{count}} Tag",
     "graceRemaining_other": "noch {{count}} Tage",

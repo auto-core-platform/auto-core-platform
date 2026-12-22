@@ -2,7 +2,7 @@
 -- month without an inspection record is then EZ + 12 months under both rule sets.
 ALTER TABLE "vehicles" ADD COLUMN "pickerl_annual" BOOLEAN NOT NULL DEFAULT false;
 
--- New parameter, so the old four-argument signature is dropped rather than replaced.
+-- New parameter, so the old three-argument signature is dropped rather than replaced.
 DROP FUNCTION acp_pickerl_due_state(TEXT, TEXT, DATE);
 
 CREATE OR REPLACE FUNCTION acp_pickerl_due_state(

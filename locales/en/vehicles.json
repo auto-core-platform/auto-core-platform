@@ -184,7 +184,7 @@
     "statusDueSoon": "Due soon",
     "statusOverdue": "Expired",
     "statusInGrace": "In grace period",
-    "statusInfo": "Due soon: due month running (from 1 month before). In grace period: month over, tolerance runs until “Latest by”. Expired: no valid sticker, the vehicle must not be driven.",
+    "statusInfo": "Due soon: due month running or about to start. In grace period: month over, tolerance runs until “Latest by”. Expired: no valid sticker, the vehicle must not be driven.",
     "statusInfoAria": "Status explained",
     "graceRemaining_one": "{{count}} day left",
     "graceRemaining_other": "{{count}} days left",

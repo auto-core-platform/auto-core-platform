@@ -7,17 +7,18 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 const box = () => screen.getByRole('checkbox', { name: 'pickerlAnnual.label' })
 
 describe('PickerlAnnualField (AUT-3664)', () => {
-  it('reports the new value and stays disabled while saving', async () => {
-    let finish: () => void = () => undefined
-    const onChange = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)))
-    render(<PickerlAnnualField checked={false} onChange={onChange} />)
+  it('shows the chosen value and stays disabled until the refetched vehicle carries it', async () => {
+    const onChange = vi.fn(() => Promise.resolve())
+    const { rerender } = render(<PickerlAnnualField checked={false} onChange={onChange} />)
 
     fireEvent.click(box())
 
     expect(onChange).toHaveBeenCalledWith(true)
+    await waitFor(() => expect(box()).toBeChecked())
     expect(box()).toBeDisabled()
-    finish()
-    await waitFor(() => expect(box()).toBeEnabled())
+    rerender(<PickerlAnnualField checked onChange={onChange} />)
+    expect(box()).toBeEnabled()
+    expect(box()).toBeChecked()
   })
 
   it('keeps the stored value when the save fails', async () => {
