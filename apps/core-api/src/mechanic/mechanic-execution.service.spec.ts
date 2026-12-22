@@ -58,6 +58,9 @@ describe('MechanicExecutionService', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     (mockPrisma.partsReservation.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.workshopInspectionItem.findMany as jest.Mock).mockResolvedValue(
+      [],
+    );
     (mockPrisma.workshopOrder.findFirst as jest.Mock).mockResolvedValue({
       status: 'INTAKE',
       site_id: 'site-1',
@@ -730,6 +733,23 @@ describe('MechanicExecutionService', () => {
         code: 'LABOR_ENTRY_ALREADY_OPEN',
         runningTaskId: 'other-task',
       });
+    });
+
+    it('answers 422 when a parallel start of the same task commits between the reads (AUT-3189)', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeStartableTask(),
+      );
+      (mockPrisma.laborEntry.findFirst as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'winner-entry',
+          workshop_task_id: TASK_ID,
+          workshop_task: { status: WorkshopTaskStatus.IN_PROGRESS },
+        });
+
+      await expect(
+        service.startTask(MECHANIC_ID, TASK_ID),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
     });
 
     it('closes a stuck time on a task the office moved off IN_PROGRESS and starts (AUT-3185)', async () => {
@@ -2239,7 +2259,11 @@ describe('MechanicExecutionService', () => {
         });
 
         expect(mockAtp.reserveOnHand).toHaveBeenCalledWith(
-          { stockId: 'stock-1', quantity: new Prisma.Decimal(2) },
+          {
+            stockId: 'stock-1',
+            quantity: new Prisma.Decimal(2),
+            siteId: 'site-1',
+          },
           mockPrisma,
         );
         expect(mockPrisma.partsReservation.create).toHaveBeenCalledWith({

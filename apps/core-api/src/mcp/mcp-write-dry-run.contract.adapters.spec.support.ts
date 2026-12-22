@@ -173,6 +173,9 @@ export function buildRealAdapterServices(): RealAdapterServices {
     workshopTaskLineItem: {
       findMany: jest.fn().mockResolvedValue([]),
     },
+    workshopInspectionItem: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     workshopEstimate: {
       findFirst: jest.fn().mockResolvedValue(null),
     },
