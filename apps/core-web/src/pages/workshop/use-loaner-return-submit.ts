@@ -82,7 +82,7 @@ export function useLoanerReturnSubmit({ booking, preview, costForm, values, vali
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    const drafts = booking ? validate() : null
+    const drafts = validate()
     if (!booking || !drafts) return
     try {
       const result = await returnLoaner.mutateAsync({

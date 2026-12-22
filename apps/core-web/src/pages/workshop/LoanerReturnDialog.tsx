@@ -3,6 +3,7 @@ import { useLoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -58,9 +59,11 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
             ) : null}
             <LoanerReturnFormFields form={form} booking={booking} preview={preview} previewFailed={previewFailed} />
             <DialogFooter className='gap-2 sm:gap-0'>
-              <Button type='button' variant='outline' onClick={discard.requestClose}>
-                {t('actions.cancel')}
-              </Button>
+              <DialogClose asChild>
+                <Button type='button' variant='outline'>
+                  {t('actions.cancel')}
+                </Button>
+              </DialogClose>
               <Button type='submit' className='h-11 px-6 text-base' disabled={isPending || previewFailed}>
                 {t('loaner.saveReturn')}
               </Button>
