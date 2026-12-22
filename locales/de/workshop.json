@@ -199,9 +199,10 @@
       "present": "da seit {{time}}",
       "paused": "Pause",
       "atDoctor": "Beim Arzt",
-      "onLeave": "Urlaub bis {{date}}",
-      "onLeaveHalfDay": "Urlaub bis {{date}} ({{part}})",
+      "onLeave": "Abwesend bis {{date}}",
+      "onLeaveHalfDay": "Abwesend bis {{date}} ({{part}})",
       "notPresent": "noch nicht da",
+      "leaveAssigned": "{{name}}: {{status}} – zugewiesen",
       "absentAssigned": "{{name}} ist abwesend ({{status}}). Zugewiesen."
     },
     "loadError": {
