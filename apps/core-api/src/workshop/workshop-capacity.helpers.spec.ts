@@ -141,6 +141,7 @@ describe('workshop-capacity.helpers', () => {
           mechanicCount: null,
           presentMechanicCount: null,
           absentMechanicNames: [],
+          absentMechanics: [],
         },
         {
           date: '2026-10-26',
@@ -157,6 +158,7 @@ describe('workshop-capacity.helpers', () => {
           mechanicCount: null,
           presentMechanicCount: null,
           absentMechanicNames: [],
+          absentMechanics: [],
         },
       ]);
     });

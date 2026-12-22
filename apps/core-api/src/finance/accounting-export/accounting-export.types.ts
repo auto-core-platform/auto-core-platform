@@ -15,7 +15,10 @@ export type AccountingExportBlockerCode =
   | 'PURCHASE_NUMBER_UNWRITABLE'
   | 'EXPORT_AMOUNT_UNWRITABLE'
   | 'PURCHASE_PROFILE_UNSUPPORTED'
-  | 'PURCHASE_TAX_RATE_UNSUPPORTED';
+  | 'PURCHASE_TAX_RATE_UNSUPPORTED'
+  | 'PURCHASE_EXPORT_TAX_KEY_MISSING'
+  | 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING'
+  | 'PURCHASE_RATED_LINE_NOT_EXPORTABLE';
 
 export type AccountingExportBlocker = {
   code: AccountingExportBlockerCode;
@@ -100,6 +103,8 @@ export type AccountingExportCandidate = {
   snapshotHash: string;
   rows: AccountingExportBookingRow[];
   blockers: AccountingExportBlocker[];
+  /** Incoming bill with an IG/§ 13b line without a stored rate: 19 % is assumed. */
+  exportTaxRateAssumed?: boolean;
   /** Customer name from the frozen snapshot (readiness list only). */
   partyName?: string | null;
   /** Signed gross total from the frozen snapshot; credit notes are negative. */

@@ -166,6 +166,7 @@ describe('WorkshopPlannerService', () => {
             startOn: '2026-08-24',
             endOn: '2026-08-26',
             leaveId: 'leave-1',
+            dayPart: 'FULL',
           },
           {
             employeeId: 'employee-2',
@@ -173,6 +174,7 @@ describe('WorkshopPlannerService', () => {
             startOn: '2026-08-25',
             endOn: '2026-08-27',
             leaveId: 'leave-2',
+            dayPart: 'FULL',
           },
         ],
       }),
@@ -211,6 +213,7 @@ describe('WorkshopPlannerService', () => {
         employee_id: true,
         start_on: true,
         end_on: true,
+        day_part: true,
         employee: { select: { id: true, name: true } },
       },
       orderBy: [{ start_on: 'asc' }, { employee_id: 'asc' }],
@@ -244,6 +247,7 @@ describe('WorkshopPlannerService', () => {
         startOn: '2026-08-24',
         endOn: '2026-08-26',
         leaveId: 'leave-negative-offset',
+        dayPart: 'FULL',
       },
     ]);
   });
