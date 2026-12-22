@@ -181,7 +181,10 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
         bearers[role],
         await route.body?.(),
       ).expect(403);
-      expect(res.body).toMatchObject({ statusCode: 403, code: 'FORBIDDEN_PERMISSION' });
+      expect(res.body).toMatchObject({
+        statusCode: 403,
+        code: 'FORBIDDEN_PERMISSION',
+      });
     });
   });
 
@@ -191,7 +194,10 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
       const res = await call(route.method, route.url(), bearers.SALES).expect(
         403,
       );
-      expect(res.body).toMatchObject({ statusCode: 403, code: 'FORBIDDEN_PERMISSION' });
+      expect(res.body).toMatchObject({
+        statusCode: 403,
+        code: 'FORBIDDEN_PERMISSION',
+      });
     });
 
     it('serves detail, list and stock age without any cost or margin field', async () => {
@@ -391,6 +397,53 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
         }
       },
     );
+
+    it('omits the margin snapshot of a sold vehicle on vehicle and customer detail', async () => {
+      const { received } = await suite.createAndReceive({
+        vin: vin('SOLDEK'),
+        sellerType: 'CUSTOMER',
+        price: 9000,
+      });
+      const soldId = received.vehicle_id as string;
+      const sale = await call('post', '/api/vehicle-sales', bearers.ADMIN, {
+        vehicle_id: soldId,
+        customer_id: suite.buyerId,
+        sale_price: 12000,
+      }).expect(201);
+      await call(
+        'post',
+        `/api/vehicle-sales/${sale.body.id as string}/finalize`,
+        bearers.ADMIN,
+      ).expect(201);
+      const invoice = await suite.prisma.invoice.findFirstOrThrow({
+        where: { tenant_id: suite.tenantId, vehicle_id: soldId },
+      });
+      expect(invoice.snapshot).toMatchObject({
+        margin: { cost_basis: '9000.00' },
+      });
+
+      for (const url of [
+        `/api/vehicles/${soldId}`,
+        `/api/customers/${suite.buyerId}`,
+      ]) {
+        for (const role of ['SALES', 'ADMIN'] as const) {
+          const res = await call('get', url, bearers[role]).expect(200);
+          expect(res.body.invoices).toHaveLength(1);
+          expect(res.body.invoices[0]).not.toHaveProperty('snapshot');
+          if (role === 'SALES') {
+            expect(JSON.stringify(res.body)).not.toMatch(
+              /cost_basis|margin_tax|purchase_price/,
+            );
+          }
+        }
+      }
+      const admin = await call(
+        'get',
+        `/api/vehicles/${soldId}`,
+        bearers.ADMIN,
+      ).expect(200);
+      expect(Number(admin.body.sales[0].cost_basis_snapshot)).toBe(9000);
+    });
 
     it('does not serve a purchase or vehicle of another tenant', async () => {
       const foreign = `Bearer ${suite.otherAuthToken}`;

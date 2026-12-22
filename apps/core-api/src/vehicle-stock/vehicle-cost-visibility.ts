@@ -78,9 +78,16 @@ type KeyRule = (
   ownerKey: string,
 ) => boolean;
 
+/** The margin block of an invoice snapshot (margin scheme) repeats the Einstand and the VAT on the margin. */
+const SNAPSHOT_MARGIN_KEYS: ReadonlySet<string> = new Set([
+  'cost_basis',
+  'margin_tax',
+]);
+
 /** `purchase_price` is the vehicle purchase price, except on `trade_in_purchase` (the allowance) and allowed drafts. */
 function isRawCost(keepDraftPrice: boolean): KeyRule {
   return (key, owner, ownerKey) => {
+    if (ownerKey === 'margin' && SNAPSHOT_MARGIN_KEYS.has(key)) return true;
     if (key !== 'purchase_price') return EINSTAND_KEYS.has(key);
     if (ownerKey === 'trade_in_purchase') return false;
     return !(keepDraftPrice && owner.status === 'DRAFT');

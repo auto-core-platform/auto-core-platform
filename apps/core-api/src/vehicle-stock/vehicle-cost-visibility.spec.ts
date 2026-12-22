@@ -128,10 +128,7 @@ describe('VehicleCostVisibility.redact', () => {
     const { service } = visibility(['vehicle_purchase.create']);
     await expect(
       service.redact([purchase('DRAFT'), purchase('CANCELLED')]),
-    ).resolves.toEqual([
-      purchase('DRAFT'),
-      { id: 'p1', status: 'CANCELLED' },
-    ]);
+    ).resolves.toEqual([purchase('DRAFT'), { id: 'p1', status: 'CANCELLED' }]);
   });
 
   it('returns the body unchanged with vehicle_stock.cost.read', async () => {
@@ -144,6 +141,19 @@ describe('VehicleCostVisibility.redact', () => {
     const other = { items: [{ purchase_order: 'PO-1' }], at: new Date(0) };
     await expect(service.redact(other)).resolves.toBe(other);
     expect(resolver.resolve).not.toHaveBeenCalled();
+  });
+});
+
+describe('invoice snapshot margin block', () => {
+  it('loses cost basis and margin VAT without the permission', async () => {
+    const { service } = visibility([]);
+    await expect(
+      service.redact({
+        snapshot: {
+          margin: { cost_basis: '23500.00', margin_tax: '10.00', rate: '20' },
+        },
+      }),
+    ).resolves.toEqual({ snapshot: { margin: { rate: '20' } } });
   });
 });
 

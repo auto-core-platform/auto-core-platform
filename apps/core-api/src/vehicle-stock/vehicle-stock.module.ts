@@ -87,6 +87,7 @@ import {
     VehicleMediaService,
   ],
   exports: [
+    VehicleCostVisibility,
     VehicleLedgerService,
     VehicleSaleService,
     VehicleStockReportsService,
