@@ -136,9 +136,11 @@ export function orderItemsToForm(
     quantity: Number(item.quantity),
     unit_price: Number(item.unit_price),
     ...(item.tax_rate == null ? {} : { tax_rate: Number(item.tax_rate) }),
+    // The type select shows "%" by default, so the form has to hold it; without a value nothing is sent.
+    line_discount_type: item.line_discount_type ?? 'PERCENTAGE',
     // A stored discount has to reach the form, otherwise the next save would clear it.
     ...(item.line_discount_type && item.line_discount_value != null && String(item.line_discount_value).trim() !== ''
-      ? { line_discount_type: item.line_discount_type, line_discount_value: item.line_discount_value }
+      ? { line_discount_value: item.line_discount_value }
       : {}),
   }))
 }

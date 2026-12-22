@@ -12,7 +12,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
-import type { SalesOrderForm } from './sales-order-form'
+import { hasInvalidLines, type SalesOrderForm } from './sales-order-form'
 import { findLineProblem, type LineProblem } from './sales-order-line-problem'
 
 type Blocked = { proceed: () => void; problem: LineProblem | null }
@@ -33,7 +33,11 @@ export function useSalesOrderLeaveGuard(
   const [blocked, setBlocked] = useState<Blocked | null>(null)
   const focusId = useRef<string | null>(null)
 
-  useUnsavedLeaveGuard(draft.hasUnsavedEntries, (proceed) => {
+  // An invalid entry can leave the payload unchanged (an unreadable discount is left out): it is unsaved too.
+  const hasUnsaved = () =>
+    draft.hasUnsavedEntries() || (form.formState.isDirty && hasInvalidLines(form.getValues('items')))
+
+  useUnsavedLeaveGuard(hasUnsaved, (proceed) => {
     // An invalid line makes flush() resolve false without sending anything.
     void draft.flush().then((saved) => {
       if (saved) proceed()

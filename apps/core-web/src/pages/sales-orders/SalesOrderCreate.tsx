@@ -341,7 +341,7 @@ export function SalesOrderLinesCard({
 
   const addFreeLine = (description: string) =>
     append(
-      { description, quantity: 1, unit_price: 0 },
+      { description, quantity: 1, unit_price: 0, line_discount_type: 'PERCENTAGE' },
       { focusName: `items.${fields.length}.unit_price` },
     )
 
