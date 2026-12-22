@@ -84,7 +84,7 @@ export function useDiagnosticsAutosave({
     }
   }, [cancelPendingSave])
 
-  const { persist, flushAndSaveNotes, flushPendingNotes } = useNotesSaveQueue({
+  const { persist, flushAndSaveNotes: saveCurrentNotes, flushPendingNotes } = useNotesSaveQueue({
     taskId,
     notesValueRef,
     serverNotesRef,
@@ -93,6 +93,16 @@ export function useDiagnosticsAutosave({
     setSaveState,
   })
   useNotesAutoFlush(flushPendingNotes.run, saveState === 'error' && flushPendingNotes.retryable)
+
+  /** Saves the notes now; `replacement` puts that text into the field first. */
+  const flushAndSaveNotes = useCallback(async (replacement?: string): Promise<void> => {
+    if (replacement !== undefined) {
+      setNotesValue(replacement)
+      notesValueRef.current = replacement
+      draft.save(replacement, serverNotesRef.current)
+    }
+    await saveCurrentNotes()
+  }, [saveCurrentNotes, draft, serverNotesRef])
 
   const handleNotesChange = (value: string) => {
     // Set at once: a flush right after the last keystroke must see it.

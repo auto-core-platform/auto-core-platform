@@ -284,7 +284,7 @@ function useNotesFlushState(flushPendingNotes: () => Promise<boolean>) {
 
   const busy = (...requests: { isPending: boolean }[]) => savingNotes || requests.some((request) => request.isPending)
 
-  return { flushNotes, busy }
+  return { savingNotes, flushNotes, busy }
 }
 
 export function useTaskLifecycle({
@@ -310,7 +310,7 @@ export function useTaskLifecycle({
   const [clockInForSwitch, setClockInForSwitch] = useState(false)
   const queryClient = useQueryClient()
   const [justCompleted, setJustCompleted] = useState(false)
-  const { flushNotes, busy } = useNotesFlushState(flushPendingNotes)
+  const { savingNotes, flushNotes, busy } = useNotesFlushState(flushPendingNotes)
 
   const openSwitchDialog = () => {
     setSelectedSwitchReason(null)
@@ -425,8 +425,9 @@ export function useTaskLifecycle({
     switchTask,
     pauseTask,
     completeTask,
+    savingNotes,
     pending: {
-      start: busy(startTask),
+      start: busy(startTask, switchTask),
       switch: busy(switchTask, startTask),
       pause: busy(pauseTask),
       complete: busy(completeTask),

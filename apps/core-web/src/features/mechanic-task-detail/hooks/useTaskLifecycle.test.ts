@@ -234,7 +234,7 @@ describe('useTaskLifecycle', () => {
         await result.current.handlePauseConfirm('OTHER', 'Bühne belegt')
       })
 
-      expect(mockFlushPendingNotes).toHaveBeenCalled()
+      expect(mockFlushPendingNotes).toHaveBeenCalledOnce()
       expect(mockPauseMutateAsync).toHaveBeenCalledWith({
         taskId: TASK_ID,
         payload: { pauseReason: 'OTHER', pauseNote: 'Bühne belegt' },
@@ -255,7 +255,7 @@ describe('useTaskLifecycle', () => {
         await result.current.handlePauseConfirm('WAITING_PARTS')
       })
 
-      expect(mockFlushPendingNotes).toHaveBeenCalled()
+      expect(mockFlushPendingNotes).toHaveBeenCalledOnce()
       expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskPauseFailed)
       expect(result.current.pauseDialogOpen).toBe(false)
     })
@@ -289,7 +289,7 @@ describe('useTaskLifecycle', () => {
         await result.current.handleComplete()
       })
 
-      expect(mockFlushPendingNotes).toHaveBeenCalled()
+      expect(mockFlushPendingNotes).toHaveBeenCalledOnce()
       expect(mockCompleteMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID })
       expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskCompleted)
       expect(mockNavigate).not.toHaveBeenCalled()
@@ -345,7 +345,7 @@ describe('useTaskLifecycle', () => {
         await result.current.handleComplete()
       })
 
-      expect(mockFlushPendingNotes).toHaveBeenCalled()
+      expect(mockFlushPendingNotes).toHaveBeenCalledOnce()
       expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskCompleteFailed)
       expect(mockNavigate).not.toHaveBeenCalled()
     })
@@ -398,6 +398,30 @@ describe('useTaskLifecycle', () => {
     })
   })
 
+  it('reports the notes as being saved until the flush is through, and only then sends the action (AUT-3187)', async () => {
+    let finishFlush: (saved: boolean) => void = () => undefined
+    mockFlushPendingNotes.mockReturnValue(new Promise<boolean>((resolve) => (finishFlush = resolve)))
+    const { result } = renderHook(
+      () => useTaskLifecycle({ taskId: TASK_ID, refetch: mockRefetch, flushPendingNotes: mockFlushPendingNotes }),
+      { wrapper },
+    )
+
+    let completion: Promise<void> = Promise.resolve()
+    act(() => {
+      completion = result.current.handleComplete()
+    })
+    expect(result.current.savingNotes).toBe(true)
+    expect(result.current.pending.complete).toBe(true)
+    expect(mockCompleteMutateAsync).not.toHaveBeenCalled()
+
+    await act(async () => {
+      finishFlush(true)
+      await completion
+    })
+    expect(result.current.savingNotes).toBe(false)
+    expect(mockCompleteMutateAsync).toHaveBeenCalledOnce()
+  })
+
   describe('handleSwitchConfirm', () => {
     it('cancels pending save, switches task, closes dialog, and shows toast', async () => {
       mockSwitchMutateAsync.mockResolvedValueOnce({})
@@ -412,7 +436,7 @@ describe('useTaskLifecycle', () => {
         await result.current.handleSwitchConfirm()
       })
 
-      expect(mockFlushPendingNotes).toHaveBeenCalled()
+      expect(mockFlushPendingNotes).toHaveBeenCalledOnce()
       expect(mockSwitchMutateAsync).toHaveBeenCalledWith({
         taskId: TASK_ID,
         payload: { previousPauseReason: 'WAITING_PARTS' },

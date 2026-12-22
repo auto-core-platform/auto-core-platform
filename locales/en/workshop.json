@@ -555,7 +555,20 @@
       "complete": {
         "title": "Complete task?",
         "message": "The task will be marked done and cannot be reopened.",
-        "confirm": "Yes, complete"
+        "confirm": "Yes, complete",
+        "checklistLoading": "Checklist is loading",
+        "checklistFailed": "Checklist not loaded. Reload the page.",
+        "openPoints": "{{open}} of {{total}} points open",
+        "allAnswered": "{{total}} points answered",
+        "defects_one": "{{count}} defect",
+        "defects_other": "{{count}} defects",
+        "goToOpen": "Go to open point",
+        "noteMissing": "The defect needs a note.",
+        "addNote": "Add note",
+        "defectLine": "Defect: {{label}} – {{note}}",
+        "sendReport": "Send finding to advisor",
+        "skipReport": "Complete without report",
+        "uploading": "Photo is still uploading"
       }
     }
   },

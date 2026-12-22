@@ -11,13 +11,13 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 
 /** A small stand-in for the server: it keeps the notes and records which write arrived in which order. */
 async function mockServer(page: Page, taskStatus: 'IN_PROGRESS' | 'NOT_STARTED' = 'IN_PROGRESS') {
-  const server = { notes: '', writes: [] as string[], connectionLost: false }
+  const server = { notes: '', writes: [] as string[], connectionLost: false, status: taskStatus as string }
   const task = () => ({
     taskId: TASK_ID,
     taskTitle: 'Bremsbeläge vorne erneuern',
-    taskStatus,
-    hasOpenLaborEntry: taskStatus === 'IN_PROGRESS',
-    ...(taskStatus === 'NOT_STARTED' && {
+    taskStatus: server.status,
+    hasOpenLaborEntry: server.status === 'IN_PROGRESS',
+    ...(server.status === 'NOT_STARTED' && {
       runningTask: { taskId: 'other', taskTitle: 'Ölwechsel', orderNumber: 'WO-2026-0002', plate: 'W-1', startedAt: '2026-04-28T08:00:00.000Z' },
     }),
     mechanicNotes: server.notes,
@@ -50,9 +50,10 @@ async function mockServer(page: Page, taskStatus: 'IN_PROGRESS' | 'NOT_STARTED' 
     server.writes.push('diagnostics')
     return route.fulfill(json({ taskId: TASK_ID, mechanicNotes: server.notes }))
   })
-  for (const action of ['complete', 'pause', 'switch']) {
+  for (const [action, status] of Object.entries({ complete: 'DONE', pause: 'WAITING_PARTS', switch: 'IN_PROGRESS' })) {
     await page.route(api(`/api/mechanic/tasks/${TASK_ID}/${action}`), (route) => {
       server.writes.push(action)
+      server.status = status
       return route.fulfill(json(task()))
     })
   }
@@ -70,6 +71,7 @@ const actions = [
   {
     name: 'complete',
     taskStatus: 'IN_PROGRESS' as const,
+    shows: (page: Page) => expect(page.getByRole('button', { name: texts.header.complete, exact: true })).toHaveCount(0),
     run: async (page: Page) => {
       await page.getByRole('button', { name: texts.header.complete, exact: true }).click()
       await page.getByRole('alertdialog').getByRole('button', { name: texts.complete.confirm }).click()
@@ -78,6 +80,7 @@ const actions = [
   {
     name: 'pause',
     taskStatus: 'IN_PROGRESS' as const,
+    shows: (page: Page) => expect(page.getByRole('button', { name: texts.header.resume, exact: true })).toBeVisible(),
     run: async (page: Page) => {
       await page.getByRole('button', { name: texts.header.pause, exact: true }).click()
       await page.getByRole('alertdialog').getByRole('button', { name: texts.pause.reasons.WAITING_PARTS }).click()
@@ -86,6 +89,7 @@ const actions = [
   {
     name: 'switch',
     taskStatus: 'NOT_STARTED' as const,
+    shows: (page: Page) => expect(page.getByRole('button', { name: texts.header.pause, exact: true })).toBeVisible(),
     run: async (page: Page) => {
       await page.getByRole('button', { name: texts.header.start, exact: true }).click()
       const dialog = page.getByRole('alertdialog')
@@ -116,6 +120,12 @@ test.describe('Mechanic diagnosis note is not lost (AUT-3187)', () => {
       await expect(page.getByRole('alertdialog')).toHaveCount(0)
       await expect(page.getByText(texts.saveState.saving)).toHaveCount(0)
       expect(errors).toEqual([])
+      await action.shows(page)
+      await expect(field).toHaveValue(NOTE)
+      if (action.name === 'complete') await expect(field).toBeDisabled()
+      // Centred, so the bottom navigation covers neither the note nor its save state.
+      await field.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await expect(page.getByText(texts.saveState.saved)).toBeInViewport()
       await testInfo.attach(`mechanic-notes-${action.name}-saved-de-375`, {
         body: await page.screenshot(),
         contentType: 'image/png',
