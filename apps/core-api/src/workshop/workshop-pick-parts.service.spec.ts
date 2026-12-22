@@ -995,6 +995,30 @@ describe('WorkshopPickPartsService', () => {
     },
   );
 
+  it('counts returned parts as missing again in the Fehlmenge (AUT-3125)', async () => {
+    arrangeShortagePick({ lineQuantity: 4, reservations: [], freeStock: 2 });
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+      {
+        id: 'line-1',
+        catalog_item_id: 'item-1',
+        quantity: new Prisma.Decimal(4),
+        parts_reservations: [
+          reservationRow({
+            status: PartsReservationStatus.STAGED,
+            quantity: new Prisma.Decimal(2),
+            quantity_received: new Prisma.Decimal(2),
+            quantity_staged: new Prisma.Decimal(1),
+            quantity_returned: new Prisma.Decimal(1),
+          }),
+        ],
+      },
+    ]);
+
+    const result = await service.getPickAvailability('wo-1');
+
+    expect(result.lines[0]).toMatchObject({ remaining: '3', shortage: '1' });
+  });
+
   it('does not offer to release a partly received, staged slice (AUT-2762)', async () => {
     arrangeShortagePick({ lineQuantity: 4, reservations: [], freeStock: 20 });
     mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
