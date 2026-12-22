@@ -3294,9 +3294,14 @@
       "description": "„{{name}}“ erhält keine Ereignisse mehr. Das kann nicht rückgängig gemacht werden.",
       "confirm": "Widerrufen"
     },
+    "rotateActiveDialog": {
+      "title": "Altes Secret noch gültig",
+      "description": "„{{name}}“: gültig bis {{until}}. Erneuern beendet es sofort.",
+      "confirm": "Altes Secret jetzt ungültig machen"
+    },
     "rotateDialog": {
       "title": "Secret erneuern?",
-      "description": "Für „{{name}}“ wird ein neues Secret erzeugt.",
+      "description": "Neues Secret für „{{name}}“. Das alte gilt noch 24 Stunden.",
       "confirm": "Erneuern"
     },
     "toast": {
