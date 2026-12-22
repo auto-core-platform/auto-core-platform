@@ -3,6 +3,8 @@ import {
   buildQuickAssignTargets,
   buildWorkshopBoardColumns,
   buildWorkshopBoardStatusColumns,
+  isWaitingOnParts,
+  sortColumnsByPartsWait,
 } from './workshop-board-model'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
@@ -150,5 +152,40 @@ describe('status columns', () => {
     expect(cols.find((c) => c.id === 'waiting')?.orders.map((x) => x.id).sort()).toEqual(['c', 's', 'w'])
     expect(cols.find((c) => c.id === 'inProgress')?.orders.map((x) => x.id)).toEqual(['ready'])
     expect(cols.find((c) => c.id === 'done')?.orders.map((x) => x.id)).toEqual(['done'])
+  })
+})
+
+describe('waiting on parts', () => {
+  type Task = BoardOrder['tasks'][number]
+  const task = (patch: Partial<Task>): Task => ({ id: 't', title: 'x', status: 'PAUSED', mechanicId: null, lineItems: [], ...patch })
+  const o = (id: string, patch: Partial<BoardOrder>): BoardOrder => ({ ...order, id, status: 'IN_PROGRESS', ...patch })
+  const missing = o('missing', { partsStatus: 'SHORTAGE' })
+  const notPicked = o('notPicked', { partsStatus: 'WAITING' })
+  const paused = o('paused', { partsStatus: 'READY', tasks: [task({ pauseReason: 'WAITING_PARTS' })] })
+  const waitingTask = o('waitingTask', { tasks: [task({ status: 'WAITING_PARTS' })] })
+  const ready = o('ready', { partsStatus: 'READY' })
+
+  it('covers missing, not picked and paused for parts, but not ready, done tasks or finished orders', () => {
+    expect([missing, notPicked, paused, waitingTask].map(isWaitingOnParts)).toEqual([true, true, true, true])
+    expect(
+      [
+        ready,
+        o('doneTask', { tasks: [task({ status: 'DONE', pauseReason: 'WAITING_PARTS' })] }),
+        o('customer', { tasks: [task({ status: 'WAITING_CUSTOMER', pauseReason: 'WAITING_CUSTOMER' })] }),
+        o('finished', { status: 'COMPLETED', partsStatus: 'SHORTAGE' }),
+      ].map(isWaitingOnParts),
+    ).toEqual([false, false, false, false])
+  })
+
+  it('puts an order paused for parts into the waiting lane', () => {
+    const lane = buildWorkshopBoardStatusColumns([paused, ready], (id) => id).find((c) => c.id === 'waiting')
+    expect(lane?.orders.map((x) => x.id)).toEqual(['paused'])
+  })
+
+  it('lists missing parts first only while the parts filter is on', () => {
+    const columns = [{ id: 'c', label: 'c', orders: [notPicked, paused, missing] }]
+    const ids = (on: boolean) => sortColumnsByPartsWait(columns, on)[0].orders.map((x) => x.id)
+    expect(ids(true)).toEqual(['missing', 'paused', 'notPicked'])
+    expect(ids(false)).toEqual(['notPicked', 'paused', 'missing'])
   })
 })

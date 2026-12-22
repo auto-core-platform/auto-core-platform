@@ -96,14 +96,51 @@ export const WORKSHOP_BOARD_STATUS_COLUMN_IDS: readonly WorkshopBoardStatusColum
   'done',
 ]
 
+const PARTS_WAIT_RANK = { missing: 0, paused: 1, notPicked: 2, none: 3 } as const
+
+function isFinishedOrder(order: BoardOrder): boolean {
+  return order.status === 'COMPLETED' || order.status === 'INVOICED'
+}
+
+/** An unfinished task that stands still because of parts, by task status or by pause reason. */
+function hasTaskWaitingOnParts(order: BoardOrder): boolean {
+  return order.tasks.some(
+    (task) => task.status !== 'DONE' && (task.status === 'WAITING_PARTS' || task.pauseReason === 'WAITING_PARTS'),
+  )
+}
+
+/** Why an open order waits on parts, most urgent first: missing, paused for parts, not picked yet. */
+function partsWaitRank(order: BoardOrder): number {
+  if (isFinishedOrder(order)) return PARTS_WAIT_RANK.none
+  if (order.partsStatus === 'SHORTAGE') return PARTS_WAIT_RANK.missing
+  if (hasTaskWaitingOnParts(order)) return PARTS_WAIT_RANK.paused
+  return order.partsStatus === 'WAITING' ? PARTS_WAIT_RANK.notPicked : PARTS_WAIT_RANK.none
+}
+
+/** The one rule for "waits on parts", shared by the "Teile wartend" filter and the "Wartet" lane. */
+export function isWaitingOnParts(order: BoardOrder): boolean {
+  return partsWaitRank(order) !== PARTS_WAIT_RANK.none
+}
+
+/** With the parts filter on, each lane lists missing parts first; equal ranks keep their schedule order. */
+export function sortColumnsByPartsWait(
+  columns: WorkshopBoardColumnModel[],
+  partsWaiting: boolean,
+): WorkshopBoardColumnModel[] {
+  if (!partsWaiting) return columns
+  return columns.map((column) => ({
+    ...column,
+    orders: [...column.orders].sort((a, b) => partsWaitRank(a) - partsWaitRank(b)),
+  }))
+}
+
 /**
- * "Waiting" collects every open order that is stuck on parts (shortage / not yet picked) or on the
- * customer (a task waits for approval). Finished orders are never waiting.
+ * "Waiting" collects every open order that is stuck on parts or on the customer (a task waits for approval).
+ * Finished orders are never waiting.
  */
 export function isWaitingOrder(order: BoardOrder): boolean {
-  if (order.status === 'COMPLETED' || order.status === 'INVOICED') return false
-  if (order.partsStatus === 'SHORTAGE' || order.partsStatus === 'WAITING') return true
-  return order.tasks.some((task) => task.status === 'WAITING_PARTS' || task.status === 'WAITING_CUSTOMER')
+  if (isFinishedOrder(order)) return false
+  return isWaitingOnParts(order) || order.tasks.some((task) => task.status === 'WAITING_CUSTOMER')
 }
 
 export function statusColumnIdOf(order: BoardOrder): WorkshopBoardStatusColumnId {
