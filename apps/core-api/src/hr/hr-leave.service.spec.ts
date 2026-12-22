@@ -15,6 +15,7 @@ describe('HrLeaveService', () => {
   const mockPrisma = {
     employee: {
       findFirst: jest.fn(),
+      findFirstOrThrow: jest.fn(),
       updateMany: jest.fn(),
     },
     employeeLeaveBalance: {
@@ -1301,10 +1302,38 @@ describe('HrLeaveService', () => {
         updatedAt: new Date(),
       });
       mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.employee.findFirstOrThrow.mockResolvedValue({
+        annual_leave_minutes: 12875,
+      });
       mockPrisma.leaveRequest.aggregate.mockResolvedValue({
         _sum: { minutes_charged: booked },
       });
     };
+
+    it('locks the employee before reading the default allowance it writes', async () => {
+      arrange(15450, 0);
+      // A conversion rescaled the default between the first read and the lock.
+      mockPrisma.employee.findFirstOrThrow.mockResolvedValue({
+        annual_leave_minutes: 6000,
+      });
+
+      await service.patchLeaveBalance('emp-1', {
+        year: 2026,
+        carryoverMinutes: 1000,
+      });
+
+      const locked = mockPrisma.employee.updateMany.mock.invocationCallOrder[0];
+      for (const next of [
+        mockPrisma.employee.findFirstOrThrow,
+        mockPrisma.employeeLeaveBalance.upsert,
+      ]) {
+        expect(locked).toBeLessThan(next.mock.invocationCallOrder[0]);
+      }
+      expect(
+        mockPrisma.employeeLeaveBalance.upsert.mock.calls[0][0].create
+          .allowance_minutes,
+      ).toBe(6000);
+    });
 
     it('updates balance and writes employee annual_leave_minutes if year is current year', async () => {
       arrange(15450, 2850);

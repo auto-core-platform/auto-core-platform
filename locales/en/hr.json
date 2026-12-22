@@ -584,6 +584,15 @@
     "latestDocHint": "Latest document reference is stored in authorized storage only (not downloadable here)."
   },
   "workSchedule": {
+    "leavePreview": {
+      "summary": "Leave left before {{before}}, after {{after}}",
+      "rule": "Leave is kept in weeks; the rest is converted on the effective date.",
+      "blocked": "With other weekly hours, create it on the effective date.",
+      "neighbourConflict": "Weekly hours do not match the previous or next version.",
+      "ruleLabel": "Conversion note",
+      "loading": "Calculating preview …",
+      "failed": "Preview unavailable"
+    },
     "title": "Work schedule",
     "currentFrom": "Current version from {{date}}",
     "noVersion": "No schedule version yet.",

@@ -7570,6 +7570,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/employees/{id}/work-schedule/leave-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview the open leave before and after a new work schedule version (OWNER/ADMIN only) */
+        post: operations["HrController_previewWorkScheduleLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/employees/{id}/work-schedule/{scheduleId}": {
         parameters: {
             query?: never;
@@ -21080,6 +21097,22 @@ export interface components {
              * @example 2026-09-01
              */
             effectiveFrom: string;
+        };
+        WorkScheduleLeavePreviewResponseDto: {
+            /** @description True when the new version is already in effect and rescales the open leave. */
+            applies: boolean;
+            /** @description True for a future-dated version that changes the weekly minutes; it cannot be saved yet. */
+            blocked: boolean;
+            /** @description True when saving is refused because a neighbouring version has other weekly minutes. */
+            neighbourConflict: boolean;
+            /** @description Open leave before the change, in minutes. */
+            remainingBeforeMinutes: number;
+            /** @description Open leave after the change, in minutes. */
+            remainingAfterMinutes: number;
+            /** @description Average workday of the current version. */
+            averageBeforeMinutes: number;
+            /** @description Average workday of the new version. */
+            averageAfterMinutes: number;
         };
         UpdateEmployeeWorkScheduleDto: {
             days: components["schemas"]["EmployeeWorkScheduleDayDto"][];
@@ -39364,6 +39397,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmployeeWorkScheduleVersionResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_previewWorkScheduleLeave: {
+        parameters: {
+            query?: {
+                scheduleId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEmployeeWorkScheduleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkScheduleLeavePreviewResponseDto"];
                 };
             };
         };

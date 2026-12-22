@@ -46,6 +46,7 @@ export type EmployeeWorkScheduleVersion =
 export type EmployeeWorkScheduleDay = components['schemas']['EmployeeWorkScheduleDayDto']
 export type CreateEmployeeWorkSchedulePayload =
   components['schemas']['CreateEmployeeWorkScheduleDto']
+export type WorkScheduleLeavePreview = components['schemas']['WorkScheduleLeavePreviewResponseDto']
 export type UpdateEmployeeWorkSchedulePayload =
   components['schemas']['UpdateEmployeeWorkScheduleDto']
 
@@ -74,6 +75,8 @@ export const hrKeys = {
   leavePreview: (employeeId: string | undefined, startOn: string, endOn: string, dayPart: string = 'FULL') =>
     [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn, dayPart] as const,
   workSchedule: (employeeId: string) => [...hrKeys.all, 'work-schedule', employeeId] as const,
+  workScheduleLeavePreview: (employeeId: string, payload: unknown, scheduleId?: string | null) =>
+    [...hrKeys.all, 'work-schedule', employeeId, 'leave-preview', scheduleId ?? 'new', payload] as const,
 }
 
 export class HrApiError extends Error {
@@ -98,7 +101,7 @@ async function parseHrResponse<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>
 }
 
-function addQueryParameter(params: URLSearchParams, name: string, value?: string) {
+function addQueryParameter(params: URLSearchParams, name: string, value?: string | null) {
   if (value) params.set(name, value)
 }
 
@@ -545,6 +548,30 @@ export function useCreateWorkSchedule(employeeId: string) {
       return parseHrResponse<EmployeeWorkScheduleVersion>(response)
     },
     onSuccess: () => invalidateWorkScheduleQueries(queryClient, employeeId),
+  })
+}
+
+export function useWorkScheduleLeavePreview(
+  employeeId: string,
+  payload: CreateEmployeeWorkSchedulePayload | null,
+  scheduleId?: string | null,
+) {
+  return useQuery<WorkScheduleLeavePreview, HrApiError>({
+    queryKey: hrKeys.workScheduleLeavePreview(employeeId, payload, scheduleId),
+    queryFn: async () => {
+      const search = new URLSearchParams()
+      addQueryParameter(search, 'scheduleId', scheduleId)
+      const response = await fetchWithAuth(
+        withQuery(`${HR_API}/employees/${employeeId}/work-schedule/leave-preview`, search),
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+      )
+      return parseHrResponse<WorkScheduleLeavePreview>(response)
+    },
+    enabled: payload !== null,
   })
 }
 

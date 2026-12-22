@@ -62,6 +62,7 @@ import {
   toLeaveRequestDto,
   toUtcDateOnly,
   LEAVE_ERROR_CODES,
+  lockEmployeeForLeave,
   minutesToHours,
   splitDateRangeByYear,
   validateDateRange,
@@ -536,7 +537,7 @@ export class HrLeaveService {
 
     const actorUserId = await this.resolvePostgresUserId();
     const updated = await this.prisma.$transaction(async (tx) => {
-      await this.lockEmployeeForLeave(tx, tenantId, existing.employee_id);
+      await lockEmployeeForLeave(tx, tenantId, existing.employee_id);
 
       // Re-check under the lock: a parallel request may have cancelled it.
       const current = await tx.leaveRequest.findFirst({
@@ -633,7 +634,6 @@ export class HrLeaveService {
       currentYear,
       allowanceMinutes: dto.allowanceMinutes,
       carryoverMinutes: dto.carryoverMinutes,
-      defaultAllowanceMinutes: employee.annual_leave_minutes,
       hiredOn: employee.hired_on,
     });
     const { balance: saved, remainingMinutes } = result;
@@ -862,11 +862,19 @@ export class HrLeaveService {
       currentYear,
       allowanceMinutes,
       carryoverMinutes,
-      defaultAllowanceMinutes,
       hiredOn,
     } = input;
 
     return this.prisma.$transaction(async (tx) => {
+      // Same lock order as bookings and the schedule conversion: employee first, then balance.
+      await lockEmployeeForLeave(tx, tenantId, employeeId);
+      // Read under the lock: a schedule conversion may just have rescaled it.
+      const { annual_leave_minutes: defaultAllowanceMinutes } =
+        await tx.employee.findFirstOrThrow({
+          where: { id: employeeId, tenant_id: tenantId },
+          select: { annual_leave_minutes: true },
+        });
+
       const balance = await tx.employeeLeaveBalance.upsert({
         where: {
           tenant_id_employee_id_year: {
@@ -916,25 +924,6 @@ export class HrLeaveService {
 
       return { balance, remainingMinutes };
     });
-  }
-
-  /**
-   * Serializes leave bookings per employee: the no-op write takes the row
-   * lock of the employee, which is held until the surrounding transaction
-   * ends. Concurrent bookings of the same employee queue up behind it.
-   */
-  private async lockEmployeeForLeave(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    employeeId: string,
-  ): Promise<void> {
-    const locked = await tx.employee.updateMany({
-      where: { id: employeeId, tenant_id: tenantId },
-      data: { updatedAt: new Date() },
-    });
-    if (locked.count === 0) {
-      throw new NotFoundException(`Employee ${employeeId} not found`);
-    }
   }
 
   private async executeLeaveUpdate(
@@ -1155,7 +1144,7 @@ export class HrLeaveService {
     );
 
     const created = await this.prisma.$transaction(async (tx) => {
-      await this.lockEmployeeForLeave(tx, tenantId, employeeId);
+      await lockEmployeeForLeave(tx, tenantId, employeeId);
 
       const rows = [];
       for (const { range, minutesCharged } of parts) {
