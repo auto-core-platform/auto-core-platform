@@ -959,6 +959,8 @@
     "SENDER_NOT_CONFIGURED": "Die Absenderadresse ist nicht konfiguriert.",
     "SENT_RANGE_INVALID": "Der Versandzeitraum ist ungültig: beide Tage als JJJJ-MM-TT, Beginn nicht nach dem Ende.",
     "SESSION_NOT_FOUND": "Dieser Werkstattbefehl ist abgelaufen. Bitte formulieren Sie ihn neu.",
+    "SETTLEMENT_AMOUNT_EXCEEDS_OUTSTANDING": "Der Betrag ist höher als der offene Rest.",
+    "SETTLEMENT_AMOUNT_INVALID": "Der Betrag muss größer als 0 sein.",
     "SETTLEMENT_AMOUNT_MISMATCH": "Abrechnungsbetrag stimmt nicht überein.",
     "SETTLEMENT_NOTHING_OUTSTANDING": "Bei dieser Rechnung ist nichts offen.",
     "SETTLEMENT_NOT_IN_SLICE": "Abrechnung liegt nicht im Slice.",
