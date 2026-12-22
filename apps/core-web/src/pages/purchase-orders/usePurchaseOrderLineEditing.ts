@@ -6,6 +6,7 @@ import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave";
 import { formatQuantity, formatQuantityInput } from "@/lib/format";
 import { checkQuantity } from "./quantity-input";
+import { useLineSaveGate } from "./use-line-save-gate";
 
 /** The typed text of the line editor; the stored quantity stays valid for its own line. */
 function readLineQuantity(item: PurchaseOrderItem, text: string) {
@@ -21,11 +22,8 @@ export function usePurchaseOrderLineEditing(
   const [editingQty, setEditingQty] = useState<string>("");
   const editingQtyInputRef = useRef<HTMLInputElement | null>(null);
 
-  /** Saves still running; "send" and "mark as sent" wait for them. */
-  const runningSaveRef = useRef<Promise<unknown> | undefined>(undefined);
-
-  /** Lines whose last save failed, until the user opens their quantity again. */
-  const failedSaveRef = useRef(new Set<string>());
+  const saveGate = useLineSaveGate(po);
+  const { record } = saveGate;
 
   const updateItem = useUpdatePOItem();
   const updateItemRef = useRef(updateItem);
@@ -53,22 +51,18 @@ export function usePurchaseOrderLineEditing(
   const saveLineQuantity = useCallback(
     async (snapshot: { itemId: string; quantity: number }) => {
       if (!id) return
-      failedSaveRef.current.delete(snapshot.itemId)
-      try {
-        await updateItemRef.current.mutateAsync({
+      await record(snapshot.itemId, () =>
+        updateItemRef.current.mutateAsync({
           orderId: id,
           itemId: snapshot.itemId,
           updates: { quantity: snapshot.quantity },
-        })
-      } catch (error: unknown) {
-        failedSaveRef.current.add(snapshot.itemId)
-        throw error
-      }
+        }),
+      )
       if (confirmSave) {
         toast.success(t("purchaseOrders.detail.toast.quantityUpdated", { qty: formatQuantity(snapshot.quantity) }))
       }
     },
-    [id, confirmSave, t],
+    [id, confirmSave, record, t],
   )
 
   const { saveStatus, triggerAutoSave } = useDebouncedAutoSave({
@@ -76,20 +70,12 @@ export function usePurchaseOrderLineEditing(
     save: saveLineQuantity,
   })
 
-  const saveNow = (snapshot: { itemId: string; quantity: number }) => {
-    const running = Promise.all([runningSaveRef.current, triggerAutoSave(snapshot, { immediate: true })])
-    runningSaveRef.current = running
-    void running.finally(() => {
-      if (runningSaveRef.current === running) runningSaveRef.current = undefined
-    })
-  }
-
   const editingItem = po?.items.find((item: PurchaseOrderItem) => item.id === editingItemId);
   const editingQtyError =
     editingItem && editingQty.trim() !== "" ? readLineQuantity(editingItem, editingQty).error : null;
 
   const startEditing = (item: PurchaseOrderItem) => {
-    failedSaveRef.current.delete(item.id);
+    saveGate.acknowledge(item.id);
     setEditingItemId(item.id);
     setEditingQty(formatQuantityInput(item.quantity));
   };
@@ -122,7 +108,7 @@ export function usePurchaseOrderLineEditing(
     }
 
     if (!id) return;
-    saveNow({ itemId, quantity: qty });
+    saveGate.track(triggerAutoSave({ itemId, quantity: qty }, { immediate: true }));
     cancelEditing();
   };
 
@@ -134,22 +120,10 @@ export function usePurchaseOrderLineEditing(
     }
   };
 
-  const hasFailedSave = () => po?.items.some((item: PurchaseOrderItem) => failedSaveRef.current.has(item.id)) ?? false;
-
-  const confirmSaved = async () => {
-    await runningSaveRef.current;
-    if (!hasFailedSave()) return true;
-    toast.error(t("purchaseOrders.detail.toast.quantityNotSaved"));
-    return false;
-  };
-
-  /**
-   * Commits an open field. Resolves `false` when a quantity was not saved, so nothing must be sent.
-   * Returns undefined when there is nothing to wait for, so callers can skip awaiting.
-   */
+  // Commits an open field, then waits for the saves (see useLineSaveGate).
   const flushPendingEdit = () => {
     if (editingItemId) commitEditingQty(editingItemId);
-    if (runningSaveRef.current || hasFailedSave()) return confirmSaved();
+    return saveGate.settle();
   };
 
   return {
