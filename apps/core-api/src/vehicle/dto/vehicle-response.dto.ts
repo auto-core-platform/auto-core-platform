@@ -1,3 +1,4 @@
+import { CustomerHistoryMetaDto } from '../../customer/dto/customer-detail-response.dto.js';
 import { VehicleOpenNoticeDto } from './vehicle-notice.dto.js';
 import { ApiProperty } from '@nestjs/swagger';
 import {
@@ -189,6 +190,20 @@ export class VehicleResponseDto extends DryRunMetaDto {
       'Detail only: open campaigns, recalls, remarks and warnings for the intake banner.',
   })
   open_notices?: VehicleOpenNoticeDto[];
+
+  @ApiProperty({
+    required: false,
+    type: () => CustomerHistoryMetaDto,
+    description: 'Detail only: paging of the workshop order history.',
+  })
+  workshop_orders_meta?: CustomerHistoryMetaDto;
+
+  @ApiProperty({
+    required: false,
+    type: () => CustomerHistoryMetaDto,
+    description: 'Detail only: paging of the invoice history.',
+  })
+  invoices_meta?: CustomerHistoryMetaDto;
 
   @ApiProperty({
     type: String,

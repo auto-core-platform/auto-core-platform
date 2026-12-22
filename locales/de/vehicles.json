@@ -143,7 +143,14 @@
       "vin": "FIN",
       "plate": "Kennzeichen"
     },
-    "newEstimate": "Neuer Kostenvoranschlag"
+    "newEstimate": "Neuer Kostenvoranschlag",
+    "history": {
+      "invoicesCount": "{{shown}} von {{total}} Rechnungen",
+      "ordersCount": "{{shown}} von {{total}} Aufträgen",
+      "loadMore": "Mehr laden",
+      "invoicesLoadFailed": "Weitere Rechnungen konnten nicht geladen werden.",
+      "ordersLoadFailed": "Weitere Aufträge konnten nicht geladen werden."
+    }
   },
   "pickerlDue": {
     "title": "Pickerl fällig",
