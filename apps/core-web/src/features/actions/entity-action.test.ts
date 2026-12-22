@@ -6,7 +6,7 @@ import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } fro
 import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
 import { createPartsShortageReserveAction } from './parts-shortage-actions'
-import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelAction, createWorkshopPartLineIssueAction, createWorkshopPartLineTakeFromStockAction } from './workshop-part-request-actions'
+import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelAction, createWorkshopPartLineIssueAction, createWorkshopPartLineReturnStagedAction, createWorkshopPartLineTakeFromStockAction, createWorkshopPartLineUndoIssueAction } from './workshop-part-request-actions'
 import { createAgentProposalBatchActions, createAgentProposalSwitchSiteAction } from './agent-proposal-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { createAccountingExportReadinessEmptyActions } from './accounting-export-readiness-actions'
@@ -372,6 +372,8 @@ describe('entity action registry helpers', () => {
       createWorkshopPartRequestCancelAction({ label: 'Cancel', entries: [] }),
       createWorkshopPartLineIssueAction({ label: 'Issue', entries: [] }),
       createWorkshopPartLineTakeFromStockAction({ label: 'Take from stock', entries: [] }),
+      createWorkshopPartLineReturnStagedAction({ label: 'Return to stock', entries: [] }),
+      createWorkshopPartLineUndoIssueAction({ label: 'Undo issue', entries: [] }),
       createPartsShortageReserveAction({ label: 'Reserve', entries: [] }),
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),
     ]
