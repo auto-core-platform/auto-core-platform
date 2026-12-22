@@ -180,6 +180,12 @@ describe('Import loss prices (e2e, AUT-3488)', () => {
       'LOSS-OLD',
     ]);
     expect(below.body.meta.total).toBe(1);
+    const noMarkup = await get(
+      `/api/imports/${jobId}/rows?priceCheck=NO_MARKUP`,
+    ).expect(200);
+    expect((noMarkup.body.data as Row[]).map((row) => row.external_id)).toEqual(
+      ['LOSS-NEW', 'LOSS-ZERO', 'LOSS-TEXT'],
+    );
     await get(`/api/imports/${jobId}/rows?priceCheck=ALL`).expect(400);
     await get(
       `/api/imports/${jobId}/rows?priceCheck=BELOW_COST`,

@@ -1,5 +1,8 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
+import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
+import enErrors from '../../../locales/en/errors.json' with { type: 'json' }
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import { trackFlowErrors } from './helpers/flow-errors'
@@ -19,13 +22,25 @@ const json = (body: unknown, status = 200) => ({
   body: JSON.stringify(body),
 })
 
-const lossRow = (rowNo: number, article: string, check: string | null, codes: string[]) => ({
+/** The field each warning names, as the API sends it; the row appends its label. */
+const WARNING_FIELDS = {
+  IMPORT_PRICE_NO_MARKUP: 'retail_price',
+  IMPORT_PRICE_BELOW_COST: 'retail_price',
+  IMPORT_ZERO_COST: 'cost_price',
+  IMPORT_EAN_EXCEL_NOTATION: 'ean',
+  IMPORT_RRP_UNREADABLE: 'rrp',
+  IMPORT_UNKNOWN_BRAND: 'brand',
+} as const
+
+type WarningCode = keyof typeof WARNING_FIELDS
+
+const lossRow = (rowNo: number, article: string, check: string | null, codes: WarningCode[]) => ({
   row_no: rowNo,
   external_id: article,
   action: 'UPDATE',
   entity_id: null,
   errors: [],
-  warnings: codes.map((code) => ({ code, message: code })),
+  warnings: codes.map((code) => ({ code, message: code, field: WARNING_FIELDS[code] })),
   normalized: { price_check: check },
 })
 
@@ -40,23 +55,54 @@ const LOSS_ROWS = [
   ]),
 ]
 
-async function openDryRun(page: Page, options: { rows?: typeof LOSS_ROWS; locale?: 'de' | 'en' } = {}) {
-  const rows = options.rows ?? LOSS_ROWS
-  const copy = options.locale === 'en' ? en : de
-  const count = (check: string) => rows.filter((row) => row.normalized.price_check === check).length
-  const job = {
-    id: JOB_ID,
-    entity_type: 'SUPPLIER_PRICE_LIST',
-    source_system: 'supplier',
-    file_name: 'preisliste.csv',
-    file_sha256: 'sha-3488',
-    status: 'DRY_RUN_DONE',
+/** The upload of each price import: its CSV columns by wizard field. */
+const IMPORTS = {
+  SUPPLIER_PRICE_LIST: {
+    query: `entity=SUPPLIER_PRICE_LIST&vendorId=${VENDOR_ID}`,
+    options: { vendor_id: VENDOR_ID },
     mapping: {
       supplier_article_no: 'Lieferanten-Artikelnummer',
       description: 'Beschreibung',
       cost_price: 'Einkaufspreis',
     },
-    options: { vendor_id: VENDOR_ID },
+    line: 'LOSS-NEW;Teil;12,50',
+  },
+  PART: {
+    query: 'entity=PART',
+    options: {},
+    mapping: {
+      external_id: 'Teile-Nr',
+      sku: 'Artikelnummer',
+      name: 'Bezeichnung',
+      unit: 'Einheit',
+      cost_price: 'Einkaufspreis',
+      retail_price: 'Verkaufspreis',
+    },
+    line: 'P-1;LOSS-OLD;Teil;pcs;12,50;10,00',
+  },
+}
+
+type OpenOptions = {
+  rows?: typeof LOSS_ROWS
+  locale?: 'de' | 'en'
+  entityType?: keyof typeof IMPORTS
+}
+
+async function openDryRun(page: Page, options: OpenOptions = {}) {
+  const entityType = options.entityType ?? 'SUPPLIER_PRICE_LIST'
+  const upload = IMPORTS[entityType]
+  const rows = options.rows ?? LOSS_ROWS
+  const copy = options.locale === 'en' ? en : de
+  const count = (check: string) => rows.filter((row) => row.normalized.price_check === check).length
+  const job = {
+    id: JOB_ID,
+    entity_type: entityType,
+    source_system: 'supplier',
+    file_name: 'preisliste.csv',
+    file_sha256: 'sha-3488',
+    status: 'DRY_RUN_DONE',
+    mapping: upload.mapping,
+    options: upload.options,
     totals: {
       rows: rows.length,
       create: 0,
@@ -92,10 +138,10 @@ async function openDryRun(page: Page, options: { rows?: typeof LOSS_ROWS; locale
       },
     ],
   })
-  await route('/api/imports/templates/SUPPLIER_PRICE_LIST', {
-    entity_type: 'SUPPLIER_PRICE_LIST',
+  await route(`/api/imports/templates/${entityType}`, {
+    entity_type: entityType,
     fields: [],
-    csv: 'Lieferanten-Artikelnummer\n',
+    csv: `${Object.values(upload.mapping).join(';')}\n`,
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/imports/mapping-profiles?*'), (r) =>
     r.fulfill(json({ data: [] })),
@@ -121,15 +167,12 @@ async function openDryRun(page: Page, options: { rows?: typeof LOSS_ROWS; locale
   if (options.locale === 'en') {
     await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
   }
-  await page.goto(`/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=${VENDOR_ID}`)
+  await page.goto(`/settings/data-import?${upload.query}`)
   await page.getByRole('button', { name: copy.source.continue }).first().click()
   await page.setInputFiles('#import-file', {
     name: 'preisliste.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from(
-      'Lieferanten-Artikelnummer;Beschreibung;Einkaufspreis\nLOSS-NEW;Teil;12,50\n',
-      'utf8',
-    ),
+    buffer: Buffer.from(`${Object.values(upload.mapping).join(';')}\n${upload.line}\n`, 'utf8'),
   })
   await page.getByRole('button', { name: copy.upload.continue }).click()
   await page.getByRole('button', { name: copy.mapping.runDryRun }).click()
@@ -151,16 +194,12 @@ test.describe('AUT-3488 price list loss rows', () => {
     const flowErrors = trackFlowErrors(page)
     await openDryRun(page)
 
-    for (const code of [
-      'IMPORT_PRICE_NO_MARKUP',
-      'IMPORT_PRICE_BELOW_COST',
-      'IMPORT_ZERO_COST',
-      'IMPORT_EAN_EXCEL_NOTATION',
-      'IMPORT_RRP_UNREADABLE',
-      'IMPORT_UNKNOWN_BRAND',
-    ] as const) {
-      await expect(page.getByText(deErrors.codes[code], { exact: false }).first()).toBeVisible()
+    const labels: Record<string, string> = deEnums.importField.supplierPriceList
+    for (const [code, field] of Object.entries(WARNING_FIELDS)) {
+      const text = `${deErrors.codes[code as WarningCode]} (${labels[field]})`
+      await expect(page.getByText(text, { exact: false }).first()).toBeVisible()
     }
+    await expect(page.getByText('importField.')).toHaveCount(0)
     await page.getByRole('cell', { name: 'LOSS-TEXT' }).scrollIntoViewIfNeeded()
     await testInfo.attach('data-import-price-warnings-de-1280', {
       body: await page.getByRole('table').screenshot(),
@@ -170,17 +209,47 @@ test.describe('AUT-3488 price list loss rows', () => {
     expect(flowErrors.failedResponses).toEqual([])
   })
 
-  test('WHEN the row filter is VK unter EK THEN only those rows remain (375)', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 800 })
-    await openDryRun(page)
+  for (const filter of [
+    { key: 'belowCost', shown: ['LOSS-OLD'], hidden: 'LOSS-NEW', shot: 'below-cost' },
+    { key: 'noMarkup', shown: ['LOSS-NEW', 'LOSS-ZERO'], hidden: 'LOSS-OLD', shot: 'no-markup' },
+  ] as const) {
+    const name = de.dryRun.filter[filter.key]
+    test(`WHEN the row filter is ${name} THEN only those rows remain (375)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 800 })
+      await openDryRun(page)
 
+      await page.getByLabel(de.dryRun.rowFilter).click()
+      await page.getByRole('option', { name }).click()
+
+      await expect(page.getByRole('cell', { name: filter.hidden })).toHaveCount(0)
+      for (const article of filter.shown) {
+        await expect(page.getByRole('cell', { name: article })).toBeVisible()
+      }
+      await page.getByRole('table').scrollIntoViewIfNeeded()
+      await shot(page, testInfo, `data-import-price-filter-${filter.shot}-de-375`)
+    })
+  }
+
+  test('WHEN a part import prices a part below cost THEN it warns, filters and applies after confirming (1280)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const flowErrors = trackFlowErrors(page)
+    const rows = [lossRow(1, 'LOSS-OLD', 'BELOW_COST', ['IMPORT_PRICE_BELOW_COST']), lossRow(2, 'CLEAN', null, [])]
+    const { applyBodies } = await openDryRun(page, { entityType: 'PART', rows })
+
+    const warning = `${deErrors.codes.IMPORT_PRICE_BELOW_COST} (${deEnums.importField.part.retail_price})`
+    await expect(page.getByText(warning, { exact: false })).toBeVisible()
     await page.getByLabel(de.dryRun.rowFilter).click()
     await page.getByRole('option', { name: de.dryRun.filter.belowCost }).click()
+    await expect(page.getByRole('cell', { name: 'CLEAN' })).toHaveCount(0)
+    await page.getByRole('checkbox', { name: de.dryRun.priceLosses.accept_one.replace('{{count}}', '1') }).click()
+    await shot(page, testInfo, 'data-import-price-loss-part-de-1280')
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
 
-    await expect(page.getByRole('cell', { name: 'LOSS-OLD' })).toBeVisible()
-    await expect(page.getByRole('cell', { name: 'LOSS-NEW' })).toHaveCount(0)
-    await page.getByRole('table').scrollIntoViewIfNeeded()
-    await shot(page, testInfo, 'data-import-price-filter-below-cost-de-375')
+    await page.getByRole('button', { name: de.dryRun.applyImport }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: de.confirm.confirm }).click()
+    await expect(page.getByRole('heading', { name: de.result.title })).toBeVisible()
+    expect(applyBodies.at(-1)).toMatchObject({ accept_all_price_losses: true })
   })
 
   test('WHEN loss rows are not confirmed THEN applying is refused, and confirming them applies (375)', async ({ page }, testInfo) => {
@@ -252,6 +321,8 @@ test.describe('AUT-3488 price list loss rows', () => {
 
     await expect(page.getByText(en.dryRun.priceLosses.accept_other.replace('{{count}}', '3'))).toBeVisible()
     await expect(page.getByText(en.dryRun.filter.belowCost, { exact: true })).toBeVisible()
+    const belowCost = `${enErrors.codes.IMPORT_PRICE_BELOW_COST} (${enEnums.importField.supplierPriceList.retail_price})`
+    await expect(page.getByText(belowCost, { exact: false })).toBeVisible()
     await page.getByText(en.dryRun.priceLosses.accept_other.replace('{{count}}', '3')).scrollIntoViewIfNeeded()
     await shot(page, testInfo, 'data-import-price-loss-en-1280')
   })
