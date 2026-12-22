@@ -65,6 +65,32 @@ function PurchaseBillVendorField({
   )
 }
 
+/** The gross amount of the paper bill; unreadable text is marked at the field (AUT-3252). */
+function PurchaseBillDocumentTotalField({ form }: { form: PurchaseBillFormModel }) {
+  const { t } = useTranslation('finance')
+  const unreadable = isUnreadableAmount(form.documentTotal)
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="documentTotal">{t('purchaseBills.form.documentTotal')}</Label>
+      <Input
+        id="documentTotal"
+        type="text"
+        inputMode="decimal"
+        value={form.documentTotal}
+        placeholder="0,00"
+        aria-invalid={unreadable ? true : undefined}
+        aria-describedby={unreadable ? 'documentTotal-error' : undefined}
+        className="aria-[invalid=true]:border-destructive max-md:min-h-11"
+        onChange={(event) => {
+          form.setDocumentTotal(event.target.value)
+          form.queueSave({ documentTotal: event.target.value })
+        }}
+      />
+      {unreadable && <PurchaseBillAmountError id="documentTotal-error" />}
+    </div>
+  )
+}
+
 export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
   useEffect(() => {
@@ -73,7 +99,6 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
 
   const vendorChange = useVendorChangeConfirm(form.vendorId, form.lines.length, form.applyVendorChange)
   const dueBeforeInvoice = isDueBeforeInvoiceDate(form.invoiceDate, form.dueDate)
-  const unreadableTotal = isUnreadableAmount(form.documentTotal)
   const [checkedNumber, setCheckedNumber] = useState('')
   const duplicate = useDuplicateBillNumber(
     form.vendorId,
@@ -177,24 +202,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
             </p>
           )}
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="documentTotal">{t('purchaseBills.form.documentTotal')}</Label>
-          <Input
-            id="documentTotal"
-            type="text"
-            inputMode="decimal"
-            value={form.documentTotal}
-            placeholder="0,00"
-            aria-invalid={unreadableTotal ? true : undefined}
-            aria-describedby={unreadableTotal ? 'documentTotal-error' : undefined}
-            className="aria-[invalid=true]:border-destructive max-md:min-h-11"
-            onChange={(event) => {
-              form.setDocumentTotal(event.target.value)
-              form.queueSave({ documentTotal: event.target.value })
-            }}
-          />
-          {unreadableTotal && <PurchaseBillAmountError id="documentTotal-error" />}
-        </div>
+        <PurchaseBillDocumentTotalField form={form} />
       </div>
       {form.skonto && (
         <p className="text-sm text-muted-foreground" data-testid="bill-skonto-hint">
