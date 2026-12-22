@@ -317,6 +317,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Another legal entity already uses this prefix. Choose a different one.',
   INVOICE_NEXT_NUMBER_TOO_LOW:
     'The next number must be higher than the highest issued number ({{highestIssued}}).',
+  INVOICE_NUMBER_ALREADY_USED:
+    '{{takenNumber}} is already in use. Free from {{nextFreeNumber}}.',
   IMPORT_AMBIGUOUS_VENDOR:
     'The supplier could not be matched unambiguously. Select the correct supplier.',
   IMPORT_APPLY_FAILED:
