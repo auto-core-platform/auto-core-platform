@@ -110,8 +110,8 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
     await expect(page.getByRole('heading', { name: deSales.orders.create.lineItems })).toBeVisible()
-    const price = page.locator('input[type="number"]').nth(1)
-    await expect(price).toHaveValue('80')
+    const price = page.locator('input[inputmode="decimal"]').nth(1)
+    await expect(price).toHaveValue('80,00')
     expect((await price.boundingBox())!.width).toBeGreaterThanOrEqual(80)
 
     const added = page.waitForResponse(isPatch)
@@ -122,7 +122,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     expect(patches[0].items[0]).toMatchObject({ id: 'line-1', quantity: 1 })
 
     const changed = page.waitForResponse(isPatch)
-    await page.locator('input[type="number"]').first().fill('3')
+    await page.locator('input[inputmode="decimal"]').first().fill('3')
     await changed
     expect(patches[patches.length - 1].items[0]).toMatchObject({ id: 'line-1', quantity: 3 })
     await expect(page.locator('span', { hasText: deCommon.documentSave.saved })).toBeVisible()
@@ -133,7 +133,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     })
 
     await page.reload()
-    await expect(page.locator('input[type="number"]').first()).toHaveValue('3')
+    await expect(page.locator('input[inputmode="decimal"]').first()).toHaveValue('3')
     await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
     expect(errors).toEqual([])
   })
@@ -168,7 +168,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
 
     const priced = page.waitForResponse(isPatch)
-    await page.locator('input[type="number"]').nth(1).fill('95')
+    await page.locator('input[inputmode="decimal"]').nth(1).fill('95')
     await priced
     expect(patches[0].items[0]).toMatchObject({ id: 'line-1', unit_price: 95 })
 
@@ -185,7 +185,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
 
     await page.reload()
     await expect(page.locator('input[id$="-description"]')).toHaveCount(1)
-    await expect(page.locator('input[type="number"]').nth(1)).toHaveValue('95')
+    await expect(page.locator('input[inputmode="decimal"]').nth(1)).toHaveValue('95,00')
     await expect(page.locator('input[value="Bremsbelag"]')).toHaveCount(0)
     expect(errors).toEqual([])
   })
@@ -205,7 +205,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     })
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await page.locator('input[type="number"]').first().fill('5')
+    await page.locator('input[inputmode="decimal"]').first().fill('5')
     await page.locator('[data-action-id="salesOrder.createInvoice"]').click()
     await testInfo.attach('sales-order-detail-invoice-confirm-after-edit-de-375', {
       body: await page.screenshot(),
@@ -232,7 +232,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     })
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await page.locator('input[type="number"]').first().fill('4')
+    await page.locator('input[inputmode="decimal"]').first().fill('4')
     await page.keyboard.press('ControlOrMeta+k')
     await page.getByRole('option').and(page.locator('[data-action-id="salesOrder.createInvoice"]')).click()
     await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.detail.createInvoiceDraftConfirm)
@@ -254,7 +254,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     )
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await page.locator('input[type="number"]').first().fill('6')
+    await page.locator('input[inputmode="decimal"]').first().fill('6')
     await page.getByRole('link', { name: deSales.orders.detail.backAria }).click()
 
     await expect.poll(() => patches.length).toBe(1)
@@ -271,7 +271,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
     await expect(page.getByTestId('sales-order-locked-notice')).toContainText(deSales.orders.detail.lockedTitle)
-    await expect(page.locator('input[type="number"]')).toHaveCount(0)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(0)
     await expect(page.getByText('Bremsscheibe')).toBeVisible()
     await page.getByRole('button', { name: deSales.orders.detail.lockedAria }).click()
     await expect(page.getByText(deSales.orders.detail.lockedHint).last()).toBeVisible()

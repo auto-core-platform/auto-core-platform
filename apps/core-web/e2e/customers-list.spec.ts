@@ -179,11 +179,12 @@ test.describe('Customers list row navigation (AUT-220)', () => {
       expect((await loadMore.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       expect(await pageOverflow(page)).toBe(0);
 
+      // The list renders only the rows near the viewport: keep scrolling, the page grows when the block arrives.
       await expect(async () => {
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         expect(requestedBlocks(requests).has('offset:50')).toBe(true);
+        await expect(page.getByText('Kunde Block1059')).toBeAttached({ timeout: 500 });
       }).toPass();
-      await expect(page.getByText('Kunde Block1059')).toBeAttached();
       await testInfo.attach('customers-infinite-next-block-375', {
         body: await page.screenshot(),
         contentType: 'image/png',

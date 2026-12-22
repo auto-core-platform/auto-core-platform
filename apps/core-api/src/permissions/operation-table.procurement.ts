@@ -30,6 +30,18 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'PurchaseController.reverseReceipt': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'PurchaseController.correctReceipt': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'PurchaseController.markAsSent': op(
     'purchase.order.send',
     BACK_OFFICE,
