@@ -6,6 +6,7 @@ import { getApiErrorBody } from '@/api/api-error'
 import type { SalesOrder } from '@/api/types'
 import { getErrorCode, getHttpErrorStatus } from '@/lib/error-utils'
 import { orderItemsToForm, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
+import { applySalesOrderLines, type SalesOrderLineRows } from './sales-order-apply-lines'
 import { adoptLostSave, mergeSalesOrderLines, sameSalesOrderLines, type SalesOrderLineNote } from './sales-order-line-merge'
 import { useSalesOrderDraft, type SalesOrderUpdate } from './useSalesOrderDraft'
 
@@ -28,18 +29,6 @@ function mayBeStored(error: unknown) {
   return status === null || status >= 500
 }
 
-/** Lines entered in the field the user is in keep the focus when the form takes over the server's rows. */
-function keepLineFocus(form: UseFormReturn<SalesOrderForm>, change: () => void) {
-  const [, index, field] = document.activeElement?.id.match(/^line-(\d+)-(\w+)$/) ?? []
-  const rowId = index ? form.getValues('items')[Number(index)]?.order_item_id : undefined
-  change()
-  if (!index) return
-  requestAnimationFrame(() => {
-    const moved = form.getValues('items').findIndex((row) => rowId && row.order_item_id === rowId)
-    document.getElementById(`line-${moved < 0 ? index : moved}-${field}`)?.focus()
-  })
-}
-
 function changedByOf(error: unknown): string | undefined {
   const body = getApiErrorBody(error)
   const name = body?.changedBy ?? body?.params?.changedBy
@@ -55,6 +44,7 @@ export function useSyncedSalesOrderDraft(
   form: UseFormReturn<SalesOrderForm>,
   toPayload: (data: SalesOrderForm) => SalesOrderPayload,
   order: SalesOrder,
+  { insert, move, remove }: SalesOrderLineRows,
 ) {
   const queryClient = useQueryClient()
   const [initial] = useState(() => versionOf(order))
@@ -73,10 +63,10 @@ export function useSyncedSalesOrderDraft(
       unknownRef.current = []
       markSavedRef.current({ ...form.getValues(), items: latest.lines })
       if (!sameSalesOrderLines(formLines, form.getValues('items'))) {
-        keepLineFocus(form, () => form.reset({ ...form.getValues(), items: formLines }))
+        applySalesOrderLines(form, { insert, move, remove }, formLines)
       }
     },
-    [form],
+    [form, insert, move, remove],
   )
 
   const wrapUpdate = useCallback(

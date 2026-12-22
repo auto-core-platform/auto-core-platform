@@ -38,7 +38,7 @@ export function SalesOrderLinesEditor({
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
   const { saveStatus, flush, hasUnsavedEntries, discardOnLeave, conflict, saveOwnChanges } =
-    useSyncedSalesOrderDraft(form, toItemsPayload, order)
+    useSyncedSalesOrderDraft(form, toItemsPayload, order, lines)
   const blocked = Boolean(conflict) || saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid'
   useEffect(() => registerOrderFlush(order.id, flush))
   useEffect(() => {

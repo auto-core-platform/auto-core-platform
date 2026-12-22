@@ -112,9 +112,33 @@ describe('two people in one sales order (AUT-3355)', () => {
     leave()
     fireEvent.click(await screen.findByRole('button', { name: deSales.orders.detail.leave.stay }))
 
-    expect(price()).toHaveValue(90)
+    expect(price()).toHaveValue('90,00')
     expect(screen.queryByText('list')).not.toBeInTheDocument()
     expect(update).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['9', '9,,'])('WHEN the conflict arrives while "%s" is typed THEN the field keeps text and caret', async (typed) => {
+    update.mockImplementation(async () => {
+      throw stale
+    })
+    const theirs = [row('l1', 'Bremsscheibe', 111), row('l2', 'BMW Filter', 12)]
+    renderEditor(orderWith(theirs, '2026-12-01T10:01:00.000Z'))
+    const field = price()
+
+    type(field, '9')
+    field.setSelectionRange(1, 1)
+    await waitFor(() => expect(update).toHaveBeenCalled(), WAIT)
+    // Typed on while the answer and the other person's lines are on their way.
+    fireEvent.change(field, { target: { value: typed } })
+    await screen.findByTestId('sales-order-conflict', undefined, WAIT)
+    await waitFor(() => expect(price(1)).toHaveValue('12,00'))
+
+    expect(price()).toBe(field)
+    expect(field).toHaveFocus()
+    expect(field).toHaveValue(typed)
+    expect([field.selectionStart, field.selectionEnd]).toEqual([typed.length, typed.length])
+    fireEvent.change(field, { target: { value: '95' } })
+    expect(field).toHaveValue('95')
   })
 
   it('WHEN leaving before a stale save was sent THEN the navigation waits for it and asks', async () => {

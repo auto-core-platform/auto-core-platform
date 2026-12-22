@@ -196,7 +196,7 @@ test.describe('Two people in the same sales order (AUT-3355)', () => {
     await price(berta.page, 0).fill('120')
     await expect.poll(() => server.lines()).toEqual(['Bremsscheibe:120'])
 
-    await expect(price(anna.page, 0)).toHaveValue('120', { timeout: 20_000 })
+    await expect(price(anna.page, 0)).toHaveValue('120,00', { timeout: 20_000 })
     await expect(anna.page.getByTestId('sales-order-conflict')).toHaveCount(0)
     await attach(anna.page, testInfo, 'sales-order-live-update-de-375')
 
@@ -218,6 +218,21 @@ test.describe('Two people in the same sales order (AUT-3355)', () => {
     await anna.context.close()
   })
 
+  test('typing goes on in the same field after the conflict appeared', async ({ browser }) => {
+    const server = createServer()
+    const anna = await openAs(browser, server, { frozen: true })
+    server.change({ items: [line('line-1', 'Bremsscheibe', 111)] })
+
+    await price(anna.page, 0).fill('9')
+    await expect(anna.page.getByTestId('sales-order-conflict')).toBeVisible()
+    await anna.page.keyboard.type('5')
+
+    await expect(price(anna.page, 0)).toHaveValue('95')
+    expect(server.lines()).toEqual(['Bremsscheibe:111'])
+    expect(anna.errors).toEqual([])
+    await anna.context.close()
+  })
+
   test('leaving with an open conflict asks first and keeps the entry on "stay"', async ({ browser }, testInfo) => {
     const server = createServer()
     const anna = await openAs(browser, server, { frozen: true })
@@ -232,7 +247,7 @@ test.describe('Two people in the same sales order (AUT-3355)', () => {
     await dialog.getByRole('button', { name: leaveText.stay }).click()
 
     await expect(anna.page).toHaveURL(new RegExp(ORDER_ID))
-    await expect(price(anna.page, 0)).toHaveValue('90')
+    await expect(price(anna.page, 0)).toHaveValue('90,00')
     expect(server.lines()).toEqual(['Bremsscheibe:111'])
     expect(anna.errors).toEqual([])
     await anna.context.close()
@@ -250,7 +265,7 @@ test.describe('Two people in the same sales order (AUT-3355)', () => {
     await expect(dialog).toBeVisible()
     await dialog.getByRole('button', { name: leaveText.stay }).click()
     await expect(anna.page.getByTestId('sales-order-conflict')).toBeVisible()
-    await expect(price(anna.page, 0)).toHaveValue('90')
+    await expect(price(anna.page, 0)).toHaveValue('90,00')
     expect(server.lines()).toEqual(['Bremsscheibe:111'])
     await anna.context.close()
   })
