@@ -218,7 +218,8 @@
       "plateKept": "Kennzeichen {{plate}} bleibt",
       "openOrders": "Offene Aufträge",
       "confirmTradeIn": "Trotzdem übernehmen"
-    }
+    },
+    "checkHint": "Bitte prüfen: {{fields}}"
   },
   "seller": {
     "label": "Verkäufer",
@@ -340,7 +341,8 @@
       "irreversible": "Die Rechnung ist danach nicht mehr änderbar.",
       "confirmLabel": "Ausstellen bestätigen",
       "openNotice": "Warnung: {{label}} „{{title}}“ offen."
-    }
+    },
+    "priceUnclear": "Verkaufspreis prüfen."
   },
   "reports": {
     "title": "Fahrzeug-Auswertungen",
@@ -686,5 +688,10 @@
         "action": "Aufheben"
       }
     }
+  },
+  "numberField": {
+    "amount": "Betrag unklar, z. B. 12.500,00",
+    "integer": "Ganze Zahl, z. B. 125.000",
+    "year": "Jahr vierstellig, z. B. 2019"
   }
 }
