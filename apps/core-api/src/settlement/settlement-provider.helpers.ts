@@ -10,6 +10,10 @@ import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
+import {
+  computeInvoiceBalance,
+  invoiceBalanceSelect,
+} from '../finance/receivables/invoice-balance.js';
 import { SETTLEABLE_INVOICE_STATUSES } from './settlement.constants.js';
 import type { FiskalySignAtProviderResult } from './fiskaly-sign-at.types.js';
 
@@ -103,6 +107,13 @@ export async function markFiscalReceiptSignedAndPaid(
     },
     data: { status: PaymentStatus.SETTLED },
   });
+
+  // A part payment leaves the invoice open until the rest is collected.
+  const invoice = await tx.invoice.findFirstOrThrow({
+    where: { id: params.invoiceId, tenant_id: params.tenantId },
+    select: invoiceBalanceSelect(params.tenantId),
+  });
+  if (computeInvoiceBalance(invoice).outstanding.gt(0)) return;
 
   await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
     id: params.invoiceId,
@@ -220,6 +231,13 @@ export async function markCancellationSignedAndReverse(
     },
     data: { status: PaymentStatus.REVERSED },
   });
+  // A partly paid invoice was never PAID: nothing to reopen.
+  const { status } = await tx.invoice.findFirstOrThrow({
+    where: { id: params.invoiceId, tenant_id: params.tenantId },
+    select: { status: true },
+  });
+  if ((SETTLEABLE_INVOICE_STATUSES as readonly string[]).includes(status))
+    return;
   await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
     id: params.invoiceId,
     tenantId: params.tenantId,

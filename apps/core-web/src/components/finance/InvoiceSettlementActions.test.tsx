@@ -379,7 +379,7 @@ describe('AUT-2382: external Kasse receipt date defaults to today', () => {
     fireEvent.change(number, { target: { value: 'K-1' } })
     fireEvent.keyDown(number, { key: 'Enter' })
     expect(recordMutate).toHaveBeenCalledWith(
-      { method: 'CASH', externalReceiptNumber: 'K-1', externalReceiptDate: todayInputValue() },
+      { method: 'CASH', amount: '80.00', externalReceiptNumber: 'K-1', externalReceiptDate: todayInputValue() },
       expect.anything(),
     )
   })
@@ -388,5 +388,56 @@ describe('AUT-2382: external Kasse receipt date defaults to today', () => {
     renderOpenInvoice()
     fireEvent.keyDown(screen.getByLabelText(deFinance.settlement.externalReceiptNo), { key: 'Enter' })
     expect(recordMutate).not.toHaveBeenCalled()
+  })
+})
+
+describe('split payment (AUT-3318)', () => {
+  const renderWith = (payment: SettlementPaymentSummary | null, outstanding: string, status = 'ISSUED') => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: { rksvMode: 'REQUIRED_EXTERNAL_KASSE', payment, outstanding },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+    render(
+      <MemoryRouter>
+        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus={status} access={accessForRole('OWNER')} />
+      </MemoryRouter>,
+    )
+  }
+  const amountInput = () => screen.getByLabelText(deFinance.settlement.transfer.amount) as HTMLInputElement
+  const recordButton = () => screen.getByRole('button', { name: deFinance.actions.recordSettlement })
+
+  it('WHEN a transfer paid part of the invoice THEN the cash form stays with the rest prefilled', () => {
+    renderWith({ ...fullEurPayment, status: 'SETTLED', method: 'BANK_TRANSFER', amount: '500.00' }, '700.00')
+
+    expect(amountInput().value).toBe('700,00')
+    expect(amountInput()).toHaveAttribute('aria-required', 'true')
+    expect(recordButton()).toBeEnabled()
+  })
+
+  it('WHEN a part amount is entered THEN exactly that amount is recorded', () => {
+    renderWith(null, '700.00')
+    fireEvent.change(amountInput(), { target: { value: '200' } })
+    fireEvent.change(screen.getByLabelText(deFinance.settlement.externalReceiptNo), { target: { value: 'K-2' } })
+    fireEvent.click(recordButton())
+
+    expect(recordMutate).toHaveBeenCalledWith(
+      { method: 'CASH', amount: '200.00', externalReceiptNumber: 'K-2', externalReceiptDate: todayInputValue() },
+      expect.anything(),
+    )
+  })
+
+  it.each(['', '0', '700,01'])('WHEN the amount is "%s" THEN the button is disabled with a visible reason', (typed) => {
+    renderWith(null, '700.00')
+    fireEvent.change(amountInput(), { target: { value: typed } })
+    fireEvent.keyDown(amountInput(), { key: 'Enter' })
+
+    expect(recordButton()).toBeDisabled()
+    expect(recordButton()).toHaveAccessibleDescription(deFinance.settlement.transfer.disabled.amount)
+    expect(recordMutate).not.toHaveBeenCalled()
+  })
+
+  it('WHEN a signing is still open THEN no further payment can be recorded', () => {
+    renderWith({ ...fullEurPayment, status: 'PENDING' }, '700.00')
+    expect(screen.queryByRole('button', { name: deFinance.actions.recordSettlement })).not.toBeInTheDocument()
   })
 })
