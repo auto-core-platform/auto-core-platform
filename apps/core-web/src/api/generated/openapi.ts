@@ -18207,7 +18207,7 @@ export interface components {
             customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
             /**
-             * @description Stand of the case: DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry.
+             * @description Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry, else IN_PROGRESS.
              * @enum {string}
              */
             stand: "OPEN" | "IN_PROGRESS" | "DONE";

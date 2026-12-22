@@ -225,7 +225,7 @@ export class GewaehrleistungDueListItemDto {
   @ApiProperty({
     enum: ['OPEN', 'IN_PROGRESS', 'DONE'],
     description:
-      'Stand of the case: DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry.',
+      'Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry, else IN_PROGRESS.',
   })
   stand!: 'OPEN' | 'IN_PROGRESS' | 'DONE';
 

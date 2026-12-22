@@ -660,6 +660,8 @@ export const useUpdateWorkshopOrder = () => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
+      // A moved appointment changes the stand of a warranty-due case.
+      dropGewaehrleistungDueLists(queryClient)
     },
   })
 }

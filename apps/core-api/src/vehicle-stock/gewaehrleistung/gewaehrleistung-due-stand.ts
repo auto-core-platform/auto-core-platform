@@ -62,7 +62,8 @@ export function isUpcomingAppointment(
 
 /**
  * Sales whose agreed appointment took place: the current entry is "Termin vereinbart" and a finished order of the
- * vehicle lies on the day of that entry or later. Prisma cannot compare the two dates inside one filter.
+ * vehicle was scheduled or created after that entry. A visit that was over before the agreement does not count.
+ * Prisma cannot compare the two instants inside one filter.
  */
 export async function findAttendedSaleIds(
   db: {
@@ -106,9 +107,11 @@ export async function findAttendedSaleIds(
     },
   });
   return entries.flatMap((entry) => {
-    const agreedOn = startOfViennaDay(entry.created_at);
     const attended = entry.vehicle_sale?.vehicle.workshop_orders.some(
-      (order) => (order.scheduled_start_at ?? order.createdAt) >= agreedOn,
+      (order) =>
+        order.createdAt >= entry.created_at ||
+        (order.scheduled_start_at !== null &&
+          order.scheduled_start_at >= entry.created_at),
     );
     return attended && entry.vehicle_sale_id ? [entry.vehicle_sale_id] : [];
   });

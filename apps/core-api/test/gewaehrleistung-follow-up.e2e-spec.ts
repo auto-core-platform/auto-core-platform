@@ -416,6 +416,8 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
         dayOffset: number;
         status?: 'SCHEDULED' | 'COMPLETED';
         atSiteId?: string;
+        /** Exact instant the order was created and scheduled, instead of the day offset. */
+        at?: Date;
       },
     ) {
       const scoped = createTenantAwarePrisma(prisma, tenantId);
@@ -434,9 +436,10 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
           status: data.status ?? 'SCHEDULED',
           odometer: 0,
           fuel_level: 50,
-          scheduled_start_at: new Date(
-            `${addIsoDays(today, data.dayOffset)}T09:00:00.000Z`,
-          ),
+          scheduled_start_at:
+            data.at ??
+            new Date(`${addIsoDays(today, data.dayOffset)}T09:00:00.000Z`),
+          ...(data.at ? { createdAt: data.at } : {}),
         },
       });
     }
@@ -503,6 +506,21 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
       await book(saleId, { dayOffset: -2 });
       await book(saleId, { dayOffset: 4, atSiteId: otherSite.id });
       expect((await rowOf(saleId, 'ACTIVE'))?.stand).toBe('OPEN');
+    });
+
+    it('is not closed by a visit that was over before the appointment was agreed', async () => {
+      const saleId = await seedSale(tenantId, siteId, 16);
+      await book(saleId, {
+        dayOffset: 0,
+        status: 'COMPLETED',
+        at: new Date(),
+      });
+      await record({
+        subject_id: saleId,
+        outcome: 'APPOINTMENT_BOOKED',
+      }).expect(201);
+      expect((await rowOf(saleId, 'ACTIVE'))?.stand).toBe('IN_PROGRESS');
+      expect(await rowOf(saleId, 'DONE')).toBeUndefined();
     });
 
     it('stays done once the agreed appointment took place', async () => {
