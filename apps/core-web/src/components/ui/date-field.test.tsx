@@ -214,6 +214,17 @@ describe('DateField short input (AUT-3256)', () => {
     expect(screen.getByTestId('iso')).toHaveTextContent('2026-11-30')
   })
 
+  it('leaves the reason for a date out of range to the parent', () => {
+    render(<DateField aria-label="Von" value="2026-10-31" maxDate="2026-10-31" onChange={() => undefined} />)
+    const input = screen.getByLabelText('Von')
+
+    fireEvent.change(input, { target: { value: '01.11.2026' } })
+    fireEvent.blur(input)
+
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('does not report a change when an untouched date is only focused and left', () => {
     const onChange = vi.fn()
     render(<DateField aria-label="Von" value="2026-10-04" onChange={onChange} />)

@@ -150,10 +150,9 @@ function useDateTextValidity(
   }, [isInvalid, onInvalidChange])
 }
 
-/** Red reason under a field that was left with a text that cannot be saved. */
-function DateFieldError({ id, state }: { id: string; state: DraftState }) {
+/** Red reason under a field that was left with a text that is no date. A date out of range reaches the parent, which says why. */
+function DateFieldError({ id, state }: { id: string; state: Exclude<DraftState, 'ok'> }) {
   const { t } = useTranslation('common')
-  if (state === 'ok') return null
   return (
     <p id={id} role="alert" className="text-left text-xs text-destructive">
       {t(STATE_MESSAGES[state])}
@@ -243,7 +242,7 @@ export function DateField({
   const isInvalid = state !== 'ok'
 
   useDateTextValidity(inputRef, state, onInvalidChange)
-  const shownState = isLeft ? state : 'ok'
+  const hasReason = isLeft && (state === 'invalid' || state === 'nonexistent')
 
   const handleChange = (rawText: string) => {
     const text = nextDraftText(rawText, draft)
@@ -277,7 +276,7 @@ export function DateField({
           placeholder={t('dateField.placeholder')}
           maxLength={10}
           aria-invalid={invalidAttr(isInvalid, ariaInvalid)}
-          aria-describedby={[ariaDescribedBy, shownState !== 'ok' && errorId].filter(Boolean).join(' ') || undefined}
+          aria-describedby={[ariaDescribedBy, hasReason && errorId].filter(Boolean).join(' ') || undefined}
           required={required}
           value={draft}
           disabled={disabled}
@@ -303,7 +302,7 @@ export function DateField({
           }}
         />
       </div>
-      <DateFieldError id={errorId} state={shownState} />
+      {hasReason && <DateFieldError id={errorId} state={state} />}
     </div>
   )
 }
