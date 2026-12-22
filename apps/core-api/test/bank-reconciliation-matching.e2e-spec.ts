@@ -454,7 +454,8 @@ describe('Bank reconciliation matching (e2e)', () => {
       120,
       {
         name: 'Dritte Zahlerin GmbH',
-        ibanLast4: '7391',
+        // Not hex: random UUIDs in the response can contain any four digits.
+        ibanLast4: 'XQ7Z',
         ibanFingerprint: 'fp-third-party-4f8a2c',
       },
     );
@@ -482,7 +483,7 @@ describe('Bank reconciliation matching (e2e)', () => {
     for (const secret of [
       'Dritte Zahlerin',
       'Verwendungszweck',
-      '7391',
+      'XQ7Z',
       'fp-third-party-4f8a2c',
     ]) {
       expect(serialized).not.toContain(secret);
