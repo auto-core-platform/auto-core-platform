@@ -592,9 +592,23 @@ describe('Tyre storage (e2e)', () => {
       })
       .expect(201);
 
+    const winterRes = await request(app.getHttpServer())
+      .post('/api/tyre-sets')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        locationId: storageLocationId,
+        label: 'Winter rollover',
+        season: 'WINTER',
+      })
+      .expect(201);
+
     clock.setOverride(null);
 
-    expect(createRes.body.plannedSwapOn).toBe('2027-10-01');
+    expect(createRes.body.plannedSwapOn).toBe('2027-03-01');
+    expect(winterRes.body.plannedSwapOn).toBe(
+      new Date(Date.UTC(2027, 9, 1)).toISOString().slice(0, 10),
+    );
   });
 
   it('rejects blank label, past swap date and invalid DOT codes on create and update', async () => {

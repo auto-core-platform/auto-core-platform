@@ -1253,6 +1253,20 @@
       "sourceFile": "api/customer-privacy-declarations.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Requesting, refreshing and withdrawing a privacy declaration signature talk to autosign and can write the customer's consents; the card shows only what the server confirmed."
+    },
+    {
+      "operationId": "hr.me-leave-notices.read",
+      "owningHook": "useMarkMyLeaveNoticeRead",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Acknowledging a leave notice persists read state on the server for the authenticated employee; the notice disappears only after the server confirms it."
+    },
+    {
+      "operationId": "hr.leave-notices.read",
+      "owningHook": "useMarkManagerLeaveNoticeRead",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Acknowledging a manager leave notice persists read state on the server for the authorized manager; the notice disappears only after the server confirms it."
     }
   ]
 }
