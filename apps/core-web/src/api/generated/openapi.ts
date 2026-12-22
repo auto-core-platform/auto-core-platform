@@ -2393,6 +2393,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/custom-fields/definitions/{id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count the records holding a value of a custom field (OWNER/ADMIN) */
+        get: operations["CustomFieldsController_getUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/custom-fields/definitions/{id}": {
         parameters: {
             query?: never;
@@ -13889,6 +13906,7 @@ export interface components {
             label: string;
             type: components["schemas"]["CustomFieldType"];
             options?: string[] | null;
+            retired_options?: string[] | null;
             purpose: string;
             personal_data: boolean;
             retention_class: string;
@@ -13900,6 +13918,14 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        CustomFieldValueUsageDto: {
+            value: string;
+            count: number;
+        };
+        CustomFieldUsageResponseDto: {
+            total: number;
+            values: components["schemas"]["CustomFieldValueUsageDto"][];
         };
         CreateCustomFieldDefinitionDto: {
             entity: components["schemas"]["CustomFieldEntity"];
@@ -13918,9 +13944,17 @@ export interface components {
             /** @description Explicit confirmation that no GDPR Art. 9 special-category data will be stored. */
             confirmNoArt9?: boolean;
         };
+        CustomFieldOptionReplacementDto: {
+            /** @description Removed option whose stored values move. */
+            from: string;
+            /** @description One of the new options. */
+            to: string;
+        };
         UpdateCustomFieldDefinitionDto: {
             label?: string;
             options?: string[];
+            /** @description Removed SELECT options whose stored values are converted, in batches: while the response still lists a `from` option, send the same update again. Removed options without an entry stay visible on the records. */
+            option_replacements?: components["schemas"]["CustomFieldOptionReplacementDto"][];
             purpose?: string;
             personal_data?: boolean;
             retention_class?: string;
@@ -18135,6 +18169,8 @@ export interface components {
             first_registration_date?: string;
             plate?: string;
             color?: string;
+            /** @description Confirms that the known vehicle with this VIN is taken over although its data, owner, plate or mileage differ or it has open orders. */
+            confirm_stock_data_overwrite?: boolean;
         };
         CorrectGewaehrleistungSnapshotDto: {
             reason: string;
@@ -18284,7 +18320,11 @@ export interface components {
             inventory_role: "USED" | "NEW" | "DEMO" | null;
             invoice_id: string;
             invoice_number: string | null;
+            /** @description Invoice date; on a credit note row the credit note date. */
             invoice_date: string;
+            /** @description Set on a credit note minus row (negative amounts). */
+            credit_note_id: string | null;
+            credit_note_number: string | null;
             sale_price: string;
             cost_basis_snapshot: string | null;
             gross_margin_eur: string | null;
@@ -29524,6 +29564,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": string;
+                };
+            };
+        };
+    };
+    CustomFieldsController_getUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomFieldUsageResponseDto"];
                 };
             };
         };
