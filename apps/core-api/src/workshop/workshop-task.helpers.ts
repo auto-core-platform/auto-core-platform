@@ -1,4 +1,5 @@
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { assertPickerlChecklistComplete } from './workshop-inspection-completion.gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from './workshop-domain-event.helpers.js';
 import {
   assertNoticeTaskTitleKept,
@@ -846,6 +847,9 @@ export async function executeTaskUpdateTransaction(params: {
 
   if (dto.status === WorkshopTaskStatus.DONE) {
     await assertTaskNotBlockedByParts(tx, tenantId, taskId);
+    if (task.status !== WorkshopTaskStatus.DONE) {
+      await assertPickerlChecklistComplete(tx, tenantId, taskId);
+    }
     await assertEstimateGateWhenLastTaskDone(tx, {
       tenantId,
       orderId,
