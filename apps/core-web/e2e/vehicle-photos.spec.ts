@@ -118,9 +118,6 @@ async function mockStock(page: Page, initial: Photo[] = [], role?: string) {
   return state
 }
 
-const attach = async (name: string, body: Buffer) =>
-  test.info().attach(name, { body, contentType: 'image/png' })
-
 async function expectNoHorizontalScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
 }
@@ -129,14 +126,14 @@ for (const viewport of VIEWPORTS) {
   test.describe(`Vehicle photos at ${viewport.name}px (AUT-3606)`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } })
 
-    test(`uploads three photos, sets the cover and shows it in the listing preview (${viewport.name})`, async ({ page }) => {
+    test(`uploads three photos, sets the cover and shows it in the listing preview (${viewport.name})`, async ({ page }, testInfo) => {
       const state = await mockStock(page)
       await page.goto(`/vehicle-stock/${VEHICLE_ID}/listing`)
       await expect(page.getByText('Noch keine Fahrzeugfotos vorhanden.')).toBeVisible()
       const zone = page.getByTestId('photo-drop-zone')
       await expect(zone).toContainText('Fotos hierher ziehen oder auswählen')
       await zone.scrollIntoViewIfNeeded()
-      await attach(`vehicle-photos-editor-empty-de-${viewport.name}`, await page.screenshot())
+      await testInfo.attach(`vehicle-photos-editor-empty-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       const chooser = page.waitForEvent('filechooser')
       await page.getByRole('button', { name: 'Fotos auswählen' }).click()
@@ -152,10 +149,10 @@ for (const viewport of VIEWPORTS) {
       await expect(preview).toBeVisible()
       await expectNoHorizontalScroll(page)
       await preview.scrollIntoViewIfNeeded()
-      await attach(`vehicle-photos-editor-cover-preview-de-${viewport.name}`, await page.screenshot({ fullPage: true }))
+      await testInfo.attach(`vehicle-photos-editor-cover-preview-de-${viewport.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     })
 
-    test(`shows the reason per failed photo and uploads the others (${viewport.name})`, async ({ page }) => {
+    test(`shows the reason per failed photo and uploads the others (${viewport.name})`, async ({ page }, testInfo) => {
       const state = await mockStock(page)
       await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
       await page.getByTestId('photo-file-input').setInputFiles([file('front.jpg'), file('kaputt.jpg'), file('heck.jpg')])
@@ -175,10 +172,10 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByText('gezogen.jpg: fertig')).toBeVisible()
       await expect(panel.getByRole('img')).toHaveCount(3)
       await expectNoHorizontalScroll(page)
-      await attach(`vehicle-photos-upload-error-de-${viewport.name}`, await panel.screenshot())
+      await testInfo.attach(`vehicle-photos-upload-error-de-${viewport.name}`, { body: await panel.screenshot(), contentType: 'image/png' })
     })
 
-    test(`sorts photos and deletes one only after confirming (${viewport.name})`, async ({ page }) => {
+    test(`sorts photos and deletes one only after confirming (${viewport.name})`, async ({ page }, testInfo) => {
       const state = await mockStock(page, [photo(1, true), photo(2), photo(3)])
       await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
       const panel = page.getByTestId('vehicle-photo-panel')
@@ -191,7 +188,7 @@ for (const viewport of VIEWPORTS) {
       const dialog = page.getByRole('alertdialog')
       await expect(dialog).toContainText('Foto löschen?')
       expect(state.deleted).toEqual([])
-      await attach(`vehicle-photos-delete-confirm-de-${viewport.name}`, await page.screenshot())
+      await testInfo.attach(`vehicle-photos-delete-confirm-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
       await dialog.getByRole('button', { name: 'Löschen' }).click()
 
       await expect.poll(() => state.deleted).toEqual(['ph-3'])
@@ -200,10 +197,10 @@ for (const viewport of VIEWPORTS) {
         expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       }
       await expectNoHorizontalScroll(page)
-      await attach(`vehicle-photos-detail-sorted-de-${viewport.name}`, await panel.screenshot())
+      await testInfo.attach(`vehicle-photos-detail-sorted-de-${viewport.name}`, { body: await panel.screenshot(), contentType: 'image/png' })
     })
 
-    test(`shows photos without any action to the read-only role (${viewport.name})`, async ({ page }) => {
+    test(`shows photos without any action to the read-only role (${viewport.name})`, async ({ page }, testInfo) => {
       await mockStock(page, [photo(1, true), photo(2)], 'DEMO')
       await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
       const panel = page.getByTestId('vehicle-photo-panel')
@@ -211,19 +208,19 @@ for (const viewport of VIEWPORTS) {
       await expect(panel.getByRole('img')).toHaveCount(2)
       await expect(panel.getByRole('button')).toHaveCount(0)
       await expect(page.getByTestId('photo-drop-zone')).toHaveCount(0)
-      await attach(`vehicle-photos-read-only-de-${viewport.name}`, await panel.screenshot())
+      await testInfo.attach(`vehicle-photos-read-only-de-${viewport.name}`, { body: await panel.screenshot(), contentType: 'image/png' })
     })
 
-    test(`shows the cover small in the stock list (${viewport.name})`, async ({ page }) => {
+    test(`shows the cover small in the stock list (${viewport.name})`, async ({ page }, testInfo) => {
       await mockStock(page, [photo(1), photo(2, true)])
       await page.goto('/vehicle-stock')
 
       await expect(page.getByRole('img', { name: 'Titelbild' }).first()).toBeVisible()
       await expectNoHorizontalScroll(page)
-      await attach(`vehicle-photos-stock-list-cover-de-${viewport.name}`, await page.screenshot())
+      await testInfo.attach(`vehicle-photos-stock-list-cover-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test(`shows the same photos in the vehicle file of a stock vehicle (${viewport.name})`, async ({ page }) => {
+    test(`shows the same photos in the vehicle file of a stock vehicle (${viewport.name})`, async ({ page }, testInfo) => {
       await mockStock(page, [photo(1, true), photo(2)])
       const customer = createMockCustomer({ id: 'cust-1' })
       const vehicle = {
@@ -256,7 +253,7 @@ for (const viewport of VIEWPORTS) {
       await expect(panel.getByRole('img')).toHaveCount(2)
       await expect(panel).toContainText('Titelbild')
       await expectNoHorizontalScroll(page)
-      await attach(`vehicle-photos-vehicle-file-de-${viewport.name}`, await panel.screenshot())
+      await testInfo.attach(`vehicle-photos-vehicle-file-de-${viewport.name}`, { body: await panel.screenshot(), contentType: 'image/png' })
     })
   })
 }
