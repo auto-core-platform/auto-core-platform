@@ -11,7 +11,14 @@ FROM "parts_reservations" p
 JOIN "purchase_order_items" i ON i."id" = p."purchase_order_item_id" AND i."tenant_id" = p."tenant_id"
 JOIN "purchase_orders" o ON o."id" = i."purchase_order_id" AND o."tenant_id" = i."tenant_id"
 WHERE p."kind" = 'REQUISITION'
-  AND p."status" IN ('OPEN', 'ORDERED')
+  AND (
+    p."status" IN ('OPEN', 'ORDERED')
+    -- STAGED: a part of the delivery was issued while the rest was still on order.
+    OR (
+      p."status" = 'STAGED'
+      AND GREATEST(p."quantity_received", p."quantity_consumed" + p."quantity_returned" + p."quantity_staged") < p."quantity"
+    )
+  )
   AND o."status" = 'CANCELLED';
 
 UPDATE "parts_reservations" p

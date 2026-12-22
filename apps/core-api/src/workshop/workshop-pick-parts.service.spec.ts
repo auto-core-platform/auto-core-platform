@@ -1045,38 +1045,45 @@ describe('WorkshopPickPartsService', () => {
     expect(result.lines[0]).toMatchObject({ ordered: '4', releasable: '0' });
   });
 
-  it('counts the delivered part of a cancelled order as in the tote, not as ordered (AUT-3283)', async () => {
-    arrangeShortagePick({ lineQuantity: 4, reservations: [], freeStock: 0 });
-    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
-      {
-        id: 'line-1',
-        catalog_item_id: 'item-1',
-        quantity: new Prisma.Decimal(4),
-        parts_reservations: [
-          reservationRow({
-            kind: PartsReservationKind.REQUISITION,
-            status: PartsReservationStatus.STAGED,
-            quantity: new Prisma.Decimal(1),
-            quantity_received: new Prisma.Decimal(1),
-            quantity_staged: new Prisma.Decimal(1),
-            location_id: null,
-            purchase_order_item: {
-              purchase_order: { id: 'po-1', order_number: 'PO-2026-0021' },
-            },
-          }),
-        ],
-      },
-    ]);
+  it.each([
+    ['in the tote', PartsReservationStatus.STAGED, 1, 0],
+    ['issued', PartsReservationStatus.FULFILLED, 0, 1],
+  ])(
+    'counts the delivered part of a cancelled order (%s) as delivered, not as ordered (AUT-3283)',
+    async (_name, status, staged, consumed) => {
+      arrangeShortagePick({ lineQuantity: 4, reservations: [], freeStock: 0 });
+      mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+        {
+          id: 'line-1',
+          catalog_item_id: 'item-1',
+          quantity: new Prisma.Decimal(4),
+          parts_reservations: [
+            reservationRow({
+              kind: PartsReservationKind.REQUISITION,
+              status,
+              quantity: new Prisma.Decimal(1),
+              quantity_received: new Prisma.Decimal(1),
+              quantity_staged: new Prisma.Decimal(staged),
+              quantity_consumed: new Prisma.Decimal(consumed),
+              location_id: null,
+              purchase_order_item: {
+                purchase_order: { id: 'po-1', order_number: 'PO-2026-0021' },
+              },
+            }),
+          ],
+        },
+      ]);
 
-    const result = await service.getPickAvailability('wo-1');
+      const result = await service.getPickAvailability('wo-1');
 
-    expect(result.lines[0]).toMatchObject({
-      remaining: '3',
-      shortage: '3',
-      ordered: '0',
-      purchaseOrder: null,
-    });
-  });
+      expect(result.lines[0]).toMatchObject({
+        remaining: '3',
+        shortage: '3',
+        ordered: '0',
+        purchaseOrder: null,
+      });
+    },
+  );
 
   it.each([
     ['uncovered quantity', 2, 0, ['wo-1']],

@@ -197,6 +197,15 @@ describe('Cancel of a job purchase order (e2e, AUT-3283)', () => {
       .set('Authorization', authorization)
       .send({ reason: 'Lieferant liefert nicht' })
       .expect(200);
+  /** Issues 1 received part from the tote to the job. */
+  const issueOne = async (job: Job) => {
+    const [slice] = await slices(job);
+    await api()
+      .post(`/api/parts-reservations/${slice.id}/consume`)
+      .set('Authorization', authorization)
+      .send({ quantity: 1 })
+      .expect(201);
+  };
   const shortageOf = async (job: Job) => {
     const response = await api()
       .get('/api/parts-requisitions/shortages')
@@ -263,6 +272,24 @@ describe('Cancel of a job purchase order (e2e, AUT-3283)', () => {
     expect(requisition.status).toBe('ORDERED');
   });
 
+  it('WHEN 1 of 4 was issued to the job and the rest is cancelled THEN 1 stays used up, 3 are in the parts demand and the pick list shows 3 open', async () => {
+    const job = await orderFourPads(true);
+    await receive(job, 1);
+    await issueOne(job);
+    await cancelRest(job);
+
+    const [slice, ...others] = await slices(job);
+    expect(others).toHaveLength(0);
+    expect(slice.status).toBe('FULFILLED');
+    expect(Number(slice.quantity)).toBe(1);
+    expect(await shortageOf(job)).toBe('3');
+    expect(await availabilityOf(job)).toMatchObject({
+      remaining: '3',
+      ordered: '0',
+      purchaseOrder: null,
+    });
+  });
+
   it('WHEN 1 of 4 arrived without a free tote and the rest is cancelled THEN 1 stays reserved in the bin and 3 are in the parts demand', async () => {
     await prisma.storageLocation.updateMany({
       where: { tenant_id: tenantId, type: 'staging_tote' },
@@ -288,10 +315,16 @@ describe('Cancel of a job purchase order (e2e, AUT-3283)', () => {
     const partly = await orderFourPads(true);
     const untouched = await orderFourPads(true);
     const open = await orderFourPads(true);
+    const issued = await orderFourPads(true);
     await receive(partly, 1);
+    await receive(issued, 1);
+    await issueOne(issued);
     // The state the old cancel left behind: order CANCELLED, reservations unchanged.
     await prisma.purchaseOrder.updateMany({
-      where: { tenant_id: tenantId, id: { in: [partly.poId, untouched.poId] } },
+      where: {
+        tenant_id: tenantId,
+        id: { in: [partly.poId, untouched.poId, issued.poId] },
+      },
       data: { status: 'CANCELLED' },
     });
 
@@ -305,6 +338,11 @@ describe('Cancel of a job purchase order (e2e, AUT-3283)', () => {
     expect(kept.status).toBe('STAGED');
     expect(Number(kept.quantity)).toBe(1);
     expect(await shortageOf(partly)).toBe('3');
+    const [used] = await slices(issued);
+    expect(used.status).toBe('FULFILLED');
+    expect(Number(used.quantity)).toBe(1);
+    expect(await shortageOf(issued)).toBe('3');
+    expect((await availabilityOf(issued)).remaining).toBe('3');
     expect(await slices(untouched)).toHaveLength(0);
     expect(await shortageOf(untouched)).toBe('4');
     expect((await availabilityOf(untouched)).purchaseOrder).toBeNull();

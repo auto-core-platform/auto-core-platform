@@ -42,8 +42,10 @@ export async function releaseUndeliveredReservations<
 >(tx: Prisma.TransactionClient, tenantId: string, slices: T[]): Promise<T[]> {
   const waiting = slices.filter(
     (slice) =>
+      // STAGED: a part of the delivery was issued while the rest was still on order.
       (slice.status === PartsReservationStatus.OPEN ||
-        slice.status === PartsReservationStatus.ORDERED) &&
+        slice.status === PartsReservationStatus.ORDERED ||
+        slice.status === PartsReservationStatus.STAGED) &&
       keptQuantity(slice).lt(slice.quantity),
   );
   const undelivered = waiting.filter((slice) => keptQuantity(slice).eq(0));

@@ -1440,11 +1440,11 @@ describe('PurchaseService', () => {
     );
 
     it.each([
-      ['staged in the tote', 1, 0, 'STAGED'],
-      ['already used up', 0, 1, 'FULFILLED'],
+      ['staged in the tote', 'ORDERED', 1, 0, 'STAGED'],
+      ['already issued', 'STAGED', 0, 1, 'FULFILLED'],
     ])(
       'WHEN a slice is partly delivered (%s) THEN it shrinks to the delivery and stays linked (AUT-3283)',
-      async (_name, staged, consumed, nextStatus) => {
+      async (_name, status, staged, consumed, nextStatus) => {
         mockPrismaService.purchaseOrder.findFirst
           .mockResolvedValueOnce(
             order(PurchaseOrderStatus.PARTIAL, {
@@ -1452,6 +1452,7 @@ describe('PurchaseService', () => {
                 {
                   id: 'item-1',
                   parts_reservation: reservation({
+                    status,
                     quantity_received: new Prisma.Decimal(1),
                     quantity_staged: new Prisma.Decimal(staged),
                     quantity_consumed: new Prisma.Decimal(consumed),
