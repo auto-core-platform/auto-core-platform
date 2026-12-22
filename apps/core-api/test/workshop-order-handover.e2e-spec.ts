@@ -8,6 +8,7 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { GlobalExceptionFilter } from '../src/common/filters/global-exception.filter.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { HANDOVER_TRACKING_SINCE } from '../src/workshop/workshop-board-pickup.helpers.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
@@ -209,7 +210,7 @@ describe('Workshop order vehicle handover (AUT-2650 e2e)', () => {
     const orderId = await createOrder('INVOICED');
     await prisma.workshopOrder.update({
       where: { id: orderId },
-      data: { updatedAt: new Date('2026-01-15T10:00:00.000Z') },
+      data: { updatedAt: new Date(HANDOVER_TRACKING_SINCE.getTime() - 1) },
     });
     expect(await pickupRow(orderId)).toBeUndefined();
   });
