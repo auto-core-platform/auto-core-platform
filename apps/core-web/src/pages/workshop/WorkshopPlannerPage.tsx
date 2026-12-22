@@ -269,6 +269,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
         onOpenChange={createSheet.setCreateOpen}
         prefill={createSheet.createPrefill}
         bays={bays}
+        baysLoading={isLoading || hasLoadError}
         timezone={plannerTimezone}
         openings={openings}
         holidays={holidays}

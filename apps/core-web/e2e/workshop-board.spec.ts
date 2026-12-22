@@ -197,6 +197,8 @@ test.describe('Blueprint: Workshop Board', () => {
                 customer: { id: 'cust-5', type: 'PRIVATE', firstName: 'Anna', lastName: 'Leitner', companyName: null },
                 vehicle: { id: 'veh-5', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
                 completedAt: new Date().toISOString(),
+                status: 'COMPLETED',
+                invoiceState: 'NONE',
               },
             ],
           }),
@@ -213,6 +215,56 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(page.getByTestId('board-column-unassigned')).not.toContainText('WO-2026-0005')
 
       await testInfo.attach(`board-completed-section-de-${viewport.width}`, {
+        body: await section.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors, 'no console or network errors').toEqual([])
+    })
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`AUT-3738 WHEN finished cars have no, a draft, an open or a paid invoice THEN each card names the state (${viewport.width}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await page.setViewportSize(viewport)
+      await setupBoardRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+      const states = [
+        ['NONE', 'Keine Rechnung', 'COMPLETED'],
+        ['DRAFT', 'Entwurf', 'COMPLETED'],
+        ['OPEN', 'Rechnung offen', 'INVOICED'],
+        ['PAID', 'Bezahlt', 'INVOICED'],
+      ] as const
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+        route.fulfill({
+          json: {
+            data: [],
+            completed: states.map(([invoiceState, , status], index) => ({
+              id: `ws-state-${invoiceState}`,
+              orderNumber: `WO-2026-008${index}`,
+              customer: null,
+              vehicle: { id: `veh-${index}`, make: 'Skoda', model: 'Fabia', year: 2019, plate: `MD-10${index}AB` },
+              completedAt: new Date().toISOString(),
+              status,
+              invoiceState,
+            })),
+          },
+        }),
+      )
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+
+      for (const [invoiceState, label] of states) {
+        await expect(page.getByTestId(`board-completed-invoice-ws-state-${invoiceState}`)).toHaveText(label)
+      }
+      const section = page.getByTestId('board-column-completed')
+      // The column is there in "Nach Arbeitsplatz" too, not only in the default view.
+      await page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byBay }).click()
+      await expect(section.getByTestId('board-completed-invoice-ws-state-DRAFT')).toBeVisible()
+      await section.scrollIntoViewIfNeeded()
+      await testInfo.attach(`board-pickup-invoice-states-de-${viewport.width}`, {
         body: await section.screenshot(),
         contentType: 'image/png',
       })
@@ -263,13 +315,13 @@ test.describe('Blueprint: Workshop Board', () => {
       // Planned appointment with unpicked parts: stays planned (AUT-3746).
       statusOrder('st-11', 'WO-2026-0011', { status: 'SCHEDULED', partsStatus: 'WAITING' }),
       statusOrder('st-7', 'WO-2026-0007', { status: 'INVOICED', partsStatus: 'WAITING' }),
-      // COMPLETED with a draft invoice: not in the pickup section, so the lane keeps it (AUT-2648).
-      statusOrder('st-8', 'WO-2026-0008', { status: 'COMPLETED', hasDraftInvoice: true }),
+      // COMPLETED with a draft invoice and already handed over: not in the pickup section, so the lane keeps it.
+      statusOrder('st-8', 'WO-2026-0008', { status: 'COMPLETED', handedOver: true }),
     ]
 
     /**
-     * Like the real API: INVOICED orders only come back when `includeDone=true` is asked for (status view). COMPLETED,
-     * uninvoiced orders are never in `data`, only in `completed` (pickup section), so they show exactly once (AUT-2648).
+     * Like the real API: INVOICED orders in `data` only come back when `includeDone=true` is asked for (status view).
+     * Cars in the pickup section (`completed`) are never also in `data`, so they show exactly once (AUT-2648).
      */
     async function setup(page: import('@playwright/test').Page, failBoard = false, empty = false) {
       const boardUrls: string[] = []
@@ -286,7 +338,7 @@ test.describe('Blueprint: Workshop Board', () => {
         const data = empty
           ? []
           : statusOrders.filter((order) => (order.status === 'COMPLETED'
-              ? includeDone && order.hasDraftInvoice === true
+              ? includeDone && order.handedOver === true
               : order.status !== 'INVOICED' || includeDone))
         const completed = empty
           ? []
@@ -297,6 +349,8 @@ test.describe('Blueprint: Workshop Board', () => {
                 customer: { id: 'cust-6', type: 'PRIVATE', firstName: 'Anna', lastName: 'Leitner', companyName: null },
                 vehicle: { id: 'veh-6', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
                 completedAt: new Date().toISOString(),
+                status: 'COMPLETED',
+                invoiceState: 'NONE',
               },
             ]
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data, completed }) })
@@ -330,7 +384,7 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0006')).toHaveCount(1)
       await expect(page.getByText('WO-2026-0006')).toHaveCount(1)
       await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0007')).toHaveCount(0)
-      // Completed with a draft invoice is not "abholbereit", so it stays in the lane and never vanishes.
+      // A handed-over car is not "abholbereit"; it stays in the lane of the day.
       await expect(page.getByTestId('board-column-done').getByText('WO-2026-0008')).toHaveCount(1)
       await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0008')).toHaveCount(0)
       await expect(waiting.getByText('WO-2026-0007')).toHaveCount(0)
