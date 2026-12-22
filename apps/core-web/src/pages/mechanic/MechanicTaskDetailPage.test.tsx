@@ -1376,3 +1376,56 @@ describe('MechanicTaskDetailPage', () => {
     })
   })
 })
+
+describe('MechanicTaskDetailPage live updates (AUT-3186)', () => {
+  const page = () => (
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[`/mechanic/tasks/${TASK_ID}`]}>
+        <Routes>
+          <Route path="/mechanic/tasks/:taskId" element={<MechanicTaskDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+
+  const reloadFails = (status: number) =>
+    asMock(mechanicApi.useMechanicTaskDetail).mockReturnValue({
+      data: makeTask(),
+      error: Object.assign(new Error('reload failed'), { status }),
+      isLoading: false,
+      refetch: vi.fn(),
+    })
+
+  afterEach(cleanup)
+
+  it('drops the stale task and its Start button when the live reload answers 404', () => {
+    setupDefaultMocks()
+    reloadFails(404)
+    render(page())
+
+    expect(screen.queryByRole('heading', { name: 'Oil Change' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Start/ })).toBeNull()
+  })
+
+  it('keeps the task on screen when the reload fails for another reason', () => {
+    setupDefaultMocks()
+    reloadFails(500)
+    render(page())
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Oil Change')
+    expect(screen.queryByText(/nicht gefunden|not found/i)).toBeNull()
+  })
+
+  it('takes over a changed complaint and keeps the typed, unsaved note', () => {
+    setupDefaultMocks(makeTask({ reportedComplaint: 'Replace brakes' }))
+    const { rerender } = render(page())
+    const notes = screen.getByRole('textbox')
+    fireEvent.change(notes, { target: { value: 'Pads worn out' } })
+
+    setupDefaultMocks(makeTask({ reportedComplaint: 'Diagnosis only', mechanicNotes: 'Server text' }))
+    rerender(page())
+
+    expect(screen.getByText('Diagnosis only')).toBeTruthy()
+    expect((notes as HTMLTextAreaElement).value).toBe('Pads worn out')
+  })
+})
