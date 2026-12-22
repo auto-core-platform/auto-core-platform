@@ -213,7 +213,11 @@
       "title": "Known vehicle will be overwritten",
       "change": "{{current}} → {{incoming}}",
       "confirm": "Overwrite and receive",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "owner": "Owner on file: {{owner}}, seller: {{seller}}",
+      "plateKept": "Plate {{plate}} is kept",
+      "openOrders": "Open orders",
+      "confirmTradeIn": "Take over anyway"
     }
   },
   "seller": {

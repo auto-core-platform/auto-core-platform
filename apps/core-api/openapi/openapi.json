@@ -59029,6 +59029,10 @@
           },
           "color": {
             "type": "string"
+          },
+          "confirm_stock_data_overwrite": {
+            "type": "boolean",
+            "description": "Confirms that the known vehicle with this VIN is taken over although its data, owner, plate or mileage differ or it has open orders."
           }
         },
         "required": [
