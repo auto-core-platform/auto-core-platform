@@ -28,6 +28,7 @@ import { WorkshopOrderProgress } from './WorkshopOrderProgress'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { EstimateStateBadge } from './EstimateStateBadge'
 import { PartsBorderText, PartsStatusBadge } from './PartsStatusBadge'
+import { WaitingReasonLine } from './WaitingReasonLine'
 import type {
   BoardAssignmentTarget,
   BoardOrder,
@@ -48,6 +49,8 @@ interface WorkshopOrderCardContentProps {
   assignmentHintKind?: BoardAssignmentTarget['kind'] | null
   /** Mechanics that own tasks of this order other than the order's own mechanic. */
   taskMechanicNames?: string[]
+  /** Waiting lane only: the card names why it waits. */
+  showWaitingReason?: boolean
   onQuickAssign?: (target: BoardAssignmentTarget) => void
   onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
   setNodeRef?: (element: HTMLElement | null) => void
@@ -390,6 +393,7 @@ export function WorkshopOrderCardContent({
   quickAssignTargets,
   assignmentHintKind,
   taskMechanicNames,
+  showWaitingReason = false,
   onQuickAssign,
   onQuickUnassign,
   setNodeRef,
@@ -449,6 +453,8 @@ export function WorkshopOrderCardContent({
 
       <WorkshopOrderProgress order={order} />
 
+      {showWaitingReason && <WaitingReasonLine order={order} />}
+
       <OrderBadgesRow
         order={order}
         targets={quickAssignTargets}
@@ -472,6 +478,7 @@ interface WorkshopOrderCardProps {
   taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
   onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
+  showWaitingReason?: boolean
   /** False: view-only card without drag handle, drag listeners or assign menu. */
   canAssign?: boolean
 }
@@ -494,6 +501,7 @@ export function WorkshopOrderCard({ canAssign = true, searchMatch, ...props }: W
           quickAssignTargets={props.quickAssignTargets}
           assignmentHintKind={props.assignmentHintKind}
           taskMechanicNames={props.taskMechanicNames}
+          showWaitingReason={props.showWaitingReason}
           readOnly
         />
       )}
