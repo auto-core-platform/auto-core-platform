@@ -124,7 +124,7 @@ describe('resolveScheduledOrderTarget', () => {
 });
 
 describe('appointment text guard (AUT-3906)', () => {
-  const where = { id: 'a', tenant_id: 't', site_id: 's' };
+  const where = { id: 'a', tenantId: 't', siteId: 's' };
   const tx = (found: { id: string } | null) =>
     ({
       workshopOrder: { findFirst: jest.fn().mockResolvedValue(found) },

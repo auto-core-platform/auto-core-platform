@@ -113,14 +113,14 @@ export async function tryPromoteScheduledOrder(
   if (!target) {
     return null;
   }
-  const scheduledTarget = {
-    id: target.id,
-    tenant_id: tenantId,
-    site_id: siteId,
-    status: WorkshopOrderStatus.SCHEDULED,
-  };
   const promoted = await tx.workshopOrder.updateMany({
-    where: { ...scheduledTarget, ...expectedTextsWhere(dto) },
+    where: {
+      id: target.id,
+      tenant_id: tenantId,
+      site_id: siteId,
+      status: WorkshopOrderStatus.SCHEDULED,
+      ...expectedTextsWhere(dto),
+    },
     data: {
       status: WorkshopOrderStatus.INTAKE,
       // The appointment is over once the vehicle arrives, so the open reschedule notice goes (AUT-2649).
@@ -135,7 +135,11 @@ export async function tryPromoteScheduledOrder(
 
   if (promoted.count === 0) {
     // First: the scheduled order itself counts as a live order below.
-    await assertScheduledTextsUnchanged(tx, scheduledTarget, dto);
+    await assertScheduledTextsUnchanged(
+      tx,
+      { id: target.id, tenantId, siteId },
+      dto,
+    );
     const live = await findLiveOrderForVehicle(
       tx,
       tenantId,

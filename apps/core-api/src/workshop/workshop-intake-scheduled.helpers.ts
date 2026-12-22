@@ -79,14 +79,19 @@ export function expectedTextsWhere(
 /** After a take-over that matched no row: an order that is still scheduled was refused because of its texts. */
 export async function assertScheduledTextsUnchanged(
   tx: Prisma.TransactionClient,
-  where: Prisma.WorkshopOrderWhereInput,
+  target: { id: string; tenantId: string; siteId: string },
   dto: ExpectedTexts,
 ): Promise<void> {
   if (!expectedTextsWhere(dto).AND) {
     return;
   }
   const stillScheduled = await tx.workshopOrder.findFirst({
-    where,
+    where: {
+      id: target.id,
+      tenant_id: target.tenantId,
+      site_id: target.siteId,
+      status: WorkshopOrderStatus.SCHEDULED,
+    },
     select: { id: true },
   });
   if (stillScheduled) {
