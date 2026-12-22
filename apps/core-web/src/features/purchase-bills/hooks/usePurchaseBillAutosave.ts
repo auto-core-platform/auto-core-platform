@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
-import { AUTO_SAVE_DEBOUNCE_MS, hasOverDelivery, isDueBeforeInvoiceDate } from '../bill-utils'
+import { AUTO_SAVE_DEBOUNCE_MS, hasOverDelivery, hasUnreadableAmount, isDueBeforeInvoiceDate } from '../bill-utils'
 import type { PurchaseBillSaveStatus, PurchaseBillSnapshot } from '../types'
 
 export { AUTO_SAVE_DEBOUNCE_MS }
@@ -39,7 +39,8 @@ export function usePurchaseBillAutosave({ enabled, blocked = false, save }: UseP
       }
       if (
         isDueBeforeInvoiceDate(snapshot.invoiceDate, snapshot.dueDate) ||
-        hasOverDelivery(snapshot.lines)
+        hasOverDelivery(snapshot.lines) ||
+        hasUnreadableAmount(snapshot.documentTotal, snapshot.lines)
       ) {
         markInvalid()
         return

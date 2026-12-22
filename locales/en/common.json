@@ -345,6 +345,10 @@
     "switchSiteFailed": "Failed to switch site.",
     "pushLinkSiteRefused": "The link belongs to a site you do not have access to.",
     "mechanicBadge": "Mechanic",
+    "mechanicNotices": {
+      "newWork": "New work: {{title}}",
+      "partsReady": "Parts are ready: {{title}}"
+    },
     "loading": "Loading…",
     "skipToMainContent": "Skip to main content",
     "authInitTimedOut": {

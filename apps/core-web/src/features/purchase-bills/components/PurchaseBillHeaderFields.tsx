@@ -20,7 +20,8 @@ import { useDuplicateBillNumber } from '@/api/usePurchaseBillDuplicate'
 import type { PurchaseBillFormModel } from '../form-model'
 import type { PurchaseBillFormErrorKey } from '../hooks/usePurchaseBillForm'
 import { useVendorChangeConfirm } from '../hooks/useVendorChangeConfirm'
-import { isDueBeforeInvoiceDate } from '../bill-utils'
+import { isDueBeforeInvoiceDate, isUnreadableAmount } from '../bill-utils'
+import { PurchaseBillAmountError } from './PurchaseBillAmountError'
 import { SkontoText } from './SkontoText'
 
 function FieldError({ id, messageKey }: { id: string; messageKey?: PurchaseBillFormErrorKey }) {
@@ -60,6 +61,32 @@ function PurchaseBillVendorField({
         }}
       />
       <FieldError id="vendor-combobox-error" messageKey={form.requiredErrors.vendor} />
+    </div>
+  )
+}
+
+/** The gross amount of the paper bill; unreadable text is marked at the field (AUT-3252). */
+function PurchaseBillDocumentTotalField({ form }: { form: PurchaseBillFormModel }) {
+  const { t } = useTranslation('finance')
+  const unreadable = isUnreadableAmount(form.documentTotal)
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="documentTotal">{t('purchaseBills.form.documentTotal')}</Label>
+      <Input
+        id="documentTotal"
+        type="text"
+        inputMode="decimal"
+        value={form.documentTotal}
+        placeholder="0,00"
+        aria-invalid={unreadable ? true : undefined}
+        aria-describedby={unreadable ? 'documentTotal-error' : undefined}
+        className="aria-[invalid=true]:border-destructive max-md:min-h-11"
+        onChange={(event) => {
+          form.setDocumentTotal(event.target.value)
+          form.queueSave({ documentTotal: event.target.value })
+        }}
+      />
+      {unreadable && <PurchaseBillAmountError id="documentTotal-error" />}
     </div>
   )
 }
@@ -177,20 +204,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
             </p>
           )}
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="documentTotal">{t('purchaseBills.form.documentTotal')}</Label>
-          <Input
-            id="documentTotal"
-            type="text"
-            inputMode="decimal"
-            value={form.documentTotal}
-            placeholder="0,00"
-            onChange={(event) => {
-              form.setDocumentTotal(event.target.value)
-              form.queueSave({ documentTotal: event.target.value })
-            }}
-          />
-        </div>
+        <PurchaseBillDocumentTotalField form={form} />
       </div>
       {form.skonto && (
         <p className="text-sm text-muted-foreground" data-testid="bill-skonto-hint">

@@ -23,6 +23,8 @@ import {
   buildInvoiceItems,
   hasMissingUnitCost,
   hasOverDelivery,
+  hasUnreadableAmount,
+  isUnreadableAmount,
   isDueBeforeInvoiceDate,
   purchaseCostOf,
   serverBillTotals,
@@ -69,6 +71,7 @@ export type PurchaseBillFormErrorKey =
   | 'purchaseBills.form.unitCostRequired'
   | 'purchaseBills.form.dueBeforeInvoiceDate'
   | 'purchaseBills.form.overDeliveryBlocked'
+  | 'purchaseBills.form.amountUnreadableBlocked'
 
 export function validatePurchaseBillForm(
   vendorId: string,
@@ -77,6 +80,7 @@ export function validatePurchaseBillForm(
   hasMissingUnitCost = false,
   dates?: { invoiceDate: string; dueDate: string },
   hasOverDelivery = false,
+  hasUnreadableAmount = false,
 ): { valid: boolean; errorKey?: PurchaseBillFormErrorKey } {
   if (!vendorId) {
     return { valid: false, errorKey: 'purchaseBills.form.vendorRequired' }
@@ -89,6 +93,9 @@ export function validatePurchaseBillForm(
   }
   if (linesCount === 0) {
     return { valid: false, errorKey: 'purchaseBills.form.atLeastOneLine' }
+  }
+  if (hasUnreadableAmount) {
+    return { valid: false, errorKey: 'purchaseBills.form.amountUnreadableBlocked' }
   }
   if (hasMissingUnitCost) {
     return { valid: false, errorKey: 'purchaseBills.form.unitCostRequired' }
@@ -201,6 +208,12 @@ export function removeReceiptLines(
   return currentLines.filter((line) => line.receiptId !== receiptId)
 }
 
+/** Merging a part again only fills a missing cost, together with the field text; unreadable text stays to be corrected. */
+function stagedCostUpdates(line: BillLine, stagedCost: number): Partial<BillLine> {
+  if (line.unitCost > 0 || isUnreadableAmount(line.unitCostText)) return {}
+  return { unitCost: stagedCost, unitCostText: undefined }
+}
+
 export function addOrMergeStagedItem(
   currentLines: BillLine[],
   stagedItem: StagedBillItem,
@@ -219,11 +232,7 @@ export function addOrMergeStagedItem(
     next[existingManualLineIndex] = {
       ...next[existingManualLineIndex],
       quantity: next[existingManualLineIndex].quantity + qty,
-      // keep a cost the user already entered; only fill in a missing one
-      unitCost:
-        next[existingManualLineIndex].unitCost > 0
-          ? next[existingManualLineIndex].unitCost
-          : stagedItem.unitCost,
+      ...stagedCostUpdates(next[existingManualLineIndex], stagedItem.unitCost),
     }
     return next
   }
@@ -335,6 +344,7 @@ function checkBillBeforeSubmit(params: {
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  documentTotal: string
   lines: BillLine[]
   onInvalid?: () => void
 }): boolean {
@@ -345,6 +355,7 @@ function checkBillBeforeSubmit(params: {
     hasMissingUnitCost(params.lines),
     { invoiceDate: params.invoiceDate, dueDate: params.dueDate },
     hasOverDelivery(params.lines),
+    hasUnreadableAmount(params.documentTotal, params.lines),
   )
   if (valid || !errorKey) return true
   // Required fields are marked at the field (AUT-1546); other errors keep the toast.
