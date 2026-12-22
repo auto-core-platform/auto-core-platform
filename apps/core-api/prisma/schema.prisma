@@ -7906,6 +7906,10 @@ model WorkshopBookingRequest {
   otp_hash            String?                             @db.VarChar(64)
   otp_issued_at       DateTime?
   otp_attempts        Int                                 @default(0)
+  /// Resend calls used, whether or not a mail left (ADR-0041 §4.2).
+  otp_resend_count    Int                                 @default(0)
+  /// The recipient cap held back the first code mail (ADR-0041 §4.1). Never shown to anyone.
+  otp_suppressed      Boolean                             @default(false)
   verified_at         DateTime?
   bay_id              String?
   bay                 Bay?                                @relation(fields: [tenant_id, bay_id], references: [tenant_id, id])
