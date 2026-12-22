@@ -424,13 +424,13 @@ export function toCapacityOrderRows(
 
 /**
  * AUT-3826: a car that is still open when the coming week is planned. On the floor
- * (INTAKE, IN_PROGRESS) or overdue, with no planned day left in that week, so the
- * grid itself does not show it and nothing is counted twice. Online holds are no cars.
+ * (INTAKE, IN_PROGRESS) or overdue, and without a row in that week's grid, so
+ * nothing is counted twice. A planned end on a closed day or outside the opening
+ * hours gives no row. Online holds are no cars.
  */
 function toOpenOrderRow(
   order: CapacitySourceOrder,
   week: CapacityWindow,
-  nextMonday: string,
   countedOn: string,
 ): CapacityOrderRow | null {
   const scheduled = order.scheduled_start_at;
@@ -438,10 +438,10 @@ function toOpenOrderRow(
     ? formatLocalDate(scheduled, week.timezone)
     : week.today;
   const dates = occupiedDates(startDate, order, week);
-  const lastDate = dates[dates.length - 1];
-  const onFloor = order.status !== 'SCHEDULED';
-  if (order.onlineHold || lastDate >= nextMonday) return null;
-  if (!onFloor && lastDate >= week.today) return null;
+  const notYetOverdue =
+    order.status === 'SCHEDULED' && dates[dates.length - 1] >= week.today;
+  if (order.onlineHold || notYetOverdue) return null;
+  if (toCapacityOrderRows(order, week).length > 0) return null;
   const { total, source } = plannedHoursOf(order, dates, week);
   return {
     orderId: order.id,
@@ -484,7 +484,7 @@ export function buildOpenFromThisWeek(
   const countedOn = isWeekend ? (firstOpenDay ?? null) : null;
   const rows = orders
     .map((order) =>
-      toOpenOrderRow(order, week, nextMonday, countedOn ?? week.today),
+      toOpenOrderRow(order, week, countedOn ?? week.today),
     )
     .filter((row) => row !== null)
     .sort(compareOrders);

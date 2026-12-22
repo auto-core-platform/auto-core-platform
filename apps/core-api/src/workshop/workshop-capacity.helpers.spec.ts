@@ -1125,7 +1125,46 @@ describe('buildOpenFromThisWeek (AUT-3826)', () => {
       '2026-10-20',
       '2026-10-20',
       '2026-10-20',
+      '2026-10-20',
     ]);
+  });
+
+  it('lists a running car whose planned end is on a closed Monday exactly once', () => {
+    const week = window('2026-10-17', ['2026-10-19']);
+    const result = buildOpenFromThisWeek(orders, week);
+    const inGrid = orders.flatMap((order) => toCapacityOrderRows(order, week));
+
+    expect(inGrid.map((row) => row.orderNumber)).not.toContain('RUNS-ON');
+    expect(result.countedRows).toContainEqual(
+      expect.objectContaining({
+        orderNumber: 'RUNS-ON',
+        localDate: '2026-10-20',
+      }),
+    );
+    expect(numbers(result)).toEqual([
+      'WALK-IN',
+      'OVERDUE',
+      'RUNS-ON',
+      'WORKING',
+    ]);
+    expect(result.openFromThisWeek?.totalHours).toBe(6);
+  });
+
+  it('lists a car whose appointment window ends before Monday opens', () => {
+    const early = {
+      // No labour positions; ends 07:00 local, the bay opens 07:30.
+      ...source(
+        'EARLY-END',
+        'IN_PROGRESS',
+        '2026-10-16T06:00:00.000Z',
+        '2026-10-19T05:00:00.000Z',
+      ),
+      tasks: [],
+    };
+
+    expect(
+      numbers(buildOpenFromThisWeek([early], window('2026-10-17'))),
+    ).toEqual(['EARLY-END']);
   });
 
   it('counts nothing when the coming week has no open day', () => {
