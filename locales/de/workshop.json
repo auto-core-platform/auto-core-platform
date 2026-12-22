@@ -2588,6 +2588,7 @@
     "odometerConfirmed": "Bestätigt.",
     "confirmSubmit": "Trotzdem starten",
     "fuelPlaceholder": "Tankfüllung (%)",
+    "fuelQuickPick": "Tankfüllung Schnellwahl",
     "reason": {
       "registration": "Zulassungsschein oben bestätigen",
       "vehicle": "Fahrzeug wählen",
@@ -2658,6 +2659,7 @@
     "toastFrontRequired": "Vorderseite des Zulassungsscheins hochladen.",
     "toastConfirmed": "Kunde und Fahrzeug bestätigt",
     "toastOdometerRequired": "Gültigen Kilometerstand eingeben, bevor der Auftrag erstellt wird.",
+    "toastFuelRequired": "Tankfüllung (0–100 %) eingeben, bevor der Auftrag erstellt wird.",
     "toastOrderCreated": "Werkstattauftrag erstellt",
     "toastCheckInReady": "Werkstattauftrag angelegt — Fahrzeugannahme starten",
     "extractionFailed": "Das Dokument konnte nicht gelesen werden. Bitte löschen Sie es und laden Sie es erneut hoch.",
