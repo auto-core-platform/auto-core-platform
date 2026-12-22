@@ -7759,6 +7759,8 @@ model CustomFieldDefinition {
   label           String            @db.VarChar(60)
   type            CustomFieldType
   options         Json?
+  /// AUT-3531: removed SELECT options that records still hold (visible, not selectable).
+  retired_options Json?
   purpose         String            @db.VarChar(500)
   personal_data   Boolean           @default(true)
   retention_class String            @default("PARENT_OBJECT") @db.VarChar(64)

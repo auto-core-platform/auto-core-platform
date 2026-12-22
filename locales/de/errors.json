@@ -548,6 +548,7 @@
     "INVOICE_NEXT_NUMBER_TOO_LOW": "Die nächste Nummer muss größer sein als die höchste vergebene Nummer ({{highestIssued}}).",
     "INVOICE_NOT_DRAFT": "Nur Rechnungsentwürfe können ausgestellt oder geändert werden.",
     "INVOICE_NOT_ISSUED": "Die Rechnung ist nicht ausgestellt.",
+    "INVOICE_NUMBER_ALREADY_USED": "{{takenNumber}} ist schon vergeben. Frei ab {{nextFreeNumber}}.",
     "INVOICE_ORDER_NOT_COMPLETED": "Rechnung erst nach Abschluss des Auftrags möglich (Status: $t(enums:status.{{orderStatus}})).",
     "INVOICE_PAYMENT_TERMS_MISSING": "Für den Kunden oder den Betrieb ist kein Zahlungsziel hinterlegt. Bitte ergänzen Sie die Zahlungsfrist.",
     "INVOICE_PREFIX_INVALID": "Das Präfix darf nicht leer sein, höchstens 20 Zeichen haben und nur Buchstaben, Ziffern, - _ / . und {YYYY} enthalten.",

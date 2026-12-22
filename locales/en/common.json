@@ -19,6 +19,9 @@
     "openInFull": "Open",
     "moreActions": "More actions"
   },
+  "invoiceNumber": {
+    "openSettings": "Open number series"
+  },
   "documentSave": {
     "saving": "Saving…",
     "saved": "All changes saved",
@@ -680,7 +683,8 @@
       "any": "Any",
       "from": "From",
       "to": "To"
-    }
+    },
+    "retiredOption": "{{value}} (no longer selectable)"
   },
   "legacyHistory": {
     "banner": "Legacy document from previous system, not created in ACP",

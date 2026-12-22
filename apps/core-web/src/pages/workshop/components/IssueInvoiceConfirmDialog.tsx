@@ -12,6 +12,8 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { InvoiceNumberSettingsLink } from '@/components/sales/InvoiceNumberSettingsLink'
+import type { InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { formatCurrency } from '@/lib/utils'
 import type { Invoice } from '@/api/types'
 import {
@@ -34,6 +36,8 @@ interface IssueInvoiceConfirmDialogProps {
   isIssuing: boolean
   /** Customer fields the server named as missing after a failed issue (422 CUSTOMER_IDENTITY_INCOMPLETE). */
   missingFields?: MissingCustomerField[]
+  /** Set after an issue refused because the next number is already used. */
+  numberTaken?: InvoiceNumberTakenNotice | null
   onCancel: () => void
   onConfirm: () => void
 }
@@ -60,6 +64,7 @@ export function IssueInvoiceConfirmDialog({
   totals,
   isIssuing,
   missingFields = [],
+  numberTaken,
   onCancel,
   onConfirm,
 }: IssueInvoiceConfirmDialogProps) {
@@ -98,6 +103,12 @@ export function IssueInvoiceConfirmDialog({
                   : t('workshop:issueConfirm.openCustomer')}
               </Link>
             )}
+          </Alert>
+        )}
+        {numberTaken && (
+          <Alert variant='destructive' data-testid='issue-confirm-number-taken' className='space-y-2'>
+            <p>{numberTaken.message}</p>
+            <InvoiceNumberSettingsLink to={numberTaken.settingsPath} />
           </Alert>
         )}
         <AlertDialogFooter>

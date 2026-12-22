@@ -886,12 +886,15 @@ describe('LoanerVehiclesService', () => {
     );
 
     const fleetVehicle = { id: 'lv-1', active: true, status: 'AVAILABLE' };
+    // Relative to the clock: a booking that has already ended is rejected before the order check.
+    const startedYesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const endsTomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
     const dto = {
       loanerVehicleId: 'lv-1',
       customerId: 'cust-1',
       workshopOrderId: 'wo-1',
-      plannedFrom: '2026-12-21T07:00:00.000Z',
-      plannedTo: '2026-12-22T16:00:00.000Z',
+      plannedFrom: startedYesterday.toISOString(),
+      plannedTo: endsTomorrow.toISOString(),
     };
 
     function build(order: object | null, existing?: object) {
@@ -980,8 +983,8 @@ describe('LoanerVehiclesService', () => {
         customer_id: 'cust-1',
         workshop_order_id: 'wo-1',
         status: LoanerBookingStatus.RESERVED,
-        planned_from: new Date('2026-12-21T07:00:00.000Z'),
-        planned_to: new Date('2026-12-22T16:00:00.000Z'),
+        planned_from: startedYesterday,
+        planned_to: endsTomorrow,
       };
       const { svc, prisma } = build(
         { id: 'wo-1', customer_id: 'cust-1', status: 'IN_PROGRESS' },
@@ -1006,8 +1009,8 @@ describe('LoanerVehiclesService', () => {
           customer_id: 'cust-1',
           workshop_order_id: 'wo-1',
           status: LoanerBookingStatus.RESERVED,
-          planned_from: new Date('2026-12-21T07:00:00.000Z'),
-          planned_to: new Date('2026-12-22T16:00:00.000Z'),
+          planned_from: startedYesterday,
+          planned_to: endsTomorrow,
         },
       );
       (prisma.customer.findFirst as jest.Mock).mockResolvedValue({
@@ -1030,8 +1033,8 @@ describe('LoanerVehiclesService', () => {
           customer_id: 'cust-1',
           workshop_order_id: 'wo-1',
           status: LoanerBookingStatus.RESERVED,
-          planned_from: new Date('2026-12-21T07:00:00.000Z'),
-          planned_to: new Date('2026-12-22T16:00:00.000Z'),
+          planned_from: startedYesterday,
+          planned_to: endsTomorrow,
         },
       );
       (prisma.$transaction as jest.Mock).mockResolvedValue({ id: 'b-1' });
@@ -1048,8 +1051,8 @@ describe('LoanerVehiclesService', () => {
         customer_id: 'cust-1',
         workshop_order_id: null,
         status: LoanerBookingStatus.RESERVED,
-        planned_from: new Date('2026-12-21T07:00:00.000Z'),
-        planned_to: new Date('2026-12-22T16:00:00.000Z'),
+        planned_from: startedYesterday,
+        planned_to: endsTomorrow,
       };
       const { svc, prisma } = build(
         { id: 'wo-6', customer_id: 'cust-1', status: 'INVOICED' },

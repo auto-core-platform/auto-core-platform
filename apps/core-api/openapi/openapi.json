@@ -7487,6 +7487,37 @@
         ]
       }
     },
+    "/api/custom-fields/definitions/{id}/usage": {
+      "get": {
+        "operationId": "CustomFieldsController_getUsage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomFieldUsageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Count the records holding a value of a custom field (OWNER/ADMIN)",
+        "tags": [
+          "CustomFields"
+        ]
+      }
+    },
     "/api/custom-fields/definitions/{id}": {
       "patch": {
         "operationId": "CustomFieldsController_updateDefinition",
@@ -44640,6 +44671,13 @@
               "type": "string"
             }
           },
+          "retired_options": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "purpose": {
             "type": "string"
           },
@@ -44685,6 +44723,39 @@
           "sort_order",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "CustomFieldValueUsageDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ]
+      },
+      "CustomFieldUsageResponseDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomFieldValueUsageDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "values"
         ]
       },
       "CreateCustomFieldDefinitionDto": {
@@ -44751,6 +44822,25 @@
           "purpose"
         ]
       },
+      "CustomFieldOptionReplacementDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Removed option whose stored values move.",
+            "maxLength": 100
+          },
+          "to": {
+            "type": "string",
+            "description": "One of the new options.",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
       "UpdateCustomFieldDefinitionDto": {
         "type": "object",
         "properties": {
@@ -44763,6 +44853,13 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "option_replacements": {
+            "description": "Removed SELECT options whose stored values are converted, in batches: while the response still lists a `from` option, send the same update again. Removed options without an entry stay visible on the records.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomFieldOptionReplacementDto"
             }
           },
           "purpose": {
@@ -58949,6 +59046,10 @@
           },
           "color": {
             "type": "string"
+          },
+          "confirm_stock_data_overwrite": {
+            "type": "boolean",
+            "description": "Confirms that the known vehicle with this VIN is taken over although its data, owner, plate or mileage differ or it has open orders."
           }
         },
         "required": [
@@ -59568,7 +59669,17 @@
             "nullable": true
           },
           "invoice_date": {
-            "type": "string"
+            "type": "string",
+            "description": "Invoice date; on a credit note row the credit note date."
+          },
+          "credit_note_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set on a credit note minus row (negative amounts)."
+          },
+          "credit_note_number": {
+            "type": "string",
+            "nullable": true
           },
           "sale_price": {
             "type": "string"
@@ -59617,6 +59728,8 @@
           "invoice_id",
           "invoice_number",
           "invoice_date",
+          "credit_note_id",
+          "credit_note_number",
           "sale_price",
           "cost_basis_snapshot",
           "gross_margin_eur",
