@@ -23,7 +23,8 @@ function buildApplyPayload(params: {
   sameCustomerRowNumbers: number[]
 }): ApplyImportJobPayload {
   const olderOptions = params.acceptOlderSnapshot ? { accept_older_snapshot: true } : {}
-  if (params.entityType === 'CUSTOMER' && params.sameCustomerRowNumbers.length > 0) {
+  const offersSameChoice = params.entityType === 'CUSTOMER' || params.entityType === 'VENDOR'
+  if (offersSameChoice && params.sameCustomerRowNumbers.length > 0) {
     return {
       jobId: params.jobId,
       options: { same_customer_row_numbers: params.sameCustomerRowNumbers },

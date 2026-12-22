@@ -719,6 +719,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         expect(assignBoardMutateAsync).toHaveBeenCalledWith({
           orderId: "order-1",
           mechanicId: "mech-1",
+          expectedMechanicId: null,
         });
       });
       expect(toast.success).toHaveBeenCalledWith(orderDetailToast.technicianAssigned);
@@ -758,6 +759,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         expect(assignBoardMutateAsync).toHaveBeenLastCalledWith({
           orderId: "order-1",
           mechanicId: "mech-1",
+          expectedMechanicId: null,
           handover: "ALL",
         });
       });
@@ -880,6 +882,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         expect(assignBoardMutateAsync).toHaveBeenCalledWith({
           orderId: "order-1",
           mechanicId: null,
+          expectedMechanicId: "mech-1",
         });
       });
       expect(toast.success).toHaveBeenCalledWith(orderDetailToast.technicianUnassigned);

@@ -151,4 +151,34 @@ describe('import number format (AUT-3475)', () => {
       ['1200', '1.200'],
     ]);
   });
+
+  it.each([
+    ['upload', [] as string[], 3],
+    ['re-imported error report', ['row_no'], 4],
+  ])(
+    'finds the picked one of two repeated headings (%s, AUT-3483)',
+    async (_variant, before, position) => {
+      const headers = [...before, 'article', 'EK', 'EK'];
+      const rows = [[...before.map(() => '1'), 'A0', '1,50', '1.200']];
+      const mapping = { cost_price: `EK (Spalte ${position})` };
+      const options: ImportJobOptions = {
+        ambiguous_number_reading: 'thousands',
+      };
+      await resolveImportNumberFormat({
+        prisma,
+        tenantId: 't1',
+        entityType: ImportEntityType.SUPPLIER_PRICE_LIST,
+        mapping,
+        headers,
+        rows,
+        options,
+      });
+      const parsed = applyImportNumberFormat(
+        { headers, rows, delimiter: ';', sha256: '' },
+        mapping,
+        options,
+      );
+      expect(parsed.rows[0].slice(-2)).toEqual(['1,50', '1200']);
+    },
+  );
 });

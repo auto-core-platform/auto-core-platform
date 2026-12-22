@@ -432,6 +432,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WEBHOOKS_NOT_CONFIGURED',
   'WARRANTY_CLAIM_ORDER_NOT_CHECKED_IN',
   'SALES_ORDER_INVOICED_LOCKED',
+  'SALES_ORDER_STALE',
   'WARRANTY_CLAIM_CLOSED',
   'WARRANTY_CLAIM_LOCKED',
   'WARRANTY_CLAIM_INVALID_TRANSITION',
@@ -441,6 +442,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WARRANTY_CLAIM_LINE_CANCELLED',
   'WARRANTY_CLAIM_LINE_ALREADY_CLAIMED',
   'WARRANTY_CLAIM_STATE_CHANGED',
+  'WORKSHOP_BOARD_ASSIGNMENT_CHANGED',
+  'WORKSHOP_BOARD_ASSIGNMENT_REMOVED',
   'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED',
   'WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE',
   'WORKSHOP_BOARD_ORDER_NOT_FOUND',
@@ -654,6 +657,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ATTENDANCE_SHIFT_TOO_LONG',
   'CUSTOMER_BILL_TO_SELF',
   'CUSTOMER_EMAIL_IN_USE',
+  'VENDOR_EMAIL_IN_USE',
   'CUSTOMER_EMAIL_TAKEN',
   // AUT-3042: work schedule version date conflicts.
   'HR_WORK_SCHEDULE_VERSION_CONFLICT',
@@ -1291,6 +1295,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_NOTICE_NOT_EDITABLE',
   'VEHICLE_NOTICE_NOT_OPEN',
   'VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH',
+  'VEHICLE_NOTICE_CAMPAIGN_DUPLICATE',
   'VEHICLE_NOTICE_DISMISS_WITH_ORDER',
   'VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED',
   'WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE',
@@ -1506,6 +1511,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS: ['startAt', 'endAt'],
   WORKSHOP_BAY_OCCUPIED: ['orderNumber', 'startAt', 'endAt'],
+  // AUT-3747: names the order and who (or which bay) it was assigned to in the meantime.
+  WORKSHOP_BOARD_ASSIGNMENT_CHANGED: ['orderNumber', 'assignee'],
+  WORKSHOP_BOARD_ASSIGNMENT_REMOVED: ['orderNumber'],
   // Existing vehicle (same VIN) found during intake registration.
   VEHICLE_ALREADY_EXISTS: [
     'vehicleId',
@@ -1611,6 +1619,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   WORKSHOP_PICK_INSUFFICIENT_STOCK: ['itemNo', 'requested', 'available'],
   // Lets the client open the invoice that already belongs to the sales order.
   SALES_ORDER_HAS_INVOICE: ['invoiceId'],
+  // Name of the person who changed the order since the client loaded it (never an e-mail address).
+  SALES_ORDER_STALE: ['changedBy'],
   // Counts of records that block deleting a vendor (tenant-wide).
   VENDOR_HAS_LINKED_RECORDS: [
     'purchaseOrders',

@@ -1290,3 +1290,46 @@ test.describe('Booking requests (AUT-1153)', () => {
     }
   })
 })
+
+for (const { language, copy, width, height } of [
+  { language: 'de', copy: deWorkshop.bookingRequests, width: 1280, height: 800 },
+  { language: 'de', copy: deWorkshop.bookingRequests, width: 375, height: 812 },
+  { language: 'en', copy: enWorkshop.bookingRequests, width: 375, height: 812 },
+] as const) {
+  test(`AUT-3778: WHEN a known customer asks with a new number THEN it is saved to the customer only on an explicit tick (${language}, ${width}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height })
+    await setFlags(page, { enabled: true, role: 'SALES', language })
+    const decisions = await mockRequests(page, {
+      items: [{ ...REQUEST, phone: '+43 699 11122233' }],
+      match: { ...EXACT_MATCH, customer: { ...ERIKA, phone: '0664 1234567' } },
+    })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+    await page.goto('/workshop/booking-requests')
+
+    const open = async () => {
+      await page.getByTestId('booking-request-card').getByRole('button', { name: copy.accept }).click()
+      return page.getByRole('dialog')
+    }
+    let dialog = await open()
+    let box = dialog.getByRole('checkbox', { name: new RegExp(copy.savePhone) })
+    await expect(box).not.toBeChecked()
+    await expect(dialog.getByTestId('booking-request-save-phone')).toContainText('+43 699 11122233')
+    await dialog.getByRole('button', { name: copy.acceptConfirm }).click()
+    await expect(page.getByText(copy.empty)).toBeVisible()
+    expect(decisions[0]?.body).toEqual({ customerId: 'cust-1', vehicleId: 'veh-1' })
+
+    decisions.reset()
+    await page.goto('/workshop/booking-requests')
+    dialog = await open()
+    box = dialog.getByRole('checkbox', { name: new RegExp(copy.savePhone) })
+    await box.check()
+    if (width === 375) await expectTapTarget(dialog.getByTestId('booking-request-save-phone').locator('label'))
+    await expectNoOverflow(page)
+    await attach(page, testInfo, `aut-3778-save-phone-ticked-${language}-${width}`)
+    await dialog.getByRole('button', { name: copy.acceptConfirm }).click()
+    await expect(page.getByText(copy.empty)).toBeVisible()
+    expect(decisions[1]?.body).toEqual({ customerId: 'cust-1', vehicleId: 'veh-1', savePhoneToCustomer: true })
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+}
