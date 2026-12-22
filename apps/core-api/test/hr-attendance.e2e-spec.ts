@@ -718,13 +718,25 @@ describe('HR Attendance Clock & Management (e2e)', () => {
 
       it('WHEN today\'s Gehen is corrected to Pause THEN it is allowed', async () => {
         const { punch } = await seed('Today Gehen Pause');
+        // Both entries must lie on today's Vienna day, also in the first minutes after midnight.
         const now = Date.now();
-        await punch('CLOCK_IN', new Date(now - 180_000).toISOString()).expect(
-          201,
-        );
+        const [hour, minute, second] = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Europe/Vienna',
+          hourCycle: 'h23',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        })
+          .format(now)
+          .split(':')
+          .map(Number);
+        const sinceMidnight =
+          (hour * 3600 + minute * 60 + second) * 1000 + (now % 1000);
+        const span = Math.min(180_000, sinceMidnight);
+        await punch('CLOCK_IN', new Date(now - span).toISOString()).expect(201);
         const out = await punch(
           'CLOCK_OUT',
-          new Date(now - 120_000).toISOString(),
+          new Date(now - Math.floor(span / 2)).toISOString(),
         ).expect(201);
         const res = await post(
           ownerAuthToken,

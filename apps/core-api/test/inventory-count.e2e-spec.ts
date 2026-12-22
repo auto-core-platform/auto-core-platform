@@ -14,6 +14,7 @@ import {
 } from '@prisma/client';
 import { AuthService } from '../src/auth/auth.service.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
+import { StockMoveService } from '../src/inventory/stock-move.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
@@ -1516,6 +1517,95 @@ describe('Inventory count (e2e)', () => {
     await expectSingleMinusTwoPosting('11');
   });
 
+  it('AUT-3154: an in-flight move into a counted bin without a stock row is not booked twice', async () => {
+    await receive(10);
+    const emptyBinId = (
+      await createTenantAwarePrisma(prisma, tenantId).storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          code: 'BIN-COUNT-2',
+          name: 'Empty bin',
+          type: LocationType.bin,
+          site_id: siteId,
+        },
+      })
+    ).id;
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const added = await http()
+      .post(`/api/inventory-counts/${created.id}/lines`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        lines: [
+          { catalogItemId: itemId, locationId: emptyBinId, addedOnWeb: true },
+        ],
+      })
+      .expect(201);
+    const emptyLine = (added.body as CountBody).lines.find(
+      (line) => line.locationCode === 'BIN-COUNT-2',
+    )!;
+    await enter(created.id, opened.lines[0].id, 10);
+    await enter(created.id, emptyLine.id, 0);
+    await act(created.id, 'complete', 200);
+
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held: () => void = () => undefined;
+    const holding = new Promise<void>((resolve) => {
+      held = resolve;
+    });
+    const inFlight = runWithTenantContext(
+      tenantId,
+      () =>
+        prisma.$transaction(
+          async (tx) => {
+            await app.get(StockMoveService).moveWithinSite(
+              {
+                itemId,
+                fromLocationId: binId,
+                toLocationId: emptyBinId,
+                quantity: 5,
+              },
+              tx,
+            );
+            held();
+            await gate;
+          },
+          { timeout: 20_000 },
+        ),
+      { userId: testTenant.firebaseUid, activeSiteId: siteId },
+    );
+    // A failing move rejects here with its own error instead of never signalling.
+    await Promise.race([holding, inFlight]);
+
+    let postDone = false;
+    const posting = act(created.id, 'post', 200).then((body) => {
+      postDone = true;
+      return body;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(postDone).toBe(false);
+    release();
+    await inFlight;
+    await posting;
+
+    expect(await countAdjustments()).toHaveLength(0);
+    const stocks = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).inventoryStock.findMany({ where: { catalog_item_id: itemId } });
+    expect(
+      Object.fromEntries(
+        stocks.map((row) => [
+          row.location_id,
+          row.quantity_on_hand.toString(),
+        ]),
+      ),
+    ).toEqual({ [binId]: '5', [emptyBinId]: '5' });
+  });
+
   it('posting and a goods receipt for the same stock run side by side without a deadlock', async () => {
     const completed = await countedAndCompleted(8);
 
@@ -1814,6 +1904,66 @@ describe('Inventory count (e2e)', () => {
     expect(inFuture.body).toMatchObject({
       code: 'INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE',
     });
+  });
+
+  it('AUT-3167: resending a queued entry writes one entry, even after the count was completed', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const url = `/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`;
+    const send = (quantity: number, clientEntryId: string, expected = 201) =>
+      http()
+        .post(url)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ quantity, clientEntryId })
+        .expect(expected);
+
+    const clientEntryId = randomUUID();
+    const [first, parallel] = await Promise.all([
+      send(9, clientEntryId),
+      send(9, clientEntryId),
+    ]);
+    expect((first.body as CountBody).lines[0].entries).toHaveLength(1);
+    expect((parallel.body as CountBody).lines[0].entries).toHaveLength(1);
+
+    await act(created.id, 'complete', 200);
+    const replay = await send(9, clientEntryId);
+    expect((replay.body as CountBody).lines[0].entries).toHaveLength(1);
+
+    await send(7, clientEntryId, 409);
+    await send(7, randomUUID(), 409);
+  });
+
+  it('AUT-3167: a queued entry older than a newer count or recount request is refused', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const lineId = opened.lines[0].id;
+    const countedAt = new Date().toISOString();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    const sendQueued = () =>
+      http()
+        .post(`/api/inventory-counts/${created.id}/lines/${lineId}/entries`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          quantity: 4,
+          countedAt,
+          queued: true,
+          clientEntryId: randomUUID(),
+        })
+        .expect(409);
+
+    await enter(created.id, lineId, 9);
+    const refused = await sendQueued();
+    expect(refused.body).toMatchObject({
+      code: 'INVENTORY_COUNT_ENTRY_OUTDATED',
+    });
+
+    const completed = await act(created.id, 'complete', 200);
+    expect(completed.lines[0]).toMatchObject({ countedQty: '9' });
+    await recount(created.id, [lineId]);
+    const again = await sendQueued();
+    expect(again.body).toMatchObject({ code: 'INVENTORY_COUNT_ENTRY_OUTDATED' });
   });
 
   async function seedStagedOrderInTote(
