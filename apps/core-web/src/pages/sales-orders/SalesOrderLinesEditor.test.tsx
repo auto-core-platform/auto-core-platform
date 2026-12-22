@@ -109,7 +109,7 @@ describe('SalesOrderDetail clearing a just typed discount (AUT-3353)', () => {
   afterEach(cleanup)
 
   const discountInput = () =>
-    screen.getByRole('spinbutton', { name: deSales.orders.create.discountValueAria.replace('{{index}}', '1') })
+    screen.getByRole('textbox', { name: deSales.orders.create.discountValueAria.replace('{{index}}', '1') })
   const createInvoiceButton = () => document.querySelector('[data-action-id="salesOrder.createInvoice"]')
   const wait = { timeout: 3000 }
 

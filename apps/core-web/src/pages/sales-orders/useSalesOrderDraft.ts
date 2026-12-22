@@ -146,6 +146,14 @@ async function saveLiveDraft(
   if (sent !== payload) await saveLiveDraft(form, toPayload, refs, mutations)
 }
 
+/** The serialized form content the autosave is keyed on. */
+function contentKeyOf({ customer_id, vehicle_id, notes, items }: SalesOrderForm): string {
+  return JSON.stringify({ customer_id, vehicle_id, notes, items })
+}
+
+/** Where the autosave counts changes from: the content at mount, or the last content taken from the server. */
+type AutoSaveBaseline = { key: string; changed: boolean }
+
 /**
  * Schedules an autosave when the form content changes. `watch` returns new references on every render, so the
  * effect is keyed on the serialized content: otherwise each save (which re-renders) would schedule the next one.
@@ -155,17 +163,17 @@ function useAutoSaveOnChange(
   triggerAutoSave: FlushDeps['triggerAutoSave'],
   markInvalid: () => void,
   contentKey: string,
+  baselineRef: { current: AutoSaveBaseline | null },
 ) {
   // Not `isDirty`: it compares with the values at mount, so undoing an already saved edit would never be sent.
-  const mountKeyRef = useRef(contentKey)
-  const changedRef = useRef(false)
   useEffect(() => {
-    changedRef.current ||= contentKey !== mountKeyRef.current
-    if (!changedRef.current) return
+    const baseline = (baselineRef.current ??= { key: contentKey, changed: false })
+    baseline.changed ||= contentKey !== baseline.key
+    if (!baseline.changed) return
     const values = form.getValues()
     if (hasInvalidLines(values.items)) markInvalid()
     else void triggerAutoSave(values)
-  }, [contentKey, form, triggerAutoSave, markInvalid])
+  }, [contentKey, form, triggerAutoSave, markInvalid, baselineRef])
 }
 
 /** The current create and update mutations, readable from callbacks without re-creating them. */
@@ -194,6 +202,7 @@ export function useSalesOrderDraft(
   const mutationsRef = useLatestMutations()
 
   const { customer_id: customerId, vehicle_id: vehicleId, notes, items } = form.watch()
+  const baselineRef = useRef<AutoSaveBaseline | null>(null)
 
   // Saves run one after the other on the live form and are never aborted: leaving the page cannot cancel a
   // request halfway, a new line is not sent twice and a new order is created exactly once, however slow the line.
@@ -218,7 +227,8 @@ export function useSalesOrderDraft(
     saveOnLeave: false,
   })
 
-  useAutoSaveOnChange(form, triggerAutoSave, markInvalid, JSON.stringify({ customerId, vehicleId, notes, items }))
+  const contentKey = contentKeyOf({ customer_id: customerId, vehicle_id: vehicleId, notes, items })
+  useAutoSaveOnChange(form, triggerAutoSave, markInvalid, contentKey, baselineRef)
 
   const finish = () =>
     finishDraft({ markInvalid, triggerAutoSave, navigate, orderIdRef }, { customer_id: customerId, vehicle_id: vehicleId, notes, items })
@@ -237,5 +247,10 @@ export function useSalesOrderDraft(
     [toPayload],
   )
 
-  return { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft, discardOnLeave, flush, markSaved }
+  /** Call after putting server lines into the form: they must not be sent back on their own. */
+  const adoptContent = useCallback(() => {
+    baselineRef.current = { key: contentKeyOf(form.getValues()), changed: false }
+  }, [form])
+
+  return { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft, discardOnLeave, flush, markSaved, adoptContent }
 }

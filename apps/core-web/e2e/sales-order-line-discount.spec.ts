@@ -21,7 +21,7 @@ type Row = {
 }
 
 const valueInput = (page: Page, position: number) =>
-  page.getByRole('spinbutton', { name: deSales.orders.create.discountValueAria.replace('{{index}}', String(position)) })
+  page.getByRole('textbox', { name: deSales.orders.create.discountValueAria.replace('{{index}}', String(position)) })
 const typeSelect = (page: Page, position: number) =>
   page.getByRole('combobox', { name: deSales.orders.create.discountTypeAria.replace('{{index}}', String(position)) })
 
@@ -130,7 +130,7 @@ test.describe('Sales order line discount (AUT-3353)', () => {
     expect(api.last()[1]).toMatchObject(percent(10))
     await page.reload()
     await expect(valueInput(page, 1)).toHaveValue('')
-    await expect(valueInput(page, 2)).toHaveValue('10')
+    await expect(valueInput(page, 2)).toHaveValue('10,00')
     await expectNoInvalidDiscount(page)
     await testInfo.attach('sales-order-detail-discount-cleared-de-375', {
       body: await page.screenshot({ fullPage: true }),
