@@ -113,6 +113,8 @@ export default defineConfig({
     {
       command: 'vite preview --outDir dist-e2e --port 5174 --strictPort',
       url: 'http://localhost:5174',
+      /* Answers background requests of the app shell, see vite-plugins/e2e-shell-api-defaults.ts. */
+      env: { E2E_SHELL_API_DEFAULTS: 'true' },
       reuseExistingServer: !isCI,
       cwd: './',
     },
