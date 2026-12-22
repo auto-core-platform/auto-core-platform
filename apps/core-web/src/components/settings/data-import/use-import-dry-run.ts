@@ -16,11 +16,15 @@ function effectiveOptions(params: {
   entityType: ImportEntityTypeUi
   options: ImportWizardOptions
   configuredThreshold: number
+  reading: ImportWizardOptions['ambiguous_number_reading'] | null | undefined
 }): ImportWizardOptions {
+  const options = params.reading
+    ? { ...params.options, ambiguous_number_reading: params.reading }
+    : params.options
   if (params.entityType !== 'SUPPLIER_PRICE_LIST') {
-    return params.options
+    return options
   }
-  return { ...params.options, price_jump_threshold_percent: params.configuredThreshold }
+  return { ...options, price_jump_threshold_percent: params.configuredThreshold }
 }
 
 /** Starts the dry-run of the uploaded file and hands the resulting job to the caller. */
@@ -68,15 +72,12 @@ export function useImportDryRunAction(params: {
     }
 
     const file = params.file
-    const reading = numberFormat.question?.reading
-    const options = {
-      ...effectiveOptions({
-        entityType: params.entityType,
-        options: params.options,
-        configuredThreshold: params.configuredThreshold,
-      }),
-      ...(reading ? { ambiguous_number_reading: reading } : {}),
-    }
+    const options = effectiveOptions({
+      entityType: params.entityType,
+      options: params.options,
+      configuredThreshold: params.configuredThreshold,
+      reading: numberFormat.question?.reading,
+    })
     const direct = usesDirectImportUpload(file)
     const requestedSource = params.sourceSystem.trim()
     const requestId = ++requestCounter.current
