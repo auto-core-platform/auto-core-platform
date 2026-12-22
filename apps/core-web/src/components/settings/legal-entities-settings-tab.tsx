@@ -47,7 +47,9 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useDebouncedAutoSave, type DocumentSaveStatus } from '@/hooks/useDebouncedAutoSave'
-import { PurchaseLeaveDialog, usePurchaseLeaveGuard } from '@/pages/vehicle-stock/use-purchase-leave-guard'
+import { guardedNavigation } from '@/lib/navigation-guard'
+import { PurchaseLeaveDialog } from '@/pages/vehicle-stock/use-purchase-leave-guard'
+import { useAutoSaveLeaveGuard } from './useAutoSaveLeaveGuard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { i18n } from '@/lib/i18n'
 import { saveSellerSnapshot } from './legal-entity-seller-save'
@@ -1306,24 +1308,11 @@ function LegalEntitySellerForm({
   const [serverErrors, setServerErrors] = React.useState<SellerFieldErrors>({})
   const serverErrorsRef = React.useRef(serverErrors)
   const updateMutationRef = React.useRef(updateMutation)
-  const previousEntityIdRef = React.useRef(entity.id)
 
   React.useEffect(() => {
     updateMutationRef.current = updateMutation
     serverErrorsRef.current = serverErrors
   })
-
-  React.useEffect(() => {
-    if (previousEntityIdRef.current === entity.id) {
-      return
-    }
-
-    const nextForm = toFormState(entity)
-    setForm(nextForm)
-    lastSavedFormRef.current = nextForm
-    setServerErrors({})
-    previousEntityIdRef.current = entity.id
-  }, [entity])
 
   const saveSellerSettings = React.useCallback(
     async (snapshot: SellerFormState, signal: AbortSignal) => {
@@ -1334,7 +1323,11 @@ function LegalEntitySellerForm({
         serverErrors: serverErrorsRef.current,
         send: (sendable) =>
           updateMutationRef.current.mutateAsync(buildUpdatePayload(entity.id, sendable)),
-        onServerIssues: (issues) => setServerErrors((current) => ({ ...current, ...issues })),
+        onServerIssues: (issues) => {
+          // Also in the ref: a leave request waiting for this save reads it before the next render.
+          serverErrorsRef.current = { ...serverErrorsRef.current, ...issues }
+          setServerErrors((current) => ({ ...current, ...issues }))
+        },
       })
       if (!outcome || signal.aborted) {
         return
@@ -1354,7 +1347,7 @@ function LegalEntitySellerForm({
 
   const paymentTermsDaysError = getPaymentTermsDaysError(form.paymentTermsDays, t)
 
-  const { saveStatus, triggerAutoSave } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, flush, hasPendingSave } = useDebouncedAutoSave({
     save: saveSellerSettings,
     shouldSave: (snapshot) =>
       snapshot.name.trim().length > 0 &&
@@ -1363,7 +1356,17 @@ function LegalEntitySellerForm({
 
   const fieldErrors: SellerFieldErrors = { ...serverErrors, ...validateSellerFields(form, entity.country_iso) }
   const hasFieldErrors = Object.keys(fieldErrors).length > 0
-  const leaveGuard = usePurchaseLeaveGuard(hasFieldErrors || saveStatus === 'saving' || saveStatus === 'error')
+  // While name or payment terms are unusable nothing is saved, so then any typed change would be lost.
+  const unsaveable = paymentTermsDaysError !== null || form.name.trim().length === 0
+  const leaveGuard = useAutoSaveLeaveGuard({
+    flush,
+    hasPendingSave,
+    saveFailed: saveStatus === 'error',
+    isInputInvalid: () =>
+      Object.keys(validateSellerFields(form, entity.country_iso)).length > 0 ||
+      Object.keys(serverErrorsRef.current).length > 0 ||
+      (unsaveable && JSON.stringify(form) !== JSON.stringify(lastSavedFormRef.current)),
+  })
 
   const updateField = <K extends keyof SellerFormState>(key: K, value: SellerFormState[K]) => {
     setServerErrors((current) => {
@@ -1715,8 +1718,10 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
       const created = await createMutation.mutateAsync({ name: name.trim(), countryIso })
       toast.success(t('legalEntities.toast.created'))
       setName('')
-      setSelectedEntity(created)
-      openEntity(created.id, section)
+      guardedNavigation(() => {
+        setSelectedEntity(created)
+        openEntity(created.id, section)
+      })
     } catch (error) {
       if (getErrorCode(error) === 'LEGAL_ENTITY_NAME_TAKEN') {
         setNameError(getErrorMessage(error, t('legalEntities.toast.createFailed')))
@@ -1724,6 +1729,12 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
       }
       toast.error(getErrorMessage(error, t('legalEntities.toast.createFailed')))
     }
+  }
+
+  /** Another entity replaces the form, so its waiting input is saved or asked about first. */
+  const switchEntity = (id: string) => {
+    if (id === selectedEntityId) return
+    guardedNavigation(() => openEntity(id, section))
   }
 
   const existingByName = nameError
@@ -1763,7 +1774,7 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
               setName(value)
               setNameError(null)
             }}
-            onOpenExisting={(id) => openEntity(id, section)}
+            onOpenExisting={switchEntity}
           />
           <div className="grid gap-2">
             <div className="flex items-center gap-1.5">
@@ -1792,7 +1803,7 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
         entities={entities ?? []}
         selectedEntityId={selectedEntityId ?? null}
         isUpdating={updateMutation.isPending}
-        onSelect={(id) => openEntity(id, section)}
+        onSelect={switchEntity}
         onToggleActive={(id, isActive) => {
           const target = (entities ?? []).find((entity) => entity.id === id)
           if (isActive && target) {
@@ -1812,7 +1823,12 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
       ) : null}
 
       {selectedEntity && selectedEntity.id === selectedEntityId ? (
-        <LegalEntityDetail entity={selectedEntity} section={section} onSaved={setSelectedEntity} />
+        <LegalEntityDetail
+          key={selectedEntity.id}
+          entity={selectedEntity}
+          section={section}
+          onSaved={setSelectedEntity}
+        />
       ) : null}
     </div>
   )
