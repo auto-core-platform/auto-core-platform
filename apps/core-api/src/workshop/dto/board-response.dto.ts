@@ -316,6 +316,13 @@ export class BoardOrderDto {
   updatedAt!: Date;
 }
 
+export enum BoardInvoiceState {
+  NONE = 'NONE',
+  DRAFT = 'DRAFT',
+  OPEN = 'OPEN',
+  PAID = 'PAID',
+}
+
 export class BoardCompletedOrderDto {
   @ApiProperty()
   id!: string;
@@ -332,6 +339,12 @@ export class BoardCompletedOrderDto {
 
   @ApiProperty({ type: () => BoardVehicleDto })
   vehicle!: BoardVehicleDto;
+
+  @ApiProperty({ enum: WorkshopOrderStatus })
+  status!: WorkshopOrderStatus;
+
+  @ApiProperty({ enum: BoardInvoiceState, enumName: 'BoardInvoiceState' })
+  invoiceState!: BoardInvoiceState;
 
   @ApiProperty({
     type: Date,
@@ -355,7 +368,7 @@ export class BoardActiveResponseDto {
   @ApiProperty({
     type: [BoardCompletedOrderDto],
     description:
-      'Completed orders without a live invoice (ready for pickup); not assignable.',
+      'Finished orders not handed over yet (ready for pickup); not assignable.',
   })
   completed!: BoardCompletedOrderDto[];
 }

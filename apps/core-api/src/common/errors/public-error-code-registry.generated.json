@@ -4786,6 +4786,10 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_FIELD_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_FIELD_TOO_LONG": {
       "public": true,
       "params": []
@@ -5254,6 +5258,10 @@
       "params": []
     },
     "WORKSHOP_BREAK_OUTSIDE_HOURS": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CANCEL_NOTICE_UNAVAILABLE": {
       "public": true,
       "params": []
     },
