@@ -120,4 +120,32 @@ describe('WorkshopOrderCompletionService', () => {
       pinned_workshop_task_ids: [taskId, pinnedTaskId],
     });
   });
+
+  it('locks all task rows of the completion before its first write (AUT-3188)', async () => {
+    const calls: string[] = [];
+    const tx = {
+      $queryRaw: jest.fn(() => {
+        calls.push('lock-tasks');
+        return Promise.resolve([]);
+      }),
+      workshopOrder: {
+        updateMany: jest.fn(() => {
+          calls.push('write-notes');
+          return Promise.resolve({ count: 0 });
+        }),
+      },
+    };
+    mockPrisma.$transaction.mockImplementationOnce(
+      (fn: (client: unknown) => unknown) => fn(tx),
+    );
+
+    await expect(
+      createService().applyCompletion({
+        workshop_order_id: orderId,
+        notes: 'done',
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(calls).toEqual(['lock-tasks', 'write-notes']);
+  });
 });

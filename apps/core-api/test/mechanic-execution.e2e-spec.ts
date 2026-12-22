@@ -1923,4 +1923,123 @@ describe('Mechanic Execution Engine (e2e)', () => {
       expect(item?.hasOpenLaborEntry).toBe(false);
     });
   });
+
+  describe('last two tasks completed at the same moment (AUT-3188)', () => {
+    async function seedOrderWithTwoLastTasks(label: string) {
+      return runWithTenantContext(tenantId, async () => {
+        const base = await basePrisma.workshopOrder.findFirstOrThrow({
+          where: { id: orderId, tenant_id: tenantId },
+          select: { customer_id: true, vehicle_id: true },
+        });
+        const order = await basePrisma.workshopOrder.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: mainSiteId,
+            order_number: `WO-3188-${label}-${Date.now()}`,
+            customer_id: base.customer_id,
+            vehicle_id: base.vehicle_id,
+            mechanic_id: mechanicId,
+            odometer: 80000,
+            fuel_level: 60,
+            status: 'IN_PROGRESS',
+          },
+        });
+        const taskIds: string[] = [];
+        for (const sequence of [1, 2]) {
+          const task = await basePrisma.workshopTask.create({
+            data: {
+              tenant_id: tenantId,
+              workshop_order_id: order.id,
+              title: `Parallel ${sequence}`,
+              sequence,
+              status: 'IN_PROGRESS',
+            },
+          });
+          taskIds.push(task.id);
+        }
+        return { orderId: order.id, taskIds };
+      });
+    }
+
+    const complete = (task: string) =>
+      request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${task}/complete`)
+        .set('Authorization', `Bearer ${authToken}`);
+
+    const readOrder = (id: string) =>
+      prisma.workshopOrder.findFirstOrThrow({
+        where: { id, tenant_id: tenantId },
+        select: { status: true, tasks: { select: { status: true } } },
+      });
+
+    const allDone = {
+      status: 'COMPLETED',
+      tasks: [{ status: 'DONE' }, { status: 'DONE' }],
+    };
+
+    it('two parallel mechanic completions of the last tasks always complete the order', async () => {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const seeded = await seedOrderWithTwoLastTasks(`mech-${attempt}`);
+        const responses = await Promise.all(seeded.taskIds.map(complete));
+        expect(responses.map((res) => res.status)).toEqual([200, 200]);
+        expect(await readOrder(seeded.orderId)).toEqual(allDone);
+      }
+    });
+
+    it('a mechanic and the office completing the last two tasks in parallel complete the order', async () => {
+      const adminToken = createTestAuthToken(
+        app.get(AuthService),
+        fixtureTenant,
+      );
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const seeded = await seedOrderWithTwoLastTasks(`office-${attempt}`);
+        const [mechanic, office] = await Promise.all([
+          complete(seeded.taskIds[0]),
+          request(app.getHttpServer())
+            .patch(
+              `/api/workshop/orders/${seeded.orderId}/tasks/${seeded.taskIds[1]}`,
+            )
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({ status: 'DONE' }),
+        ]);
+        expect([mechanic.status, office.status]).toEqual([200, 200]);
+        expect(await readOrder(seeded.orderId)).toEqual(allDone);
+      }
+    });
+
+    it('the estimate gate still stops the last of two parallel completions', async () => {
+      const seeded = await seedOrderWithTwoLastTasks('estimate');
+      await runWithTenantContext(tenantId, () =>
+        basePrisma.workshopEstimate.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: mainSiteId,
+            workshop_order_id: seeded.orderId,
+            estimate_number: `KV-3188-${Date.now()}`,
+            year: new Date().getUTCFullYear(),
+            versions: {
+              create: {
+                tenant_id: tenantId,
+                version: 1,
+                status: 'DRAFT',
+              },
+            },
+          },
+        }),
+      );
+
+      const responses = await Promise.all(seeded.taskIds.map(complete));
+
+      expect(responses.map((res) => res.status).sort()).toEqual([200, 409]);
+      expect(responses.find((res) => res.status === 409)?.body.code).toBe(
+        'WORKSHOP_ESTIMATE_NOT_APPROVED',
+      );
+      const order = await readOrder(seeded.orderId);
+      expect(order.status).toBe('IN_PROGRESS');
+      expect(order.tasks.map((task) => task.status).sort()).toEqual([
+        'DONE',
+        'IN_PROGRESS',
+      ]);
+    });
+  });
 });

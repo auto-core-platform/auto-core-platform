@@ -31,6 +31,7 @@ import {
   assertOrderEditable,
   deriveOrderStatus,
 } from './workshop-order.helpers.js';
+import { lockOrderForTaskCompletion } from './workshop-order-completion-lock.js';
 import {
   assertEstimateApprovedOrAcknowledged,
   type EstimateGateActor,
@@ -846,6 +847,7 @@ export async function executeTaskUpdateTransaction(params: {
 
   if (dto.status === WorkshopTaskStatus.DONE) {
     await assertTaskNotBlockedByParts(tx, tenantId, taskId);
+    await lockOrderForTaskCompletion(tx, tenantId, orderId);
     await assertEstimateGateWhenLastTaskDone(tx, {
       tenantId,
       orderId,
