@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import rolePermissions from '../src/access/role-permissions.generated.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -128,9 +128,6 @@ async function openInvoice(page: Page, payments: Payment[], options: { width?: n
   return { posted }
 }
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-
 const record = (page: Page) => page.getByRole('button', { name: 'Abrechnung erfassen' })
 
 test.describe('Split payment at the cash desk (AUT-3318)', () => {
@@ -139,7 +136,7 @@ test.describe('Split payment at the cash desk (AUT-3318)', () => {
       const { posted } = await openInvoice(page, [{ method: 'BANK_TRANSFER', amount: '500.00', reference: 'Anzahlung' }], { width })
       await expect(page.getByLabel('Betrag (EUR)')).toHaveValue('700,00')
       await expect(page.getByText('Offen: € 700,00')).toBeVisible()
-      await attach(page, testInfo, `aut-3318-rest-after-transfer-de-${width}`)
+      await testInfo.attach(`aut-3318-rest-after-transfer-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
       await page.getByLabel('Externe Belegnr.').fill('K-700')
       const box = await record(page).boundingBox()
@@ -150,7 +147,7 @@ test.describe('Split payment at the cash desk (AUT-3318)', () => {
       await expect(page.getByText('Offen:')).toHaveCount(0)
       await expect(page.getByTestId('invoice-payment-row')).toHaveCount(2)
       expect(posted).toEqual([expect.objectContaining({ method: 'CASH', amount: '700.00', externalReceiptNumber: 'K-700' })])
-      await attach(page, testInfo, `aut-3318-transfer-plus-cash-paid-de-${width}`)
+      await testInfo.attach(`aut-3318-transfer-plus-cash-paid-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     })
   }
 
@@ -173,7 +170,7 @@ test.describe('Split payment at the cash desk (AUT-3318)', () => {
     await expect(rows.nth(0)).toContainText('K-1')
     await expect(rows.nth(1)).toContainText('K-2')
     expect(posted.map((body) => [body.method, body.amount])).toEqual([['CASH', '200.00'], ['CARD', '1000.00']])
-    await attach(page, testInfo, 'aut-3318-cash-plus-card-paid-de-1280')
+    await testInfo.attach('aut-3318-cash-plus-card-paid-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('WHEN the amount is higher than the open rest THEN the button is disabled with a reason', async ({ page }, testInfo) => {
@@ -183,7 +180,7 @@ test.describe('Split payment at the cash desk (AUT-3318)', () => {
     await expect(record(page)).toBeDisabled()
     await expect(page.getByText('Betrag bis zum offenen Rest eingeben')).toBeVisible()
     expect(posted).toEqual([])
-    await attach(page, testInfo, 'aut-3318-amount-too-high-de-375')
+    await testInfo.attach('aut-3318-amount-too-high-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('WHEN the server rejects an amount above the rest THEN the German error shows', async ({ page }, testInfo) => {
@@ -192,7 +189,7 @@ test.describe('Split payment at the cash desk (AUT-3318)', () => {
     await record(page).click()
 
     await expect(page.getByText('Der Betrag ist höher als der offene Rest.')).toBeVisible()
-    await attach(page, testInfo, 'aut-3318-server-rejects-amount-de-1280')
+    await testInfo.attach('aut-3318-server-rejects-amount-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('WHEN the UI is English THEN amount and reason read in English', async ({ page }, testInfo) => {
@@ -201,6 +198,6 @@ test.describe('Split payment at the cash desk (AUT-3318)', () => {
     await page.getByLabel('Amount (EUR)').fill('0')
 
     await expect(page.getByText('Enter an amount up to the open amount')).toBeVisible()
-    await attach(page, testInfo, 'aut-3318-amount-reason-en-375')
+    await testInfo.attach('aut-3318-amount-reason-en-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })
