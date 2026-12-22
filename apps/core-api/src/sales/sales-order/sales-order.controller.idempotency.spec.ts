@@ -11,13 +11,11 @@ function controllerFor(tenantId: string, prisma: object) {
     { getTenantId: jest.fn().mockResolvedValue(tenantId) } as never,
   );
   const service = {
-    create: jest
-      .fn()
-      .mockImplementation(() =>
-        Promise.resolve({
-          id: `${tenantId}-order-${service.create.mock.calls.length}`,
-        }),
-      ),
+    create: jest.fn().mockImplementation(() =>
+      Promise.resolve({
+        id: `${tenantId}-order-${service.create.mock.calls.length}`,
+      }),
+    ),
     findOne: jest
       .fn()
       .mockImplementation((id: string) => Promise.resolve({ id })),
@@ -27,6 +25,7 @@ function controllerFor(tenantId: string, prisma: object) {
       service as never,
       {} as never,
       idempotency,
+      {} as never,
     ),
     service,
   };
