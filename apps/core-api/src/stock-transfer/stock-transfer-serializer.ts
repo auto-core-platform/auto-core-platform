@@ -5,6 +5,14 @@ import type {
 } from '@prisma/client';
 import { createHash } from 'node:crypto';
 
+export interface TransferSourceBin {
+  locationId: string;
+  code: string;
+  name: string;
+  quantity: string;
+  returnedQty: string;
+}
+
 export interface SerializedTransferLine {
   id: string;
   catalogItemId: string;
@@ -21,6 +29,8 @@ export interface SerializedTransferLine {
   fromBinName: string | null;
   toBinCode: string | null;
   toBinName: string | null;
+  /** AUT-3547: the bins of a line shipped from several; null otherwise. */
+  sourceBins: TransferSourceBin[] | null;
   /** Available at the source site (on hand minus reserved); null when not applicable. */
   availableQty: string | null;
   availableByBin: Array<{
@@ -151,6 +161,7 @@ export function serializeStockTransfer(
       shippedQty: line.shipped_qty.toString(),
       receivedQty: line.received_qty.toString(),
       returnedQty: line.returned_qty.toString(),
+      sourceBins: includeSourceBin ? (line.source_split ?? null) : null,
       availableQty: null,
       availableByBin: null,
       ...serializeBins(line, includeSourceBin),
@@ -188,6 +199,8 @@ type TransferRow = {
     source_location?: { code: string; name: string } | null;
     dest_location_id: string | null;
     dest_location?: { code: string; name: string } | null;
+    source_bins?: Prisma.JsonValue;
+    source_split?: TransferSourceBin[];
     requested_qty: Prisma.Decimal;
     approved_qty: Prisma.Decimal;
     shipped_qty: Prisma.Decimal;
@@ -222,6 +235,7 @@ export function redactStoredCommandResponse<T extends SerializedStockTransfer>(
       sourceLocationId: null,
       fromBinCode: null,
       fromBinName: null,
+      sourceBins: null,
       availableQty: null,
       availableByBin: null,
     })),

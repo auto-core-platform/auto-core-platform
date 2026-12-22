@@ -1023,6 +1023,7 @@
     "STOCK_TRANSFER_SITE_INACTIVE": "Both sites of the transfer must be active.",
     "STOCK_TRANSFER_SOURCE_BIN_FROZEN": "{{sku}}: the source bin is already set.",
     "STOCK_TRANSFER_SOURCE_BIN_INVALID": "The source bin is not an active bin at the sending site.",
+    "STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH": "{{sku}}: {{assigned}} of {{requested}} assigned to bins.",
     "TASK_ALREADY_COMPLETED": "This task is already completed.",
     "TASK_HAS_OPEN_PART_REQUEST": "Cannot complete: open part request ({{parts}}). Fulfil or cancel it first.",
     "TASK_LINE_NOT_FOUND": "This part line was not found on the task.",

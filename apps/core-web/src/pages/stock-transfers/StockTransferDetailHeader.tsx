@@ -15,6 +15,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { DisabledReason } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -25,7 +26,7 @@ import {
   type StockTransferDetailActionRecord,
 } from '@/features/actions/stock-transfer-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatNumber } from '@/lib/format'
 import { useApproveWithShortfallCheck } from './ApproveShortfallDialog'
 import { StockTransferReturnDialog } from './StockTransferReturnDialog'
 import type { TransferAccess } from './stock-transfer-detail-logic'
@@ -116,6 +117,8 @@ interface TransferActionButtonsProps {
   transfer: StockTransfer
   access: TransferAccess
   shipReady: boolean
+  /** AUT-3547: why a bin split blocks shipping; null when none does. */
+  splitProblem: { assigned: number; requested: number } | null
   requestActions: ReturnType<typeof useRequestActions>
   fulfilmentActions: ReturnType<typeof useFulfilmentActions>
   approveQtyByLine: Record<string, string>
@@ -125,6 +128,7 @@ function TransferActionButtons({
   transfer,
   access,
   shipReady,
+  splitProblem,
   requestActions,
   fulfilmentActions,
   approveQtyByLine,
@@ -260,17 +264,31 @@ function TransferActionButtons({
 
       <StockTransferDocumentButtons transfer={transfer} access={access} />
 
-      <RegistryActionButton
-        action={shipAction}
-        record={record}
-        runContext={runContext}
-        access={actionAccess}
-        variant="default"
-        showIcon={false}
-        className="max-lg:min-h-11"
-        aria-busy={fulfilmentActions.shipPending}
-        loading={fulfilmentActions.shipPending}
-      />
+      <div className="flex flex-col items-end gap-1">
+        <RegistryActionButton
+          action={shipAction}
+          record={record}
+          runContext={runContext}
+          access={actionAccess}
+          variant="default"
+          showIcon={false}
+          className="max-lg:min-h-11"
+          aria-busy={fulfilmentActions.shipPending}
+          aria-describedby={splitProblem ? 'ship-disabled-reason' : undefined}
+          loading={fulfilmentActions.shipPending}
+        />
+        <DisabledReason
+          id="ship-disabled-reason"
+          reason={
+            splitProblem
+              ? t('inventory:stockTransfers.detail.split.shipBlocked', {
+                  assigned: formatNumber(splitProblem.assigned),
+                  requested: formatNumber(splitProblem.requested),
+                })
+              : null
+          }
+        />
+      </div>
 
       <RegistryActionButton
         action={receiveAction}

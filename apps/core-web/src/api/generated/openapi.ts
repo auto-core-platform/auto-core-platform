@@ -21340,6 +21340,16 @@ export interface components {
             /** @description Opaque token that changes whenever the member authorization or the permission catalogue changes. */
             permissionsVersion: string;
         };
+        StockTransferLineSourceBinDto: {
+            locationId: string;
+            /** @example A01 */
+            code: string;
+            name: string;
+            /** @example 3 */
+            quantity: string;
+            /** @example 0 */
+            returnedQty: string;
+        };
         StockTransferLineBinAvailabilityDto: {
             locationId: string;
             /** @example QA-BIN-MAIN-01 */
@@ -21373,6 +21383,8 @@ export interface components {
             /** @example QA-BIN-GRZ-01 */
             toBinCode: string | null;
             toBinName: string | null;
+            /** @description Bins of a line shipped from several bins; null otherwise. Source-site members only. */
+            sourceBins: components["schemas"]["StockTransferLineSourceBinDto"][] | null;
             /**
              * @description Available at the source site (on hand minus reserved). Only on detail reads of REQUESTED/APPROVED transfers for source-site members.
              * @example 5.000
@@ -21426,6 +21438,11 @@ export interface components {
             name: string | null;
             /** @example 2 */
             quantity: string;
+            /**
+             * @description Source bin of a shipped or returned quantity; source-site members only.
+             * @example A01
+             */
+            binCode: string | null;
         };
         StockTransferHistoryEventDto: {
             id: string;
@@ -21477,9 +21494,16 @@ export interface components {
             expectedVersion: number;
             reason?: string;
         };
+        ShipStockTransferSourceDto: {
+            locationId: string;
+            /** @example 3 */
+            quantity: number;
+        };
         ShipStockTransferLineDto: {
             id: string;
             sourceLocationId?: string;
+            /** @description Split over several source bins; the quantities add up to the approved quantity. Not together with sourceLocationId. */
+            sources?: components["schemas"]["ShipStockTransferSourceDto"][];
         };
         ShipStockTransferDto: {
             expectedVersion: number;

@@ -13,7 +13,7 @@ import { StockTransferHistoryCard } from './StockTransferHistoryCard'
 import { formatNeededBy, WorkshopOrderLink } from './stock-transfer-context-display'
 import { StockTransferLinesCard } from './StockTransferLinesCard'
 import type { TransferAccess } from './stock-transfer-detail-logic'
-import { canSubmitShip } from './stock-transfer-permissions'
+import { canSubmitShip, findSplitProblem } from './stock-transfer-permissions'
 import {
   useFulfilmentActions,
   useRequestActions,
@@ -156,7 +156,8 @@ export default function StockTransferDetail() {
       <StockTransferDetailHeader
         transfer={transfer}
         access={access}
-        shipReady={canSubmitShip(transfer, inputs.sourceLocationByLine)}
+        shipReady={canSubmitShip(transfer, inputs.sourceLocationByLine, inputs.splitByLine)}
+        splitProblem={access.showShipControls ? findSplitProblem(transfer, inputs.splitByLine) : null}
         requestActions={requestActions}
         fulfilmentActions={fulfilmentActions}
         approveQtyByLine={inputs.approveQtyByLine}

@@ -62,6 +62,7 @@
   "STOCK_TRANSFER_SHIP_LINE_MISSING": "{{sku}}: Position fehlt im Versand.",
   "STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED": "{{sku}}: Keine freigegebene Menge, daher kein Quellplatz.",
   "STOCK_TRANSFER_SHIP_SOURCE_REQUIRED": "{{sku}}: Quellplatz wählen.",
+  "STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH": "{{sku}}: {{assigned}} von {{requested}} auf Fächer verteilt.",
   "STOCK_TRANSFER_DUPLICATE_LINE": "Eine Position kommt doppelt in der Anfrage vor.",
   "STOCK_TRANSFER_SITE_INACTIVE": "Beide Standorte der Umlagerung müssen aktiv sein.",
   "STOCK_TRANSFER_CROSS_LEGAL_ENTITY": "Umlagerungen gehen nur innerhalb einer Gesellschaft.",
