@@ -150,7 +150,8 @@
       "prefixInvalid": "Max. 20 characters: letters, digits, - _ / . and {YYYY}.",
       "nextNumberInvalid": "Next number must be at least 1.",
       "prefixHintLabel": "Year placeholder info",
-      "prefixPlaceholder": "INV-{YYYY}-"
+      "prefixPlaceholder": "INV-{YYYY}-",
+      "nextNumberTooHigh": "At most 999999999."
     },
     "saveChanges": "Save Changes",
     "toast": {
@@ -210,6 +211,12 @@
         "vehicleMargin": "Vehicle sale (margin)",
         "manual": "Manual lines"
       }
+    },
+    "jumpDialog": {
+      "title": "Skip numbers?",
+      "skipped": "{{skipped}} numbers will be skipped.",
+      "change": "Next number: {{from}} → {{to}}",
+      "confirm": "Skip"
     }
   },
   "revenueGroups": {
@@ -2055,6 +2062,7 @@
       },
       "invalidFieldsNotSaved": "Invalid fields are not saved.",
       "errors": {
+        "nameRequired": "Enter a name.",
         "paymentTermsDaysRequired": "Payment terms (days) is required.",
         "paymentTermsDaysRange": "Please enter a whole number between 0 and 365."
       },
@@ -2507,6 +2515,10 @@
       "csvColumn": "CSV column",
       "required": "Required",
       "mapAria": "Map {{field}}",
+      "columnPosition": "{{header}} (column {{position}})",
+      "reused": "Column used more than once",
+      "skipped_one": "{{count}} column is not imported: {{columns}}",
+      "skipped_other": "{{count}} columns are not imported: {{columns}}",
       "missingRequired": "Map required fields: {{fields}}",
       "options": {
         "updateExisting": "Update existing",

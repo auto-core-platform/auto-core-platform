@@ -14602,6 +14602,28 @@
         "tags": [
           "Workshop"
         ]
+      },
+      "delete": {
+        "operationId": "WorkshopController_revertVehicleHandover",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
       }
     },
     "/api/workshop/orders/{id}/reschedule-notice": {
@@ -22747,6 +22769,56 @@
           }
         },
         "summary": "Add a remark or warning to a vehicle",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/campaigns": {
+      "post": {
+        "operationId": "VehicleNoticeController_createCampaign",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleCampaignDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNoticeResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role may not create campaigns"
+          },
+          "404": {
+            "description": "Vehicle was not found"
+          },
+          "409": {
+            "description": "Code already assigned to the vehicle"
+          }
+        },
+        "summary": "Assign a recall or campaign to a vehicle",
         "tags": [
           "Vehicles"
         ]
@@ -40774,6 +40846,17 @@
           "matchedOn"
         ]
       },
+      "VendorExpectedDto": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
       "UpdateVendorDto": {
         "type": "object",
         "properties": {
@@ -40782,6 +40865,9 @@
             "items": {
               "$ref": "#/components/schemas/VendorContactDto"
             }
+          },
+          "expected": {
+            "$ref": "#/components/schemas/VendorExpectedDto"
           }
         }
       },
@@ -41497,6 +41583,7 @@
         "enum": [
           "TOLERANCE_MONTH_KEPT",
           "ANNUAL_BY_VEHICLE_AGE",
+          "ANNUAL_VEHICLE",
           "INTERVAL_FROM_INSPECTION"
         ]
       },
@@ -42031,6 +42118,10 @@
           "nova_class": {
             "type": "string",
             "nullable": true
+          },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (AUT-3664)."
           },
           "emission_class": {
             "type": "string",
@@ -49199,6 +49290,11 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Version of the order; send it back as `expectedUpdatedAt`."
           }
         },
         "required": [
@@ -49330,6 +49426,11 @@
           "expectedSiteId": {
             "type": "string",
             "format": "uuid"
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "updatedAt of the order as the client loaded it. A save based on an older version is rejected with 409 SALES_ORDER_STALE."
           }
         }
       },
@@ -51099,6 +51200,10 @@
             "type": "string",
             "nullable": true
           },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (AUT-3664)."
+          },
           "emission_class": {
             "type": "string",
             "nullable": true
@@ -51418,6 +51523,10 @@
             "type": "string",
             "nullable": true
           },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (AUT-3664)."
+          },
           "emission_class": {
             "type": "string",
             "nullable": true
@@ -51695,6 +51804,10 @@
           "nova_class": {
             "type": "string",
             "nullable": true
+          },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (AUT-3664)."
           },
           "emission_class": {
             "type": "string",
@@ -52581,6 +52694,16 @@
               "ALL",
               "OPEN_TASKS_ONLY"
             ]
+          },
+          "expectedMechanicId": {
+            "type": "string",
+            "description": "Mechanic the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check.",
+            "nullable": true
+          },
+          "expectedBayId": {
+            "type": "string",
+            "description": "Bay the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check.",
+            "nullable": true
           }
         },
         "required": [
@@ -65242,6 +65365,10 @@
             "nullable": true,
             "description": "Emission class (e.g. Euro 6d)"
           },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t)."
+          },
           "make": {
             "type": "string"
           },
@@ -65540,6 +65667,10 @@
             "type": "string",
             "nullable": true,
             "description": "Emission class (e.g. Euro 6d)"
+          },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t)."
           },
           "make": {
             "type": "string"
@@ -66392,6 +66523,37 @@
         },
         "required": [
           "type",
+          "title"
+        ]
+      },
+      "CreateVehicleCampaignDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleActionNoticeType"
+              }
+            ]
+          },
+          "external_ref": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Campaign code of the manufacturer, once per vehicle."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "external_ref",
           "title"
         ]
       },
@@ -70082,6 +70244,12 @@
             "nullable": true,
             "example": "Oil Filter"
           },
+          "unit": {
+            "type": "string",
+            "nullable": true,
+            "example": "pcs",
+            "description": "Unit of the part; decides whole pieces vs. decimals."
+          },
           "requestedQty": {
             "type": "string",
             "example": "5.000"
@@ -70155,6 +70323,7 @@
           "catalogItemId",
           "sku",
           "name",
+          "unit",
           "requestedQty",
           "approvedQty",
           "shippedQty",

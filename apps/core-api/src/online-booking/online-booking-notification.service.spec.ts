@@ -99,6 +99,19 @@ describe('OnlineBookingNotificationService', () => {
     });
   });
 
+  it('AUT-3777: an attached request names the dropped wish and confirms no appointment', async () => {
+    await service.enqueueAcceptedInTx(tx as never, {
+      ...IDS,
+      attached: {
+        appointmentAt: null,
+        wishAt: new Date('2027-01-12T08:00:00Z'),
+      },
+    });
+    const { email } = outbox.enqueueInTx.mock.calls[0][1];
+    expect(email.text).toContain('12. Jänner 2027 um 09:00 entfällt');
+    expect(email.subject).not.toContain('Terminbestätigung');
+  });
+
   it('sends the English template for an English request', async () => {
     tx.workshopBookingRequest.findFirst.mockResolvedValue(
       requestRow({ locale: 'en' }),

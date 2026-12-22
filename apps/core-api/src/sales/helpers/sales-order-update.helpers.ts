@@ -24,6 +24,7 @@ import {
   assertCatalogItemsBelongToTenant,
   type TenantScopedPrisma,
 } from './sales-tenant-validation.helpers.js';
+import { assertSalesOrderVersionCurrent } from './sales-order-stale.helpers.js';
 
 export const SALES_ORDER_NEXT_STATUS: Record<
   SalesOrderStatus,
@@ -489,6 +490,8 @@ export async function persistSalesOrderUpdate(
     isRetargeting?: boolean;
     /** The update changes items, customer or vehicle: the write re-checks that no invoice exists. */
     touchesContent?: boolean;
+    /** Version the client loaded: the write only matches that version (409 otherwise, nothing changes). */
+    expectedUpdatedAt?: string;
   },
 ): Promise<void> {
   // Re-checked on the row itself: an invoice created after the pre-check must not see its order change.
@@ -498,6 +501,9 @@ export async function persistSalesOrderUpdate(
   const statusChanging =
     params.nextStatus !== undefined &&
     params.nextStatus !== params.currentStatus;
+  const atVersion: Prisma.SalesOrderWhereInput = params.expectedUpdatedAt
+    ? { updatedAt: new Date(params.expectedUpdatedAt) }
+    : {};
 
   if (statusChanging) {
     await guardedStatusUpdate(bindStatusUpdateMany(tx.salesOrder), {
@@ -508,6 +514,7 @@ export async function persistSalesOrderUpdate(
       extraData: params.fieldData,
       extraWhere: {
         ...notInvoiced,
+        ...atVersion,
         ...(params.currentSiteId ? { site_id: params.currentSiteId } : {}),
       },
       conflictMessage:
@@ -520,6 +527,7 @@ export async function persistSalesOrderUpdate(
     id: params.id,
     tenant_id: params.tenantId,
     ...notInvoiced,
+    ...atVersion,
   };
   if (params.isRetargeting) {
     whereClause.status = SalesOrderStatus.DRAFT;
@@ -534,6 +542,15 @@ export async function persistSalesOrderUpdate(
   });
 
   if (updateResult.count === 0) {
+    await assertSalesOrderVersionCurrent(
+      tx,
+      {
+        tenantId: params.tenantId,
+        id: params.id,
+        siteId: params.currentSiteId,
+      },
+      params.expectedUpdatedAt,
+    );
     if (params.isRetargeting) {
       throw new ConflictException(
         'Sales order state or site changed concurrently. Please refresh.',

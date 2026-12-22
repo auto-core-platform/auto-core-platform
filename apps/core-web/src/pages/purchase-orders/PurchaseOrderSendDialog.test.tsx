@@ -28,14 +28,14 @@ describe('PurchaseOrderSendDialog (AUT-1568)', () => {
   let sendAsync: ReturnType<typeof vi.fn>
   let onOpenChange: Mock<(open: boolean) => void>
   let onMarkOnly: Mock<() => void>
-  let beforeSend: Mock<() => Promise<unknown> | undefined>
+  let beforeSend: Mock<() => Promise<boolean> | undefined>
 
   beforeEach(() => {
     vi.clearAllMocks()
     sendAsync = vi.fn().mockResolvedValue({})
     onOpenChange = vi.fn<(open: boolean) => void>()
     onMarkOnly = vi.fn<() => void>()
-    beforeSend = vi.fn<() => Promise<unknown> | undefined>().mockResolvedValue(undefined)
+    beforeSend = vi.fn<() => Promise<boolean> | undefined>().mockResolvedValue(true)
     asMock(purchaseOrderApi.useSendPurchaseOrder).mockReturnValue({ mutateAsync: sendAsync, isPending: false })
     asMock(purchaseOrderApi.fetchPurchaseOrderPdf).mockResolvedValue(new Blob(['%PDF']))
   })
@@ -93,6 +93,33 @@ describe('PurchaseOrderSendDialog (AUT-1568)', () => {
     fireEvent.click(screen.getByRole('button', { name: copy.submit }))
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
     expect(toast.error).toHaveBeenCalledWith(copy.sendFailed)
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the submit button is clicked twice while the save is running THEN the order is sent once', async () => {
+    let finishSave: (saved: boolean) => void = () => {}
+    beforeSend.mockReturnValue(new Promise((resolve) => { finishSave = resolve }))
+    renderDialog()
+    const submit = screen.getByRole('button', { name: copy.submit })
+    fireEvent.click(submit)
+    expect(submit).toBeDisabled()
+    expect(submit).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('button', { name: copy.markOnly })).toBeDisabled()
+    fireEvent.click(submit)
+    finishSave(true)
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(sendAsync).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([copy.submit, copy.preview])('WHEN the quantity was not saved THEN "%s" does nothing and the dialog stays', async (name) => {
+    beforeSend.mockResolvedValue(false)
+    renderDialog()
+    const button = screen.getByRole('button', { name })
+    fireEvent.click(button)
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(beforeSend).toHaveBeenCalledTimes(1)
+    expect(sendAsync).not.toHaveBeenCalled()
+    expect(purchaseOrderApi.fetchPurchaseOrderPdf).not.toHaveBeenCalled()
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
