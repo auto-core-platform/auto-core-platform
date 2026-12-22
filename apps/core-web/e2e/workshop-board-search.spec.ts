@@ -154,13 +154,16 @@ test.describe('Workshop board search', () => {
     expect(errors).toEqual([])
   })
 
-  async function expectPartsMatches(page: Page, column: string) {
+  async function expectCardsInOrder(page: Page, column: string, ids: string[]) {
     const cards = page.getByTestId(column).getByTestId(/^workshop-order-card-/)
-    // Missing parts first, then paused for parts, then not picked; the ready order is gone.
-    await expect(cards).toHaveCount(3)
-    for (const [index, id] of ['p3', 'p2', 'p1'].entries()) {
+    await expect(cards).toHaveCount(ids.length)
+    for (const [index, id] of ids.entries()) {
       await expect(cards.nth(index)).toHaveAttribute('data-testid', `workshop-order-card-${id}`)
     }
+  }
+
+  /** The filter keeps all three parts cases and drops the ready order. */
+  async function expectPartsMatches(page: Page) {
     await expect(card(page, 'p4')).toHaveCount(0)
     await expect(page.getByTestId('board-search-result')).toHaveText('3 Treffer')
   }
@@ -171,7 +174,9 @@ test.describe('Workshop board search', () => {
       await page.setViewportSize({ width, height: 1600 })
       const errors = await openBoard(page, '/workshop/board?view=mechanic', PARTS_ORDERS)
       await page.getByRole('button', { name: search.partsWaiting }).click()
-      await expectPartsMatches(page, 'board-column-mech-1')
+      // Missing parts first, then paused for parts, then not picked.
+      await expectCardsInOrder(page, 'board-column-mech-1', ['p3', 'p2', 'p1'])
+      await expectPartsMatches(page)
       await expectNoPageScroll(page)
       expect(errors).toEqual([])
       await testInfo.attach(`board-filter-parts-waiting-de-${width}`, {
@@ -181,11 +186,13 @@ test.describe('Workshop board search', () => {
     })
   }
 
-  test('WHEN the status view is filtered THEN the "Wartet" lane holds the same orders', async ({ page }, testInfo) => {
+  test('WHEN the status view is filtered THEN "Wartet" holds missing and paused parts, unpicked stay in intake', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1920, height: 1200 })
     const errors = await openBoard(page, '/workshop/board?view=status&parts=waiting', PARTS_ORDERS)
-    await expectPartsMatches(page, 'board-column-waiting')
-    await expect(page.getByTestId('board-column-waiting').getByTestId('board-lane-count')).toHaveText('3')
+    await expectCardsInOrder(page, 'board-column-waiting', ['p3', 'p2'])
+    await expectCardsInOrder(page, 'board-column-intake', ['p1'])
+    await expectPartsMatches(page)
+    await expect(page.getByTestId('board-column-waiting').getByTestId('board-lane-count')).toHaveText('2')
     expect(errors).toEqual([])
     await testInfo.attach('board-status-parts-waiting-de-1920', {
       body: await page.getByTestId('board-column-waiting').screenshot({ animations: 'disabled' }),

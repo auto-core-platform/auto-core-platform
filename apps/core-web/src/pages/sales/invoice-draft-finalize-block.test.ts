@@ -20,10 +20,11 @@ const line = (overrides: Partial<InvoiceEditorItem> = {}): InvoiceEditorItem => 
   ...overrides,
 })
 
-const day = new Date(2026, 8, 21)
+// Relative to the clock: the due date is compared with today.
+const day = new Date()
+const yesterday = new Date(day.getTime() - 24 * 60 * 60 * 1000)
 const valid: Parameters<typeof invoiceFinalizeBlockReason>[0] = {
   customer: { id: "c" },
-  date: day,
   dueDate: day,
   supplyDate: day,
   supplyDateTo: null,
@@ -43,13 +44,17 @@ describe("invoiceFinalizeBlockReason", () => {
     expect(reason({ items: [line({ tax_rate: 33 })] })).toBe(reasons.taxRate.replace("{{position}}", "1"))
   })
 
+  it("names a line with an unreadable price", () => {
+    expect(reason({ items: [line({ unit_price: Number.NaN })] })).toBe(reasons.price.replace("{{position}}", "1"))
+  })
+
   it("names the missing customer, lines, dates, a negative total and a reversed supply period", () => {
     expect(reason({ customer: null })).toBe(reasons.customer)
     expect(reason({ items: [] })).toBe(reasons.noLines)
     expect(reason({ items: [line({ unit_price: -50 })] })).toBe(reasons.totalNegative)
-    expect(reason({ date: null })).toBe(reasons.date)
-    expect(reason({ dueDate: null })).toBe(reasons.dueDate)
-    expect(reason({ supplyDateTo: new Date(2026, 8, 1) })).toBe(reasons.supplyRange)
+    expect(reason({ dueDate: null })).toBeNull()
+    expect(reason({ dueDate: yesterday })).toBe(reasons.dueBeforeDate)
+    expect(reason({ supplyDateTo: yesterday })).toBe(reasons.supplyRange)
   })
 
   it("keeps every reason within one short line", () => {

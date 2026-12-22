@@ -726,5 +726,37 @@ describe('FinanceModule (e2e)', () => {
         `INV-${salesInvoice.invoice_number.split('-')[1]}-${String(salesSeq + 1).padStart(4, '0')}`,
       );
     });
+
+    // AUT-3469: a mistyped jump is taken back to the highest issued invoice + 1, not further.
+    it('takes a mistyped next number back to the highest issued invoice + 1 and issues with it', async () => {
+      const setNext = (value: number) =>
+        request(app.getHttpServer())
+          .patch('/finance/settings')
+          .set('Authorization', roleHeaders.OWNER!)
+          .send({ next_invoice_number: value });
+      const before = await createAndFinalizeSalesInvoice();
+      const highest = Number(before.invoice_number.split('-').at(-1));
+
+      await setNext(900_501).expect(200);
+      const rejected = await setNext(highest).expect(409);
+      expect(rejected.body).toMatchObject({
+        code: 'INVOICE_NEXT_NUMBER_TOO_LOW',
+        highestIssued: String(highest),
+      });
+      const restored = await setNext(highest + 1).expect(200);
+      expect(restored.body.next_invoice_number).toBe(highest + 1);
+
+      const after = await createAndFinalizeSalesInvoice();
+      expect(Number(after.invoice_number.split('-').at(-1))).toBe(highest + 1);
+    });
+
+    // AUT-3469: the upper limit keeps the int32 counter from being filled up.
+    it('rejects a next number above 999999999 with 400', async () => {
+      await request(app.getHttpServer())
+        .patch('/finance/settings')
+        .set('Authorization', roleHeaders.OWNER!)
+        .send({ next_invoice_number: 2_147_483_647 })
+        .expect(400);
+    });
   });
 });

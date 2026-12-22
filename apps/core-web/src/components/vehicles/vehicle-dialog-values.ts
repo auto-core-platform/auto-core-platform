@@ -22,4 +22,5 @@ export const DEFAULT_VEHICLE: VehicleFormValues = {
   engine_code: '',
   vin: '',
   plate: '',
+  pickerl_annual: false,
 }

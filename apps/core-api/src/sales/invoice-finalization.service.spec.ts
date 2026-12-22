@@ -144,9 +144,9 @@ describe('InvoiceFinalizationService', () => {
       }),
     );
     expect(result.status).toBe(InvoiceStatus.FINALIZED);
-    // AUT-3314: a draft dated inside the fiscal lock is issued with today's date.
+    // AUT-3315: the invoice is dated on the day it is issued.
     expect(prepareV2Snapshot).toHaveBeenCalledWith(
-      expect.objectContaining({ redateIfLocked: true }),
+      expect.objectContaining({ issueNow: true }),
     );
     expect(tx.salesOrder.updateMany).toHaveBeenCalledWith({
       where: {
