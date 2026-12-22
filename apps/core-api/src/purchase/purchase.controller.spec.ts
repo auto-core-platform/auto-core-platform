@@ -8,6 +8,7 @@ import {
 const SWAGGER_API_RESPONSE = 'swagger/apiResponse';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PurchaseController } from './purchase.controller.js';
+import { PurchaseReceiptReversalService } from './purchase-receipt-reversal.service.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
 import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
 import { PurchaseOrderHistoryService } from './purchase-order-history.service.js';
@@ -105,6 +106,7 @@ describe('PurchaseController', () => {
         { provide: PurchaseOrderListService, useValue: {} },
         { provide: PurchaseOrderDispatchService, useValue: {} },
         { provide: PurchaseOrderHistoryService, useValue: history },
+        { provide: PurchaseReceiptReversalService, useValue: {} },
       ],
     })
       .overrideGuard(PermissionGuard)

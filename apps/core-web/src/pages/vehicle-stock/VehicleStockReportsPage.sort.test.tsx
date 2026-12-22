@@ -99,7 +99,7 @@ describe('VehicleStockReportsPage sorting and search', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sortieren nach Rohertrag' }))
     await waitFor(() => expect(marginFilters().sort).toBe('gross_margin_eur:asc'))
     expect(within(screen.getByRole('table')).getByRole('button', { name: 'Sortieren nach Rohertrag % v. Umsatz' })).toBeInTheDocument()
-    expect(within(screen.getByRole('table')).getByRole('button', { name: 'Sortieren nach Rechnungsdatum' })).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByRole('button', { name: 'Sortieren nach Belegdatum' })).toBeInTheDocument()
   })
 
   it('WHEN a plate is typed THEN the age report is searched after the pause and the URL holds the term', async () => {

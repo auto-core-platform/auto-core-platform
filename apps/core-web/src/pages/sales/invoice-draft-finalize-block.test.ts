@@ -44,6 +44,10 @@ describe("invoiceFinalizeBlockReason", () => {
     expect(reason({ items: [line({ tax_rate: 33 })] })).toBe(reasons.taxRate.replace("{{position}}", "1"))
   })
 
+  it("names a line with an unreadable price", () => {
+    expect(reason({ items: [line({ unit_price: Number.NaN })] })).toBe(reasons.price.replace("{{position}}", "1"))
+  })
+
   it("names the missing customer, lines, dates, a negative total and a reversed supply period", () => {
     expect(reason({ customer: null })).toBe(reasons.customer)
     expect(reason({ items: [] })).toBe(reasons.noLines)

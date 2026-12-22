@@ -11,6 +11,7 @@ import {
   useWorkshopResources,
 } from '@/api/workshop'
 import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
+import { usePlannerNoticeTask } from '@/features/workshop/planner/usePlannerNoticeTask'
 import { PlannerSubmitButton } from '@/components/workshop/planner/PlannerSubmitButton'
 import { PlannerVehicleSearch } from '@/components/workshop/planner/PlannerVehicleSearch'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
@@ -57,6 +58,8 @@ export type PlannerCreatePrefill = {
   reportedProblem?: string
   /** An existing order without a slot: the sheet schedules it (bay, times, mechanic) instead of creating a new one. */
   orderId?: string
+  /** Open campaign or recall of the vehicle; becomes a task of the new order. */
+  noticeId?: string
 }
 
 type PlannerCreateSheetProps = {
@@ -98,6 +101,7 @@ export function PlannerCreateSheet({
   const [endAt, setEndAt] = useState('')
   const [reportedIssue, setReportedIssue] = useState('')
   const { createOrder, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
+  const addPlannedNotice = usePlannerNoticeTask(prefill)
   const typeSelection = usePlannerAppointmentTypeSelection({
     open,
     scheduledOrderId,
@@ -194,6 +198,7 @@ export function PlannerCreateSheet({
         appointmentTypeId: typeSelection.payloadTypeId,
       })
       toast.success(t('planner.createSheet.toastScheduled'))
+      await addPlannedNotice(order.id, selectedVehicle.id)
       await confirmation.notifyAfterCreate(order.id)
       handleOpenChange(false)
       navigate(`/workshop/orders/${order.id}`)

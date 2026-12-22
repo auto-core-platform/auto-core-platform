@@ -140,6 +140,11 @@
       "salesOrder": "Sales order"
     },
     "draft": {
+      "discard": "Discard draft",
+      "discardTitle": "Discard draft?",
+      "discardDescription": "The draft is deleted. The order is free again.",
+      "discarded": "Draft discarded",
+      "discardFailed": "Could not discard the draft",
       "notFound": "Invoice not found",
       "loading": "Loading invoice draft...",
       "loadFailed": "Failed to load invoice",
@@ -193,12 +198,18 @@
         "noLines": "At least one line is required",
         "description": "Description in line {{position}} is missing",
         "quantity": "Quantity in line {{position}} must be above 0",
+        "price": "Price in line {{position}} is invalid",
         "taxRate": "Choose a VAT rate in line {{position}}",
         "totalNegative": "Total below 0 – use a credit note",
         "supplyRange": "Supply period: end is before start",
         "dueBeforeDate": "Due date before issue date"
       }
     }
+  },
+  "lineNumber": {
+    "required": "Value missing",
+    "format": "Invalid number (e.g. 1.200,50)",
+    "tooLarge": "Number too large"
   },
   "orders": {
     "list": {

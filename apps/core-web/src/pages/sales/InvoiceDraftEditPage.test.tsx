@@ -842,7 +842,7 @@ describe('InvoiceDraftEditPage autosave', () => {
       fireEvent.click(await screen.findByText('Bremsscheibe'))
 
       expect(await screen.findByDisplayValue('Bremsscheibe')).toBeInTheDocument()
-      expect(screen.getByDisplayValue('45')).toBeInTheDocument()
+      expect(screen.getByDisplayValue('45,00')).toBeInTheDocument()
       await waitFor(
         () => {
           expect(updateMutation).toHaveBeenCalledWith(

@@ -3,7 +3,7 @@ import type { Access } from '@/access/access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createPickerlExportAction } from '@/features/actions/customer-vehicle-page-actions'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -20,6 +20,8 @@ import { HidePickerlDialog, useUnhidePickerlAction } from '@/components/vehicles
 import { RecordPickerlContactDialog } from '@/components/vehicles/RecordPickerlContactDialog'
 import { PickerlDueUnknownHint } from '@/components/vehicles/PickerlDueUnknownHint'
 import { PickerlDueFilters } from '@/components/vehicles/PickerlDueFilters'
+import { toPickerlPhoneColumns } from '@/components/vehicles/pickerl-due-phone-card'
+import { useIsMobile } from '@/hooks/use-mobile'
 import {
   buildPickerlDueColumns,
   buildPickerlDueQueryParams,
@@ -188,22 +190,30 @@ function usePickerlDueColumns(args: PickerlDueColumnsArgs) {
   const { hiddenView, canManagePickerl, emDash, t, unhide } = args
   const { setHideVehicle, setContactVehicle, setRecordPickerlVehicle, setIntakeVehicleId } = args
   const openOrder = useOpenPickerlOrder()
-  const columns = useMemo(
-    () =>
-      buildPickerlDueColumns({
-        onHide: setHideVehicle,
-        onUnhide: unhide,
-        t,
-        emDash,
-        canManagePickerl,
-        onRecordContact: setContactVehicle,
-        onRecordPickerl: (row) => setRecordPickerlVehicle({ id: row.id, plate: row.plate }),
-        onOpenOrder: openOrder.request,
-        onCreateOrder: setIntakeVehicleId,
-      }).filter((column) => hiddenView || column.id !== 'hidden'),
-    [canManagePickerl, emDash, hiddenView, openOrder.request, setContactVehicle, setHideVehicle, setIntakeVehicleId, setRecordPickerlVehicle, t, unhide],
+  const isPhone = useIsMobile()
+  const onRecordPickerl = useCallback(
+    (row: PickerlDueRow) => setRecordPickerlVehicle({ id: row.id, plate: row.plate }),
+    [setRecordPickerlVehicle],
   )
-  return { columns, openOrder }
+  const columns = useMemo(() => {
+    const all = buildPickerlDueColumns({
+      onHide: setHideVehicle,
+      onUnhide: unhide,
+      t,
+      emDash,
+      canManagePickerl,
+      onRecordContact: setContactVehicle,
+      onRecordPickerl,
+      onOpenOrder: openOrder.request,
+      onCreateOrder: setIntakeVehicleId,
+    }).filter((column) => hiddenView || column.id !== 'hidden')
+    if (!isPhone) return all
+    return toPickerlPhoneColumns(all, { emDash, canManagePickerl, onRecordContact: setContactVehicle, onUnhide: unhide })
+  }, [canManagePickerl, emDash, hiddenView, isPhone, onRecordPickerl, openOrder.request, setContactVehicle, setHideVehicle, setIntakeVehicleId, t, unhide])
+  const phoneCardMenu = isPhone
+    ? { onRecordPickerl, onOpenOrder: openOrder.request, onCreateOrder: setIntakeVehicleId }
+    : undefined
+  return { columns, openOrder, phoneCardMenu }
 }
 
 export default function PickerlDueList() {
@@ -255,10 +265,7 @@ export default function PickerlDueList() {
   )
 
 
-  const getRowContextActions = (row: PickerlDueRow) =>
-    pickerlRowContextActions({ row, t, onRecordContact: setContactVehicle, onHide: setHideVehicle, onUnhide: unhide })
-
-  const { columns, openOrder } = usePickerlDueColumns({
+  const { columns, openOrder, phoneCardMenu } = usePickerlDueColumns({
     hiddenView,
     canManagePickerl,
     emDash,
@@ -269,6 +276,9 @@ export default function PickerlDueList() {
     setRecordPickerlVehicle,
     setIntakeVehicleId,
   })
+
+  const getRowContextActions = (row: PickerlDueRow) =>
+    pickerlRowContextActions({ row, t, onRecordContact: setContactVehicle, onHide: setHideVehicle, onUnhide: unhide, phoneCard: phoneCardMenu })
 
   return (
     <div className="space-y-6">

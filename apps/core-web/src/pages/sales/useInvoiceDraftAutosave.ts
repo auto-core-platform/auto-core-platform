@@ -18,7 +18,7 @@ function shouldSaveDraft(payload: CreateInvoicePayload, allowedTaxRates: readonl
   return Boolean(
     payload.customerId &&
       payload.items.length > 0 &&
-      payload.items.every((item) => !invoiceLineHasError({ ...item, tax_rate: item.taxRate }, allowedTaxRates)) &&
+      payload.items.every((item) => !invoiceLineHasError({ ...item, unit_price: item.unitPrice, tax_rate: item.taxRate }, allowedTaxRates)) &&
       !invoiceTotalIsNegative(
         payload.items.map((item) => ({
           description: item.description,

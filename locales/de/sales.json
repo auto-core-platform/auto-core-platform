@@ -140,6 +140,11 @@
       "salesOrder": "Kundenauftrag"
     },
     "draft": {
+      "discard": "Entwurf verwerfen",
+      "discardTitle": "Entwurf verwerfen?",
+      "discardDescription": "Der Entwurf wird gelöscht. Der Auftrag ist danach wieder frei.",
+      "discarded": "Entwurf verworfen",
+      "discardFailed": "Entwurf konnte nicht verworfen werden",
       "notFound": "Rechnung nicht gefunden",
       "loading": "Rechnungsentwurf wird geladen…",
       "loadFailed": "Rechnung konnte nicht geladen werden",
@@ -193,12 +198,18 @@
         "noLines": "Mindestens eine Position nötig",
         "description": "Beschreibung in Position {{position}} fehlt",
         "quantity": "Menge in Position {{position}} muss größer als 0 sein",
+        "price": "Preis in Position {{position}} ungültig",
         "taxRate": "USt-Satz in Position {{position}} wählen",
         "totalNegative": "Summe unter 0 – Gutschrift verwenden",
         "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
         "dueBeforeDate": "Fälligkeit vor Ausstellungstag"
       }
     }
+  },
+  "lineNumber": {
+    "required": "Wert fehlt",
+    "format": "Ungültige Zahl (z. B. 1.200,50)",
+    "tooLarge": "Zahl zu groß"
   },
   "orders": {
     "list": {
