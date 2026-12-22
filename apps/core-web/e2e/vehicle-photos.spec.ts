@@ -39,6 +39,11 @@ function listing(state: State) {
   }
 }
 
+/** Like the API: the gallery takes the given order and its first photo is the only cover. */
+function arrange(state: State, ids: string[]) {
+  state.photos = ids.map((id, index) => ({ ...state.photos.find((row) => row.id === id)!, isCover: index === 0 }))
+}
+
 async function handlePhotos(route: Route, state: State) {
   const method = route.request().method()
   const [, photoId, action] = new URL(route.request().url()).pathname.split(/\/photos/)[1].split('/').concat('', '').slice(0, 3)
@@ -47,18 +52,18 @@ async function handlePhotos(route: Route, state: State) {
     return route.fulfill({ contentType: 'image/svg+xml', body: image(found.color, found.id.slice(3)) })
   }
   if (action === 'set-cover') {
-    for (const row of state.photos) row.isCover = row.id === photoId
+    arrange(state, [photoId, ...state.photos.map((row) => row.id).filter((id) => id !== photoId)])
     return route.fulfill({ json: {} })
   }
   if (photoId === 'reorder') {
     const { mediaIds } = route.request().postDataJSON() as { mediaIds: string[] }
     state.reorders.push(mediaIds)
-    state.photos = mediaIds.map((id) => state.photos.find((row) => row.id === id)!)
+    arrange(state, mediaIds)
     return route.fulfill({ json: [] })
   }
   if (method === 'DELETE') {
     state.deleted.push(photoId)
-    state.photos = state.photos.filter((row) => row.id !== photoId)
+    arrange(state, state.photos.map((row) => row.id).filter((id) => id !== photoId))
     state.listingIds = state.listingIds.filter((id) => id !== photoId)
     state.revision += 1
     return route.fulfill({ status: 204 })
@@ -183,6 +188,9 @@ for (const viewport of VIEWPORTS) {
       await panel.getByRole('button', { name: 'Foto 2 nach vorne' }).click()
       await expect.poll(() => state.reorders.at(-1)).toEqual(['ph-2', 'ph-1', 'ph-3'])
       await expect(panel.getByRole('button', { name: 'Foto 1 nach vorne' })).toBeDisabled()
+      const tiles = panel.getByRole('listitem')
+      await expect(tiles.nth(0).getByText('Titelbild', { exact: true })).toBeVisible()
+      await expect(tiles.nth(1).getByText('Titelbild', { exact: true })).toHaveCount(0)
 
       await panel.getByRole('button', { name: 'Foto 3 löschen' }).click()
       const dialog = page.getByRole('alertdialog')
