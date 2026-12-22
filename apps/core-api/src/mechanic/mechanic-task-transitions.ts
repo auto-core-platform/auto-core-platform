@@ -138,6 +138,17 @@ export async function startLaborAndTransitionTask(
   const { tenantId, taskId, mechanicId, taskWasAlreadyInProgress } = params;
   const label = params.taskLabel ?? `Task ${taskId}`;
 
+  // AUT-3189: the entry comes first, so a parallel start hits the one-open-entry index before the status guard
+  // and gets the running-time answer. A rejected guard rolls the entry back.
+  await tx.laborEntry.create({
+    data: {
+      tenant_id: tenantId,
+      workshop_task_id: taskId,
+      employee_id: mechanicId,
+      started_at: new Date(),
+    },
+  });
+
   if (!taskWasAlreadyInProgress) {
     const taskUpdate = await tx.workshopTask.updateMany({
       where: {
@@ -156,15 +167,6 @@ export async function startLaborAndTransitionTask(
       );
     }
   }
-
-  await tx.laborEntry.create({
-    data: {
-      tenant_id: tenantId,
-      workshop_task_id: taskId,
-      employee_id: mechanicId,
-      started_at: new Date(),
-    },
-  });
 }
 
 /** A cancelled order takes no work: the start or switch rolls back with its labor entry. */
