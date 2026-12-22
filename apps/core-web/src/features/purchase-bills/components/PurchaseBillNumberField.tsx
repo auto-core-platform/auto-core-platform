@@ -3,13 +3,13 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { useDuplicateBillNumber, type DuplicateBillCheck } from '@/api/usePurchaseBillDuplicate'
 import { billMatchAmount } from '../bill-utils'
 import type { PurchaseBillFormModel } from '../form-model'
 import { FieldError } from './PurchaseBillFieldError'
 import { SimilarBillText } from './PurchaseBillSimilar'
 
-const REQUIRED_LABEL = "after:ml-1 after:text-destructive after:content-['*']"
 const LINK = 'inline-flex min-h-11 items-center font-medium underline'
 
 function describedBy(hasError: boolean, check: DuplicateBillCheck | undefined) {
@@ -61,7 +61,7 @@ export function PurchaseBillNumberField({ form }: { form: PurchaseBillFormModel 
 
   return (
     <div className="space-y-2">
-      <Label htmlFor="vendorInvoiceNumber" className={REQUIRED_LABEL}>
+      <Label htmlFor="vendorInvoiceNumber" className={REQUIRED_LABEL_CLASS}>
         {t('purchaseBills.form.vendorBillNumber')}
       </Label>
       <Input

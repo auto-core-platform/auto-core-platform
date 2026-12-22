@@ -27,7 +27,8 @@ function sameDayAndAmount(
 ): Prisma.PurchaseInvoiceWhereInput | null {
   const day = new Date(`${invoiceDate?.slice(0, 10)}T00:00:00.000Z`);
   const gross = Number(amount);
-  if (Number.isNaN(day.getTime()) || !(gross > 0)) return null;
+  if (Number.isNaN(day.getTime()) || !Number.isFinite(gross) || gross <= 0)
+    return null;
   return {
     invoice_date: { gte: day, lt: new Date(day.getTime() + 86_400_000) },
     OR: [{ total_amount: gross }, { document_total: gross }],

@@ -93,6 +93,7 @@ describe('similar vendor bill (AUT-3253)', () => {
     [{}],
     [{ invoiceDate: '2026-09-01', amount: '0' }],
     [{ invoiceDate: 'nope', amount: '120' }],
+    [{ invoiceDate: '2026-09-01', amount: 'Infinity' }],
   ])('finds nothing without a usable date and amount (%j)', async (extra) => {
     const db = client();
 

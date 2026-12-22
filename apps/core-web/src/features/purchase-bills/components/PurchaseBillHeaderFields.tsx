@@ -13,6 +13,7 @@ import {
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { PurchaseBillFormModel } from '../form-model'
@@ -21,9 +22,6 @@ import { isDueBeforeInvoiceDate } from '../bill-utils'
 import { SkontoText } from './SkontoText'
 import { FieldError } from './PurchaseBillFieldError'
 import { PurchaseBillNumberField } from './PurchaseBillNumberField'
-
-
-const REQUIRED_LABEL = "after:ml-1 after:text-destructive after:content-['*']"
 
 function PurchaseBillVendorField({
   form,
@@ -35,7 +33,7 @@ function PurchaseBillVendorField({
   const { t } = useTranslation('finance')
   return (
     <div className="space-y-2 max-w-md">
-      <Label htmlFor="vendor-combobox" className={REQUIRED_LABEL}>
+      <Label htmlFor="vendor-combobox" className={REQUIRED_LABEL_CLASS}>
         {t('columns.vendor')}
       </Label>
       <VendorCombobox
