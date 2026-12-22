@@ -159,6 +159,16 @@ export function canScheduleAutomaticCheckInPhotoRetry(
   return attempts <= CHECK_IN_OFFLINE_UPLOAD_RETRY_DELAYS_MS.length
 }
 
+function rememberSentRevision(previous: number | null | undefined, revision: number): number | null {
+  if (previous === undefined) return revision
+  return previous === revision ? previous : null
+}
+
+/** A replayed upload answers 200: our earlier, unanswered attempt had already moved the revision. */
+function noteReplayedUpload(turn: CheckInSendTurn | undefined, sentRevision: number | null | undefined): void {
+  if (typeof sentRevision === 'number') turn?.noteRevision(sentRevision)
+}
+
 export async function processCheckInPhotoQueue(
   context: PhotoQueueUploadContext,
 ): Promise<void> {
@@ -194,6 +204,7 @@ export async function processCheckInPhotoQueue(
       try {
         const send = async () => {
           revision = context.sendTurn?.revision(revision) ?? revision
+          item.sentRevision = rememberSentRevision(item.sentRevision, revision)
           const file = new File([item.blob], item.fileName, { type: item.mimeType })
           const { media, httpStatus } = await uploadWorkshopCheckInMedia(
             context.scope.orderId,
@@ -208,10 +219,11 @@ export async function processCheckInPhotoQueue(
           context.onUploaded(media)
 
           if (httpStatus === 201) {
-            revision += 1
             context.sendTurn?.noteRevision(revision)
+            revision += 1
             context.onRevisionChange(revision)
           } else {
+            noteReplayedUpload(context.sendTurn, item.sentRevision)
             const refreshed = await context.onRefreshRevision()
             if (typeof refreshed === 'number') {
               revision = refreshed

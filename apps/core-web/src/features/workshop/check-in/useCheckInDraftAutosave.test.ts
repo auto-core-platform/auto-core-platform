@@ -7,6 +7,8 @@ import type { WorkshopCheckIn } from '@/api/workshop-check-in'
 const mutateAsync = vi.fn()
 
 vi.mock('@/api/workshop-check-in', () => ({
+  // A colleague's save: the server holds other draft fields than this device knows.
+  fetchWorkshopCheckInRecord: vi.fn(async () => ({ ...baseRecord, revision: 3, odometer: 89000 })),
   useUpdateWorkshopCheckInDraft: () => ({
     mutateAsync,
   }),
@@ -248,6 +250,7 @@ describe('useCheckInDraftAutosave', () => {
       expect.objectContaining({ key_count: 2 }),
       true,
       true,
+      1,
     )
 
     // Someone else saved meanwhile: the send keeps the old base, so the server can refuse it.
@@ -267,5 +270,37 @@ describe('useCheckInDraftAutosave', () => {
     })
     onLine.mockRestore()
   })
-})
 
+  it('keeps a draft restored from the device unsent until the server has it', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    mutateAsync.mockReset()
+    mutateAsync.mockResolvedValue({ ...baseRecord, revision: 2 })
+
+    const { result } = renderHook(() =>
+      useCheckInDraftAutosave({ orderId: 'order-1', record: baseRecord, readOnly: false }),
+    )
+    await waitFor(() => {
+      expect(result.current.draft?.odometer).toBe(88000)
+    })
+
+    act(() => {
+      result.current.restoreLocalDraft({ ...result.current.draft!, odometer: 88200 }, 1)
+    })
+    let revision: number | undefined = 0
+    await act(async () => {
+      revision = await result.current.flushBeforeNavigate()
+    })
+    expect(revision).toBeUndefined()
+
+    onLine.mockReturnValue(true)
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+    expect(mutateAsync.mock.calls[0][0].body).toMatchObject({ odometer: 88200, expected_revision: 1 })
+    onLine.mockRestore()
+  })
+})

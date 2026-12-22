@@ -61,6 +61,11 @@ type Options = {
   sendTurn?: CheckInSendTurn
 }
 
+/** An unsent draft keeps the revision it was typed on, not the latest one seen. */
+function draftBaseRevision(options: { baseRevision?: number } | undefined, latest: number): number {
+  return options?.baseRevision ?? latest
+}
+
 export function useCheckInOffline({
   orderId,
   checkIn,
@@ -277,7 +282,7 @@ export function useCheckInOffline({
     async (
       snapshot: CheckInDraftSnapshot,
       dirty: boolean,
-      options?: { announce?: boolean },
+      options?: { announce?: boolean; baseRevision?: number },
     ) => {
       if (!scope || readOnly) {
         return
@@ -285,7 +290,7 @@ export function useCheckInOffline({
       try {
         await saveCheckInOfflineDraft({
           scope,
-          serverBaseRevision: revisionRef.current,
+          serverBaseRevision: draftBaseRevision(options, revisionRef.current),
           draft: snapshot,
           dirty,
           pendingServerSync: dirty,

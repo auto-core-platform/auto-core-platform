@@ -1,34 +1,43 @@
+import { isNetworkError, isRequestTimeoutError } from '@/api/request-timeout'
 import { fetchWorkshopCheckInRecord, type UpdateWorkshopCheckInPayload, type WorkshopCheckIn } from '@/api/workshop-check-in'
 import { buildUpdatePayload, draftFromCheckIn, snapshotsEqual, type CheckInDraftSnapshot } from './check-in-draft'
 import { resolveWorkshopCheckInErrorCode } from './check-in-errors'
 
-/** Draft saves and photo uploads both move the revision, so they are sent one at a time (AUT-3901). */
+/**
+ * Draft saves, checklist answers and photo uploads all move the revision, so they are sent one at a time
+ * (AUT-3901).
+ */
 export type CheckInSendTurn = {
   run: <T>(task: () => Promise<T>) => Promise<T>
-  noteRevision: (revision: number) => void
+  /** The server applied our own send from `sentFrom`, which moved the revision one up. */
+  noteRevision: (sentFrom: number) => void
+  /** `known` moved up across our own sends only: a foreign change in between stays visible as a conflict. */
   revision: (known: number) => number
 }
 
 export function createCheckInSendTurn(): CheckInSendTurn {
   let tail: Promise<unknown> = Promise.resolve()
-  let latest = 0
+  const ownSends = new Set<number>()
   return {
     run: (task) => {
       const result = tail.then(task)
       tail = result.catch(() => undefined)
       return result
     },
-    noteRevision: (revision) => {
-      latest = Math.max(latest, revision)
+    noteRevision: (sentFrom) => {
+      ownSends.add(sentFrom)
     },
-    revision: (known) => Math.max(known, latest),
+    revision: (known) => {
+      let revision = known
+      while (ownSends.has(revision)) revision += 1
+      return revision
+    },
   }
 }
 
 /** The request got no answer: no network, or the connection dropped on the way. */
-function isNetworkError(error: unknown): boolean {
-  if (!navigator.onLine) return true
-  return error instanceof TypeError || (error as { name?: string } | null)?.name === 'TimeoutError'
+export function isUnanswered(error: unknown): boolean {
+  return !navigator.onLine || isNetworkError(error) || isRequestTimeoutError(error)
 }
 
 type SendDraftInput = {
@@ -37,23 +46,42 @@ type SendDraftInput = {
   signal: AbortSignal
   turn: CheckInSendTurn
   knownRevision: () => number
-  /** Sent without an answer: the server may or may not hold it. */
-  unconfirmedRef: { current: CheckInDraftSnapshot | null }
+  /** The draft fields as this device last knew them on the server. */
+  baseline: () => CheckInDraftSnapshot | null
+  /** Every draft sent without an answer since the last confirmed one: the server may hold any of them. */
+  unansweredRef: { current: CheckInDraftSnapshot[] }
   send: (input: { orderId: string; body: UpdateWorkshopCheckInPayload }) => Promise<WorkshopCheckIn>
 }
 
-/** A conflict with our own unanswered save is not a conflict: take its revision and send again. */
-async function sendOverOwnSave(input: SendDraftInput): Promise<WorkshopCheckIn> {
-  const { orderId, snapshot, turn, send, unconfirmedRef } = input
-  const sendAt = (revision: number) => send({ orderId, body: buildUpdatePayload(revision, snapshot) })
+async function sendAt(input: SendDraftInput, revision: number): Promise<WorkshopCheckIn> {
+  const { orderId, snapshot, turn } = input
   try {
-    return await sendAt(turn.revision(input.knownRevision()))
+    const result = await input.send({ orderId, body: buildUpdatePayload(revision, snapshot) })
+    turn.noteRevision(revision)
+    return result
   } catch (error: unknown) {
-    const unconfirmed = unconfirmedRef.current
-    if (!unconfirmed || resolveWorkshopCheckInErrorCode(error) !== 'CHECK_IN_CONFLICT') throw error
-    const fresh = await fetchWorkshopCheckInRecord(orderId)
-    if (!fresh || !snapshotsEqual(draftFromCheckIn(fresh), unconfirmed)) throw error
-    return sendAt(fresh.revision)
+    if (isUnanswered(error)) input.unansweredRef.current.push(snapshot)
+    throw error
+  }
+}
+
+/**
+ * A 409 is a real conflict only when someone else changed the draft fields. If the server still holds what this
+ * device last knew, or a save of ours that got no answer, only the revision moved (our photo or checklist
+ * answer, AUT-3901): send again on top of it.
+ */
+async function sendOverOwnChanges(input: SendDraftInput): Promise<WorkshopCheckIn> {
+  try {
+    return await sendAt(input, input.turn.revision(input.knownRevision()))
+  } catch (error: unknown) {
+    if (resolveWorkshopCheckInErrorCode(error) !== 'CHECK_IN_CONFLICT') throw error
+    const fresh = await fetchWorkshopCheckInRecord(input.orderId)
+    if (!fresh) throw error
+    const server = draftFromCheckIn(fresh)
+    const baseline = input.baseline()
+    const known = baseline ? [baseline, ...input.unansweredRef.current] : input.unansweredRef.current
+    if (!known.some((draft) => snapshotsEqual(server, draft))) throw error
+    return sendAt(input, fresh.revision)
   }
 }
 
@@ -69,13 +97,11 @@ export async function sendCheckInDraft(
   return input.turn.run(async () => {
     if (input.signal.aborted) return 'superseded'
     try {
-      const result = await sendOverOwnSave(input)
-      input.turn.noteRevision(result.revision)
-      input.unconfirmedRef.current = null
+      const result = await sendOverOwnChanges(input)
+      input.unansweredRef.current = []
       return result
     } catch (error: unknown) {
-      if (!isNetworkError(error)) throw error
-      input.unconfirmedRef.current = input.snapshot
+      if (!isUnanswered(error)) throw error
       return 'unsent'
     }
   })

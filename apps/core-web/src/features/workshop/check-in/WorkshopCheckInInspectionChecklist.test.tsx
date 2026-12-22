@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkshopCheckInInspectionChecklist } from './WorkshopCheckInInspectionChecklist'
+import { createCheckInSendTurn } from './check-in-send'
+import { CheckInChecklistContext, useCheckInChecklistSync } from './useCheckInChecklistSync'
 
 const mutateAsync = vi.fn()
 const refetchRecord = vi.fn()
@@ -49,15 +51,22 @@ beforeEach(() => {
   items = [{ id: 'item-1', label_snapshot: 'Warnweste', passed: null, notes: null }]
 })
 
+const turn = createCheckInSendTurn()
+
+function Harness({ onRevisionConflict, showRequiredErrors }: { onRevisionConflict?: () => void; showRequiredErrors?: boolean }) {
+  const checklist = useCheckInChecklistSync({ orderId: 'order-1', turn, scope: null, onRevisionConflict })
+  return (
+    <CheckInChecklistContext value={checklist}>
+      <WorkshopCheckInInspectionChecklist orderId="order-1" showRequiredErrors={showRequiredErrors} />
+    </CheckInChecklistContext>
+  )
+}
+
 function renderChecklist(onRevisionConflict?: () => void, showRequiredErrors?: boolean) {
   const queryClient = new QueryClient()
   return render(
     <QueryClientProvider client={queryClient}>
-      <WorkshopCheckInInspectionChecklist
-        orderId="order-1"
-        onRevisionConflict={onRevisionConflict}
-        showRequiredErrors={showRequiredErrors}
-      />
+      <Harness onRevisionConflict={onRevisionConflict} showRequiredErrors={showRequiredErrors} />
     </QueryClientProvider>,
   )
 }

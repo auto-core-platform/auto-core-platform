@@ -289,6 +289,8 @@ export function useWorkshopCheckInMedia(orderId: string, enabled = true) {
 export function useUpdateWorkshopCheckInInspection() {
   const queryClient = useQueryClient()
   return useMutation({
+    // Like the draft: answers are queued by the caller, never paused here (AUT-3901).
+    networkMode: 'always',
     mutationFn: async (payload: {
       orderId: string
       expectedRevision: number
@@ -314,6 +316,7 @@ export function useUpdateWorkshopCheckInInspection() {
         queryFn: () => fetchWorkshopCheckInRecord(payload.orderId),
         // The PATCH bumped the revision; never serve the cached (stale) record.
         staleTime: 0,
+        networkMode: 'always',
       })
       return inspection
     },

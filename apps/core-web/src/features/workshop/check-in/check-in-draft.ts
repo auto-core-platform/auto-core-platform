@@ -90,9 +90,23 @@ export function hasVehicleValues(snapshot: CheckInDraftSnapshot): boolean {
   return snapshot.odometer !== null && snapshot.fuel_level !== null
 }
 
+/** The server stores markers as JSONB, which does not keep their key order. */
+function comparable(snapshot: CheckInDraftSnapshot): string {
+  return JSON.stringify({
+    ...snapshot,
+    damage_markers: snapshot.damage_markers.map(({ id, zone_id, type, note, media_ids }) => ({
+      id,
+      zone_id,
+      type,
+      note: note ?? '',
+      media_ids: media_ids ?? [],
+    })),
+  })
+}
+
 export function snapshotsEqual(
   left: CheckInDraftSnapshot,
   right: CheckInDraftSnapshot,
 ): boolean {
-  return JSON.stringify(left) === JSON.stringify(right)
+  return comparable(left) === comparable(right)
 }

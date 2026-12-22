@@ -224,7 +224,7 @@ describe('processCheckInPhotoQueue', () => {
       await new Promise<void>((resolve) => {
         release = resolve
       })
-      sendTurn.noteRevision(7)
+      sendTurn.noteRevision(4)
     })
     listQueuedPhotosForScope
       .mockResolvedValueOnce([
@@ -239,8 +239,27 @@ describe('processCheckInPhotoQueue', () => {
 
     release()
     await Promise.all([draftSave, uploads])
-    expect(uploadWorkshopCheckInMedia).toHaveBeenCalledWith('order-1', expect.objectContaining({ expectedRevision: 7 }))
-    expect(sendTurn.revision(0)).toBe(8)
+    expect(uploadWorkshopCheckInMedia).toHaveBeenCalledWith('order-1', expect.objectContaining({ expectedRevision: 5 }))
+    expect(sendTurn.revision(4)).toBe(6)
+  })
+
+  it.each([
+    ['the first attempt was sent from the same revision', undefined, 5],
+    ['the same revision twice', 4, 5],
+    ['attempts from different revisions, so the applied one is unknown', 3, 4],
+  ])('notes its own replayed upload (200): %s', async (_name, sentRevision, expected) => {
+    listQueuedPhotosForScope.mockReset()
+    uploadWorkshopCheckInMedia.mockReset()
+    const sendTurn = createCheckInSendTurn()
+    listQueuedPhotosForScope
+      .mockResolvedValueOnce([
+        { clientUploadId: 'photo-a', fileName: 'a.jpg', mimeType: 'image/jpeg', blob: new Blob(['a']), status: 'failed', attempts: 1, nextRetryAt: null, createdAt: 1, sentRevision },
+      ])
+      .mockResolvedValue([])
+    uploadWorkshopCheckInMedia.mockResolvedValue({ media: { id: 'media-a' }, httpStatus: 200 })
+
+    await processCheckInPhotoQueue({ ...baseContext, sendTurn })
+
+    expect(sendTurn.revision(4)).toBe(expected)
   })
 })
-

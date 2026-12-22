@@ -1,0 +1,55 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createCheckInSendTurn } from './check-in-send'
+import { useCheckInChecklistSync } from './useCheckInChecklistSync'
+
+const mutateAsync = vi.fn(async () => ({}))
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
+vi.mock('@/api/workshop-check-in', () => ({
+  fetchWorkshopCheckInRecord: vi.fn(),
+  workshopCheckInKeys: { record: (id: string) => ['check-in', 'record', id] },
+  useWorkshopCheckIn: () => ({ data: { revision: 1, inspection_id: 'insp-1' }, refetch: vi.fn() }),
+  useWorkshopCheckInInspection: () => ({ data: undefined, refetch: vi.fn() }),
+  useUpdateWorkshopCheckInInspection: () => ({ mutateAsync, isPending: false }),
+}))
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('useCheckInChecklistSync', () => {
+  it('holds answers offline and sends them once, in turn, when the network is back', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const turn = createCheckInSendTurn()
+    const queryClient = new QueryClient()
+    const { result } = renderHook(() => useCheckInChecklistSync({ orderId: 'order-1', turn, scope: null }), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    })
+
+    await act(() =>
+      result.current.save([{ id: 'a', passed: true }], [{ id: 'a', passed: null, notes: null }] as never),
+    )
+    expect(result.current.answers.a.passed).toBe(true)
+    await expect(result.current.flush()).resolves.toBe(false)
+    expect(mutateAsync).not.toHaveBeenCalled()
+
+    onLine.mockReturnValue(true)
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+
+    await waitFor(() => expect(result.current.answers).toEqual({}))
+    expect(mutateAsync).toHaveBeenCalledExactlyOnceWith({
+      orderId: 'order-1',
+      expectedRevision: 1,
+      items: [{ id: 'a', passed: true }],
+    })
+    expect(turn.revision(1)).toBe(2)
+  })
+})

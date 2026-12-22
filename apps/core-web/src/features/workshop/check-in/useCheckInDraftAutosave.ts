@@ -35,6 +35,8 @@ type Options = {
     snapshot: CheckInDraftSnapshot,
     dirty: boolean,
     announce?: boolean,
+    /** Set while the server lacks the draft: the revision it was typed on. */
+    baseRevision?: number,
   ) => Promise<void>
   onServerDraftSaved?: (snapshot: CheckInDraftSnapshot) => Promise<void>
   orderPrefill?: CheckInOrderPrefill
@@ -45,9 +47,9 @@ type Options = {
 type PersistDraft = Options['persistDraftLocally']
 
 /** Stores the draft on the device before it is sent. */
-async function persistBeforeSend(persist: PersistDraft, snapshot: CheckInDraftSnapshot) {
+async function persistBeforeSend(persist: PersistDraft, snapshot: CheckInDraftSnapshot, baseRevision?: number) {
   try {
-    await persist?.(snapshot, true, false)
+    await persist?.(snapshot, true, false, baseRevision)
   } catch (persistError: unknown) {
     if (isQuotaExceededError(persistError)) {
       throw Object.assign(new Error('quota_exceeded'), {
@@ -58,9 +60,9 @@ async function persistBeforeSend(persist: PersistDraft, snapshot: CheckInDraftSn
   }
 }
 
-async function persistAfterFailure(persist: PersistDraft, snapshot: CheckInDraftSnapshot) {
+async function persistAfterFailure(persist: PersistDraft, snapshot: CheckInDraftSnapshot, baseRevision?: number) {
   try {
-    await persist?.(snapshot, true, true)
+    await persist?.(snapshot, true, true, baseRevision)
   } catch {
     // Keep the original server/network error for conflict handling.
   }
@@ -86,7 +88,7 @@ export function useCheckInDraftAutosave({
   const lastSavedRef = useRef<CheckInDraftSnapshot | null>(null)
   const revisionRef = useRef(1)
   const [turn] = useState(() => sendTurn ?? createCheckInSendTurn())
-  const unconfirmedRef = useRef<CheckInDraftSnapshot | null>(null)
+  const unansweredRef = useRef<CheckInDraftSnapshot[]>([])
   // Set while the server lacks the draft. A refetch must not move its base, or a foreign change is overwritten.
   const unsentRef = useRef<{ baseRevision: number } | null>(null)
   const hydrateFromServerRef = useRef(false)
@@ -122,7 +124,7 @@ export function useCheckInDraftAutosave({
       if (readOnlyRef.current || !recordRef.current || !shouldSaveSnapshot(snapshot)) {
         return
       }
-      await persistBeforeSend(persistDraftLocallyRef.current, snapshot)
+      await persistBeforeSend(persistDraftLocallyRef.current, snapshot, unsentRef.current?.baseRevision)
       try {
         const result = await sendCheckInDraft({
           orderId,
@@ -130,12 +132,13 @@ export function useCheckInDraftAutosave({
           signal,
           turn,
           knownRevision: () => unsentRef.current?.baseRevision ?? revisionRef.current,
-          unconfirmedRef,
+          baseline: () => lastSavedRef.current,
+          unansweredRef,
           send: (input) => updateDraftRef.current.mutateAsync(input),
         })
         if (result === 'unsent') {
           unsentRef.current ??= { baseRevision: revisionRef.current }
-          await persistDraftLocallyRef.current?.(snapshot, true, true)
+          await persistDraftLocallyRef.current?.(snapshot, true, true, unsentRef.current.baseRevision)
           return
         }
         if (result === 'superseded' || signal.aborted) {
@@ -146,7 +149,7 @@ export function useCheckInDraftAutosave({
         lastSavedRef.current = snapshot
         await onServerDraftSavedRef.current?.(snapshot)
       } catch (error: unknown) {
-        await persistAfterFailure(persistDraftLocallyRef.current, snapshot)
+        await persistAfterFailure(persistDraftLocallyRef.current, snapshot, unsentRef.current?.baseRevision)
         throw error
       }
     },
@@ -178,6 +181,7 @@ export function useCheckInDraftAutosave({
         debouncedSaveHelpersRef.current.abortInFlightSave()
         hydrateFromServerRef.current = true
         unsentRef.current = null
+        unansweredRef.current = []
         void onRevisionConflictRef.current?.()
       }
       if (code === 'CHECK_IN_COMPLETED') {
@@ -232,7 +236,7 @@ export function useCheckInDraftAutosave({
           return current
         }
         const next = { ...current, ...patch }
-        void persistDraftLocallyRef.current?.(next, true, false)
+        void persistDraftLocallyRef.current?.(next, true, false, unsentRef.current?.baseRevision)
         triggerAutoSave(next)
         return next
       })
@@ -250,7 +254,7 @@ export function useCheckInDraftAutosave({
           ...current,
           condition: { ...current.condition, ...patch },
         }
-        void persistDraftLocallyRef.current?.(next, true, false)
+        void persistDraftLocallyRef.current?.(next, true, false, unsentRef.current?.baseRevision)
         triggerAutoSave(next)
         return next
       })
@@ -274,15 +278,27 @@ export function useCheckInDraftAutosave({
       }
       lastSavedRef.current = snapshot
       unsentRef.current = null
+      unansweredRef.current = []
       setDraft(snapshot)
     },
     [],
+  )
+
+  /** A draft stored on the device that the server lacks: keep it unsent and send it (AUT-3901). */
+  const restoreLocalDraft = useCallback(
+    (snapshot: CheckInDraftSnapshot, baseRevision: number) => {
+      unsentRef.current = { baseRevision }
+      setDraft(snapshot)
+      void triggerAutoSave(snapshot, { immediate: true })
+    },
+    [triggerAutoSave],
   )
 
   return {
     draft,
     setDraft,
     replaceDraft,
+    restoreLocalDraft,
     patchDraft,
     patchCondition,
     saveStatus,

@@ -7,7 +7,7 @@ const ORDER_ID = 'ws-check-in-offline-1'
 const E2E_SITE_ID = 'e2e-site-1'
 
 test.describe('AUT-558: check-in offline draft', () => {
-  test('keeps draft field values across reload while offline', async ({ page }) => {
+  test('keeps draft field values across reload while offline and sends them on reconnect', async ({ page, context }) => {
     await page.addInitScript((siteId) => {
       window.localStorage.setItem('e2e-active-site-id', siteId)
     }, E2E_SITE_ID)
@@ -57,6 +57,8 @@ test.describe('AUT-558: check-in offline draft', () => {
       await route.continue()
     })
 
+    let serverReachable = false
+    const patches: unknown[] = []
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), async (route) => {
       const method = route.request().method()
       if (method === 'GET') {
@@ -64,7 +66,12 @@ test.describe('AUT-558: check-in offline draft', () => {
         return
       }
       if (method === 'PATCH') {
-        await route.abort('failed')
+        if (!serverReachable) {
+          await route.abort('failed')
+          return
+        }
+        patches.push(route.request().postDataJSON())
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...checkIn, revision: 3, odometer: 120500 }) })
         return
       }
       await route.continue()
@@ -91,6 +98,13 @@ test.describe('AUT-558: check-in offline draft', () => {
     await page.reload()
     await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
     await expect(odometer).toHaveValue('120500')
+
+    serverReachable = true
+    await context.setOffline(true)
+    await context.setOffline(false)
+    await expect.poll(() => patches.length).toBeGreaterThan(0)
+    expect(patches[0]).toMatchObject({ expected_revision: 2, odometer: 120500 })
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
   })
 })
 
@@ -116,12 +130,24 @@ test.describe('AUT-3901: check-in without network', () => {
       warning_lights: [],
       odometer: 120000,
       fuel_level: 40,
-      inspection_id: null,
+      inspection_id: 'inspection-offline-1',
       completed_at: null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }
+    const checklist = {
+      id: 'inspection-offline-1',
+      title: 'Annahme-Check',
+      items: ['Warnweste', 'Pannendreieck'].map((label, index) => ({
+        id: `item-${index + 1}`,
+        label_snapshot: label,
+        passed: null as boolean | null,
+        notes: null as string | null,
+        is_required: true,
+      })),
+    }
     const patchStatuses: number[] = []
+    const checklistStatuses: number[] = []
     let uploads = 0
     const json = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
     const conflict = () => json(409, { code: 'CHECK_IN_CONFLICT', message: 'stale' })
@@ -141,6 +167,18 @@ test.describe('AUT-3901: check-in without network', () => {
       if (damage_markers) stored.damage_markers_json = damage_markers
       patchStatuses.push(200)
       return route.fulfill(json(200, stored))
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/inspection`), (route) => {
+      if (route.request().method() !== 'PATCH') return route.fulfill(json(200, checklist))
+      const { expected_revision, items } = route.request().postDataJSON()
+      if (expected_revision !== stored.revision) {
+        checklistStatuses.push(409)
+        return route.fulfill(conflict())
+      }
+      stored.revision += 1
+      for (const answer of items) Object.assign(checklist.items.find((item) => item.id === answer.id)!, answer)
+      checklistStatuses.push(200)
+      return route.fulfill(json(200, checklist))
     })
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/media`), (route) => {
       if (route.request().method() !== 'POST') return route.fulfill(json(200, { data: [] }))
@@ -166,7 +204,11 @@ test.describe('AUT-3901: check-in without network', () => {
       if (response.url().includes('/check-in') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
     })
 
+    const passAll = page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAll })
+    await expect(passAll).toBeVisible()
     await context.setOffline(true)
+    await expect(page.getByTestId('check-in-next')).toHaveAttribute('aria-disabled', 'true')
+    await passAll.click()
     await page.getByRole('spinbutton', { name: deWorkshop.checkIn.fields.odometer }).fill('120500')
     await page.getByRole('spinbutton', { name: deWorkshop.checkIn.fields.keyCount }).fill('2')
     await page.getByTestId('check-in-next').click()
@@ -193,15 +235,18 @@ test.describe('AUT-3901: check-in without network', () => {
     await reason.scrollIntoViewIfNeeded()
     await testInfo.attach('check-in-offline-complete-reason-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(patchStatuses).toEqual([])
+    expect(checklistStatuses).toEqual([])
 
     await context.setOffline(false)
-    await expect.poll(() => [stored.odometer, stored.key_count, uploads]).toEqual([120500, 2, 1])
+    await expect
+      .poll(() => [stored.odometer, stored.key_count, uploads, checklist.items.filter((item) => item.passed).length])
+      .toEqual([120500, 2, 1, 2])
     await expect(page.getByTestId('check-in-save-indicator')).toHaveText(deWorkshop.checkIn.save.saved)
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
     expect(patchStatuses).toEqual([200])
+    expect(checklistStatuses).toEqual([200])
     expect(errors).toEqual([])
     await page.getByTestId('check-in-save-indicator').scrollIntoViewIfNeeded()
     await testInfo.attach('check-in-back-online-synced-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
-
