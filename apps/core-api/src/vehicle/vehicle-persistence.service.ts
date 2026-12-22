@@ -13,12 +13,15 @@ import {
   findExternalEntityIds,
 } from '../import/import-external-id.store.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { salesOrdersHistorySlice } from '../common/queries/entity-history.query.js';
 import {
-  invoicesHistorySlice,
-  salesOrdersHistorySlice,
-  workshopOrdersHistorySlice,
-} from '../common/queries/entity-history.query.js';
-import { DEFAULT_HISTORY_LIMIT } from '../common/utils/history-pagination.util.js';
+  DEFAULT_HISTORY_LIMIT,
+  resolveHistoryPagination,
+} from '../common/utils/history-pagination.util.js';
+import {
+  loadVehicleOpenOrdersAndTotals,
+  vehicleHistoryIncludes,
+} from './vehicle-detail-history.query.js';
 import {
   PICKERL_TASK_TITLE,
   pickerlOrderMatch,
@@ -262,7 +265,17 @@ export class VehiclePersistenceService {
     id: string,
     tenantId: string,
     authorizedSiteIds: string[],
+    invoiceSiteWhere: Prisma.InvoiceWhereInput = {
+      site_id: { in: authorizedSiteIds },
+    },
+    pagination = resolveHistoryPagination(),
   ) {
+    const scope = {
+      tenantId,
+      authorizedSiteIds,
+      invoiceSiteWhere,
+      pagination,
+    };
     const historySlice = { take: DEFAULT_HISTORY_LIMIT };
     const vehicle = await this.prisma.vehicle.findFirst({
       where: { id, tenant_id: tenantId },
@@ -274,10 +287,7 @@ export class VehiclePersistenceService {
           ...salesOrdersHistorySlice(historySlice),
           where: { site_id: { in: authorizedSiteIds } },
         },
-        workshop_orders: {
-          ...workshopOrdersHistorySlice('vehicle-detail', historySlice),
-          where: { site_id: { in: authorizedSiteIds } },
-        },
+        ...vehicleHistoryIncludes(scope),
         purchases: {
           where: { site_id: { in: authorizedSiteIds } },
           orderBy: { createdAt: 'desc' },
@@ -291,7 +301,6 @@ export class VehiclePersistenceService {
             },
           },
         },
-        invoices: invoicesHistorySlice(historySlice),
         inspection_records: {
           orderBy: { inspected_on: 'desc' },
           select: {
@@ -335,7 +344,10 @@ export class VehiclePersistenceService {
       { tenantId, entityType: ImportEntityType.VEHICLE },
       [vehicle],
     );
-    return detail;
+    return {
+      ...detail,
+      ...(await loadVehicleOpenOrdersAndTotals(this.prisma, id, scope)),
+    };
   }
 
   async listVehicles(query: VehicleListQuery) {
