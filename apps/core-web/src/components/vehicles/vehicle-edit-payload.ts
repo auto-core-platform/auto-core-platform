@@ -1,0 +1,95 @@
+import type { components } from '@/api/generated/openapi'
+import type { Customer, Vehicle } from '@/api/types'
+import { EMPTY_REGULATORY, type VehicleFormValues } from './vehicle-dialog-values'
+import type { VehicleNovaClass, VehicleRegulatoryValues } from './VehicleRegulatorySection'
+import { normalizeVin } from './vehicle-vin'
+
+type CreateVehicleDto = components['schemas']['CreateVehicleDto']
+type UpdateVehicleDto = components['schemas']['UpdateVehicleDto']
+export type VehicleEditField = keyof components['schemas']['VehicleExpectedValuesDto']
+export type EditedVehicle = Vehicle & { customer?: Customer | null }
+
+export type VehicleFieldConflict = { field: VehicleEditField; mine: unknown; theirs: unknown }
+
+export function regulatoryFromVehicle(vehicle?: EditedVehicle): VehicleRegulatoryValues {
+    if (!vehicle) return EMPTY_REGULATORY
+    const firstRegistration =
+        typeof vehicle.first_registration_date === 'string' ? vehicle.first_registration_date.slice(0, 10) : null
+    return {
+        first_registration_date: firstRegistration,
+        co2_wltp_g_km: vehicle.co2_wltp_g_km ?? null,
+        co2_nedc_g_km: vehicle.co2_nedc_g_km ?? null,
+        typenschein_no: vehicle.typenschein_no ?? null,
+        nova_class: (vehicle.nova_class as VehicleNovaClass | null) ?? null,
+        emission_class: vehicle.emission_class ?? null,
+    }
+}
+
+export function formValuesFromVehicle(vehicle: Vehicle): VehicleFormValues {
+    return {
+        make: vehicle.make,
+        model: vehicle.model,
+        year: String(vehicle.year),
+        engine_code: vehicle.engine_code || '',
+        vin: vehicle.vin || '',
+        plate: vehicle.plate || '',
+    }
+}
+
+export function buildVehiclePayload(
+    data: VehicleFormValues,
+    regulatory: VehicleRegulatoryValues,
+    customer: Customer | null,
+): CreateVehicleDto {
+    return { ...data, make: data.make.trim(), model: data.model.trim(), vin: normalizeVin(data.vin), ...regulatory, year: Number(data.year), customer_id: customer?.id || null }
+}
+
+/** The value as stored, which the server compares against; the owner is read from the loaded customer. */
+function storedValue(vehicle: EditedVehicle, field: VehicleEditField): unknown {
+    if (field === 'customer_id') return vehicle.customer?.id ?? null
+    return (vehicle as unknown as Record<string, unknown>)[field] ?? null
+}
+
+/**
+ * AUT-3634: only the fields the user changed compared to the vehicle the form was filled from, each with the value
+ * seen then. Null when nothing changed.
+ */
+export function buildVehicleEdit(payload: CreateVehicleDto, base: EditedVehicle): UpdateVehicleDto | null {
+    const before = buildVehiclePayload(formValuesFromVehicle(base), regulatoryFromVehicle(base), base.customer ?? null)
+    const changed = (Object.keys(payload) as (keyof CreateVehicleDto)[]).filter(
+        (key) => key !== 'custom_fields' && payload[key] !== before[key],
+    ) as VehicleEditField[]
+    if (changed.length === 0) return null
+    return {
+        ...Object.fromEntries(changed.map((field) => [field, payload[field]])),
+        expected_values: Object.fromEntries(changed.map((field) => [field, storedValue(base, field)])),
+    }
+}
+
+const comparable = (field: VehicleEditField, value: unknown): unknown =>
+    field === 'first_registration_date' && typeof value === 'string' ? value.slice(0, 10) : value
+
+/** The sent fields that somebody else changed to a third value since the form was filled. */
+export function findFieldConflicts(edit: UpdateVehicleDto, current: EditedVehicle): VehicleFieldConflict[] {
+    const sent = edit as Record<string, unknown>
+    return Object.entries(edit.expected_values ?? {}).flatMap(([key, expected]) => {
+        const field = key as VehicleEditField
+        const theirs = storedValue(current, field)
+        const stored = comparable(field, theirs)
+        if (stored === comparable(field, expected) || stored === sent[field]) return []
+        return [{ field, mine: sent[field], theirs }]
+    })
+}
+
+/**
+ * Moves the base of the conflicting fields to the stored value: saving again then overwrites them knowingly, and
+ * typing the stored value sends nothing.
+ */
+export function rebaseVehicle(base: EditedVehicle, current: EditedVehicle, conflicts: VehicleFieldConflict[]): EditedVehicle {
+    const patch = Object.fromEntries(
+        conflicts.map(({ field, theirs }) =>
+            field === 'customer_id' ? ['customer', current.customer ?? null] : [field, theirs],
+        ),
+    )
+    return { ...base, ...patch }
+}

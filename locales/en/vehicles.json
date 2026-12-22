@@ -382,7 +382,11 @@
     "moreDetails": "More details",
     "requiredNote": "* Required",
     "yearRequired": "Enter a year",
-    "co2OutOfRange": "Enter CO₂ as a whole number from 0 to 600"
+    "co2OutOfRange": "Enter CO₂ as a whole number from 0 to 600",
+      "conflict": {
+        "row": "{{field}}: yours “{{mine}}”, saved “{{theirs}}”",
+        "overwrite": "Saving again overwrites."
+      }
   },
   "pickerlSection": {
     "warnings": {

@@ -382,7 +382,11 @@
     "moreDetails": "Weitere Angaben",
     "requiredNote": "* Pflichtfeld",
     "yearRequired": "Baujahr angeben",
-    "co2OutOfRange": "CO₂ als ganze Zahl von 0 bis 600 angeben"
+    "co2OutOfRange": "CO₂ als ganze Zahl von 0 bis 600 angeben",
+      "conflict": {
+        "row": "{{field}}: Ihr Wert „{{mine}}“, gespeichert „{{theirs}}“",
+        "overwrite": "Erneut speichern überschreibt."
+      }
   },
   "pickerlSection": {
     "warnings": {

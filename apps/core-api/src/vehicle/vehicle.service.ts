@@ -354,6 +354,7 @@ export class VehicleService {
         data,
         resolveCustomFields,
         updateVehicleDto.owner_valid_from,
+        updateVehicleDto.expected_values,
       );
 
       return withRegistrationWarnings(

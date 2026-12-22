@@ -1115,6 +1115,7 @@
     "VEHICLE_COST_ENTRY_NOT_FOUND": "Vehicle cost entry not found.",
     "VEHICLE_COST_NOT_ALLOWED": "Cost cannot be booked on a vehicle that is not in stock",
     "VEHICLE_EQUIPMENT_OPTION_INVALID": "One or more equipment options are unknown or inactive.",
+    "VEHICLE_FIELD_CONFLICT": "Changed by someone else in the meantime.",
     "VEHICLE_FIELD_TOO_LONG": "The text is too long.",
     "VEHICLE_FIRST_REGISTRATION_DATE_FUTURE": "The first registration date cannot be in the future.",
     "VEHICLE_FIRST_REGISTRATION_DATE_INVALID": "The first registration date is invalid.",
