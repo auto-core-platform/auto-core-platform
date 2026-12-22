@@ -205,9 +205,15 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     expect(errors).toEqual([])
   })
 
-  test('WHEN a draft is shown on the detail page THEN no stale invoice or due date is printed', async ({ page }, testInfo) => {
+  test('WHEN a workshop draft is shown on the detail page THEN no stale invoice or due date is printed', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockDraftApi(page, 'de')
+    // Sales drafts open the editor; a workshop draft stays on the detail page.
+    await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, {
+      ...makeDraft(),
+      sales_order_id: null,
+      workshop_order_id: 'wo-3315',
+    })
     await page.goto(`/sales/invoices/${INVOICE_ID}`)
 
     const label = page.getByText(deSales.invoices.detail.date, { exact: true })

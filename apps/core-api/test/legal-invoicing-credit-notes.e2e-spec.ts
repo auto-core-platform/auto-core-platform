@@ -168,7 +168,8 @@ describe('Legal invoicing credit notes (e2e)', () => {
     quantity = 2,
     unitPrice = 50,
     lineCount = 1,
-    invoiceDate = fixtureInvoiceDate,
+    /** null keeps the day of issuing (AUT-3315). */
+    invoiceDate: Date | null = fixtureInvoiceDate,
   ) {
     const orderRes = await request(app.getHttpServer())
       .post('/api/sales-orders')
@@ -195,11 +196,13 @@ describe('Legal invoicing credit notes (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
 
-    await backdateIssuedInvoice(
-      tenantPrisma,
-      invoiceRes.body.id,
-      invoiceDate.toISOString().slice(0, 10),
-    );
+    if (invoiceDate) {
+      await backdateIssuedInvoice(
+        tenantPrisma,
+        invoiceRes.body.id,
+        invoiceDate.toISOString().slice(0, 10),
+      );
+    }
 
     return finalized.body;
   }
@@ -1894,7 +1897,10 @@ describe('Legal invoicing credit notes (e2e)', () => {
 
   it('AUT-1068 S1-S3: uses Europe/Vienna calendar for invoice snapshot, CN number year, CN snapshot and CN API at 2027-01-01 00:30 Vienna', async () => {
     const viennaNewYearInstant = new Date('2026-12-31T23:30:00.000Z');
-    const invoice = await finalizeSalesInvoice(2, 50, 1, viennaNewYearInstant);
+    // Issued at that instant: the invoice day is the Vienna day of issuing.
+    const invoice = await withClock(viennaNewYearInstant, () =>
+      finalizeSalesInvoice(2, 50, 1, null),
+    );
 
     const storedInvoice = await tenantPrisma.invoice.findFirstOrThrow({
       where: { id: invoice.id },
