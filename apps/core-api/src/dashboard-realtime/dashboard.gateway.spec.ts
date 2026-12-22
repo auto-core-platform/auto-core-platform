@@ -516,6 +516,9 @@ describe('redactTransferForSockets and buildStockTransferPayload', () => {
         sourceLocationId: null,
         fromBinCode: null,
         fromBinName: null,
+        sourceBins: null,
+        availableQty: null,
+        availableByBin: null,
         qty: 5,
       },
       {
@@ -523,6 +526,9 @@ describe('redactTransferForSockets and buildStockTransferPayload', () => {
         sourceLocationId: null,
         fromBinCode: null,
         fromBinName: null,
+        sourceBins: null,
+        availableQty: null,
+        availableByBin: null,
         qty: 10,
       },
     ]);
@@ -1470,6 +1476,11 @@ describe('DashboardGateway', () => {
       { tenantId: 'tenant-b', userId: 'from-user' },
     ]);
 
+    const sourceBins = [
+      { locationId: 'bin-from', code: 'A-01', quantity: '3' },
+      { locationId: 'bin-from-2', code: 'A-02', quantity: '2' },
+    ];
+
     await gateway.emitStockTransferUpdated('tenant-a', {
       action: 'UPDATED',
       fromSiteId: 'site-from',
@@ -1482,6 +1493,9 @@ describe('DashboardGateway', () => {
             sourceLocationId: 'bin-from',
             fromBinCode: 'A-01',
             fromBinName: 'Regal A',
+            sourceBins,
+            availableQty: null,
+            availableByBin: null,
           },
         ],
       },
@@ -1502,6 +1516,9 @@ describe('DashboardGateway', () => {
             sourceLocationId: 'bin-from',
             fromBinCode: 'A-01',
             fromBinName: 'Regal A',
+            sourceBins,
+            availableQty: null,
+            availableByBin: null,
           },
         ],
         requestedByMe: false,
@@ -1514,6 +1531,9 @@ describe('DashboardGateway', () => {
             sourceLocationId: null,
             fromBinCode: null,
             fromBinName: null,
+            sourceBins: null,
+            availableQty: null,
+            availableByBin: null,
           },
         ],
         requestedByMe: false,
@@ -1555,7 +1575,10 @@ describe('DashboardGateway', () => {
                 .map((entry) => {
                   const emit =
                     jest.fn<
-                      (event: string, payload: Record<string, unknown>) => boolean
+                      (
+                        event: string,
+                        payload: Record<string, unknown>,
+                      ) => boolean
                     >();
                   emits.set(entry.userId, emit);
                   return asFake<RemoteSocketFake>({
@@ -1590,9 +1613,16 @@ describe('DashboardGateway', () => {
         'entity_updated',
         expect.objectContaining(payload()),
       );
-      expect(Object.keys(emits.get('advisor')!.mock.calls[0][1]).sort()).toEqual(
-        ['action', 'entityId', 'siteId', 'status', 'timestamp', 'type'],
-      );
+      expect(
+        Object.keys(emits.get('advisor')!.mock.calls[0][1]).sort(),
+      ).toEqual([
+        'action',
+        'entityId',
+        'siteId',
+        'status',
+        'timestamp',
+        'type',
+      ]);
     });
 
     it('does not deliver to a TECH socket of the same site', async () => {
@@ -1634,21 +1664,24 @@ describe('DashboardGateway', () => {
     it.each([
       ['entityId', { entityId: undefined }],
       ['siteId', { siteId: undefined }],
-    ])('sends nothing, not even to the tenant room, when %s is missing', async (_name, overrides) => {
-      findMembers.mockResolvedValue([transferMember('advisor', 'ADMIN')]);
-      const { emits, rooms } = connectSiteSockets([
-        { userId: 'advisor', tenantId: 'tenant-a', site: 'site-a' },
-      ]);
+    ])(
+      'sends nothing, not even to the tenant room, when %s is missing',
+      async (_name, overrides) => {
+        findMembers.mockResolvedValue([transferMember('advisor', 'ADMIN')]);
+        const { emits, rooms } = connectSiteSockets([
+          { userId: 'advisor', tenantId: 'tenant-a', site: 'site-a' },
+        ]);
 
-      gateway.emitEntityUpdated('tenant-a', {
-        ...payload(overrides),
-        timestamp: 't',
-      });
-      await settle();
+        gateway.emitEntityUpdated('tenant-a', {
+          ...payload(overrides),
+          timestamp: 't',
+        });
+        await settle();
 
-      expect(rooms).toEqual([]);
-      expect(emits.size).toBe(0);
-    });
+        expect(rooms).toEqual([]);
+        expect(emits.size).toBe(0);
+      },
+    );
   });
 
   it('sets requestedByMe per socket from the database user id, not the firebase uid (AUT-2688)', async () => {
@@ -1688,6 +1721,9 @@ describe('DashboardGateway', () => {
         sourceLocationId: null,
         fromBinCode: null,
         fromBinName: null,
+        sourceBins: null,
+        availableQty: null,
+        availableByBin: null,
       },
     ]);
   });

@@ -4345,6 +4345,15 @@
       "public": true,
       "params": []
     },
+    "STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku",
+        "assigned",
+        "requested"
+      ]
+    },
     "TASK_ALREADY_COMPLETED": {
       "public": true,
       "params": []

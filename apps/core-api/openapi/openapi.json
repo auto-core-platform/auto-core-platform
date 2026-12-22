@@ -69577,6 +69577,36 @@
           "permissionsVersion"
         ]
       },
+      "StockTransferLineSourceBinDto": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "A01"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "example": "3"
+          },
+          "returnedQty": {
+            "type": "string",
+            "example": "0"
+          }
+        },
+        "required": [
+          "locationId",
+          "code",
+          "name",
+          "quantity",
+          "returnedQty"
+        ]
+      },
       "StockTransferLineBinAvailabilityDto": {
         "type": "object",
         "properties": {
@@ -69667,6 +69697,14 @@
             "type": "string",
             "nullable": true
           },
+          "sourceBins": {
+            "nullable": true,
+            "description": "Bins of a line shipped from several bins; null otherwise. Source-site members only.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockTransferLineSourceBinDto"
+            }
+          },
           "availableQty": {
             "type": "string",
             "nullable": true,
@@ -69697,6 +69735,7 @@
           "fromBinName",
           "toBinCode",
           "toBinName",
+          "sourceBins",
           "availableQty",
           "availableByBin"
         ]
@@ -69860,12 +69899,19 @@
           "quantity": {
             "type": "string",
             "example": "2"
+          },
+          "binCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "A01",
+            "description": "Source bin of a shipped or returned quantity; source-site members only."
           }
         },
         "required": [
           "sku",
           "name",
-          "quantity"
+          "quantity",
+          "binCode"
         ]
       },
       "StockTransferHistoryEventDto": {
@@ -70036,6 +70082,22 @@
           "expectedVersion"
         ]
       },
+      "ShipStockTransferSourceDto": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "locationId",
+          "quantity"
+        ]
+      },
       "ShipStockTransferLineDto": {
         "type": "object",
         "properties": {
@@ -70044,6 +70106,13 @@
           },
           "sourceLocationId": {
             "type": "string"
+          },
+          "sources": {
+            "description": "Split over several source bins; the quantities add up to the approved quantity. Not together with sourceLocationId.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShipStockTransferSourceDto"
+            }
           }
         },
         "required": [
