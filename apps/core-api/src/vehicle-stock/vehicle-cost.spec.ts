@@ -39,7 +39,6 @@ describe('vehicle-cost', () => {
   });
 
   describe('costBasisOfCurrentCycle (AUT-3569)', () => {
-    // Europe/Vienna, same day: received at 00:30 on the 8th, i.e. 23:30 UTC on the 7th.
     const receivedAt = new Date('2026-05-07T23:30:00.000Z');
     const row = (
       entryType: string,
@@ -55,13 +54,11 @@ describe('vehicle-cost', () => {
     const later = (minutes: number) =>
       new Date(receivedAt.getTime() + minutes * 60_000);
 
-    it.each([
-      ['the receipt day in Vienna', '2026-05-08'],
-      ['the day before', '2026-05-07'],
-    ])('counts a date-only cost of %s', (_label, postingDay) => {
+    it('counts a cost whose posting date lies before the receipt', () => {
+      // A date-only cost is stored at 00:00; the e2e spec covers the Vienna calendar days.
       const transport = {
         ...row('ADJUSTMENT', '2400', later(5)),
-        posting_date: new Date(postingDay),
+        posting_date: new Date('2026-05-07T00:00:00.000Z'),
       };
 
       const basis = costBasisOfCurrentCycle([
@@ -70,6 +67,16 @@ describe('vehicle-cost', () => {
       ]);
 
       expect(basis.toFixed(2)).toBe('12400.00');
+    });
+
+    it('nets a cost and its cancellation within the current acquisition to zero', () => {
+      const basis = costBasisOfCurrentCycle([
+        row('PURCHASE', '10000', receivedAt),
+        row('ADJUSTMENT', '2400', later(5)),
+        row('ADJUSTMENT', '-2400', later(6), 'cost-row'),
+      ]);
+
+      expect(basis.toFixed(2)).toBe('10000.00');
     });
 
     it('leaves out the rows of an earlier acquisition of the same car', () => {
