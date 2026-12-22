@@ -135,17 +135,27 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     expect(errors).toEqual([])
   })
 
-  async function openReceiveDialog(page: Page, job: typeof jobReservation | null, onReceive?: (body: unknown) => void) {
+  async function openReceiveDialog(
+    page: Page,
+    job: typeof jobReservation | null,
+    onReceive?: (body: unknown) => void,
+    order?: typeof orderedPo,
+    viewport = DESKTOP,
+    /** What the order reads as once the receipt is posted; without it the order stays unreceived. */
+    received?: typeof orderedPo,
+  ) {
     await mockShell(page)
-    const po = { ...orderedPo, items: [{ ...orderedPo.items[0], job_reservation: job }] }
-    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(po)))
+    const po = order ?? { ...orderedPo, items: [{ ...orderedPo.items[0], job_reservation: job }] }
+    let current = po
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(current)))
     await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
     await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
     await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receive'), (route) => {
       onReceive?.(route.request().postDataJSON())
-      return route.fulfill(json({ ...po, status: 'COMPLETED' }))
+      current = received ?? po
+      return route.fulfill(json({ ...current, status: 'COMPLETED' }))
     })
-    await page.setViewportSize(DESKTOP)
+    await page.setViewportSize(viewport)
     await page.goto('/purchase-orders/po-shortage')
     await page.getByRole('button', { name: DE_FINANCE.actions.receiveGoods }).click()
   }
@@ -170,6 +180,64 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await testInfo.attach('receive-no-tote-booked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
+
+  for (const [label, viewport] of [['1280', DESKTOP], ['375', PHONE]] as const) {
+    test(`AUT-3284: a released and a reserved line are received in one step (${label})`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const bodies: unknown[] = []
+      const released = {
+        ...orderedPo.items[0],
+        id: 'item-2',
+        catalog_item_id: 'cat-2',
+        catalog_item: { sku: 'OF-1', name: 'Ölfilter' },
+        job_reservation: { ...jobReservation, status: 'CANCELLED' },
+      }
+      const po = { ...orderedPo, items: [orderedPo.items[0], released] }
+      const received = {
+        ...po,
+        status: 'COMPLETED',
+        items: po.items.map((item) => ({ ...item, quantity_received: 1 })),
+      } as typeof orderedPo
+      await openReceiveDialog(page, jobReservation, (body) => bodies.push(body), po, viewport, received)
+
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('job-released')).toHaveText(DE_FINANCE.purchaseOrders.detail.releasedFromOrder)
+      await expect(dialog.getByTestId('job-reservation')).toHaveCount(1)
+      await testInfo.attach(`receive-released-line-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: DE_FINANCE.purchaseOrders.detail.receiveDialog.receiveAll }).click()
+      await page.getByRole('button', { name: DE_FINANCE.actions.confirmReceipt }).click()
+      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible()
+      expect(bodies).toEqual([
+        expect.objectContaining({ items: [{ itemId: 'item-1', quantity: 1 }, { itemId: 'item-2', quantity: 1 }] }),
+      ])
+
+      // The order page now shows the received order: completed, both lines received, nothing open.
+      await expect(dialog).toBeHidden()
+      await expect(page.getByText('Abgeschlossen', { exact: true }).first()).toBeVisible()
+      // Ordered, received, remaining of each line (phone cards, desktop table columns).
+      for (const sku of ['BP-1', 'OF-1']) {
+        if (label === '375') {
+          const card = page.getByTestId('po-line-card').filter({ hasText: sku })
+          await expect(card.locator('dl').first().locator('dd')).toHaveText(['1', '1', '0'])
+        } else {
+          const cells = page.getByRole('row').filter({ hasText: sku }).getByRole('cell')
+          await expect(cells.nth(2)).toHaveText('1')
+          await expect(cells.nth(3)).toHaveText('1')
+          await expect(cells.nth(4)).toHaveText('0')
+        }
+      }
+      const lines = label === '375' ? page.getByTestId('po-line-cards') : page.getByRole('table').filter({ hasText: 'OF-1' })
+      await lines.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toBeVisible()
+      // Finishes the toast and dialog transitions, so neither is caught mid-fade.
+      await testInfo.attach(`receive-released-booked-de-${label}`, {
+        body: await page.screenshot({ animations: 'disabled' }),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+  }
 
   test('AUT-2780: a make without a linked brand is orderable and posts no brand id', async ({ page }, testInfo) => {
     const errors = trackErrors(page)

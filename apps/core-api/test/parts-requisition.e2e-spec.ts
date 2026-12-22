@@ -532,6 +532,96 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       ).toBe(true);
     });
 
+    it('receives a released and a reserved line in one step, the released one into the general bin (AUT-3284)', async () => {
+      const tenantId = fixture.tenant.tenantId;
+      const task = await fixture.prisma.workshopTask.findFirstOrThrow({
+        where: { tenant_id: tenantId, workshop_order_id: fixture.orderId },
+      });
+      const catalogItem = await fixture.prisma.catalogItem.create({
+        data: {
+          tenant_id: tenantId,
+          sku: `released-${Date.now()}`,
+          name: 'Oil filter',
+          cost_price: 4,
+          retail_price: 8,
+        },
+      });
+      const releasedLine = await fixture.prisma.workshopTaskLineItem.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_task_id: task.id,
+          type: 'PART',
+          part_execution_status: 'PENDING_PICK',
+          item_no: catalogItem.sku,
+          description: catalogItem.name,
+          quantity: 2,
+          unit_price: 8,
+          catalog_item_id: catalogItem.id,
+        },
+      });
+      const sheet = await postRequisitionSheet(fixture, [
+        { lineId: fixture.lineId, quantity: 1 },
+        { lineId: releasedLine.id, quantity: 2 },
+      ]);
+      const created = await postCreatePurchaseOrder(
+        fixture,
+        sheet.body.id,
+        sheet.body.lines.map((line: { reservationId: string }) => ({
+          reservationId: line.reservationId,
+          unitCost: 3,
+        })),
+      );
+      expect(created.status).toBe(201);
+      await request(app.getHttpServer())
+        .post(
+          `/api/workshop/orders/${fixture.orderId}/pick-lines/${releasedLine.id}/release-ordered`,
+        )
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .expect(201);
+
+      const detail = await request(app.getHttpServer())
+        .get(`/api/purchase-orders/${created.body.id}`)
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .expect(200);
+      const items = detail.body.items as Array<{
+        id: string;
+        catalog_item_id: string;
+        quantity: string | number;
+        job_reservation: { status: string };
+      }>;
+      expect(
+        items.find((item) => item.catalog_item_id === catalogItem.id)
+          ?.job_reservation.status,
+      ).toBe('CANCELLED');
+
+      await request(app.getHttpServer())
+        .post(`/api/purchase-orders/${created.body.id}/receive`)
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .send({
+          items: items.map((item) => ({
+            itemId: item.id,
+            quantity: Number(item.quantity),
+          })),
+        })
+        .expect(201);
+
+      const ledger = await fixture.prisma.inventoryTransaction.findMany({
+        where: {
+          tenant_id: tenantId,
+          reference_id: created.body.order_number,
+        },
+        include: { location: true },
+      });
+      expect(ledger).toHaveLength(2);
+      const freeRow = ledger.find(
+        (row) => row.item_id === catalogItem.id,
+      );
+      expect(freeRow?.location.code).toMatch(/-GEN$/);
+      expect(freeRow?.parts_reservation_id).toBeNull();
+      const reservedRow = ledger.find((row) => row.id !== freeRow?.id);
+      expect(reservedRow?.parts_reservation_id).not.toBeNull();
+    });
+
     it('orders in one transaction: a rejected order leaves no requisition and the line stays a shortage (AUT-2758)', async () => {
       const unknownVendor = '00000000-0000-4000-8000-000000000000';
       const rejected = await request(app.getHttpServer())
@@ -1027,7 +1117,7 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(complete.quantity_staged).toEqual(new Prisma.Decimal(1));
     });
 
-    it('receives a released slice as free stock only when locationId is provided', async () => {
+    it('receives a released slice as free stock into the given locationId', async () => {
       const { reservationId, purchaseOrder } =
         await createAllocatedPurchaseOrder(fixture);
       const purchaseOrderId = purchaseOrder.body.id;
@@ -1039,12 +1129,6 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         where: { id: reservationId },
         data: { status: 'CANCELLED', detached_at: new Date() },
       });
-
-      await request(app.getHttpServer())
-        .post(`/api/purchase-orders/${purchaseOrderId}/receive`)
-        .set('Authorization', `Bearer ${fixture.authToken}`)
-        .send({ items: [{ itemId: poItemId, quantity: 1 }] })
-        .expect(422);
 
       await request(app.getHttpServer())
         .post(`/api/purchase-orders/${purchaseOrderId}/receive`)
