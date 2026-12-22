@@ -4786,6 +4786,10 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_FIELD_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_FIELD_TOO_LONG": {
       "public": true,
       "params": []

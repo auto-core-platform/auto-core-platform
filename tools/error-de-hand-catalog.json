@@ -1034,6 +1034,7 @@
   "VEHICLE_PHOTO_TYPE_UNSUPPORTED": "Fahrzeugfotos müssen JPEG, PNG oder WebP sein.",
   "VEHICLE_STALE_PROPOSAL": "Die Fahrzeugdaten wurden seit der Erstellung dieses Vorschlags geändert. Bitte neu laden und erneut vorschlagen.",
   "VEHICLE_STOCK_PURCHASE_REQUIRED": "Ausstattung kann nur für ein Fahrzeug mit erfasstem Bestandseinkauf gespeichert werden.",
+  "VEHICLE_FIELD_CONFLICT": "Inzwischen von jemand anderem geändert.",
   "VEHICLE_VIN_DUPLICATE": "Diese FIN gehört zu {{existingVehicleLabel}}.",
   "VENDOR_ACCOUNT_NUMBER_TAKEN": "Diese Kontonummer gehört zu {{existingVendorName}}.",
   "VENDOR_CHANGED_CONFLICT": "Inzwischen von jemand anderem geändert. Neue Werte prüfen und erneut speichern.",

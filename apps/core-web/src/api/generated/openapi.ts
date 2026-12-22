@@ -20167,6 +20167,23 @@ export interface components {
             missing?: string[];
             candidates?: Record<string, never>[];
         };
+        VehicleExpectedValuesDto: {
+            make?: string;
+            model?: string;
+            year?: number;
+            engine_code?: string | null;
+            vin?: string | null;
+            plate?: string | null;
+            first_registration_date?: string | null;
+            co2_wltp_g_km?: number | null;
+            co2_nedc_g_km?: number | null;
+            typenschein_no?: string | null;
+            nova_class?: string | null;
+            emission_class?: string | null;
+            pickerl_annual?: boolean;
+            /** Format: uuid */
+            customer_id?: string | null;
+        };
         UpdateVehicleDto: {
             /**
              * Format: date
@@ -20201,6 +20218,7 @@ export interface components {
              * @description Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; not before the current owner started and not in the future.
              */
             owner_valid_from?: string;
+            expected_values?: components["schemas"]["VehicleExpectedValuesDto"];
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
