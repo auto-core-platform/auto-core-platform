@@ -22,7 +22,7 @@ import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadE
 import { workshopBoardAutoScroll, workshopBoardCollisionDetection } from './workshop-board-collision'
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
 import { buildQuickAssignTargets } from './workshop-board-model'
-import { workshopBoardDraggingScrollerClassName } from './workshop-board-column-styles'
+import { workshopBoardScrollerClassName } from './workshop-board-column-styles'
 import { useWorkshopBoardLanes } from './useWorkshopBoardLanes'
 import { WORKSHOP_BOARD_VIEW_MODE_KEY } from './workshop-board-view-mode'
 import { useWorkshopBoardMatches } from './useWorkshopBoardMatches'
@@ -179,7 +179,7 @@ export default function WorkshopBoard() {
           >
             <HorizontalScrollArea
               layout="workshop-board"
-              className={activeId ? workshopBoardDraggingScrollerClassName : undefined}
+              className={workshopBoardScrollerClassName(activeId !== null)}
               contentClassName="gap-4"
               ariaLabel={t('board.columnsAriaLabel')}
             >
