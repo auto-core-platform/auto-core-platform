@@ -99,7 +99,7 @@ export function ActivityTab({
               className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"
               aria-hidden="true"
             />
-            <Input
+            <Input data-list-filter
               type="text"
               placeholder={t('activity.filters.agentPlaceholder')}
               value={agentSearch}
@@ -114,7 +114,7 @@ export function ActivityTab({
               className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"
               aria-hidden="true"
             />
-            <Input
+            <Input data-list-filter
               type="text"
               placeholder={t('activity.filters.actionOrTracePlaceholder')}
               value={actionOrTraceSearch}
@@ -132,7 +132,7 @@ export function ActivityTab({
             >
               {t('activity.filters.statusLabel')}:
             </label>
-            <select
+            <select data-list-filter
               id="activity-status-select"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -156,7 +156,7 @@ export function ActivityTab({
             >
               {t('activity.filters.tierLabel')}:
             </label>
-            <select
+            <select data-list-filter
               id="activity-tier-select"
               value={tierFilter}
               onChange={(e) => setTierFilter(e.target.value)}
