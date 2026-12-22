@@ -27,7 +27,7 @@ async function openWithoutSite(page: Page, options: { setup?: Setup; role?: stri
     // Puts the booking-request entry, whose badge counts per site, into the menu.
     window.localStorage.setItem('e2e-online-booking-enabled', 'true');
   }, role);
-  await page.route(/\/api\//, (route) =>
+  await page.route('**/api/**', (route) =>
     route.fulfill(json({ statusCode: 422, code: 'ACTIVE_SITE_REQUIRED', message: 'An active site is required.' }, 422)),
   );
   await mockScopeContextHandshake(page);
@@ -60,7 +60,7 @@ test.describe('AUT-3224: first sign-in without a site', () => {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1, name: deNav.siteSetup.title })).toBeVisible();
       await expect(page.getByRole('link', { name: deNav.siteSetup.createCompany })).toBeVisible();
-      await shot(page, testInfo, `first-sign-in-welcome${path.replace(/\//g, '-')}-de-1280`);
+      await shot(page, testInfo, `first-sign-in-welcome${path.replaceAll('/', '-')}-de-1280`);
     }
     expect(errors).toEqual([]);
 
