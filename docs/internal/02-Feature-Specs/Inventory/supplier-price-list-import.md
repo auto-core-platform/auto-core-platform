@@ -75,6 +75,8 @@ Supplier CSVs from German-speaking markets frequently format numbers with decima
 - `12.50` &rarr; `12.50` (standard decimal point)
 - Invalid or non-positive values in required price columns yield a validation error (`INVALID_COST_PRICE`).
 
+**One dot and three digits (`1.200`).** The format is decided per column over the whole file, for every import type that reads these numbers (`import-number-format.ts`, AUT-3475). A decimal comma or repeated thousands dots mean `1200`; a dot-decimal file (`12.50`, `1,234.56`) means `1.2`. If that stays doubtful, the dry run is refused with `IMPORT_AMBIGUOUS_NUMBER_FORMAT` until the user chooses (`ambiguous_number_reading`). Canonical migration files are dot-decimal and are not asked.
+
 ### Template Column Specification (`SUPPLIER_PRICE_LIST`)
 
 | Key | German Header Label | Required | Data Type | Description |

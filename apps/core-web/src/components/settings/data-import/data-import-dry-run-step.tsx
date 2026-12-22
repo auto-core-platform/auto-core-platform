@@ -8,6 +8,7 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { formatNumber } from '@/lib/format'
 
 import { DataImportDryRunRows } from './data-import-dry-run-rows'
+import type { SameCustomerChoice } from './data-import-email-match'
 import {
   DataImportDryRunSupplierPanels,
   DataImportDryRunToolbar,
@@ -37,6 +38,7 @@ export type DataImportDryRunStepProps = {
     onToggleAcceptAll: () => void
     onToggleRow: (rowNo: number, accepted: boolean) => void
   }
+  sameCustomer?: Pick<SameCustomerChoice, 'rowNumbers' | 'onChange'>
   errorThreshold: number
   onErrorThresholdChange: (value: number) => void
   rowFilter: ImportRowFilter
@@ -56,6 +58,15 @@ export type DataImportDryRunStepProps = {
   onApply: () => void
   onBackgroundCancelled?: () => void
   onReset?: () => void
+}
+
+function sameCustomerChoice(
+  job: ImportJob,
+  choice: DataImportDryRunStepProps['sameCustomer'],
+): SameCustomerChoice | undefined {
+  if (!choice) return undefined
+  const options = (job.options ?? {}) as ImportWizardOptions
+  return { ...choice, renames: options.update_existing === true && options.fill_empty_only !== true }
 }
 
 /** Wizard step 4: report of the dry-run with the validated rows of the file. */
@@ -153,6 +164,7 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
         acceptAllPriceJumps={props.priceJumps.acceptAll}
         acceptedRowNumbers={props.priceJumps.acceptedRowNumbers}
         onToggleRowAcceptance={props.priceJumps.onToggleRow}
+        sameCustomer={sameCustomerChoice(job, props.sameCustomer)}
       />
 
       {props.rows.totalPages > 1 ? (

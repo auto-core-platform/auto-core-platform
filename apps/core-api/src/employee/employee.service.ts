@@ -8,6 +8,7 @@ import {
 import { Employee, EmployeeRole, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { lockAnnualLeaveMinutes } from '../hr/hr-leave.helpers.js';
 import { HrWorkScheduleService } from '../hr/hr-work-schedule.service.js';
 import { TenantMemberService } from '../tenant-member/tenant-member.service.js';
 import {
@@ -286,17 +287,26 @@ export class EmployeeService {
     }
 
     const run = async (transaction: Prisma.TransactionClient) => {
+      // Before the update below overwrites it.
+      const previousAnnualMinutes =
+        annualLeaveMinutes !== undefined
+          ? await lockAnnualLeaveMinutes(transaction, tenantId, id)
+          : undefined;
       const updated = await this.updateEmployee(
         id,
         tenantId,
         updateData,
         transaction,
       );
-      if (annualLeaveMinutes !== undefined) {
+      if (
+        annualLeaveMinutes !== undefined &&
+        previousAnnualMinutes !== undefined
+      ) {
         await this.leaveService.updateCurrentYearLeaveBalance(
           transaction,
           tenantId,
           id,
+          previousAnnualMinutes,
           annualLeaveMinutes,
         );
       }

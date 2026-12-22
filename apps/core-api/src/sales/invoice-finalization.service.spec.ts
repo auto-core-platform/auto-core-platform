@@ -60,6 +60,7 @@ describe('InvoiceFinalizationService', () => {
       createManyAndReturn: jest.fn().mockResolvedValue([{ seq: BigInt(1) }]),
     },
     invoice: {
+      count: jest.fn().mockResolvedValue(0),
       updateMany: jest.fn(),
       findFirst: jest.fn(),
     },

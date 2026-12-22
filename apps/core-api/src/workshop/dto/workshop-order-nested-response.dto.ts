@@ -116,6 +116,47 @@ export class WorkshopTaskLineItemResponseDto {
   pickedQty?: number;
 
   @ApiProperty({
+    type: Number,
+    required: false,
+    description:
+      'Quantity currently staged in the job tote (order detail only).',
+  })
+  stagedQty?: number;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description:
+      'Quantity already consumed/issued from the job tote (order detail only).',
+  })
+  consumedQty?: number;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Storage bin to return staged parts to: origin bin, else default bin (order detail only).',
+  })
+  returnLocationId?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Display label of the return storage bin (order detail only).',
+  })
+  returnLocationLabel?: string | null;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description:
+      'Quantity still on order for this line, only when above zero (order detail only).',
+  })
+  onOrderQty?: number;
+
+  @ApiProperty({
     type: String,
     required: false,
     nullable: true,
