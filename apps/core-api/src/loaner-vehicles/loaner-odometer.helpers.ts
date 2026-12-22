@@ -1,7 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { LoanerBookingStatus, type Prisma } from '@prisma/client';
+import { resolveLoanerFeeQuantityDays } from '../workshop/workshop-loaner-fee.helpers.js';
 import { LOANER_ODOMETER_JUMP_THRESHOLD_KM } from './loaner.constants.js';
 import {
+  loanerOdometerInConfirmRequiredException,
   loanerOdometerJumpConfirmRequiredException,
   loanerOdometerOutBelowLastException,
 } from './loaner.errors.js';
@@ -76,5 +78,29 @@ export function assertHandOverOdometerPlausible(
     !confirmedJump
   ) {
     throw loanerOdometerJumpConfirmRequiredException(lastOdometer);
+  }
+}
+
+/** Rejects an unconfirmed return reading that means an implausible distance for the loan duration. */
+export function assertReturnOdometerPlausible(
+  booking: {
+    odometer_out: number | null;
+    handed_over_at: Date | null;
+    planned_from: Date;
+  },
+  odometerIn: number,
+  returnedAt: Date,
+  confirmed: boolean | undefined,
+): void {
+  if (booking.odometer_out == null || confirmed) {
+    return;
+  }
+  const days = resolveLoanerFeeQuantityDays(
+    (booking.handed_over_at ?? booking.planned_from).toISOString(),
+    returnedAt.toISOString(),
+  );
+  const drivenKm = odometerIn - booking.odometer_out;
+  if (drivenKm > LOANER_ODOMETER_JUMP_THRESHOLD_KM * days) {
+    throw loanerOdometerInConfirmRequiredException(drivenKm, days);
   }
 }

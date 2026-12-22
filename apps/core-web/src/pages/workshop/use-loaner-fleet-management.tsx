@@ -9,6 +9,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import type { LoanerVehicleDialogMode } from '@/features/actions/loaner-actions'
+import { LoanerReturnCorrectionDialog } from './LoanerReturnCorrectionDialog'
 import { LoanerVehicleEditDialog } from './LoanerVehicleEditDialog'
 import { LoanerVehicleStatusDialog } from './LoanerVehicleStatusDialog'
 
@@ -60,7 +61,10 @@ export function LoanerFleetDialogs({
   return (
     <>
       <LoanerVehicleEditDialog vehicle={dialog?.mode === 'edit' ? vehicle : null} onClose={onClose} />
-      {dialog && dialog.mode !== 'edit' ? (
+      {dialog?.mode === 'correctReturn' ? (
+        <LoanerReturnCorrectionDialog vehicleId={dialog.vehicleId} onClose={onClose} />
+      ) : null}
+      {dialog && dialog.mode !== 'edit' && dialog.mode !== 'correctReturn' ? (
         <LoanerVehicleStatusDialog vehicle={vehicle} mode={dialog.mode} bookings={vehicleBookings} onClose={onClose} />
       ) : null}
     </>

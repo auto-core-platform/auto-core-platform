@@ -509,6 +509,259 @@ describe('Loaner vehicles (e2e)', () => {
     }).expect(201);
   });
 
+  describe('implausible return and correction of the last return (AUT-3978)', () => {
+    const post = (path: string, body: unknown, token = authToken) =>
+      request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body as object);
+    const lastReturn = (token = authToken) =>
+      request(app.getHttpServer())
+        .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/last-return`)
+        .set('Authorization', `Bearer ${token}`);
+    const vehicleMileage = async () =>
+      (
+        await prisma.loanerVehicle.findFirstOrThrow({
+          where: { id: loanerVehicleId },
+          select: { vehicle: { select: { mileage: true } } },
+        })
+      ).vehicle.mileage;
+
+    async function handOver(
+      odometerOut: number,
+      overrides: Record<string, unknown> = {},
+    ) {
+      const booking = await createReservedBooking(overrides);
+      moveClockToStart(booking);
+      await post(`${booking.id}/hand-over`, {
+        odometerOut,
+        fuelOut: 80,
+        driverLicenceChecked: true,
+      }).expect(201);
+      return booking;
+    }
+
+    const nextPeriod = {
+      plannedFrom: '2026-10-25T08:00:00.000Z',
+      plannedTo: '2026-10-26T08:00:00.000Z',
+    };
+
+    /** The ticket's typo: 101000 instead of 10100, saved with the confirmation. */
+    async function returnWithTypo() {
+      const booking = await handOver(10000);
+      await post(`${booking.id}/return`, {
+        odometerIn: 101000,
+        fuelIn: 50,
+        confirmOdometerJump: true,
+      }).expect(201);
+      return booking;
+    }
+
+    const correction = {
+      odometerIn: 10100,
+      fuelIn: 75,
+      reason: 'Eine Null zu viel',
+    };
+
+    it('asks to confirm an implausible return reading, also per API', async () => {
+      const booking = await handOver(10000);
+      const rejected = await post(`${booking.id}/return`, {
+        odometerIn: 101000,
+        fuelIn: 50,
+      }).expect(409);
+      expect(rejected.body).toMatchObject({
+        code: 'LOANER_ODOMETER_IN_CONFIRM_REQUIRED',
+      });
+      await expect(
+        prisma.loanerBooking.findFirstOrThrow({ where: { id: booking.id } }),
+      ).resolves.toMatchObject({ status: 'HANDED_OVER', odometer_in: null });
+      expect(await vehicleMileage()).not.toBe(101000);
+    });
+
+    it('corrects km, fuel and forgotten damage, so record and next hand-over fit again', async () => {
+      const booking = await returnWithTypo();
+      expect(await vehicleMileage()).toBe(101000);
+      const found = await lastReturn().expect(200);
+      expect(found.body.booking).toMatchObject({
+        id: booking.id,
+        odometerIn: 101000,
+      });
+
+      const corrected = await post(`${booking.id}/return-correction`, {
+        ...correction,
+        damageNotesIn: 'Felge zerkratzt',
+        newDamages: [{ zone: 'WHEELS', note: 'Felge vorne' }],
+      }).expect(201);
+      expect(corrected.body).toMatchObject({
+        status: 'RETURNED',
+        odometerIn: 10100,
+        fuelIn: 75,
+        damageNotesIn: 'Felge zerkratzt',
+      });
+      // The old values stay in the history.
+      expect(corrected.body.notes).toContain('km 101000 → 10100');
+      expect(corrected.body.notes).toContain('Tank 50% → 75%');
+      expect(corrected.body.notes).toContain('Eine Null zu viel');
+      expect(await vehicleMileage()).toBe(10100);
+      await expect(
+        prisma.loanerVehicleDamage.count({
+          where: { tenant_id: tenant.tenantId, booking_id: booking.id },
+        }),
+      ).resolves.toBe(1);
+
+      const audit = await prisma.auditLog.findMany({
+        where: { tenant_id: tenant.tenantId, entity_id: booking.id },
+      });
+      expect(JSON.stringify(audit.map((row) => row.before))).toContain(
+        '101000',
+      );
+
+      const next = await createReservedBooking(nextPeriod);
+      moveClockToStart(next);
+      await post(`${next.id}/hand-over`, {
+        odometerOut: 10150,
+        fuelOut: 75,
+        driverLicenceChecked: true,
+      }).expect(201);
+    });
+
+    it('keeps a vehicle reading that did not come from the corrected return', async () => {
+      const booking = await returnWithTypo();
+      const fleet = await prisma.loanerVehicle.findFirstOrThrow({
+        where: { id: loanerVehicleId },
+        select: { vehicle_id: true },
+      });
+      await prisma.vehicle.update({
+        where: { id: fleet.vehicle_id },
+        data: { mileage: 120000 },
+      });
+      await post(`${booking.id}/return-correction`, correction).expect(201);
+      expect(await vehicleMileage()).toBe(120000);
+    });
+
+    it('rejects a missing reason, no change, low and implausible readings', async () => {
+      const booking = await returnWithTypo();
+      const send = (body: Record<string, unknown>, status: number) =>
+        post(`${booking.id}/return-correction`, body).expect(status);
+      expect((await send({ ...correction, reason: '  ' }, 400)).body.code).toBe(
+        'LOANER_CORRECTION_REASON_REQUIRED',
+      );
+      expect(
+        (await send({ odometerIn: 101000, fuelIn: 50, reason: 'x' }, 400)).body
+          .code,
+      ).toBe('LOANER_CORRECTION_EMPTY');
+      expect(
+        (await send({ ...correction, odometerIn: 9999 }, 400)).body.code,
+      ).toBe('LOANER_ODOMETER_IN_INVALID');
+      expect(
+        (await send({ ...correction, odometerIn: 910100 }, 409)).body.code,
+      ).toBe('LOANER_ODOMETER_IN_CONFIRM_REQUIRED');
+    });
+
+    it('corrects only the last return and never above the following hand-over', async () => {
+      const first = await handOver(10000);
+      const notReturned = await post(
+        `${first.id}/return-correction`,
+        correction,
+      ).expect(409);
+      expect(notReturned.body.code).toBe('LOANER_RETURN_NOT_CORRECTABLE');
+      await post(`${first.id}/return`, {
+        odometerIn: 10100,
+        fuelIn: 50,
+      }).expect(201);
+      const second = await handOver(10200, nextPeriod);
+      const above = await post(`${first.id}/return-correction`, {
+        ...correction,
+        odometerIn: 10300,
+      }).expect(409);
+      expect(above.body.code).toBe('LOANER_CORRECTION_ABOVE_NEXT_HANDOVER');
+      await post(`${second.id}/return`, {
+        odometerIn: 10300,
+        fuelIn: 50,
+      }).expect(201);
+      const older = await post(
+        `${first.id}/return-correction`,
+        correction,
+      ).expect(409);
+      expect(older.body.code).toBe('LOANER_RETURN_NOT_CORRECTABLE');
+    });
+
+    it('does not change the charged cost of the loan', async () => {
+      const fleet = await prisma.loanerVehicle.update({
+        where: { id: loanerVehicleId },
+        data: { daily_rate_cents: 3900 },
+      });
+      const order = await prisma.workshopOrder.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: siteId,
+          customer_id: customerId,
+          vehicle_id: fleet.vehicle_id,
+          order_number: `WO-LOANER-FEE-${Date.now()}`,
+          odometer: 10000,
+          fuel_level: 50,
+        },
+      });
+      const booking = await handOver(10000, { workshopOrderId: order.id });
+      await post(`${booking.id}/return`, {
+        odometerIn: 10900,
+        fuelIn: 50,
+      }).expect(201);
+      const lines = () =>
+        prisma.workshopTaskLineItem.findMany({
+          where: {
+            tenant_id: tenant.tenantId,
+            workshop_task: { workshop_order_id: order.id },
+          },
+        });
+      const charged = await lines();
+      expect(charged).toHaveLength(1);
+      await post(`${booking.id}/return-correction`, correction).expect(201);
+      expect(await lines()).toEqual(charged);
+    });
+
+    it('answers an empty last return for a vehicle that never came back', async () => {
+      const response = await lastReturn().expect(200);
+      expect(response.body).toEqual({ booking: null });
+    });
+
+    it('allows the advisor and SALES and answers 403 to the mechanic', async () => {
+      const booking = await returnWithTypo();
+      await lastReturn(mechanicToken).expect(403);
+      await post(
+        `${booking.id}/return-correction`,
+        correction,
+        mechanicToken,
+      ).expect(403);
+      await lastReturn(advisorToken).expect(200);
+      await post(
+        `${booking.id}/return-correction`,
+        correction,
+        advisorToken,
+      ).expect(201);
+      await post(
+        `${booking.id}/return-correction`,
+        { ...correction, fuelIn: 100 },
+        salesToken,
+      ).expect(201);
+    });
+
+    it('does not find the booking of another tenant', async () => {
+      const booking = await returnWithTypo();
+      const other = await createTestTenant(basePrisma, 'loaner-correct-x');
+      const otherToken = createTestAuthToken(authService, other);
+      await post(
+        `${booking.id}/return-correction`,
+        correction,
+        otherToken,
+      ).expect(404);
+      await lastReturn(otherToken).expect(404);
+      await cleanupTestTenantGraph(basePrisma, other.tenantId).catch(
+        () => undefined,
+      );
+    });
+  });
+
   describe('known damages of the loaner (AUT-2014)', () => {
     const photoDataUrl = `data:image/jpeg;base64,${Buffer.alloc(200_000, 7).toString('base64')}`;
 

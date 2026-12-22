@@ -226,6 +226,7 @@ describe('loaner registry actions', () => {
           ENTITY_ACTION_IDS.loanerVehicleAdd,
           ENTITY_ACTION_IDS.loanerVehicleBook,
           ENTITY_ACTION_IDS.loanerVehicleEdit,
+          ENTITY_ACTION_IDS.loanerVehicleCorrectReturn,
           ENTITY_ACTION_IDS.loanerVehicleMaintenance,
           ENTITY_ACTION_IDS.loanerVehicleRetire,
           ENTITY_ACTION_IDS.loanerVehicleRemove,
@@ -237,6 +238,7 @@ describe('loaner registry actions', () => {
         [
           ENTITY_ACTION_IDS.loanerVehicleAdd,
           ENTITY_ACTION_IDS.loanerVehicleEdit,
+          ENTITY_ACTION_IDS.loanerVehicleCorrectReturn,
           ENTITY_ACTION_IDS.loanerVehicleAvailable,
           ENTITY_ACTION_IDS.loanerVehicleRetire,
           ENTITY_ACTION_IDS.loanerVehicleRemove,
@@ -249,6 +251,7 @@ describe('loaner registry actions', () => {
           ENTITY_ACTION_IDS.loanerVehicleAdd,
           ENTITY_ACTION_IDS.loanerVehicleBook,
           ENTITY_ACTION_IDS.loanerVehicleEdit,
+          ENTITY_ACTION_IDS.loanerVehicleCorrectReturn,
           ENTITY_ACTION_IDS.loanerVehicleAvailable,
           ENTITY_ACTION_IDS.loanerVehicleRetire,
           ENTITY_ACTION_IDS.loanerVehicleRemove,
@@ -257,7 +260,12 @@ describe('loaner registry actions', () => {
       [
         'ON_LOAN',
         true,
-        [ENTITY_ACTION_IDS.loanerVehicleAdd, ENTITY_ACTION_IDS.loanerVehicleBook, ENTITY_ACTION_IDS.loanerVehicleEdit],
+        [
+          ENTITY_ACTION_IDS.loanerVehicleAdd,
+          ENTITY_ACTION_IDS.loanerVehicleBook,
+          ENTITY_ACTION_IDS.loanerVehicleEdit,
+          ENTITY_ACTION_IDS.loanerVehicleCorrectReturn,
+        ],
       ],
       [
         'RETIRED',
@@ -265,6 +273,7 @@ describe('loaner registry actions', () => {
         [
           ENTITY_ACTION_IDS.loanerVehicleAdd,
           ENTITY_ACTION_IDS.loanerVehicleEdit,
+          ENTITY_ACTION_IDS.loanerVehicleCorrectReturn,
           ENTITY_ACTION_IDS.loanerVehicleAvailable,
           ENTITY_ACTION_IDS.loanerVehicleRemove,
         ],
@@ -277,13 +286,14 @@ describe('loaner registry actions', () => {
       const manage = fleetActions.filter((action) =>
         [
           ENTITY_ACTION_IDS.loanerVehicleEdit,
+          ENTITY_ACTION_IDS.loanerVehicleCorrectReturn,
           ENTITY_ACTION_IDS.loanerVehicleMaintenance,
           ENTITY_ACTION_IDS.loanerVehicleAvailable,
           ENTITY_ACTION_IDS.loanerVehicleRetire,
           ENTITY_ACTION_IDS.loanerVehicleRemove,
         ].includes(action.id as never),
       )
-      expect(manage).toHaveLength(5)
+      expect(manage).toHaveLength(6)
       for (const role of ['ADMIN', 'SALES'] as const) {
         expect(manage.every((action) => action.isAllowed(accessForRole(role)))).toBe(true)
       }

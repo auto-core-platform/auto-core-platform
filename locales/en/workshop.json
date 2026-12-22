@@ -2262,6 +2262,21 @@
       "photoShow": "Show photo",
       "photoLoadFailed": "Photo not available",
       "orderFailed": "Order could not be created"
+    },
+    "returnJump_one": "{{km}} km in {{count}} day, is that right?",
+    "returnJump_other": "{{km}} km in {{count}} days, is that right?",
+    "returnJumpUnconfirmed": "Please confirm the reading is correct",
+    "correction": {
+      "title": "Correct return",
+      "loading": "Loading …",
+      "loadFailed": "Could not load the last return",
+      "empty": "No return recorded yet",
+      "reason": "Reason *",
+      "reasonMissing": "Reason missing",
+      "save": "Save correction",
+      "success": "Return corrected",
+      "failed": "Correction failed",
+      "costHint": "The loan cost stays unchanged."
     }
   },
   "taskList": {
@@ -3142,7 +3157,8 @@
     "bookingRequestOption": "{{request}}",
     "loanerEditBooking": "Edit loaner booking",
     "loanerExtend": "Extend loaner vehicle loan",
-    "orderLoanerBook": "Book loaner"
+    "orderLoanerBook": "Book loaner",
+    "loanerCorrectReturn": "Correct return"
   },
   "orderParties": {
     "billToBlocked": "Bill-to blocked",

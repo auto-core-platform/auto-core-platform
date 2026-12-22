@@ -21,6 +21,7 @@ import {
   LoanerDamageListResponseDto,
   LoanerDamagePhotoResponseDto,
 } from './dto/loaner-damage.dto.js';
+import { LoanerLastReturnResponseDto } from './dto/loaner-booking.dto.js';
 import {
   CreateLoanerVehicleDto,
   ListLoanerVehiclesQueryDto,
@@ -78,6 +79,12 @@ export class LoanerVehiclesController {
   @ApiOkResponse({ type: LoanerLastOdometerResponseDto })
   lastOdometer(@Param('id', ResourceIdPipe) id: string) {
     return this.loanerService.getLastOdometer(id);
+  }
+
+  @Get(':id/last-return')
+  @ApiOkResponse({ type: LoanerLastReturnResponseDto })
+  lastReturn(@Param('id', ResourceIdPipe) id: string) {
+    return this.loanerService.getLastReturn(id);
   }
 
   @Get(':id')

@@ -1,0 +1,72 @@
+import { useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { useCorrectLoanerReturn, type LoanerBooking } from '@/api/loaner-vehicles'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { toDamagePayload, type LoanerDamageDraft } from './loaner-damage'
+import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
+import { findLoanerReturnJump, loanerLoanDays } from './loaner-return-jump'
+import { useLoanerReturnJump } from './use-loaner-return-jump'
+
+const ODOMETER_REJECTIONS = ['LOANER_ODOMETER_IN_INVALID', 'LOANER_CORRECTION_ABOVE_NEXT_HANDOVER', 'LOANER_ODOMETER_TOO_LARGE']
+
+const text = (value: number | null | undefined) => (value == null ? '' : String(value))
+
+/** A changed reading that is implausible for the loan duration needs the confirmation again. */
+function correctionJump(booking: LoanerBooking, odometer: string) {
+  if (odometer === text(booking.odometerIn) || !booking.returnedAt) return null
+  const days = loanerLoanDays(booking.handedOverAt ?? booking.plannedFrom, booking.returnedAt)
+  return findLoanerReturnJump(odometer, booking.odometerOut, days)
+}
+
+/** Form state and submit of the correction of the last return, prefilled with the stored values. */
+export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () => void) {
+  const { t } = useTranslation('workshop')
+  const correct = useCorrectLoanerReturn()
+  const [odometer, setOdometerValue] = useState(text(booking.odometerIn))
+  const [fuel, setFuel] = useState(text(booking.fuelIn))
+  const [damageNotes, setDamageNotes] = useState(booking.damageNotesIn ?? '')
+  const [damageDrafts, setDamageDrafts] = useState<LoanerDamageDraft[]>([])
+  const [reason, setReason] = useState('')
+  const [errors, setErrors] = useState<LoanerProtocolErrors>({})
+  const [serverError, setServerError] = useState<string | null>(null)
+  const jump = useLoanerReturnJump(odometer, correctionJump(booking, odometer))
+
+  function setOdometer(value: string) {
+    setServerError(null)
+    setOdometerValue(value)
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    const fieldErrors = validateLoanerProtocol({ odometer, fuel, minOdometer: booking.odometerOut })
+    setErrors(fieldErrors)
+    if (hasLoanerProtocolErrors(fieldErrors) || !jump.validate()) return
+    try {
+      await correct.mutateAsync({
+        id: booking.id,
+        data: {
+          odometerIn: Number(odometer),
+          fuelIn: Number(fuel),
+          damageNotesIn: damageNotes.trim(),
+          newDamages: toDamagePayload(damageDrafts),
+          reason: reason.trim(),
+          confirmOdometerJump: jump.confirmed || undefined,
+        },
+      })
+      toast.success(t('loaner.correction.success'))
+      onClose()
+    } catch (error) {
+      const message = getErrorMessage(error, t('loaner.correction.failed'))
+      const code = getErrorCode(error) ?? ''
+      if (code === 'LOANER_ODOMETER_IN_CONFIRM_REQUIRED') jump.reject(message)
+      else if (ODOMETER_REJECTIONS.includes(code)) setServerError(message)
+      else toast.error(message)
+    }
+  }
+
+  return {
+    odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts,
+    reason, setReason, errors, serverError, jump, handleSubmit, isPending: correct.isPending,
+  }
+}

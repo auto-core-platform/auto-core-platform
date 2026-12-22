@@ -3,7 +3,7 @@ import { json, type RequestHandler } from 'express';
 import { LOANER_PROTOCOL_BODY_LIMIT } from '../../loaner-vehicles/loaner-damage.rules.js';
 
 const LOANER_PROTOCOL_PATH =
-  /^\/api\/workshop\/loaner-bookings\/[^/]+\/(?:hand-over|return)\/?$/;
+  /^\/api\/workshop\/loaner-bookings\/[^/]+\/(?:hand-over|return|return-correction)\/?$/;
 
 /**
  * Only authenticated POSTs get the large limit (AUT-2753): everything else keeps Nest's default.

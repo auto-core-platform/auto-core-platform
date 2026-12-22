@@ -762,7 +762,7 @@ describe('LoanerVehiclesPage', () => {
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe' }))
-    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12100' } })
+    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '2100' } })
     fireEvent.click(screen.getByRole('radio', { name: '⅝' }))
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
 
@@ -770,7 +770,7 @@ describe('LoanerVehiclesPage', () => {
       expect(returnMutate).toHaveBeenCalledWith({
         id: 'booking-handed',
         data: expect.objectContaining({
-          odometerIn: 12100,
+          odometerIn: 2100,
           fuelIn: 63,
         }),
       })
@@ -854,7 +854,7 @@ describe('LoanerVehiclesPage', () => {
     } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe' }))
-    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12100' } })
+    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '2100' } })
     fireEvent.click(screen.getByRole('radio', { name: '¼' }))
   }
 

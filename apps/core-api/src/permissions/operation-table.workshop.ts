@@ -691,6 +691,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'LoanerBookingsController.correctReturn': op(
+    'loaner.booking.return',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'LoanerVehiclesController.lastReturn': op(
+    'loaner.booking.return',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'LoanerBookingsController.returnCostPreview': op(
     'loaner.booking.return',
     BACK_OFFICE,
