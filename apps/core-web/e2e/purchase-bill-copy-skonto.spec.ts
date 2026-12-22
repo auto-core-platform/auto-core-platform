@@ -10,6 +10,7 @@ import { pageOverflow } from './utils/phone-layout'
 const BILL_ID = 'bill-skonto-3255'
 const DRAFT_ID = 'bill-skonto-3255-copy'
 const VENDOR_ID = 'vendor-skonto-3255'
+const OTHER_VENDOR_ID = 'vendor-skonto-3255-other'
 const VIEWPORTS = [
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
@@ -27,12 +28,14 @@ type Snapshot = { skonto_percent: string | null; skonto_deadline: string | null 
  */
 async function mockCopy(page: Page, stored: Snapshot) {
   const vendor = createMockVendor({ id: VENDOR_ID, name: 'Teile GmbH', skonto_days: 14, skonto_percent: '2.00' })
-  const state = { status: 'DRAFT', ...stored }
+  const other = createMockVendor({ id: OTHER_VENDOR_ID, name: 'Filter AG', skonto_days: 7, skonto_percent: '1.00' })
+  const state = { status: 'DRAFT', vendor, ...stored }
   const saved: Array<Record<string, unknown>> = []
-  const bill = (id: string, status: string, snapshot: Snapshot) => ({
+  const bill = (id: string, status: string, snapshot: Snapshot, supplier = vendor) => ({
     ...createMockPurchaseBill({
       id,
-      vendor,
+      vendor: supplier,
+      vendor_id: supplier.id,
       vendor_invoice_number: 'UIA-ER-03',
       status: status as 'DRAFT',
       total_amount: '1200.00',
@@ -51,7 +54,9 @@ async function mockCopy(page: Page, stored: Snapshot) {
   const route = (path: string, body: () => unknown) =>
     page.route(AutoCorePage.apiRouteMatcher(path), (r) => r.fulfill(json(body())))
 
-  await route('/api/vendors', () => createMockListResponse([vendor]))
+  await route('/api/vendors', () => createMockListResponse([vendor, other]))
+  await route(`/api/vendors/${OTHER_VENDOR_ID}`, () => other)
+  await route(`/api/vendors/${OTHER_VENDOR_ID}/unbilled-receipts`, () => [])
   await route(`/api/vendors/${VENDOR_ID}`, () => vendor)
   await route(`/api/vendors/${VENDOR_ID}/unbilled-receipts`, () => [])
   await route('/api/inventory', () => createMockListResponse([]))
@@ -63,12 +68,13 @@ async function mockCopy(page: Page, stored: Snapshot) {
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${DRAFT_ID}`), async (r) => {
     if (r.request().method() !== 'GET') {
-      const body = r.request().postDataJSON() as { skontoPercent: number | null; skontoDeadline: string | null }
+      const body = r.request().postDataJSON() as { vendorId: string; skontoPercent: number | null; skontoDeadline: string | null }
       saved.push(body)
+      state.vendor = body.vendorId === OTHER_VENDOR_ID ? other : vendor
       state.skonto_percent = body.skontoPercent == null ? null : String(body.skontoPercent)
       state.skonto_deadline = body.skontoDeadline
     }
-    await r.fulfill(json(bill(DRAFT_ID, state.status, state)))
+    await r.fulfill(json(bill(DRAFT_ID, state.status, state, state.vendor)))
   })
   return { saved }
 }
@@ -116,7 +122,31 @@ for (const viewport of VIEWPORTS) {
       // the supplier (2 % Skonto) is loaded, yet nothing is calculated from it
       await expect(page.getByRole('combobox').filter({ hasText: 'Teile GmbH' })).toBeVisible()
       await expect(page.getByTestId('bill-skonto-hint')).toHaveCount(0)
+      // the field right above the place of the Skonto line, so the screenshot shows that it is missing
+      await page.locator('#documentTotal').scrollIntoViewIfNeeded()
       await attach(page, testInfo, `draft-without-skonto-de-${viewport.width}`)
+      expect(errors.failedResponses).toEqual([])
+      expect(errors.consoleErrors).toEqual([])
+    })
+
+    test('WHEN der Lieferant gewechselt wird THEN speichert und zeigt der Entwurf dessen Skonto', async ({ page }, testInfo) => {
+      const errors = trackFlowErrors(page)
+      const { saved } = await mockCopy(page, { skonto_percent: '3.00', skonto_deadline: deadline })
+      await new AutoCorePage(page, 'Rechnung').navigate(`/purchase-bills/${DRAFT_ID}`)
+      const hint = page.getByTestId('bill-skonto-hint')
+      await expect(hint).toContainText('3 %')
+
+      await page.getByRole('combobox').filter({ hasText: 'Teile GmbH' }).click()
+      await page.getByRole('option', { name: 'Filter AG' }).click()
+      // the draft has a line, so the change asks for confirmation
+      await page.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.purchaseBills.form.changeVendorAction }).click()
+
+      const expected = { vendorId: OTHER_VENDOR_ID, skontoPercent: 1, skontoDeadline: format(addDays(new Date(), 7), 'yyyy-MM-dd') }
+      await expect.poll(() => saved.at(-1)).toMatchObject(expected)
+      await page.reload()
+      await expect(hint).toContainText(`Skonto bis ${format(addDays(new Date(), 7), 'dd.MM.yyyy')}: 1 %`)
+      await hint.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `draft-supplier-changed-skonto-de-${viewport.width}`)
       expect(errors.failedResponses).toEqual([])
       expect(errors.consoleErrors).toEqual([])
     })
