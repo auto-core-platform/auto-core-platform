@@ -651,6 +651,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/{id}/receipts/{receiptId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a goods receipt back (stock, order, reservation) */
+        post: operations["PurchaseController_reverseReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/receipts/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct delivery note number, date or note of a goods receipt */
+        patch: operations["PurchaseController_correctReceipt"];
+        trace?: never;
+    };
     "/api/purchase-orders/{id}/mark-as-sent": {
         parameters: {
             query?: never;
@@ -11524,6 +11558,12 @@ export interface components {
             purchase_order_item_id: string;
             quantity: number;
         };
+        PurchaseReceiptReversedResponseDto: {
+            /** Format: date-time */
+            at: string;
+            reason: string | null;
+            by: components["schemas"]["PurchaseReceiptUserResponseDto"] | null;
+        };
         PurchaseReceiptResponseDto: {
             id: string;
             delivery_note_number: string | null;
@@ -11534,6 +11574,28 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             lines: components["schemas"]["PurchaseReceiptLineResponseDto"][];
+            /** @description Set when the receipt was taken back. */
+            reversed: components["schemas"]["PurchaseReceiptReversedResponseDto"] | null;
+            /**
+             * @description Why the receipt cannot be reversed; null when it can.
+             * @enum {string|null}
+             */
+            reversal_block: "PURCHASE_RECEIPT_ALREADY_REVERSED" | "PURCHASE_ORDER_CANCELLED_READ_ONLY" | "PURCHASE_RECEIPT_REVERSAL_UNLINKED" | "PURCHASE_RECEIPT_REVERSAL_INVOICED" | "PURCHASE_RECEIPT_REVERSAL_CONSUMED" | null;
+        };
+        ReversePurchaseReceiptDto: {
+            /** @description Why the goods receipt is taken back (mandatory). Shown in the order history with the user. */
+            reason: string;
+        };
+        CorrectPurchaseReceiptDto: {
+            /** @description Empty clears it. */
+            deliveryNoteNumber?: string;
+            /**
+             * @description YYYY-MM-DD.
+             * @example 2026-12-09
+             */
+            receivedOn?: string;
+            /** @description Empty clears it. */
+            note?: string;
         };
         CancelPurchaseOrderDto: {
             /** @description Why the order is cancelled (mandatory). Shown in the order history with the user. */
@@ -11557,7 +11619,7 @@ export interface components {
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         /** @enum {string} */
-        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED";
+        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED" | "RECEIPT_DELIVERY_NOTE_CORRECTED" | "RECEIPT_DATE_CORRECTED" | "RECEIPT_NOTE_CORRECTED";
         PurchaseOrderHistoryActorDto: {
             userId: string | null;
             name: string | null;
@@ -11573,11 +11635,11 @@ export interface components {
             itemId: string | null;
             /** @description SKU and name of the line, when the line is known. */
             itemLabel: string | null;
-            /** @description Old quantity or unit cost. Null when the event has no previous value. */
+            /** @description Old quantity, unit cost or receipt field. Null when the event has no previous value. */
             from: string | null;
-            /** @description New quantity or unit cost, or the quantity received (negative when reversed). */
+            /** @description New quantity, unit cost or receipt field, or the quantity received (negative when reversed). */
             to: string | null;
-            /** @description Reason given when the order was cancelled. */
+            /** @description Reason given when the order was cancelled or a goods receipt reversed. */
             reason: string | null;
             /** @description True when a line was added, removed or changed after the order was sent. */
             afterSent: boolean;
@@ -26016,6 +26078,54 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PurchaseReceiptResponseDto"][];
                 };
+            };
+        };
+    };
+    PurchaseController_reverseReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReversePurchaseReceiptDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PurchaseController_correctReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectPurchaseReceiptDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

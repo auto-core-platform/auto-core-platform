@@ -1763,7 +1763,11 @@ describe('PurchaseOrderReceipts', () => {
   }
   const renderReceipts = (query: unknown) => {
     asMock(purchaseOrderApi.usePurchaseOrderReceipts).mockReturnValue(query)
-    return render(<PurchaseOrderReceipts po={po as never} />)
+    return render(
+      <MemoryRouter>
+        <PurchaseOrderReceipts po={po as never} />
+      </MemoryRouter>,
+    )
   }
 
   afterEach(() => cleanup())

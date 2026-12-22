@@ -532,7 +532,10 @@
           "PRICE_CHANGED": "EK geändert",
           "GOODS_RECEIVED": "Wareneingang",
           "GOODS_RECEIPT_REVERSED": "Wareneingang storniert",
-          "ORDER_CANCELLED": "Bestellung storniert"
+          "ORDER_CANCELLED": "Bestellung storniert",
+          "RECEIPT_DELIVERY_NOTE_CORRECTED": "Lieferschein-Nr. geändert",
+          "RECEIPT_DATE_CORRECTED": "Eingangsdatum geändert",
+          "RECEIPT_NOTE_CORRECTED": "Eingangsnotiz geändert"
         },
         "afterSent": "Nach Versand geändert",
         "reason": "Grund: {{reason}}"
@@ -664,7 +667,32 @@
         "colDeliveryNote": "Lieferschein",
         "colQuantities": "Mengen",
         "colBy": "Wer",
-        "colNote": "Notiz"
+        "colNote": "Notiz",
+        "reverse": "Zurücknehmen",
+        "correct": "Beleg ändern",
+        "reverseTitle": "Wareneingang zurücknehmen",
+        "correctTitle": "Wareneingangsbeleg ändern",
+        "reversedBadge": "Zurückgenommen",
+        "reversedBy": "{{name}}: {{reason}}",
+        "receipt": "Wareneingang",
+        "none": "Kein Wareneingang dafür vorhanden.",
+        "hintLabel": "Folgen der Rücknahme",
+        "effect": "Bestand, Bestellung und Auftragskiste werden gemeinsam zurückgebucht.",
+        "reasonLabel": "Grund",
+        "reasonRequired": "Grund eintragen",
+        "dateRequired": "Datum wählen (nicht in der Zukunft)",
+        "noChange": "Noch nichts geändert",
+        "back": "Abbrechen",
+        "save": "Speichern",
+        "reversedDone": "Wareneingang zurückgenommen",
+        "correctedDone": "Beleg geändert",
+        "block": {
+          "PURCHASE_RECEIPT_REVERSAL_INVOICED": "Gesperrt: Ware ist bereits berechnet",
+          "PURCHASE_RECEIPT_REVERSAL_CONSUMED": "Gesperrt: Ware verbraucht oder umgelagert",
+          "PURCHASE_RECEIPT_REVERSAL_UNLINKED": "Gesperrt: älterer Eingang ohne Lagerbuchung",
+          "PURCHASE_ORDER_CANCELLED_READ_ONLY": "Gesperrt: Bestellung ist storniert"
+        },
+        "receiptRequired": "Wareneingang wählen"
       },
       "readOnlyCancelled": "Storniert, nur lesbar",
       "cancelledNote": "Storniert am {{date}}: {{reason}}",

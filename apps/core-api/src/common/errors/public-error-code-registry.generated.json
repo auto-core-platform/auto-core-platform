@@ -3587,6 +3587,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_RECEIPT_ALREADY_REVERSED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_RECEIPT_DATE_IN_FUTURE": {
       "public": true,
       "params": []
@@ -3607,6 +3611,22 @@
       "params": []
     },
     "PURCHASE_RECEIPT_LOCATION_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_REVERSAL_CONSUMED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_REVERSAL_INVOICED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_REVERSAL_UNLINKED": {
       "public": true,
       "params": []
     },

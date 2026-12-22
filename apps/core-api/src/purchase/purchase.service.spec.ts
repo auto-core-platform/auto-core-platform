@@ -330,7 +330,11 @@ describe('PurchaseService', () => {
         items: [],
       });
       mockPrismaService.purchaseInvoice.findMany.mockResolvedValue([
-        { id: 'b1', invoice_number: 'ER-2026-0001', vendor_invoice_number: 'V1' },
+        {
+          id: 'b1',
+          invoice_number: 'ER-2026-0001',
+          vendor_invoice_number: 'V1',
+        },
         { id: 'b2', invoice_number: null, vendor_invoice_number: 'V2' },
       ]);
 
@@ -366,6 +370,8 @@ describe('PurchaseService', () => {
     it('maps receipts of the order with delivery note, date and user', async () => {
       mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
         id: 'order1',
+        status: 'PARTIAL',
+        items: [],
       });
       mockPrismaService.purchaseReceipt.findMany.mockResolvedValue([
         {
@@ -403,6 +409,9 @@ describe('PurchaseService', () => {
           received_on: '2026-12-01',
           received_by: { id: 'u1', name: 'Anna Teile' },
           lines: [{ purchase_order_item_id: 'poi1', quantity: 6 }],
+          reversed: null,
+          // No link to a ledger row: an older receipt cannot be reversed.
+          reversal_block: 'PURCHASE_RECEIPT_REVERSAL_UNLINKED',
         }),
       ]);
     });
@@ -1382,7 +1391,9 @@ describe('PurchaseService', () => {
     });
 
     beforeEach(() => {
-      mockPrismaService.purchaseOrder.updateMany.mockResolvedValue({ count: 1 });
+      mockPrismaService.purchaseOrder.updateMany.mockResolvedValue({
+        count: 1,
+      });
       mockPrismaService.partsReservation.updateMany.mockResolvedValue({
         count: 1,
       });
@@ -1401,18 +1412,20 @@ describe('PurchaseService', () => {
 
         await service.cancel('po-1', 'Lieferant liefert nicht mehr');
 
-        expect(mockPrismaService.purchaseOrder.updateMany).toHaveBeenCalledWith({
-          where: expect.objectContaining({
-            id: 'po-1',
-            tenant_id: 'tenant-1',
-            status,
-          }),
-          data: {
-            status: PurchaseOrderStatus.CANCELLED,
-            cancelled_at: expect.any(Date),
-            cancel_reason: 'Lieferant liefert nicht mehr',
+        expect(mockPrismaService.purchaseOrder.updateMany).toHaveBeenCalledWith(
+          {
+            where: expect.objectContaining({
+              id: 'po-1',
+              tenant_id: 'tenant-1',
+              status,
+            }),
+            data: {
+              status: PurchaseOrderStatus.CANCELLED,
+              cancelled_at: expect.any(Date),
+              cancel_reason: 'Lieferant liefert nicht mehr',
+            },
           },
-        });
+        );
         expect(
           mockPrismaService.partsReservation.updateMany,
         ).toHaveBeenCalledWith({
@@ -1422,7 +1435,9 @@ describe('PurchaseService', () => {
             purchase_order_item_id: null,
           }),
         });
-        expect(mockPrismaService.purchaseOrder.deleteMany).not.toHaveBeenCalled();
+        expect(
+          mockPrismaService.purchaseOrder.deleteMany,
+        ).not.toHaveBeenCalled();
       },
     );
 
@@ -1476,16 +1491,21 @@ describe('PurchaseService', () => {
         sentAt,
         'PURCHASE_ORDER_CANCELLED_READ_ONLY',
       ],
-    ])('WHEN a %s order is cancelled THEN 409 %s', async (status, sent, code) => {
-      mockPrismaService.purchaseOrder.findFirst.mockResolvedValue(
-        order(status, { sent_at: sent }),
-      );
+    ])(
+      'WHEN a %s order is cancelled THEN 409 %s',
+      async (status, sent, code) => {
+        mockPrismaService.purchaseOrder.findFirst.mockResolvedValue(
+          order(status, { sent_at: sent }),
+        );
 
-      await expect(service.cancel('po-1', 'Grund')).rejects.toMatchObject({
-        response: { code },
-      });
-      expect(mockPrismaService.purchaseOrder.updateMany).not.toHaveBeenCalled();
-    });
+        await expect(service.cancel('po-1', 'Grund')).rejects.toMatchObject({
+          response: { code },
+        });
+        expect(
+          mockPrismaService.purchaseOrder.updateMany,
+        ).not.toHaveBeenCalled();
+      },
+    );
 
     it('WHEN the order does not exist THEN 404', async () => {
       mockPrismaService.purchaseOrder.findFirst.mockResolvedValue(null);
@@ -1544,7 +1564,9 @@ describe('PurchaseService', () => {
 
     it('rejects a delivery date change with 409', async () => {
       await expect(
-        service.updatePurchaseOrder('po-1', { expectedDeliveryDate: '2026-12-24' }),
+        service.updatePurchaseOrder('po-1', {
+          expectedDeliveryDate: '2026-12-24',
+        }),
       ).rejects.toMatchObject(readOnlyError);
     });
 
@@ -1556,7 +1578,9 @@ describe('PurchaseService', () => {
 
       await expect(
         service.receiveItems('po-1', [{ itemId: 'item-1', quantity: 1 }]),
-      ).rejects.toMatchObject({ response: { code: 'PURCHASE_ORDER_NOT_RECEIVABLE' } });
+      ).rejects.toMatchObject({
+        response: { code: 'PURCHASE_ORDER_NOT_RECEIVABLE' },
+      });
     });
   });
 
@@ -1584,7 +1608,10 @@ describe('PurchaseService', () => {
           id: 'po-1',
           tenant_id: 'tenant-1',
           status: {
-            notIn: [PurchaseOrderStatus.COMPLETED, PurchaseOrderStatus.CANCELLED],
+            notIn: [
+              PurchaseOrderStatus.COMPLETED,
+              PurchaseOrderStatus.CANCELLED,
+            ],
           },
         },
         data: { expected_delivery_date: new Date('2026-12-24T00:00:00.000Z') },

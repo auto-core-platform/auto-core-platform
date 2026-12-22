@@ -218,6 +218,24 @@ function reservationOrder(reservation: ReceiptReservation) {
   return reservation.workshop_task_line_item.workshop_task.workshop_order;
 }
 
+/** The document lines, each linked to the ledger row it posted and with its over-delivery (AUT-3287). */
+function receiptDocumentLines(
+  validatedItems: ValidatedAggregatedReceiptItem[],
+  pending: PendingReceiptEntry[],
+  ledgerRowIds: string[],
+) {
+  const rowOfItem = new Map(
+    pending.map((p, index) => [p.poItemId, ledgerRowIds[index]]),
+  );
+  return validatedItems.map((item) => ({
+    poItemId: item.poItem.id,
+    quantity: item.quantity,
+    ledgerTransactionId: rowOfItem.get(item.poItem.id),
+    overAccepted: item.overDelivery === 'ACCEPT' ? item.excess : undefined,
+    rejected: item.overDelivery === 'REJECT' ? item.excess : undefined,
+  }));
+}
+
 @Injectable()
 export class PurchaseReceiptService {
   constructor(
@@ -480,10 +498,7 @@ export class PurchaseReceiptService {
         tenantId,
         orderId,
         document,
-        lines: validatedItems.map((item) => ({
-          poItemId: item.poItem.id,
-          quantity: item.quantity,
-        })),
+        lines: receiptDocumentLines(validatedItems, pending, ledgerRowIds),
       });
     }
 
