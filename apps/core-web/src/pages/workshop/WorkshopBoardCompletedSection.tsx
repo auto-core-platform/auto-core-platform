@@ -19,7 +19,7 @@ function customerName(order: BoardCompletedOrder): string | null {
   return formatCustomerName(order.customer) || null
 }
 
-/** "Done – ready for pickup": completed, uninvoiced orders. Not a drop target and not draggable. */
+/** "Done – ready for pickup": finished cars not handed over yet. Not a drop target and not draggable. */
 export function WorkshopBoardCompletedSection({
   orders,
 }: {
@@ -78,7 +78,7 @@ export function WorkshopBoardCompletedSection({
                 </Link>
                 <RegistryActionButton
                   action={handoverAction}
-                  record={{ orderId: order.id, orderStatus: 'COMPLETED', handedOverAt: null }}
+                  record={{ orderId: order.id, orderStatus: order.status, handedOverAt: null }}
                   runContext={handoverContext}
                   access={access}
                   loading={isPending && variables === order.id}
@@ -87,8 +87,8 @@ export function WorkshopBoardCompletedSection({
                   className="min-h-11"
                 />
               </div>
-              <p className="mt-1 text-xs text-muted-foreground" data-testid={`board-completed-invoice-open-${order.id}`}>
-                {t('handover.invoiceOpen')}
+              <p className="mt-1 text-xs text-muted-foreground" data-testid={`board-completed-invoice-${order.id}`}>
+                {t(`board.completed.invoice.${order.invoiceState}`)}
               </p>
             </div>
           )

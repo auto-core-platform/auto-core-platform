@@ -198,6 +198,8 @@ describe('WorkshopBoard', () => {
             customer: { id: 'c', type: 'PRIVATE', firstName: 'Anna', lastName: 'Leitner', companyName: null },
             vehicle: { id: 'v', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
             completedAt: new Date().toISOString(),
+            status: 'COMPLETED',
+            invoiceState: 'NONE',
           },
         ],
       },

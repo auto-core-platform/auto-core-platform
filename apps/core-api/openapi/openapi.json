@@ -52147,6 +52147,15 @@
           "updatedAt"
         ]
       },
+      "BoardInvoiceState": {
+        "type": "string",
+        "enum": [
+          "NONE",
+          "DRAFT",
+          "OPEN",
+          "PAID"
+        ]
+      },
       "BoardCompletedOrderDto": {
         "type": "object",
         "properties": {
@@ -52168,6 +52177,24 @@
           "vehicle": {
             "$ref": "#/components/schemas/BoardVehicleDto"
           },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "INVOICED",
+              "CANCELLED"
+            ]
+          },
+          "invoiceState": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BoardInvoiceState"
+              }
+            ]
+          },
           "completedAt": {
             "format": "date-time",
             "type": "string",
@@ -52178,6 +52205,8 @@
           "id",
           "orderNumber",
           "vehicle",
+          "status",
+          "invoiceState",
           "completedAt"
         ]
       },
@@ -52191,7 +52220,7 @@
             }
           },
           "completed": {
-            "description": "Completed orders without a live invoice (ready for pickup); not assignable.",
+            "description": "Finished orders not handed over yet (ready for pickup); not assignable.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BoardCompletedOrderDto"

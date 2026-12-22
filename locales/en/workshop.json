@@ -268,7 +268,13 @@
       "readyOn": "done since {{date}}, {{time}}",
       "openOrder": "Open order {{orderNumber}}",
       "hintAria": "About “Done – ready for pickup”",
-      "info": "Completed, not yet invoiced. Cannot be assigned.",
+      "info": "Done, not handed over yet. Cannot be assigned.",
+      "invoice": {
+        "NONE": "No invoice",
+        "DRAFT": "Draft",
+        "OPEN": "Invoice open",
+        "PAID": "Paid"
+      },
       "open": "Open"
     },
     "search": {

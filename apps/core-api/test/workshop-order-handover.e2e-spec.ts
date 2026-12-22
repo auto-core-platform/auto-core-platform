@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import type { WorkshopOrderStatus } from '@prisma/client';
+import type { InvoiceStatus, WorkshopOrderStatus } from '@prisma/client';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -101,6 +101,7 @@ describe('Workshop order vehicle handover (AUT-2650 e2e)', () => {
 
   afterAll(async () => {
     await deleteAuditLogsForTest(prisma);
+    await prisma.invoice.deleteMany();
     await prisma.workshopTask.deleteMany();
     await prisma.workshopOrder.deleteMany();
     await prisma.vehicle.deleteMany();
@@ -161,6 +162,56 @@ describe('Workshop order vehicle handover (AUT-2650 e2e)', () => {
     expect(
       after.body.completed.map((row: { id: string }) => row.id),
     ).not.toContain(orderId);
+  });
+
+  async function addInvoice(orderId: string, status: InvoiceStatus) {
+    await prisma.invoice.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        workshop_order_id: orderId,
+        status,
+        due_date: new Date(),
+        total_net: 100,
+        total_tax: 20,
+        total_gross: 120,
+      },
+    });
+  }
+
+  async function pickupRow(orderId: string) {
+    const board = await api()
+      .get('/api/workshop/board/active')
+      .set(auth())
+      .expect(200);
+    return board.body.completed.find(
+      (row: { id: string }) => row.id === orderId,
+    ) as { invoiceState: string; status: string } | undefined;
+  }
+
+  it.each([
+    ['COMPLETED', 'DRAFT', 'DRAFT'],
+    ['INVOICED', 'ISSUED', 'OPEN'],
+    ['INVOICED', 'PAID', 'PAID'],
+  ] as const)(
+    'keeps a %s order with a %s invoice in the pickup section (AUT-3738)',
+    async (orderStatus, invoiceStatus, invoiceState) => {
+      const orderId = await createOrder(orderStatus);
+      await addInvoice(orderId, invoiceStatus);
+      expect(await pickupRow(orderId)).toMatchObject({
+        status: orderStatus,
+        invoiceState,
+      });
+    },
+  );
+
+  it('treats an order invoiced before handover tracking as collected (AUT-3738)', async () => {
+    const orderId = await createOrder('INVOICED');
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { updatedAt: new Date('2026-01-15T10:00:00.000Z') },
+    });
+    expect(await pickupRow(orderId)).toBeUndefined();
   });
 
   it.each([

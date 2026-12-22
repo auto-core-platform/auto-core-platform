@@ -142,6 +142,8 @@ for (const viewport of VIEWPORTS) {
         customer: null,
         vehicle: { id: 'veh-1', make: 'Skoda', model: 'Octavia', year: 2020, plate: 'W-1234AB' },
         completedAt: '2026-12-14T17:00:00.000Z',
+        status: 'COMPLETED',
+        invoiceState: 'DRAFT',
       }
       await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
       await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
@@ -157,7 +159,8 @@ for (const viewport of VIEWPORTS) {
 
       const card = page.getByTestId(`board-completed-card-${ORDER_ID}`)
       await expect(card).toBeVisible()
-      await expect(page.getByTestId(`board-completed-invoice-open-${ORDER_ID}`)).toHaveText('Rechnung offen')
+      // AUT-3738: a draft does not move the car out of the column; the card names the state.
+      await expect(page.getByTestId(`board-completed-invoice-${ORDER_ID}`)).toHaveText('Entwurf')
       await card.scrollIntoViewIfNeeded()
       await testInfo.attach(`vehicle-handover-board-card-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
