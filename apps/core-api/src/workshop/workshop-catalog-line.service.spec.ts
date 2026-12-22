@@ -214,7 +214,11 @@ describe('WorkshopCatalogLineService', () => {
       });
 
       expect(mockAtp.reserveOnHand).toHaveBeenCalledWith(
-        { stockId: 'stock-1', quantity: new Prisma.Decimal(1) },
+        {
+          stockId: 'stock-1',
+          quantity: new Prisma.Decimal(1),
+          siteId: 'site-1',
+        },
         mockPrisma,
       );
       expect(mockPrisma.partsReservation.create).toHaveBeenCalledWith({
