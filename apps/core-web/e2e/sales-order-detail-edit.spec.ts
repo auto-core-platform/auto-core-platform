@@ -316,7 +316,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     })
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await page.locator('input[type="number"]').nth(1).fill('500')
+    await page.locator('input[inputmode="decimal"]').nth(1).fill('500')
 
     await expect(page.getByText(deErrors.codes.SALES_ORDER_INVOICED_MEANWHILE)).toBeVisible({ timeout: 15_000 })
     await testInfo.attach('sales-order-invoiced-meanwhile-de-375', {
