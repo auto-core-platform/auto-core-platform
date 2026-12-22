@@ -798,6 +798,7 @@ test.describe('AUT-3478: undo of a supplier price list', () => {
       undoable: true,
       cancellable: false,
     }
+    let undone = false
     const row = (rowNumber: number, action: 'CREATE' | 'UPDATE', name: string, prices: (number | null)[]) => ({
       rowNumber,
       entityType: 'CATALOG_ITEM',
@@ -814,11 +815,16 @@ test.describe('AUT-3478: undo of a supplier price list', () => {
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), async (route) => {
       if (route.request().method() !== 'GET') return route.fallback()
+      // Like the server, the history reports the job as undone once the undo succeeded.
+      const listed = undone ? { ...job, status: 'UNDONE', undoable: false } : job
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ data: [job], meta: { total: 1, page: 1, limit: 20 } }),
+        body: JSON.stringify({ data: [listed], meta: { total: 1, page: 1, limit: 20 } }),
       })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/imports\/mapping-profiles(\?.*)?$/), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
     })
     await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${job.id}/undo/preview`), async (route) => {
       await route.fulfill({
@@ -837,6 +843,7 @@ test.describe('AUT-3478: undo of a supplier price list', () => {
       })
     })
     await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${job.id}/undo`), async (route) => {
+      undone = undo.status === 200
       await route.fulfill({
         status: undo.status,
         contentType: 'application/json',
@@ -859,7 +866,14 @@ test.describe('AUT-3478: undo of a supplier price list', () => {
   }
 
   test('AUT-3478: preview shows old and new prices and the undo succeeds (375px)', async ({ page }, testInfo) => {
+    // Unmocked shell endpoints answer 502 without a backend; only app errors and import calls count.
     const flow = trackFlowErrors(page)
+    const failedImportCalls: string[] = []
+    page.on('response', (res) => {
+      if (res.url().includes('/api/imports') && res.status() >= 400) {
+        failedImportCalls.push(`${res.status()} ${res.url()}`)
+      }
+    })
     await openPriceListUndo(page, {
       status: 200,
       body: { ...createMockImportJob({ id: 'job-spl-1' }), status: 'UNDONE', options: { undo: { blocked: 0 } } },
@@ -885,7 +899,7 @@ test.describe('AUT-3478: undo of a supplier price list', () => {
       contentType: 'image/png',
     })
     expect(flow.consoleErrors).toEqual([])
-    expect(flow.failedResponses).toEqual([])
+    expect(failedImportCalls).toEqual([])
   })
 
   test('AUT-3478: a failed undo shows an error and no success (375px)', async ({ page }, testInfo) => {

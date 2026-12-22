@@ -34,8 +34,8 @@ import {
 import {
   SUPPLIER_PRICE_LIST_ENTITY_TYPE,
   noUndoableRowsReason,
-  planUndoPriceEntries,
 } from './import-undo-plan.js';
+import { planUndoPriceEntries } from './import-undo-price-plan.js';
 import { buildPriceRowPreview } from './import-undo-price-preview.js';
 import type { ImportJobTotals } from './import.types.js';
 
@@ -384,6 +384,8 @@ export class ImportUndoPreviewService {
     counts: ImportUndoCountsDto,
   ): Promise<void> {
     let cursor = '';
+    // An article with several price changes may reappear on a later page.
+    const seen = new Set<string>();
     while (true) {
       const histories = await this.prisma.catalogPriceHistory.findMany({
         where: {
@@ -410,6 +412,8 @@ export class ImportUndoPreviewService {
         histories,
       );
       for (const item of plan) {
+        if (seen.has(item.key)) continue;
+        seen.add(item.key);
         counts.total++;
         this.assignPreviewBucket(
           buildPriceRowPreview(item, counts.total),

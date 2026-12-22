@@ -68,13 +68,14 @@ import { resolveImportWorkerTargetBaseUrl } from './import-worker-target.js';
 import {
   SUPPLIER_PRICE_LIST_ENTITY_TYPE,
   noUndoableRowsReason,
-  planUndoPriceEntries,
   planUndoRows,
   undoRowKey,
   type UndoPlanParams,
   type UndoPricePlanItem,
   type UndoRowPlanItem,
 } from './import-undo-plan.js';
+import { planUndoPriceEntries } from './import-undo-price-plan.js';
+import { restoreVendorArticles } from './import-undo-vendor-articles.js';
 import {
   deleteCreatedEntity,
   restoreUpdatedEntity,
@@ -101,6 +102,8 @@ type UndoRunContext = UndoProgress & {
   tenantId: string;
   jobId: string;
   entityType: string;
+  /** Supplier of a price-list job. */
+  vendorId: string | undefined;
   actor: UndoActor;
   leaseToken: string;
   appliedAt: Date;
@@ -503,6 +506,7 @@ export class ImportUndoService {
       tenantId,
       jobId,
       entityType: job.entity_type,
+      vendorId: (options as { vendor_id?: string }).vendor_id,
       actor: {
         userId: worker.actor_user_id,
         email: worker.actor_email,
@@ -956,27 +960,33 @@ export class ImportUndoService {
     plan: UndoPricePlanItem[],
   ): Promise<{ deleted: number; restored: number }> {
     const delta = { deleted: 0, restored: 0 };
+    const undone: string[] = [];
     for (const item of plan) {
       if (!item.action) {
         this.blockEntity(ctx, item.key, item.reason);
         continue;
       }
+      // Before a removal, so a mapping re-pointed to the new article moves back first.
+      await restoreVendorArticles(tx, ctx, item);
       if (item.action === 'delete') {
         await this.deletePriceListArticle(tx, ctx, item);
         delta.deleted++;
       } else {
-        await this.restorePriceEntry(tx, ctx, item.history);
+        await this.restorePriceEntry(tx, ctx, item);
         delta.restored++;
       }
+      undone.push(item.key);
+      delete ctx.blockedReasons[item.key];
+    }
+    if (undone.length > 0) {
       await tx.importJobRow.updateMany({
         where: {
           tenant_id: ctx.tenantId,
           import_job_id: ctx.jobId,
-          entity_id: item.key,
+          entity_id: { in: undone },
         },
         data: { undone_at: new Date() },
       });
-      delete ctx.blockedReasons[item.key];
     }
     return delta;
   }
@@ -1009,8 +1019,9 @@ export class ImportUndoService {
   private async restorePriceEntry(
     tx: Prisma.TransactionClient,
     ctx: UndoRunContext,
-    history: CatalogPriceHistory,
+    item: UndoPricePlanItem,
   ): Promise<void> {
+    const { history } = item;
     await tx.catalogItem.updateMany({
       where: { tenant_id: ctx.tenantId, id: history.catalog_item_id },
       data: {
@@ -1029,11 +1040,14 @@ export class ImportUndoService {
       'CATALOG_ITEM',
       history.catalog_item_id,
       AuditLogAction.UPDATE,
-      { cost_price: history.new_cost, retail_price: history.new_retail },
+      item.entity,
       { cost_price: history.old_cost, retail_price: history.old_retail },
     );
     await tx.catalogPriceHistory.deleteMany({
-      where: { tenant_id: ctx.tenantId, id: history.id },
+      where: {
+        tenant_id: ctx.tenantId,
+        id: { in: item.histories.map((entry) => entry.id) },
+      },
     });
   }
 

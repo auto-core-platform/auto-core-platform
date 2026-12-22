@@ -9,6 +9,7 @@ import {
   SUPPLIER_CSV_HEADERS,
   SUPPLIER_CSV_MAPPING,
   seedSupplierImportTenant,
+  uploadSupplierDryRun,
 } from './fixtures/supplier-price-list.fixture.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -132,8 +133,9 @@ describe('Import Undo: supplier price list (e2e)', () => {
 
   it('WHEN an unchanged price list is undone THEN preview shows old and new prices, EK and VK are restored and the new article is removed', async () => {
     const { jobId, priced, unpriced, newSku } = await applyPriceList();
-    expect(await prices(priced.id)).not.toEqual({ cost: 10, retail: 15 });
-    const created = await findBySku(newSku);
+    expect(await prices(priced.id)).toEqual({ cost: 11, retail: 15 });
+    expect(await prices(unpriced.id)).toEqual({ cost: 22, retail: 30 });
+    expect(await findBySku(newSku)).not.toBeNull();
 
     const preview = await post(`/api/imports/${jobId}/undo/preview`).expect(
       200,
@@ -219,5 +221,92 @@ describe('Import Undo: supplier price list (e2e)', () => {
       audit.mockRestore();
     }
     expect(await prices(priced.id)).toEqual(applied);
+  });
+
+  it('WHEN two supplier numbers share one EAN THEN the undo restores EK, VK and the supplier article from before the list', async () => {
+    run += 1;
+    const ean = `340000000${run.toString().padStart(4, '0')}`;
+    const knownNo = `AUT3478-${run}-KNOWN`;
+    const newNo = `AUT3478-${run}-SECOND`;
+    const item = await inTenant(async () => {
+      const created = await tenantPrisma.catalogItem.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          sku: `AUT3478-${run}-EAN`,
+          name: 'Teil EAN',
+          ean,
+          cost_price: 10,
+          retail_price: 15,
+        },
+      });
+      await tenantPrisma.vendorArticle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          vendor_id: vendorId,
+          catalog_item_id: created.id,
+          vendor_article_no: knownNo,
+          last_cost: 9,
+          last_rrp: 14,
+        },
+      });
+      return created;
+    });
+    const csv = serializeCsv(
+      SUPPLIER_CSV_HEADERS,
+      [
+        [knownNo, ean, 'Teil EAN', '', '11,00', '16,50', 'STK'],
+        [newNo, ean, 'Teil EAN', '', '12,00', '18,00', 'STK'],
+      ],
+      ';',
+    );
+    const dryRun = await uploadSupplierDryRun(
+      app,
+      token,
+      vendorId,
+      Buffer.from(csv, 'utf8'),
+      `list-${run}.csv`,
+    );
+    const jobId = dryRun.body.id as string;
+    await post(`/api/imports/${jobId}/apply`)
+      .send({ accept_all_price_jumps: true })
+      .expect(202);
+    const historyCount = await inTenant(() =>
+      tenantPrisma.catalogPriceHistory.count({
+        where: { tenant_id: tenant.tenantId, import_job_id: jobId },
+      }),
+    );
+    expect(historyCount).toBe(2);
+    const supplierArticles = () =>
+      inTenant(async () => {
+        const rows = await tenantPrisma.vendorArticle.findMany({
+          where: { tenant_id: tenant.tenantId, catalog_item_id: item.id },
+          orderBy: { vendor_article_no: 'asc' },
+        });
+        return rows.map((row) => ({
+          no: row.vendor_article_no,
+          cost: row.last_cost == null ? null : Number(row.last_cost),
+          rrp: row.last_rrp == null ? null : Number(row.last_rrp),
+        }));
+      });
+    expect(await supplierArticles()).toEqual([
+      { no: knownNo, cost: 11, rrp: 16.5 },
+      { no: newNo, cost: 12, rrp: 18 },
+    ]);
+
+    const preview = await post(`/api/imports/${jobId}/undo/preview`).expect(
+      200,
+    );
+    expect(preview.body.counts).toMatchObject({ total: 1, toRestore: 1 });
+    expect(preview.body.restorations[0].priceChange).toMatchObject({
+      previousCost: 10,
+      previousRetail: 15,
+    });
+
+    await post(`/api/imports/${jobId}/undo`).expect(200);
+
+    expect(await prices(item.id)).toEqual({ cost: 10, retail: 15 });
+    expect(await supplierArticles()).toEqual([
+      { no: knownNo, cost: 9, rrp: 14 },
+    ]);
   });
 });

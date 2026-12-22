@@ -11,6 +11,7 @@ import {
   type UndoBlockedReasonCode,
   type UndoGuardPrismaClient,
 } from './import-undo.types.js';
+import type { VendorArticleSnapshot } from './supplier-price-list-snapshot.js';
 
 export const SUPPLIER_PRICE_LIST_ENTITY_TYPE = 'SUPPLIER_PRICE_LIST';
 
@@ -32,7 +33,11 @@ export type UndoRowPlanItem = {
 };
 
 export type UndoPricePlanItem = {
+  /** The row holding the prices from before the job. */
   history: CatalogPriceHistory;
+  /** Every price change the job made to this article. */
+  histories: CatalogPriceHistory[];
+  vendorSnapshots: VendorArticleSnapshot[];
   key: string;
   action: 'delete' | 'restore' | null;
   /** True when the import created the article, so undoing removes it. */
@@ -53,7 +58,7 @@ export function undoRowKey(row: ImportJobRow): string {
   return row.entity_id ?? `row-${row.row_no}`;
 }
 
-function isUndoBlocked(
+export function isUndoBlocked(
   eligibility: ImportUndoEligibility,
   entityId: string,
   confirmedEntityIds: Set<string>,
@@ -135,78 +140,4 @@ function planUndoRow(
     return { row, key, action: 'delete', entity: check.entity };
   }
   return { row, key, action: 'restore', entity: check.entity };
-}
-
-/**
- * Plans one supplier price-list batch. Articles the import created are removed (only without
- * movements); all others get their old prices back. Blocked entries keep their history row, so
- * the caller's keyset cursor is what guarantees every entry is visited exactly once.
- */
-export async function planUndoPriceEntries(
-  client: UndoGuardPrismaClient,
-  params: UndoPlanParams,
-  histories: CatalogPriceHistory[],
-): Promise<UndoPricePlanItem[]> {
-  const createdIds = await findCreatedCatalogItemIds(client, params, histories);
-  const eligibility = new Map<string, ImportUndoEligibility>();
-  for (const created of [true, false]) {
-    const ids = histories
-      .map((history) => history.catalog_item_id)
-      .filter((id) => createdIds.has(id) === created);
-    const checked = await checkEntitiesUndoEligibility(
-      client,
-      params.tenantId,
-      'CATALOG_ITEM',
-      ids,
-      params.appliedAt,
-      { skipReferences: !created },
-    );
-    checked.forEach((value, id) => eligibility.set(id, value));
-  }
-  return histories.map((history) =>
-    planUndoPriceEntry(
-      history,
-      createdIds.has(history.catalog_item_id),
-      eligibility.get(history.catalog_item_id),
-      params.confirmedEntityIds,
-    ),
-  );
-}
-
-async function findCreatedCatalogItemIds(
-  client: UndoGuardPrismaClient,
-  params: UndoPlanParams,
-  histories: CatalogPriceHistory[],
-): Promise<Set<string>> {
-  const rows = await client.importJobRow.findMany({
-    where: {
-      tenant_id: params.tenantId,
-      import_job_id: params.jobId,
-      action: ImportRowAction.CREATE,
-      entity_id: { in: histories.map((history) => history.catalog_item_id) },
-    },
-    select: { entity_id: true },
-  });
-  return new Set(rows.map((row) => row.entity_id as string));
-}
-
-function planUndoPriceEntry(
-  history: CatalogPriceHistory,
-  created: boolean,
-  check: ImportUndoEligibility | undefined,
-  confirmedEntityIds: Set<string>,
-): UndoPricePlanItem {
-  const key = history.catalog_item_id;
-  const item = { history, key, created, entity: check?.entity };
-  const block = (reason: string) => ({ ...item, action: null, reason });
-  if (!created && history.old_cost == null && history.old_retail == null) {
-    return block(UNDO_BLOCKED_REASONS.MISSING_BEFORE_SNAPSHOT);
-  }
-  if (!check) {
-    return block(UNDO_BLOCKED_REASONS.ENTITY_NOT_FOUND);
-  }
-  if (isUndoBlocked(check, key, confirmedEntityIds)) {
-    return block(check.reason ?? UNDO_BLOCKED_REASONS.UNKNOWN);
-  }
-  return { ...item, action: created ? 'delete' : 'restore' };
 }

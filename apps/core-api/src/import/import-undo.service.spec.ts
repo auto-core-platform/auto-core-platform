@@ -46,6 +46,7 @@ const GUARD_MODELS = [
   'invoiceItem',
   'purchaseOrderItem',
   'salesOrderItem',
+  'catalogPriceHistory',
   'auditLog',
   'customerConsent',
   'customerContactPoint',
@@ -286,6 +287,9 @@ function selectHistories(
       ) {
         return false;
       }
+      const itemIds = (where.catalog_item_id as { in?: string[] } | undefined)
+        ?.in;
+      if (itemIds && !itemIds.includes(history.catalog_item_id)) return false;
       if (typeof cursor === 'string' && history.id <= cursor) return false;
       return true;
     })
@@ -442,6 +446,7 @@ function createHarness(
   for (const model of WRITER_MODELS) {
     prisma[model] = {
       deleteMany: jest.fn(async () => ({ count: 0 })),
+      updateMany: jest.fn(async () => ({ count: 0 })),
     };
   }
   prisma.externalIdMapping.deleteMany = jest.fn(
@@ -468,15 +473,15 @@ function createHarness(
       async ({ where }: { where: Record<string, unknown> }) =>
         selectHistories(db, where).length,
     ),
-    deleteMany: jest.fn(async ({ where }: { where: { id?: string } }) => {
-      if (where.id) {
+    deleteMany: jest.fn(
+      async ({ where }: { where: { id?: { in: string[] } } }) => {
+        const ids = where.id?.in ?? [];
         db.histories = db.histories.filter(
-          (history) => history.id !== where.id,
+          (history) => !ids.includes(history.id),
         );
-        return { count: 1 };
-      }
-      return { count: 0 };
-    }),
+        return { count: ids.length };
+      },
+    ),
   };
   prisma.auditLog = {
     findMany: jest.fn(async () => db.refs.auditLog ?? []),
@@ -523,11 +528,13 @@ function createHarness(
         where,
         data,
       }: {
-        where: { entity_id: string };
+        where: { entity_id: { in: string[] } };
         data: { undone_at: Date };
       }) => {
         for (const row of db.rows) {
-          if (row.entity_id === where.entity_id) row.undone_at = data.undone_at;
+          if (where.entity_id.in.includes(row.entity_id ?? '')) {
+            row.undone_at = data.undone_at;
+          }
         }
         return { count: 1 };
       },
@@ -1530,6 +1537,101 @@ describe('ImportUndoService', () => {
       });
       expect(harness.db.job.status).toBe(ImportJobStatus.APPLIED);
       expect(harness.db.histories).toHaveLength(1);
+    });
+
+    const change = (index: number, from: number, to: number): FakeHistory => ({
+      ...makeHistory(index, 'item-1', from),
+      new_cost: to,
+      old_retail: 20,
+      new_retail: 20,
+    });
+
+    it.each([
+      ['in apply order', [change(1, 10, 11), change(2, 11, 12)], '100'],
+      ['against id order', [change(1, 11, 12), change(2, 10, 11)], '100'],
+      ['across batches', [change(1, 11, 12), change(2, 10, 11)], '1'],
+    ])(
+      'restores the price from before the job once when two lines hit one article (%s)',
+      async (_name, histories, batchSize) => {
+        const harness = priceHarness(histories, {
+          'item-1': catalogItem('item-1'),
+        });
+
+        const job = await withEnv({ IMPORT_UNDO_BATCH_SIZE: batchSize }, () =>
+          harness.service.undoJob(JOB_ID),
+        );
+
+        expect(job.status).toBe(ImportJobStatus.UNDONE);
+        expect(harness.db.updatedEntities).toEqual([
+          { id: 'item-1', data: { cost_price: 10, retail_price: 20 } },
+        ]);
+        expect(harness.db.histories).toHaveLength(0);
+        expect(harness.undoOutcome()).toMatchObject({
+          restored: 1,
+          blocked: 0,
+        });
+      },
+    );
+
+    it('puts the supplier article back and removes a mapping the list created', async () => {
+      const harness = priceHarness([makeHistory(1, 'item-1', 15)], {
+        'item-1': catalogItem('item-1'),
+      });
+      const line = {
+        item_id: 'item-1',
+        vendor_id: 'vendor-1',
+        written_cost: 25,
+      };
+      const before = { catalog_item_id: 'item-1', last_cost: 14, last_rrp: 20 };
+      harness.db.rows[0].before_snapshot_json = {
+        vendor_articles: [
+          { ...line, vendor_article_no: 'KNOWN', previous: before },
+          { ...line, vendor_article_no: 'NEW', previous: null },
+        ],
+      };
+
+      await harness.service.undoJob(JOB_ID);
+
+      const { vendorArticle } = harness.prisma as unknown as {
+        vendorArticle: { updateMany: jest.Mock; deleteMany: jest.Mock };
+      };
+      const where = {
+        tenant_id: TENANT_ID,
+        vendor_id: 'vendor-1',
+        catalog_item_id: 'item-1',
+        last_cost: 25,
+      };
+      expect(vendorArticle.updateMany.mock.calls).toEqual([
+        [{ where: { ...where, vendor_article_no: 'KNOWN' }, data: before }],
+      ]);
+      expect(vendorArticle.deleteMany.mock.calls).toEqual([
+        [{ where: { ...where, vendor_article_no: 'NEW' } }],
+      ]);
+    });
+
+    it('clears the list cost on the supplier article of a job without snapshots', async () => {
+      const harness = priceHarness([makeHistory(1, 'item-1', 15)], {
+        'item-1': catalogItem('item-1'),
+      });
+      harness.db.job.options_json = { vendor_id: 'vendor-1' };
+
+      await harness.service.undoJob(JOB_ID);
+
+      expect(
+        (
+          harness.prisma as unknown as {
+            vendorArticle: { updateMany: jest.Mock };
+          }
+        ).vendorArticle.updateMany,
+      ).toHaveBeenCalledWith({
+        where: {
+          tenant_id: TENANT_ID,
+          vendor_id: 'vendor-1',
+          catalog_item_id: 'item-1',
+          last_cost: { in: [25] },
+        },
+        data: { last_cost: null, last_rrp: null },
+      });
     });
 
     it('restores prices and deletes the history row', async () => {
