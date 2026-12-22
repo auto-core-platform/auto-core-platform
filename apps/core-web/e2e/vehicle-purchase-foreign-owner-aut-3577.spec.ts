@@ -37,9 +37,6 @@ const differs = {
   openOrders: JSON.stringify([{ id: 'wo-63', number: 'WO-2026-0063' }]),
 };
 
-const attach = async (page: Page, testInfo: import('@playwright/test').TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
-
 async function openPurchaseDialog(page: Page, language: 'de' | 'en' = 'de') {
   const copy = language === 'de' ? deVehicleStock : enVehicleStock;
   if (language === 'en') await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'));
@@ -76,7 +73,7 @@ test.describe('Purchase from someone other than the owner (AUT-3577)', () => {
     await expect(order).toHaveAttribute('href', '/workshop/orders/wo-63');
     expect((await order.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expectNoPageScroll(page);
-    await attach(page, testInfo, 'aut3577-purchase-foreign-owner-de-375');
+    await testInfo.attach('aut3577-purchase-foreign-owner-de-375', { body: await page.screenshot(), contentType: 'image/png' });
 
     await dialog.getByRole('button', { name: deVehicleStock.purchase.diff.confirm }).click();
     await expect.poll(() => bodies.length).toBe(2);
@@ -93,7 +90,7 @@ test.describe('Purchase from someone other than the owner (AUT-3577)', () => {
     await expect(dialog).toHaveCount(0);
     expect(bodies).toEqual([null]);
     expect(problems).toEqual([]);
-    await attach(page, testInfo, 'aut3577-purchase-cancelled-de-375');
+    await testInfo.attach('aut3577-purchase-cancelled-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('WHEN the UI is English THEN the warning is English', async ({ page }, testInfo) => {
@@ -102,7 +99,7 @@ test.describe('Purchase from someone other than the owner (AUT-3577)', () => {
 
     await expect(dialog.getByText('Owner on file: Anna Wagner, seller: Max Mustermann')).toBeVisible();
     await expect(dialog.getByText(enVehicleStock.purchase.diff.openOrders)).toBeVisible();
-    await attach(page, testInfo, 'aut3577-purchase-foreign-owner-en-375');
+    await testInfo.attach('aut3577-purchase-foreign-owner-en-375', { body: await page.screenshot(), contentType: 'image/png' });
     expect(problems).toEqual([]);
   });
 });
@@ -168,13 +165,13 @@ test.describe('Trade-in of a car someone else owns (AUT-3577)', () => {
     await expect(dialog.getByText('Halter laut Akte: Anna Wagner, Verkäufer: Max Mustermann')).toBeVisible();
     await expect(dialog.getByRole('link', { name: 'WO-2026-0063' })).toBeVisible();
     await expectNoPageScroll(page);
-    await attach(page, testInfo, 'aut3577-trade-in-foreign-owner-de-375');
+    await testInfo.attach('aut3577-trade-in-foreign-owner-de-375', { body: await page.screenshot(), contentType: 'image/png' });
 
     await dialog.getByRole('button', { name: deVehicleStock.purchase.diff.confirmTradeIn }).click();
     await expect.poll(() => bodies.length).toBe(2);
     expect(bodies[1].confirm_stock_data_overwrite).toBe(true);
     await expect(page.getByRole('status').filter({ hasText: deVehicleStock.sale.tradeIn.saveStatus.saved })).toBeVisible();
-    await attach(page, testInfo, 'aut3577-trade-in-confirmed-de-375');
+    await testInfo.attach('aut3577-trade-in-confirmed-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('WHEN the trade-in VIN is in dealer stock THEN it is rejected without a confirmation', async ({
@@ -190,7 +187,7 @@ test.describe('Trade-in of a car someone else owns (AUT-3577)', () => {
 
     await expect(page.getByText(deErrors.codes.VEHICLE_PURCHASE_VIN_IN_STOCK)).toBeVisible();
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
-    await attach(page, testInfo, 'aut3577-trade-in-vin-in-stock-de-375');
+    await testInfo.attach('aut3577-trade-in-vin-in-stock-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     expect(errors.filter((error) => !error.includes('409'))).toEqual([]);
   });
 });
