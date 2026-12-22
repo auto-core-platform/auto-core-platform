@@ -81,16 +81,16 @@ for (const scenario of refusals) {
 }
 
 /** Signs in without a session site; the saved-views call answers like a site-scoped endpoint would. */
-async function openWithoutSite(page: Page, path: string, role: 'ADMIN' | 'TECH' = 'ADMIN') {
+async function openWithoutSite(page: Page, path: string) {
   await page.setViewportSize({ width: 375, height: 812 })
   await mockApi(page)
   await new AutoCorePage(page, '').navigate('/settings/team')
   await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
     route.fulfill(
       json({
-        userId: 'user-self', email: self.email, tenantId: 'tenant-1', activeRole: role, activeSiteId: null,
+        userId: 'user-self', email: self.email, tenantId: 'tenant-1', activeRole: 'ADMIN', activeSiteId: null,
         defaultLocale: 'de', preferredLocale: null, customFieldsEnabled: false,
-        memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role }],
+        memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ADMIN' }],
       }),
     ),
   )
@@ -102,15 +102,18 @@ async function openWithoutSite(page: Page, path: string, role: 'ADMIN' | 'TECH' 
 }
 
 test('WHEN an admin without a site opens /settings/team THEN the team list is usable', async ({ page }, testInfo) => {
+  const errors = trackErrors(page, { status: 422, urlSuffix: '/api/saved-views' })
   await openWithoutSite(page, '/settings/team')
 
   await expect(page.locator('[data-table-row="true"]').filter({ hasText: 'Selma Test' })).toBeVisible()
   await expect(page.getByText('Kein Standort freigegeben.')).toHaveCount(0)
   await expectNoPageScroll(page)
   await testInfo.attach('admin-without-site-team-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  expect(errors.filter((error) => !error.includes('/api/saved-views'))).toEqual([])
 })
 
 test('WHEN an admin without a site opens /settings/sites THEN a member can be assigned', async ({ page }, testInfo) => {
+  const errors = trackErrors(page, { status: 422, urlSuffix: '/api/saved-views' })
   await openWithoutSite(page, '/settings/sites')
 
   await expect(page.getByText('Kein Standort freigegeben.')).toHaveCount(0)
@@ -120,4 +123,5 @@ test('WHEN an admin without a site opens /settings/sites THEN a member can be as
   await page.getByRole('button', { name: 'Zuordnung hinzufügen' }).click()
   expect((await assigned).postDataJSON()).toEqual({ userId: 'user-self' })
   await testInfo.attach('admin-without-site-sites-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  expect(errors.filter((error) => !error.includes('/api/saved-views'))).toEqual([])
 })
