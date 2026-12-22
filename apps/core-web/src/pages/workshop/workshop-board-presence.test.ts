@@ -14,6 +14,9 @@ describe('workshop-board-presence (AUT-1868)', () => {
       'Urlaub bis 10.12.2026',
     )
     expect(
+      boardPresenceText(t, { ...base, presenceStatus: 'ON_LEAVE', leaveUntil: '2026-12-21', leaveDayPart: 'MORNING' }),
+    ).toBe('Urlaub bis 21.12.2026 (Vormittag)')
+    expect(
       boardPresenceText(t, { ...base, presenceStatus: 'PRESENT', presentSince: '2026-01-15T06:02:00.000Z' }),
     ).toMatch(/^da seit \d{2}:\d{2}$/)
   })

@@ -324,6 +324,64 @@ describe('InventoryValuationService', () => {
       expect(sql).toContain('FOR UPDATE');
       expect(params[0]).toBe(TENANT_ID);
     });
+
+    it('batches multi-row valuation updates into a single bulk UPDATE via $executeRaw', async () => {
+      mockPrisma.site.findMany.mockResolvedValue([
+        { id: SITE_ID, legal_entity_id: LEGAL_ENTITY_ID },
+      ]);
+      mockPrisma.inventoryValuation.findMany
+        .mockResolvedValueOnce([{ id: 'val-1' }, { id: 'val-2' }])
+        .mockResolvedValueOnce([
+          {
+            id: 'val-1',
+            tenant_id: TENANT_ID,
+            legal_entity_id: LEGAL_ENTITY_ID,
+            catalog_item_id: 'item-1',
+            average_unit_cost: new Decimal('10.0000'),
+            valued_quantity: new Decimal('2.000'),
+            last_booking_seq: BigInt(1),
+          },
+          {
+            id: 'val-2',
+            tenant_id: TENANT_ID,
+            legal_entity_id: LEGAL_ENTITY_ID,
+            catalog_item_id: 'item-2',
+            average_unit_cost: new Decimal('20.0000'),
+            valued_quantity: new Decimal('3.000'),
+            last_booking_seq: BigInt(2),
+          },
+        ]);
+
+      const prepared = await service.prepareAndLockBatch(mockPrisma, TENANT_ID, [
+        {
+          itemId: 'item-1',
+          siteId: SITE_ID,
+          quantity: 2,
+          type: TransactionType.PURCHASE_RECEIPT,
+          costBasis: 10,
+        },
+        {
+          itemId: 'item-2',
+          siteId: SITE_ID,
+          quantity: 1,
+          type: TransactionType.PURCHASE_RECEIPT,
+          costBasis: 20,
+        },
+      ]);
+      await prepared.commit(
+        new Map([
+          [0, BigInt(10)],
+          [1, BigInt(11)],
+        ]),
+      );
+
+      expect(mockPrisma.inventoryValuation.updateMany).not.toHaveBeenCalled();
+      expect(mockPrisma.$executeRaw).toHaveBeenCalledTimes(2);
+      const [updateStrings] = mockPrisma.$executeRaw.mock.calls[1];
+      const updateSql = (updateStrings as string[]).join('?');
+      expect(updateSql).toContain('UPDATE inventory_valuations');
+      expect(updateSql).toContain('WHERE v.tenant_id =');
+    });
   });
 
   describe('backfillTenant locking and timeout', () => {

@@ -252,6 +252,30 @@ describe('mapInvoiceLinesToBillLines', () => {
     expect(mapped[0]?.taxRate).toBe(20)
   })
 
+  it('keeps a chosen 7% when the line switches between IG and § 13b (AUT-2885)', () => {
+    expect(taxCodeUpdates('REVERSE_CHARGE', 7).exportTaxRate).toBe(7)
+    expect(taxCodeUpdates('INTRA_COMMUNITY').exportTaxRate).toBe(19)
+  })
+
+  it('keeps a stored 7% export rate that the API sends as a string (AUT-2885)', () => {
+    const mapped = mapInvoiceLinesToBillLines([
+      {
+        id: 'line-4',
+        purchase_invoice_id: 'bill-1',
+        description: 'Manual',
+        quantity: '1',
+        unit_price: '10',
+        tax_rate: 0,
+        tax_code: 'INTRA_COMMUNITY',
+        export_tax_rate: '7' as unknown as number,
+        line_total: '10',
+      },
+    ])
+
+    expect(mapped[0]?.exportTaxRate).toBe(7)
+    expect(buildInvoiceItems(mapped)[0]?.exportTaxRate).toBe(7)
+  })
+
   it('marks lines without a purchase order item as manual', () => {
     const mapped = mapInvoiceLinesToBillLines([
       {
@@ -397,8 +421,20 @@ describe('tax rate and tax code (AUT-1536)', () => {
   )
 
   it('sets the rate to 0 for non-domestic codes and leaves it for domestic', () => {
-    expect(taxCodeUpdates('REVERSE_CHARGE')).toEqual({ taxCode: 'REVERSE_CHARGE', taxRate: 0 })
-    expect(taxCodeUpdates('DOMESTIC')).toEqual({ taxCode: 'DOMESTIC' })
+    expect(taxCodeUpdates('REVERSE_CHARGE')).toEqual({
+      taxCode: 'REVERSE_CHARGE',
+      taxRate: 0,
+      exportTaxRate: 19,
+    })
+    expect(taxCodeUpdates('THIRD_COUNTRY')).toEqual({
+      taxCode: 'THIRD_COUNTRY',
+      taxRate: 0,
+      exportTaxRate: null,
+    })
+    expect(taxCodeUpdates('DOMESTIC')).toEqual({
+      taxCode: 'DOMESTIC',
+      exportTaxRate: null,
+    })
   })
 
   it('sends the tax code in the invoice payload', () => {

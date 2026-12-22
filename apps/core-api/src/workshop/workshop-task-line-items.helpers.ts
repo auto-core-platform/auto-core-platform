@@ -154,9 +154,10 @@ export async function incrementTaskLineItemsVersion(
     data: { line_items_version: { increment: 1 } },
   });
   if (versionUpdate.count !== 1) {
-    throw new ConflictException(
-      'Workshop task line items changed; please reload and retry',
-    );
+    throw new ConflictException({
+      code: 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT',
+      message: 'Workshop task line items changed; please reload and retry',
+    });
   }
 }
 
@@ -376,6 +377,7 @@ function assertSingleLineDemand(
   requestedQuantity: Prisma.Decimal,
   reservationHistory: LineReservationSummary[],
   activeStatuses: Set<PartsReservationStatus>,
+  options?: { isDeleted?: boolean; returnLocationId?: string },
 ): void {
   const lineReservations = reservationHistory.filter(
     (reservation) => reservation.workshop_task_line_item_id === lineId,
@@ -385,6 +387,20 @@ function assertSingleLineDemand(
       sum.add(new Prisma.Decimal(reservation.quantity_consumed)),
     new Prisma.Decimal(0),
   );
+  if (requestedQuantity.lessThan(consumedQuantity)) {
+    throw new ConflictException({
+      code: 'WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE',
+      message:
+        'Consumed parts must have their issue undone before reducing quantity or removing the line',
+    });
+  }
+  if (
+    options?.isDeleted &&
+    options?.returnLocationId &&
+    consumedQuantity.eq(0)
+  ) {
+    return;
+  }
   const activeCommitment = calculateLineActiveCommitment(
     lineReservations,
     activeStatuses,
@@ -398,9 +414,11 @@ function assertSingleLineDemand(
   );
 
   if (requestedQuantity.lessThan(minimumQuantity)) {
-    throw new ConflictException(
-      'Workshop line quantity cannot be reduced below allocated or consumed demand',
-    );
+    throw new ConflictException({
+      code: 'WORKSHOP_LINE_HAS_STAGED_PARTS',
+      message:
+        'Workshop line quantity cannot be reduced below allocated or consumed demand',
+    });
   }
 }
 
@@ -428,6 +446,10 @@ export function assertLineQuantityDemand(
       requestedQuantity,
       reservationHistory,
       activeStatuses,
+      {
+        isDeleted: !submittedQuantities.has(line.id),
+        returnLocationId: dto.returnLocationId,
+      },
     );
   }
 }
