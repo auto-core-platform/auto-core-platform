@@ -271,6 +271,31 @@ Then update status, or cancel the phase if the product dropped it.
 
 **Deferred on 2026-12-11.** Supplier-first receiving (`GetVendorSummaries`), generic parts picking lists and packing wait until a pilot needs one of those workflows and confirms its ACP source documents and permissions. The [autoscan task spec](../02-Feature-Specs/Inventory/scanner-task-lists.md) covers the existing warehouse modules and tyre hotel picking. Branch supply follows its [existing implementation issue](https://linear.app/auto-core-platform/issue/AUT-1207/as-6b-branch-supply-on-the-scanner-implementation-to-be-cut-after).
 
+### Controlling dimension follow-ons (ADR-0052)
+
+**Status:** Deferred follow-ons — 2026-12-21; [ADR-0052](../01-ADR/2026-12-21-controlling-dimensions.md) accepted by the Product Owner. Owner: Product Owner with accountant input.
+
+| Deferred capability | Reason / cost of waiting | Re-entry trigger |
+|---|---|---|
+| Cost-center code on `InventoryTransaction` | The export already books valued stock corrections (AUT-1049), without a cost center in phase 1; the ledger write path stays untouched until revenue cost centers have proven themselves | An accountant needs the cost center on stock corrections, or internal consumption is booked by cost center; then a nullable write-once code on consumption rows only |
+| Cost object for `INTERNAL` work | Internal work gets no invoice, so an invoice-based export never carries it; allowing a code would be dead configuration | Same trigger as the stock-movement cost center; internal consumption gets a booking path |
+| Manual cost-center override per order or line | Deterministic rules cover the standard case; an override needs audit and permission design | Product owner confirms advisors must rebook lines before issuance |
+| Cost centers on purchase invoices | Purchase-invoice export has its own allocation path | Accountant asks for expense cost centers in the export |
+| Individual cost object per order (for example used-car reconditioning) | Cost bearer mapping covers customer, warranty and goodwill | A customer needs per-vehicle or per-order cost objects in the FiBu |
+| Further dimensions (business line, project) and an accounting brand code | Three axes cover DACH dealer controlling today; brand is frozen for reporting only | A concrete report or export column needs the axis; decided in a new ADR |
+
+### DATEV chart SKR 51 (Kfz trade)
+
+**Status:** Deferred — 2026-12-21, Product Owner. Not part of ADR-0052.
+
+**What was deferred:** `SKR51` as a third DATEV chart next to `SKR03` and `SKR04` (`accounting-chart-catalog.ts`), including account suggestions and the EXTF header check.
+
+**Reason:** No client uses it yet. An entity with SKR 51 cannot be set up correctly until this exists.
+
+**What fits ADR-0052 and what does not:** A client-specific cost-center scheme works, because `datev.costCenterMaxLength` allows up to 36 characters. The official Kfz template does not work with the ADR-0052 rules alone. It packs five attributes into one cost center: brand, site, origin, sales channel and cost object ([Dok.-Nr. 9211454](https://apps.datev.de/help-center/documents/9211454)). The templates have 8 digits, or 12 with drive type; 10-digit codes from a DMS are converted on import ([Dok.-Nr. 1036093](https://apps.datev.de/help-center/documents/1036093)). Its "Kostenträger" is the vehicle model, not customer, warranty or goodwill. ACP has no rule axis for origin, sales channel, model or drive type.
+
+**Re-entry trigger:** A client books with SKR 51. If the client uses the official template, the extra axes need a new ADR first.
+
 ## Metrics
 
 Reset 2026-08-18. Counts below are **product deferrals only**. Twenty-two framework-meta items were archived that day and are not in these numbers.
