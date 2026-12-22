@@ -1432,3 +1432,25 @@ describe('LoanerVehiclesService.markNoShow before the planned pickup (AUT-2350)'
     },
   );
 });
+
+describe('LoanerVehiclesService.listFleet scope (AUT-3977)', () => {
+  it('reads only the vehicles of the tenant and site the search runs on', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new LoanerVehiclesService(
+      { loanerVehicle: { findMany } } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('t-1'),
+        getAuthenticatedUser: () => undefined,
+      } as never,
+      { getSiteId: jest.fn().mockResolvedValue('s-1') } as never,
+      { assertReadAccess: jest.fn() } as never,
+    );
+    await service.listFleet({});
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 't-1', site_id: 's-1', active: true },
+      }),
+    );
+  });
+});

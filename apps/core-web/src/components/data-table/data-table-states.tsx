@@ -14,7 +14,12 @@ import { DataTableSuggestionContext, DataTableSuggestions } from './data-table-s
 export type { DataTablePendingRowMeta } from './data-table-loading'
 export { isDataTablePendingRow } from './data-table-loading'
 
-export type DataTableEmptyState = { message: string; action?: ReactNode }
+export type DataTableEmptyState = {
+  message: string
+  action?: ReactNode
+  /** Label of the reset button under "no matches"; defaults to "Reset filters". */
+  resetLabel?: string
+}
 
 interface DataTableEmptyRowProps {
   colSpan: number
@@ -59,7 +64,7 @@ export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, column
           {isFiltered && isDefaultMessage && onReset ? (
             <EmptyContent>
               <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onReset}>
-                {t('dataTable.resetFilters')}
+                {emptyState?.resetLabel ?? t('dataTable.resetFilters')}
               </Button>
             </EmptyContent>
           ) : null}
