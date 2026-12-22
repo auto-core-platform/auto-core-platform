@@ -17,6 +17,8 @@ const profiles = vi.hoisted(() => ({
   data: [] as unknown[],
   isError: false,
   isLoading: false,
+  ids: ['le-1'],
+  failedIds: [] as string[],
   save: vi.fn(),
   invalidate: vi.fn(),
 }))
@@ -24,12 +26,16 @@ vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQue
 vi.mock('@/api/site-admin', () => ({
   siteAdminKeys: { accountingProfiles: () => ['accounting-profile'] },
   useLegalEntities: ({ enabled }: { enabled: boolean }) => ({
-    data: enabled ? [{ id: 'le-1', name: 'Nord', is_active: true }] : undefined,
+    data: enabled ? profiles.ids.map((id) => ({ id, name: id === 'le-1' ? 'Nord' : 'Süd', is_active: true })) : undefined,
     isLoading: false,
     isError: false,
   }),
   useAccountingProfiles: (ids: string[]) =>
-    ids.map((_, i) => ({ data: profiles.data[i], isLoading: profiles.isLoading, isError: profiles.isError })),
+    ids.map((id, i) => ({
+      data: profiles.data[i],
+      isLoading: profiles.isLoading,
+      isError: profiles.isError || profiles.failedIds.includes(id),
+    })),
   useUpdateAccountingProfile: () => ({ mutateAsync: profiles.save, isPending: false }),
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -54,7 +60,7 @@ describe('RevenueGroupRowActions (AUT-2169)', () => {
     update.mockReset()
     profiles.save.mockReset()
     profiles.invalidate.mockReset()
-    Object.assign(profiles, { data: [], isError: false, isLoading: false })
+    Object.assign(profiles, { data: [], isError: false, isLoading: false, ids: ['le-1'], failedIds: [] })
     access.role = 'ADMIN'
   })
 
@@ -132,7 +138,7 @@ describe('account change and accounting profile (AUT-3466)', () => {
     cleanup()
     update.mockReset()
     profiles.save.mockReset()
-    Object.assign(profiles, { data: [], isError: false, isLoading: false })
+    Object.assign(profiles, { data: [], isError: false, isLoading: false, ids: ['le-1'], failedIds: [] })
     access.role = 'ADMIN'
   })
 
@@ -185,6 +191,21 @@ describe('account change and accounting profile (AUT-3466)', () => {
     changeAccount()
     expect(screen.getByRole('button', { name: rg.editDialog.save })).toBeDisabled()
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(rg.profileSync.loading)
+  })
+
+  it.each([
+    ['one of two profiles fails to load', ['le-1', 'le-2'], 'le-2', [profile]],
+    ['a refetch fails over cached data', ['le-1'], 'le-1', [profile]],
+  ])('saves no profile when %s, as the dialog says', async (_, ids, failed, data) => {
+    Object.assign(profiles, { ids, failedIds: [failed], data })
+    update.mockResolvedValue({})
+    changeAccount()
+    expect(screen.getByRole('alert')).toHaveTextContent(rg.profileSync.loadFailed)
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    submit()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(update).toHaveBeenCalledWith({ id: 2, name: 'Parts', account_number: '4010' })
+    expect(profiles.save).not.toHaveBeenCalled()
   })
 
   it('says so when the profiles cannot be loaded', () => {

@@ -24,7 +24,11 @@ export function useRevenueGroupProfileSync(group: RevenueGroup, account: string)
   const entitiesQuery = useLegalEntities({ enabled: needed })
   const entities = needed ? (entitiesQuery.data ?? []).filter((entity) => entity.is_active) : []
   const profileQueries = useAccountingProfiles(entities.map((entity) => entity.id))
-  const updates = buildProfileAccountUpdates(group, account, entities, profileQueries.map((query) => query.data))
+  const loadFailed = needed && (entitiesQuery.isError || profileQueries.some((query) => query.isError))
+  // The dialog then says the profiles stay unchanged, so none is saved, not even the loaded or cached ones.
+  const updates = loadFailed
+    ? []
+    : buildProfileAccountUpdates(group, account, entities, profileQueries.map((query) => query.data))
   const [apply, setApply] = React.useState(true)
   const mutation = useUpdateAccountingProfile()
 
@@ -47,7 +51,7 @@ export function useRevenueGroupProfileSync(group: RevenueGroup, account: string)
     /** The account changed but this role may not edit accounting profiles. */
     blocked: !allowed && changed,
     loading: needed && (entitiesQuery.isLoading || profileQueries.some((query) => query.isLoading)),
-    loadFailed: needed && (entitiesQuery.isError || profileQueries.some((query) => query.isError)),
+    loadFailed,
     updates,
     apply,
     setApply,
