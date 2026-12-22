@@ -8,14 +8,15 @@ import { TyreSetFormDialog } from './TyreSetFormDialog'
 registerGermanUiForTests()
 
 const mutateAsync = vi.fn().mockResolvedValue({})
-const settingsOptions = vi.hoisted(() => vi.fn())
+const useSettings = vi.hoisted(() =>
+  vi.fn((_options?: { enabled?: boolean }) => ({
+    data: { summerSwapMonth: 3, summerSwapDay: 1, winterSwapMonth: 10, winterSwapDay: 1 },
+  })),
+)
 
 vi.mock('@/api/tyre-storage', () => ({
   useUpdateTyreSet: () => ({ mutateAsync }),
-  useTyreStorageSettings: (options: { enabled?: boolean }) => {
-    settingsOptions(options)
-    return { data: { summerSwapMonth: 3, summerSwapDay: 1, winterSwapMonth: 10, winterSwapDay: 1 } }
-  },
+  useTyreStorageSettings: useSettings,
 }))
 
 const existingSet = {
@@ -33,12 +34,12 @@ const existingSet = {
 }
 
 describe('TyreSetFormDialog', () => {
-  it('loads the storage settings only while it is open', () => {
-    const { rerender } = render(<TyreSetFormDialog open={false} onOpenChange={() => {}} existing={null} />)
-    expect(settingsOptions).toHaveBeenLastCalledWith({ enabled: false })
+  it('loads the swap settings only while open', () => {
+    const { rerender } = render(<TyreSetFormDialog open={false} onOpenChange={() => {}} existing={existingSet} />)
+    expect(useSettings).toHaveBeenLastCalledWith({ enabled: false })
 
     rerender(<TyreSetFormDialog open onOpenChange={() => {}} existing={existingSet} />)
-    expect(settingsOptions).toHaveBeenLastCalledWith({ enabled: true })
+    expect(useSettings).toHaveBeenLastCalledWith({ enabled: true })
   })
 
   it('edits label, season, planned swap date, bin and dimension without a storage location', async () => {
