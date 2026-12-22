@@ -34,14 +34,19 @@ function transfer(status: StockTransferStatus) {
 function build(options: {
   found: ReturnType<typeof transfer> | null;
   sites: string[];
+  stocks?: unknown[];
 }) {
   const findFirst = jest.fn().mockResolvedValue(options.found);
   const prisma = {
     stockTransfer: { findFirst },
     storageLocation: {
-      findMany: jest
-        .fn()
-        .mockResolvedValue([{ id: 'bin1', code: 'A-07', name: 'Regal' }]),
+      findMany: jest.fn().mockResolvedValue([
+        { id: 'bin1', code: 'A-07', name: 'Regal' },
+        { id: 'bin2', code: 'A-08', name: 'Regal' },
+      ]),
+    },
+    inventoryStock: {
+      findMany: jest.fn().mockResolvedValue(options.stocks ?? []),
     },
     tenant: {
       findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
@@ -145,6 +150,52 @@ describe('StockTransferDocumentService', () => {
       await expect(service.render('t1', kind)).rejects.toBeInstanceOf(
         BadRequestException,
       );
+    },
+  );
+
+  const stock = (id: string, code: string, onHand: number) => ({
+    catalog_item_id: 'item-1',
+    location_id: id,
+    quantity_on_hand: onHand,
+    quantity_reserved: 0,
+    location: { code, name: code },
+  });
+
+  it('names both bins with their quantity on the packing slip of an approved split (AUT-3547)', async () => {
+    const approved = transfer(StockTransferStatus.APPROVED);
+    Object.assign(approved.lines[0], {
+      id: 'line-1',
+      catalog_item_id: 'item-1',
+      source_location_id: null,
+      approved_qty: new Prisma.Decimal(5),
+    });
+    const { service, page } = build({
+      found: approved,
+      sites: [FROM],
+      stocks: [stock('a', 'A01', 3), stock('b', 'A02', 3)],
+    });
+    await service.render('t1', 'packing-slip');
+    const html = page.setContent.mock.calls[0][0] as string;
+    expect(html).toMatch(/<td class="num">3<\/td><td>A01<\/td>/);
+    expect(html).toMatch(/<td class="num">2<\/td><td>A02<\/td>/);
+  });
+
+  it.each(['packing-slip', 'delivery-note'] as const)(
+    'names both shipped bins on the %s (AUT-3547)',
+    async (kind) => {
+      const shipped = transfer(StockTransferStatus.SHIPPED);
+      shipped.lines[0].shipped_qty = new Prisma.Decimal(5);
+      Object.assign(shipped.lines[0], {
+        source_bins: [
+          { locationId: 'bin1', quantity: '3', returnedQty: '0' },
+          { locationId: 'bin2', quantity: '2', returnedQty: '0' },
+        ],
+      });
+      const { service, page } = build({ found: shipped, sites: [FROM] });
+      await service.render('t1', kind);
+      const html = page.setContent.mock.calls[0][0] as string;
+      expect(html).toMatch(/<td class="num">3<\/td><td>A-07<\/td>/);
+      expect(html).toMatch(/<td class="num">2<\/td><td>A-08<\/td>/);
     },
   );
 

@@ -31,13 +31,13 @@ describe('stock transfer availability (AUT-1671)', () => {
     expect(findApprovalShortfalls(transfer('APPROVED', [['a', '3.000', '1.000']]))).toEqual([])
   })
 
-  it('compares against one bin, not the site total, when stock is split', () => {
+  it('compares against the total of the bins, shipping splits over them (AUT-3547)', () => {
     const split = {
       status: 'REQUESTED',
       lines: [
         {
           id: 'a',
-          requestedQty: '4.000',
+          requestedQty: '6.000',
           availableQty: '5.000',
           sourceLocationId: null,
           availableByBin: [
@@ -48,11 +48,12 @@ describe('stock transfer availability (AUT-1671)', () => {
       ],
     } as unknown as StockTransfer
     const shortfalls = findApprovalShortfalls(split)
-    expect(shortfalls.map((entry) => entry.available)).toEqual([3])
-    expect(buildPartialApprovalQty(shortfalls)).toEqual({ a: '3' })
+    expect(shortfalls.map((entry) => entry.available)).toEqual([5])
+    expect(buildPartialApprovalQty(shortfalls)).toEqual({ a: '5' })
+    expect(findApprovalShortfalls(split, { a: '5' })).toEqual([])
   })
 
-  it('uses the line source bin when one is set', () => {
+  it('counts nothing when the line source bin holds no stock', () => {
     const fixed = {
       status: 'REQUESTED',
       lines: [
@@ -60,7 +61,7 @@ describe('stock transfer availability (AUT-1671)', () => {
           id: 'a',
           requestedQty: '2.000',
           availableQty: '6.000',
-          sourceLocationId: 'bin-2',
+          sourceLocationId: 'bin-3',
           availableByBin: [
             { locationId: 'bin-1', qty: '4.000' },
             { locationId: 'bin-2', qty: '1.000' },
@@ -68,7 +69,7 @@ describe('stock transfer availability (AUT-1671)', () => {
         },
       ],
     } as unknown as StockTransfer
-    expect(findApprovalShortfalls(fixed).map((entry) => entry.available)).toEqual([1])
+    expect(findApprovalShortfalls(fixed).map((entry) => entry.available)).toEqual([0])
   })
 
   it('compares the typed approve quantity, not the requested one', () => {

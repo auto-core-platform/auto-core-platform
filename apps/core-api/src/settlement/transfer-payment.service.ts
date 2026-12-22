@@ -42,6 +42,7 @@ import {
   SETTLEABLE_INVOICE_STATUSES,
   SETTLEMENT_ERROR_CODES,
 } from './settlement.constants.js';
+import { hasUnfinishedPayment } from './settlement-provider.helpers.js';
 import { SettlementService } from './settlement.service.js';
 import {
   TRANSFER_ERROR_CODES,
@@ -71,6 +72,13 @@ type FreshInvoice = Prisma.InvoiceGetPayload<{
   };
 }>;
 
+function transferPaymentPending() {
+  return transferConflict(
+    TRANSFER_ERROR_CODES.TRANSFER_PAYMENT_PENDING,
+    'A payment of this invoice is still open.',
+  );
+}
+
 /** Status gate shared by the pre-check and the re-check under the lock. */
 function assertInvoiceOpen(status: InvoiceStatus) {
   if (status === InvoiceStatus.PAID) {
@@ -90,10 +98,7 @@ function assertInvoiceOpen(status: InvoiceStatus) {
 function assertTransferAmount(invoice: FreshInvoice, amount: Prisma.Decimal) {
   const balance = computeInvoiceBalance(invoice);
   if (balance.pending.gt(0)) {
-    throw transferConflict(
-      TRANSFER_ERROR_CODES.TRANSFER_PAYMENT_PENDING,
-      'A payment of this invoice is still open.',
-    );
+    throw transferPaymentPending();
   }
   if (!amount.gt(0)) {
     throw transferBadRequest(
@@ -168,6 +173,9 @@ export class TransferPaymentService {
       const fresh = await this.loadInvoice(tx, tenantId, siteId, invoiceId);
       assertInvoiceOpen(fresh.status);
       const balance = assertTransferAmount(fresh, amount);
+      if (await hasUnfinishedPayment(tx, tenantId, invoiceId)) {
+        throw transferPaymentPending();
+      }
       const payment = await tx.payment.create({
         data: {
           tenant_id: tenantId,

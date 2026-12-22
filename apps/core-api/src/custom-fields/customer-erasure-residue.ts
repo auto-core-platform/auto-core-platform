@@ -79,6 +79,65 @@ export async function anonymizeBookingRequests(
 }
 
 /**
+ * Rows of other persons name the customer as the holder of a shared e-mail (AUT-3476): by id, or,
+ * for a holder from the same file, by customer number. Only those two keys are removed.
+ */
+async function redactImportRowReferences(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+  jobs: ReadonlyArray<{ id: string; source_system: string }>,
+): Promise<void> {
+  const mappings = await tx.externalIdMapping.findMany({
+    where: {
+      tenant_id: tenantId,
+      entity_type: 'CUSTOMER',
+      entity_id: customerId,
+    },
+    select: { source_system: true, external_id: true },
+  });
+  const rows = await tx.importJobRow.findMany({
+    where: {
+      tenant_id: tenantId,
+      import_job_id: { in: jobs.map((j) => j.id) },
+      OR: [
+        {
+          normalized_json: {
+            path: ['email_match', 'customer_id'],
+            equals: customerId,
+          },
+        },
+        ...mappings.map((mapping) => ({
+          import_job_id: {
+            in: jobs
+              .filter((j) => j.source_system === mapping.source_system)
+              .map((j) => j.id),
+          },
+          normalized_json: {
+            path: ['email_match', 'external_id'],
+            equals: mapping.external_id,
+          },
+        })),
+      ],
+    },
+    select: { import_job_id: true, row_no: true, normalized_json: true },
+  });
+  for (const row of rows) {
+    const kept = { ...(row.normalized_json as Prisma.JsonObject) };
+    delete kept.email_match;
+    delete kept.name_change;
+    await tx.importJobRow.updateMany({
+      where: {
+        tenant_id: tenantId,
+        import_job_id: row.import_job_id,
+        row_no: row.row_no,
+      },
+      data: { normalized_json: kept },
+    });
+  }
+}
+
+/**
  * Clears the personal payload of the customer's import rows: the normalised row, the issue lists and the
  * before-snapshot. An UPDATE row without snapshot cannot be undone, so an undo never restores erased data.
  */
@@ -89,9 +148,10 @@ export async function anonymizeImportRows(
 ): Promise<number> {
   const jobs = await tx.importJob.findMany({
     where: { tenant_id: tenantId, entity_type: 'CUSTOMER' },
-    select: { id: true },
+    select: { id: true, source_system: true },
   });
   if (jobs.length === 0) return 0;
+  await redactImportRowReferences(tx, tenantId, customerId, jobs);
   const result = await tx.importJobRow.updateMany({
     where: {
       tenant_id: tenantId,

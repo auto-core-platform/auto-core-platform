@@ -79,10 +79,12 @@ function settlementNotInSlice(message: string): UnprocessableEntityException {
 /**
  * Amount the cash desk collects: the shared outstanding value (same as bank
  * reconciliation). Refuses when nothing is outstanding or when credit notes
- * plus payments exceed the gross (no refund flow).
+ * plus payments exceed the gross (no refund flow). A requested part amount
+ * (split payment) must be positive and at most the outstanding value.
  */
 export function resolveSettlementAmount(
   invoice: InvoiceBalanceInput,
+  requested?: string,
 ): Prisma.Decimal {
   const balance = computeInvoiceBalance(invoice);
   if (balance.signedBalance.lt(0)) {
@@ -93,7 +95,27 @@ export function resolveSettlementAmount(
   if (balance.outstanding.lte(0)) {
     throw nothingOutstanding('Nothing is outstanding on this invoice.');
   }
-  return balance.outstanding;
+  if (requested === undefined || requested === null) return balance.outstanding;
+  return assertPartAmount(new Prisma.Decimal(requested), balance.outstanding);
+}
+
+function assertPartAmount(
+  amount: Prisma.Decimal,
+  outstanding: Prisma.Decimal,
+): Prisma.Decimal {
+  if (amount.lte(0)) {
+    throw new UnprocessableEntityException({
+      code: SETTLEMENT_ERROR_CODES.SETTLEMENT_AMOUNT_INVALID,
+      message: 'The amount must be greater than zero.',
+    });
+  }
+  if (amount.gt(outstanding)) {
+    throw new UnprocessableEntityException({
+      code: SETTLEMENT_ERROR_CODES.SETTLEMENT_AMOUNT_EXCEEDS_OUTSTANDING,
+      message: 'The amount exceeds the open amount.',
+    });
+  }
+  return amount;
 }
 
 function nothingOutstanding(message: string): UnprocessableEntityException {
