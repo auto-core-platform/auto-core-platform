@@ -31,7 +31,7 @@ export function buildVehicleSaleConfirmSummary(
   const lines = [
     `${t('sale.confirm.vehicle')}: ${vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : none}`,
     `${t('sale.buyer')}: ${buyer}`,
-    `${t('sale.salePriceGross')}: ${formatCurrency(input.price)}`,
+    `${t('sale.salePriceGross')}: ${Number.isNaN(input.price) ? none : formatCurrency(input.price)}`,
     `${t('sale.preview.taxMode')}: ${t('sale.subtitleMargin')}`,
     `${t('sale.confirm.tradeIn')}: ${
       tradeIn
