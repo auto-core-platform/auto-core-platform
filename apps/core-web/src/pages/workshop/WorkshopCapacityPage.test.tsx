@@ -756,6 +756,18 @@ describe('WorkshopCapacityPage', () => {
     expect(within(positions).queryByTestId('capacity-chip-appointment-hours')).not.toBeInTheDocument()
   })
 
+  it.each(['COMPLETED', 'INVOICED'] as const)('AUT-3827: shows a %s order muted as done, not as an open status', (status) => {
+    const bays = buildBays()
+    bays[0].days[0].orders[0] = { ...bays[0].days[0].orders[0], status }
+    mockCapacity({ data: buildWeek(bays) })
+    renderPage()
+
+    const finished = screen.getByRole('link', { name: /WO-CAP-1/ })
+    expect(within(finished).getByText(i18n.t('capacity.chip.done', { ns: 'workshop' }))).toBeInTheDocument()
+    expect(finished.closest('[data-finished="true"]')).not.toBeNull()
+    expect(screen.getByRole('link', { name: /WO-CAP-2/ }).closest('[data-finished="true"]')).toBeNull()
+  })
+
   it('shows no carried-over marker for orders on their planned day', () => {
     renderPage()
 
