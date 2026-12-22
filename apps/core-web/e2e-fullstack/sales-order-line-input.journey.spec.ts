@@ -8,6 +8,9 @@ import { gotoWithReadySession } from './harness.ts'
 // Pre-existing app-shell React warning, not part of this flow (same as customer-phonetic-search).
 const KNOWN_SHELL_WARNING = 'Encountered a script tag while rendering React component'
 
+// Longer than the 750 ms autosave debounce, so a wrongly scheduled save would have arrived.
+const AUTOSAVE_SETTLE_MS = 1_500
+
 const API = `http://127.0.0.1:${E2E_FULLSTACK_API_PORT}/api`
 
 type StoredLine = { quantity: string | number; unit_price: string | number }
@@ -65,22 +68,36 @@ test.describe('Full-stack sales order line input (AUT-3354)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
 
     const cases = [
-      { field: 'price', typed: '1.200', shown: '1.200,00', stored: 1200 },
-      { field: 'price', typed: '12.5', shown: '12,50', stored: 12.5 },
-      { field: 'price', typed: '1.200,00', shown: '1.200,00', stored: 1200 },
+      { field: 'price', typed: '1.200', shown: '1.200,00', stored: 1200, shot: 'sales-order-line-input-price-1200-de-375' },
+      { field: 'price', typed: '12.5', shown: '12,50', stored: 12.5, shot: 'sales-order-line-input-price-12-50-de-375' },
+      {
+        field: 'price',
+        typed: '1.200,00',
+        shown: '1.200,00',
+        stored: 1200,
+        shot: 'sales-order-line-input-price-1200-cents-de-375',
+      },
       { field: 'price', typed: '1.234,56', shown: '1.234,56', stored: 1234.56 },
-      { field: 'quantity', typed: '1.500', shown: '1.500', stored: 1500 },
+      { field: 'quantity', typed: '1.500', shown: '1.500', stored: 1500, shot: 'sales-order-line-input-quantity-1500-de-375' },
       { field: 'quantity', typed: '2.000', shown: '2.000', stored: 2000 },
       { field: 'quantity', typed: '1.234,5', shown: '1.234,5', stored: 1234.5 },
     ] as const
 
-    for (const { field, typed, shown, stored } of cases) {
+    for (const testCase of cases) {
+      const { field, typed, shown, stored } = testCase
       await typeIntoField(page, `#line-0-${field}`, typed)
       await expect(page.locator(`#line-0-${field}`)).toHaveValue(shown)
       const column = field === 'price' ? 'unit_price' : 'quantity'
       await expect
         .poll(async () => (await storedLine(request, id, token))[column], { message: `${field} ${typed}` })
         .toBe(stored)
+      if ('shot' in testCase) {
+        await expect(page.getByText(commonDe.documentSave.saved)).toBeVisible()
+        await testInfo.attach(testCase.shot, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
+      }
     }
 
     await expect(page.getByText(commonDe.documentSave.saved)).toBeVisible()
@@ -92,6 +109,7 @@ test.describe('Full-stack sales order line input (AUT-3354)', () => {
     await typeIntoField(page, '#line-0-price', '1e3')
     await expect(page.getByRole('alert').filter({ hasText: salesDe.lineNumber.format })).toBeVisible()
     await expect(page.getByText(commonDe.documentSave.invalid)).toBeVisible()
+    await page.waitForTimeout(AUTOSAVE_SETTLE_MS)
     expect((await storedLine(request, id, token)).unit_price).toBe(1234.56)
     await testInfo.attach('sales-order-line-input-rejected-de-375', {
       body: await page.screenshot({ fullPage: true }),
