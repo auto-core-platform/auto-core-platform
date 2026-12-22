@@ -58,8 +58,11 @@ for (const viewport of [
       const bayId = ((await bay.json()) as { id: string }).id
       undo.push(() => advisorA.patch(`/api/bays/${bayId}`, { headers, data: { isActive: false } }))
       await expect.poll(() => firstDayStaffing(page)).toEqual({ present: 2, count: 2, hours: '18' })
-      await expect(page.getByText(bayName).first()).toBeVisible()
-      await page.getByText(bayName).first().scrollIntoViewIfNeeded()
+      // The bay's row in the grid (desktop) or its heading in the day view (phone). The name alone would first match the
+      // hidden option of the free-slot search.
+      const bayRow = page.getByRole('rowheader', { name: bayName }).or(page.getByRole('heading', { name: bayName }))
+      await expect(bayRow).toBeVisible()
+      await bayRow.scrollIntoViewIfNeeded()
       await testInfo.attach(`capacity-new-bay-without-reload-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
