@@ -33,12 +33,14 @@ function usePhotoRemoval({
   const { t } = useTranslation('workshop')
   const access = useActionAccess()
   const definitions = useMemo(() => [createCheckInPhotoRemoveAction(t)], [t])
+  // Keyed by the ids, so a queue refresh with the same photos does not republish the palette entries.
+  const photoIds = readOnly ? '' : media.map((item) => item.id).join(',')
   const record = useMemo(
     () => ({
       id: orderId,
-      lines: readOnly ? [] : media.map((item) => ({ key: item.id, label: item.id })),
+      lines: photoIds ? photoIds.split(',').map((id) => ({ key: id, label: id })) : [],
     }),
-    [media, orderId, readOnly],
+    [orderId, photoIds],
   )
   const remove = useStableRun(onRemove)
   const context = useMemo(() => ({ removeLine: remove }), [remove])
