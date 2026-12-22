@@ -435,7 +435,9 @@
       "reverseFailed": "The transfer could not be reversed.",
       "disabled": {
         "date": "Pick a date (not in the future)",
-        "amount": "Enter an amount up to the open amount",
+        "amount": "Enter an amount",
+        "amountFormat": "Format not recognised, e.g. 1.200,00",
+        "amountTooHigh": "Amount is higher than the open amount",
         "reference": "Enter a reference",
         "reason": "Enter a reason"
       }
