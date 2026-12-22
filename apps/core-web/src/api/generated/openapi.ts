@@ -12740,8 +12740,12 @@ export interface components {
             accountNumber: string | null;
             matchedOn: ("name" | "email")[];
         };
+        VendorExpectedDto: {
+            contacts?: Record<string, never>[];
+        };
         UpdateVendorDto: {
             contacts?: components["schemas"]["VendorContactDto"][];
+            expected?: components["schemas"]["VendorExpectedDto"];
         };
         VendorPayablesDto: {
             /** @description Open amount of all posted bills */
@@ -16309,6 +16313,10 @@ export interface components {
              * @enum {string}
              */
             handover?: "ALL" | "OPEN_TASKS_ONLY";
+            /** @description Mechanic the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check. */
+            expectedMechanicId?: string | null;
+            /** @description Bay the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check. */
+            expectedBayId?: string | null;
         };
         /** @enum {string} */
         WorkshopOrderPurpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
@@ -21572,6 +21580,11 @@ export interface components {
             sku: string | null;
             /** @example Oil Filter */
             name: string | null;
+            /**
+             * @description Unit of the part; decides whole pieces vs. decimals.
+             * @example pcs
+             */
+            unit: string | null;
             /** @example 5.000 */
             requestedQty: string;
             /** @example 5.000 */

@@ -267,7 +267,7 @@ describe('WorkshopBoard', () => {
       }),
     )
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Demo Mechanic A' }))
-    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-9', mechanicId: 'mech-2' })
+    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-9', mechanicId: 'mech-2', expectedMechanicId: 'mech-inactive' })
   })
 
   it('WHEN ?view=status THEN five status lanes show, waiting holds the parts-waiting order, nothing is assignable', () => {
@@ -323,7 +323,7 @@ describe('WorkshopBoard', () => {
 
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Demo Mechanic A' }))
 
-    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-2' })
+    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-2', expectedMechanicId: null })
   })
 
   function renderBoard() {
@@ -359,7 +359,7 @@ describe('WorkshopBoard', () => {
       capturedOnDragEnd?.({ active: { id: 'order-1' }, over: { id: 'mech-2' } })
     })
 
-    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-2' })
+    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-2', expectedMechanicId: null })
     expect(capturedDropAnimation).toBeNull()
   })
 
@@ -424,7 +424,7 @@ describe('WorkshopBoard', () => {
       })
     })
 
-    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-2' })
+    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-2', expectedMechanicId: null })
   })
 
   // Scenario 4: a bay or mechanic move is server-confirmed, so nothing moves until the server answers.
