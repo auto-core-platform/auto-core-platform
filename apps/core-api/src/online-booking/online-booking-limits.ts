@@ -125,15 +125,13 @@ async function findOnlineBookingsOfDay(
   ctx: CapacityContext,
   day: { start: Date; end: Date },
 ): Promise<BookedWindow[]> {
-  const scope = {
-    tenant_id: ctx.site.tenantId,
-    site_id: ctx.site.siteId,
-    scheduled_start_at: { gte: day.start, lt: day.end },
-  };
+  const startsThatDay = { gte: day.start, lt: day.end };
   const select = { scheduled_start_at: true, scheduled_end_at: true } as const;
   const holds = await ctx.tx.workshopBookingRequest.findMany({
     where: {
-      ...scope,
+      tenant_id: ctx.site.tenantId,
+      site_id: ctx.site.siteId,
+      scheduled_start_at: startsThatDay,
       status: WorkshopBookingRequestStatus.HELD,
       hold_expires_at: { gt: ctx.now },
     },
@@ -141,7 +139,9 @@ async function findOnlineBookingsOfDay(
   });
   const orders = await ctx.tx.workshopOrder.findMany({
     where: {
-      ...scope,
+      tenant_id: ctx.site.tenantId,
+      site_id: ctx.site.siteId,
+      scheduled_start_at: startsThatDay,
       online_booking_request_id: { not: null },
       status: { not: WorkshopOrderStatus.CANCELLED },
     },
