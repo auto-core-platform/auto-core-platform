@@ -9,7 +9,7 @@ const C = DE_WORKSHOP.capacity
 type DemoOrder = {
   id: string
   number: string
-  status: 'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS'
+  status: 'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS' | 'COMPLETED' | 'INVOICED'
   plate: string
   hours: number
   start: string
@@ -1406,6 +1406,73 @@ test.describe('AUT-2522: capacity shows the week total once', () => {
       await expect(page.getByTestId('capacity-week-total')).toBeVisible()
       // The per-day staffing value ("x von y Mechanikern · h verfügbar") stays by PP decision: one value per day, not repeated text.
       await testInfo.attach(`capacity-week-total-once-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(consoleErrors).toEqual([])
+      expect(failedResponses).toEqual([])
+    })
+  }
+})
+
+test.describe('AUT-3827: finished orders stay booked', () => {
+  /** The demo week with every order of Monday (past) and of Wednesday's Bay 2 (today) finished. */
+  const withFinished = (todayStatus: 'IN_PROGRESS' | 'COMPLETED'): DemoOrders => ({
+    ...DEMO_ORDERS,
+    'Bay 1': {
+      ...DEMO_ORDERS['Bay 1'],
+      '2026-10-12': DEMO_ORDERS['Bay 1']['2026-10-12'].map((order) => ({ ...order, status: 'INVOICED' })),
+    },
+    'Bay 2': {
+      ...DEMO_ORDERS['Bay 2'],
+      '2026-10-14': DEMO_ORDERS['Bay 2']['2026-10-14'].map((order) => ({ ...order, status: todayStatus })),
+    },
+  })
+
+  for (const width of [1280, 375]) {
+    test(`WHEN a past day has finished orders THEN their planned hours show muted as Fertig (de, ${width})`, async ({ page }, testInfo) => {
+      const { consoleErrors, failedResponses } = collectFlowErrors(page)
+      await page.setViewportSize({ width, height: 900 })
+      await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14', () => withFinished('IN_PROGRESS'))
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+      // The phone shows one day at a time: open Monday.
+      if (width < 768) await page.getByTestId('capacity-day-view').getByRole('button').first().click()
+      const chip = page.locator('[data-finished="true"]').filter({ hasText: 'WO-DEMO-101' })
+      await expect(chip.getByText(C.chip.done, { exact: true })).toBeVisible()
+      await expect(chip).toContainText('2,5 h')
+      await expect(page.getByText(C.weekGrid.dayBooked.replace('{{hours}}', '6,5 h'), { exact: true }).first()).toBeVisible()
+
+      await testInfo.attach(`capacity-finished-past-day-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+      expect(consoleErrors).toEqual([])
+      expect(failedResponses).toEqual([])
+    })
+
+    test(`WHEN an order of today is completed THEN the free hours of the day do not rise (de, ${width})`, async ({ page }, testInfo) => {
+      const { consoleErrors, failedResponses } = collectFlowErrors(page)
+      let todayStatus: 'IN_PROGRESS' | 'COMPLETED' = 'IN_PROGRESS'
+      await page.setViewportSize({ width, height: 900 })
+      await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14', () => withFinished(todayStatus))
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+      const total =
+        width < 768
+          ? page.getByTestId('capacity-day-total')
+          : page.getByTestId('capacity-totals-row').getByRole('cell').nth(2)
+      await expect(total).toContainText('frei')
+      const before = await total.innerText()
+
+      todayStatus = 'COMPLETED'
+      await page.reload()
+
+      const chip = page.locator('[data-finished="true"]').filter({ hasText: 'WO-DEMO-203' })
+      await expect(chip.getByText(C.chip.done, { exact: true })).toBeVisible()
+      await expect(total).toHaveText(before, { useInnerText: true })
+
+      await testInfo.attach(`capacity-finished-today-free-unchanged-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
       expect(consoleErrors).toEqual([])
       expect(failedResponses).toEqual([])
     })

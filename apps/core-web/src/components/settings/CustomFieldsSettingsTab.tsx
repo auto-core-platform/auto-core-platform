@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { SettingsLoadFailedState, SettingsTabLoadingState } from './settings-tab-shared'
+import { ArchiveCustomFieldDialog } from './ArchiveCustomFieldDialog'
 import { CustomFieldDefinitionDialog } from './CustomFieldDefinitionDialog'
 
 export function CustomFieldsSettingsTab() {
@@ -22,6 +23,7 @@ export function CustomFieldsSettingsTab() {
   const [entity, setEntity] = React.useState<CustomFieldEntity>('CUSTOMER')
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [editing, setEditing] = React.useState<CustomFieldDefinition | null>(null)
+  const [archiving, setArchiving] = React.useState<CustomFieldDefinition | null>(null)
 
   const {
     data: definitions = [],
@@ -208,7 +210,7 @@ export function CustomFieldsSettingsTab() {
                   variant="ghost"
                   size="icon"
                   className="max-sm:min-h-11 max-sm:min-w-11"
-                  onClick={() => handleArchiveToggle(def)}
+                  onClick={() => (def.archived ? handleArchiveToggle(def) : setArchiving(def))}
                   aria-label={
                     def.archived
                       ? t('settings:customFields.actions.unarchive')
@@ -226,6 +228,12 @@ export function CustomFieldsSettingsTab() {
           ))}
         </div>
       )}
+
+      <ArchiveCustomFieldDialog
+        definition={archiving}
+        onClose={() => setArchiving(null)}
+        onConfirm={(def) => void handleArchiveToggle(def)}
+      />
 
       <CustomFieldDefinitionDialog
         open={dialogOpen}

@@ -14,13 +14,14 @@ test.describe('AUT-1868: Workshop board presence', () => {
     ...createMockEmployee({ id, name, role: 'MECHANIC', isActive: true, sortOrder }),
     ...presence,
   })
-  // Fixed winter fixtures (never compared with "today"): 06:02 UTC is 07:02 in Vienna (CET).
+  // Fixed winter fixtures: 06:02 UTC is 07:02 in Vienna (CET). The page clock is pinned to the same winter, so the
+  // running year of the leave end does not depend on when the test runs.
   const resources = {
     mechanics: [
       mechanic('m-in', 'Anna In', { presenceStatus: 'PRESENT', presentSince: '2026-01-15T06:02:00.000Z', leaveUntil: null }, 1),
       mechanic('m-break', 'Ben Pause', { presenceStatus: 'PAUSED', presentSince: '2026-01-15T05:00:00.000Z', leaveUntil: null }, 2),
       mechanic('m-late', 'Cem Spaet', absent, 3),
-      mechanic('m-leave', 'Dora Urlaub', { presenceStatus: 'ON_LEAVE', presentSince: null, leaveUntil: '2026-12-12' }, 4),
+      mechanic('m-leave', 'Dora Huber', { presenceStatus: 'ON_LEAVE', presentSince: null, leaveUntil: '2026-12-12' }, 4),
     ],
     bays: [],
   }
@@ -44,6 +45,7 @@ test.describe('AUT-1868: Workshop board presence', () => {
 
   async function setup(page: Page) {
     assignedMechanicId = null
+    await page.clock.setFixedTime(new Date('2026-12-10T08:00:00.000Z'))
     await page.addInitScript(() => window.localStorage.setItem('workshop-board-view-mode', 'mechanic'))
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
@@ -68,7 +70,7 @@ test.describe('AUT-1868: Workshop board presence', () => {
     await expect(page.getByTestId('board-column-m-break').getByTestId('board-column-presence')).toHaveText('Pause')
     await expect(page.getByTestId('board-column-m-late').getByTestId('board-column-presence')).toHaveText('noch nicht da')
     const leave = page.getByTestId('board-column-m-leave').getByTestId('board-column-presence')
-    await expect(leave).toHaveText('Urlaub bis 12.12.2026')
+    await expect(leave).toHaveText('Abwesend bis 12.12.')
     await expect(leave).toHaveAttribute('data-presence', 'ON_LEAVE')
     await expect(page.getByTestId('board-column-unassigned').getByTestId('board-column-presence')).toHaveCount(0)
     expect(errors).toEqual([])
@@ -84,7 +86,7 @@ test.describe('AUT-1868: Workshop board presence', () => {
     await setup(page)
     await page.getByTestId('workshop-order-card-o1').getByRole('button', { name: workshopOrderAssignAria('WO-1') }).click()
     await page.getByTestId('assign-mechanic-m-leave').click()
-    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Dora Urlaub ist abwesend (Urlaub bis 12.12.2026). Zugewiesen.' })
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Dora Huber: Abwesend bis 12.12. – zugewiesen' })
     await expect(toast).toBeVisible()
     await expect(toast).toHaveCSS('opacity', '1')
     await page.getByTestId('board-column-m-leave').scrollIntoViewIfNeeded()
@@ -115,5 +117,10 @@ test.describe('AUT-1868: Workshop board presence', () => {
     await expectNoPageScroll(page)
     expect(errors).toEqual([])
     await testInfo.attach('aut-1868-presence-headers-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    const leave = page.getByTestId('board-column-m-leave')
+    await leave.scrollIntoViewIfNeeded()
+    await expect(leave.getByTestId('board-column-presence')).toHaveText('Abwesend bis 12.12.')
+    await expect(leave).toBeInViewport()
+    await testInfo.attach('aut-3751-absent-column-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

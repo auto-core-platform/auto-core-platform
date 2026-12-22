@@ -16,7 +16,7 @@ vi.mock('@/api/workshop', () => ({
   }),
 }))
 
-function renderGrid(overrides: { bookings?: ReturnType<typeof plannerBooking>[]; away?: boolean } = {}) {
+function renderGrid(overrides: { bookings?: ReturnType<typeof plannerBooking>[]; away?: boolean; dayPart?: 'MORNING' | 'AFTERNOON' } = {}) {
   render(
     <MemoryRouter>
       <PlannerMechanicWeekGrid
@@ -26,7 +26,7 @@ function renderGrid(overrides: { bookings?: ReturnType<typeof plannerBooking>[];
         holidays={[]}
         bookings={overrides.bookings ?? []}
         employeesAway={
-          overrides.away ? [{ employeeId: 'm2', name: 'Florian Brandl', startOn: '2026-08-21', endOn: '2026-08-21', leaveId: 'l1' }] : []
+          overrides.away ? [{ employeeId: 'm2', name: 'Florian Brandl', startOn: '2026-08-21', endOn: '2026-08-21', leaveId: 'l1', dayPart: overrides.dayPart }] : []
         }
         onShowDay={() => undefined}
       />
@@ -55,6 +55,11 @@ describe('PlannerMechanicWeekGrid', () => {
     expect(screen.getByTestId('planner-mechanic-hours-m1__2026-08-21')).toHaveTextContent('3,5 h')
     expect(within(screen.getByTestId('planner-mechanic-cell-none__2026-08-21')).getByTestId('planner-booking-0003')).toBeInTheDocument()
     expect(screen.getByTestId('planner-mechanic-initials-0001')).toHaveTextContent('LH')
+  })
+
+  it('names the half day of a half-day leave (AUT-3083)', () => {
+    renderGrid({ away: true, dayPart: 'MORNING' })
+    expect(screen.getByTestId('planner-mechanic-cell-m2__2026-08-21')).toHaveTextContent('Abwesend (Vormittag)')
   })
 
   it('greys out the cell of an absent mechanic', () => {

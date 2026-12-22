@@ -320,6 +320,8 @@ describe('HrAttendanceCorrectionService', () => {
     });
 
     it('allows an open Pause today: a running shift is never rejected', async () => {
+      // Midday: just after Vienna midnight the entries below would belong to yesterday.
+      setToday('2026-08-21T10:00:00Z');
       const now = Date.now();
       const rows = [
         { id: 'in', type: T.CLOCK_IN, occurred_at: new Date(now - 600_000) },

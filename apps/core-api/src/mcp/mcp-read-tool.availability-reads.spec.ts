@@ -10,6 +10,7 @@ import {
 } from './mcp-tool-handler.spec.support.js';
 import { McpToolHandlerService } from './mcp-tool-handler.service.js';
 import type { McpWritePipelineService } from './mcp-write-pipeline.service.js';
+import { passThroughCostVisibility } from './mcp-cost-visibility.spec.support.js';
 
 const SITE_ID = '00000000-0000-4000-8000-0000000000a9';
 const BAY_ID = '00000000-0000-4000-8000-0000000000b1';
@@ -55,6 +56,7 @@ describe('McpToolHandlerService AUT-512 availability reads', () => {
       {} as unknown as McpWritePipelineService,
       unused,
       readTools,
+      passThroughCostVisibility,
     );
   });
 
@@ -131,7 +133,11 @@ describe('McpToolHandlerService AUT-512 availability reads', () => {
     ],
     [
       'list_available_loaners',
-      { from: '2026-10-01T00:00:00.000Z', to: '2026-10-02T00:00:00.000Z', pageSize: 26 },
+      {
+        from: '2026-10-01T00:00:00.000Z',
+        to: '2026-10-02T00:00:00.000Z',
+        pageSize: 26,
+      },
     ],
     [
       'list_available_loaners',
