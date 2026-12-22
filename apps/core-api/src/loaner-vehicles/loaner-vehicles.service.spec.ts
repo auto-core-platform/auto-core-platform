@@ -881,9 +881,8 @@ describe('LoanerVehiclesService', () => {
     });
   });
   describe('workshop order must match customer and be open (AUT-2005)', () => {
-    // Fixed clock: the planned dates below must never be in the past (AUT-2006).
     beforeEach(() =>
-      setLoanerNowForTests(new Date('2026-12-20T00:00:00.000Z')),
+      setLoanerNowForTests(new Date('2026-12-20T10:00:00.000Z')),
     );
 
     const fleetVehicle = { id: 'lv-1', active: true, status: 'AVAILABLE' };
