@@ -208,7 +208,7 @@ export function WorkshopOrderPicker({
 
   const selectedOrder = orders.find((order) => order.id === value)
   const triggerLabel = formatTriggerLabel(selectedOrder, value, t('workshop:orderPicker.placeholder'), fallbackLabel)
-  const hasSelection = Boolean(selectedOrder || value)
+  const hasSelection = Boolean(value)
 
   return (
     <div className="flex min-w-0 items-center gap-1">
