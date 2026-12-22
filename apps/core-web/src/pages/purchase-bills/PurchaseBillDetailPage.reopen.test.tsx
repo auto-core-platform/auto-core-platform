@@ -20,6 +20,11 @@ vi.mock('@/features/purchase-bills/components/PurchaseBillLegalEntityField', () 
   PurchaseBillLegalEntityAssign: () => null,
 }))
 
+vi.mock('@/features/purchase-bills/hooks/usePurchaseTaxPolicy', async () => {
+  const { AT_TAX_POLICY } = await import('@/features/purchase-bills/bill-utils')
+  return { usePurchaseTaxPolicy: () => AT_TAX_POLICY }
+})
+
 const bill = {
   id: 'bill-1',
   vendor_id: 'vendor-1',
