@@ -57,7 +57,8 @@ function storedValue(vehicle: EditedVehicle, field: VehicleEditField): unknown {
 export function buildVehicleEdit(payload: CreateVehicleDto, base: EditedVehicle): UpdateVehicleDto | null {
     const before = buildVehiclePayload(formValuesFromVehicle(base), regulatoryFromVehicle(base), base.customer ?? null)
     const changed = (Object.keys(payload) as (keyof CreateVehicleDto)[]).filter(
-        (key) => key !== 'custom_fields' && payload[key] !== before[key],
+        // The dialog cannot change an owner the vehicle already has, so it never sends one then.
+        (key) => key !== 'custom_fields' && !(key === 'customer_id' && base.customer) && payload[key] !== before[key],
     ) as VehicleEditField[]
     if (changed.length === 0) return null
     return {

@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import deCommon from '../../../../../locales/de/common.json'
 import deVehicles from '../../../../../locales/de/vehicles.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import * as vehiclesApi from '@/api/vehicles'
@@ -51,6 +52,33 @@ describe('VehicleDialog edit by two people (AUT-3634)', () => {
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
     expect(mutateAsync.mock.calls[0][0].data).toEqual({ model: 'Dreier', expected_values: { model: 'Zweier' } })
+  })
+
+  it('never removes the owner when the dialog is reopened after a save that was cancelled while pending', async () => {
+    let succeed: () => void = () => undefined
+    mutateAsync.mockReturnValueOnce(new Promise((resolve) => { succeed = () => resolve({}) }))
+    const stored = vehicle({ vin: null })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <VehicleDialog vehicle={stored} trigger={<button type="button">open</button>} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'open' }))
+    type('Zweier', 'Dreier')
+    save()
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: deCommon.actions.cancel }))
+    await act(async () => succeed())
+
+    // Reopened before the refetched vehicle arrived.
+    fireEvent.click(screen.getByRole('button', { name: 'open' }))
+    type('Zweier', 'Vierer')
+    save()
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
+    expect(mutateAsync.mock.calls[1][0].data).toEqual({ model: 'Vierer', expected_values: { model: 'Zweier' } })
   })
 
   it('accepts the untouched old VIN after a colleague corrected it while the dialog is open', async () => {

@@ -158,6 +158,9 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         ownCreatedToast,
         finish: () => {
             handleOpenChange(false)
+            // An edit is refilled by closing; only a create starts over empty. Clearing the owner of an edit
+            // would send its removal on the next save (AUT-3634).
+            if (vehicle) return
             form.reset()
             setSelectedCustomer(resetCustomer)
         },

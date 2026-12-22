@@ -36,6 +36,12 @@ describe('vehicle edit payload (AUT-3634)', () => {
     })
   })
 
+  it('never sends the owner of a vehicle that has one, whatever the form holds', () => {
+    const withoutPick = buildVehiclePayload(formValuesFromVehicle(base), regulatoryFromVehicle(base), null)
+
+    expect(buildVehicleEdit(withoutPick, base)).toBeNull()
+  })
+
   it('reports only fields that someone else moved to a third value', () => {
     const edit = buildVehicleEdit({ ...unchanged(), model: 'Dreier', engine_code: 'CUUB', first_registration_date: '2020-02-02' }, base)!
     const current = { ...base, model: 'Vierer', engine_code: 'CUUB', first_registration_date: '2019-05-01T00:00:00.000Z' }
