@@ -398,6 +398,13 @@ function normalizeTask(task: RawWorkshopTask): WorkshopTask {
   }
 }
 
+/** The API answers in snake_case; readers use either spelling (AUT-3822). */
+function normalizeSchedule(order: RawWorkshopOrder) {
+  const start = order.scheduled_start_at ?? order.scheduledStartAt ?? null
+  const end = order.scheduled_end_at ?? order.scheduledEndAt ?? null
+  return { scheduled_start_at: start, scheduledStartAt: start, scheduled_end_at: end, scheduledEndAt: end }
+}
+
 export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
   return {
     ...order,
@@ -405,7 +412,7 @@ export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
     reportedIssue: order.reportedIssue ?? order.reported_issue ?? '',
     mechanicId: order.mechanicId ?? order.mechanic_id ?? null,
     mechanic_id: order.mechanic_id ?? order.mechanicId ?? null,
-    scheduled_start_at: order.scheduled_start_at ?? order.scheduledStartAt ?? null,
+    ...normalizeSchedule(order),
     bayId: order.bayId ?? order.bay_id ?? null,
     bay_id: order.bay_id ?? order.bayId ?? null,
     stagingLocationId: order.stagingLocationId ?? order.staging_location_id ?? null,

@@ -1136,19 +1136,20 @@ test.describe('AUT-1906 free slot search', () => {
   })
 })
 
+// The order detail answers in the API's own snake_case shape (AUT-3822).
 const MOVE_ORDER = {
   id: 'demo-202',
-  bayId: 'bay-demo-2',
-  scheduledStartAt: '2026-10-13T07:00:00.000Z',
-  scheduledEndAt: '2026-10-13T10:30:00.000Z',
+  bay_id: 'bay-demo-2',
+  scheduled_start_at: '2026-10-13T07:00:00.000Z',
+  scheduled_end_at: '2026-10-13T10:30:00.000Z',
 }
 
 // WO-DEMO-206 starts on 13.10. but is carried over into today's (14.10.) cell of Bay 3.
 const CARRIED_ORDER = {
   id: 'demo-206',
-  bayId: 'bay-demo-3',
-  scheduledStartAt: '2026-10-13T06:00:00.000Z',
-  scheduledEndAt: '2026-10-13T07:00:00.000Z',
+  bay_id: 'bay-demo-3',
+  scheduled_start_at: '2026-10-13T06:00:00.000Z',
+  scheduled_end_at: '2026-10-13T07:00:00.000Z',
 }
 
 const MOVE_ORDERS: Record<string, typeof MOVE_ORDER> = { [MOVE_ORDER.id]: MOVE_ORDER, [CARRIED_ORDER.id]: CARRIED_ORDER }
@@ -1268,7 +1269,7 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
       page,
       {
         pick: { name: 'Bay 3' },
-        patch: { bayId: 'bay-demo-3', scheduledStartAt: MOVE_ORDER.scheduledStartAt, scheduledEndAt: MOVE_ORDER.scheduledEndAt },
+        patch: { bayId: 'bay-demo-3', scheduledStartAt: MOVE_ORDER.scheduled_start_at, scheduledEndAt: MOVE_ORDER.scheduled_end_at },
         cell: /Bay 3, Di\., 13\. Okt/,
       },
       () => attach(page, testInfo, 'capacity-move-menu-open-de-1280'),
