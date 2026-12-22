@@ -8,6 +8,12 @@ import { parseOdometer } from '@/features/tyre-storage/odometer-input'
 import type { LastKnownOdometerResponse } from '@/api/workshop'
 import type { OdometerWarning } from '@/features/workshop/odometer-plausibility'
 
+const PROBLEM_KEYS = {
+  negative: 'orderIntake.odometerNegative',
+  too_large: 'orderIntake.odometerTooLarge',
+  format: 'orderIntake.odometerInvalid',
+} as const
+
 function LastKnownLine({ last }: { last: LastKnownOdometerResponse }) {
   const { t } = useTranslation('workshop')
   if (last.odometer == null) return null
@@ -50,7 +56,7 @@ export function IntakeOdometerField({ value, onChange, last, warning, confirmed,
       {last ? <LastKnownLine last={last} /> : null}
       {invalid ? (
         <span id={`${id}-error`} className="text-destructive text-xs">
-          {t(parsed.problem === 'negative' ? 'orderIntake.odometerNegative' : parsed.problem === 'too_large' ? 'orderIntake.odometerTooLarge' : 'orderIntake.odometerInvalid')}
+          {t(PROBLEM_KEYS[parsed.problem ?? 'format'])}
         </span>
       ) : null}
       {warning ? (
