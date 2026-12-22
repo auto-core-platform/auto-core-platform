@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings';
 import { DE_SHELL } from './helpers/de-shell';
@@ -109,15 +109,6 @@ const customersLink = (page: Page) =>
 /** The company row (desktop table) or card (phone list). */
 const company = (page: Page, name: string) => page.getByRole('main').getByText(name, { exact: true }).first();
 
-async function attach(page: Page, testInfo: TestInfo, name: string) {
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
-}
-
-async function shootCity(page: Page, testInfo: TestInfo, name: string) {
-  await city(page).scrollIntoViewIfNeeded();
-  await attach(page, testInfo, name);
-}
-
 /** Opens the second company and waits for its form, so that browser back has an entry to go to. */
 async function openSecond(page: Page) {
   await company(page, ZWEIG).click();
@@ -137,7 +128,8 @@ test.describe('AUT-3390 leaving right after typing with valid input', () => {
 
     await page.goBack();
     await expect(city(page)).toHaveValue('Graz');
-    await shootCity(page, testInfo, 'legal-entity-autosave-sidebar-return-de-1280');
+    await city(page).scrollIntoViewIfNeeded();
+      await testInfo.attach('legal-entity-autosave-sidebar-return-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
     expect(problems).toEqual([]);
   });
 
@@ -151,10 +143,12 @@ test.describe('AUT-3390 leaving right after typing with valid input', () => {
       await openSecond(page);
 
       await expect(dialogOf(page)).toHaveCount(0);
-      await shootCity(page, testInfo, `legal-entity-autosave-switch-other-unchanged-de-${width}`);
+      await city(page).scrollIntoViewIfNeeded();
+      await testInfo.attach(`legal-entity-autosave-switch-other-unchanged-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
       await company(page, ALPHA).click();
       await expect(city(page)).toHaveValue('Graz');
-      await shootCity(page, testInfo, `legal-entity-autosave-switch-old-saved-de-${width}`);
+      await city(page).scrollIntoViewIfNeeded();
+      await testInfo.attach(`legal-entity-autosave-switch-old-saved-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
       expect(patches.map((patch) => [patch.id, patch.body.addressCity])).toEqual([['le-a', 'Graz']]);
       expect(problems).toEqual([]);
     });
@@ -172,7 +166,8 @@ test.describe('AUT-3390 leaving right after typing with valid input', () => {
     expect(patches.map((patch) => [patch.id, patch.body.addressCity])).toEqual([['le-b', 'Steyr']]);
     await company(page, ZWEIG).click();
     await expect(city(page)).toHaveValue('Steyr');
-    await shootCity(page, testInfo, 'legal-entity-autosave-back-saved-de-1280');
+    await city(page).scrollIntoViewIfNeeded();
+      await testInfo.attach('legal-entity-autosave-back-saved-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
     expect(problems).toEqual([]);
   });
 
@@ -184,7 +179,8 @@ test.describe('AUT-3390 leaving right after typing with valid input', () => {
 
     await expect(city(page)).toHaveValue('Graz');
     expect(patches.map((patch) => [patch.id, patch.body.addressCity])).toContainEqual(['le-a', 'Graz']);
-    await shootCity(page, testInfo, 'legal-entity-autosave-reload-de-1280');
+    await city(page).scrollIntoViewIfNeeded();
+      await testInfo.attach('legal-entity-autosave-reload-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
 
@@ -193,9 +189,7 @@ test.describe('AUT-3390 leaving right after typing with input that cannot be sav
     await iban(page).fill('AT61 1904 3002 3457 3200');
   }
 
-  async function expectStay(page: Page, testInfo: TestInfo, name: string, path: RegExp) {
-    await expect(dialogOf(page)).toBeVisible();
-    await attach(page, testInfo, name);
+  async function stay(page: Page, path: RegExp) {
     await dialogOf(page).getByRole('button', { name: 'Hier bleiben' }).click();
     await expect(dialogOf(page)).toHaveCount(0);
     await expect(page).toHaveURL(path);
@@ -206,7 +200,9 @@ test.describe('AUT-3390 leaving right after typing with input that cannot be sav
     const { problems } = await setup(page);
     await typeInvalid(page);
     await customersLink(page).click();
-    await expectStay(page, testInfo, 'legal-entity-invalid-sidebar-dialog-de-1280', /\/le-a\/invoice-data$/);
+    await expect(dialogOf(page)).toBeVisible();
+    await testInfo.attach('legal-entity-invalid-sidebar-dialog-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    await stay(page, /\/le-a\/invoice-data$/);
     expect(problems).toEqual([]);
   });
 
@@ -218,7 +214,9 @@ test.describe('AUT-3390 leaving right after typing with input that cannot be sav
       const { patches, problems } = await setup(page);
       await typeInvalid(page);
       await company(page, ZWEIG).click();
-      await expectStay(page, testInfo, `legal-entity-invalid-switch-dialog-de-${width}`, /\/le-a\/invoice-data$/);
+      await expect(dialogOf(page)).toBeVisible();
+      await testInfo.attach(`legal-entity-invalid-switch-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await stay(page, /\/le-a\/invoice-data$/);
       expect(patches).toEqual([]);
       expect(problems).toEqual([]);
     });
@@ -229,7 +227,9 @@ test.describe('AUT-3390 leaving right after typing with input that cannot be sav
     await openSecond(page);
     await typeInvalid(page);
     await page.goBack();
-    await expectStay(page, testInfo, 'legal-entity-invalid-back-dialog-de-1280', /\/le-b\/invoice-data$/);
+    await expect(dialogOf(page)).toBeVisible();
+    await testInfo.attach('legal-entity-invalid-back-dialog-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    await stay(page, /\/le-b\/invoice-data$/);
 
     await page.goBack();
     await dialogOf(page).getByRole('button', { name: 'Verlassen' }).click();
@@ -244,7 +244,9 @@ test.describe('AUT-3390 leaving right after typing with input that cannot be sav
     await sections.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.sections['invoice-data'] }).click();
     await typeInvalid(page);
     await page.goBack();
-    await expectStay(page, testInfo, 'legal-entity-invalid-back-after-section-de-1280', /\/le-a\/invoice-data$/);
+    await expect(dialogOf(page)).toBeVisible();
+    await testInfo.attach('legal-entity-invalid-back-after-section-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    await stay(page, /\/le-a\/invoice-data$/);
     expect(problems).toEqual([]);
   });
 
@@ -252,7 +254,7 @@ test.describe('AUT-3390 leaving right after typing with input that cannot be sav
     await setup(page);
     await typeInvalid(page);
     await expect(page.locator('#seller-iban-error')).toBeVisible();
-    await attach(page, testInfo, 'legal-entity-invalid-reload-de-1280');
+    await testInfo.attach('legal-entity-invalid-reload-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
     const prompt = page.waitForEvent('dialog');
     void page.evaluate(() => window.location.reload());
@@ -267,7 +269,7 @@ test.describe('AUT-3390 leaving right after typing with input that cannot be sav
     await page.getByLabel(fields.paymentTermsDays).fill('');
     await company(page, ZWEIG).click();
     await expect(dialogOf(page)).toBeVisible();
-    await attach(page, testInfo, 'legal-entity-invalid-payment-days-dialog-de-1280');
+    await testInfo.attach('legal-entity-invalid-payment-days-dialog-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('WHEN saving fails on leaving THEN a dialog asks instead of dropping the city', async ({ page }, testInfo) => {
@@ -276,7 +278,7 @@ test.describe('AUT-3390 leaving right after typing with input that cannot be sav
     await company(page, ZWEIG).click();
     await expect(dialogOf(page)).toBeVisible();
     await expect(page.getByText(DE_COMMON.documentSave.error).first()).toBeVisible();
-    await attach(page, testInfo, 'legal-entity-save-failed-dialog-de-1280');
+    await testInfo.attach('legal-entity-save-failed-dialog-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
     await expect(page).toHaveURL(/\/le-a\/invoice-data$/);
     expect(patches.map((patch) => patch.id)).toEqual(['le-a']);
     expect(problems).toEqual([]);
