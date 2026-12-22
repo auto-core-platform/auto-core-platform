@@ -341,13 +341,11 @@ export class OnlineBookingRetentionService {
       where: { tenant_id: tenantId },
       select: { id: true },
     });
-    const anySite = {
-      OR: [{ site_id: { in: sites.map((s) => s.id) } }, { site_id: null }],
-    };
+    const siteIds = sites.map((s) => s.id);
     const order = await tx.workshopOrder.findFirst({
       where: {
         tenant_id: tenantId,
-        ...anySite,
+        OR: [{ site_id: { in: siteIds } }, { site_id: null }],
         ...(request.attachedOrderId
           ? { id: request.attachedOrderId }
           : { online_booking_request_id: requestId }),
@@ -360,7 +358,11 @@ export class OnlineBookingRetentionService {
     }
     const line = `${ORDER_MESSAGE_PREFIX}${text}`;
     await tx.workshopOrder.updateMany({
-      where: { id: order.id, tenant_id: tenantId, ...anySite },
+      where: {
+        id: order.id,
+        tenant_id: tenantId,
+        OR: [{ site_id: { in: siteIds } }, { site_id: null }],
+      },
       data: { notes: order.notes ? `${order.notes}\n${line}` : line },
     });
   }
