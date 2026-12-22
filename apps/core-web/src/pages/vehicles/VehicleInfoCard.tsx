@@ -19,6 +19,7 @@ import { VehicleGewaehrleistungSection } from '@/components/vehicles/VehicleGewa
 import { VehiclePickerlSection } from '@/components/vehicles/VehiclePickerlSection'
 import { VIN_LENGTH, normalizeVin, vinProblem } from '@/components/vehicles/vehicle-vin'
 import { describeVinSaveError } from '@/components/vehicles/vehicle-vin-duplicate'
+import { PickerlAnnualField } from '@/components/vehicles/PickerlAnnualField'
 import { VehicleRegulatorySection } from '@/components/vehicles/VehicleRegulatorySection'
 import type { VehicleNovaClass } from '@/components/vehicles/VehicleRegulatorySection'
 import {
@@ -233,6 +234,10 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
         {plateSave.notice}
 
         <CapabilityGate capability="pickerl57a">
+          <PickerlAnnualField
+            checked={vehicle.pickerl_annual === true}
+            onChange={(pickerl_annual) => saveRegulatoryField({ pickerl_annual })}
+          />
           <VehiclePickerlSection vehicleId={vehicle.id} pickerlDue={vehicle.pickerl_due} />
         </CapabilityGate>
 

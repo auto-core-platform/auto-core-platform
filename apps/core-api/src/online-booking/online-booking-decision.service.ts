@@ -636,6 +636,8 @@ export class OnlineBookingDecisionService {
           siteId,
           request,
           dto.attachToOrderId,
+          // The customer's own wish, before any window override rewrote the request.
+          claimed.scheduled_start_at,
           now,
         );
       }
@@ -716,7 +718,7 @@ export class OnlineBookingDecisionService {
 
   /**
    * The requested plate already has a live order: the request is closed as accepted without a second order. Its
-   * wish goes into the order notes and the mail names the order's appointment. The hold is released with the
+   * wish goes into the order notes and the mail names the order's appointment and the dropped time. The hold is released with the
    * status change, like any other accept.
    */
   private async attachToOrder(
@@ -725,6 +727,7 @@ export class OnlineBookingDecisionService {
     siteId: string,
     request: HeldRequest,
     orderId: string,
+    wishAt: Date,
     now: Date,
   ): Promise<{
     orderId: string;
@@ -772,11 +775,14 @@ export class OnlineBookingDecisionService {
       tenantId,
       siteId,
       requestId: request.id,
-      // An appointment that has passed is not announced; the mail then names no time.
-      startAt:
-        order.scheduled_start_at && order.scheduled_start_at > now
-          ? order.scheduled_start_at
-          : null,
+      attached: {
+        // An appointment that has passed is not announced; the time is then still to be agreed.
+        appointmentAt:
+          order.scheduled_start_at && order.scheduled_start_at > now
+            ? order.scheduled_start_at
+            : null,
+        wishAt,
+      },
     });
     return { orderId: order.id, orderNumber: order.order_number, mail };
   }

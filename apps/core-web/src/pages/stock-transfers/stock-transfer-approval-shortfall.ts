@@ -1,4 +1,6 @@
 import type { StockTransfer } from '@/api/stock-transfers'
+import { formatQuantityInput } from '@/lib/format'
+import { parseGermanQuantity } from '@/lib/german-quantity'
 
 type TransferLine = StockTransfer['lines'][number]
 
@@ -31,7 +33,8 @@ export function findApprovalShortfalls(
   if (transfer.status !== 'REQUESTED') return []
   return transfer.lines.flatMap((line) => {
     if (line.availableQty == null) return []
-    const requested = Number(approveQtyByLine[line.id] ?? line.requestedQty)
+    const typed = approveQtyByLine[line.id]
+    const requested = typed === undefined ? Number(line.requestedQty) : parseGermanQuantity(typed)
     const available = shippableQty(line)
     return Number.isFinite(requested) && available < requested ? [{ line, requested, available }] : []
   })
@@ -39,5 +42,5 @@ export function findApprovalShortfalls(
 
 /** "Approve what is available": quantity overrides per short position, for the approve action to merge in. */
 export function buildPartialApprovalQty(shortfalls: ApprovalShortfall[]): Record<string, string> {
-  return Object.fromEntries(shortfalls.map((entry) => [entry.line.id, String(entry.available)]))
+  return Object.fromEntries(shortfalls.map((entry) => [entry.line.id, formatQuantityInput(entry.available)]))
 }

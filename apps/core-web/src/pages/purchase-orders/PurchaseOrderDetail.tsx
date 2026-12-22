@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -198,12 +198,34 @@ async function markPurchaseOrderSent(
   t: TFunction<"finance">,
 ) {
   const pendingSave = lineEditing.flushPendingEdit();
-  if (pendingSave) await pendingSave;
+  if (pendingSave && !(await pendingSave)) return;
   toast.promise(markAsSent.mutateAsync(orderId), {
     loading: t("purchaseOrders.detail.toast.markingSent"),
     success: t("purchaseOrders.detail.toast.markedSent"),
     error: t("purchaseOrders.detail.toast.markSentFailed"),
   });
+}
+
+/** "Mark as sent" counts as pending from the click on, including the wait for a quantity save. */
+function useMarkAsSent(
+  lineEditing: ReturnType<typeof usePurchaseOrderLineEditing>,
+  t: TFunction<"finance">,
+) {
+  const markAsSent = useMarkPOSent();
+  const [isWaiting, setWaiting] = useState(false);
+  const busyRef = useRef(false);
+  const run = async (orderId: string) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setWaiting(true);
+    try {
+      await markPurchaseOrderSent(orderId, lineEditing, markAsSent, t);
+    } finally {
+      busyRef.current = false;
+      setWaiting(false);
+    }
+  };
+  return { run, isPending: isWaiting || markAsSent.isPending };
 }
 
 function PurchaseOrderCancelledNote({ po }: { po: PurchaseOrder }) {
@@ -226,7 +248,6 @@ export default function PurchaseOrderDetail() {
   }, []);
 
   const { id } = useParams<{ id: string }>();
-  const markAsSent = useMarkPOSent();
   const { data: po, isLoading, error } = usePurchaseOrder(id!);
   useDocumentTitle(po?.order_number);
   const [isReceiveDialogOpen, setIsReceiveDialogOpen] = useState(false);
@@ -239,6 +260,7 @@ export default function PurchaseOrderDetail() {
     onMerged: mergeFeedback.triggerMergeFeedback,
   });
   const lineEditing = usePurchaseOrderLineEditing(po, id);
+  const markAsSent = useMarkAsSent(lineEditing, t);
   const editAccess = usePurchaseOrderActionParams(
     po,
     setIsReceiveDialogOpen,
@@ -256,8 +278,7 @@ export default function PurchaseOrderDetail() {
   });
   if (loadState || !po) return loadState;
 
-  const handleMarkAsSent = () =>
-    markPurchaseOrderSent(po.id, lineEditing, markAsSent, t);
+  const handleMarkAsSent = () => void markAsSent.run(po.id);
 
   return (
     <div className="space-y-8">

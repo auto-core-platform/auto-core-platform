@@ -511,6 +511,7 @@
       "allVendors": "All vendors",
       "brandFilter": "Filter by brand",
       "brandAll": "All brands",
+      "selectedVendor": "Supplier: {{name}}",
       "noVendors": "No vendors yet.",
       "noMatch": "No vendor found.",
       "createButton": "Create purchase order"
@@ -601,6 +602,7 @@
         "updateCostFailed": "Unit cost could not be saved",
         "invalidQuantity": "Invalid quantity",
         "quantityUpdated": "Quantity updated to {{qty}}",
+        "quantityNotSaved": "Quantity not saved. Please check the line.",
         "updateItemFailed": "Failed to update item",
         "itemAdded": "Item added to PO",
         "addItemFailed": "Failed to add item",
@@ -1150,6 +1152,16 @@
         },
         "change": "{{field}} changed on {{date}} by {{actor}}: {{from}} → {{to}}",
         "unknownActor": "unknown"
+      },
+      "conflict": {
+        "title": "Changed meanwhile by {{actor}}",
+        "unknownActor": "someone else",
+        "current": "{{field}} now: {{value}}",
+        "empty": "empty",
+        "resaveHint": "Saving again applies your input.",
+        "loadFailed": "New values not loaded. Reload the page.",
+        "mergedHint": "Merged. Check and save again.",
+        "noChanges": "No changes"
       }
     },
     "dialog": {

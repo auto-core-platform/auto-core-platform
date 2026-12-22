@@ -14602,6 +14602,28 @@
         "tags": [
           "Workshop"
         ]
+      },
+      "delete": {
+        "operationId": "WorkshopController_revertVehicleHandover",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
       }
     },
     "/api/workshop/orders/{id}/reschedule-notice": {
@@ -30750,7 +30772,7 @@
             }
           }
         },
-        "summary": "Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING)",
+        "summary": "Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING, or SALES with the payment right)",
         "tags": [
           "Settlement"
         ]
@@ -30789,7 +30811,7 @@
             }
           }
         },
-        "summary": "Record a cash or card payment, full or part, on an issued invoice (OWNER/ADMIN)",
+        "summary": "Record a cash or card payment, full or part, on an issued invoice (OWNER/ADMIN; SALES with the payment right)",
         "tags": [
           "Settlement"
         ]
@@ -40859,6 +40881,17 @@
           "matchedOn"
         ]
       },
+      "VendorExpectedDto": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
       "UpdateVendorDto": {
         "type": "object",
         "properties": {
@@ -40867,6 +40900,9 @@
             "items": {
               "$ref": "#/components/schemas/VendorContactDto"
             }
+          },
+          "expected": {
+            "$ref": "#/components/schemas/VendorExpectedDto"
           }
         }
       },
@@ -41582,6 +41618,7 @@
         "enum": [
           "TOLERANCE_MONTH_KEPT",
           "ANNUAL_BY_VEHICLE_AGE",
+          "ANNUAL_VEHICLE",
           "INTERVAL_FROM_INSPECTION"
         ]
       },
@@ -42116,6 +42153,10 @@
           "nova_class": {
             "type": "string",
             "nullable": true
+          },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (AUT-3664)."
           },
           "emission_class": {
             "type": "string",
@@ -51184,6 +51225,10 @@
             "type": "string",
             "nullable": true
           },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (AUT-3664)."
+          },
           "emission_class": {
             "type": "string",
             "nullable": true
@@ -51503,6 +51548,10 @@
             "type": "string",
             "nullable": true
           },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (AUT-3664)."
+          },
           "emission_class": {
             "type": "string",
             "nullable": true
@@ -51780,6 +51829,10 @@
           "nova_class": {
             "type": "string",
             "nullable": true
+          },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (AUT-3664)."
           },
           "emission_class": {
             "type": "string",
@@ -52554,6 +52607,12 @@
             "type": "string",
             "nullable": true
           },
+          "pickupPromisedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Pickup time promised to the customer (AUT-3739)."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -52599,6 +52658,12 @@
             "format": "date-time",
             "type": "string",
             "description": "Last order update, used as the completion time."
+          },
+          "pickupPromisedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Pickup time promised to the customer (AUT-3739)."
           }
         },
         "required": [
@@ -52654,6 +52719,16 @@
               "ALL",
               "OPEN_TASKS_ONLY"
             ]
+          },
+          "expectedMechanicId": {
+            "type": "string",
+            "description": "Mechanic the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check.",
+            "nullable": true
+          },
+          "expectedBayId": {
+            "type": "string",
+            "description": "Bay the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check.",
+            "nullable": true
           }
         },
         "required": [
@@ -65315,6 +65390,10 @@
             "nullable": true,
             "description": "Emission class (e.g. Euro 6d)"
           },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t)."
+          },
           "make": {
             "type": "string"
           },
@@ -65613,6 +65692,10 @@
             "type": "string",
             "nullable": true,
             "description": "Emission class (e.g. Euro 6d)"
+          },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t)."
           },
           "make": {
             "type": "string"
@@ -69651,6 +69734,9 @@
           "isActive": {
             "type": "boolean"
           },
+          "canCollectPayment": {
+            "type": "boolean"
+          },
           "invitationStatus": {
             "type": "string",
             "enum": [
@@ -69676,6 +69762,7 @@
           "email",
           "role",
           "isActive",
+          "canCollectPayment",
           "invitationStatus",
           "createdAt",
           "updatedAt"
@@ -69784,6 +69871,9 @@
           "isActive": {
             "type": "boolean"
           },
+          "canCollectPayment": {
+            "type": "boolean"
+          },
           "invitationStatus": {
             "type": "string",
             "enum": [
@@ -69818,6 +69908,7 @@
           "email",
           "role",
           "isActive",
+          "canCollectPayment",
           "invitationStatus",
           "createdAt",
           "updatedAt",
@@ -69851,6 +69942,10 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "canCollectPayment": {
+            "type": "boolean",
+            "description": "Right to collect cash and card payments; only kept for SALES members."
           }
         }
       },
@@ -70143,6 +70238,12 @@
             "nullable": true,
             "example": "Oil Filter"
           },
+          "unit": {
+            "type": "string",
+            "nullable": true,
+            "example": "pcs",
+            "description": "Unit of the part; decides whole pieces vs. decimals."
+          },
           "requestedQty": {
             "type": "string",
             "example": "5.000"
@@ -70216,6 +70317,7 @@
           "catalogItemId",
           "sku",
           "name",
+          "unit",
           "requestedQty",
           "approvedQty",
           "shippedQty",
