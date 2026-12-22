@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { OnlineBookingRequestService } from '../src/online-booking/online-booking-request.service.js';
 import {
@@ -13,6 +13,10 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { WorkshopPlannerService } from '../src/workshop/workshop-planner.service.js';
 import { zonedWallClockToUtc } from '../src/workshop/workshop-planner.time.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  clearCodeMailCounters,
+  solveAltcha,
+} from './helpers/online-booking-public.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
@@ -74,35 +78,6 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
   let adminToken: string;
 
   const api = (path: string) => `/api/public/online-booking/${slug}${path}`;
-
-  async function solveAltcha(): Promise<string> {
-    const res = await request(app.getHttpServer())
-      .get(api('/altcha-challenge'))
-      .expect(200);
-    const { challenge, salt, signature, maxnumber } = res.body as {
-      challenge: string;
-      salt: string;
-      signature: string;
-      maxnumber: number;
-    };
-    for (let number = 0; number <= maxnumber; number += 1) {
-      if (
-        createHash('sha256').update(`${salt}${number}`).digest('hex') ===
-        challenge
-      ) {
-        return Buffer.from(
-          JSON.stringify({
-            algorithm: 'SHA-256',
-            challenge,
-            number,
-            salt,
-            signature,
-          }),
-        ).toString('base64');
-      }
-    }
-    throw new Error('challenge not solvable');
-  }
 
   function submitBody(altcha: string, email: string, plate: string) {
     return {
@@ -186,6 +161,7 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
       { productionErrorFilter: true },
     );
     basePrisma = app.get(PrismaService);
+    await clearCodeMailCounters(app);
     tenant = await createTestTenant(basePrisma, 'aut1151');
     tenantId = tenant.tenantId;
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
@@ -237,7 +213,7 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
     const slot = slotAt(3, 10);
     expect(await freeSlotStarts(slot, 60)).toContain(slot.getTime());
 
-    const altcha = await solveAltcha();
+    const altcha = await solveAltcha(app, api('/altcha-challenge'));
     const submitted = await request(app.getHttpServer())
       .post(api('/requests'))
       .send(submitBody(altcha, 'one@example.com', 'W 111 AA'))
@@ -507,7 +483,7 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
       .expect(400);
     expect(forged.body.code).toBe('ONLINE_BOOKING_CAPTCHA_INVALID');
 
-    const altcha = await solveAltcha();
+    const altcha = await solveAltcha(app, api('/altcha-challenge'));
     await request(app.getHttpServer())
       .post(api('/requests'))
       .send(submitBody(altcha, 'x@example.com', 'W 601 AA'))
@@ -535,7 +511,7 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
   });
 
   it('Flag off or unknown slug is a 404, not a hold', async () => {
-    const altcha = await solveAltcha();
+    const altcha = await solveAltcha(app, api('/altcha-challenge'));
     await request(app.getHttpServer())
       .post('/api/public/online-booking/no-such-slug/requests')
       .send(submitBody(altcha, 'n@example.com', 'W 701 AA'))

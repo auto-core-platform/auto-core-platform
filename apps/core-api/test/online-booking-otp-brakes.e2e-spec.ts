@@ -1,12 +1,15 @@
 import { INestApplication } from '@nestjs/common';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { OnlineBookingMailBrakes } from '../src/online-booking/online-booking-mail-brakes.js';
 import { OnlineBookingRequestExpiryService } from '../src/online-booking/online-booking-request-expiry.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
-import { zonedWallClockToUtc } from '../src/workshop/workshop-planner.time.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  nextBookableSlot,
+  solveAltcha,
+} from './helpers/online-booking-public.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
@@ -23,22 +26,6 @@ type Workshop = {
   typeId: string;
   prisma: PrismaService;
 };
-
-/** The next weekday at least three days ahead, 10:00 Vienna: clears the 24 h lead time. */
-function slot(): Date {
-  const day = new Date(Date.now() + 3 * 86_400_000);
-  while ([0, 6].includes(day.getUTCDay())) {
-    day.setUTCDate(day.getUTCDate() + 1);
-  }
-  return zonedWallClockToUtc(
-    'Europe/Vienna',
-    day.getUTCFullYear(),
-    day.getUTCMonth() + 1,
-    day.getUTCDate(),
-    10,
-    0,
-  );
-}
 
 /** A fresh address per scenario: the recipient counters are platform-wide and outlive the tenant. */
 const address = () => `brake-${randomUUID().slice(0, 12)}@example.com`;
@@ -83,41 +70,12 @@ describe('Online booking code mail brakes (AUT-3783 e2e)', () => {
     return { tenantId, siteId, slug, typeId: type.id, prisma };
   }
 
-  async function solveAltcha(workshop: Workshop): Promise<string> {
-    const res = await request(app.getHttpServer())
-      .get(api(workshop, '/altcha-challenge'))
-      .expect(200);
-    const { challenge, salt, signature, maxnumber } = res.body as {
-      challenge: string;
-      salt: string;
-      signature: string;
-      maxnumber: number;
-    };
-    for (let number = 0; number <= maxnumber; number += 1) {
-      if (
-        createHash('sha256').update(`${salt}${number}`).digest('hex') ===
-        challenge
-      ) {
-        return Buffer.from(
-          JSON.stringify({
-            algorithm: 'SHA-256',
-            challenge,
-            number,
-            salt,
-            signature,
-          }),
-        ).toString('base64');
-      }
-    }
-    throw new Error('challenge not solvable');
-  }
-
   async function submit(
     email: string,
     workshop = own,
     ip = '203.0.113.10',
   ): Promise<string> {
-    const altcha = await solveAltcha(workshop);
+    const altcha = await solveAltcha(app, api(workshop, '/altcha-challenge'));
     const res = await request(app.getHttpServer())
       .post(api(workshop, '/requests'))
       .set('X-Forwarded-For', ip)
@@ -318,7 +276,7 @@ describe('Online booking code mail brakes (AUT-3783 e2e)', () => {
     await request(app.getHttpServer())
       .post(api(own, `/requests/${requestId}/verify`))
       .set('Idempotency-Key', `key-${randomUUID()}`)
-      .send({ code, slotStartAt: slot().toISOString() })
+      .send({ code, slotStartAt: nextBookableSlot().toISOString() })
       .expect(200);
   });
 
