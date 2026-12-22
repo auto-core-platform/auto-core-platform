@@ -146,7 +146,7 @@ test('WHEN the page is reloaded with waiting quantities THEN they are still ther
   await expect(page.getByTestId('inventory-count-queue')).toBeHidden()
 })
 
-test('WHEN the answer to a send is lost THEN the resend writes no second entry', async ({ page }) => {
+test('WHEN the answer to a send is lost THEN the resend writes no second entry', async ({ page }, testInfo) => {
   const { server } = await openCount(page)
   server.loseAnswers = true
   await enter(page, 0, '4')
@@ -160,6 +160,7 @@ test('WHEN the answer to a send is lost THEN the resend writes no second entry',
   await expect.poll(() => server.requests.length).toBeGreaterThan(1)
   expect(new Set(server.requests.map((request) => request.clientEntryId)).size).toBe(1)
   expect(server.entries.size).toBe(1)
+  await testInfo.attach('inventory-count-offline-resent-once-de-390', { body: await page.getByTestId('inventory-count-line').first().screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN the server refuses a waiting quantity THEN it stays visible as not saved until discarded', async ({ page }, testInfo) => {
