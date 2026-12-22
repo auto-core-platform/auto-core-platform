@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
@@ -8,6 +8,7 @@ import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { generatePath, Link } from 'react-router-dom'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { useInventory } from '@/api/inventory'
 import type { InventoryCount, InventoryCountEntry, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -16,14 +17,19 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { filterLines, isAssumedZero, lineDifference, lineDifferenceValue, movedSinceOpen, pageOfLines, sortLines, valuationApplies, type LineFilter, type LineSort } from './inventory-count-logic'
+import { useOpenAddLineWithItem } from './InventoryCountAddLineControl'
 import { InventoryCountDifferenceSummary } from './InventoryCountDifferenceSummary'
 import { RecountCheckbox, RecountSelectionBar, useRecountSelection, type RecountSelection } from './InventoryCountRecountSelection'
 import { InventoryCountSessionTime, parseSessionCountedAt } from './InventoryCountSessionTime'
+import { QueuedLineMark } from './InventoryCountEntryQueueNotice'
+import type { QueuedCountEntry, SubmitOutcome } from './inventory-count-entry-queue'
 
 type LineActions = {
   canEnter: boolean
   isWriting: boolean
-  onEnter: (lineId: string, quantity: number, countedAt?: string) => Promise<unknown>
+  onEnter: (line: InventoryCountLine, quantity: number, countedAt?: string) => Promise<SubmitOutcome>
+  /** Quantities of this count that the server does not have yet. */
+  queued: readonly QueuedCountEntry[]
   count: Pick<InventoryCount, 'id' | 'status' | 'countNumber'> & { openedAt?: string | null }
   canRequestRecount: boolean
   onRequestRecount: (lineIds: string[]) => Promise<unknown>
@@ -87,12 +93,17 @@ function EntryForm({ line, actions, onEntered }: { line: InventoryCountLine; act
       toast.error(t('inventory:inventoryCounts.detail.invalidQuantity'))
       return
     }
+    const typed = value
+    const details = { sku: line.sku, location: line.locationCode, quantity: formatNumber(quantity) }
+    // The queue holds the quantity from here on, so the field is free for the next one.
+    setValue('')
     try {
-      await actions.onEnter(line.id, quantity)
-      setValue('')
-      toast.success(t('inventory:inventoryCounts.detail.entered', { sku: line.sku, location: line.locationCode, quantity: formatNumber(quantity) }))
+      const outcome = await actions.onEnter(line, quantity)
+      if (outcome === 'saved') toast.success(t('inventory:inventoryCounts.detail.entered', details))
+      else toast.warning(t('inventory:inventoryCounts.queue.kept', details))
       onEntered(line.id)
     } catch (error: unknown) {
+      setValue((current) => current || typed)
       toast.error(getErrorMessage(error, t('inventory:inventoryCounts.errors.entryFailed')))
     }
   }
@@ -341,6 +352,7 @@ function LineCard({ line, actions, valued, active, onEntered, selection }: { lin
         </p>
       ) : null}
       <ImplausibleNotice implausible={line.implausible} canEnter={actions.canEnter} />
+      <QueuedLineMark lineId={line.id} queued={actions.queued} />
       {actions.canRequestRecount ? (
         <div className="flex flex-wrap items-center gap-3">
           <RecountCheckbox line={line} selection={selection} />
@@ -402,6 +414,40 @@ function PageNav({ view, onPage }: { view: { page: number; pageCount: number }; 
     </div>
   )
 }
+
+/** When the search finds no line in this count, looks up the tenant catalog and offers adding a known part. */
+function NotInCountPrompt({ search, lines, canEnter }: { search: string; lines: readonly InventoryCountLine[]; canEnter: boolean }) {
+  const { t } = useTranslation('inventory')
+  const openAddLine = useOpenAddLineWithItem()
+  const trimmed = search.trim()
+  const enabled = canEnter && trimmed.length > 0
+  const { data, isFetching } = useInventory({ search: trimmed, pageSize: 5 }, { enabled })
+  const lineItemIds = useMemo(() => new Set(lines.map((line) => line.catalogItemId)), [lines])
+  const unlisted = useMemo(() => (data?.data ?? []).filter((item) => !lineItemIds.has(item.id)), [data?.data, lineItemIds])
+  if (!enabled || isFetching || unlisted.length === 0) return null
+  return (
+    <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-sm" role="status" data-testid="inventory-count-not-in-count">
+      <p className="font-medium">{t('inventoryCounts.detail.notInCount')}</p>
+      <ul className="divide-y divide-border">
+        {unlisted.map((item) => (
+          <li key={item.id}>
+            <button
+              type="button"
+              className="flex min-h-11 w-full items-center justify-between gap-2 px-2 py-2 text-left text-sm hover:bg-muted/50"
+              onClick={() => openAddLine({ id: item.id, sku: item.sku, name: item.name, unit: item.unit })}
+            >
+              <span className="min-w-0 truncate">
+                <span className="font-medium">{item.sku}</span> <span className="text-muted-foreground">{item.name}</span>
+              </span>
+              <span className="shrink-0 font-medium text-primary">{t('inventoryCounts.detail.addMissingLine')}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 
 function LinesToolbar({
   search,
@@ -466,6 +512,7 @@ function LinesToolbar({
   )
 }
 
+
 function LinesList({
   rows,
   listRef,
@@ -474,6 +521,7 @@ function LinesList({
   activeId,
   onEntered,
   selection,
+  emptyHint,
 }: {
   rows: readonly InventoryCountLine[]
   listRef: RefObject<HTMLUListElement | null>
@@ -482,10 +530,16 @@ function LinesList({
   activeId: string | null
   onEntered: (lineId: string) => void
   selection: RecountSelection
+  emptyHint: ReactNode
 }) {
   const { t } = useTranslation('inventory')
   if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground">{t('inventoryCounts.detail.noMatches')}</p>
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">{t('inventoryCounts.detail.noMatches')}</p>
+        {emptyHint}
+      </div>
+    )
   }
   return (
     <ul ref={listRef} className="space-y-3">
@@ -501,7 +555,7 @@ function useSessionLineActions(actions: LineActions, countedAtInput: string): Li
   return useMemo<LineActions>(
     () => ({
       ...actions,
-      onEnter: (lineId, quantity) => actions.onEnter(lineId, quantity, countedAt),
+      onEnter: (line, quantity) => actions.onEnter(line, quantity, countedAt),
     }),
     [actions, countedAt],
   )
@@ -567,9 +621,17 @@ export function InventoryCountLines({
         }}
         valued={valued}
       />
-      <LinesList rows={view.rows} listRef={listRef} actions={sessionActions} valued={valued} activeId={scan.activeId} onEntered={backToSearch} selection={selection} />
+      <LinesList
+        rows={view.rows}
+        listRef={listRef}
+        actions={sessionActions}
+        valued={valued}
+        activeId={scan.activeId}
+        onEntered={backToSearch}
+        selection={selection}
+        emptyHint={<NotInCountPrompt search={search} lines={lines} canEnter={actions.canEnter} />}
+      />
       <PageNav view={view} onPage={setPage} />
     </div>
   )
 }
-

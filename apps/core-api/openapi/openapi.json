@@ -2712,7 +2712,23 @@
         "operationId": "PurchaseInvoiceController_duplicateCheck",
         "parameters": [
           {
+            "name": "amount",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "excludeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invoiceDate",
             "required": false,
             "in": "query",
             "schema": {
@@ -2744,7 +2760,8 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "duplicate"
+                    "duplicate",
+                    "similar"
                   ],
                   "properties": {
                     "duplicate": {
@@ -2762,6 +2779,30 @@
                           "type": "string"
                         }
                       }
+                    },
+                    "similar": {
+                      "nullable": true,
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "vendorInvoiceNumber",
+                        "invoiceDate",
+                        "totalAmount"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "vendorInvoiceNumber": {
+                          "type": "string"
+                        },
+                        "invoiceDate": {
+                          "type": "string"
+                        },
+                        "totalAmount": {
+                          "type": "number"
+                        }
+                      }
                     }
                   }
                 }
@@ -2769,7 +2810,7 @@
             }
           }
         },
-        "summary": "Existing bill of the vendor with the same vendor bill number",
+        "summary": "Existing bill of the vendor with the same or a similar vendor bill number",
         "tags": [
           "PurchaseInvoice"
         ]
@@ -36756,7 +36797,7 @@
           "locationId": {
             "type": "string",
             "format": "uuid",
-            "description": "Free-stock bin for unlinked or released items. Required when a linked reservation slice was released."
+            "description": "Free-stock bin for unlinked or released items. Defaults to the general bin of the target warehouse."
           },
           "overDelivery": {
             "type": "string",
@@ -60471,6 +60512,10 @@
             "type": "boolean",
             "description": "True while open part lines or reservations block completing the task (same gate as the complete endpoint)."
           },
+          "hasPickerlChecklist": {
+            "type": "boolean",
+            "description": "True when the task carries the §57a preparation checklist (independent of the task title). Completion needs a verdict on every point."
+          },
           "mediaIds": {
             "description": "Ids of the media this mechanic uploaded for the task that no finding carries yet.",
             "type": "array",
@@ -69641,6 +69686,16 @@
           "itemName": {
             "type": "string"
           },
+          "ean": {
+            "type": "string",
+            "nullable": true
+          },
+          "oemNormalized": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "locationId": {
             "type": "string"
           },
@@ -69731,6 +69786,7 @@
           "catalogItemId",
           "sku",
           "itemName",
+          "oemNormalized",
           "locationId",
           "locationCode",
           "addedOnScanner",
@@ -69993,6 +70049,15 @@
           "countedAt": {
             "type": "string",
             "description": "Optional count timestamp (ISO 8601). Defaults to now; must lie between openedAt and now."
+          },
+          "clientEntryId": {
+            "type": "string",
+            "description": "Client id of this entry. Sending it again writes no second entry.",
+            "format": "uuid"
+          },
+          "queued": {
+            "type": "boolean",
+            "description": "True when the entry waited on the device. It is refused if the line has a newer count or recount request."
           }
         },
         "required": [

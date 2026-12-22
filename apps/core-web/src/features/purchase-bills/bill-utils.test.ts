@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { UnbilledReceiptItem } from '@/api/types'
 import {
+  billMatchAmount,
   calculateTotalDifference,
   formatDocumentTotalInput,
   parseDocumentTotal,
@@ -26,6 +27,10 @@ import {
   taxDefaultsForVendor,
   taxRateOptions,
   toLocalDateIsoString,
+  hasUnreadableAmount,
+  isUnreadableAmount,
+  unitCostInputValue,
+  unitCostUpdates,
 } from './bill-utils'
 import type { BillLine } from './types'
 
@@ -530,5 +535,51 @@ describe('summarizeReceiptInBill', () => {
 
   it('returns zeros when the receipt is not in the bill', () => {
     expect(summarizeReceiptInBill([], 'po-1', new Map())).toEqual({ lineCount: 0, quantity: 0, amount: 0, units: [] })
+  })
+})
+
+describe('billMatchAmount (AUT-3253)', () => {
+  const line = { quantity: 3, unitCost: 0.29, taxRate: 20, taxCode: 'DOMESTIC' } as BillLine
+
+  it('takes the typed paper total first', () => {
+    expect(billMatchAmount('99,90', [line])).toBe(99.9)
+  })
+
+  it('else sums the lines with VAT rounded per line, none for non-domestic codes', () => {
+    expect(billMatchAmount('', [line, { ...line, taxCode: 'REVERSE_CHARGE' }])).toBe(1.91)
+  })
+
+  it('is null without any amount', () => {
+    expect(billMatchAmount('', [])).toBeNull()
+  })
+})
+
+describe('amount input (AUT-3252)', () => {
+  it.each([['1.234,56', 1234.56], ['1234,56', 1234.56], ['3.000', 3000], ['2.500', 2500], ['1.028,80', 1028.8]])(
+    'reads document total and unit cost %j as %d',
+    (text, value) => {
+      expect(parseDocumentTotal(text)).toBe(value)
+      expect(unitCostUpdates(text)).toEqual({ unitCostText: text, unitCost: value })
+    },
+  )
+
+  it('tells an unreadable amount from an empty field', () => {
+    expect(isUnreadableAmount('12,3x')).toBe(true)
+    expect(isUnreadableAmount('-5')).toBe(true)
+    expect(isUnreadableAmount('  ')).toBe(false)
+    expect(isUnreadableAmount(undefined)).toBe(false)
+    expect(parseDocumentTotal('12,3x')).toBeNull()
+  })
+
+  it('flags an unreadable document total or unit cost', () => {
+    expect(hasUnreadableAmount('', [manualLine])).toBe(false)
+    expect(hasUnreadableAmount('abc', [manualLine])).toBe(true)
+    expect(hasUnreadableAmount('', [{ ...manualLine, ...unitCostUpdates('1,2,3') }])).toBe(true)
+  })
+
+  it('shows the typed text, else the stored value, and leaves a missing required price empty', () => {
+    expect(unitCostInputValue({ ...manualLine, unitCostText: '2.500' })).toBe('2.500')
+    expect(unitCostInputValue({ ...manualLine, unitCost: 17 })).toBe('17')
+    expect(unitCostInputValue({ ...manualLine, unitCost: 0 })).toBe('')
   })
 })

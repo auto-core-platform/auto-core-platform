@@ -396,3 +396,20 @@ export function validatePoItemsAvailability(
 export function normalizeVendorInvoiceNumber(value: string): string {
   return value.replace(/\s+/g, '').toLowerCase();
 }
+
+/**
+ * AUT-3253: serializes number check and write per tenant and vendor. Under READ COMMITTED a parallel
+ * transaction's uncommitted bill is invisible; the second one waits until the first has committed.
+ */
+export async function lockVendorBillNumbers(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  vendorId: string,
+): Promise<void> {
+  const executeRaw = tx['$executeRaw'].bind(tx) as (
+    query: TemplateStringsArray,
+    ...values: unknown[]
+  ) => Promise<unknown>;
+  const key = `purchase_invoice_number:${tenantId}:${vendorId}`;
+  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}::text, 0))`;
+}

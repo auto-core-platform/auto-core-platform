@@ -6789,6 +6789,8 @@ model LaborEntry {
   @@index([workshop_task_id])
   @@index([employee_id])
   @@index([ended_at], map: "labor_entries_ended_at_idx")
+  // AUT-3189: partial unique index labor_entries_one_open_per_employee_key (tenant_id, employee_id)
+  // WHERE ended_at IS NULL lives in the migration; Prisma cannot express it.
   @@map("labor_entries")
 }
 

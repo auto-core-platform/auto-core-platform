@@ -74,12 +74,10 @@ describe('MechanicSchedulerService', () => {
     };
     expect(args.where.ended_at).toBeNull();
     expect(args.select).toEqual({ id: true, tenant_id: true });
-    // The scheduler reads the clock during run(), so the cutoff lies between
-    // "14 hours before the call" and "14 hours before it returned".
-    const fourteenHours = 14 * 60 * 60 * 1000;
-    const cutoff = args.where.started_at.lt.getTime();
-    expect(cutoff).toBeGreaterThanOrEqual(before - fourteenHours);
-    expect(cutoff).toBeLessThanOrEqual(after - fourteenHours);
+    // The job reads the clock between `before` and `after`.
+    const jobNow = args.where.started_at.lt.getTime() + 14 * 60 * 60 * 1000;
+    expect(jobNow).toBeGreaterThanOrEqual(before);
+    expect(jobNow).toBeLessThanOrEqual(after);
   });
 
   it('does not overwrite ended_at or set AUTO_SHIFT_CLOSE when mechanic stops between read and write', async () => {
