@@ -1849,6 +1849,192 @@ describe('Mechanic Execution Engine (e2e)', () => {
       });
       await get(otherSiteTaskId).expect(404);
     });
+
+    // AUT-3191: a mechanic who works at two sites uses every task action without switching the active site.
+    describe('task actions at the second site (AUT-3191)', () => {
+      let secondTaskId: string;
+      let itemId: string;
+      let membershipId: string;
+      let sku: string;
+      let secondStockId: string;
+      let mainStockId: string;
+
+      beforeAll(async () => {
+        await runWithTenantContext(tenantId, async () => {
+          const membership = await basePrisma.siteMembership.upsert({
+            where: {
+              tenant_id_user_id_site_id: {
+                tenant_id: tenantId,
+                user_id: mechanicUserId,
+                site_id: otherSiteId,
+              },
+            },
+            update: { is_active: true },
+            create: {
+              tenant_id: tenantId,
+              user_id: mechanicUserId,
+              site_id: otherSiteId,
+              is_active: true,
+            },
+          });
+          membershipId = membership.id;
+
+          const source = await basePrisma.workshopOrder.findFirstOrThrow({
+            where: { id: orderId, tenant_id: tenantId },
+            select: { customer_id: true, vehicle_id: true },
+          });
+          const stamp = `${Date.now()}`;
+          const order = await basePrisma.workshopOrder.create({
+            data: {
+              tenant_id: tenantId,
+              site_id: otherSiteId,
+              order_number: `WO-3191-${stamp}`,
+              customer_id: source.customer_id,
+              vehicle_id: source.vehicle_id,
+              mechanic_id: mechanicId,
+              odometer: 1000,
+              fuel_level: 50,
+              status: 'IN_PROGRESS',
+            },
+          });
+          const task = await basePrisma.workshopTask.create({
+            data: {
+              tenant_id: tenantId,
+              workshop_order_id: order.id,
+              title: 'Second site actions',
+              sequence: 1,
+              status: 'IN_PROGRESS',
+            },
+          });
+          secondTaskId = task.id;
+          const inspection = await basePrisma.workshopInspection.create({
+            data: {
+              tenant_id: tenantId,
+              workshop_order_id: order.id,
+              workshop_task_id: task.id,
+              title: 'Checklist',
+            },
+          });
+          const item = await basePrisma.workshopInspectionItem.create({
+            data: {
+              tenant_id: tenantId,
+              workshop_inspection_id: inspection.id,
+              label_snapshot: 'Brake fluid',
+            },
+          });
+          itemId = item.id;
+
+          sku = `SITE2-${stamp}`;
+          const article = await basePrisma.catalogItem.create({
+            data: {
+              tenant_id: tenantId,
+              sku,
+              name: 'Second site filter',
+              cost_price: 5,
+              retail_price: 12,
+            },
+          });
+          // Stock at both sites: only the order's site may be reserved.
+          for (const siteId of [otherSiteId, mainSiteId]) {
+            const bin = await basePrisma.storageLocation.create({
+              data: {
+                tenant_id: tenantId,
+                site_id: siteId,
+                code: `BIN-${stamp}-${siteId.slice(0, 4)}`,
+                name: 'Bin',
+                type: 'bin',
+              },
+            });
+            const stock = await basePrisma.inventoryStock.create({
+              data: {
+                tenant_id: tenantId,
+                catalog_item_id: article.id,
+                site_id: siteId,
+                location_id: bin.id,
+                quantity_on_hand: siteId === otherSiteId ? 3 : 7,
+              },
+            });
+            if (siteId === otherSiteId) secondStockId = stock.id;
+            else mainStockId = stock.id;
+          }
+        });
+      });
+
+      const auth = () => ({ Authorization: `Bearer ${authToken}` });
+      const url = (path: string) =>
+        `/api/mechanic/tasks/${secondTaskId}/${path}`;
+      const reservedOf = async (id: string) => {
+        const stock = await prisma.inventoryStock.findFirstOrThrow({
+          where: { id, tenant_id: tenantId },
+        });
+        return Number(stock.quantity_reserved);
+      };
+
+      it('reads and saves the checklist while another site is active', async () => {
+        const http = app.getHttpServer();
+        await request(http).get(url('checklist')).set(auth()).expect(200);
+        const saved = await request(http)
+          .patch(url('checklist'))
+          .set(auth())
+          .send({ items: [{ id: itemId, passed: true, notes: 'ok' }] })
+          .expect(200);
+        expect(saved.body.items[0]).toMatchObject({
+          id: itemId,
+          passed: true,
+          notes: 'ok',
+        });
+      });
+
+      it('suggests parts from the stock of the order site', async () => {
+        const res = await request(app.getHttpServer())
+          .get(url(`part-suggestions?q=${sku}`))
+          .set(auth())
+          .expect(200);
+        expect(res.body.data).toEqual([
+          expect.objectContaining({ sku, inStock: true }),
+        ]);
+      });
+
+      it('requests a stock part and reserves it at the order site only', async () => {
+        await request(app.getHttpServer())
+          .post(url('parts'))
+          .set(auth())
+          .send({ itemNo: sku, description: 'Filter', qty: 2 })
+          .expect(201);
+        expect(await reservedOf(secondStockId)).toBe(2);
+        expect(await reservedOf(mainStockId)).toBe(0);
+      });
+
+      it('answers 404 for checklist, suggestions and part request without an active membership and changes nothing', async () => {
+        await runWithTenantContext(tenantId, async () => {
+          await basePrisma.siteMembership.update({
+            where: { id: membershipId },
+            data: { is_active: false },
+          });
+        });
+        const http = app.getHttpServer();
+        await request(http).get(url('checklist')).set(auth()).expect(404);
+        await request(http)
+          .patch(url('checklist'))
+          .set(auth())
+          .send({ items: [{ id: itemId, passed: false }] })
+          .expect(404);
+        await request(http)
+          .get(url(`part-suggestions?q=${sku}`))
+          .set(auth())
+          .expect(404);
+        await request(http)
+          .post(url('parts'))
+          .set(auth())
+          .send({ itemNo: sku, description: 'Filter', qty: 1 })
+          .expect(404);
+        const item = await prisma.workshopInspectionItem.findFirstOrThrow({
+          where: { id: itemId, tenant_id: tenantId },
+        });
+        expect(item.passed).toBe(true);
+        expect(await reservedOf(secondStockId)).toBe(2);
+      });
+    });
   });
 
   // Runs last: it leaves the mechanic clocked out.
