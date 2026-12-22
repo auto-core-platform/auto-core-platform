@@ -130,7 +130,7 @@ describe('PurchaseBillHeaderFields required fields (AUT-1546)', () => {
 
 describe('PurchaseBillHeaderFields unreadable due date (AUT-3256)', () => {
   beforeEach(() => {
-    useDuplicate.mockReturnValue({ data: null } as ReturnType<typeof useDuplicateBillNumber>)
+    useDuplicate.mockReturnValue({ data: undefined } as ReturnType<typeof useDuplicateBillNumber>)
   })
 
   it('holds the calculated due date as typed, so a new bill date does not replace the text', () => {
