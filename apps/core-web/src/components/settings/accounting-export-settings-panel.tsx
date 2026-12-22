@@ -13,6 +13,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { SafeTrans } from '@/lib/i18n'
 import { useSearchParams } from 'react-router-dom'
+import { AssumedTaxRateNotice } from './accounting-export-assumed-tax-rate-notice'
 import { AutoPreview } from './auto-preview'
 import { RzlDraftFormatNotice } from './rzl-draft-format-notice'
 import { LeftOutNotice, LeftOutRunDetail, generatedToastDescription } from './accounting-export-left-out'
@@ -50,7 +51,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DateField } from '@/components/ui/date-field'
@@ -801,16 +801,7 @@ export function AccountingExportSettingsPanel({
             </div>
           ) : null}
 
-          {preview.assumedTaxRateBillNumbers?.length ? (
-            <Alert data-testid="accounting-export-assumed-tax-rate">
-              <AlertDescription>
-                {t('accountingExport.preview.assumedTaxRate', {
-                  count: preview.assumedTaxRateBillNumbers.length,
-                  numbers: preview.assumedTaxRateBillNumbers.join(', '),
-                })}
-              </AlertDescription>
-            </Alert>
-          ) : null}
+          <AssumedTaxRateNotice billNumbers={preview.assumedTaxRateBillNumbers} />
 
           <LeftOutNotice
             count={preview.leftOut.documentCount}

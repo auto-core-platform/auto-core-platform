@@ -735,4 +735,39 @@ describe('carryOverExportTaxRates (AUT-2885)', () => {
         .exportTaxRate,
     ).toBeUndefined();
   });
+
+  const duplicate = (rate: number | null) => ({
+    ...stored[0],
+    export_tax_rate: rate === null ? null : new Prisma.Decimal(rate),
+  });
+
+  it.each([
+    ['19 loaded first', [19, 7]],
+    ['7 loaded first', [7, 19]],
+    ['one without a rate', [7, null]],
+  ])(
+    'carries nothing over for duplicates with different rates (%s), even after one is deleted',
+    (_name, rates) => {
+      const lines = rates.map(duplicate);
+      expect(
+        carryOverExportTaxRates([item], lines)[0].exportTaxRate,
+      ).toBeUndefined();
+      expect(
+        carryOverExportTaxRates([item, item], lines).map(
+          (line) => line.exportTaxRate,
+        ),
+      ).toEqual([undefined, undefined]);
+    },
+  );
+
+  it('keeps the rate of duplicates that all agree, whatever was deleted or reordered', () => {
+    const other = { ...stored[0], description: 'Other' };
+    const lines = [duplicate(7), { ...other, export_tax_rate: null }, duplicate(7)];
+    expect(
+      carryOverExportTaxRates(
+        [{ ...item, description: 'Other' }, item],
+        lines,
+      ).map((line) => line.exportTaxRate),
+    ).toEqual([undefined, 7]);
+  });
 });

@@ -306,27 +306,33 @@ type ExistingLineRate = {
 };
 
 /**
- * An update replaces all lines. An item that omits `exportTaxRate` keeps the
- * rate stored on the line it replaces (same order item, else same description).
+ * An update replaces all lines, and lines have no stable identity. An item that
+ * omits `exportTaxRate` keeps the stored rate only if every stored line with the
+ * same key (order item, else same description) has that same rate.
  */
 export function carryOverExportTaxRates(
   items: LineInput[],
   existing: readonly ExistingLineRate[],
 ): LineInput[] {
-  const unused = [...existing];
   const keyOf = (orderItemId: string | null | undefined, text: string) =>
     orderItemId ?? `text:${text.trim()}`;
-  return items.map((item) => {
-    const key = keyOf(item.purchaseOrderItemId, item.description);
-    const index = unused.findIndex(
-      (line) => keyOf(line.purchase_order_item_id, line.description) === key,
+  const storedRates = new Map<string, Set<number | null>>();
+  for (const line of existing) {
+    const key = keyOf(line.purchase_order_item_id, line.description);
+    const rates = storedRates.get(key) ?? new Set<number | null>();
+    rates.add(
+      line.export_tax_rate === null ? null : Number(line.export_tax_rate),
     );
-    if (index < 0) return item;
-    const [match] = unused.splice(index, 1);
-    if (item.exportTaxRate !== undefined || match.export_tax_rate === null) {
-      return item;
-    }
-    return { ...item, exportTaxRate: Number(match.export_tax_rate) };
+    storedRates.set(key, rates);
+  }
+  return items.map((item) => {
+    if (item.exportTaxRate !== undefined) return item;
+    const rates = storedRates.get(
+      keyOf(item.purchaseOrderItemId, item.description),
+    );
+    if (rates?.size !== 1) return item;
+    const [rate] = rates;
+    return rate === null ? item : { ...item, exportTaxRate: rate };
   });
 }
 
