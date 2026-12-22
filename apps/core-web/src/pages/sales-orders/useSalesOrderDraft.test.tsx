@@ -270,7 +270,7 @@ describe('useSalesOrderDraft leaving the detail page (AUT-3358)', () => {
 
   it('sends nothing after the entries were discarded', async () => {
     const { result, unmount, update } = setup()
-    act(() => result.current.draft.discard())
+    act(() => result.current.draft.discardOnLeave())
     unmount()
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(update).not.toHaveBeenCalled()

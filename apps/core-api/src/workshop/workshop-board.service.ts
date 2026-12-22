@@ -55,6 +55,10 @@ import {
   NO_RUNNING_BOARD_WORK,
   WORKSHOP_BOARD_ERROR_CODES,
 } from './workshop-board-handover.helpers.js';
+import {
+  assertBoardStateUnchanged,
+  expectedBoardStateWhere,
+} from './workshop-board-expected-state.helpers.js';
 
 const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.SCHEDULED,
@@ -470,6 +474,7 @@ export class WorkshopBoardService {
         })),
         scheduledStartAt: order.scheduled_start_at,
         scheduledEndAt: order.scheduled_end_at,
+        pickupPromisedAt: order.pickup_promised_at,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
       };
@@ -500,6 +505,7 @@ export class WorkshopBoardService {
         id: true,
         order_number: true,
         updatedAt: true,
+        pickup_promised_at: true,
         customer: {
           select: {
             id: true,
@@ -537,6 +543,7 @@ export class WorkshopBoardService {
         : null,
       vehicle: order.vehicle,
       completedAt: order.updatedAt,
+      pickupPromisedAt: order.pickup_promised_at,
     }));
   }
 
@@ -584,6 +591,14 @@ export class WorkshopBoardService {
       dto.mechanicId !== undefined && dto.mechanicId !== order.mechanic_id;
     // The running-work lookup, the update and the event share one transaction, so labor time started in between is not missed and the event commits with the write.
     await this.prisma.$transaction(async (tx) => {
+      const stateCheck = {
+        tenantId,
+        siteId,
+        orderId: order.id,
+        expected: dto,
+      };
+      // Before the handover question: a stale caller must not be asked to hand over someone else's assignment.
+      await assertBoardStateUnchanged(tx, stateCheck);
       const running = mechanicChanges
         ? await findRunningBoardWork(tx, tenantId, order.id)
         : NO_RUNNING_BOARD_WORK;
@@ -603,9 +618,15 @@ export class WorkshopBoardService {
           bayId: dto.bayId,
         });
       }
-      // Single-row update — last-write-wins (per ADR-0013)
+      // Single-row update. Without an expected state it is last-write-wins (per ADR-0013);
+      // with one, the condition keeps a concurrent change from being overwritten.
       const updateResult = await tx.workshopOrder.updateMany({
-        where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
+        where: {
+          id: dto.orderId,
+          tenant_id: tenantId,
+          site_id: siteId,
+          AND: expectedBoardStateWhere(dto),
+        },
         data: {
           ...(dto.mechanicId !== undefined && { mechanic_id: dto.mechanicId }),
           ...(dto.bayId !== undefined && { bay_id: dto.bayId }),
@@ -613,6 +634,7 @@ export class WorkshopBoardService {
       });
 
       if (updateResult.count === 0) {
+        await assertBoardStateUnchanged(tx, stateCheck);
         throw new NotFoundException({
           code: WORKSHOP_BOARD_ERROR_CODES.ORDER_NOT_FOUND,
           message: `Workshop order ${dto.orderId} not found`,

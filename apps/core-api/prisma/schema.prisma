@@ -3047,6 +3047,8 @@ model Vehicle {
   parties                         VehicleParty[]
   notices                         VehicleNotice[]
   custom_fields                   Json                            @default("{}")
+  /// AUT-3664: inspected every year (taxi, ambulance, class N, bus, trailer over 3.5 t).
+  pickerl_annual                  Boolean                         @default(false) @map("pickerl_annual")
   /// AUT-1820: month index (year*12+month-1) of the latest inspection record's sticker expiry; null without a record. Kept by DB triggers, see migration aut1820.
   pickerl_record_month_idx        Int?                            @map("pickerl_record_month_idx")
   /// AUT-1820: Pickerl status is forced to UNKNOWN (manual records of one day disagree, open exchange conflict or unresolved negative result). Kept by DB triggers.
@@ -7909,6 +7911,9 @@ model WorkshopBookingRequest {
   bay                 Bay?                                @relation(fields: [tenant_id, bay_id], references: [tenant_id, id])
   scheduled_start_at  DateTime?
   scheduled_end_at    DateTime?
+  /// AUT-3791: the start the customer asked for. Set only when staff accepted with another start, which overwrites
+  /// `scheduled_start_at`; null means the requested start was kept.
+  requested_start_at  DateTime?
   /// A hold with hold_expires_at <= now is free whether or not the expiry cron ran (ADR-0041 §6.1).
   hold_expires_at     DateTime?
   /// An unverified request expires 15 minutes after submit.

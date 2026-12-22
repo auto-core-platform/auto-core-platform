@@ -111,7 +111,7 @@ describe('SalesOrderDetail line editor (AUT-1620)', () => {
       .replace('{{line}}', '1')
       .replace('{{reason}}', deSales.orders.detail.leave.quantityMissing)
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(reason)
-    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.leave.stay }))
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.detail.leave.stay }))
 
     await waitFor(() => expect(quantity).toHaveFocus())
     expect(proceed).not.toHaveBeenCalled()

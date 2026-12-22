@@ -7,6 +7,7 @@ import { ArrowLeft } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { NumberField } from '@/components/vehicle-stock/NumberField'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { PurchaseVendorPicker } from './PurchaseVendorPicker'
@@ -24,6 +25,7 @@ import { normalizeApiError } from '@/api/api-error'
 import { StockDataDiffDialog } from './StockDataDiffDialog'
 import { PurchaseVehicleLookup } from './PurchaseVehicleLookup'
 import { PurchaseYearField } from './PurchaseYearField'
+import { PurchasePriceField } from './PurchasePriceField'
 import {
   PurchaseRegistrationFields,
   emptyRegistration,
@@ -33,6 +35,7 @@ import {
 } from './PurchaseRegistrationFields'
 import { PurchaseFieldError } from './PurchaseFieldError'
 import {
+  hasInvalidPurchaseNumber,
   purchaseFieldA11y,
   toPurchaseIdentity,
   validatePurchaseIdentity,
@@ -78,7 +81,7 @@ function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
   const year = Number(form.year)
   const purchase_price = Number(form.purchase_price)
   const identity = toPurchaseIdentity(form)
-  if (!identity || !year || !purchase_price) {
+  if (!identity || !year || !purchase_price || hasInvalidPurchaseNumber(form)) {
     return null
   }
   if (form.seller_type === 'VENDOR' && !form.vendor_id) return null
@@ -111,7 +114,7 @@ function buildPurchaseFormFromExisting(existing: ExistingVehiclePurchase): Purch
     plate: existing.plate ?? '',
     color: existing.color ?? '',
     mileage: existing.mileage != null ? String(existing.mileage) : '',
-    purchase_price: String(existing.purchase_price),
+    purchase_price: String(existing.purchase_price ?? ''),
     ...registrationFromExisting(existing),
   }
 }
@@ -161,6 +164,7 @@ export default function VehiclePurchasePage() {
   const payload = useMemo(() => toPayload(form), [form])
   const identityErrors = useMemo(() => validatePurchaseIdentity(form), [form])
   const isDraft = !existing || existing.status === 'DRAFT'
+  const invalidNumber = hasInvalidPurchaseNumber(form)
   const onCreated = useCallback(
     (createdId: string) => {
       // Only the number and address of the page change; the form keeps what was typed meanwhile.
@@ -203,8 +207,9 @@ export default function VehiclePurchasePage() {
   const purchaseActions = useMemo(() => createVehiclePurchaseActions(t), [t])
 
   const purchaseRecord = useMemo(
-    () => ({ id: purchaseId, isDraft: isDraft && !vinInStockId }),
-    [isDraft, purchaseId, vinInStockId],
+    // An unclear number is not saved, so receiving would book the older stored one.
+    () => ({ id: purchaseId, isDraft: isDraft && !vinInStockId && !invalidNumber }),
+    [invalidNumber, isDraft, purchaseId, vinInStockId],
   )
   const purchaseRunContext = useMemo(() => ({ navigate, receive }), [navigate, receive])
   const publishedActions = useMemo(
@@ -249,7 +254,7 @@ export default function VehiclePurchasePage() {
         actions={
           <>
             {saveStatus === 'saving' && <span className="text-sm text-muted-foreground">{t('shared.saving')}</span>}
-            {saveStatus === 'saved' && <span className="text-sm text-success">{t('shared.saved')}</span>}
+            {saveStatus === 'saved' && !invalidNumber && <span className="text-sm text-success">{t('shared.saved')}</span>}
             {saveStatus === 'error' && <span className="text-sm text-destructive">{t('shared.saveFailed')}</span>}
             <PurchaseReceiveAction
               action={purchaseActions.receive}
@@ -357,33 +362,23 @@ export default function VehiclePurchasePage() {
         </label>
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('purchase.mileage')}</span>
-          <Input
+          <NumberField
+            kind="integer"
             disabled={!isDraft}
-            type="number"
             value={form.mileage}
-            onChange={(event) => setForm((current) => ({ ...current, mileage: event.target.value }))}
+            onValueChange={(mileage) => setForm((current) => ({ ...current, mileage }))}
           />
         </label>
-        <label className="space-y-1 text-sm">
-          <span className="text-muted-foreground">{t('purchase.purchasePrice')} *</span>
-          <Input
-            disabled={!isDraft}
-            type="number"
-            aria-required="true"
-            value={form.purchase_price}
-            aria-invalid={priceError ? true : undefined}
-            aria-describedby={priceError ? 'purchase-price-invalid' : undefined}
-            onChange={(event) => {
-              setPriceError(null)
-              setForm((current) => ({ ...current, purchase_price: event.target.value }))
-            }}
-          />
-          {priceError && (
-            <span id="purchase-price-invalid" role="alert" className="block text-sm text-destructive">
-              {priceError}
-            </span>
-          )}
-        </label>
+        <PurchasePriceField
+          value={form.purchase_price}
+          hidden={existing !== undefined && existing.purchase_price === undefined}
+          disabled={!isDraft}
+          error={priceError}
+          onChange={(purchase_price) => {
+            setPriceError(null)
+            setForm((current) => ({ ...current, purchase_price }))
+          }}
+        />
         <PurchaseRegistrationFields
           form={form}
           disabled={!isDraft}

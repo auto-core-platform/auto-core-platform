@@ -12,7 +12,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
-import { hasInvalidLines, type SalesOrderForm } from './sales-order-form'
+import type { SalesOrderForm } from './sales-order-form'
 import { findLineProblem, type LineProblem } from './sales-order-line-problem'
 
 type Blocked = { proceed: () => void; problem: LineProblem | null }
@@ -22,27 +22,45 @@ function inputText(fieldId: string): string {
 }
 
 /**
- * Leaving the detail page with entries the server does not have: saves them first and goes on when that worked.
- * Otherwise (invalid line or failed save) asks; "stay" jumps to the invalid field, "discard" drops the entries.
+ * Leaving the detail page inside the app (or by reload) with lines the server does not have: a pending save is sent
+ * first and the navigation waits for it. When it cannot be saved (conflict, failed save, invalid line), the user is
+ * asked; "stay" jumps to the invalid field, "discard" drops the entries.
  */
 export function useSalesOrderLeaveGuard(
   form: UseFormReturn<SalesOrderForm>,
-  draft: { flush: () => Promise<boolean>; hasUnsavedEntries: () => boolean; discard: () => void },
+  draft: {
+    /** A merged conflict waits for the user: saving on the way out is not possible. */
+    held: boolean
+    flush: () => Promise<boolean>
+    hasUnsavedEntries: () => boolean
+    discardOnLeave: () => void
+  },
 ) {
   const { t } = useTranslation('sales')
   const [blocked, setBlocked] = useState<Blocked | null>(null)
   const focusId = useRef<string | null>(null)
 
-  // An invalid entry can leave the payload unchanged (an unreadable discount is left out): it is unsaved too.
-  const hasUnsaved = () =>
-    draft.hasUnsavedEntries() || (form.formState.isDirty && hasInvalidLines(form.getValues('items')))
+  /** Latest navigation asked for while the save is awaited; a second tap replaces the first. */
+  const requested = useRef<(() => void) | null>(null)
 
-  useUnsavedLeaveGuard(hasUnsaved, (proceed) => {
+  const ask = (proceed: () => void) =>
+    setBlocked({ proceed, problem: findLineProblem(form.getValues('items'), inputText) })
+
+  const saveThenProceed = async (proceed: () => void) => {
+    const waiting = requested.current !== null
+    requested.current = proceed
+    if (waiting) return
     // An invalid line makes flush() resolve false without sending anything.
-    void draft.flush().then((saved) => {
-      if (saved) proceed()
-      else setBlocked({ proceed, problem: findLineProblem(form.getValues('items'), inputText) })
-    })
+    const saved = await draft.flush()
+    const action = requested.current
+    requested.current = null
+    if (saved) action()
+    else ask(action)
+  }
+
+  useUnsavedLeaveGuard(draft.hasUnsavedEntries, (proceed) => {
+    if (draft.held) ask(proceed)
+    else void saveThenProceed(proceed)
   })
 
   const stay = () => {
@@ -51,7 +69,7 @@ export function useSalesOrderLeaveGuard(
   }
   const discard = () => {
     focusId.current = null
-    draft.discard()
+    draft.discardOnLeave()
     setBlocked(null)
     blocked?.proceed()
   }
@@ -78,13 +96,13 @@ export function useSalesOrderLeaveGuard(
           <AlertDialogDescription>
             {problem
               ? t('orders.detail.leave.line', { line: problem.line, reason: reason(problem) })
-              : t('orders.detail.leave.saveFailed')}
+              : t(draft.held ? 'orders.detail.leave.message' : 'orders.detail.leave.saveFailed')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="max-sm:min-h-11">{t('orders.create.leave.stay')}</AlertDialogCancel>
+          <AlertDialogCancel className="max-sm:min-h-11">{t('orders.detail.leave.stay')}</AlertDialogCancel>
           <AlertDialogAction className="max-sm:min-h-11" onClick={discard}>
-            {t('orders.create.leave.discard')}
+            {t('orders.detail.leave.discard')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

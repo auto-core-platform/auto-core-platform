@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { deviatingRequester } from '../online-booking/online-booking-requester.js';
 import {
   CostBearer,
   InvoiceStatus,
@@ -71,6 +72,9 @@ export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
     createdAt: Date;
     message: string | null;
     vehicle_label: string | null;
+    customer_name: string;
+    phone: string | null;
+    email_normalized: string;
     appointment_type: { name: string };
   } | null;
   invoices?: WorkshopOrderInvoiceSummary[];
@@ -244,6 +248,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
           appointmentTypeName: online_booking_request.appointment_type.name,
           message: online_booking_request.message,
           vehicleLabel: online_booking_request.vehicle_label,
+          requester: deviatingRequester(online_booking_request, order.customer),
         }
       : null,
     invoice: pickCustomerInvoice(order.invoices),

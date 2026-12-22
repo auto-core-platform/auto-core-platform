@@ -44,12 +44,22 @@ function initialSaved(
   return existingOrderId ? JSON.stringify(toPayload(form.getValues())) : null
 }
 
-type SavedOrder = { id: string; items: { id: string }[] }
+type SavedOrder = { id: string; items: { id: string }[]; updatedAt?: string }
 
 type PendingCreate = { key: string; payload: SalesOrderPayload }
 type Mutations = {
   create: { mutateAsync: (data: SalesOrderPayload & { idempotencyKey?: string }) => Promise<SavedOrder> }
-  update: { mutateAsync: (args: { id: string; data: SalesOrderPayload }) => Promise<SavedOrder> }
+  update: { mutateAsync: SalesOrderUpdate }
+}
+
+export type SalesOrderUpdate = (args: {
+  id: string
+  data: SalesOrderPayload & { expectedUpdatedAt?: string }
+}) => Promise<SavedOrder>
+
+/** The update of a stored order, optionally wrapped (the detail page adds its version check). */
+function guardedMutations(mutations: Mutations, wrap?: (send: SalesOrderUpdate) => SalesOrderUpdate): Mutations {
+  return wrap ? { ...mutations, update: { mutateAsync: wrap(mutations.update.mutateAsync) } } : mutations
 }
 
 /** No response (network, timeout), a server error or a running first request: the order may exist already. */
@@ -172,6 +182,7 @@ export function useSalesOrderDraft(
   toPayload: (data: SalesOrderForm) => SalesOrderPayload,
   /** Id of an already stored order (detail page): saves update it from the first edit on. */
   existingOrderId?: string,
+  wrapUpdate?: (send: SalesOrderUpdate) => SalesOrderUpdate,
 ) {
   const navigate = useNavigate()
   const orderIdRef = useRef<string | null>(existingOrderId ?? null)
@@ -185,12 +196,17 @@ export function useSalesOrderDraft(
   // request halfway, a new line is not sent twice and a new order is created exactly once, however slow the line.
   const saveDraftNow = useCallback(
     () =>
-      saveLiveDraft(form, toPayload, { orderIdRef, pendingCreateRef, lastSavedRef }, mutationsRef.current),
-    [toPayload, form, mutationsRef],
+      saveLiveDraft(
+        form,
+        toPayload,
+        { orderIdRef, pendingCreateRef, lastSavedRef },
+        guardedMutations(mutationsRef.current, wrapUpdate),
+      ),
+    [toPayload, form, mutationsRef, wrapUpdate],
   )
 
   const saveDraft = useSerializedSave(saveDraftNow)
-  const discard = useSaveOnLeave(form, existingOrderId, saveDraft)
+  const discardOnLeave = useSaveOnLeave(form, existingOrderId, saveDraft)
 
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
@@ -204,11 +220,22 @@ export function useSalesOrderDraft(
   const finish = () =>
     finishDraft({ markInvalid, triggerAutoSave, navigate, orderIdRef }, { customer_id: customerId, vehicle_id: vehicleId, notes, items })
 
-  const hasUnsavedEntries = () => hasUnsaved(form.getValues(), lastSavedRef.current, toPayload)
+  // An invalid entry can leave the payload unchanged (an unreadable discount is left out): it is unsaved too.
+  const hasUnsavedEntries = () =>
+    hasUnsaved(form.getValues(), lastSavedRef.current, toPayload) ||
+    (form.formState.isDirty && hasInvalidLines(form.getValues('items')))
 
   const flush = () => flushDraft(form, { markInvalid, triggerAutoSave, hasUnsavedEntries })
 
   const discardEmptyDraft = useDiscardEmptyDraft(form, orderIdRef)
 
-  return { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft, flush, discard }
+  /** The server holds exactly these values: nothing of them is left to save. */
+  const markSaved = useCallback(
+    (values: SalesOrderForm) => {
+      lastSavedRef.current = JSON.stringify(toPayload(values))
+    },
+    [toPayload],
+  )
+
+  return { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft, discardOnLeave, flush, markSaved }
 }

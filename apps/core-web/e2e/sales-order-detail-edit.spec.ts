@@ -305,8 +305,8 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
 })
 
 const leave = deSales.orders.detail.leave
-const stayLabel = deSales.orders.create.leave.stay
-const discardLabel = deSales.orders.create.leave.discard
+const stayLabel = deSales.orders.detail.leave.stay
+const discardLabel = deSales.orders.detail.leave.discard
 const quantityMissing = leave.line.replace('{{line}}', '2').replace('{{reason}}', leave.quantityMissing)
 
 /** Order list and detail with two lines; the order is opened from the list so that browser back has a target. */

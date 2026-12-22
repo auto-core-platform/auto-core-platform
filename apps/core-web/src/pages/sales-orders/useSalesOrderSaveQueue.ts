@@ -20,8 +20,8 @@ export function useSerializedSave(save: Save): Save {
 }
 
 /**
- * Leaving the detail page with edits still pending (debounce not elapsed): send them now.
- * Returns `discard`, after which the entries are dropped instead.
+ * Leaving the detail page with edits still pending (debounce not elapsed): send them now, unless the user chose to
+ * discard them (the returned function).
  */
 export function useSaveOnLeave(form: UseFormReturn<SalesOrderForm>, orderId: string | undefined, save: Save) {
   const discardedRef = useRef(false)
@@ -34,8 +34,9 @@ export function useSaveOnLeave(form: UseFormReturn<SalesOrderForm>, orderId: str
     // A new order (other id) starts clean.
     discardedRef.current = false
     return () => {
+      if (discardedRef.current) return
       const values = form.getValues()
-      if (discardedRef.current || hasInvalidLines(values.items)) return
+      if (hasInvalidLines(values.items)) return
       saveRef.current(values, new AbortController().signal).catch(() => {
         toast.error(i18n.t('common:documentSave.error'))
       })
