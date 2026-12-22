@@ -222,6 +222,13 @@ export class GewaehrleistungDueListItemDto {
   @ApiProperty({ type: () => FollowUpEntryResponseDto, nullable: true })
   follow_up!: FollowUpEntryResponseDto | null;
 
+  @ApiProperty({
+    enum: ['OPEN', 'IN_PROGRESS', 'DONE'],
+    description:
+      'Stand of the case: DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry.',
+  })
+  stand!: 'OPEN' | 'IN_PROGRESS' | 'DONE';
+
   @ApiProperty({ type: () => GewaehrleistungDueWorkOrderDto, nullable: true })
   work_order!: GewaehrleistungDueWorkOrderDto | null;
 

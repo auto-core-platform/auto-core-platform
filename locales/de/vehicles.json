@@ -671,6 +671,7 @@
     "resubmission": "Wiedervorlage {{date}}",
     "workOrder": "Auftrag {{number}}",
     "workOrderDated": "Auftrag {{number}} · Termin {{date}}",
+    "appointmentMissing": "Termin fehlt",
     "filterLabel": "Stand",
     "filterAria": "Stand filtern",
     "columns": {
@@ -679,7 +680,8 @@
     "stand": {
       "OPEN": "Offen",
       "IN_PROGRESS": "In Bearbeitung",
-      "DONE": "Erledigt"
+      "DONE": "Erledigt",
+      "BOOKED": "Termin gebucht"
     },
     "filter": {
       "ACTIVE": "Offen und in Bearbeitung",

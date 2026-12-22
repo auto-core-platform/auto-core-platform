@@ -59077,6 +59077,15 @@
               }
             ]
           },
+          "stand": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "IN_PROGRESS",
+              "DONE"
+            ],
+            "description": "Stand of the case: DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry."
+          },
           "work_order": {
             "nullable": true,
             "type": "object",
@@ -59105,6 +59114,7 @@
           "vehicle",
           "customer",
           "follow_up",
+          "stand",
           "work_order",
           "phone_consent_allowed"
         ]
