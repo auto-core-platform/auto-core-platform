@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Input } from '@/components/ui/input'
-import { DATE_FIELD_ATTRIBUTE, reportInvalidDateField } from './date-guard'
+import { DATE_FIELD_ATTRIBUTE, DATE_UNREAD_ATTRIBUTE, reportInvalidDateField } from './date-guard'
 import { completeDateText } from '@/components/ui/date-text'
 import { cn } from '@/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -128,6 +128,7 @@ function useDateTextValidity(
   const { t } = useTranslation('common')
   React.useEffect(() => {
     inputRef.current?.setCustomValidity(state === 'ok' ? '' : t(STATE_MESSAGES[state]))
+    inputRef.current?.toggleAttribute(DATE_UNREAD_ATTRIBUTE, state === 'invalid' || state === 'nonexistent')
   }, [inputRef, state, t])
   const isInvalid = state !== 'ok'
   React.useEffect(() => {

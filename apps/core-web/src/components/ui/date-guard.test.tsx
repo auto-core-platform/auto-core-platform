@@ -12,6 +12,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import deFinance from '../../../../../locales/de/finance.json'
 import deVehicles from '../../../../../locales/de/vehicles.json'
 import deWorkshop from '../../../../../locales/de/workshop.json'
+import { DateField } from './date-field'
 import { guardDateSave, scheduleWhenDatesValid } from './date-guard'
 
 registerGermanUiForTests()
@@ -106,6 +107,15 @@ describe('an invalid date sends nothing (AUT-3256)', () => {
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
   })
 
+  it('lets an out-of-range date through: the screen gets it and names the range problem itself', () => {
+    render(<DateField aria-label="Von" value="2026-01-01" maxDate="2026-01-31" onChange={() => undefined} />)
+    fireEvent.change(screen.getByLabelText('Von'), { target: { value: '02.02.2026' } })
+
+    guardDateSave(send)()
+
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
   // The command palette and popovers carry role="dialog" and are still open when their action runs.
   it.each(['command palette over the page', 'popover over the page'])('holds a save with a %s open', (name) => {
     render(
@@ -114,7 +124,7 @@ describe('an invalid date sends nothing (AUT-3256)', () => {
         <div role="dialog" aria-label={name}><input aria-label="Suche" /></div>
       </>,
     )
-    ;(screen.getByLabelText('Von') as HTMLInputElement).setCustomValidity('invalid')
+    ;screen.getByLabelText('Von').setAttribute('data-date-unread', '')
 
     guardDateSave(send)()
 
@@ -128,7 +138,7 @@ describe('an invalid date sends nothing (AUT-3256)', () => {
         <div role="dialog" aria-label="Hinweis">Text</div>
       </>,
     )
-    ;(screen.getByLabelText('Von') as HTMLInputElement).setCustomValidity('invalid')
+    ;screen.getByLabelText('Von').setAttribute('data-date-unread', '')
 
     guardDateSave(send)()
 
@@ -139,13 +149,13 @@ describe('an invalid date sends nothing (AUT-3256)', () => {
     vi.useFakeTimers()
     render(<input data-date-field aria-label="Von" />)
     const date = screen.getByLabelText('Von') as HTMLInputElement
-    date.setCustomValidity('invalid')
+    date.setAttribute('data-date-unread', '')
     scheduleWhenDatesValid(send, 500)
 
     vi.advanceTimersByTime(2000)
     expect(send).not.toHaveBeenCalled()
 
-    date.setCustomValidity('')
+    date.removeAttribute('data-date-unread')
     vi.advanceTimersByTime(500)
     expect(send).toHaveBeenCalledTimes(1)
   })

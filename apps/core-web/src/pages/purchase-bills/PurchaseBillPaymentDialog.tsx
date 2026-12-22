@@ -25,7 +25,7 @@ import {
 import { PurchaseBillPaymentFields } from './PurchaseBillPaymentFields'
 import { PurchaseBillPaymentSkonto } from './PurchaseBillPaymentSkonto'
 import { usePaymentGate } from './usePaymentGate'
-import { guardDateSubmit } from '@/components/ui/date-field'
+import { guardDateTextSubmit } from '@/components/ui/date-guard'
 
 type BillTerms = Omit<PaymentTerms, 'canOverrideSkonto'>
 
@@ -89,7 +89,7 @@ export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openA
                         {t('purchaseBills.payment.open', { amount: formatCurrency(openAmount) })}
                     </p>
                 </DialogHeader>
-                <form onSubmit={guardDateSubmit(handleSubmit)} className="space-y-4" noValidate>
+                <form onSubmit={guardDateTextSubmit(handleSubmit)} className="space-y-4" noValidate>
                     {terms && (
                         <PurchaseBillPaymentSkonto
                             values={values}

@@ -1,5 +1,13 @@
+import type { FormEvent } from 'react'
+
 /** Marker of the text input of a DateField; the guards below look for it. */
 export const DATE_FIELD_ATTRIBUTE = 'data-date-field'
+
+/**
+ * Set on that input while its text is no date, so the parent still has the previous one. A date outside min or max does
+ * not set it: the parent gets that date, and the screen's own range check names the problem.
+ */
+export const DATE_UNREAD_ATTRIBUTE = 'data-date-unread'
 
 type DateScope = Element | Document
 
@@ -14,6 +22,10 @@ function showAt(field: HTMLInputElement | undefined): boolean {
   return true
 }
 
+function unreadDateField(scope: DateScope): HTMLInputElement | undefined {
+  return dateFields(scope).find((field) => field.hasAttribute(DATE_UNREAD_ATTRIBUTE))
+}
+
 /**
  * Submit guard for forms with `noValidate`: when a date field in the form is invalid it shows the reason at that field
  * and returns true, so the caller must not send anything. An invalid text is never dropped silently (AUT-2574).
@@ -22,9 +34,22 @@ export function reportInvalidDateField(form: DateScope | null | undefined): bool
   return showAt(dateFields(form).find((field) => !field.validity.valid))
 }
 
-/** True while a date text on the page is not a usable date; autosaves wait then. An empty required field does not count. */
+/** True while a date text on the page is no date; autosaves wait then. */
 export function hasInvalidDateText(scope: DateScope = document): boolean {
-  return dateFields(scope).some((field) => field.validity.customError)
+  return unreadDateField(scope) !== undefined
+}
+
+/**
+ * Submit guard for a `noValidate` form that checks date ranges itself: it prevents the default and holds the handler
+ * only while a date text is no date.
+ */
+export function guardDateTextSubmit(
+  handler: (event: FormEvent<HTMLFormElement>) => unknown,
+): (event: FormEvent<HTMLFormElement>) => void {
+  return (event) => {
+    event.preventDefault()
+    if (!showAt(unreadDateField(event.currentTarget))) void handler(event)
+  }
 }
 
 /**
@@ -42,7 +67,7 @@ function activeDateScope(): DateScope {
  */
 export function holdsForInvalidDate(): boolean {
   const scope = activeDateScope()
-  return showAt(dateFields(scope).find((field) => field.validity.customError))
+  return showAt(unreadDateField(scope))
 }
 
 /** Wraps a save that has no form: it does not run while {@link holdsForInvalidDate}. */
