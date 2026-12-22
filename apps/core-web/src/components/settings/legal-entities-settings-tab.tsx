@@ -163,6 +163,50 @@ function getPaymentTermsDaysError(
   return null
 }
 
+type SellerRequiredField = 'name' | 'paymentTermsDays'
+
+function getSellerRequiredErrors(
+  form: SellerFormState,
+  t: TFunction<'settings'>,
+): Partial<Record<SellerRequiredField, string>> {
+  const errors: Partial<Record<SellerRequiredField, string>> = {}
+  if (form.name.trim() === '') errors.name = t('legalEntities.seller.errors.nameRequired')
+  const paymentTermsDays = getPaymentTermsDaysError(form.paymentTermsDays, t)
+  if (paymentTermsDays) errors.paymentTermsDays = paymentTermsDays
+  return errors
+}
+
+function SellerNameField({
+  value,
+  error,
+  onChange,
+}: {
+  value: string
+  error: string | undefined
+  onChange: (value: string) => void
+}) {
+  const { t } = useTranslation('settings')
+  return (
+    <div className="grid gap-2 md:col-span-2">
+      <Label htmlFor="seller-name" className={REQUIRED_LABEL_CLASS}>{t('legalEntities.seller.fields.legalName')}</Label>
+      <Input
+        id="seller-name"
+        aria-required
+        className="max-sm:min-h-11"
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? 'seller-name-error' : undefined}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {error ? (
+        <p id="seller-name-error" role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 function buildUpdatePayload(
   entityId: string,
   form: SellerFormState,
@@ -1332,6 +1376,7 @@ function LegalEntitySellerForm({
         saved: lastSavedFormRef.current,
         country: entity.country_iso,
         serverErrors: serverErrorsRef.current,
+        keepSaved: Object.keys(getSellerRequiredErrors(snapshot, t)) as SellerRequiredField[],
         send: (sendable) =>
           updateMutationRef.current.mutateAsync(buildUpdatePayload(entity.id, sendable)),
         onServerIssues: (issues) => setServerErrors((current) => ({ ...current, ...issues })),
@@ -1349,20 +1394,15 @@ function LegalEntitySellerForm({
       )
       onSaved(outcome.result)
     },
-    [entity.country_iso, entity.id, onSaved],
+    [entity.country_iso, entity.id, onSaved, t],
   )
 
-  const paymentTermsDaysError = getPaymentTermsDaysError(form.paymentTermsDays, t)
+  const requiredErrors = getSellerRequiredErrors(form, t)
 
-  const { saveStatus, triggerAutoSave } = useDebouncedAutoSave({
-    save: saveSellerSettings,
-    shouldSave: (snapshot) =>
-      snapshot.name.trim().length > 0 &&
-      getPaymentTermsDaysError(snapshot.paymentTermsDays, t) === null,
-  })
+  const { saveStatus, triggerAutoSave } = useDebouncedAutoSave({ save: saveSellerSettings })
 
   const fieldErrors: SellerFieldErrors = { ...serverErrors, ...validateSellerFields(form, entity.country_iso) }
-  const hasFieldErrors = Object.keys(fieldErrors).length > 0
+  const hasFieldErrors = Object.keys({ ...fieldErrors, ...requiredErrors }).length > 0
   const leaveGuard = usePurchaseLeaveGuard(hasFieldErrors || saveStatus === 'saving' || saveStatus === 'error')
 
   const updateField = <K extends keyof SellerFormState>(key: K, value: SellerFormState[K]) => {
@@ -1409,15 +1449,11 @@ function LegalEntitySellerForm({
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="grid gap-2 md:col-span-2">
-          <Label htmlFor="seller-name" className={REQUIRED_LABEL_CLASS}>{t('legalEntities.seller.fields.legalName')}</Label>
-          <Input
-            id="seller-name"
-            aria-required
-            value={form.name}
-            onChange={(event) => updateField('name', event.target.value)}
-          />
-        </div>
+        <SellerNameField
+          value={form.name}
+          error={requiredErrors.name}
+          onChange={(value) => updateField('name', value)}
+        />
 
         <div className="grid gap-2">
           <Label htmlFor="seller-street">{t('legalEntities.seller.fields.street')}</Label>
@@ -1591,14 +1627,14 @@ function LegalEntitySellerForm({
             max={365}
             aria-required
             className="max-sm:min-h-11"
-            aria-invalid={Boolean(paymentTermsDaysError)}
-            aria-describedby={paymentTermsDaysError ? 'seller-payment-days-error' : undefined}
+            aria-invalid={Boolean(requiredErrors.paymentTermsDays)}
+            aria-describedby={requiredErrors.paymentTermsDays ? 'seller-payment-days-error' : undefined}
             value={form.paymentTermsDays}
             onChange={(event) => updateField('paymentTermsDays', event.target.value)}
           />
-          {paymentTermsDaysError ? (
+          {requiredErrors.paymentTermsDays ? (
             <p id="seller-payment-days-error" role="alert" className="text-xs text-destructive">
-              {paymentTermsDaysError}
+              {requiredErrors.paymentTermsDays}
             </p>
           ) : null}
         </div>

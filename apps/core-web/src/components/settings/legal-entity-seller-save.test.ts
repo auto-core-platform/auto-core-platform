@@ -17,6 +17,19 @@ describe('saveSellerSnapshot', () => {
     expect(result?.result).toBe('ok')
   })
 
+  it('keeps the saved value for invalid required fields and sends the rest', async () => {
+    const send = vi.fn().mockResolvedValue('ok')
+    await saveSellerSnapshot({
+      snapshot: { ...saved, street: '', vatId: 'ATU12345678' },
+      saved: { ...saved, street: 'Annenstraße 12' },
+      country: 'AT',
+      keepSaved: ['street'],
+      send,
+      onServerIssues: vi.fn(),
+    })
+    expect(send).toHaveBeenCalledWith({ ...saved, street: 'Annenstraße 12', vatId: 'ATU12345678' })
+  })
+
   it('does not send fields the server already rejected', async () => {
     const send = vi.fn().mockResolvedValue('ok')
     await saveSellerSnapshot({
