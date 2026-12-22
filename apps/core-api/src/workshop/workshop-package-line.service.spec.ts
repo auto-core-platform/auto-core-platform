@@ -198,7 +198,7 @@ describe('WorkshopPackageLineService', () => {
 
     expect(atp.reserveOnHand).toHaveBeenCalledTimes(1);
     expect(atp.reserveOnHand).toHaveBeenCalledWith(
-      { stockId: 'stock-1', quantity: dec(4) },
+      { stockId: 'stock-1', quantity: dec(4), siteId: 'site-1' },
       tx,
     );
     expect(tx.partsReservation.create).toHaveBeenCalledWith({
