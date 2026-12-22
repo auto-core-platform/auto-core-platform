@@ -192,6 +192,7 @@
         "noLines": "Mindestens eine Position nötig",
         "description": "Beschreibung in Position {{position}} fehlt",
         "quantity": "Menge in Position {{position}} muss größer als 0 sein",
+        "price": "Preis in Position {{position}} ungültig",
         "taxRate": "USt-Satz in Position {{position}} wählen",
         "totalNegative": "Summe unter 0 – Gutschrift verwenden",
         "date": "Rechnungsdatum fehlt",
@@ -200,6 +201,11 @@
         "dueBeforeDate": "Fälligkeit vor Rechnungsdatum"
       }
     }
+  },
+  "lineNumber": {
+    "required": "Wert fehlt",
+    "format": "Ungültige Zahl (z. B. 1.200,50)",
+    "tooLarge": "Zahl zu groß"
   },
   "orders": {
     "list": {
@@ -233,6 +239,7 @@
       "breadcrumbFallback": "Kundenauftrag",
       "backAria": "Zurück zu den Kundenaufträgen",
       "createdOn": "Erstellt am {{date}}",
+      "site": "Standort {{name}}",
       "scannerCode": "Scanner-Code",
       "createInvoice": "Rechnung erstellen",
       "createInvoiceTitle": "Rechnungsentwurf erstellen?",

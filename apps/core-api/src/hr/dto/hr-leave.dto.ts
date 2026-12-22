@@ -128,7 +128,8 @@ export class PatchLeaveBalanceDto {
     type: Number,
     minimum: 0,
     example: 12875,
-    description: 'Annual leave allowance minutes for this year',
+    description:
+      'Annual leave allowance minutes. For the current year this is the new annual allowance of the employee: the stored balance changes by the difference to the old one. For any other year it replaces the stored balance.',
   })
   @IsOptional()
   @IsInt()
@@ -391,7 +392,11 @@ export class LeaveBalanceResponseDto {
   @ApiProperty({ example: 2026 })
   year!: number;
 
-  @ApiProperty({ example: 12875 })
+  @ApiProperty({
+    example: 12875,
+    description:
+      'Stored allowance of this year. After a work schedule change it can differ from the annual allowance; do not send it back as allowanceMinutes.',
+  })
   allowanceMinutes!: number;
 
   @ApiProperty({ example: 0 })

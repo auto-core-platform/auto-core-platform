@@ -793,7 +793,6 @@ export class MechanicExecutionService {
             mechanic_id: true,
             bay_id: true,
             site_id: true,
-            tasks: { select: { id: true, status: true } },
           },
         },
         bay: { select: { id: true, name: true } },
@@ -818,10 +817,6 @@ export class MechanicExecutionService {
     });
 
     const orderId = task.workshop_order_id;
-    const remainingTaskIds = task.workshop_order.tasks
-      .filter((t) => t.id !== taskId && t.status !== WorkshopTaskStatus.DONE)
-      .map((t) => t.id);
-    const allOtherTasksDone = remainingTaskIds.length === 0;
 
     // AUT-2624: completing the last task never mails the customer; the advisor chooses that explicitly.
     await this.prisma.$transaction(async (tx) => {
@@ -835,7 +830,6 @@ export class MechanicExecutionService {
           taskId,
           orderId,
           openEntryId: openEntry?.id ?? null,
-          allOtherTasksDone,
         },
       );
     });

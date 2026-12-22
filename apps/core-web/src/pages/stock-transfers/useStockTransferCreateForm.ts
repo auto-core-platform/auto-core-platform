@@ -16,6 +16,9 @@ export type StockTransferCreatePrefill = {
   fromSiteId: string
   part: { id: string; sku: string; name: string; unit?: string }
   quantity: string
+  /** Workshop order the transfer is for, with the date the part is needed by. */
+  context?: TransferContextDraft
+  workshopOrder?: { id: string; number: string }
 }
 
 /** What the user entered in the dialog: kept with a create request so "Bearbeiten" can put it back. */
@@ -26,11 +29,12 @@ export type StockTransferCreateDraft = {
   context: TransferContextDraft
 }
 
-function initialDraft(prefill?: StockTransferCreatePrefill): { fromSiteId: string; lines: DraftLine[] } {
-  if (!prefill) return { fromSiteId: '', lines: [] }
+function initialDraft(prefill?: StockTransferCreatePrefill): Omit<StockTransferCreateDraft, 'toSiteId'> {
+  if (!prefill) return { fromSiteId: '', lines: [], context: EMPTY_TRANSFER_CONTEXT }
   const { part, quantity } = prefill
   return {
     fromSiteId: prefill.fromSiteId,
+    context: prefill.context ?? EMPTY_TRANSFER_CONTEXT,
     lines: [{ catalogItemId: part.id, sku: part.sku, name: part.name, unit: part.unit, requestedQty: quantity }],
   }
 }
@@ -140,7 +144,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
   )
   const [searchQuery, setSearchQuery] = useState('')
   const { lines, setLines, focusLineId, clearFocusLine, addLine, updateLine } = useTransferDraftLines(initialDraft(prefill).lines, setSearchQuery)
-  const [context, setContext] = useState<TransferContextDraft>(EMPTY_TRANSFER_CONTEXT)
+  const [context, setContext] = useState<TransferContextDraft>(() => initialDraft(prefill).context)
   useUnsavedDraftGuard(open, lines.length)
 
   const showSourceBin = canSuggestSourceBin(fromSiteId, memberSiteIds)
@@ -159,7 +163,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     setToSiteId(defaultToSiteId)
     setSearchQuery('')
     setLines(initial.lines)
-    setContext(EMPTY_TRANSFER_CONTEXT)
+    setContext(initial.context)
   }
 
   /** Takes a refused request back: sites, lines and context as entered. */
