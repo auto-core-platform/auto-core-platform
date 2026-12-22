@@ -231,6 +231,8 @@ const entityInvalidationMap: Record<
     domainQueryKeys: [
       [...workshopKeys.all, "capacity"],
       [...workshopKeys.all, "free-slots"],
+      // The "no holidays for this year" hint on the capacity page reads the holiday list.
+      workshopKeys.holidaysAll(),
     ],
   },
 };
