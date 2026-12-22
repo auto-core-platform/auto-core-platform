@@ -22,7 +22,7 @@ function MinOutstandingField({ value, onChange }: { value: string | undefined; o
   const invalid = draft !== '' && !AMOUNT.test(draft)
   return (
     <div className='space-y-1'>
-      <Input
+      <Input data-list-filter
         inputMode='decimal'
         className='min-h-11 w-full sm:w-36'
         aria-label={t('receivables.filters.minOutstanding')}
