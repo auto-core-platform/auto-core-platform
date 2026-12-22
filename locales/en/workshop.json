@@ -1573,6 +1573,7 @@
       "occupiedSince": "Occupied since {{date}}",
       "hoursAppointment": "per appointment",
       "noLaborTime": "No labour time set",
+      "done": "Done",
       "details": {
         "open": "Details for {{order}}",
         "start": "Start",

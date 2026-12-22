@@ -50589,7 +50589,7 @@
           "bookedHours": {
             "type": "number",
             "example": 6.5,
-            "description": "Planned hours of all active orders that day, including orders without a bay."
+            "description": "Planned hours of all open and finished orders that day, including orders without a bay. Cancelled orders do not count."
           },
           "availableHours": {
             "type": "number",
@@ -50700,7 +50700,9 @@
             "enum": [
               "SCHEDULED",
               "INTAKE",
-              "IN_PROGRESS"
+              "IN_PROGRESS",
+              "COMPLETED",
+              "INVOICED"
             ]
           },
           "occupancyKind": {
@@ -50977,7 +50979,7 @@
             }
           },
           "unassigned": {
-            "description": "Active orders without a bay, one cell per day (no capacity of their own).",
+            "description": "Open and finished orders without a bay, one cell per day (no capacity of their own).",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityCellDto"
@@ -50991,7 +50993,7 @@
             }
           },
           "unassignedMechanic": {
-            "description": "Active orders without a mechanic, one cell per day (no capacity of their own).",
+            "description": "Open and finished orders without a mechanic, one cell per day (no capacity of their own).",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityCellDto"
