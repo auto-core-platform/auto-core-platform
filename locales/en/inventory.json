@@ -537,7 +537,9 @@
       "surplus_other": "Surplus ({{count}} lines)",
       "shortage_one": "Shortage ({{count}} line)",
       "shortage_other": "Shortage ({{count}} lines)",
-      "topDeviations": "Largest deviations"
+      "topDeviations": "Largest deviations",
+      "postingAction": "Posting…",
+      "postingProgress": "Posting differences…"
     },
     "finish": {
       "title": "Report count as done?",
@@ -572,7 +574,8 @@
       "openFailed": "Could not open the stocktake.",
       "completeFailed": "Could not complete the stocktake.",
       "finishFailed": "Could not report as done.",
-      "postFailed": "Could not post the stocktake.",
+      "postFailed": "Posting aborted; nothing was posted. Please try again.",
+      "postOutcomeUnknown": "Posting status unknown. Reload the stocktake and check.",
       "postPreviewFailed": "Preview unavailable.",
       "cancelFailed": "Could not void the count.",
       "entryFailed": "Could not save the count.",
