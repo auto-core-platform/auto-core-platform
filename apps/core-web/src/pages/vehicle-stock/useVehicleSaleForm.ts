@@ -1,16 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
 import { todayInputValue } from '@/lib/date-utils'
 import { useReservedBuyerPrefill } from './reserved-customer'
-import {
-  buildVehicleSaleDraftFacts,
-  customerFromSale,
-  storedSaleFormValues,
-} from './vehicle-sale-draft'
+import { buildVehicleSaleDraftFacts } from './vehicle-sale-draft'
 import { useVehicleSalePrice } from './useVehicleSalePrice'
 import { useVehicleSaleGarantie } from './useVehicleSaleGarantie'
 import { useVehicleSaleSeller } from './useVehicleSaleSeller'
+import { useVehicleSaleHydration } from './useVehicleSaleHydration'
 
 export type VehicleSaleForm = ReturnType<typeof useVehicleSaleForm>
 
@@ -30,32 +27,18 @@ export function useVehicleSaleForm(
   const [warrantyNote, setWarrantyNote] = useState('')
   const { garantieMonthsInput, setGarantieMonthsInput, garantieTerms, setGarantieTerms, garantie, changeGarantieMonths } = useVehicleSaleGarantie()
   const seller = useVehicleSaleSeller(existing)
-  const hydratedSaleId = useRef<string | null>(null)
-
-  useEffect(() => {
-    if (!existing || hydratedSaleId.current === existing.id) return
-    hydratedSaleId.current = existing.id
-    const stored = storedSaleFormValues(existing)
-    setSalePrice(stored.salePrice)
-    setContractDate(stored.contractDate)
-    setHandoverDate(stored.handoverDate)
-    setBuyerIsConsumer(stored.buyerIsConsumer)
-    setShorteningNegotiated(stored.shorteningNegotiated)
-    setWarrantyNote(stored.warrantyNote)
-    setGarantieMonthsInput(stored.garantieMonthsInput)
-    setGarantieTerms(stored.garantieTerms)
-    if (existing.customer) setCustomer(customerFromSale(existing.customer))
-  }, [existing, setSalePrice, setGarantieMonthsInput, setGarantieTerms])
-
-  const { adoptSale: adoptSellerSale } = seller
-  /** The page created this sale from the form: keep every field instead of hydrating from the answer. */
-  const adoptSale = useCallback(
-    (saleId: string) => {
-      hydratedSaleId.current = saleId
-      adoptSellerSale(saleId)
-    },
-    [adoptSellerSale],
-  )
+  const adoptSale = useVehicleSaleHydration(existing, {
+    setSalePrice,
+    setContractDate,
+    setHandoverDate,
+    setBuyerIsConsumer,
+    setShorteningNegotiated,
+    setWarrantyNote,
+    setGarantieMonthsInput,
+    setGarantieTerms,
+    setCustomer,
+    adoptSellerSale: seller.adoptSale,
+  })
 
   // Only a consumer buyer can agree to a shortened Gewährleistung.
   const changeBuyerIsConsumer = (isConsumer: boolean) => {
