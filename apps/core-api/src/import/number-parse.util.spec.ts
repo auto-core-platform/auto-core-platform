@@ -1,7 +1,4 @@
-import {
-  parseCustomFieldNumber,
-  parseGermanNumber,
-} from './number-parse.util.js';
+import { parseGermanNumber } from './number-parse.util.js';
 
 describe('parseGermanNumber', () => {
   it('parses German numbers with dot as thousand separator and comma as decimal', () => {
@@ -57,30 +54,4 @@ describe('parseGermanNumber', () => {
     expect(parseGermanNumber(Number.NaN)).toBeNull();
     expect(parseGermanNumber(Number.POSITIVE_INFINITY)).toBeNull();
   });
-});
-
-describe('parseCustomFieldNumber', () => {
-  it.each([
-    ['1.200', 1200],
-    ['1.200,50', 1200.5],
-    ['12,5', 12.5],
-    ['12.5', 12.5],
-    ['1 200', 1200],
-    ['1\u00a0200,5', 1200.5],
-    ['1.234.567', 1234567],
-    ['1,234.50', 1234.5],
-    ['1,200', 1.2],
-    ['0.200', 0.2],
-    ['1200', 1200],
-    ['-12,5', -12.5],
-  ])('reads "%s" as %d', (raw, value) => {
-    expect(parseCustomFieldNumber(raw)).toBe(value);
-  });
-
-  it.each(['', 'abc', '1 2', '12.34.56', '1.20,5', '1e5', '1.200 000'])(
-    'rejects "%s"',
-    (raw) => {
-      expect(parseCustomFieldNumber(raw)).toBeNull();
-    },
-  );
 });

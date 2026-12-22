@@ -1,6 +1,6 @@
 import { formatQuantityLocalized } from '@/lib/format'
 
-// The same spellings as `parseCustomFieldNumber` in core-api, plus the English UI's own format.
+// German spellings plus the English UI's own format. The import asks about a lone "1.200" itself.
 const GERMAN_GROUPED = /^[+-]?[1-9]\d{0,2}([. ])\d{3}(?:\1\d{3})*(?:,\d+)?$/
 const ENGLISH_GROUPED_IN_GERMAN = /^[+-]?[1-9]\d{0,2}(?:(?:,\d{3}){2,}|(?:,\d{3})+\.\d+)$/
 const ENGLISH_GROUPED = /^[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/

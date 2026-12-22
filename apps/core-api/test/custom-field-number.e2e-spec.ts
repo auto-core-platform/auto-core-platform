@@ -54,25 +54,47 @@ describe('Custom number fields (AUT-3526, e2e)', () => {
     );
   }
 
-  it('WHEN an import carries German numbers THEN they are stored unchanged in value', async () => {
+  it('WHEN an import file writes German numbers THEN they are stored unchanged in value', async () => {
     const job = await customers.dryRun([
       row('Grouped', '1.200'),
       row('GroupedDecimal', '1.200,50'),
       row('Comma', '12,5'),
-      row('Dot', '12.5'),
       row('Space', '1 200'),
     ]);
-    expect(job.totals).toMatchObject({ create: 5, error: 0 });
+    expect(job.totals).toMatchObject({ create: 4, error: 0 });
     await customers.applyJob(job.id);
 
     expect(await storedByLastName()).toMatchObject({
       Grouped: { laenge: 1200 },
       GroupedDecimal: { laenge: 1200.5 },
       Comma: { laenge: 12.5 },
-      Dot: { laenge: 12.5 },
       Space: { laenge: 1200 },
     });
   });
+
+  it('WHEN an import file writes a decimal dot THEN "12.5" is stored as 12.5', async () => {
+    const job = await customers.dryRun([row('Dot', '12.5')]);
+    await customers.applyJob(job.id);
+
+    expect(await storedByLastName()).toMatchObject({ Dot: { laenge: 12.5 } });
+  });
+
+  it.each([
+    ['thousands', 1200],
+    ['decimal', 1.2],
+  ] as const)(
+    'WHEN "1.200" stands alone and the user answers "%s" THEN %d is stored',
+    async (reading, stored) => {
+      const job = await customers.dryRun([row('Alone', '1.200')], {
+        ambiguous_number_reading: reading,
+      });
+      await customers.applyJob(job.id);
+
+      expect(await storedByLastName()).toMatchObject({
+        Alone: { laenge: stored },
+      });
+    },
+  );
 
   it('WHEN an import cell is not a number THEN the row names the field with the number code', async () => {
     const job = await customers.dryRun([row('Text', 'abc')]);

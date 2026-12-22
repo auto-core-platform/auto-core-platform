@@ -16,7 +16,7 @@ import {
   type CustomFieldDefinitionLike,
   type CustomFieldScalar,
 } from '../custom-fields/custom-fields.validation.js';
-import { parseCustomFieldNumber } from './number-parse.util.js';
+import { parseGermanNumber } from './number-parse.util.js';
 import type { ImportRowIssue } from './import.types.js';
 
 export const CUSTOM_FIELD_MAPPING_PREFIX = 'custom_fields.';
@@ -132,7 +132,7 @@ function coerceCsvCustomFieldValue(
     case CustomFieldType.SELECT:
       return raw;
     case CustomFieldType.NUMBER:
-      return parseCustomFieldNumber(raw);
+      return parseGermanNumber(raw);
     case CustomFieldType.DATE:
       return parseDateCell(raw);
     case CustomFieldType.BOOLEAN:
