@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardOrder } from '@/api/workshop'
-import { findMatchingBoardOrderIds, normalizeBoardSearchText } from './workshop-board-search'
+import { filterCompletedBoardOrders, findMatchingBoardOrderIds, normalizeBoardSearchText } from './workshop-board-search'
 
 const NOW = Date.parse('2026-06-10T12:00:00.000Z')
 
@@ -80,5 +80,26 @@ describe('workshop board search', () => {
     expect(findMatchingBoardOrderIds(orders, { query: 'Mustermann', partsWaiting: true, overdue: false }, NOW)).toEqual(
       new Set(),
     )
+  })
+})
+
+describe('filterCompletedBoardOrders', () => {
+  const finished = [
+    { orderNumber: 'WO-1', customer: null, vehicle: { plate: 'W-911PS' } },
+    { orderNumber: 'WO-2', customer: null, vehicle: { plate: 'G-500AA' } },
+  ]
+  const none = { query: '', partsWaiting: false, overdue: false }
+
+  it('returns every order without a filter', () => {
+    expect(filterCompletedBoardOrders(finished, none)).toBe(finished)
+  })
+
+  it('keeps only the orders matching the query, ignoring separators', () => {
+    expect(filterCompletedBoardOrders(finished, { ...none, query: 'w911ps' })).toEqual([finished[0]])
+  })
+
+  it('matches nothing under parts waiting or overdue', () => {
+    expect(filterCompletedBoardOrders(finished, { ...none, partsWaiting: true })).toEqual([])
+    expect(filterCompletedBoardOrders(finished, { ...none, overdue: true })).toEqual([])
   })
 })

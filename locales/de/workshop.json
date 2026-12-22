@@ -279,7 +279,11 @@
       "clear": "Suche zurücksetzen",
       "noMatches": "Keine Treffer für Suche oder Filter",
       "matches_one": "{{count}} Treffer",
-      "matches_other": "{{count}} Treffer"
+      "matches_other": "{{count}} Treffer",
+      "ready": "abholbereit",
+      "readySome": "{{count}} abholbereit",
+      "searchAll": "In allen Aufträgen suchen",
+      "plannedOn": "Am {{date}} geplant"
     }
   },
   "mechanic": {

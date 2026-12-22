@@ -22,8 +22,11 @@ function customerName(order: BoardCompletedOrder): string | null {
 /** "Done – ready for pickup": completed, uninvoiced orders. Not a drop target and not draggable. */
 export function WorkshopBoardCompletedSection({
   orders,
+  filtered = false,
 }: {
   orders: BoardCompletedOrder[]
+  /** A search or filter is active: an empty list then means "no match", not "no finished cars". */
+  filtered?: boolean
 }) {
   const { t } = useTranslation('workshop')
   const [nowMs] = React.useState(() => Date.now())
@@ -42,7 +45,10 @@ export function WorkshopBoardCompletedSection({
         <InfoHint label={t('board.completed.hintAria')} side="bottom">
           {t('board.completed.info')}
         </InfoHint>
-        <span className="text-xs font-medium rounded-full bg-border text-muted-foreground px-2 py-0.5 tabular-nums">
+        <span
+          data-testid="board-completed-count"
+          className="text-xs font-medium rounded-full bg-border text-muted-foreground px-2 py-0.5 tabular-nums"
+        >
           {orders.length}
         </span>
       </div>
@@ -94,7 +100,7 @@ export function WorkshopBoardCompletedSection({
           )
         })}
         {orders.length === 0 && (
-          <p className="text-xs text-muted-foreground text-center mt-4">{t('board.completed.emptyTitle')}</p>
+          <p className="text-xs text-muted-foreground text-center mt-4">{filtered ? t('board.emptyColumn') : t('board.completed.emptyTitle')}</p>
         )}
       </div>
     </div>
