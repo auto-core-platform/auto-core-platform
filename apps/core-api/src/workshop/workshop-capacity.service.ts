@@ -25,6 +25,7 @@ import {
   buildUnassignedCells,
   CAPACITY_DAY_COUNT,
   holdToCapacitySource,
+  plannedStartFilter,
   toCapacityOrderRows,
 } from './workshop-capacity.helpers.js';
 import {
@@ -129,14 +130,7 @@ export class WorkshopCapacityService {
       addIsoDays(weekStart, CAPACITY_DAY_COUNT),
     );
 
-    // Earlier starts are only needed when the week shows today (carried over to it)
-    // or is the coming week (AUT-3826: still-open line); others keep the lower bound.
-    const needsEarlierStarts =
-      dates.includes(today) ||
-      weekStart === addIsoDays(isoMondayOnOrBefore(today), 7);
-    const plannedStartFilter = needsEarlierStarts
-      ? { lt: to }
-      : { gte: from, lt: to };
+    const startFilter = plannedStartFilter({ dates, today, from, to });
 
     const [bays, holidays, orders, holds] = await Promise.all([
       this.prisma.bay.findMany({
@@ -159,7 +153,7 @@ export class WorkshopCapacityService {
           site_id: siteId,
           status: { in: ACTIVE_STATUSES },
           OR: [
-            { scheduled_start_at: plannedStartFilter },
+            { scheduled_start_at: startFilter },
             // Multi-day orders that began earlier and still run into the week.
             {
               scheduled_start_at: { lt: from },

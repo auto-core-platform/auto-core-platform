@@ -474,7 +474,7 @@ export function buildOpenFromThisWeek(
   countedRows: CapacityOrderRow[];
   openFromThisWeek: WorkshopCapacityOpenOrdersDto | null;
 } {
-  const nextMonday = addIsoDays(isoMondayOnOrBefore(week.today), 7);
+  const nextMonday = comingMonday(week.today);
   const none = { countedRows: [], openFromThisWeek: null };
   if (week.dates[0] !== nextMonday) return none;
   const isWeekend = week.today >= addIsoDays(nextMonday, -2);
@@ -497,6 +497,26 @@ export function buildOpenFromThisWeek(
       orders: rows.map(toOrderDto),
     },
   };
+}
+
+function comingMonday(today: string): string {
+  return addIsoDays(isoMondayOnOrBefore(today), 7);
+}
+
+/**
+ * Earlier starts are only needed when the week shows today (carried over to it)
+ * or is the coming week (AUT-3826: still-open line); others keep the lower bound.
+ */
+export function plannedStartFilter(input: {
+  dates: readonly string[];
+  today: string;
+  from: Date;
+  to: Date;
+}): { gte?: Date; lt: Date } {
+  const needsEarlier =
+    input.dates.includes(input.today) ||
+    input.dates[0] === comingMonday(input.today);
+  return needsEarlier ? { lt: input.to } : { gte: input.from, lt: input.to };
 }
 
 function occupancyKindOf(
