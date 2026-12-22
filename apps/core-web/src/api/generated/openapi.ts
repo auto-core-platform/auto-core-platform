@@ -21442,6 +21442,11 @@ export interface components {
             installationId?: string;
             /** @description Optional count timestamp (ISO 8601). Defaults to now; must lie between openedAt and now. */
             countedAt?: string;
+            /**
+             * Format: uuid
+             * @description Client id of this entry. Sending it again writes no second entry.
+             */
+            clientEntryId?: string;
         };
         CompleteInventoryCountDto: {
             /**

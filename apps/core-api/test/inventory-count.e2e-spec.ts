@@ -1816,6 +1816,34 @@ describe('Inventory count (e2e)', () => {
     });
   });
 
+  it('AUT-3167: resending a queued entry writes one entry, even after the count was completed', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const url = `/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`;
+    const send = (quantity: number, clientEntryId: string, expected = 201) =>
+      http()
+        .post(url)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ quantity, clientEntryId })
+        .expect(expected);
+
+    const clientEntryId = randomUUID();
+    const [first, parallel] = await Promise.all([
+      send(9, clientEntryId),
+      send(9, clientEntryId),
+    ]);
+    expect((first.body as CountBody).lines[0].entries).toHaveLength(1);
+    expect((parallel.body as CountBody).lines[0].entries).toHaveLength(1);
+
+    await act(created.id, 'complete', 200);
+    const replay = await send(9, clientEntryId);
+    expect((replay.body as CountBody).lines[0].entries).toHaveLength(1);
+
+    await send(7, clientEntryId, 409);
+    await send(7, randomUUID(), 409);
+  });
+
   async function seedStagedOrderInTote(
     orderNumber = 'WO-2026-0070',
     toteCode = 'VIE-TOTE-01',

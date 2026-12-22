@@ -121,6 +121,15 @@ export class WriteInventoryCountEntryDto {
   @IsOptional()
   @IsISO8601({ strict: true })
   countedAt?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Client id of this entry. Sending it again writes no second entry.',
+    format: 'uuid',
+  })
+  @IsOptional()
+  @IsUUID()
+  clientEntryId?: string;
 }
 
 export class RequestInventoryRecountDto {

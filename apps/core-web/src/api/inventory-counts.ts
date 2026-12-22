@@ -25,6 +25,7 @@ export type InventoryCountStatus = InventoryCount['status']
 export type InventoryCountScope = InventoryCount['scope']
 
 const INVENTORY_COUNT_API = '/api/inventory-counts'
+const ENTRY_TIMEOUT_MS = 15_000
 
 async function readCount(response: Response, fallback: string): Promise<InventoryCount> {
   if (!response.ok) throw await parseHttpError(response, fallback)
@@ -131,15 +132,20 @@ export function useWriteInventoryCountEntry(countId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...inventoryCountKeys.all, 'entry'],
-    mutationFn: async (input: { lineId: string; quantity: number; countedAt?: string }) =>
+    // Without network the send fails at once instead of pausing silently; the entry queue keeps the quantity (AUT-3167).
+    networkMode: 'always',
+    mutationFn: async (input: { lineId: string; quantity: number; countedAt?: string; clientEntryId: string }) =>
       readCount(
         await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/lines/${input.lineId}/entries`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             quantity: input.quantity,
+            clientEntryId: input.clientEntryId,
             ...(input.countedAt ? { countedAt: input.countedAt } : {}),
           }),
+          // Safe to abort and resend: the client id keeps it one entry.
+          timeoutMs: ENTRY_TIMEOUT_MS,
         }),
         i18n.t('inventory:inventoryCounts.errors.entryFailed'),
       ),
@@ -157,6 +163,8 @@ export function useAddInventoryCountLine(countId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...inventoryCountKeys.all, 'add-line'],
+    // Fails visibly without network; the dialog keeps the quantity (AUT-3167).
+    networkMode: 'always',
     mutationFn: async (input: AddInventoryCountLineInput) => {
       const withLine = await readCount(
         await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/lines`, {

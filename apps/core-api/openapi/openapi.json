@@ -69940,6 +69940,11 @@
           "countedAt": {
             "type": "string",
             "description": "Optional count timestamp (ISO 8601). Defaults to now; must lie between openedAt and now."
+          },
+          "clientEntryId": {
+            "type": "string",
+            "description": "Client id of this entry. Sending it again writes no second entry.",
+            "format": "uuid"
           }
         },
         "required": [
