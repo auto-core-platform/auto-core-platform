@@ -266,6 +266,7 @@ function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
     vehicleLabel: row.vehicle_label,
     appointmentTypeName: row.appointment_type.name,
     slotStartAt: row.scheduled_start_at?.toISOString() ?? null,
+    requestedStartAt: row.requested_start_at?.toISOString() ?? null,
     ...historyOutcome(row),
     decidedAt: (
       row.decided_at ??
@@ -333,6 +334,18 @@ function resolveWindow(
     throw new BadRequestException('The end must be after the start.');
   }
   return next;
+}
+
+/** AUT-3791: a moved start remembers what the customer asked for; the same start stays an ordinary confirmation. */
+function keepRequestedStart(
+  request: HeldRequest,
+  next: WindowOverride,
+): WindowOverride & { requested_start_at?: Date } {
+  const moved =
+    next.scheduled_start_at.getTime() !== request.scheduled_start_at.getTime();
+  return moved
+    ? { ...next, requested_start_at: request.scheduled_start_at }
+    : next;
 }
 
 function isHeld<T extends WorkshopBookingRequest>(
@@ -809,8 +822,9 @@ export class OnlineBookingDecisionService {
         throw slotTaken();
       }
     }
-    await this.storeWindow(tx, tenantId, siteId, request.id, next);
-    return { ...request, ...next };
+    const change = keepRequestedStart(request, next);
+    await this.storeWindow(tx, tenantId, siteId, request.id, change);
+    return { ...request, ...change };
   }
 
   private async storeWindow(
@@ -818,7 +832,7 @@ export class OnlineBookingDecisionService {
     tenantId: string,
     siteId: string,
     requestId: string,
-    next: WindowOverride,
+    next: Prisma.WorkshopBookingRequestUncheckedUpdateManyInput,
   ): Promise<void> {
     await tx.workshopBookingRequest.updateMany({
       where: { id: requestId, tenant_id: tenantId, site_id: siteId },

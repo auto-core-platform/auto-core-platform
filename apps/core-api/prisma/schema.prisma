@@ -7909,6 +7909,9 @@ model WorkshopBookingRequest {
   bay                 Bay?                                @relation(fields: [tenant_id, bay_id], references: [tenant_id, id])
   scheduled_start_at  DateTime?
   scheduled_end_at    DateTime?
+  /// AUT-3791: the start the customer asked for. Set only when staff accepted with another start, which overwrites
+  /// `scheduled_start_at`; null means the requested start was kept.
+  requested_start_at  DateTime?
   /// A hold with hold_expires_at <= now is free whether or not the expiry cron ran (ADR-0041 §6.1).
   hold_expires_at     DateTime?
   /// An unverified request expires 15 minutes after submit.

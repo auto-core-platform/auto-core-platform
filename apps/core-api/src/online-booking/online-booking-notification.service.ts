@@ -35,6 +35,7 @@ const REQUEST_SELECT = {
   email: true,
   locale: true,
   scheduled_start_at: true,
+  requested_start_at: true,
   appointment_type: { select: { name: true } },
   site: {
     select: {
@@ -127,6 +128,9 @@ export class OnlineBookingNotificationService {
           workshop: workshopFacts(row),
           appointmentTypeName: row.appointment_type.name,
           startAt,
+          // An attached order's appointment (`input.startAt`) is not a counter-proposal to the request.
+          requestedStartAt:
+            input.startAt === undefined ? row.requested_start_at : null,
           timeZone: row.site.timezone,
         });
       },

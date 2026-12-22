@@ -11,6 +11,7 @@ function requestRow(overrides: Record<string, unknown> = {}) {
     email: 'kunde@example.com',
     locale: 'de',
     scheduled_start_at: new Date('2026-12-14T08:00:00Z'),
+    requested_start_at: null,
     appointment_type: { name: 'Inspection' },
     site: {
       timezone: 'Europe/Vienna',
@@ -97,6 +98,30 @@ describe('OnlineBookingNotificationService', () => {
       outboxId: 'o-1',
       tenantId: 't-1',
     });
+  });
+
+  it('AUT-3791: WHEN the request kept a requested start THEN the mail names it next to the booked one', async () => {
+    tx.workshopBookingRequest.findFirst.mockResolvedValue(
+      requestRow({ requested_start_at: new Date('2026-12-13T13:00:00Z') }),
+    );
+    await accept();
+    const { subject, text } = outbox.enqueueInTx.mock.calls[0][1].email;
+    expect(subject).toContain('09:00');
+    expect(subject).toContain('14:00');
+    expect(text).toContain('nicht möglich');
+  });
+
+  it('AUT-3791: WHEN the request joins an order THEN the order appointment is not presented as a counter-proposal', async () => {
+    tx.workshopBookingRequest.findFirst.mockResolvedValue(
+      requestRow({ requested_start_at: new Date('2026-12-13T13:00:00Z') }),
+    );
+    await service.enqueueAcceptedInTx(tx as never, {
+      ...IDS,
+      startAt: new Date('2026-12-16T08:00:00Z'),
+    });
+    const { text } = outbox.enqueueInTx.mock.calls[0][1].email;
+    expect(text).toContain('ist bestätigt');
+    expect(text).not.toContain('nicht möglich');
   });
 
   it('sends the English template for an English request', async () => {

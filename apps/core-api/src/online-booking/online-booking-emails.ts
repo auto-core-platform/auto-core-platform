@@ -40,6 +40,8 @@ export type OnlineBookingAcceptedEmailInput = {
   appointmentTypeName: string;
   /** `null`: the request was added to an existing order without a (future) appointment; the mail names no time. */
   startAt: Date | null;
+  /** AUT-3791: the start the customer asked for, when staff booked another one; subject and text then name both. */
+  requestedStartAt?: Date | null;
   timeZone: string;
 };
 
@@ -112,6 +114,39 @@ function assemble(
   };
 }
 
+function acceptedHeadline(
+  input: OnlineBookingAcceptedEmailInput,
+  workshop: string,
+  when: string | null,
+): { subject: string; intro: string } {
+  const t = createEmailTranslator(input.locale);
+  if (!when) {
+    return {
+      subject: t('onlineBooking.accepted.addedSubject', { workshop }),
+      intro: t('onlineBooking.accepted.addedIntro', { workshop }),
+    };
+  }
+  if (!input.requestedStartAt) {
+    return {
+      subject: t('onlineBooking.accepted.subject', { when }),
+      intro: t('onlineBooking.accepted.intro', { workshop }),
+    };
+  }
+  const requested = formatWhen(
+    input.locale,
+    input.requestedStartAt,
+    input.timeZone,
+  );
+  return {
+    subject: t('onlineBooking.accepted.movedSubject', { when, requested }),
+    intro: t('onlineBooking.accepted.movedIntro', {
+      workshop,
+      when,
+      requested,
+    }),
+  };
+}
+
 /** Appointment facts only: workshop, time, type, contact. No prices, no marketing, no links. */
 export function renderOnlineBookingAcceptedEmail(
   input: OnlineBookingAcceptedEmailInput,
@@ -141,21 +176,13 @@ export function renderOnlineBookingAcceptedEmail(
         ]
       : []),
   ];
-  return assemble(
-    input,
-    ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.accepted,
-    when
-      ? t('onlineBooking.accepted.subject', { when })
-      : t('onlineBooking.accepted.addedSubject', { workshop }),
-    [
-      when
-        ? t('onlineBooking.accepted.intro', { workshop })
-        : t('onlineBooking.accepted.addedIntro', { workshop }),
-      facts.join('\n'),
-      t('onlineBooking.accepted.cancel'),
-      ...(when ? [t('onlineBooking.accepted.note')] : []),
-    ],
-  );
+  const { subject, intro } = acceptedHeadline(input, workshop, when);
+  return assemble(input, ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.accepted, subject, [
+    intro,
+    facts.join('\n'),
+    t('onlineBooking.accepted.cancel'),
+    ...(when ? [t('onlineBooking.accepted.note')] : []),
+  ]);
 }
 
 /** Neutral text per reason, plus the optional staff note (AUT-1888). */

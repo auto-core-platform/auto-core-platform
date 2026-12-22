@@ -1252,6 +1252,72 @@ test.describe('Booking requests (AUT-1153)', () => {
     }
   })
 
+  for (const { language, copy } of [
+    { language: 'de', copy: de },
+    { language: 'en', copy: en },
+  ] as const) {
+    test(`AUT-3791: WHEN the advisor books another time THEN done shows the requested and the new time (${language})`, async ({ page }, testInfo) => {
+      await setFlags(page, { enabled: true, role: 'SALES', language })
+      await mockRequests(page)
+      await mockFreeSlots(page, [FREE_SLOT])
+      const moved = {
+        id: REQUEST.id,
+        customerName: REQUEST.customerName,
+        email: REQUEST.email,
+        plate: REQUEST.plate,
+        vehicleLabel: REQUEST.vehicleLabel,
+        appointmentTypeName: REQUEST.appointmentTypeName,
+        slotStartAt: FREE_SLOT.startAt,
+        requestedStartAt: REQUEST.slotStartAt,
+        status: 'ACCEPTED',
+        reason: null,
+        decidedAt: SPEC_NOW,
+        decidedByName: 'Anna Berger',
+        orderId: 'order-1',
+        orderNumber: ORDER_NUMBER,
+        attached: false,
+      }
+      const kept = { ...moved, id: 'req-kept', customerName: 'Lena Huber-Schmid', requestedStartAt: null }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ items: [moved, kept], nextCursor: null, expiredThisWeek: 0 }),
+        })
+      })
+      const { consoleErrors, failedResponses } = collectErrors(page)
+
+      for (const { width, height } of SIZES) {
+        await page.setViewportSize({ width, height })
+        await page.goto('/workshop/booking-requests')
+        // The first width decides the request; the mocked list stays empty afterwards.
+        if (width === SIZES[0].width) {
+          await page.getByTestId('booking-request-card').getByRole('button', { name: copy.reschedule }).click()
+          const dialog = page.getByRole('dialog')
+          await dialog.getByTestId('booking-request-slots').getByRole('radio').check()
+          await dialog.getByRole('button', { name: copy.rescheduleConfirm }).click()
+          await expect(dialog).toHaveCount(0)
+        }
+        await page.getByRole('tab', { name: copy.tabDone }).click()
+        const cards = page.getByTestId('booking-request-history-card')
+        await expect(cards).toHaveCount(2)
+        const movedCard = cards.nth(0)
+        await expect(movedCard.getByText(copy.slotRequested, { exact: true })).toBeVisible()
+        await expect(movedCard.getByText(copy.slot, { exact: true })).toBeVisible()
+        // Fixture dates: the requested day is the 10th, the booked one the 11th.
+        await expect(movedCard).toContainText(/10\.12\.2026|10\/12\/2026|Dec 10|10 Dec/)
+        await expect(movedCard).toContainText(/11\.12\.2026|11\/12\/2026|Dec 11|11 Dec/)
+        await expect(cards.nth(1).getByText(copy.slotRequested, { exact: true })).toHaveCount(0)
+        await expectNoOverflow(page)
+        // The toast of the decision would cover the card.
+        await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 10_000 })
+        await attach(page, testInfo, `aut-3791-done-requested-slot-${language}-${width}`)
+      }
+      expect(consoleErrors).toEqual([])
+      expect(failedResponses).toEqual([])
+    })
+  }
+
   test('AUT-2713: WHEN an attached request is shown under done THEN it reads "Wunschtermin (freigegeben)" with the order link, never "Termin"', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     const base = {

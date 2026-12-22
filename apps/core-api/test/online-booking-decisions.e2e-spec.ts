@@ -667,6 +667,57 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       timeStyle: 'short',
     }).format(other.start);
     expect(mail.body).toContain(newTime);
+    // AUT-3791: the requested start survives, and subject and text name it next to the new one.
+    expect(stored.requested_start_at?.toISOString()).toBe(
+      window.start.toISOString(),
+    );
+    const when = (date: Date) =>
+      new Intl.DateTimeFormat('de-AT', {
+        timeZone: 'Europe/Vienna',
+        dateStyle: 'full',
+        timeStyle: 'short',
+      }).format(date);
+    for (const value of [mail.subject, mail.body]) {
+      expect(value).toContain(when(window.start));
+      expect(value).toContain(when(other.start));
+    }
+    expect(mail.body).toContain('nicht möglich');
+    const history = await request(app.getHttpServer())
+      .get(
+        `/api/online-booking/requests/history?q=${encodeURIComponent(stored.email)}`,
+      )
+      .set(headers(salesToken))
+      .expect(200);
+    expect(
+      (history.body as { items: Array<{ id: string }> }).items,
+    ).toContainEqual(
+      expect.objectContaining({
+        id,
+        slotStartAt: other.start.toISOString(),
+        requestedStartAt: window.start.toISOString(),
+      }),
+    );
+  });
+
+  it('AUT-3791: WHEN the advisor picks the requested time again THEN the ordinary confirmation goes out and no requested start is stored', async () => {
+    const { id, window } = await heldRequest();
+
+    await post(salesToken, `${id}/accept`, {
+      bayId: await createBay(`Same time ${randomUUID()}`),
+      scheduledStartAt: window.start.toISOString(),
+      scheduledEndAt: window.end.toISOString(),
+    }).expect(200);
+
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored.requested_start_at).toBeNull();
+    const mail = await prisma.notificationOutbox.findFirstOrThrow({
+      where: { tenant_id: tenantId, source_entity_id: id },
+    });
+    expect(mail.subject).toContain('Terminbestätigung');
+    expect(mail.body).toContain('ist bestätigt');
+    expect(mail.body).not.toContain('nicht möglich');
   });
 
   it('AUT-1887: WHEN the chosen slot is occupied THEN accept answers 409 with the slot-taken code, creates no order and the request stays HELD on its original slot', async () => {

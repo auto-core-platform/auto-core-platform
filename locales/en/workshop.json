@@ -3339,6 +3339,7 @@
     "attach": "Add to order",
     "attachReleased": "Order keeps {{orderSlot}}, requested {{wishSlot}} is released.",
     "attachReleasedNoSlot": "Requested {{wishSlot}} is released.",
+    "slotRequested": "Requested slot",
     "slotReleased": "Requested slot (released)",
     "attachTitle": "Add to order?",
     "attachConfirm": "Add",

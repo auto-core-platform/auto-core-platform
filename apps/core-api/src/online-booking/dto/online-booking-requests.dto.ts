@@ -153,6 +153,14 @@ export class BookingRequestHistoryItemDto {
   @ApiProperty({ nullable: true, type: String })
   slotStartAt!: string | null;
 
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'The start the customer asked for, when staff accepted with another one.',
+  })
+  requestedStartAt!: string | null;
+
   @ApiProperty({ enum: BOOKING_REQUEST_HISTORY_STATUSES })
   status!: (typeof BOOKING_REQUEST_HISTORY_STATUSES)[number];
 

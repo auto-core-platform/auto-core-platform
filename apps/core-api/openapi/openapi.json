@@ -77894,6 +77894,11 @@
             "type": "string",
             "nullable": true
           },
+          "requestedStartAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "The start the customer asked for, when staff accepted with another one."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -77944,6 +77949,7 @@
           "vehicleLabel",
           "appointmentTypeName",
           "slotStartAt",
+          "requestedStartAt",
           "status",
           "reason",
           "decidedAt",
