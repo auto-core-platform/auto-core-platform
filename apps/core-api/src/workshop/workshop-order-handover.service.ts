@@ -21,6 +21,20 @@ export const VEHICLE_HANDOVER_AUDIT_SOURCE = 'workshop-order-vehicle-handover';
 export const WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED =
   'WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED';
 
+/** An issued invoice flips the order to INVOICED; the car is usually still in the yard then (AUT-3325). */
+const HANDOVER_STATUSES: WorkshopOrderStatus[] = [
+  WorkshopOrderStatus.COMPLETED,
+  WorkshopOrderStatus.INVOICED,
+];
+
+function notCompleted() {
+  return new ConflictException({
+    code: WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED,
+    message:
+      'The vehicle can only be handed over on a completed or invoiced order.',
+  });
+}
+
 function toResult(order: {
   id: string;
   vehicle_handed_over_at: Date;
@@ -77,12 +91,7 @@ export class WorkshopOrderHandoverService {
         },
       });
       if (!order) throw new NotFoundException('Workshop order not found');
-      if (order.status !== WorkshopOrderStatus.COMPLETED) {
-        throw new ConflictException({
-          code: WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED,
-          message: 'The vehicle can only be handed over on a completed order.',
-        });
-      }
+      if (!HANDOVER_STATUSES.includes(order.status)) throw notCompleted();
       if (order.vehicle_handed_over_at) {
         return toResult({
           id: order.id,
@@ -94,7 +103,7 @@ export class WorkshopOrderHandoverService {
       const claimed = await tx.workshopOrder.updateMany({
         where: {
           ...where,
-          status: WorkshopOrderStatus.COMPLETED,
+          status: { in: HANDOVER_STATUSES },
           vehicle_handed_over_at: null,
         },
         data: {
@@ -113,13 +122,7 @@ export class WorkshopOrderHandoverService {
             vehicle_handed_over_by: true,
           },
         });
-        if (!current.vehicle_handed_over_at) {
-          throw new ConflictException({
-            code: WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED,
-            message:
-              'The vehicle can only be handed over on a completed order.',
-          });
-        }
+        if (!current.vehicle_handed_over_at) throw notCompleted();
         return toResult({
           id: current.id,
           vehicle_handed_over_at: current.vehicle_handed_over_at,

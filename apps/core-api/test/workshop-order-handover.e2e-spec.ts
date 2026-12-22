@@ -141,6 +141,40 @@ describe('Workshop order vehicle handover (AUT-2650 e2e)', () => {
     expect(audits).toBe(1);
   });
 
+  it('answers 404 for an INVOICED order of another site and writes nothing (AUT-3325)', async () => {
+    const orderId = await createOrder('INVOICED');
+    const legalEntity = await prisma.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenantId },
+    });
+    const otherSite = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntity.id,
+        code: 'WEST',
+        name: 'West site',
+        timezone: 'Europe/Vienna',
+        slot_minutes: 30,
+        holiday_country_iso: 'AT',
+        is_active: true,
+      },
+    });
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { site_id: otherSite.id },
+    });
+
+    await api()
+      .post(`/api/workshop/orders/${orderId}/handover`)
+      .set(auth())
+      .expect(404);
+
+    const row = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+      select: { vehicle_handed_over_at: true },
+    });
+    expect(row.vehicle_handed_over_at).toBeNull();
+  });
+
   it('removes a handed-over order from the board pickup section', async () => {
     const orderId = await createOrder('COMPLETED');
     const before = await api()
@@ -167,7 +201,6 @@ describe('Workshop order vehicle handover (AUT-2650 e2e)', () => {
     'SCHEDULED',
     'INTAKE',
     'IN_PROGRESS',
-    'INVOICED',
     'CANCELLED',
   ] as const)(
     'refuses the handover of a %s order with 409 and a code',

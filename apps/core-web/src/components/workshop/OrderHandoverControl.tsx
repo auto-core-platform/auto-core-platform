@@ -6,6 +6,7 @@ import type { WorkshopOrder } from '@/api/types'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
+  canHandOverVehicle,
   createWorkOrderHandoverActions,
   type WorkOrderHandoverActionContext,
   type WorkOrderHandoverActionRecord,
@@ -15,7 +16,7 @@ import { isInvoiceOpen } from './vehicle-handover-model'
 import { useVehicleHandover } from './use-vehicle-handover'
 
 /**
- * Header control of a completed order: "Fahrzeug übergeben" while the car is still here, then the handover time.
+ * Header control of a completed or invoiced order: "Fahrzeug übergeben" while the car is still here, then the handover time.
  * "Rechnung offen" is only a note; it never blocks the handover (AUT-2650).
  */
 export function OrderHandoverControl({ order }: { order: WorkshopOrder }) {
@@ -43,7 +44,7 @@ export function OrderHandoverControl({ order }: { order: WorkshopOrder }) {
       </p>
     )
   }
-  if (order.status !== 'COMPLETED') return null
+  if (!canHandOverVehicle(record)) return null
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="order-handover">
       <RegistryActionButton
