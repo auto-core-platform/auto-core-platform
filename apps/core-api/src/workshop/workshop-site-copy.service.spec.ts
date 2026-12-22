@@ -111,6 +111,11 @@ describe('WorkshopSiteCopyService', () => {
     expect(result).toEqual({ slotMinutes: 15, leaveRecalc: NO_CHANGE });
     // Monday stops being a rest day, so vacation is re-charged from today on.
     expect(hooks.notify).toHaveBeenCalledTimes(1);
+    expect(hooks.notify).toHaveBeenCalledWith(
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(
+        new Date(),
+      ),
+    );
   });
 
   it('copies only holidays that do not collide with the target site', async () => {

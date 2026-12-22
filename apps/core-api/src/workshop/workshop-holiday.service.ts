@@ -458,24 +458,19 @@ export class WorkshopHolidayService {
     before: HolidayCalendarFields,
     after: HolidayCalendarFields,
   ): Promise<HolidayLeaveRecalcDto> {
-    const sameDates =
-      before.repeats_annually === after.repeats_annually &&
-      (after.repeats_annually ||
-        formatUtcDateOnly(before.observed_on) ===
-          formatUtcDateOnly(after.observed_on));
-    const unchanged =
-      before.is_closed === after.is_closed &&
-      before.repeats_annually === after.repeats_annually &&
+    const sameDay =
       formatUtcDateOnly(before.observed_on) ===
-        formatUtcDateOnly(after.observed_on);
-    if (unchanged) {
+      formatUtcDateOnly(after.observed_on);
+    const sameRepeat = before.repeats_annually === after.repeats_annually;
+    if (sameDay && sameRepeat && before.is_closed === after.is_closed) {
       return { ...NO_HOLIDAY_CHANGE };
     }
     const removed = await this.recalcLeaves(
       before.observed_on,
       before.repeats_annually,
     );
-    if (sameDates) {
+    // Two yearly entries cover the same range, whatever their day.
+    if (sameRepeat && (after.repeats_annually || sameDay)) {
       return removed;
     }
     const added = await this.recalcLeaves(

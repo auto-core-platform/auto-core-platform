@@ -197,6 +197,23 @@ describe('WorkshopHoursSettingsPanel', () => {
     },
   )
 
+  it('announces re-charged leave after the saved toast, so the count is in front', async () => {
+    vi.mocked(toast.success).mockClear()
+    mocks.updateSettingsMutateAsync.mockResolvedValue({
+      ...defaultSettings,
+      leaveRecalc: { recalculatedLeaves: 1, refundedMinutes: 0, skippedLeaves: 0 },
+    })
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.saveHours }))
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(toast.success).mock.calls.map(([message]) => message)).toEqual([
+      deSettings.workshopHours.toast.saved,
+      '1 Urlaubsbuchung neu berechnet',
+    ])
+  })
+
   it('saves timezone and weekday hours for admins', async () => {
     renderTab()
 

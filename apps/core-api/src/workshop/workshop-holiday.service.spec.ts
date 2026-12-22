@@ -181,6 +181,40 @@ describe('WorkshopHolidayService', () => {
       expect(leaveRecalc.notify).not.toHaveBeenCalled();
     });
 
+    const yearStart = [`${new Date().getUTCFullYear()}-01-01`];
+    const oneOff = ['2026-12-24', '2026-12-24'];
+
+    it.each([
+      [
+        'moving a yearly entry',
+        true,
+        { observedOn: '2031-03-12' },
+        [yearStart],
+      ],
+      [
+        'making an entry yearly',
+        false,
+        { repeatsAnnually: true },
+        [oneOff, yearStart],
+      ],
+      [
+        'making a yearly entry one-off',
+        true,
+        { repeatsAnnually: false },
+        [yearStart, oneOff],
+      ],
+    ])('update re-charges when %s', async (_case, yearly, dto, calls) => {
+      mockPrisma.workshopHoliday.findFirst.mockResolvedValue({
+        ...existing,
+        repeats_annually: yearly,
+      });
+      mockPrisma.workshopHoliday.update.mockResolvedValue(existing);
+
+      await service.updateHoliday('h-1', dto);
+
+      expect(leaveRecalc.notify.mock.calls).toEqual(calls);
+    });
+
     it('update re-charges the old and the new date and adds up the result', async () => {
       mockPrisma.workshopHoliday.findFirst.mockResolvedValue(existing);
       mockPrisma.workshopHoliday.update.mockResolvedValue(existing);
@@ -200,8 +234,8 @@ describe('WorkshopHolidayService', () => {
         '2031-03-12',
         '2031-03-12',
       );
+      expect(leaveRecalc.notify).toHaveBeenCalledWith(before, before);
       expect(leaveRecalc.notify).toHaveBeenCalledTimes(2);
-      expect(before).not.toBe('2031-03-12');
       expect(result.leaveRecalc).toEqual({
         recalculatedLeaves: 2,
         refundedMinutes: 1020,

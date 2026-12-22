@@ -74,8 +74,10 @@ async function saveEditedHoliday(page: Page) {
 }
 
 async function attachToast(page: Page, testInfo: TestInfo, name: string, message: string) {
-  await expect(page.getByText(message)).toBeVisible()
-  await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toHaveCSS('opacity', '1')
+  // toBeVisible() also passes for a toast covered by another one: the message must be in the front toast.
+  const front = page.locator('[data-sonner-toast][data-front="true"]')
+  await expect(front).toContainText(message)
+  await expect(front).toHaveCSS('opacity', '1')
   await testInfo.attach(name, {
     body: await page.screenshot({ animations: 'disabled' }),
     contentType: 'image/png',
