@@ -669,6 +669,10 @@
     "booleanNo": "No",
     "saved": "Saved",
     "saveFailed": "Failed to save.",
+    "number": {
+      "invalid": "{{field}}: Enter a number, e.g. 1,200 or 12.5.",
+      "ambiguous": "{{field}}: {{grouped}} or {{decimal}}? Type it that way."
+    },
     "list": {
       "apply": "Apply",
       "operator": "Comparison for {{field}}",

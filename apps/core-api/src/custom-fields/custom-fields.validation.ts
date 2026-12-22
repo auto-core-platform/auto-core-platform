@@ -1,6 +1,7 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { CustomFieldType } from '@prisma/client';
 import {
+  CUSTOM_FIELD_NUMBER_INVALID_CODE,
   CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED_CODE,
   CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED_CODE,
   CUSTOM_FIELD_VALUE_INVALID_CODE,
@@ -148,8 +149,8 @@ export function validateSingleValue(
     case CustomFieldType.NUMBER:
       if (typeof value !== 'number' || !Number.isFinite(value)) {
         throw new UnprocessableEntityException({
-          code: CUSTOM_FIELD_VALUE_INVALID_CODE,
-          message: `Custom field "${def.key}" expects a finite number.`,
+          code: CUSTOM_FIELD_NUMBER_INVALID_CODE,
+          message: `Custom field "${def.key}" expects a number such as 1200 or 12.5.`,
         });
       }
       return value;

@@ -669,6 +669,10 @@
     "booleanNo": "Nein",
     "saved": "Gespeichert",
     "saveFailed": "Speichern fehlgeschlagen.",
+    "number": {
+      "invalid": "{{field}}: Zahl eingeben, z. B. 1.200 oder 12,5.",
+      "ambiguous": "{{field}}: {{grouped}} oder {{decimal}}? Bitte so eingeben."
+    },
     "list": {
       "apply": "Anwenden",
       "operator": "Vergleich für {{field}}",

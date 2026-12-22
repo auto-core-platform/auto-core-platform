@@ -6,6 +6,7 @@ import { CustomFieldEntity, CustomFieldType } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   CUSTOM_FIELDS_DISABLED_CODE,
+  CUSTOM_FIELD_NUMBER_INVALID_CODE,
   CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED_CODE,
   CUSTOM_FIELD_VALUE_INVALID_CODE,
 } from '../custom-fields/custom-fields.constants.js';
@@ -15,7 +16,7 @@ import {
   type CustomFieldDefinitionLike,
   type CustomFieldScalar,
 } from '../custom-fields/custom-fields.validation.js';
-import { parseGermanNumber } from './number-parse.util.js';
+import { parseCustomFieldNumber } from './number-parse.util.js';
 import type { ImportRowIssue } from './import.types.js';
 
 export const CUSTOM_FIELD_MAPPING_PREFIX = 'custom_fields.';
@@ -131,7 +132,7 @@ function coerceCsvCustomFieldValue(
     case CustomFieldType.SELECT:
       return raw;
     case CustomFieldType.NUMBER:
-      return parseGermanNumber(raw);
+      return parseCustomFieldNumber(raw);
     case CustomFieldType.DATE:
       return parseDateCell(raw);
     case CustomFieldType.BOOLEAN:
@@ -169,7 +170,10 @@ export function parseAndValidateCustomFieldValues(
           ? error.message
           : `Custom field "${key}" value is invalid.`;
       issues.push({
-        code: CUSTOM_FIELD_VALUE_INVALID_CODE,
+        code:
+          def.type === CustomFieldType.NUMBER
+            ? CUSTOM_FIELD_NUMBER_INVALID_CODE
+            : CUSTOM_FIELD_VALUE_INVALID_CODE,
         message,
         field: `${CUSTOM_FIELD_MAPPING_PREFIX}${key}`,
       });

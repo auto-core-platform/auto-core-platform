@@ -120,3 +120,29 @@ export function parseGermanNumber(
 
   return isNegative ? -num : num;
 }
+
+// The same spellings as `parseLocalizedNumber` in core-web reads in the German UI.
+const GERMAN_GROUPED = /^[+-]?[1-9]\d{0,2}([. ])\d{3}(?:\1\d{3})*(?:,\d+)?$/;
+const ENGLISH_GROUPED =
+  /^[+-]?[1-9]\d{0,2}(?:(?:,\d{3}){2,}|(?:,\d{3})+\.\d+)$/;
+const PLAIN = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
+
+function toMachineNumber(text: string): string | null {
+  if (GERMAN_GROUPED.test(text)) {
+    return text.replace(/[. ]/g, '').replace(',', '.');
+  }
+  if (ENGLISH_GROUPED.test(text)) {
+    return text.replace(/,/g, '');
+  }
+  return PLAIN.test(text) ? text.replace(',', '.') : null;
+}
+
+/**
+ * A custom number field cell: "1.200" and "1 200" are 1200, "12,5" and "12.5" are 12.5.
+ * Unlike `parseGermanNumber`, a single dot before exactly three digits groups thousands.
+ */
+export function parseCustomFieldNumber(raw: string): number | null {
+  const machine = toMachineNumber(raw.trim().replace(/\s/g, ' '));
+  const value = machine === null ? Number.NaN : Number(machine);
+  return Number.isFinite(value) ? value : null;
+}

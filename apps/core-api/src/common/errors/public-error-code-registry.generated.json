@@ -962,6 +962,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_NUMBER_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CUSTOM_FIELD_PURPOSE_REQUIRED": {
       "public": true,
       "params": []

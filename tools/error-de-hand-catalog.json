@@ -202,6 +202,7 @@
   "CUSTOM_FIELD_REORDER_INVALID": "Die Reihenfolge muss alle eigenen Felder dieses Bereichs genau einmal enthalten.",
   "CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED": "Für ein Auswahlfeld muss mindestens eine Option angegeben werden.",
   "CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED": "Dieses eigene Feld ist unbekannt oder archiviert.",
+  "CUSTOM_FIELD_NUMBER_INVALID": "Das eigene Feld braucht eine Zahl, z. B. 1.200 oder 12,5.",
   "CUSTOM_FIELD_VALUE_INVALID": "Der Wert für dieses eigene Feld ist ungültig.",
   "PUSH_QUIET_HOURS_EQUAL": "Beginn und Ende der Ruhezeiten müssen sich unterscheiden. Bitte unterschiedliche Zeiten wählen.",
   "TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING": "Der Betrag ist höher als der offene Rest.",

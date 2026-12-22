@@ -107,9 +107,12 @@ describe('import-custom-fields.util', () => {
       'custom_fields.vip',
       'custom_fields.segment',
     ]);
-    expect(issues.every((i) => i.code === 'CUSTOM_FIELD_VALUE_INVALID')).toBe(
-      true,
-    );
+    expect(issues.map((i) => i.code)).toEqual([
+      'CUSTOM_FIELD_NUMBER_INVALID',
+      'CUSTOM_FIELD_VALUE_INVALID',
+      'CUSTOM_FIELD_VALUE_INVALID',
+      'CUSTOM_FIELD_VALUE_INVALID',
+    ]);
   });
 
   it('merges custom_fields on update while respecting fill_empty_only', () => {

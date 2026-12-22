@@ -868,7 +868,7 @@ describe('Legacy CSV import (e2e)', () => {
 
       expect(rowsRes.body.data).toHaveLength(1);
       expect(rowsRes.body.data[0].row_no).toBe(2);
-      expect(rowsRes.body.data[0].errors[0].code).toBe('CUSTOM_FIELD_VALUE_INVALID');
+      expect(rowsRes.body.data[0].errors[0].code).toBe('CUSTOM_FIELD_NUMBER_INVALID');
 
       await request(app.getHttpServer())
         .post(`/imports/${dryRunRes.body.id}/apply`)
