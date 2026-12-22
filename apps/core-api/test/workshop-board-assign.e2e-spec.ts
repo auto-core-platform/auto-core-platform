@@ -676,6 +676,115 @@ describe('Workshop Board Assign (e2e)', () => {
       await assign({ orderId: order.id, bayId: bay.id }).expect(200);
     });
 
+    describe('order without its own appointment (AUT-3749)', () => {
+      // Only Date is faked: a weekday at 07:00 UTC (08:00/09:00 Vienna), the other appointment 12:00-14:00 UTC.
+      let bearer: string;
+      beforeAll(() => {
+        jest.useFakeTimers({
+          now: at(7),
+          doNotFake: [
+            'nextTick',
+            'setImmediate',
+            'clearImmediate',
+            'setTimeout',
+            'clearTimeout',
+            'setInterval',
+            'clearInterval',
+            'queueMicrotask',
+            'hrtime',
+            'performance',
+          ],
+        });
+        bearer = createTestAuthToken(app.get(AuthService), testTenantResult);
+      });
+      afterAll(() => {
+        jest.useRealTimers();
+      });
+
+      const scenario = async (laborHours: number | null, onTheBay = false) => {
+        const bay = await createBay('window');
+        const blocker = await createOrder(bay.id, at(12), at(14));
+        if (onTheBay) {
+          await prisma.workshopOrder.update({
+            where: { id: blocker.id, tenant_id: tenantId },
+            data: {
+              status: 'IN_PROGRESS',
+              scheduled_start_at: null,
+              scheduled_end_at: null,
+            },
+          });
+        }
+        const moving = await createOrder(null, at(7), at(8));
+        await prisma.workshopOrder.update({
+          where: { id: moving.id, tenant_id: tenantId },
+          data: {
+            status: 'IN_PROGRESS',
+            scheduled_start_at: null,
+            scheduled_end_at: null,
+          },
+        });
+        if (laborHours !== null) {
+          const task = await prisma.workshopTask.create({
+            data: {
+              tenant_id: tenantId,
+              workshop_order_id: moving.id,
+              title: 'Service',
+            },
+          });
+          await prisma.workshopTaskLineItem.create({
+            data: {
+              tenant_id: tenantId,
+              workshop_task_id: task.id,
+              type: 'LABOR',
+              item_no: 'AW-1',
+              description: 'Service',
+              quantity: laborHours,
+              unit_price: 100,
+            },
+          });
+        }
+        const response = await request(app.getHttpServer())
+          .patch('/api/workshop/board/assign')
+          .set('Authorization', `Bearer ${bearer}`)
+          .send({ orderId: moving.id, bayId: bay.id });
+        return { response, bay, moving };
+      };
+
+      it.each([
+        ['with 1 h of planned labor', 1],
+        ['without planned labor time', null],
+      ])(
+        'assigns an order %s and names the next appointment',
+        async (_label, hours) => {
+          const { response, bay, moving } = await scenario(hours);
+
+          expect(response.status).toBe(200);
+          expect(response.body.bayNextBookedAt).toBe(at(12).toISOString());
+          expect(await bayOf(moving.id)).toBe(bay.id);
+        },
+      );
+
+      it('rejects 6 h of planned labor with the time of the other appointment', async () => {
+        const { response, moving } = await scenario(6);
+
+        expect(response.status).toBe(409);
+        expect(response.body).toMatchObject({
+          code: 'WORKSHOP_BAY_OCCUPIED',
+          startAt: at(12).toISOString(),
+          endAt: at(14).toISOString(),
+        });
+        expect(await bayOf(moving.id)).toBeNull();
+      });
+
+      it('rejects a bay a running order is standing on', async () => {
+        const { response, moving } = await scenario(1, true);
+
+        expect(response.status).toBe(409);
+        expect(response.body.code).toBe('WORKSHOP_BAY_OCCUPIED');
+        expect(await bayOf(moving.id)).toBeNull();
+      });
+    });
+
     describe('running order without a bay (AUT-2521)', () => {
       const createRunning = async (bayId: string | null) => {
         const order = await createOrder(bayId, at(16), at(17));
