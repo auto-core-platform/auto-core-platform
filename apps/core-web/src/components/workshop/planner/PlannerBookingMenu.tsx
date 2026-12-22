@@ -42,7 +42,10 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
     openRescheduleNotice !== undefined && can(access, 'workshop.order.update')
   const date = formatLocalDate(new Date(booking.scheduledStartAt), context.timezone)
   const options = canAssign
-    ? buildContextMechanicOptions(resources, context, date)
+    ? buildContextMechanicOptions(resources, context, date, {
+        startAt: booking.scheduledStartAt,
+        endAt: booking.scheduledEndAt,
+      })
     : []
   const stop = (event: React.SyntheticEvent) => event.stopPropagation()
   const assign = (mechanicId: string | null) =>

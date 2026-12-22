@@ -9,9 +9,13 @@ type CapacityMechanicCellProps = {
   timezone: string
 }
 
+function isFullDayAbsence(cell: WorkshopCapacityMechanicCell): boolean {
+  return cell.absence !== null && (cell.absenceDayPart == null || cell.absenceDayPart === 'FULL')
+}
+
 function MechanicCellStatus({ cell, isAlert }: { cell: WorkshopCapacityMechanicCell; isAlert: boolean }) {
   const { t } = useTranslation('workshop')
-  if (cell.absence !== null) {
+  if (isFullDayAbsence(cell)) {
     return (
       <p className="text-xs font-medium text-muted-foreground">
         {cell.orders.length > 0 ? t('capacity.cell.absenceWithOrders') : t('capacity.cell.absence.LEAVE')}
@@ -21,8 +25,17 @@ function MechanicCellStatus({ cell, isAlert }: { cell: WorkshopCapacityMechanicC
   if (cell.capacityHours === 0) {
     return <p className="text-xs font-medium text-muted-foreground">{t('capacity.cell.notWorking')}</p>
   }
+  const halfDayPart =
+    cell.absence === 'LEAVE' && (cell.absenceDayPart === 'MORNING' || cell.absenceDayPart === 'AFTERNOON')
+      ? cell.absenceDayPart
+      : null
   return (
     <>
+      {halfDayPart ? (
+        <p className="text-xs font-medium text-muted-foreground">
+          {t('capacity.cell.absenceHalfDay', { part: t(`dayPart.${halfDayPart}`) })}
+        </p>
+      ) : null}
       <p className="text-xs font-semibold tabular-nums text-foreground">
         {t('capacity.cell.bookedOfAvailable', {
           booked: formatHours(cell.bookedHours),
@@ -38,12 +51,13 @@ function MechanicCellStatus({ cell, isAlert }: { cell: WorkshopCapacityMechanicC
 
 /** One mechanic on one day: booked / available hours, or the absence reason in a grey cell. */
 export function CapacityMechanicCell({ cell, timezone }: CapacityMechanicCellProps) {
-  const isOff = cell.absence !== null || cell.capacityHours === 0
+  const isOff = isFullDayAbsence(cell) || cell.capacityHours === 0
   const isAlert = cell.isOverbooked || (isOff && cell.orders.length > 0)
 
   return (
     <div
       data-absence={cell.absence ?? 'none'}
+      data-absence-day-part={cell.absenceDayPart ?? 'none'}
       data-overbooked={cell.isOverbooked ? 'true' : 'false'}
       className={cn(
         'flex h-full min-h-20 flex-col gap-2 rounded-md border p-1.5',
