@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -41,6 +41,9 @@ import { useSalesOrderFinishAction, useSalesOrderLineRemoval, type SalesOrderLin
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { useSalesOrderCreateBlock } from './useSalesOrderCreateBlock'
+import { SalesOrderCreateCustomerBlock } from './SalesOrderCreateCustomerBlock'
 
 const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem]'
 // The picked column makes the row wider than `@xl` can hold, so the detail editor only lays out as a table from `@3xl`.
@@ -440,7 +443,13 @@ export default function SalesOrderCreate() {
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(form, toSalesOrderPayload)
+  const block = useSalesOrderCreateBlock(selectedCustomer)
+  const { overridePayload } = block
+  const toPayload = useCallback(
+    (data: SalesOrderForm) => ({ ...toSalesOrderPayload(data), ...overridePayload() }),
+    [overridePayload],
+  )
+  const { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(form, toPayload, undefined, undefined, block.isHeld)
   const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
     form,
     finish,
@@ -448,7 +457,10 @@ export default function SalesOrderCreate() {
     discardEmptyDraft,
   )
 
-  const finishAction = useSalesOrderFinishAction(handleDone)
+  const finishAction = useSalesOrderFinishAction(() => {
+    // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
+    if (block.release()) void handleDone().finally(block.hold)
+  }, !block.reason)
 
   useEffect(() => {
     if (preselectedCustomer) {
@@ -495,6 +507,7 @@ export default function SalesOrderCreate() {
                           value={selectedCustomer}
                           onChange={(customer) => {
                             setSelectedCustomer(customer)
+                            block.reset()
                             field.onChange(customer?.id ?? '')
                             form.setValue('vehicle_id', '', { shouldDirty: true })
                             form.clearErrors('customer_id')
@@ -503,6 +516,7 @@ export default function SalesOrderCreate() {
                       </FormControl>
                     </div>
                     <FormMessage />
+                    <SalesOrderCreateCustomerBlock customer={selectedCustomer} block={block} />
                   </FormItem>
                 )}
               />
@@ -541,15 +555,21 @@ export default function SalesOrderCreate() {
                 {t('shared.cancel')}
               </Link>
             </Button>
-            <RegistryActionButton
-              action={finishAction.action}
-              record={finishAction.record}
-              runContext={finishAction.context}
-              access={finishAction.access}
-              variant="default"
-              size="lg"
-              showIcon={false}
-            />
+            <div className="flex flex-col items-end gap-1">
+              <RegistryActionButton
+                action={finishAction.action}
+                record={finishAction.record}
+                runContext={finishAction.context}
+                access={finishAction.access}
+                variant="default"
+                size="lg"
+                showIcon={false}
+                whenUnavailable="disable"
+                className="max-sm:min-h-11"
+                aria-describedby={disabledReasonDescribedBy('sales-order-done-reason', block.reason)}
+              />
+              <DisabledReason id="sales-order-done-reason" reason={block.reason} />
+            </div>
           </div>
         </form>
       </Form>

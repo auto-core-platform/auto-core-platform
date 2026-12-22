@@ -15253,6 +15253,8 @@ export interface components {
             line_discount_value?: number | null;
         };
         CreateSalesOrderDto: {
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
             /** Format: uuid */
             customer_id: string;
             /** Format: uuid */
@@ -15349,6 +15351,8 @@ export interface components {
             id?: string;
         };
         UpdateSalesOrderDto: {
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
             /** Format: uuid */
             customer_id?: string;
             /** Format: uuid */
