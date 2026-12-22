@@ -10,10 +10,13 @@ import type { Customer } from '@/api/types'
 import { deSales } from '@/test/de-sales'
 import { accessForRole } from '@/access/test-access'
 import deCommon from '../../../../../locales/de/common.json'
+import deCustomers from '../../../../../locales/de/customers.json'
 
 const mockNavigate = vi.fn()
 
 vi.mock('@/api/sales-orders')
+const customerBlock = vi.hoisted(() => ({ level: 'NONE' as 'NONE' | 'ALL' }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: 'OWNER' } }) }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/inventory')
 vi.mock('@/api/customers')
@@ -54,6 +57,7 @@ vi.mock('@/components/sales/CustomerSearch', () => ({
             first_name: 'Ada',
             last_name: 'Lovelace',
             email: 'ada@example.com',
+            block_level: customerBlock.level,
           })
         }
       >
@@ -75,6 +79,7 @@ describe('SalesOrderCreate autosave', () => {
     })
     vi.clearAllMocks()
     mockNavigate.mockReset()
+    customerBlock.level = 'NONE'
     asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: [] }, isLoading: false })
     asMock(customersApi.useCustomer).mockReturnValue({ data: undefined, isLoading: false })
     asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({
@@ -158,6 +163,39 @@ describe('SalesOrderCreate autosave', () => {
     expect(screen.queryByDisplayValue('OIL-1 - Oil Filter')).not.toBeInTheDocument()
     expect(screen.getByTestId('sales-order-line-sku-0')).toHaveTextContent('OIL-1')
     expect(screen.getAllByText('OIL-1')).toHaveLength(1)
+  })
+
+  it('sends nothing after the owner withdraws the override of a "Done" that saved nothing (AUT-3361)', async () => {
+    customerBlock.level = 'ALL'
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
+      isLoading: false,
+    })
+    const createMutation = vi.fn()
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
+    vi.useFakeTimers()
+    const settle = () => act(() => vi.advanceTimersByTimeAsync(2000))
+
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(screen.getByText('OIL-1'))
+    const override = screen.getByRole('checkbox')
+    fireEvent.click(override)
+    fireEvent.change(screen.getByPlaceholderText(deCustomers.block.overrideReasonPlaceholder), {
+      target: { value: 'Kulanz' },
+    })
+    const quantity = screen.getByDisplayValue('1')
+    fireEvent.change(quantity, { target: { value: '' } })
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.done }))
+    await settle()
+    fireEvent.click(override)
+    fireEvent.change(quantity, { target: { value: '2' } })
+    await settle()
+
+    expect(createMutation).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: deSales.orders.create.done })).toBeDisabled()
   })
 
   it('flushes a pending autosave before navigating on Done', async () => {

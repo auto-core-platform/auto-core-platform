@@ -456,7 +456,8 @@ export default function SalesOrderCreate() {
   )
 
   const finishAction = useSalesOrderFinishAction(() => {
-    if (block.release()) void handleDone()
+    // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
+    if (block.release()) void handleDone().finally(block.hold)
   }, !block.reason)
 
   useEffect(() => {

@@ -10,6 +10,8 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 
 const customer = (block_level: string, id = 'cust-1') => ({ id, block_level }) as Customer
 
+type Override = ReturnType<typeof useSalesOrderCreateBlock>['override']
+
 function render(role: string, initial: Customer | null) {
   session.activeRole = role
   return renderHook(({ value }) => useSalesOrderCreateBlock(value), { initialProps: { value: initial } })
@@ -51,6 +53,40 @@ describe('useSalesOrderCreateBlock (AUT-3361)', () => {
 
     act(() => result.current.reset())
     rerender({ value: customer('ALL', 'cust-2') })
+    expect(result.current.isHeld()).toBe(true)
+    expect(result.current.overridePayload()).toBeUndefined()
+  })
+
+  it.each([
+    ['unticks the override', (override: Override) => override.setOverrideEnabled(false)],
+    ['edits the reason', (override: Override) => override.setOverrideReason('Kulanz B')],
+  ])('WHEN the owner %s after a release THEN the draft is held again', (_name, change) => {
+    const { result } = render('OWNER', customer('ALL'))
+    act(() => {
+      result.current.override.setOverrideEnabled(true)
+      result.current.override.setOverrideReason('Kulanz A')
+    })
+    act(() => {
+      result.current.release()
+    })
+
+    act(() => change(result.current.override))
+
+    expect(result.current.isHeld()).toBe(true)
+    expect(result.current.overridePayload()).toBeUndefined()
+  })
+
+  it('WHEN "Done" ends THEN hold() takes the release back', () => {
+    const { result } = render('OWNER', customer('ALL'))
+    act(() => {
+      result.current.override.setOverrideEnabled(true)
+      result.current.override.setOverrideReason('Kulanz')
+    })
+    act(() => {
+      result.current.release()
+      result.current.hold()
+    })
+
     expect(result.current.isHeld()).toBe(true)
     expect(result.current.overridePayload()).toBeUndefined()
   })
