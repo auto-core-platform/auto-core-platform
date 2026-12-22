@@ -510,6 +510,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The existing record was not changed. Enable “Update existing” to apply the changes.',
   IMPORT_VALUE_INVALID:
     'A value is invalid. Check the values and their format in this row.',
+  CUSTOM_FIELD_NUMBER_INVALID: 'The custom field needs a number, such as 1,200 or 12.5.',
   IMPORT_INVALID_SOURCE_KEY:
     'Invalid source key. Use only lowercase letters, digits, hyphens and underscores.',
   IMPORT_VALUE_REQUIRED:
@@ -936,6 +937,8 @@ export const CANONICAL_EN_MESSAGES = {
   VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED: 'Please select a reason.',
   VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH: 'The workshop order belongs to a different vehicle.',
   VEHICLE_NOTICE_WRITE_FORBIDDEN: 'Your role cannot change notices of this vehicle.',
+  WORKSHOP_BOARD_ASSIGNMENT_CHANGED: '{{orderNumber}} has since been assigned to {{assignee}}.',
+  WORKSHOP_BOARD_ASSIGNMENT_REMOVED: 'The assignment of {{orderNumber}} has since been removed.',
   WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED: 'The order already has started work. Please confirm the handover.',
   WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE: 'This mechanic works at a different site.',
   WORKSHOP_BOARD_ORDER_NOT_FOUND: 'Order {{orderNumber}} no longer exists. Board refreshed.',
@@ -997,6 +1000,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_ORDER_ALREADY_INVOICED: "The order is already invoiced.",
   INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
   CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
+  SALES_ORDER_STALE: "The order was changed in the meantime. Check the new version.",
   VENDOR_BRAND_NOT_SUPPORTED: "Vendor {{vendorName}} does not supply brand {{brandName}} (part {{itemNo}}). Choose another vendor.",
   BANK_ALLOCATION_INVALID_AMOUNT: "The amount must be greater than 0.",
   BANK_ALLOCATION_EXCEEDS_BALANCE: "The amount is higher than the open balance of the invoice.",

@@ -193,15 +193,16 @@
       "done": "Fertig"
     },
     "statusWaitingHintAria": "Hinweis zu Wartet",
-    "statusWaitingHint": "Wartet: Teile fehlen oder nicht kommissioniert, oder Kundenfreigabe offen.",
+    "statusWaitingHint": "Wartet: KVA ausstehend, Teile fehlen oder Pause wegen Teilen oder Kunde. Geplante Termine bleiben in Geplant.",
     "unassigned": "Nicht zugewiesen",
     "presence": {
       "present": "da seit {{time}}",
       "paused": "Pause",
       "atDoctor": "Beim Arzt",
-      "onLeave": "Urlaub bis {{date}}",
-      "onLeaveHalfDay": "Urlaub bis {{date}} ({{part}})",
+      "onLeave": "Abwesend bis {{date}}",
+      "onLeaveHalfDay": "Abwesend bis {{date}} ({{part}})",
       "notPresent": "noch nicht da",
+      "leaveAssigned": "{{name}}: {{status}} – zugewiesen",
       "absentAssigned": "{{name}} ist abwesend ({{status}}). Zugewiesen."
     },
     "loadError": {
@@ -627,6 +628,13 @@
     "tasksToggle": "Aufgaben ein-/ausklappen",
     "runningSince": "Läuft seit {{time}} ({{name}})",
     "paused": "Pausiert: {{reason}}",
+    "waitingReason": "Grund: {{reasons}}",
+    "waitingReasons": {
+      "estimatePending": "KVA ausstehend",
+      "partsMissing": "Teile fehlen",
+      "pausedParts": "Pause: Teile",
+      "pausedCustomer": "Pause: Kunde"
+    },
     "pauseReasons": {
       "WAITING_PARTS": "wartet auf Teile",
       "WAITING_CUSTOMER": "wartet auf Kunde",
@@ -1187,6 +1195,7 @@
     "onlineRequest": "Online-Anfrage vom {{date}}",
     "onlineRequestType": "Terminart: {{type}}",
     "onlineRequestMessage": "Kundennachricht: {{message}}",
+    "onlineRequestRequester": "Angefragt von {{who}}",
     "onlineRequestVehicle": "Kundenangabe Fahrzeug: {{vehicle}}",
     "startCheckIn": "Fahrzeugannahme",
     "orderInfo": "Auftragsinfo",
@@ -1564,6 +1573,7 @@
       "occupiedSince": "Belegt seit {{date}}",
       "hoursAppointment": "lt. Termin",
       "noLaborTime": "Keine Vorgabezeit",
+      "done": "Fertig",
       "details": {
         "open": "Details zu {{order}}",
         "start": "Start",
@@ -3296,6 +3306,7 @@
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
     "candidatesHint": "Gleiche Telefonnummer oder gleicher Name und Kennzeichen:",
+    "savePhone": "Neue Nummer beim Kunden speichern",
     "newCustomerCompany": "Neukunde ist eine Firma",
     "candidateBlocked": "Gesperrt",
     "acceptConfirm": "Annehmen",
@@ -3343,6 +3354,7 @@
     "attach": "Zum Auftrag hinzufügen",
     "attachReleased": "Auftrag behält Termin {{orderSlot}}, Wunschtermin {{wishSlot}} wird freigegeben.",
     "attachReleasedNoSlot": "Wunschtermin {{wishSlot}} wird freigegeben.",
+    "slotRequested": "Wunschtermin",
     "slotReleased": "Wunschtermin (freigegeben)",
     "attachTitle": "Zum Auftrag hinzufügen?",
     "attachConfirm": "Hinzufügen",

@@ -261,7 +261,7 @@ export default function SalesOrderDetail() {
   const { t } = useTranslation('sales')
   const salesLocaleReady = useSalesLocaleReady()
   const { id } = useParams<{ id: string }>()
-  const { data: order, isLoading } = useSalesOrder(id!)
+  const { data: order, isLoading } = useSalesOrder(id!, { live: true })
   useDocumentTitle(order?.order_number)
   usePageBreadcrumbs({
     listPath: APP_ROUTE_PATHS.salesOrders,

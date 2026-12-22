@@ -7,6 +7,7 @@ import {
   useUpdateVehicleSale,
   type VehicleSale,
 } from '@/api/vehicle-stock'
+import { ClientValidationError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
 import { shorteningSaveErrorMessage } from '@/lib/vehicle-sale-warranty'
 import { storedSaleSerialized, type VehicleSaleDraftFacts } from './vehicle-sale-draft'
@@ -179,6 +180,8 @@ export function useVehicleSaleAutosave({
   }
 
   const saveIfChanged = async () => {
+    // An unclear price would be sent as null and keep the older stored one, e.g. on the invoice.
+    if (Number.isNaN(facts.sale_price)) throw new ClientValidationError(t('sale.priceUnclear'))
     const serialized = JSON.stringify(facts)
     if (serialized !== lastSavedSerialized.current) {
       await persistSaleFacts(facts, serialized)

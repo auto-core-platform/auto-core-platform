@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { z } from 'zod'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
@@ -19,6 +20,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
+import { formatNumberDisplay, formatNumberDraft, parseLocalizedNumber } from '@/lib/localized-number'
+import { customNumberError } from './custom-number'
 
 const CLEAR_SELECT_VALUE = '__clear__'
 
@@ -132,8 +135,9 @@ function CustomFieldRow({
     )
   }
 
-  const displayValue =
-    rawValue === undefined || rawValue === null ? '' : String(rawValue)
+  if (def.type === 'NUMBER') {
+    return <CustomNumberRow def={def} rawValue={rawValue} onSave={saveWithToast} />
+  }
 
   return (
     <div>
@@ -141,23 +145,55 @@ function CustomFieldRow({
         {def.label}
       </div>
       <InlineEdit
-        value={displayValue}
+        value={rawValue === undefined || rawValue === null ? '' : String(rawValue)}
         maxLength={500}
         placeholder={t('customFields.placeholder')}
         emptyText={t('customFields.emptyValue')}
         ariaLabel={def.label}
         onSave={async (nextText) => {
-          const trimmed = nextText.trim()
-          if (!trimmed) {
-            await saveWithToast(null)
-            return
-          }
-          if (def.type === 'NUMBER') {
-            const parsed = Number(trimmed)
-            await saveWithToast(Number.isFinite(parsed) ? parsed : (trimmed as unknown as number))
-            return
-          }
-          await saveWithToast(trimmed)
+          await saveWithToast(nextText.trim() || null)
+        }}
+      />
+    </div>
+  )
+}
+
+/** Shows the stored number in the UI language and saves only text that reads as exactly one number. */
+function CustomNumberRow({
+  def,
+  rawValue,
+  onSave,
+}: {
+  def: CustomFieldDefinition
+  rawValue: unknown
+  onSave: (next: number | null) => Promise<void>
+}) {
+  const { t, i18n } = useTranslation('common')
+  const language = i18n.language
+  const isNumber = typeof rawValue === 'number'
+  const schema = z.string().superRefine((text, context) => {
+    const message = customNumberError(text, def.label, language, t)
+    if (message) context.addIssue({ code: 'custom', message })
+  })
+
+  return (
+    <div>
+      <div className="text-xs text-muted-foreground mb-1" title={def.purpose}>
+        {def.label}
+      </div>
+      <InlineEdit
+        value={isNumber ? formatNumberDraft(rawValue, language) : String(rawValue ?? '')}
+        formatDisplay={isNumber ? () => formatNumberDisplay(rawValue, language) : undefined}
+        schema={schema}
+        maxLength={500}
+        placeholder={t('customFields.placeholder')}
+        emptyText={t('customFields.emptyValue')}
+        ariaLabel={def.label}
+        onSave={async (nextText) => {
+          if (!nextText.trim()) return onSave(null)
+          // Only an emptied field clears the value; an unreadable or ambiguous one saves nothing.
+          const parsed = parseLocalizedNumber(nextText, language)
+          if (parsed.status === 'ok') await onSave(parsed.value)
         }}
       />
     </div>

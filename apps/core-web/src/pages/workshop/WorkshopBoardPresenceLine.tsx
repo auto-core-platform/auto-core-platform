@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { boardPresenceDotClass, boardPresenceText, type BoardPresence } from './workshop-board-presence'
 
-/** Status dot and short text under a mechanic column name: "da seit 07:02", "Pause", "Urlaub bis …" (AUT-1868). */
+/** Status dot and short text under a mechanic column name: "da seit 07:02", "Pause", "Abwesend bis …" (AUT-1868). */
 export function WorkshopBoardPresenceLine({ presence }: { presence: BoardPresence }) {
   const { t } = useTranslation('workshop')
   const onLeave = presence.presenceStatus === 'ON_LEAVE'
