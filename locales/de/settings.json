@@ -2475,6 +2475,10 @@
       "csvColumn": "CSV-Spalte",
       "required": "Pflicht",
       "mapAria": "Zuordnung für {{field}}",
+      "columnPosition": "{{header}} (Spalte {{position}})",
+      "reused": "Spalte mehrfach verwendet",
+      "skipped_one": "{{count}} Spalte wird nicht übernommen: {{columns}}",
+      "skipped_other": "{{count}} Spalten werden nicht übernommen: {{columns}}",
       "missingRequired": "Pflichtfelder zuordnen: {{fields}}",
       "options": {
         "updateExisting": "Bestehende aktualisieren",

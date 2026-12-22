@@ -2475,6 +2475,10 @@
       "csvColumn": "CSV column",
       "required": "Required",
       "mapAria": "Map {{field}}",
+      "columnPosition": "{{header}} (column {{position}})",
+      "reused": "Column used more than once",
+      "skipped_one": "{{count}} column is not imported: {{columns}}",
+      "skipped_other": "{{count}} columns are not imported: {{columns}}",
       "missingRequired": "Map required fields: {{fields}}",
       "options": {
         "updateExisting": "Update existing",

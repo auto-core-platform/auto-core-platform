@@ -24,7 +24,13 @@ import {
 
 import { DataImportCustomFieldsSection } from './data-import-custom-fields-section'
 import { DataImportMappingTable } from './data-import-mapping-table'
-import type { ImportEntityTypeUi, ImportFieldDefinition } from './import-field-labels'
+import { DataImportSkippedColumns } from './data-import-skipped-columns'
+import { formatImportColumn } from './import-columns'
+import {
+  formatFieldLabel,
+  type ImportEntityTypeUi,
+  type ImportFieldDefinition,
+} from './import-field-labels'
 import type { ImportWizardOptions } from './import-wizard-logic'
 
 type ImportOptionCheckboxProps = {
@@ -53,6 +59,7 @@ export type DataImportMappingStepProps = {
   mapping: Record<string, string>
   csvHeaders: string[]
   previewRows: string[][]
+  skippedColumns: string[]
   options: ImportWizardOptions
   missingRequired: string[]
   profiles: { id: string; name: string }[]
@@ -153,7 +160,12 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
 
       {props.missingRequired.length > 0 ? (
         <p className="text-sm text-destructive" role="alert">
-          {t('dataImport.mapping.missingRequired', { fields: props.missingRequired.join(', ') })}
+          {t('dataImport.mapping.missingRequired', {
+            fields: props.fields
+              .filter((field) => props.missingRequired.includes(field.key))
+              .map((field) => formatFieldLabel(props.entityType, field))
+              .join(', '),
+          })}
         </p>
       ) : null}
 
@@ -217,7 +229,7 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
                 <TableRow>
                   {props.csvHeaders.map((header) => (
                     <TableHead key={header} className="whitespace-nowrap text-xs">
-                      {header}
+                      {formatImportColumn(header, t)}
                     </TableHead>
                   ))}
                 </TableRow>
@@ -251,6 +263,8 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
           />
         </div>
       ) : null}
+
+      <DataImportSkippedColumns columns={props.skippedColumns} />
 
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={props.onBack}>

@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { createHash } from 'node:crypto'
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -1110,5 +1111,115 @@ test('AUT-636: TYRE_SET wizard step shows returned-history option and localized 
   await testInfo.attach('tyre-set-import-dry-run-de-375', {
     body: await page.screenshot(),
     contentType: 'image/png',
+  })
+})
+
+test.describe('AUT-3483: columns the import leaves out', () => {
+  const mapping = DE_SETTINGS.dataImport.mapping
+  const skipped = (count: number, columns: string) =>
+    (count === 1 ? mapping.skipped_one : mapping.skipped_other)
+      .replace('{{count}}', String(count))
+      .replace('{{columns}}', columns)
+  const trigger = (page: Page, field: string) =>
+    page.getByRole('combobox', { name: mapping.mapAria.replace('{{field}}', field) })
+
+  async function openMapping(page: Page, csv: string, job?: ImportJobMock) {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await installSettingsShellMocks(page)
+    const mocks = await installImportMocks(page, { job })
+    await page.goto('/settings/data-import')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'customers.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(csv, 'utf8'),
+    })
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    await expect(page.getByRole('heading', { name: mapping.title })).toBeVisible()
+    return mocks
+  }
+
+  async function select(page: Page, field: string, option: string) {
+    await trigger(page, field).click()
+    await page.getByRole('option', { name: option, exact: true }).click()
+  }
+
+  async function attachAt(page: Page, testInfo: TestInfo, name: string, text: Locator) {
+    await text.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+  }
+
+  test('recognizes legacy headings and names the left-out columns in mapping and dry run', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page)
+    const csv = 'Kdnr;Art;Vorname;Zuname;Mailadresse;Notiz;Rabatt;Leer\n100;Privat;Eva;Demo;eva@example.com;x;5;\n'
+    // The job echoes the suggested mapping of this file, so the dry run is not marked as outdated.
+    const job = createMockImportJob({
+      file_sha256: createHash('sha256').update(csv).digest('hex'),
+      mapping: { external_id: 'Kdnr', type: 'Art', first_name: 'Vorname', last_name: 'Zuname', email: 'Mailadresse' },
+    })
+    await openMapping(page, csv, job)
+
+    await expect(trigger(page, 'Kunden-Nr')).toHaveText('Kdnr')
+    await expect(trigger(page, 'Typ')).toHaveText('Art')
+    await expect(trigger(page, 'Nachname')).toHaveText('Zuname')
+    await expect(trigger(page, 'E-Mail')).toHaveText('Mailadresse')
+    const notice = page.getByText(skipped(2, 'Notiz, Rabatt'), { exact: true })
+    await expect(notice).toBeVisible()
+    await attachAt(page, testInfo, 'data-import-skipped-mapping-de-375', notice)
+
+    await page.getByRole('button', { name: mapping.runDryRun }).click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.dryRun.title })).toBeVisible()
+    await expect(notice).toBeVisible()
+    await expect(page.getByText(DE_SETTINGS.dataImport.dryRun.stale.title)).toHaveCount(0)
+    await attachAt(page, testInfo, 'data-import-skipped-dry-run-de-375', notice)
+
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
+  })
+
+  test('shows no notice when every filled column is imported', async ({ page }, testInfo) => {
+    await openMapping(page, 'Kdnr;Zuname;Leer\n100;Demo;\n')
+
+    await expect(trigger(page, 'Nachname')).toHaveText('Zuname')
+    await expect(page.getByText(/nicht übernommen/)).toHaveCount(0)
+    await attachAt(page, testInfo, 'data-import-nothing-skipped-de-375', page.getByRole('button', { name: mapping.runDryRun }))
+  })
+
+  test('marks a column that two fields use', async ({ page }, testInfo) => {
+    await openMapping(page, 'Kdnr;Vorname\n100;Eva\n')
+
+    await select(page, 'Nachname', 'Vorname')
+    const marks = page.getByText(mapping.reused, { exact: true })
+    await expect(marks).toHaveCount(2)
+    await expect(trigger(page, 'Nachname')).toHaveAccessibleDescription(mapping.reused)
+    await attachAt(page, testInfo, 'data-import-reused-column-de-375', marks.last())
+  })
+
+  test('tells repeated headings apart and uploads the picked one without console errors', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page)
+    const { getUploadBody } = await openMapping(page, 'Kdnr;Telefon;Telefon\n100;111;222\n')
+
+    await expect(trigger(page, 'Telefon')).toHaveText('Telefon (Spalte 2)')
+    await trigger(page, 'Telefon').click()
+    await expect(page.getByRole('option', { name: 'Telefon (Spalte 3)', exact: true })).toBeVisible()
+    await testInfo.attach('data-import-repeated-headings-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.getByRole('option', { name: 'Telefon (Spalte 3)', exact: true }).click()
+    await expect(page.getByText(skipped(1, 'Telefon (Spalte 2)'), { exact: true })).toBeVisible()
+
+    await page.getByRole('button', { name: mapping.runDryRun }).click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.dryRun.title })).toBeVisible()
+    expect(getUploadBody()?.toString('utf8')).toContain('"phone":"Telefon (Spalte 3)"')
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
+  })
+
+  test('names a missing required field in German', async ({ page }, testInfo) => {
+    await openMapping(page, 'Spitzname\nEva\n')
+
+    const missing = page.getByText(mapping.missingRequired.replace('{{fields}}', 'Kunden-Nr'), { exact: true })
+    await expect(missing).toBeVisible()
+    await expect(trigger(page, 'Kunden-Nr')).toBeVisible()
+    await expect(page.getByRole('button', { name: mapping.runDryRun })).toBeDisabled()
+    await attachAt(page, testInfo, 'data-import-missing-required-german-de-375', missing)
   })
 })
