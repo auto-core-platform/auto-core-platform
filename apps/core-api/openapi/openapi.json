@@ -59652,7 +59652,17 @@
             "nullable": true
           },
           "invoice_date": {
-            "type": "string"
+            "type": "string",
+            "description": "Invoice date; on a credit note row the credit note date."
+          },
+          "credit_note_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set on a credit note minus row (negative amounts)."
+          },
+          "credit_note_number": {
+            "type": "string",
+            "nullable": true
           },
           "sale_price": {
             "type": "string"
@@ -59701,6 +59711,8 @@
           "invoice_id",
           "invoice_number",
           "invoice_date",
+          "credit_note_id",
+          "credit_note_number",
           "sale_price",
           "cost_basis_snapshot",
           "gross_margin_eur",
