@@ -114,6 +114,7 @@
   "INVENTORY_COUNT_UNCOUNTED_LINES": "Abschließen nicht möglich: {{uncountedCount}} ungezählt.",
   "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": "Buchen nicht möglich: {{sku}} in {{locationCode}} wurde nach der Zählung bereits durch eine andere Inventur gebucht.",
   "INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE": "Der Zählzeitpunkt muss zwischen dem Öffnen der Inventur und jetzt liegen.",
+  "INVENTORY_COUNT_ENTRY_OUTDATED": "Es gibt eine neuere Zählung oder Nachzählung.",
   "BRAND_LOGO_TOO_LARGE": "Das Logo ist zu groß. Maximale Größe: {{maxMiB}} MiB.",
   "BRAND_PDF_ACTIONS": "Dieses PDF enthält Aktionen, die nicht unterstützt werden.",
   "BRAND_PDF_EMBEDDED_FILE": "Dieses PDF enthält eingebettete Dateien. Bitte verwenden Sie ein Briefpapier ohne Anhänge.",

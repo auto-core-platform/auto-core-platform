@@ -2425,8 +2425,8 @@ test.describe('Inventory counts: paper count timestamp (AUT-3156)', () => {
     await expect(lines.nth(1).getByTestId('inventory-count-difference')).toHaveText('0')
 
     expect(postedBodies).toEqual([
-      { lineId: 'count-line-1', quantity: 48, countedAt: expectedIso },
-      { lineId: 'count-line-2', quantity: 10, countedAt: expectedIso },
+      { lineId: 'count-line-1', quantity: 48, countedAt: expectedIso, clientEntryId: expect.any(String) },
+      { lineId: 'count-line-2', quantity: 10, countedAt: expectedIso, clientEntryId: expect.any(String) },
     ])
 
     await lines.nth(0).getByRole('button', { name: /Zählverlauf/ }).click()

@@ -2121,6 +2121,10 @@
         "maxDate"
       ]
     },
+    "INVENTORY_COUNT_ENTRY_OUTDATED": {
+      "public": true,
+      "params": []
+    },
     "INVENTORY_COUNT_FOUR_EYES_REQUIRED": {
       "public": true,
       "params": []

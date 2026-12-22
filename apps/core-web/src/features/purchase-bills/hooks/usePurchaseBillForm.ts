@@ -40,10 +40,11 @@ import {
   toLocalDateIsoString,
 } from '../bill-utils'
 import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
-import { computeDueDate, computeSkonto, type VendorPaymentTerms } from '../payment-terms'
+import { billFormSkonto, computeDueDate, type SavedBillSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
 import { uploadNewPurchaseInvoiceDocument } from '@/api/purchase-invoice-document'
 import { usePresetReceipt } from './usePresetReceipt'
+import { useVendorTermsLoader, type LoadVendorTerms } from './useVendorTermsLoader'
 
 export type PurchaseBillFormProps = {
   initialData?: PurchaseInvoice
@@ -258,8 +259,9 @@ export function buildPurchaseInvoiceMutationPayload(
   lines: BillLine[],
   documentTotal: string,
   vendorTerms?: VendorPaymentTerms | null,
+  savedSkonto?: SavedBillSkonto,
 ) {
-  const skonto = computeSkonto(invoiceDate, vendorTerms, 0)
+  const skonto = billFormSkonto(savedSkonto, { vendorId, invoiceDate }, vendorTerms, 0)
   const legalEntityId = getLegalEntityChoice()
   return {
     ...(legalEntityId ? { legalEntityId } : {}),
@@ -370,7 +372,7 @@ export async function executeCreatePurchaseBillDraft(params: {
   dueDate: string
   documentTotal: string
   lines: BillLine[]
-  vendorTerms?: VendorPaymentTerms | null
+  loadVendorTerms?: LoadVendorTerms
   createMutation: { mutateAsync: (payload: CreatePurchaseInvoiceDto) => Promise<PurchaseInvoice> }
   /** Original document staged on the new-bill form; uploaded right after the draft exists. */
   documentFile?: File | null
@@ -382,6 +384,7 @@ export async function executeCreatePurchaseBillDraft(params: {
 
   try {
     params.setIsCreating(true)
+    const vendorTerms = await params.loadVendorTerms?.(params.vendorId)
     const result = await params.createMutation.mutateAsync(
       buildPurchaseInvoiceMutationPayload(
         params.vendorId,
@@ -390,7 +393,7 @@ export async function executeCreatePurchaseBillDraft(params: {
         params.dueDate,
         params.lines,
         params.documentTotal,
-        params.vendorTerms,
+        vendorTerms,
       ),
     )
     toast.success(i18n.t('purchaseBills.form.toast.billCreated', { ns: 'finance' }))
@@ -422,7 +425,8 @@ export async function executePostPurchaseBill(params: {
   documentTotal: string
   acknowledgeTotalDifference: boolean
   lines: BillLine[]
-  vendorTerms?: VendorPaymentTerms | null
+  loadVendorTerms?: LoadVendorTerms
+  savedSkonto?: SavedBillSkonto
   updateMutation: { mutateAsync: (args: { id: string; payload: CreatePurchaseInvoiceDto; signal?: AbortSignal }) => Promise<unknown> }
   postMutation: {
     mutateAsync: (args: { id: string; acknowledgeTotalDifference: boolean }) => Promise<PurchaseInvoice>
@@ -438,6 +442,7 @@ export async function executePostPurchaseBill(params: {
   try {
     params.setIsPosting(true)
     await params.flush()
+    const vendorTerms = await params.loadVendorTerms?.(params.vendorId)
     await params.updateMutation.mutateAsync({
       id: params.initialId,
       payload: buildPurchaseInvoiceMutationPayload(
@@ -447,7 +452,8 @@ export async function executePostPurchaseBill(params: {
         params.dueDate,
         params.lines,
         params.documentTotal,
-        params.vendorTerms,
+        vendorTerms,
+        params.savedSkonto,
       ),
     })
     const posted = await params.postMutation.mutateAsync({
@@ -483,6 +489,7 @@ export function usePurchaseBillVendorData(
     initialDataId,
   )
   const { data: selectedVendor } = useVendor(vendorId || '')
+  const loadVendorTerms = useVendorTermsLoader(selectedVendor)
   const vendorBrandNames = useMemo(
     () => selectedVendor?.supportedBrands?.map((brand) => brand.name) ?? [],
     [selectedVendor?.supportedBrands],
@@ -513,6 +520,7 @@ export function usePurchaseBillVendorData(
 
   return {
     selectedVendor,
+    loadVendorTerms,
     unbilledItems,
     isUnbilledLoading,
     receiptSummaries,
@@ -672,6 +680,8 @@ export function usePurchaseBillLines(params: {
 /** A saved bill keeps its due date; a new one follows invoice date + vendor terms until the user types a date. */
 export function useBillPaymentTerms(params: {
   savedDueDate: string | undefined
+  savedSkonto?: SavedBillSkonto
+  vendorId: string
   invoiceDate: string
   vendor: VendorPaymentTerms | undefined
   grossTotal: number
@@ -682,32 +692,48 @@ export function useBillPaymentTerms(params: {
   return {
     dueDate: manualDueDate ?? computeDueDate(params.invoiceDate, params.vendor),
     setDueDate,
-    skonto: computeSkonto(params.invoiceDate, params.vendor, params.grossTotal),
+    skonto: billFormSkonto(params.savedSkonto, params, params.vendor, params.grossTotal),
   }
 }
 
 function initialBillFields(initialData: PurchaseInvoice | undefined, initialVendorId?: string) {
-  return {
+  const fields = {
     vendorId: resolveInitialVendorId(initialData?.vendor_id, initialVendorId),
     vendorInvoiceNumber: initialData?.vendor_invoice_number ?? '',
     invoiceDate: formatDateField(initialData?.invoice_date, () => format(new Date(), 'yyyy-MM-dd')),
     documentTotal: formatDocumentTotalInput(initialData?.document_total),
+  }
+  return { ...fields, savedSkonto: initialSavedSkonto(initialData, fields) }
+}
+
+function initialSavedSkonto(
+  initialData: PurchaseInvoice | undefined,
+  fields: { vendorId: string; invoiceDate: string },
+): SavedBillSkonto | undefined {
+  if (!initialData) return undefined
+  return {
+    vendorId: fields.vendorId,
+    invoiceDate: fields.invoiceDate,
+    deadline: initialData.skonto_deadline ?? null,
+    percent: initialData.skonto_percent ?? null,
   }
 }
 
 type SnapshotSaveContext = {
   initialData: PurchaseInvoice | undefined
   updateMutation: ReturnType<typeof useUpdatePurchaseInvoice>
-  vendor: Parameters<typeof buildPurchaseInvoiceMutationPayload>[6]
+  loadVendorTerms: LoadVendorTerms
+  savedSkonto: SavedBillSkonto | undefined
   setServerInvoice: (invoice: PurchaseInvoice) => void
 }
 
 /** Autosave of an edited bill: sends the snapshot and keeps the server's amounts. */
 async function saveBillSnapshot(
-  { initialData, updateMutation, vendor, setServerInvoice }: SnapshotSaveContext,
+  { initialData, updateMutation, loadVendorTerms, savedSkonto, setServerInvoice }: SnapshotSaveContext,
   snapshot: Omit<PurchaseBillSnapshot, 'immediate'> & { signal: AbortSignal },
 ) {
   if (!initialData) return
+  const vendorTerms = await loadVendorTerms(snapshot.vendorId)
   const saved = (await updateMutation.mutateAsync({
     id: initialData.id,
     payload: buildPurchaseInvoiceMutationPayload(
@@ -717,7 +743,8 @@ async function saveBillSnapshot(
       snapshot.dueDate,
       snapshot.lines,
       snapshot.documentTotal,
-      vendor,
+      vendorTerms,
+      savedSkonto,
     ),
     signal: snapshot.signal,
   })) as PurchaseInvoice | undefined
@@ -753,7 +780,8 @@ type SubmitParams = {
   initialId: string | undefined
   fields: Pick<QueuedBillFieldsAll, 'vendorId' | 'vendorInvoiceNumber' | 'invoiceDate' | 'dueDate' | 'documentTotal'>
   lines: BillLine[]
-  vendorTerms: Parameters<typeof buildPurchaseInvoiceMutationPayload>[6]
+  loadVendorTerms: LoadVendorTerms
+  savedSkonto: SavedBillSkonto | undefined
   documentFile: File | null
   acknowledgeTotalDifference: boolean
   mutations: {
@@ -780,7 +808,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       ...params.fields,
       onInvalid: params.onInvalid,
       lines: params.lines,
-      vendorTerms: params.vendorTerms,
+      loadVendorTerms: params.loadVendorTerms,
       createMutation,
       documentFile: params.documentFile,
       onSuccess: params.onSuccess,
@@ -794,7 +822,8 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       initialId: params.initialId,
       acknowledgeTotalDifference: params.acknowledgeTotalDifference,
       lines: params.lines,
-      vendorTerms: params.vendorTerms,
+      loadVendorTerms: params.loadVendorTerms,
+      savedSkonto: params.savedSkonto,
       updateMutation,
       postMutation,
       flush: params.flush,
@@ -849,7 +878,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     usePurchaseBillAutosave({
       enabled: isEdit,
       save: (snapshot) =>
-        saveBillSnapshot({ initialData, updateMutation, vendor: vendorData.selectedVendor, setServerInvoice }, snapshot),
+        saveBillSnapshot({ initialData, updateMutation, loadVendorTerms: vendorData.loadVendorTerms, savedSkonto: initial.savedSkonto, setServerInvoice }, snapshot),
     })
 
   const queueSave = (next: QueuedBillFields, immediate = false) => {
@@ -896,6 +925,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const totalDifference = totals ? calculateTotalDifference(documentTotal, totals.grandTotal) : null
   const { dueDate, setDueDate, skonto } = useBillPaymentTerms({
     savedDueDate: initialData?.due_date,
+    savedSkonto: initial.savedSkonto,
+    vendorId,
     invoiceDate,
     vendor: vendorData.selectedVendor,
     grossTotal: totals?.grandTotal ?? 0,
@@ -915,7 +946,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     initialId: initialData?.id,
     fields: { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, documentTotal },
     lines: linesManager.lines,
-    vendorTerms: vendorData.selectedVendor,
+    loadVendorTerms: vendorData.loadVendorTerms,
+    savedSkonto: initial.savedSkonto,
     documentFile,
     acknowledgeTotalDifference: Boolean(totalDifference),
     mutations: { createMutation, updateMutation, postMutation, deleteLineMutation },
