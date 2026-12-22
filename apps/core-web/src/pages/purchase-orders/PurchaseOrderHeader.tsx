@@ -32,6 +32,12 @@ function VendorInactiveReason({ po }: { po: PurchaseOrder }) {
   return <DisabledReason id={VENDOR_INACTIVE_REASON_ID} reason={t("purchaseOrders.detail.vendorInactiveReason")} />;
 }
 
+/**
+ * An open quantity field saves on blur, which moves these buttons (save indicator) before the click lands.
+ * They do not take focus; "mark as sent" commits the field itself, "send" through the dialog taking focus.
+ */
+const keepFieldFocus = (event: React.MouseEvent) => event.preventDefault();
+
 /** Save indicator, status badge and the empty-draft hint. */
 function DraftStatusCluster({ po, saveStatus }: { po: PurchaseOrder; saveStatus: DocumentSaveStatus }) {
   const { t } = useTranslation("finance");
@@ -109,6 +115,7 @@ export function PurchaseOrderHeader({
 
           <RegistryActionButton
             action={actions.send}
+            onMouseDown={keepFieldFocus}
             record={record}
             runContext={runContext}
             access={access}
@@ -120,6 +127,7 @@ export function PurchaseOrderHeader({
 
           <RegistryActionButton
             action={actions.markAsSent}
+            onMouseDown={keepFieldFocus}
             record={record}
             runContext={runContext}
             access={access}

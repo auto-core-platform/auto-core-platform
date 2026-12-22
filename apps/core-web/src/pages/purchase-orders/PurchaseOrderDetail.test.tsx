@@ -156,7 +156,7 @@ describe('PurchaseOrderDetail autosave', () => {
       </QueryClientProvider>,
     )
 
-  it('flushes a pending quantity autosave before marking the PO as sent', async () => {
+  it('commits an open quantity field before marking the PO as sent', async () => {
     vi.useFakeTimers()
     renderPage()
 
@@ -736,20 +736,66 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(updateMutateAsync).not.toHaveBeenCalled()
     })
 
-    it('autosaves a changed quantity after the debounce and shows the saved indicator', async () => {
+    it.each(['DRAFT', 'SENT'])(
+      'WHEN a %s order quantity is typed and Escape is pressed after a long pause THEN nothing is saved and the old value returns',
+      async (status) => {
+        setPo({ ...draftPurchaseOrder, status })
+        renderPage()
+        if (status === 'SENT') unlockOrder()
+        openEditor()
+        fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '55' } })
+        await advance(5000)
+        fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Escape' })
+        await advance(5000)
+        expect(updateMutateAsync).not.toHaveBeenCalled()
+        expect(screen.getByRole('button', { name: '1' })).toBeInTheDocument()
+      },
+    )
+
+    it('saves only the committed value, without intermediate states, and shows the saved indicator', async () => {
       renderPage()
       openEditor()
-      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '4' } })
-
-      await advance(700)
+      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '5' } })
+      await advance(5000)
+      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '55' } })
+      await advance(5000)
       expect(updateMutateAsync).not.toHaveBeenCalled()
-      await advance(100)
+
+      fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' })
+      await advance(0)
+      expect(updateMutateAsync).toHaveBeenCalledTimes(1)
       expect(updateMutateAsync).toHaveBeenCalledWith({
         orderId: 'po-1',
         itemId: 'item-1',
-        updates: { quantity: 4 },
+        updates: { quantity: 55 },
       })
       expect(screen.getByText(deCommon.documentSave.saved)).toBeInTheDocument()
+    })
+
+    it('closes without saving on Enter when the value is unchanged', async () => {
+      renderPage()
+      openEditor()
+      fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' })
+      await advance(0)
+      expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+      expect(updateMutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('WHEN the field was left and the save still runs THEN mark-as-sent waits for it', async () => {
+      let finishSave: () => void = () => {}
+      updateMutateAsync.mockReturnValue(new Promise<void>((resolve) => { finishSave = resolve }))
+      renderPage()
+      openEditor()
+      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '6' } })
+      fireEvent.blur(screen.getByRole('spinbutton'))
+      fireEvent.click(screen.getByRole('button', { name: deFinance.actions.markAsSent }))
+      await advance(1000)
+      expect(markAsSentAsync).not.toHaveBeenCalled()
+
+      await act(async () => finishSave())
+      await advance(0)
+      expect(markAsSentAsync).toHaveBeenCalledWith('po-1')
+      expect(updateMutateAsync).toHaveBeenCalledTimes(1)
     })
 
     it('does not autosave an invalid or unchanged quantity', async () => {
@@ -831,7 +877,7 @@ describe('PurchaseOrderDetail behavior', () => {
     })
 
     it.each(['Enter', 'blur'])(
-      'cancels the pending autosave when %s refuses a quantity below the received one',
+      'saves nothing when %s refuses a quantity below the received one',
       async (trigger) => {
         setPo({
           ...draftPurchaseOrder,

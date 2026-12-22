@@ -57,7 +57,7 @@ export function QuantityCell({
           aria-invalid={editingQtyInvalid || undefined}
           aria-describedby={editingQtyInvalid ? errorId : undefined}
           value={editingQty}
-          onChange={(e) => changeEditingQty(item, e.target.value)}
+          onChange={(e) => changeEditingQty(e.target.value)}
           onBlur={() => blurEditingQty(item)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {

@@ -14,6 +14,9 @@ export function usePurchaseOrderLineEditing(
   const [editingQty, setEditingQty] = useState<string>("");
   const editingQtyInputRef = useRef<HTMLInputElement | null>(null);
 
+  /** Saves still running; "send" and "mark as sent" wait for them. */
+  const runningSaveRef = useRef<Promise<unknown> | undefined>(undefined);
+
   const updateItem = useUpdatePOItem();
   const updateItemRef = useRef(updateItem);
 
@@ -52,11 +55,18 @@ export function usePurchaseOrderLineEditing(
     [id, confirmSave, t],
   )
 
-  const { saveStatus, triggerAutoSave, clearPendingSave } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave } = useDebouncedAutoSave({
     enabled: canSaveLines,
     save: saveLineQuantity,
-    shouldSave: (snapshot) => Number.isFinite(snapshot.quantity) && snapshot.quantity > 0,
   })
+
+  const saveNow = (snapshot: { itemId: string; quantity: number }) => {
+    const running = Promise.all([runningSaveRef.current, triggerAutoSave(snapshot, { immediate: true })])
+    runningSaveRef.current = running
+    void running.finally(() => {
+      if (runningSaveRef.current === running) runningSaveRef.current = undefined
+    })
+  }
 
   const editingQtyInvalid =
     editingItemId !== null &&
@@ -73,16 +83,6 @@ export function usePurchaseOrderLineEditing(
     setEditingQty("");
   };
 
-  const changeEditingQty = (item: PurchaseOrderItem, value: string) => {
-    setEditingQty(value)
-    const qty = Number(value)
-    if (!Number.isFinite(qty) || qty <= 0) return
-    if (qty === item.quantity) return
-    // A sent order already reached the vendor: save only on commit, not for every pause while typing.
-    if (confirmSave) return
-    triggerAutoSave({ itemId: item.id, quantity: qty })
-  };
-
   const commitEditingQty = (itemId: string) => {
     const qty = Number(editingQty);
     if (!Number.isFinite(qty) || qty <= 0) return;
@@ -92,19 +92,23 @@ export function usePurchaseOrderLineEditing(
     const item = po.items.find((i: PurchaseOrderItem) => i.id === itemId);
     if (!item) return;
 
+    if (qty === item.quantity) {
+      cancelEditing();
+      return;
+    }
+
     if (qty < item.quantity_received) {
       toast.error(t("purchaseOrders.detail.toast.invalidQuantity"), {
         description: t("purchaseOrders.detail.toast.cannotReduceBelowReceived", {
           received: item.quantity_received,
         }),
       });
-      clearPendingSave();
       cancelEditing();
       return;
     }
 
     if (!id) return;
-    triggerAutoSave({ itemId, quantity: qty }, { immediate: true });
+    saveNow({ itemId, quantity: qty });
     cancelEditing();
   };
 
@@ -116,12 +120,10 @@ export function usePurchaseOrderLineEditing(
     }
   };
 
-  // Returns undefined when there is nothing to flush so callers can skip awaiting.
+  // Commits an open field. Returns undefined when nothing is running so callers can skip awaiting.
   const flushPendingEdit = () => {
-    const quantity = Number(editingQty);
-    if (editingItemId && Number.isFinite(quantity) && quantity > 0) {
-      return triggerAutoSave({ itemId: editingItemId, quantity }, { immediate: true });
-    }
+    if (editingItemId) commitEditingQty(editingItemId);
+    return runningSaveRef.current;
   };
 
   return {
@@ -132,7 +134,7 @@ export function usePurchaseOrderLineEditing(
     saveStatus,
     startEditing,
     cancelEditing,
-    changeEditingQty,
+    changeEditingQty: setEditingQty,
     commitEditingQty,
     blurEditingQty,
     flushPendingEdit,
