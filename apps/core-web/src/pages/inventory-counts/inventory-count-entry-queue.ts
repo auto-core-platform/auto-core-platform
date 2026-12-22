@@ -22,7 +22,7 @@ export type QueuedCountEntry = {
 }
 
 export type CountEntryDraft = Pick<QueuedCountEntry, 'lineId' | 'sku' | 'locationCode' | 'quantity' | 'sessionCountedAt'>
-export type CountEntryRequest = { lineId: string; quantity: number; countedAt?: string; clientEntryId: string }
+export type CountEntryRequest = { lineId: string; quantity: number; countedAt?: string; clientEntryId: string; queued?: boolean }
 export type CountEntrySend = (request: CountEntryRequest) => Promise<unknown>
 export type SubmitOutcome = 'saved' | 'queued'
 export type CountEntryQueueState = { items: readonly QueuedCountEntry[]; unreachable: boolean; persisted: boolean }
@@ -43,7 +43,14 @@ function isWorthResending(error: unknown): boolean {
 function toRequest(item: QueuedCountEntry, now: number): CountEntryRequest {
   const late = item.attempted || now - Date.parse(item.capturedAt) > LATE_AFTER_MS
   const countedAt = item.sessionCountedAt ?? (late ? item.capturedAt : undefined)
-  return { lineId: item.lineId, quantity: item.quantity, clientEntryId: item.id, ...(countedAt ? { countedAt } : {}) }
+  return {
+    lineId: item.lineId,
+    quantity: item.quantity,
+    clientEntryId: item.id,
+    ...(countedAt ? { countedAt } : {}),
+    // The server refuses a late entry that a newer count has overtaken.
+    ...(late ? { queued: true } : {}),
+  }
 }
 
 function readStored(storageKey: string): QueuedCountEntry[] {

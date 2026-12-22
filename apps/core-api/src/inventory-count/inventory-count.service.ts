@@ -38,6 +38,7 @@ import {
   recordZeroEntries,
 } from './inventory-count-entry.js';
 import {
+  assertQueuedEntryIsCurrent,
   claimEntry,
   clampQueuedCountedAt,
   isConcurrentReplay,
@@ -283,13 +284,17 @@ export class InventoryCountService {
         );
         const line = await tx.inventoryCountLine.findFirst({
           where: { id: lineId, count_id: count.id, tenant_id: access.tenantId },
-          select: { id: true },
+          select: { id: true, recount_requested: true, updatedAt: true },
         });
         if (!line) {
           throw new NotFoundException(
             `Inventory count line ${lineId} not found`,
           );
         }
+        await assertQueuedEntryIsCurrent(tx, access, line, {
+          queued: dto.queued,
+          countedAt,
+        });
         await claimEntry(tx, access, request);
         if (count.status === OPEN) {
           await transitionInventoryCount(tx, access, id, [OPEN], COUNTING);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { Prisma } from '@prisma/client';
 import {
+  assertQueuedEntryIsCurrent,
   clampQueuedCountedAt,
   isConcurrentReplay,
 } from './inventory-count-entry-replay.js';
@@ -46,5 +47,40 @@ describe('queued inventory count entries (AUT-3167)', () => {
     expect(
       isConcurrentReplay(new Error('x'), { quantity: 1, clientEntryId: id }),
     ).toBe(false);
+  });
+
+  it('refuses a queued entry that is older than the line’s count or recount request', async () => {
+    const access = { tenantId: 't', siteId: 's' };
+    const tx = (newer: boolean) =>
+      ({
+        inventoryCountEntry: {
+          findFirst: () => Promise.resolve(newer ? { id: 'e' } : null),
+        },
+      }) as unknown as Prisma.TransactionClient;
+    const line = { id: 'l', recount_requested: false, updatedAt: now };
+    const older = { queued: true, countedAt: new Date(at(-60_000)) };
+    const outdated = {
+      response: { code: 'INVENTORY_COUNT_ENTRY_OUTDATED' },
+    };
+
+    await expect(
+      assertQueuedEntryIsCurrent(tx(true), access, line, older),
+    ).rejects.toMatchObject(outdated);
+    await expect(
+      assertQueuedEntryIsCurrent(
+        tx(false),
+        access,
+        { ...line, recount_requested: true },
+        older,
+      ),
+    ).rejects.toMatchObject(outdated);
+    await expect(
+      assertQueuedEntryIsCurrent(tx(false), access, line, older),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertQueuedEntryIsCurrent(tx(true), access, line, {
+        countedAt: older.countedAt,
+      }),
+    ).resolves.toBeUndefined();
   });
 });

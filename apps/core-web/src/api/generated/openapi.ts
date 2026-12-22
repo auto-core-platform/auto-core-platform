@@ -21447,6 +21447,8 @@ export interface components {
              * @description Client id of this entry. Sending it again writes no second entry.
              */
             clientEntryId?: string;
+            /** @description True when the entry waited on the device. It is refused if the line has a newer count or recount request. */
+            queued?: boolean;
         };
         CompleteInventoryCountDto: {
             /**

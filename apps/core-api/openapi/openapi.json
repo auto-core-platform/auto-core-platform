@@ -69945,6 +69945,10 @@
             "type": "string",
             "description": "Client id of this entry. Sending it again writes no second entry.",
             "format": "uuid"
+          },
+          "queued": {
+            "type": "boolean",
+            "description": "True when the entry waited on the device. It is refused if the line has a newer count or recount request."
           }
         },
         "required": [

@@ -130,6 +130,14 @@ export class WriteInventoryCountEntryDto {
   @IsOptional()
   @IsUUID()
   clientEntryId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'True when the entry waited on the device. It is refused if the line has a newer count or recount request.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  queued?: boolean;
 }
 
 export class RequestInventoryRecountDto {

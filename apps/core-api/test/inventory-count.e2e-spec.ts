@@ -1844,6 +1844,38 @@ describe('Inventory count (e2e)', () => {
     await send(7, randomUUID(), 409);
   });
 
+  it('AUT-3167: a queued entry older than a newer count or recount request is refused', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const lineId = opened.lines[0].id;
+    const countedAt = new Date().toISOString();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    const sendQueued = () =>
+      http()
+        .post(`/api/inventory-counts/${created.id}/lines/${lineId}/entries`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          quantity: 4,
+          countedAt,
+          queued: true,
+          clientEntryId: randomUUID(),
+        })
+        .expect(409);
+
+    await enter(created.id, lineId, 9);
+    const refused = await sendQueued();
+    expect(refused.body).toMatchObject({
+      code: 'INVENTORY_COUNT_ENTRY_OUTDATED',
+    });
+
+    const completed = await act(created.id, 'complete', 200);
+    expect(completed.lines[0]).toMatchObject({ countedQty: '9' });
+    await recount(created.id, [lineId]);
+    const again = await sendQueued();
+    expect(again.body).toMatchObject({ code: 'INVENTORY_COUNT_ENTRY_OUTDATED' });
+  });
+
   async function seedStagedOrderInTote(
     orderNumber = 'WO-2026-0070',
     toteCode = 'VIE-TOTE-01',

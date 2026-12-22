@@ -84,3 +84,33 @@ export function clampQueuedCountedAt(
     ? now.toISOString()
     : dto.countedAt;
 }
+
+/**
+ * A queued entry may arrive days after it was counted. It must not replace a later count or answer a recount that
+ * was requested after it. While `recount_requested` is set, the line's `updatedAt` is the time of that request.
+ */
+export async function assertQueuedEntryIsCurrent(
+  tx: Prisma.TransactionClient,
+  access: CountAccess,
+  line: { id: string; recount_requested: boolean; updatedAt: Date },
+  entry: { queued?: boolean; countedAt?: Date },
+): Promise<void> {
+  const { queued, countedAt } = entry;
+  if (!queued || !countedAt) return;
+  const newer =
+    (line.recount_requested && line.updatedAt > countedAt) ||
+    (await tx.inventoryCountEntry.findFirst({
+      where: {
+        tenant_id: access.tenantId,
+        line_id: line.id,
+        counted_at: { gt: countedAt },
+      },
+      select: { id: true },
+    }));
+  if (newer) {
+    throw new ConflictException({
+      code: 'INVENTORY_COUNT_ENTRY_OUTDATED',
+      message: 'A newer count or recount request exists for this line.',
+    });
+  }
+}

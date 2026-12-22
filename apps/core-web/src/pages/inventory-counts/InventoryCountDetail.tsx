@@ -203,7 +203,7 @@ export default function InventoryCountDetail() {
     void ensureNamespaceLoaded('inventory')
   }, [])
   const { id = '' } = useParams<{ id: string }>()
-  const { data: count, isLoading, error } = useInventoryCount(id)
+  const { data: count, isLoading } = useInventoryCount(id)
   useDocumentTitle(count?.countNumber)
   const dialogs = useDetailDialogs()
   const [chosenFilter, setLineFilter] = useState<LineFilter | null>(null)
@@ -215,7 +215,8 @@ export default function InventoryCountDetail() {
   const lineFilter = chosenFilter ?? (count ? defaultLineFilter(count) : 'all')
 
   if (isLoading) return <DetailSkeleton label={t('inventoryCounts.detail.loading')} />
-  if (error || !count) {
+  // A failed refetch (Wi-Fi gap) keeps the cached count on screen, with its waiting quantities (AUT-3167).
+  if (!count) {
     return (
       <Empty>
         <EmptyDescription>{t('inventoryCounts.detail.notFound')}</EmptyDescription>

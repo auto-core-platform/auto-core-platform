@@ -3,6 +3,7 @@ import { i18n } from '@/lib/i18n'
 import { parseHttpError } from '@/lib/error-utils'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
 import { fetchWithAuth } from './client'
+import { RequestTimeoutError } from './request-timeout'
 import type { CursorListQueryParams } from './cursor-list'
 import type { components } from './generated/openapi'
 
@@ -30,6 +31,20 @@ const ENTRY_TIMEOUT_MS = 15_000
 async function readCount(response: Response, fallback: string): Promise<InventoryCount> {
   if (!response.ok) throw await parseHttpError(response, fallback)
   return (await response.json()) as InventoryCount
+}
+
+/**
+ * The entry's time limit also covers reading the answer (the whole count). Running out there means the server may
+ * well have the entry: it is unanswered, not refused, so it is sent again under the same id (AUT-3167).
+ */
+export async function readEntryAnswer(response: Response, fallback: string): Promise<InventoryCount> {
+  try {
+    return await readCount(response, fallback)
+  } catch (error: unknown) {
+    const name = (error as { name?: unknown } | null)?.name
+    if (name === 'TimeoutError' || name === 'AbortError') throw new RequestTimeoutError({ cause: error })
+    throw error
+  }
 }
 
 export function inventoryCountDetailQueryOptions(countId: string) {
@@ -134,8 +149,8 @@ export function useWriteInventoryCountEntry(countId: string) {
     mutationKey: [...inventoryCountKeys.all, 'entry'],
     // Without network the send fails at once instead of pausing silently; the entry queue keeps the quantity (AUT-3167).
     networkMode: 'always',
-    mutationFn: async (input: { lineId: string; quantity: number; countedAt?: string; clientEntryId: string }) =>
-      readCount(
+    mutationFn: async (input: { lineId: string; quantity: number; countedAt?: string; clientEntryId: string; queued?: boolean }) =>
+      readEntryAnswer(
         await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/lines/${input.lineId}/entries`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -143,6 +158,7 @@ export function useWriteInventoryCountEntry(countId: string) {
             quantity: input.quantity,
             clientEntryId: input.clientEntryId,
             ...(input.countedAt ? { countedAt: input.countedAt } : {}),
+            ...(input.queued ? { queued: true } : {}),
           }),
           // Safe to abort and resend: the client id keeps it one entry.
           timeoutMs: ENTRY_TIMEOUT_MS,

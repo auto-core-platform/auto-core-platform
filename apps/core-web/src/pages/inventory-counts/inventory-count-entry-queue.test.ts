@@ -31,7 +31,7 @@ describe('inventory count entry queue (AUT-3167)', () => {
     await first.flush(async (request) => sent.push(request))
 
     expect(sent[0].countedAt).toBeUndefined()
-    expect(sent[1]).toEqual({ ...sent[0], countedAt: capturedAt })
+    expect(sent[1]).toEqual({ ...sent[0], countedAt: capturedAt, queued: true })
     expect(first.getSnapshot().items).toEqual([])
     expect(window.localStorage.getItem(KEY)).toBeNull()
   })
