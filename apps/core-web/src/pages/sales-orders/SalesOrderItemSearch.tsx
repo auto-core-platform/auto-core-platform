@@ -72,7 +72,7 @@ export function SalesOrderItemSearch({
                 <CommandItem
                   key={item.id}
                   value={item.id}
-                  className="min-h-11 hover:bg-accent"
+                  className="min-h-11 cursor-pointer"
                   onSelect={() => pick(item)}
                 >
                   <div className="flex flex-col">
@@ -95,7 +95,7 @@ export function SalesOrderItemSearch({
               <CommandGroup>
                 <CommandItem
                   value={FREE_LINE}
-                  className="min-h-11 hover:bg-accent"
+                  className="min-h-11 cursor-pointer"
                   onSelect={() => {
                     onPickFree(query.trim())
                     changeOpen(false)

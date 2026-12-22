@@ -121,4 +121,47 @@ describe('SalesOrderItemSearch keyboard (AUT-3352)', () => {
     press('Enter')
     expect(onPickFree).toHaveBeenCalledWith('Pfand')
   })
+
+  it('WHEN an early Enter meets several hits without the typed number THEN nothing is taken until a second Enter', () => {
+    hits = undefined
+    const view = open()
+    type('1025')
+    press('Enter')
+    hits = [LONGER, EXACT]
+    view.rerender()
+    expect(onPick).not.toHaveBeenCalled()
+    expect(onPickFree).not.toHaveBeenCalled()
+    expect(marked()).toEqual([expect.stringContaining('OF-1025-VAL')])
+    press('Enter')
+    expect(onPick).toHaveBeenCalledWith(LONGER)
+  })
+
+  it('WHEN the number is scanned without separators THEN an early Enter takes exactly that part', () => {
+    hits = undefined
+    const view = open()
+    type('of1025')
+    press('Enter')
+    hits = [LONGER, EXACT]
+    view.rerender()
+    expect(onPick).toHaveBeenCalledTimes(1)
+    expect(onPick).toHaveBeenCalledWith(EXACT)
+  })
+
+  it('WHEN Enter is pressed on an empty field while loading THEN no part is taken', () => {
+    hits = undefined
+    const view = open()
+    press('Enter')
+    hits = [LONGER]
+    view.rerender()
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the free line was chosen by arrow key and the search is reopened THEN the hit is marked again', () => {
+    open()
+    type('OF-1025-VAL')
+    press('ArrowDown')
+    press('Escape')
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    expect(marked()).toEqual([expect.stringContaining('OF-1025-VAL')])
+  })
 })

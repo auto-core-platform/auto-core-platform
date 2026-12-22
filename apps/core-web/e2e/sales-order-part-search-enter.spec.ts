@@ -8,9 +8,11 @@ import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 const PHONE = { width: 375, height: 812 }
 const EAN = '4009026100261'
 
-async function openSearch(page: Page, { delayMs = 0 } = {}) {
+/** `siblings` are further parts whose number contains the searched text. */
+async function openSearch(page: Page, { delayMs = 0, siblings = [] as string[] } = {}) {
   const customer = createMockCustomer({ id: 'cust-scan-1', first_name: 'Ada', last_name: 'Lovelace' })
   const part = createMockInventoryItem({ id: 'part-scan-1', sku: 'OF-1025-VAL', name: 'Ölfilter Valeo', price: 12.5 })
+  const others = siblings.map((sku, index) => createMockInventoryItem({ id: `part-other-${index}`, sku, name: `Teil ${sku}`, price: 8 }))
   const posts: Array<{ items: Array<Record<string, unknown>> }> = []
   const saved = { ...createMockSalesOrder({ id: 'so-scan-1', order_number: 'SO-2026-0900', status: 'DRAFT', customer }), items: [{ id: 'line-1' }] }
 
@@ -22,8 +24,8 @@ async function openSearch(page: Page, { delayMs = 0 } = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
     const search = new URL(route.request().url()).searchParams.get('search') ?? ''
     await new Promise((resolve) => setTimeout(resolve, delayMs))
-    const found = search === '' || part.sku.startsWith(search) || search === EAN
-    await route.fulfill({ json: createMockListResponse(found ? [part] : []) })
+    const found = [...others, part].filter((hit) => search === '' || hit.sku.includes(search) || (hit === part && search === EAN))
+    await route.fulfill({ json: createMockListResponse(found) })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) => {
     if (route.request().method() !== 'POST') return route.fulfill({ json: createMockListResponse([]) })
@@ -97,5 +99,23 @@ test.describe('Sales order part search takes the scanned part (AUT-3352)', () =>
     await testInfo.attach('sales-order-scan-searching-no-line-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await expect.poll(() => server.posts.length, { timeout: 15000 }).toBe(1)
     expect(server.posts[0].items).toEqual([expect.objectContaining({ catalog_item_id: 'part-scan-1' })])
+  })
+
+  test('WHEN Enter follows at once and several parts match THEN none is added until a second Enter', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    const server = await openSearch(page, { delayMs: 600, siblings: ['BP-1025-HEL'] })
+
+    await scan(page, '1025')
+
+    await expect(page.getByRole('option', { name: /BP-1025-HEL/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('option', { name: /OF-1025-VAL/ })).toBeVisible()
+    await expect(page.getByTestId('sales-order-line-sku-0')).toHaveCount(0)
+    expect(server.posts).toHaveLength(0)
+    await testInfo.attach('sales-order-scan-several-hits-await-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.keyboard.press('Enter')
+    await expect.poll(() => server.posts.length).toBe(1)
+    expect(server.posts[0].items).toEqual([expect.objectContaining({ catalog_item_id: 'part-other-0' })])
+    expect(problems).toEqual([])
   })
 })
