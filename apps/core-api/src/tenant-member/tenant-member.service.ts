@@ -64,6 +64,7 @@ import {
 } from './tenant-member.guards.js';
 import {
   buildMembershipUpdateData,
+  collectPaymentData,
   isSecuritySensitiveChange,
 } from './tenant-member.update.js';
 import type { Prisma, TenantMemberRole } from '@prisma/client';
@@ -319,6 +320,7 @@ export class TenantMemberService {
         update: {
           role: dto.role,
           is_active: true,
+          ...collectPaymentData(dto.role),
         },
         create: {
           tenant_id: tenantId,
@@ -456,7 +458,7 @@ export class TenantMemberService {
     });
     const row = await tx.tenantMember.update({
       where: { id, tenant_id: tenantId },
-      data: buildMembershipUpdateData(dto),
+      data: buildMembershipUpdateData(dto, existingMembership.role),
       include: { user: true },
     });
     await advanceScopeEpoch(tx, {

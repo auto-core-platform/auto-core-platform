@@ -425,6 +425,7 @@ model User {
   scannerWrites                     ScannerWrite[]
   scannerReceipts                   ScannerReceipt[]
   purchaseReceiptsRecorded          PurchaseReceipt[]            @relation("PurchaseReceiptReceivedBy")
+  reversed_purchase_receipts PurchaseReceipt[] @relation("PurchaseReceiptReversedBy")
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
   workshopEstimateVersionsSent      WorkshopEstimateVersion[]    @relation("WorkshopEstimateVersionSentBy")
@@ -470,6 +471,8 @@ model TenantMember {
   user                   User             @relation(fields: [user_id], references: [id])
   role                   TenantMemberRole
   is_active              Boolean          @default(true)
+  /// AUT-3326: granted by an admin; a SALES member may then collect cash and card payments.
+  can_collect_payment    Boolean          @default(false)
   /// ADR-0038 §2: advances with membership, role and site-scope writers.
   scope_epoch            BigInt           @default(0)
   /// AUT-547 self-service demo memberships expire automatically (enforced in auth session).
@@ -1970,6 +1973,9 @@ model StockTransferLine {
   catalog_item       CatalogItem      @relation(fields: [catalog_item_id], references: [id])
   source_location_id String?
   source_location    StorageLocation? @relation("StockTransferSourceLocation", fields: [tenant_id, from_site_id, source_location_id], references: [tenant_id, site_id, id])
+  /// AUT-3547: set only when the line shipped from several bins: [{locationId, quantity, returnedQty}].
+  /// source_location_id then holds the first of them.
+  source_bins        Json?
   dest_location_id   String?
   dest_location      StorageLocation? @relation("StockTransferDestLocation", fields: [tenant_id, to_site_id, dest_location_id], references: [tenant_id, site_id, id])
   requested_qty      Decimal          @db.Decimal(10, 3)
@@ -2627,6 +2633,11 @@ model PurchaseReceipt {
   note                 String?               @db.VarChar(500)
   received_by_user_id  String?
   received_by_user     User?                 @relation("PurchaseReceiptReceivedBy", fields: [received_by_user_id], references: [id], onDelete: SetNull)
+  /// AUT-3287: a reversed receipt stays visible; stock and order were booked back.
+  reversed_at          DateTime?
+  reversed_by_user_id  String?
+  reversed_by_user     User?                 @relation("PurchaseReceiptReversedBy", fields: [reversed_by_user_id], references: [id], onDelete: SetNull)
+  reversal_reason      String?               @db.VarChar(500)
   lines                PurchaseReceiptLine[]
   createdAt            DateTime              @default(now())
 
@@ -2644,6 +2655,11 @@ model PurchaseReceiptLine {
   purchase_order_item_id String
   purchase_order_item    PurchaseOrderItem @relation(fields: [tenant_id, purchase_order_item_id], references: [tenant_id, id])
   quantity               Decimal           @db.Decimal(10, 3)
+  /// The ledger row this line posted (AUT-3287); null on older receipts, which cannot be reversed.
+  ledger_transaction_id  String?
+  /// Over-delivery booked with this line, taken back with it.
+  quantity_over_accepted Decimal           @default(0) @db.Decimal(10, 3)
+  quantity_rejected      Decimal           @default(0) @db.Decimal(10, 3)
 
   @@index([tenant_id, receipt_id])
   @@index([tenant_id, purchase_order_item_id])
@@ -7754,6 +7770,8 @@ model CustomFieldDefinition {
   label           String            @db.VarChar(60)
   type            CustomFieldType
   options         Json?
+  /// AUT-3531: removed SELECT options that records still hold (visible, not selectable).
+  retired_options Json?
   purpose         String            @db.VarChar(500)
   personal_data   Boolean           @default(true)
   retention_class String            @default("PARENT_OBJECT") @db.VarChar(64)

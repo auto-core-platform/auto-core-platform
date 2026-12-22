@@ -8,6 +8,7 @@ import { VehiclePartyController } from './vehicle-party.controller.js';
 import { VehiclePartyService } from './vehicle-party.service.js';
 import { VehicleNoticeController } from './vehicle-notice.controller.js';
 import { VehicleNoticeService } from './vehicle-notice.service.js';
+import { VehicleNoticeContactService } from './vehicle-notice-contact.service.js';
 import { VehicleInspectionRecordService } from './vehicle-inspection-record.service.js';
 import {
   SandboxVehicleIdentityProvider,
@@ -32,6 +33,7 @@ import { AuditModule } from '../audit/audit.module.js';
 import { CustomFieldsModule } from '../custom-fields/custom-fields.module.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { VehicleListService } from './vehicle-list.service.js';
+import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js';
 
 @Module({
   imports: [
@@ -60,10 +62,12 @@ import { VehicleListService } from './vehicle-list.service.js';
     VehicleWriteService,
     VehiclePickerlDueService,
     VehiclePickerlBarrierService,
+    InvoiceReadScopeService,
     NovaCalculationService,
     VehicleInspectionRecordService,
     VehiclePartyService,
     VehicleNoticeService,
+    VehicleNoticeContactService,
     VehicleIdentityService,
     VehicleValuationService,
     SandboxVehicleIdentityProvider,

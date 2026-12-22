@@ -28,6 +28,8 @@ export function usePurchaseOrderDraft() {
   const { saveStatus, triggerAutoSave, clearPendingSave } = useDebouncedAutoSave<PurchaseOrderDraftSnapshot>({
     save: saveDraft,
     shouldSave: (snapshot) => Boolean(snapshot.vendorId),
+    // Saving creates an order and opens the list: not something to do after the user has left.
+    saveOnLeave: false,
   })
 
   return { saveStatus, triggerAutoSave, clearPendingSave, isPending }

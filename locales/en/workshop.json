@@ -342,7 +342,9 @@
       "saveState": {
         "saving": "Saving…",
         "saved": "Saved ✓",
-        "error": "Error — not saved"
+        "error": "Error — not saved",
+        "failed": "Note could not be saved.",
+        "retry": "Try again"
       },
       "labor": {
         "title": "Labor",
@@ -613,6 +615,10 @@
     "scheduleOverdueMinutes": "Overdue by {{count}} min",
     "scheduleOverdueHours": "Overdue by {{count}} h",
     "scheduleOverdueDays": "Overdue by {{count}} d",
+    "pickupPromised": "Pickup {{time}}",
+    "promiseOverdueMinutes": "Promise missed by {{count}} min",
+    "promiseOverdueHours": "Promise missed by {{count}} h",
+    "promiseOverdueDays": "Promise missed by {{count}} d",
     "scheduleStartMissed": "Start missed",
     "scheduleWindowAria": "Scheduled {{window}}",
     "laborHours": "{{hours}} h planned",

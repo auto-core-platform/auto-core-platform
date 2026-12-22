@@ -53,7 +53,7 @@ export function EmployeeLeaveSection({
         <EmployeeLeaveProrationNote
           hiredOn={employee.hiredOn}
           leaveBalanceYear={employee.leaveBalanceYear}
-          entitledLeaveMinutes={employee.entitledLeaveMinutes}
+          annualLeaveMinutes={employee.annualLeaveMinutes}
           avgMinutes={avgMinutes}
         />
       </div>

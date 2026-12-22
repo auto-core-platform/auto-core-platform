@@ -141,6 +141,11 @@
       "salesOrder": "Sales order"
     },
     "draft": {
+      "discard": "Discard draft",
+      "discardTitle": "Discard draft?",
+      "discardDescription": "The draft is deleted. The order is free again.",
+      "discarded": "Draft discarded",
+      "discardFailed": "Could not discard the draft",
       "notFound": "Invoice not found",
       "loading": "Loading invoice draft...",
       "loadFailed": "Failed to load invoice",
@@ -239,6 +244,7 @@
       "breadcrumbFallback": "Sales order",
       "backAria": "Back to sales orders",
       "createdOn": "Created on {{date}}",
+      "site": "Site {{name}}",
       "scannerCode": "Scanner code",
       "createInvoice": "Create Invoice",
       "createInvoiceTitle": "Create invoice draft?",

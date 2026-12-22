@@ -186,6 +186,7 @@ describe('Customer credit payout and offset (e2e)', () => {
     expect(view.sourceCsvCredit).toBe('25,00');
     expect(view.customerCredit).toBeCloseTo(before.customerCredit - 15, 2);
     expect(after.bankPayments).toEqual([
+      expect.objectContaining({ method: 'CASH', status: 'SETTLED' }),
       expect.objectContaining({
         method: 'CREDIT_REFUND',
         amount: '-15.00',
@@ -259,7 +260,9 @@ describe('Customer credit payout and offset (e2e)', () => {
       2,
     );
 
-    const out = (done.body.bankPayments as Array<{ id: string }>)[0];
+    const out = (
+      done.body.bankPayments as Array<{ id: string; method: string }>
+    ).find((row) => row.method === 'CREDIT_OFFSET')!;
     await post(`${source.id}/credit-movements/${out.id}/reverse`, {
       reason: 'Irrtum',
     }).expect(201);
