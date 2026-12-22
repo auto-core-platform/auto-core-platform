@@ -13,8 +13,11 @@ import {
 } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
 import { TradeInVehicleLookup } from '@/components/vehicle-stock/TradeInVehicleLookup'
+import { useTradeInTakeover } from '@/components/vehicle-stock/use-trade-in-takeover'
+import { StockDataDiffDialog } from '@/pages/vehicle-stock/StockDataDiffDialog'
 import { formatCurrency } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/error-utils'
+import { readStockDataWarning } from '@/pages/vehicle-stock/stock-data-warning'
 import {
   EMPTY_TRADE_IN_DRAFT,
   buildTradeInInput,
@@ -91,6 +94,7 @@ export function VehicleSaleTradeInSection({
   // The removal in flight, if any. The removal decides the trade-in, so a flush waits on it.
   const pendingRemoval = useRef<Promise<void> | null>(null)
   const [isRemoving, setIsRemoving] = useState(false)
+  const takeover = useTradeInTakeover()
 
   useEffect(() => {
     const purchaseId = purchase?.id ?? null
@@ -123,19 +127,30 @@ export function VehicleSaleTradeInSection({
       if (snapshot.serialized === lastSavedSerialized.current) return
       setSaveStatus('saving')
       try {
-        const sale = await upsertTradeIn({ id: snapshot.saleId, data: snapshot.input })
+        const sale = await upsertTradeIn({ id: snapshot.saleId, data: takeover.payload(snapshot.input) })
         hydratedPurchaseId.current = sale.trade_in_purchase?.id ?? null
         lastSavedSerialized.current = snapshot.serialized
         savedDraft.current = snapshot.draft
         setSaveStatus('saved')
       } catch (error) {
         lastFailedSerialized.current = snapshot.serialized
-        setSaveStatus('error')
+        setSaveStatus(takeover.capture(error, snapshot.input) ? 'idle' : 'error')
         throw error
       }
     }).finally(() => {
       savingCount.current -= 1
     })
+  }
+
+  const reportSaveError = (error: unknown) => {
+    // A refusal that asks for confirmation shows the dialog instead.
+    if (!readStockDataWarning(error)) toast.error(getErrorMessage(error, t('sale.tradeIn.saveFailed')))
+  }
+
+  const confirmTakeover = () => {
+    const input = takeover.confirm()
+    if (!input) return
+    saveTradeIn({ saleId, input, serialized: JSON.stringify(input), draft: JSON.stringify(draft) }).catch(reportSaveError)
   }
 
   useEffect(() => {
@@ -145,7 +160,7 @@ export function VehicleSaleTradeInSection({
     const snapshot = { saleId, input: result.input, serialized, draft: JSON.stringify(draft) }
     const handle = window.setTimeout(() => {
       saveTimer.current = null
-      saveTradeIn(snapshot).catch((error) => toast.error(getErrorMessage(error, t('sale.tradeIn.saveFailed'))))
+      saveTradeIn(snapshot).catch(reportSaveError)
     }, AUTO_SAVE_DEBOUNCE_MS)
     saveTimer.current = handle
     return () => {
@@ -318,6 +333,12 @@ export function VehicleSaleTradeInSection({
           {t('sale.tradeIn.remove')}
         </Button>
       ) : null}
+      <StockDataDiffDialog
+        warning={takeover.warning}
+        confirmLabel={t('purchase.diff.confirmTradeIn')}
+        onConfirm={confirmTakeover}
+        onCancel={takeover.dismiss}
+      />
     </section>
   )
 }

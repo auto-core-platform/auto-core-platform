@@ -89,7 +89,11 @@ function useSaveOutcome() {
 }
 
 /** Saves run one after another, so an older save never overwrites a newer one. Tracks the saved sale and its status. */
-function useVehicleSaleSaves(routeSaleId: string, existing: VehicleSale | undefined) {
+function useVehicleSaleSaves(
+  routeSaleId: string,
+  existing: VehicleSale | undefined,
+  onCreated: (saleId: string) => void,
+) {
   const navigate = useNavigate()
   const { mutateAsync: createSale } = useCreateVehicleSale()
   const { mutateAsync: updateSale } = useUpdateVehicleSale()
@@ -113,6 +117,9 @@ function useVehicleSaleSaves(routeSaleId: string, existing: VehicleSale | undefi
         if (createdId) {
           saleIdRef.current = createdId
           setSaleId(createdId)
+          // The page is ahead of the server from here on, so the new sale is not read back into it.
+          hydratedSaleId.current = createdId
+          onCreated(createdId)
           navigate(`/vehicle-stock/sales/${createdId}`, { replace: true })
         }
         lastSavedSerialized.current = serialized
@@ -129,7 +136,7 @@ function useVehicleSaleSaves(routeSaleId: string, existing: VehicleSale | undefi
     saveQueue.current = saveOperation
     track(saveOperation)
     return saveOperation
-  }, [createSale, updateSale, navigate, markSucceeded, markFailed, track])
+  }, [createSale, updateSale, navigate, onCreated, markSucceeded, markFailed, track])
 
   useEffect(() => {
     if (!existing || hydratedSaleId.current === existing.id) return
@@ -162,11 +169,14 @@ export function useVehicleSaleAutosave({
   existing,
   facts,
   enabled,
+  onCreated,
 }: {
   routeSaleId: string
   existing: VehicleSale | undefined
   facts: VehicleSaleDraftFacts
   enabled: boolean
+  /** Called with the id of the sale the first save created, before the page moves to its address. */
+  onCreated: (saleId: string) => void
 }) {
   const { t } = useTranslation('vehicleStock')
   const {
@@ -177,7 +187,7 @@ export function useVehicleSaleAutosave({
     failure,
     persistSaleFacts,
     ...saves
-  } = useVehicleSaleSaves(routeSaleId, existing)
+  } = useVehicleSaleSaves(routeSaleId, existing, onCreated)
   const { saleId } = saves
   const latest = useRef({ facts, enabled })
   useEffect(() => {

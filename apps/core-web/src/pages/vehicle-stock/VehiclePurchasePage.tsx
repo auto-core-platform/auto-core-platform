@@ -1,9 +1,11 @@
 import { PageHeader } from '@/components/layout/PageHeader'
-import { useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { ArrowLeft } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -18,12 +20,12 @@ import { executeEntityAction } from '@/features/actions/entity-action'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-actions'
-import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
-import { usePurchaseAutosave } from './usePurchaseAutosave'
-import { usePurchaseLeaveAndReceive } from './usePurchaseLeaveAndReceive'
+import { getErrorMessage } from '@/lib/error-utils'
+import { normalizeApiError } from '@/api/api-error'
 import { StockDataDiffDialog } from './StockDataDiffDialog'
 import { PurchaseVehicleLookup } from './PurchaseVehicleLookup'
 import { PurchaseYearField } from './PurchaseYearField'
+import { PurchasePriceField } from './PurchasePriceField'
 import {
   PurchaseRegistrationFields,
   emptyRegistration,
@@ -42,6 +44,9 @@ import { usePurchaseRequiredState } from './use-purchase-required-state'
 import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAction'
 import { PurchaseVinField, usePurchaseVinInStock } from './PurchaseVinField'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
+import { usePurchaseAutosave } from './usePurchaseAutosave'
+import { usePurchaseHydration } from './usePurchaseHydration'
+import { usePurchaseLeaveAndReceive } from './usePurchaseLeaveAndReceive'
 
 type PurchaseForm = PurchaseRegistrationForm & {
   seller_type: 'VENDOR' | 'CUSTOMER'
@@ -109,7 +114,7 @@ function buildPurchaseFormFromExisting(existing: ExistingVehiclePurchase): Purch
     plate: existing.plate ?? '',
     color: existing.color ?? '',
     mileage: existing.mileage != null ? String(existing.mileage) : '',
-    purchase_price: String(existing.purchase_price),
+    purchase_price: String(existing.purchase_price ?? ''),
     ...registrationFromExisting(existing),
   }
 }
@@ -133,43 +138,70 @@ export default function VehiclePurchasePage() {
   }, [])
   const { id = 'new' } = useParams()
   const navigate = useGuardedNavigate()
+  // The first save only changes the page's address, so it must pass the leave guard.
+  const replaceAddress = useNavigate()
   const isNew = id === 'new'
   const { data: existing } = useVehiclePurchase(id)
+  const [purchaseId, setPurchaseId] = useState(isNew ? '' : id)
   const [form, setForm] = useState<PurchaseForm>(emptyForm)
   const { vehicleId: vinInStockId, checkVin, learnFromError } = usePurchaseVinInStock(form.vin)
+  const { receive, stockWarning, dismissStockWarning } = useReceiveWithStockDiff(purchaseId, learnFromError)
   const [customer, setCustomer] = useState<Customer | null>(null)
+  const [priceError, setPriceError] = useState<string | null>(null)
+  const lastSavedSerialized = useRef<string | null>(null)
+
+  const hydrate = useCallback((purchase: ExistingVehiclePurchase) => {
+    const nextForm = buildPurchaseFormFromExisting(purchase)
+    setPurchaseId(purchase.id)
+    setForm(nextForm)
+    lastSavedSerialized.current = JSON.stringify(toPayload(nextForm))
+    const nextCustomer = buildCustomerFromExisting(purchase)
+    if (nextCustomer) {
+      setCustomer(nextCustomer)
+    }
+    return nextForm
+  }, [])
+  const keepTypedInput = usePurchaseHydration(existing, form, hydrate)
 
   const payload = useMemo(() => toPayload(form), [form])
   const identityErrors = useMemo(() => validatePurchaseIdentity(form), [form])
   const isDraft = !existing || existing.status === 'DRAFT'
+  const onCreated = useCallback(
+    (createdId: string) => {
+      // Only the number and address of the page change; the form keeps what was typed meanwhile.
+      keepTypedInput(createdId)
+      setPurchaseId(createdId)
+      replaceAddress(`/vehicle-stock/purchases/${createdId}`, { replace: true })
+    },
+    [keepTypedInput, replaceAddress],
+  )
+  const onSaveError = useCallback(
+    (error: unknown) => {
+      const message = getErrorMessage(error, t('purchase.saveFailed'))
+      const atPrice = normalizeApiError(error)?.violations.some((v) => v.field === 'purchase_price')
+      if (atPrice) setPriceError(message)
+      else toast.error(message)
+    },
+    [t],
+  )
   const autosave = usePurchaseAutosave({
-    routePurchaseId: id,
+    purchaseId,
     payload,
     isDraft,
-    vinInStock: Boolean(vinInStockId),
+    vinInStockId,
+    lastSavedSerialized,
     checkVin,
     learnFromError,
+    onCreated,
+    onError: onSaveError,
   })
-  const { purchaseId, saveStatus, priceError, adopt } = autosave
-
-  useEffect(() => {
-    if (!existing) return
-    const nextForm = buildPurchaseFormFromExisting(existing)
-    if (!adopt(existing.id, toPayload(nextForm))) return
-    setForm(nextForm)
-    const nextCustomer = buildCustomerFromExisting(existing)
-    if (nextCustomer) {
-      setCustomer(nextCustomer)
-    }
-  }, [existing, adopt])
-
+  const { saveStatus } = autosave
   const { missingHint, hasUnsaved } = usePurchaseRequiredState(
     form,
     emptyForm,
     isDraft,
     !payload || Boolean(vinInStockId),
   )
-  const { receive, stockDiffs, dismissStockDiffs } = useReceiveWithStockDiff(purchaseId, learnFromError)
   const { leaveGuard, receiveSaved } = usePurchaseLeaveAndReceive({
     autosave,
     receive,
@@ -344,26 +376,16 @@ export default function VehiclePurchasePage() {
             onChange={(event) => setForm((current) => ({ ...current, mileage: event.target.value }))}
           />
         </label>
-        <label className="space-y-1 text-sm">
-          <span className="text-muted-foreground">{t('purchase.purchasePrice')} *</span>
-          <Input
-            disabled={!isDraft}
-            type="number"
-            aria-required="true"
-            value={form.purchase_price}
-            aria-invalid={priceError ? true : undefined}
-            aria-describedby={priceError ? 'purchase-price-invalid' : undefined}
-            onChange={(event) => {
-              autosave.clearPriceError()
-              setForm((current) => ({ ...current, purchase_price: event.target.value }))
-            }}
-          />
-          {priceError && (
-            <span id="purchase-price-invalid" role="alert" className="block text-sm text-destructive">
-              {priceError}
-            </span>
-          )}
-        </label>
+        <PurchasePriceField
+          value={form.purchase_price}
+          hidden={existing !== undefined && existing.purchase_price === undefined}
+          disabled={!isDraft}
+          error={priceError}
+          onChange={(purchase_price) => {
+            setPriceError(null)
+            setForm((current) => ({ ...current, purchase_price }))
+          }}
+        />
         <PurchaseRegistrationFields
           form={form}
           disabled={!isDraft}
@@ -377,9 +399,9 @@ export default function VehiclePurchasePage() {
         onDiscard={leaveGuard.discard}
       />
       <StockDataDiffDialog
-        diffs={stockDiffs}
+        warning={stockWarning}
         onConfirm={() => void receive(purchaseId, true)}
-        onCancel={dismissStockDiffs}
+        onCancel={dismissStockWarning}
       />
     </div>
   )

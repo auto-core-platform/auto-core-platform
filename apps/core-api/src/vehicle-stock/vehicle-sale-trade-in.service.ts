@@ -22,7 +22,12 @@ import {
 import { AuditService } from '../audit/audit.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
-import { generateNextVehiclePurchaseNumber } from './vehicle-purchase.helpers.js';
+import {
+  assertStockDataOverwriteConfirmed,
+  assertVinNotInStock,
+  generateNextVehiclePurchaseNumber,
+} from './vehicle-purchase.helpers.js';
+import { collectOverwriteWarnings } from './vehicle-overwrite-warnings.js';
 import {
   assertTradeInFirstRegistrationNotFuture,
   assertTradeInIsNotSoldVehicle,
@@ -75,6 +80,7 @@ export class VehicleSaleTradeInService {
         'The trade-in vehicle is already received and can no longer be changed on this sale.',
       );
     }
+    await this.assertTradeInVehicleTakeover(tenantId, sale.customer_id, dto);
     const purchaseNumber = existing
       ? null
       : await generateNextVehiclePurchaseNumber(this.prisma, tenantId);
@@ -210,6 +216,31 @@ export class VehicleSaleTradeInService {
     });
 
     return this.sales.findOne(saleId);
+  }
+
+  /** Same checks as a purchase: no VIN from own stock, and a known vehicle only on confirmation. */
+  private async assertTradeInVehicleTakeover(
+    tenantId: string,
+    buyerId: string,
+    dto: UpsertVehicleSaleTradeInDto,
+  ): Promise<void> {
+    await assertVinNotInStock(this.prisma, tenantId, dto.vin);
+    if (dto.confirm_stock_data_overwrite) return;
+    const known = await this.prisma.vehicle.findFirst({
+      where: { tenant_id: tenantId, vin: dto.vin },
+    });
+    if (!known) return;
+    assertStockDataOverwriteConfirmed(
+      known,
+      dto,
+      false,
+      await collectOverwriteWarnings({
+        client: this.prisma,
+        tenantId,
+        vehicle: known,
+        incoming: { ...dto, customer_id: buyerId },
+      }),
+    );
   }
 
   private async loadDraftSale(tenantId: string, saleId: string) {

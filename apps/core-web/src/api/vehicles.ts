@@ -189,6 +189,13 @@ export function vehicleDetailQueryOptions<TVehicle = Vehicle>(id: string) {
   }
 }
 
+/** The vehicle detail with one further page of its workshop order and invoice history. */
+export async function fetchVehicleHistoryPage<TVehicle>(id: string, page: number): Promise<TVehicle> {
+  const response = await fetchWithAuth(`/api/vehicles/${encodeURIComponent(id)}?historyPage=${page}`)
+  if (!response.ok) throw new Error('Failed to fetch vehicle history')
+  return response.json() as Promise<TVehicle>
+}
+
 export function useVehicle<TVehicle = Vehicle>(id: string, options?: { enabled?: boolean }) {
   return useQuery<TVehicle>({
     ...vehicleDetailQueryOptions<TVehicle>(id),

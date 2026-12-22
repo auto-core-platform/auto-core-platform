@@ -17,6 +17,7 @@ import {
   ApiCreatedResponse,
   ApiExtraModels,
   ApiHeader,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
@@ -48,6 +49,11 @@ import { PurchaseOrderListService } from './purchase-order-list.service.js';
 import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
 import { CancelPurchaseOrderDto } from './dto/cancel-purchase-order.dto.js';
 import { SendPurchaseOrderDto } from './dto/send-purchase-order.dto.js';
+import { PurchaseReceiptReversalService } from './purchase-receipt-reversal.service.js';
+import {
+  CorrectPurchaseReceiptDto,
+  ReversePurchaseReceiptDto,
+} from './dto/receipt-change.dto.js';
 
 @Controller('purchase-orders')
 @UseGuards(PermissionGuard)
@@ -57,6 +63,7 @@ export class PurchaseController {
     private readonly purchaseOrderList: PurchaseOrderListService,
     private readonly dispatch: PurchaseOrderDispatchService,
     private readonly purchaseOrderHistory: PurchaseOrderHistoryService,
+    private readonly receiptReversal: PurchaseReceiptReversalService,
   ) {}
 
   @Post()
@@ -91,6 +98,34 @@ export class PurchaseController {
   @ApiOkResponse({ type: [PurchaseReceiptResponseDto] })
   listReceipts(@Param('id') orderId: string) {
     return this.purchaseService.listReceipts(orderId);
+  }
+
+  @Post(':id/receipts/:receiptId/reverse')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Take a goods receipt back (stock, order, reservation)',
+  })
+  @ApiNoContentResponse()
+  reverseReceipt(
+    @Param('id', ResourceIdPipe) orderId: string,
+    @Param('receiptId', ResourceIdPipe) receiptId: string,
+    @Body() dto: ReversePurchaseReceiptDto,
+  ) {
+    return this.receiptReversal.reverse(orderId, receiptId, dto.reason);
+  }
+
+  @Patch(':id/receipts/:receiptId')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Correct delivery note number, date or note of a goods receipt',
+  })
+  @ApiNoContentResponse()
+  correctReceipt(
+    @Param('id', ResourceIdPipe) orderId: string,
+    @Param('receiptId', ResourceIdPipe) receiptId: string,
+    @Body() dto: CorrectPurchaseReceiptDto,
+  ) {
+    return this.purchaseService.correctReceipt(orderId, receiptId, dto);
   }
 
   @Post(':id/mark-as-sent')

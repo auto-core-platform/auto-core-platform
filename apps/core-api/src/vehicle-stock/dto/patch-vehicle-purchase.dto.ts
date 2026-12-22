@@ -23,7 +23,6 @@ const normalizeVin = ({ value }: { value: unknown }) =>
     ? value.replace(/[\s-]+/g, '').toUpperCase()
     : value;
 
-/** A missing field stays unchanged; `null` clears an optional vehicle field. */
 export class PatchVehiclePurchaseDto {
   @ApiPropertyOptional({ enum: VehiclePurchaseSellerType })
   @IsOptional()
@@ -73,6 +72,7 @@ export class PatchVehiclePurchaseDto {
   @IsString()
   engine_code?: string;
 
+  /** `null` clears an optional vehicle detail; a missing key leaves it unchanged. */
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()

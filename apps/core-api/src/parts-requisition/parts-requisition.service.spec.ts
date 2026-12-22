@@ -89,6 +89,9 @@ function buildTransactionClient() {
       findFirst: jest.fn(),
       findMany: jest.fn(),
     },
+    stockTransferLine: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
   };
 }
 

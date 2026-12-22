@@ -511,6 +511,7 @@
       "allVendors": "All vendors",
       "brandFilter": "Filter by brand",
       "brandAll": "All brands",
+      "selectedVendor": "Supplier: {{name}}",
       "noVendors": "No vendors yet.",
       "noMatch": "No vendor found.",
       "createButton": "Create purchase order"
@@ -542,7 +543,10 @@
           "PRICE_CHANGED": "Unit cost changed",
           "GOODS_RECEIVED": "Goods received",
           "GOODS_RECEIPT_REVERSED": "Goods receipt reversed",
-          "ORDER_CANCELLED": "Order cancelled"
+          "ORDER_CANCELLED": "Order cancelled",
+          "RECEIPT_DELIVERY_NOTE_CORRECTED": "Delivery note no. changed",
+          "RECEIPT_DATE_CORRECTED": "Receipt date changed",
+          "RECEIPT_NOTE_CORRECTED": "Receipt note changed"
         },
         "afterSent": "Changed after sending",
         "reason": "Reason: {{reason}}"
@@ -578,6 +582,7 @@
       "pdfFailed": "PDF could not be opened",
       "quantityLabel": "Quantity {{item}}",
       "quantityInvalid": "Enter a quantity above 0",
+      "quantityWholeOnly": "Enter whole quantities only",
       "invoices": "Purchase bills",
       "deleteItem": "Delete item",
       "editCost": "Edit unit cost",
@@ -596,7 +601,6 @@
         "costUpdated": "Unit cost updated",
         "updateCostFailed": "Unit cost could not be saved",
         "invalidQuantity": "Invalid quantity",
-        "positiveQuantity": "Please enter a positive number",
         "quantityUpdated": "Quantity updated to {{qty}}",
         "updateItemFailed": "Failed to update item",
         "itemAdded": "Item added to PO",
@@ -628,6 +632,7 @@
         "quantityLabel": "Received quantity {{item}}",
         "takeRest": "Take remaining",
         "quantityRequired": "Enter a quantity",
+        "quantityCheck": "Check the quantity",
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
@@ -675,7 +680,33 @@
         "colDeliveryNote": "Delivery note",
         "colQuantities": "Quantities",
         "colBy": "By",
-        "colNote": "Note"
+        "colNote": "Note",
+        "reverse": "Reverse",
+        "correct": "Edit receipt",
+        "reverseTitle": "Reverse goods receipt",
+        "correctTitle": "Edit goods receipt",
+        "reversedBadge": "Reversed",
+        "reversedBy": "{{name}}: {{reason}}",
+        "receipt": "Goods receipt",
+        "none": "There is no goods receipt for this.",
+        "hintLabel": "What reversing does",
+        "effect": "Stock, order and job tote are booked back together.",
+        "reasonLabel": "Reason",
+        "reasonRequired": "Enter a reason",
+        "dateRequired": "Pick a date (not in the future)",
+        "noChange": "Nothing changed yet",
+        "back": "Cancel",
+        "save": "Save",
+        "reversedDone": "Goods receipt reversed",
+        "correctedDone": "Receipt updated",
+        "block": {
+          "PURCHASE_RECEIPT_ALREADY_REVERSED": "Locked: already reversed",
+          "PURCHASE_RECEIPT_REVERSAL_INVOICED": "Locked: goods already billed",
+          "PURCHASE_RECEIPT_REVERSAL_CONSUMED": "Locked: goods used or moved",
+          "PURCHASE_RECEIPT_REVERSAL_UNLINKED": "Locked: older receipt without stock link",
+          "PURCHASE_ORDER_CANCELLED_READ_ONLY": "Locked: order is cancelled"
+        },
+        "receiptRequired": "Pick a goods receipt"
       },
       "readOnlyCancelled": "Cancelled, read-only",
       "cancelledNote": "Cancelled on {{date}}: {{reason}}",
@@ -1620,6 +1651,17 @@
       "lines": "Select a line"
     },
     "ordered": "Purchase order {{orderNumber}} created",
-    "orderFailed": "Purchase order could not be created."
+    "orderFailed": "Purchase order could not be created.",
+    "otherSiteFree": "{{site}}: {{quantity}} free",
+    "transfer": "Transfer",
+    "transferLine": "Transfer {{item}} from {{site}}",
+    "transferState": {
+      "REQUESTED": "{{quantity}} requested from {{site}}",
+      "APPROVED": "{{quantity}} approved from {{site}}",
+      "SHIPPED": "{{quantity}} on the way from {{site}}"
+    },
+    "transferAlreadyOpen": "Transfer already open:",
+    "transferRequested": "Transfer {{number}} requested",
+    "transferFailed": "Transfer could not be requested."
   }
 }

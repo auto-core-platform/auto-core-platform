@@ -96,7 +96,7 @@ describe('vehicle-purchase.helpers', () => {
       expect(data.vin).toBeNull();
     });
 
-    it('clears the optional vehicle fields sent as null', () => {
+    it('clears optional vehicle details sent as null', () => {
       const cleared = {
         plate: null,
         color: null,
@@ -135,6 +135,7 @@ describe('vehicle-purchase.helpers', () => {
       expect(data.customer_id).toBeUndefined();
       expect(data.vin).toBeUndefined();
       expect(data.purchase_price).toBeUndefined();
+      expect(data.first_registration_date).toBeUndefined();
     });
   });
 
@@ -437,9 +438,18 @@ describe('vehicle-purchase.helpers', () => {
     });
   });
 
+  /** A known vehicle without owner, parties or open orders. */
+  function noWarnings() {
+    return {
+      vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+  }
+
   describe('updateExistingStockVehicleHelper', () => {
     it('throws ConflictException when updateMany returns count 0', async () => {
       const tx = {
+        ...noWarnings(),
         brand: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicle: {
@@ -491,6 +501,7 @@ describe('vehicle-purchase.helpers', () => {
 
     it('rejects a differing year without the explicit flag and writes nothing', async () => {
       const tx = {
+        ...noWarnings(),
         vehicle: { updateMany: jest.fn() },
       } as any;
 
