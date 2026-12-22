@@ -1281,7 +1281,11 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
   test('WHEN a move target day is chosen THEN start and end shift by whole days and the week shows it there', async ({ page }, testInfo) => {
     const errors = await moveWhere(page, {
       pick: { name: /Mo\., 12\. Okt/ },
-      patch: { bayId: 'bay-demo-2', scheduledStartAt: '2026-10-12T07:00:00.000Z', scheduledEndAt: '2026-10-12T10:30:00.000Z' },
+      patch: {
+        bayId: MOVE_ORDER.bay_id,
+        scheduledStartAt: MOVE_ORDER.scheduled_start_at.replace('-13T', '-12T'),
+        scheduledEndAt: MOVE_ORDER.scheduled_end_at.replace('-13T', '-12T'),
+      },
       cell: /Bay 2, Mo\., 12\. Okt/,
     })
     await attach(page, testInfo, 'capacity-move-to-day-done-de-1280')
@@ -1317,13 +1321,16 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
   })
 
   test('WHEN the move is refused THEN an error is shown', async ({ page }, testInfo) => {
-    await setupMoveRoutes(page, [], 409)
+    const patches: Record<string, unknown>[] = []
+    await setupMoveRoutes(page, patches, 409)
     await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
 
     await page.getByRole('button', { name: 'WO-DEMO-202 verschieben' }).click()
     await page.getByRole('menuitem', { name: 'Bay 3' }).click()
 
     await expectToastShown(page, C.move.occupied)
+    // The move was really sent with the order's own times; only the API refused it (AUT-3822).
+    expect(patches[0]).toMatchObject({ bayId: 'bay-demo-3', scheduledStartAt: MOVE_ORDER.scheduled_start_at })
     await expect(page.getByRole('cell', { name: /Bay 2, Di\., 13\. Okt/ }).getByRole('link', { name: /WO-DEMO-202/ })).toBeVisible()
     await attach(page, testInfo, 'capacity-move-failed-de-1280')
   })
