@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
-import type { Customer } from '@/api/types'
 import { todayInputValue } from '@/lib/date-utils'
-import { useReservedBuyerPrefill } from './reserved-customer'
+import { useVehicleSaleBuyer } from './useVehicleSaleBuyer'
 import { buildVehicleSaleDraftFacts } from './vehicle-sale-draft'
 import { useVehicleSalePrice } from './useVehicleSalePrice'
 import { useVehicleSaleGarantie } from './useVehicleSaleGarantie'
@@ -17,8 +16,8 @@ export function useVehicleSaleForm(
   vehicleId: string,
   listingPrice: number | null = null,
   vehicle?: VehicleStockDetail,
+  canUpdate = false,
 ) {
-  const [customer, setCustomer] = useState<Customer | null>(null)
   const { salePrice, setSalePrice, priceFromListing } = useVehicleSalePrice(existing, listingPrice)
   const [contractDate, setContractDate] = useState(() => todayInputValue())
   const [handoverDate, setHandoverDate] = useState('')
@@ -27,6 +26,21 @@ export function useVehicleSaleForm(
   const [warrantyNote, setWarrantyNote] = useState('')
   const { garantieMonthsInput, setGarantieMonthsInput, garantieTerms, setGarantieTerms, garantie, changeGarantieMonths } = useVehicleSaleGarantie()
   const seller = useVehicleSaleSeller(existing)
+
+  // Only a consumer buyer can agree to a shortened Gewährleistung.
+  const changeBuyerIsConsumer = (isConsumer: boolean) => {
+    setBuyerIsConsumer(isConsumer)
+    if (!isConsumer) setShorteningNegotiated(false)
+  }
+
+  const { customer, setCustomer, selectCustomer, customerId, buyerBlock } = useVehicleSaleBuyer(
+    existing,
+    vehicle,
+    canUpdate,
+    setBuyerIsConsumer,
+    changeBuyerIsConsumer,
+  )
+
   const adoptSale = useVehicleSaleHydration(existing, {
     setSalePrice,
     setContractDate,
@@ -40,20 +54,6 @@ export function useVehicleSaleForm(
     adoptSellerSale: seller.adoptSale,
   })
 
-  // Only a consumer buyer can agree to a shortened Gewährleistung.
-  const changeBuyerIsConsumer = (isConsumer: boolean) => {
-    setBuyerIsConsumer(isConsumer)
-    if (!isConsumer) setShorteningNegotiated(false)
-  }
-
-  useReservedBuyerPrefill(existing, vehicle, setCustomer, setBuyerIsConsumer)
-
-  const selectCustomer = (nextCustomer: Customer | null) => {
-    setCustomer(nextCustomer)
-    if (nextCustomer) changeBuyerIsConsumer(nextCustomer.type === 'PRIVATE')
-  }
-
-  const customerId = customer?.id || existing?.customer_id || ''
   const priceNumber = Number(salePrice)
   const facts = useMemo(() => buildVehicleSaleDraftFacts({
     vehicleId,
@@ -73,6 +73,7 @@ export function useVehicleSaleForm(
     adoptSale,
     customer,
     selectCustomer,
+    buyerBlock,
     seller,
     salePrice,
     setSalePrice,

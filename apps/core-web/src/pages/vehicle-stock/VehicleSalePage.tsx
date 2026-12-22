@@ -26,6 +26,7 @@ import { useVehicleSaleForm } from './useVehicleSaleForm'
 import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
+import { BuyerBlockNotice } from './buyer-block'
 import { buildVehicleSaleConfirmSummary } from './vehicle-sale-confirm'
 import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
 import { useListingPrices } from './useVehicleSalePrice'
@@ -77,9 +78,11 @@ function useVehicleSaleRegistryActions({
   isDownloading,
   saveStatus,
   confirmSummary,
+  buyerBlocked,
   onDownload,
   onFinalize,
 }: {
+  buyerBlocked: boolean
   canOpenStock: boolean
   invoiceId: string | undefined
   t: ReturnType<typeof useTranslation<'vehicleStock'>>['t']
@@ -110,8 +113,9 @@ function useVehicleSaleRegistryActions({
       canOpenStock,
       invoiceId,
       confirmSummary,
+      buyerBlocked,
     }),
-    [canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
+    [buyerBlocked, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
   const publishedActions = useMemo(() => {
@@ -139,7 +143,7 @@ export default function VehicleSalePage() {
   }, [])
   const { id, existing, vehicleId, vehicle, openNotices, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock } =
     useVehicleSaleRecord()
-  const form = useVehicleSaleForm(existing, vehicleId, prefillPrice, vehicle)
+  const form = useVehicleSaleForm(existing, vehicleId, prefillPrice, vehicle, canUpdateSale)
   const invoicing = useVehicleSaleInvoicing()
   const { isDraft, isCancelled, locked, tradeInPurchase } = getSaleStatusFlags(
     existing,
@@ -187,6 +191,7 @@ export default function VehicleSalePage() {
     isDownloading: kaufvertrag.isDownloadingKaufvertrag,
     saveStatus: draft.saveStatus,
     confirmSummary,
+    buyerBlocked: form.buyerBlock.blocked,
     onDownload,
     onFinalize,
   })
@@ -208,6 +213,7 @@ export default function VehicleSalePage() {
           isFinalizing={invoicing.isFinalizing}
           isDownloading={kaufvertrag.isDownloadingKaufvertrag}
           confirmSummary={confirmSummary}
+          buyerBlocked={form.buyerBlock.blocked}
           onDownload={onDownload}
           onFinalize={onFinalize}
         />
@@ -224,6 +230,7 @@ export default function VehicleSalePage() {
               <CustomerSearch value={form.customer} onChange={handleCustomerChange} labelledBy={buyerLabelId} />
             </fieldset>
             <VehicleSaleReservedHint vehicle={vehicle} isDraft={isDraft} />
+            <BuyerBlockNotice block={form.buyerBlock} />
           </div>
           <label className="block space-y-1 text-sm">
             <span className="text-muted-foreground">{t('seller.label')}</span>
