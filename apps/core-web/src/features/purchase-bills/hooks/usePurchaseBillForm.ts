@@ -39,6 +39,7 @@ import {
   parseDocumentTotal,
   toLocalDateIsoString,
 } from '../bill-utils'
+import { useSimilarBillConfirm } from './useSimilarBillConfirm'
 import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
 import { billFormSkonto, computeDueDate, type SavedBillSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
@@ -379,11 +380,14 @@ export async function executeCreatePurchaseBillDraft(params: {
   onSuccess: (invoice: PurchaseInvoice) => void
   setIsCreating: (val: boolean) => void
   onInvalid?: () => void
+  /** False when the user backs out at the similar-bill warning (AUT-3253). */
+  confirmSimilar?: () => Promise<boolean>
 }) {
   if (!checkBillBeforeSubmit(params)) return
 
   try {
     params.setIsCreating(true)
+    if (params.confirmSimilar && !(await params.confirmSimilar())) return
     const vendorTerms = await params.loadVendorTerms?.(params.vendorId)
     const result = await params.createMutation.mutateAsync(
       buildPurchaseInvoiceMutationPayload(
@@ -802,6 +806,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   const [isPosting, setIsPosting] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
   const { createMutation, updateMutation, postMutation, deleteLineMutation } = params.mutations
+  const similarBill = useSimilarBillConfirm({ ...params.fields, lines: params.lines })
 
   const handleCreateDraft = () =>
     executeCreatePurchaseBillDraft({
@@ -813,6 +818,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       documentFile: params.documentFile,
       onSuccess: params.onSuccess,
       setIsCreating,
+      confirmSimilar: similarBill.confirm,
     })
 
   const handlePost = () => {
@@ -843,7 +849,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   ].some(Boolean)
   const isPostLocked = [isPosting, postMutation.isPending, isCreating].some(Boolean)
 
-  return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost }
+  return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, similarBill }
 }
 
 export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, onSuccess, onCancel }: PurchaseBillFormProps) {
@@ -941,7 +947,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
 
   const required = useRequiredFieldErrors(vendorId, vendorInvoiceNumber, linesManager.lines.length)
 
-  const { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost } = usePurchaseBillSubmit({
+  const { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, similarBill } = usePurchaseBillSubmit({
     isEdit,
     initialId: initialData?.id,
     fields: { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, documentTotal },
@@ -962,6 +968,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     taxPolicy,
     onCancel,
     requiredErrors: required.requiredErrors,
+    similarBill,
     vendorId,
     vendorInvoiceNumber,
     setVendorInvoiceNumber,

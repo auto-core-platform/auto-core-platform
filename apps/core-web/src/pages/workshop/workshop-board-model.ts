@@ -65,6 +65,7 @@ export function buildWorkshopBoardColumns(
           presenceStatus: resource.presenceStatus,
           presentSince: resource.presentSince ?? null,
           leaveUntil: resource.leaveUntil ?? null,
+          leaveDayPart: resource.leaveDayPart ?? null,
         }
       : undefined,
   }))

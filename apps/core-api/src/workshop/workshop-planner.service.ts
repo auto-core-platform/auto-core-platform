@@ -160,6 +160,7 @@ export class WorkshopPlannerService {
         employee_id: true,
         start_on: true,
         end_on: true,
+        day_part: true,
         employee: { select: { id: true, name: true } },
       },
       orderBy: [{ start_on: 'asc' }, { employee_id: 'asc' }],
