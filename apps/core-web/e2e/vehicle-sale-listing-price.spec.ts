@@ -63,7 +63,7 @@ test.describe('Vehicle sale listing price', () => {
     await test.step('desktop prefills the listing price, then shows discount and margin', async () => {
       await corePage.navigate(`/vehicle-stock/sales/new?vehicleId=${VEHICLE_ID}`);
 
-      await expect(priceField(page)).toHaveValue('24990');
+      await expect(priceField(page)).toHaveValue('24.990,00');
       await expect(page.getByText(deVehicleStock.sale.priceInsight.fromListing)).toBeVisible();
       await page.getByTestId('sale-price-insight').scrollIntoViewIfNeeded();
       await expect(page.getByTestId('sale-price-insight')).toContainText('4.990');

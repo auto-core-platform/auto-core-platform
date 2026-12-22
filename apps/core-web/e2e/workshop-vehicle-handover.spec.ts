@@ -4,6 +4,7 @@ import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 /**
  * AUT-2650, AUT-3325: "Fahrzeug übergeben" on the completed or invoiced order, the paid invoice, the pickup card of the board and in Strg+K. The handover is a
@@ -31,13 +32,13 @@ type InvoiceState = { status: string } | null
 /** Mocks the order page; the order flips to "handed over" once the POST arrived. */
 async function mockOrder(page: Page, invoice: InvoiceState) {
   const customer = createMockCustomer({ email: 'kundin@example.com', contact_email_ok: true })
-  const state = { handovers: 0 }
+  const state = { handovers: 0, reverts: 0, handedOver: false }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
     route.fulfill(
       json({
         ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0096', status: 'COMPLETED', customer }),
         invoice: invoice ? { id: 'inv-1', ...invoice } : null,
-        vehicle_handed_over_at: state.handovers > 0 ? HANDED_OVER_AT : null,
+        vehicle_handed_over_at: state.handedOver ? HANDED_OVER_AT : null,
       }),
     ),
   )
@@ -48,42 +49,78 @@ async function mockOrder(page: Page, invoice: InvoiceState) {
     route.fulfill(json({ data: [] })),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${customer.id}`), (route) => route.fulfill(json(customer)))
+  await mockHandover(page, state)
+  return state
+}
+
+type HandoverState = { handovers: number; reverts: number; handedOver: boolean }
+
+/** POST records the handover, DELETE takes it back. */
+async function mockHandover(page: Page, state: HandoverState) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/handover`), async (route) => {
+    if (route.request().method() === 'DELETE') {
+      state.reverts += 1
+      state.handedOver = false
+      await route.fulfill({ status: 204 })
+      return
+    }
     state.handovers += 1
-    await route.fulfill(
-      json({ orderId: ORDER_ID, vehicleHandedOverAt: HANDED_OVER_AT, vehicleHandedOverBy: 'user-1' }),
-    )
+    state.handedOver = true
+    await route.fulfill(json({ orderId: ORDER_ID, vehicleHandedOverAt: HANDED_OVER_AT, vehicleHandedOverBy: 'user-1' }))
   })
+}
+
+async function mockBoard(page: Page) {
+  const state: HandoverState = { handovers: 0, reverts: 0, handedOver: false }
+  const completed = {
+    id: ORDER_ID,
+    orderNumber: 'WO-2026-0096',
+    customer: null,
+    vehicle: { id: 'veh-1', make: 'Porsche', model: '911', year: 2020, plate: 'W-911PS' },
+    completedAt: '2026-12-14T17:00:00.000Z',
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill(json({ mechanics: [], bays: [] })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+    route.fulfill(json({ data: [], completed: state.handedOver ? [] : [completed] })),
+  )
+  await mockHandover(page, state)
   return state
 }
 
 const INVOICE_ID = 'inv-handover'
 
 /**
- * Mocks the invoiced order and its invoice: ISSUED until the bank transfer is recorded on the invoice page, then PAID.
+ * Mocks an order with its invoice. By default it is INVOICED with an ISSUED invoice; with `draft` it starts COMPLETED
+ * until the invoice is issued in the UI. A bank transfer on the invoice page sets PAID.
  * `handoverFails` answers the handover POST with a 409.
  */
-async function mockInvoicedOrder(page: Page, { paid = false, handoverFails = false } = {}) {
+async function mockInvoicedOrder(page: Page, { draft = false, paid = false, handoverFails = false } = {}) {
   const customer = createMockCustomer({ email: 'kundin@example.com', contact_email_ok: true })
-  const state = { paid, handovers: 0 }
-  const invoiceStatus = () => (state.paid ? 'PAID' : 'ISSUED')
+  const state = { issued: !draft, paid, handovers: 0, reverts: 0, handedOver: false }
+  const invoiceStatus = () => {
+    if (!state.issued) return 'DRAFT'
+    return state.paid ? 'PAID' : 'ISSUED'
+  }
   await mockScopeContextHandshake(page)
   const mock = (path: string, body: () => unknown, status = 200) =>
     page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(body(), status)))
   await mock('/api/me/sites', () => [])
   await mock('/api/saved-views', () => ({ data: [] }))
   await mock(`/api/workshop/orders/${ORDER_ID}`, () => ({
-    ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0066', status: 'INVOICED', customer }),
+    ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0066', status: state.issued ? 'INVOICED' : 'COMPLETED', customer }),
     invoice: { id: INVOICE_ID, status: invoiceStatus() },
-    vehicle_handed_over_at: state.handovers > 0 ? HANDED_OVER_AT : null,
+    vehicle_handed_over_at: state.handedOver ? HANDED_OVER_AT : null,
   }))
   await mock(`/api/workshop/orders/${ORDER_ID}/estimates`, () => ({ data: [] }))
   await mock(`/api/workshop/orders/${ORDER_ID}/communications`, () => ({ data: [] }))
   await mock(`/api/customers/${customer.id}`, () => customer)
-  await mock(`/api/sales/invoices/${INVOICE_ID}`, () => ({
+  const invoice = () => ({
     id: INVOICE_ID,
     status: invoiceStatus(),
-    invoice_number: 'RE-2026-0066',
+    invoice_number: state.issued ? 'RE-2026-0066' : null,
+    draft_number: 'RE-D-66',
     date: '2026-09-21T00:00:00.000Z',
     due_date: '2026-10-05T00:00:00.000Z',
     total_net: '100.00',
@@ -94,7 +131,8 @@ async function mockInvoicedOrder(page: Page, { paid = false, handoverFails = fal
     customer_id: customer.id,
     customer,
     items: [],
-  }))
+  })
+  await mock(`/api/sales/invoices/${INVOICE_ID}`, invoice)
   await mock(`/api/invoices/${INVOICE_ID}/credit-notes`, () => ({
     originalInvoiceId: INVOICE_ID,
     coverageStatus: 'NONE',
@@ -112,17 +150,23 @@ async function mockInvoicedOrder(page: Page, { paid = false, handoverFails = fal
     bankPayments: [],
   })
   await mock(`/api/invoices/${INVOICE_ID}/settlement`, settlement)
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/issue`), (route) => {
+    state.issued = true
+    return route.fulfill(json(invoice()))
+  })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/transfer-payments`), (route) => {
     state.paid = true
     return route.fulfill(json(settlement(), 201))
   })
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/handover`), (route) => {
-    if (handoverFails) return route.fulfill(json({ statusCode: 409, message: 'Conflict' }, 409))
-    state.handovers += 1
-    return route.fulfill(
-      json({ orderId: ORDER_ID, vehicleHandedOverAt: HANDED_OVER_AT, vehicleHandedOverBy: 'user-1' }),
+  if (handoverFails) {
+    await mock(
+      `/api/workshop/orders/${ORDER_ID}/handover`,
+      () => ({ statusCode: 409, code: 'WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED', message: 'not completed' }),
+      409,
     )
-  })
+  } else {
+    await mockHandover(page, state)
+  }
   return state
 }
 
@@ -135,7 +179,7 @@ async function openPalette(page: Page) {
 }
 
 for (const viewport of VIEWPORTS) {
-  test.describe(`AUT-2650 vehicle handover at ${viewport.width}px`, () => {
+  test.describe(`AUT-2650, AUT-3325 vehicle handover at ${viewport.width}px`, () => {
     test.use({ viewport })
 
     test('WHEN a completed order is handed over THEN the order shows "Übergeben" with the time and the action is gone', async ({ page }, testInfo) => {
@@ -217,13 +261,28 @@ for (const viewport of VIEWPORTS) {
       expect(state.handovers).toBe(1)
     })
 
-    test('WHEN the payment is recorded on the invoice THEN it offers the handover and the order shows "Übergeben"', async ({ page }, testInfo) => {
+    test('WHEN a completed order is invoiced and paid THEN the invoice offers the handover and the order shows "Übergeben"', async ({ page }, testInfo) => {
       // The order page reads far more than this flow mocks, so only crashes count.
       const crashes: string[] = []
       page.on('pageerror', (error) => crashes.push(error.message))
-      const state = await mockInvoicedOrder(page)
-      await new AutoCorePage(page, 'Invoice').navigate(`/sales/invoices/${INVOICE_ID}`)
+      const state = await mockInvoicedOrder(page, { draft: true })
+      await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
+      // Abgeschlossen: issue the invoice on the order.
+      await expect(page.getByRole('button', { name: ACTION })).toBeVisible()
+      await page.getByRole('button', { name: deWorkshop.checkout.primaryAction, exact: true }).click()
+      await page.getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true }).click()
+
+      // Verrechnet: the action must still be there.
+      await expect(page.getByRole('alertdialog')).toHaveCount(0)
+      await expect(page.getByText('Verrechnet').filter({ visible: true }).first()).toBeVisible()
+      const afterIssue = page.getByRole('button', { name: ACTION })
+      await expect(afterIssue).toBeVisible()
+      await afterIssue.scrollIntoViewIfNeeded()
+      await testInfo.attach(`vehicle-handover-after-issue-de-${viewport.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+      await new AutoCorePage(page, 'Invoice').navigate(`/sales/invoices/${INVOICE_ID}`)
       const card = page.getByTestId('invoice-handover-card')
       await expect(page.getByRole('button', { name: 'Überweisung erfassen' })).toBeVisible()
       await expect(card).toHaveCount(0)
@@ -252,37 +311,37 @@ for (const viewport of VIEWPORTS) {
       expect(crashes).toEqual([])
     })
 
+    test('WHEN the handover of an invoiced order is undone THEN it can be handed over again', async ({ page }, testInfo) => {
+      const state = await mockInvoicedOrder(page)
+      await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+
+      await page.getByRole('button', { name: ACTION }).click()
+      await expect(page.getByTestId('order-handed-over')).toBeVisible()
+      const revert = page.getByRole('button', { name: 'Übergabe zurücknehmen' })
+      await revert.scrollIntoViewIfNeeded()
+      await testInfo.attach(`vehicle-handover-invoiced-revert-action-de-${viewport.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+      await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Rückgängig' }).click()
+      await expect(page.getByTestId('order-handed-over')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: ACTION })).toBeVisible()
+      expect(state.reverts).toBe(1)
+      await testInfo.attach(`vehicle-handover-invoiced-reverted-de-${viewport.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+    })
+
     test('WHEN the handover of an invoiced order fails THEN no handover shows and the action stays', async ({ page }, testInfo) => {
       await mockInvoicedOrder(page, { paid: true, handoverFails: true })
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
       await page.getByRole('button', { name: ACTION }).click()
-      await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
+      await expect(page.locator('[data-sonner-toast][data-type="error"]')).toContainText('verrechneten Auftrag')
       await expect(page.getByTestId('order-handed-over')).toHaveCount(0)
       await expect(page.getByRole('button', { name: ACTION })).toBeVisible()
-      await testInfo.attach(`vehicle-handover-invoiced-error-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`vehicle-handover-invoiced-error-de-${viewport.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
     })
 
     test('WHEN a completed order is on the board THEN the pickup card hands it over and the order leaves the section', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
-      let handedOver = false
-      const completed = {
-        id: ORDER_ID,
-        orderNumber: 'WO-2026-0096',
-        customer: null,
-        vehicle: { id: 'veh-1', make: 'Skoda', model: 'Octavia', year: 2020, plate: 'W-1234AB' },
-        completedAt: '2026-12-14T17:00:00.000Z',
-      }
-      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill(json({ mechanics: [], bays: [] })))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
-        route.fulfill(json({ data: [], completed: handedOver ? [] : [completed] })),
-      )
-      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/handover`), async (route) => {
-        handedOver = true
-        await route.fulfill(json({ orderId: ORDER_ID, vehicleHandedOverAt: HANDED_OVER_AT, vehicleHandedOverBy: 'user-1' }))
-      })
+      await mockBoard(page)
       await new AutoCorePage(page, 'Board').navigate('/workshop/board')
 
       const card = page.getByTestId(`board-completed-card-${ORDER_ID}`)
@@ -296,6 +355,85 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByTestId('board-column-completed')).toContainText('Keine fertigen Autos')
       await testInfo.attach(`vehicle-handover-board-section-empty-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
+    })
+
+    test('WHEN "Rückgängig" is used in the toast THEN the named car is back in the pickup section', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const state = await mockBoard(page)
+      await new AutoCorePage(page, 'Board').navigate('/workshop/board')
+
+      const card = page.getByTestId(`board-completed-card-${ORDER_ID}`)
+      await card.getByRole('button', { name: ACTION }).click()
+      const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'W-911PS übergeben.' })
+      const undo = toast.getByRole('button', { name: 'Rückgängig' })
+      await expect(undo).toBeVisible()
+      await expect(card).toHaveCount(0)
+      // Toast buttons are touch-sized on phones; the desktop toast is shared and unchanged.
+      if (viewport.width === 375) expect((await undo.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await testInfo.attach(`vehicle-handover-undo-toast-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await undo.click()
+      await expect(card).toBeVisible()
+      expect(state.reverts).toBe(1)
+      await card.scrollIntoViewIfNeeded()
+      await testInfo.attach(`vehicle-handover-undone-board-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('WHEN the handover is undone on the order THEN it can be handed over again and the history shows the field', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const state = await mockOrder(page, null)
+      state.handedOver = true
+      const row = {
+        id: 'h1', tenantId: 'tenant-1', action: 'UPDATE', actorUserId: 'user-anna', actorName: 'Anna Huber', actorRole: 'ADMIN',
+        actorType: 'USER', requestId: 'req-1', source: 'workshop-order-vehicle-handover', ipAddress: null, userAgent: null,
+        entityType: 'WorkshopOrder', entityId: ORDER_ID, entityLabel: 'WO-2026-0096', entityDeleted: false, redactedFields: [],
+        before: { vehicle_handed_over_at: HANDED_OVER_AT }, after: { vehicle_handed_over_at: null }, diff: null,
+        changedFields: ['vehicle_handed_over_at'], occurredAt: '2026-12-14T18:30:00.000Z',
+      }
+      await page.route(/\/api\/audit-logs\/integrity$/, (route) =>
+        route.fulfill(json({ status: 'OK', checkedEntries: 1, checkedAt: '2026-12-14T18:30:00.000Z', firstBrokenIndex: null, retentionYears: 7 })),
+      )
+      await page.route(/\/api\/audit-logs\/entity-types$/, (route) => route.fulfill(json({ data: ['WorkshopOrder'] })))
+      await page.route(/\/api\/audit-logs(\?.*)?$/, (route) =>
+        route.fulfill(json({ data: [row], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } })),
+      )
+      await page.route(/\/api\/tenant-members(\?.*)?$/, (route) => route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })))
+      await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+
+      const revert = page.getByRole('button', { name: 'Übergabe zurücknehmen' })
+      await expect(revert).toBeVisible()
+      expect((await revert.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      if (viewport.width === 375) await expectNoPageScroll(page)
+      await revert.scrollIntoViewIfNeeded()
+      await testInfo.attach(`vehicle-handover-revert-action-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await revert.click()
+      await expect(page.getByRole('button', { name: ACTION })).toBeVisible()
+      await expect(page.getByTestId('order-handed-over')).toHaveCount(0)
+      expect(state.reverts).toBe(1)
+      await testInfo.attach(`vehicle-handover-reverted-order-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByTestId('audit-history-link').click()
+      await page.getByRole('button', { name: /Details zu UPDATE Werkstattauftrag/ }).filter({ visible: true }).click()
+      await expect(page.getByText('Fahrzeug übergeben am').filter({ visible: true }).first()).toBeVisible()
+      await testInfo.attach(`vehicle-handover-revert-history-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      // The order page shell calls many endpoints this spec does not mock; only the tested flow counts.
+      expect(errors.filter((error) => error.endsWith('/handover') || error.startsWith('pageerror'))).toEqual([])
+    })
+
+    test('WHEN the revert fails THEN an error shows and the order stays handed over', async ({ page }, testInfo) => {
+      const state = await mockOrder(page, null)
+      state.handedOver = true
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/handover`), (route) =>
+        route.fulfill(json({ statusCode: 500, message: 'boom' }, 500)),
+      )
+      await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+
+      await page.getByRole('button', { name: 'Übergabe zurücknehmen' }).click()
+      await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
+      await expect(page.getByTestId('order-handed-over')).toBeVisible()
+      await testInfo.attach(`vehicle-handover-revert-failed-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }

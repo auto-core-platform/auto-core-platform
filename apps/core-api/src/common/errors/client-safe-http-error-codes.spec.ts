@@ -586,6 +586,7 @@ describe('client-safe allowlist parity', () => {
     const codes = clientFacingImportCodes();
 
     expect(codes).toEqual([
+      'IMPORT_AMBIGUOUS_NUMBER_FORMAT',
       'IMPORT_AMBIGUOUS_VENDOR',
       'IMPORT_APPLY_FAILED',
       'IMPORT_APPLY_INTERRUPTED',
@@ -694,6 +695,7 @@ describe('client-safe allowlist parity', () => {
       'CUSTOM_FIELD_KEY_CONFLICT',
       'CUSTOM_FIELD_LIMIT_EXCEEDED',
       'CUSTOM_FIELD_NOT_FOUND',
+      'CUSTOM_FIELD_NUMBER_INVALID',
       'CUSTOM_FIELD_PURPOSE_REQUIRED',
       'CUSTOM_FIELD_REORDER_INVALID',
       'CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED',

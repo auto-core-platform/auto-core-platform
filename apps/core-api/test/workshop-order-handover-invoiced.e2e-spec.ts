@@ -112,6 +112,30 @@ describe('Vehicle handover around the invoice (AUT-3325 e2e)', () => {
     );
   });
 
+  it('undoes a handover on an INVOICED order and records it again', async () => {
+    const orderId = await createCompletedOrder();
+    await invoiceAndPay(orderId);
+    await handOver(orderId);
+
+    await auth(api().delete(`/api/workshop/orders/${orderId}/handover`)).expect(
+      204,
+    );
+    const reverted = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+      select: { status: true, vehicle_handed_over_at: true },
+    });
+    expect(reverted).toEqual({
+      status: 'INVOICED',
+      vehicle_handed_over_at: null,
+    });
+
+    const again = await handOver(orderId);
+    await expectHandedOverInvoicedOrder(
+      orderId,
+      again.body.vehicleHandedOverAt,
+    );
+  });
+
   it('returns the handover recorded before the invoice once the order is INVOICED', async () => {
     const orderId = await createCompletedOrder();
     const first = await handOver(orderId);

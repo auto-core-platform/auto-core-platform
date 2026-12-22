@@ -191,7 +191,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             onToggleTask={(taskId, checked) => void taskActions.toggleTask(taskId, checked)}
             onTaskStatusChange={(taskId, status) => void taskActions.changeTaskStatus(taskId, status)}
             onExpandedTaskIdChange={setExpandedTaskId}
-            onTaskLineItemsChange={(taskId, items) => void handleTaskLineItemsChange(taskId, items)}
+            onTaskLineItemsChange={(taskId, items, options) => void handleTaskLineItemsChange(taskId, items, options)}
             onTaskMechanicNotesChange={(taskId, notes) => void taskActions.changeMechanicNotes(taskId, notes)}
             onTaskDelete={taskActions.requestDeleteTask}
             canDeleteTask={taskActions.canDeleteTasks}

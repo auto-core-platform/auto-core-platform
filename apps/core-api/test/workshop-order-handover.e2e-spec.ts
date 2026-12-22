@@ -219,6 +219,26 @@ describe('Workshop order vehicle handover (AUT-2650 e2e)', () => {
     },
   );
 
+  it('does not hand over the order of another tenant (404)', async () => {
+    const orderId = await createOrder('INVOICED');
+    const other = await createTestTenant(basePrisma);
+    try {
+      await api()
+        .post(`/api/workshop/orders/${orderId}/handover`)
+        .set({
+          Authorization: `Bearer ${createTestAuthToken(app.get(AuthService), other)}`,
+        })
+        .expect(404);
+    } finally {
+      await cleanupTestTenantGraph(basePrisma, other.tenantId);
+    }
+    const row = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+      select: { vehicle_handed_over_at: true },
+    });
+    expect(row.vehicle_handed_over_at).toBeNull();
+  });
+
   it('refuses TECH with 403 and writes nothing', async () => {
     const orderId = await createOrder('COMPLETED');
     await setRole('TECH');
@@ -238,5 +258,95 @@ describe('Workshop order vehicle handover (AUT-2650 e2e)', () => {
       .post(`/api/workshop/orders/${randomUUID()}/handover`)
       .set(auth())
       .expect(404);
+  });
+
+  async function handOver(orderId: string) {
+    await api()
+      .post(`/api/workshop/orders/${orderId}/handover`)
+      .set(auth())
+      .expect(200);
+  }
+
+  const revert = (orderId: string, headers = auth()) =>
+    api().delete(`/api/workshop/orders/${orderId}/handover`).set(headers);
+
+  const handoverRow = (orderId: string) =>
+    prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+      select: { vehicle_handed_over_at: true, vehicle_handed_over_by: true },
+    });
+
+  const handoverAudits = (orderId: string) =>
+    prisma.auditLog.count({
+      where: { entity_id: orderId, source: 'workshop-order-vehicle-handover' },
+    });
+
+  it('reverts a handover: board lists the car again, history shows it, a repeat writes nothing', async () => {
+    const orderId = await createOrder('COMPLETED');
+    await handOver(orderId);
+    await revert(orderId).expect(204);
+    await revert(orderId).expect(204);
+
+    expect(await handoverRow(orderId)).toEqual({
+      vehicle_handed_over_at: null,
+      vehicle_handed_over_by: null,
+    });
+    const board = await api()
+      .get('/api/workshop/board/active')
+      .set(auth())
+      .expect(200);
+    expect(
+      board.body.completed.map((row: { id: string }) => row.id),
+    ).toContain(orderId);
+    expect(await handoverAudits(orderId)).toBe(2);
+    const history = await api()
+      .get(`/api/audit-logs?entityType=WorkshopOrder&entityId=${orderId}`)
+      .set(auth())
+      .expect(200);
+    const reverted = history.body.data.find(
+      (row: { after?: { vehicle_handed_over_at?: string | null } }) =>
+        row.after?.vehicle_handed_over_at === null,
+    );
+    expect(reverted.before.vehicle_handed_over_at).toEqual(expect.any(String));
+  });
+
+  it('lets a car back for rework be handed over a second time', async () => {
+    const orderId = await createOrder('COMPLETED');
+    await handOver(orderId);
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { status: 'IN_PROGRESS' },
+    });
+    await revert(orderId).expect(204);
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { status: 'COMPLETED' },
+    });
+    await handOver(orderId);
+    expect((await handoverRow(orderId)).vehicle_handed_over_at).not.toBeNull();
+    expect(await handoverAudits(orderId)).toBe(3);
+  });
+
+  it('refuses TECH the revert with 403 and keeps the handover', async () => {
+    const orderId = await createOrder('COMPLETED');
+    await handOver(orderId);
+    await setRole('TECH');
+    await revert(orderId).expect(403);
+    expect((await handoverRow(orderId)).vehicle_handed_over_at).not.toBeNull();
+  });
+
+  it('does not revert the handover of another tenant (404)', async () => {
+    const orderId = await createOrder('COMPLETED');
+    await handOver(orderId);
+    const other = await createTestTenant(basePrisma);
+    try {
+      const otherToken = createTestAuthToken(app.get(AuthService), other);
+      await revert(orderId, {
+        Authorization: `Bearer ${otherToken}`,
+      }).expect(404);
+      expect((await handoverRow(orderId)).vehicle_handed_over_at).not.toBeNull();
+    } finally {
+      await cleanupTestTenantGraph(basePrisma, other.tenantId);
+    }
   });
 });

@@ -120,6 +120,30 @@ interface InvoiceDetailViewProps {
   pdf: UsePdfDownloadResult
 }
 
+/** AUT-3315: a draft has no invoice date yet, and only a hand-set due date is final. */
+function InvoiceDateRows({ invoice }: { invoice: Invoice }) {
+  const { t } = useTranslation('sales')
+  const isDraft = invoice.status === 'DRAFT'
+  const setOnIssue = t('invoices.draft.setOnIssue')
+  return (
+    <>
+      <div>
+        <div className="text-muted-foreground">{t('invoices.detail.date')}</div>
+        <div className="font-medium">{isDraft ? setOnIssue : formatDate(invoice.date)}</div>
+      </div>
+      <div>
+        <div className="text-muted-foreground">{t('invoices.detail.dueDate')}</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={getInvoiceOverdueDays(invoice) > 0 ? 'font-medium text-destructive' : 'font-medium'}>
+            {isDraft && !invoice.due_date_manual ? setOnIssue : formatDate(invoice.due_date)}
+          </span>
+          <InvoiceOverdueBadge invoice={invoice} />
+        </div>
+      </div>
+    </>
+  )
+}
+
 function InvoiceInfoCard({ invoice }: { invoice: Invoice }) {
   const { t } = useTranslation('sales')
   return (
@@ -131,19 +155,7 @@ function InvoiceInfoCard({ invoice }: { invoice: Invoice }) {
         <InvoiceCustomerRow invoice={invoice} name={customerDisplayName(invoice.customer)} />
         <InvoiceOriginOrderRow invoice={invoice} />
         <InvoiceVehicleRow invoice={invoice} />
-        <div>
-          <div className="text-muted-foreground">{t('invoices.detail.date')}</div>
-          <div className="font-medium">{formatDate(invoice.date)}</div>
-        </div>
-        <div>
-          <div className="text-muted-foreground">{t('invoices.detail.dueDate')}</div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={getInvoiceOverdueDays(invoice) > 0 ? 'font-medium text-destructive' : 'font-medium'}>
-              {formatDate(invoice.due_date)}
-            </span>
-            <InvoiceOverdueBadge invoice={invoice} />
-          </div>
-        </div>
+        <InvoiceDateRows invoice={invoice} />
         <div>
           <div className="text-muted-foreground">{t('invoices.detail.supplyDate')}</div>
           <div className="font-medium">{formatSupplyPeriod(invoice)}</div>

@@ -243,6 +243,8 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
         onEdit: vi.fn(),
         onDeleteOrder: vi.fn(),
         onDeleteItem: vi.fn(),
+        onReverseReceipt: vi.fn(),
+        onCorrectReceipt: vi.fn(),
       },
       () => 'record',
     )
@@ -356,6 +358,8 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
           onEdit: vi.fn(),
           onDeleteOrder: vi.fn(),
           onDeleteItem: vi.fn(),
+          onReverseReceipt: vi.fn(),
+          onCorrectReceipt: vi.fn(),
         })
       : []
 

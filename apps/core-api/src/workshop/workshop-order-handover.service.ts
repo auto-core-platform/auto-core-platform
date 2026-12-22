@@ -151,4 +151,65 @@ export class WorkshopOrderHandoverService {
       });
     });
   }
+
+  /**
+   * AUT-3750: takes a handover back (wrong car, or the car returned for rework). Idempotent without a handover.
+   * Allowed in every status: an INVOICED order can record the handover again (AUT-3325).
+   */
+  async revert(orderId: string): Promise<void> {
+    assertBackOfficeRole(this.tenantContext, 'Reverting the vehicle handover');
+    const scope = await resolveEstimateScope({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      siteContext: this.siteContext,
+    });
+    const actorUserId = await resolveActorUserId({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      tenantId: scope.tenantId,
+    });
+    await this.prisma.$transaction(async (tx) => {
+      const where = {
+        id: orderId,
+        tenant_id: scope.tenantId,
+        site_id: scope.siteId,
+      };
+      const order = await tx.workshopOrder.findFirst({
+        where,
+        select: {
+          vehicle_handed_over_at: true,
+          vehicle_handed_over_by: true,
+        },
+      });
+      if (!order) throw new NotFoundException('Workshop order not found');
+      if (!order.vehicle_handed_over_at) return;
+      const cleared = await tx.workshopOrder.updateMany({
+        where: {
+          ...where,
+          vehicle_handed_over_at: order.vehicle_handed_over_at,
+        },
+        data: { vehicle_handed_over_at: null, vehicle_handed_over_by: null },
+      });
+      // Lost a race: a parallel call already cleared it.
+      if (cleared.count === 0) return;
+      await this.audit.recordTenantMutation(
+        {
+          entityType: 'WorkshopOrder',
+          entityId: orderId,
+          action: AuditLogAction.UPDATE,
+          actorUserId,
+          source: VEHICLE_HANDOVER_AUDIT_SOURCE,
+          before: {
+            vehicle_handed_over_at: order.vehicle_handed_over_at.toISOString(),
+            vehicle_handed_over_by: order.vehicle_handed_over_by,
+          },
+          after: {
+            vehicle_handed_over_at: null,
+            vehicle_handed_over_by: null,
+          },
+        },
+        tx,
+      );
+    });
+  }
 }

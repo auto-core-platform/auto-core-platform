@@ -12,6 +12,7 @@ import {
   readUploadRef,
   type ImportJobOptionsWithWorker,
 } from './import-job.worker-state.js';
+import { importColumnKeys } from './csv-parse.util.js';
 import { openImportSourceRows } from './import-error-report.source.js';
 
 const ERROR_REPORT_PAGE_SIZE = 500;
@@ -39,9 +40,10 @@ function normalizedCells(
   };
   visit(row.normalized_json);
   flattened.external_id ??= row.external_id ?? '';
-  return options.headers.map((header) => {
-    const field = Object.keys(options.mapping).find(
-      (key) => options.mapping[key] === header.trim(),
+  const columnKeys = importColumnKeys(options.headers);
+  return options.headers.map((header, index) => {
+    const field = Object.keys(options.mapping).find((key) =>
+      [header.trim(), columnKeys[index]].includes(options.mapping[key]),
     );
     return field ? (flattened[field] ?? '') : '';
   });

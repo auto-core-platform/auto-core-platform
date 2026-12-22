@@ -11,7 +11,7 @@ import { VendorAddressCard } from './VendorAddressCard'
 import { toAddressDraft, toAddressPayload } from './vendor-address'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 const labels = deFinance.vendors.detail.address
 const vendor = { id: 'vendor-1', name: 'Stahlgruber', email: 'a@b.test', account_number: '1' } as Vendor
@@ -91,6 +91,7 @@ describe('VendorAddressCard (AUT-1829)', () => {
   it('WHEN the save fails for another reason THEN a toast shows and no field is marked', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(json(500, {}))
     renderCard()
+    fill(labels.city, 'Graz')
     fireEvent.click(screen.getByRole('button', { name: labels.save }))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(labels.saveFailed))

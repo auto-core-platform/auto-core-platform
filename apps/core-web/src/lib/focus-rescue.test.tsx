@@ -71,7 +71,7 @@ describe('focus rescue (AUT-2614 R25/R26)', () => {
     await settle()
     expect(document.activeElement).toBe(getByText('Submit'))
     rerender(<Host dialog={false} page={false} />)
-    await settle()
-    expect(document.activeElement).toBe(document.getElementById('main-content'))
+    // The rescue retries every 100 ms while the dialog is open, so the next look can come later than one settle().
+    await vi.waitFor(() => expect(document.activeElement).toBe(document.getElementById('main-content')))
   })
 })

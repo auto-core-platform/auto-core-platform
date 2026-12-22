@@ -1,4 +1,8 @@
 {
+  "dayPart": {
+    "MORNING": "Morning",
+    "AFTERNOON": "Afternoon"
+  },
   "command": {
     "openAction": "Workshop command (text or voice)",
     "openActionHint": "Review and apply proposal",
@@ -189,14 +193,16 @@
       "done": "Done"
     },
     "statusWaitingHintAria": "Waiting hint",
-    "statusWaitingHint": "Waiting: parts missing or not picked, or customer approval open.",
+    "statusWaitingHint": "Waiting: estimate pending, parts missing, or paused for parts or customer. Appointments stay in Scheduled.",
     "unassigned": "Unassigned",
     "presence": {
       "present": "in since {{time}}",
       "paused": "On break",
       "atDoctor": "At doctor",
-      "onLeave": "On leave until {{date}}",
+      "onLeave": "Absent until {{date}}",
+      "onLeaveHalfDay": "Absent until {{date}} ({{part}})",
       "notPresent": "not in yet",
+      "leaveAssigned": "{{name}}: {{status}} – assigned",
       "absentAssigned": "{{name}} is absent ({{status}}). Assigned."
     },
     "loadError": {
@@ -337,7 +343,9 @@
       "saveState": {
         "saving": "Saving…",
         "saved": "Saved ✓",
-        "error": "Error — not saved"
+        "error": "Error — not saved",
+        "failed": "Note could not be saved.",
+        "retry": "Try again"
       },
       "labor": {
         "title": "Labor",
@@ -553,7 +561,20 @@
       "complete": {
         "title": "Complete task?",
         "message": "The task will be marked done and cannot be reopened.",
-        "confirm": "Yes, complete"
+        "confirm": "Yes, complete",
+        "checklistLoading": "Checklist is loading",
+        "checklistFailed": "Checklist not loaded. Reload the page.",
+        "openPoints": "{{open}} of {{total}} points open",
+        "allAnswered": "{{total}} points answered",
+        "defects_one": "{{count}} defect",
+        "defects_other": "{{count}} defects",
+        "goToOpen": "Go to open point",
+        "noteMissing": "The defect needs a note.",
+        "addNote": "Add note",
+        "defectLine": "Defect: {{label}} – {{note}}",
+        "sendReport": "Send finding to advisor",
+        "skipReport": "Complete without report",
+        "uploading": "Photo is still uploading"
       }
     }
   },
@@ -595,6 +616,10 @@
     "scheduleOverdueMinutes": "Overdue by {{count}} min",
     "scheduleOverdueHours": "Overdue by {{count}} h",
     "scheduleOverdueDays": "Overdue by {{count}} d",
+    "pickupPromised": "Pickup {{time}}",
+    "promiseOverdueMinutes": "Promise missed by {{count}} min",
+    "promiseOverdueHours": "Promise missed by {{count}} h",
+    "promiseOverdueDays": "Promise missed by {{count}} d",
     "scheduleStartMissed": "Start missed",
     "scheduleWindowAria": "Scheduled {{window}}",
     "laborHours": "{{hours}} h planned",
@@ -603,6 +628,13 @@
     "tasksToggle": "Show or hide tasks",
     "runningSince": "Running since {{time}} ({{name}})",
     "paused": "Paused: {{reason}}",
+    "waitingReason": "Reason: {{reasons}}",
+    "waitingReasons": {
+      "estimatePending": "estimate pending",
+      "partsMissing": "parts missing",
+      "pausedParts": "paused: parts",
+      "pausedCustomer": "paused: customer"
+    },
     "pauseReasons": {
       "WAITING_PARTS": "waiting for parts",
       "WAITING_CUSTOMER": "waiting for customer",
@@ -668,6 +700,7 @@
       "moreOrders_other": "Show {{count}} more orders on {{date}}",
       "inactiveBay": "inactive",
       "awayLabel": "Away",
+      "awayHalfDay": "Away ({{part}})",
       "mechanicAway": "Away",
       "affected_one": "{{count}} order affected",
       "affected_other": "{{count}} orders affected",
@@ -1162,6 +1195,7 @@
     "onlineRequest": "Online request from {{date}}",
     "onlineRequestType": "Appointment type: {{type}}",
     "onlineRequestMessage": "Customer message: {{message}}",
+    "onlineRequestRequester": "Requested by {{who}}",
     "onlineRequestVehicle": "Customer's vehicle details: {{vehicle}}",
     "startCheckIn": "Vehicle check-in",
     "orderInfo": "Order info",
@@ -1526,6 +1560,7 @@
       "absence": {
         "LEAVE": "Leave"
       },
+      "absenceHalfDay": "Leave ({{part}})",
       "absenceWithOrders": "Leave, orders planned"
     },
     "chip": {
@@ -1538,6 +1573,7 @@
       "occupiedSince": "Occupied since {{date}}",
       "hoursAppointment": "per appointment",
       "noLaborTime": "No labour time set",
+      "done": "Done",
       "details": {
         "open": "Details for {{order}}",
         "start": "Start",
@@ -3270,6 +3306,7 @@
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
     "candidatesHint": "Same phone number, or same name and plate:",
+    "savePhone": "Save new number to customer",
     "newCustomerCompany": "New customer is a company",
     "candidateBlocked": "Blocked",
     "acceptConfirm": "Accept",
@@ -3317,6 +3354,7 @@
     "attach": "Add to order",
     "attachReleased": "Order keeps {{orderSlot}}, requested {{wishSlot}} is released.",
     "attachReleasedNoSlot": "Requested {{wishSlot}} is released.",
+    "slotRequested": "Requested slot",
     "slotReleased": "Requested slot (released)",
     "attachTitle": "Add to order?",
     "attachConfirm": "Add",
@@ -3456,6 +3494,27 @@
     "undo": "Undo",
     "undone": "Issue undone.",
     "undoFailed": "Undo failed.",
+    "undoIssue": "Undo issue",
+    "undoIssueAria": "Undo issue: {{label}}",
+    "returnToStock": "Return to stock",
+    "returnToStockAria": "Return to stock: {{label}}",
+    "returned": "Part returned to stock.",
+    "returnFailed": "Return to stock failed.",
+    "returnDialog": {
+      "returnTitle": "Return to stock",
+      "removeTitle": "Remove line?",
+      "removeDescriptionWithLocation": "Return {{qty}} pcs to {{location}} and remove line?",
+      "removeOnOrder": "{{qty}} pcs are still on order and will be detached from the purchase order.",
+      "removeDescriptionGeneric": "Return staged parts ({{qty}} pcs) to stock and remove line?",
+      "quantityLabel": "Return quantity",
+      "locationLabel": "Storage bin",
+      "locationPlaceholder": "Select storage bin …",
+      "confirmReturn": "Return to stock",
+      "confirmRemove": "Return & remove",
+      "returning": "Returning …",
+      "locationRequired": "Select a storage bin first.",
+      "quantityInvalid": "Enter a quantity between 0.001 and {{max}}."
+    },
     "cancelled": "Request cancelled.",
     "cancelFailed": "Cancelling failed.",
     "blockedTitle": "Task cannot be completed",
@@ -3498,8 +3557,12 @@
     "action": "Hand over vehicle",
     "done": "Handed over {{when}}",
     "invoiceOpen": "Invoice open",
-    "success": "Vehicle recorded as handed over.",
-    "error": "Handover could not be saved."
+    "success": "{{vehicle}} handed over.",
+    "error": "Handover could not be saved.",
+    "undo": "Undo",
+    "revert": "Undo handover",
+    "reverted": "Handover undone.",
+    "revertError": "Handover could not be undone."
   },
   "estimateSignature": {
     "title": "Signature (autosign)",

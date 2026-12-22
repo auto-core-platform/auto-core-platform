@@ -26,6 +26,7 @@ import { buildDataTableUrl } from './data-table-query'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import { readOffsetPage } from './cursor-recovery'
 import { laborKeys } from './labor'
+import { VEHICLE_NOTICES_QUERY_ROOT } from './vehicle-notice-query-root'
 import { DETAIL_PREFETCH_GC_MS } from '@/lib/intent-prefetch'
 import { isWorkshopTaskStatusUpdateOptimisticEligible } from '@/features/interaction/workshop-task-update-eligibility'
 import { applyChecklistEdits, revertChecklistEdits } from '@/api/inspection-checklist-patch'
@@ -768,6 +769,8 @@ export const useCancelWorkshopOrder = () => {
       return normalizeOrder(await response.json())
     },
     onSuccess: (order) => {
+      // Cancelling releases the planned campaign and recall notices of the order.
+      queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
     },
@@ -925,6 +928,8 @@ export const useDeleteWorkshopTask = () => {
       return normalizeOrder(json)
     },
     onSuccess: (order) => {
+      // Deleting a campaign task releases its planned notice.
+      queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
     },
@@ -959,6 +964,7 @@ export const useReplaceWorkshopTaskLineItems = () => {
       taskId: string
       expectedLineItemsVersion: number
       items: ReplaceWorkshopTaskLineItemPayload[]
+      returnLocationId?: string
     }
   >({
     mutationKey: workshopKeys.taskLineItemsSave(),
@@ -967,11 +973,16 @@ export const useReplaceWorkshopTaskLineItems = () => {
       taskId,
       expectedLineItemsVersion,
       items,
+      returnLocationId,
     }) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}/line-items`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expectedLineItemsVersion, items }),
+        body: JSON.stringify({
+          expectedLineItemsVersion,
+          items,
+          ...(returnLocationId ? { returnLocationId } : {}),
+        }),
       })
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update task line items')

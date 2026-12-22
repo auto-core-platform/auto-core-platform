@@ -19,8 +19,12 @@ export function useSerializedSave(save: Save): Save {
   )
 }
 
-/** Leaving the detail page with edits still pending (debounce not elapsed): send them now. */
+/**
+ * Leaving the detail page with edits still pending (debounce not elapsed): send them now, unless the user chose to
+ * discard them (the returned function).
+ */
 export function useSaveOnLeave(form: UseFormReturn<SalesOrderForm>, orderId: string | undefined, save: Save) {
+  const discardedRef = useRef(false)
   const saveRef = useRef(save)
   useEffect(() => {
     saveRef.current = save
@@ -28,6 +32,7 @@ export function useSaveOnLeave(form: UseFormReturn<SalesOrderForm>, orderId: str
   useEffect(() => {
     if (!orderId) return
     return () => {
+      if (discardedRef.current) return
       const values = form.getValues()
       if (hasInvalidLines(values.items)) return
       saveRef.current(values, new AbortController().signal).catch(() => {
@@ -35,4 +40,7 @@ export function useSaveOnLeave(form: UseFormReturn<SalesOrderForm>, orderId: str
       })
     }
   }, [orderId, form])
+  return useCallback(() => {
+    discardedRef.current = true
+  }, [])
 }

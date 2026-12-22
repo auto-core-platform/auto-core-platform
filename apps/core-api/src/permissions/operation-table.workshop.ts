@@ -246,6 +246,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrderTasksController.returnStagedPartLine': op(
+    'workshop.task.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrderTasksController.updateTask': op(
     'workshop.task.update',
     BACK_OFFICE_DEMO,
@@ -462,6 +468,13 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   // AUT-2650: same roles as the pickup notification (back office); TECH is refused.
   'WorkshopOrderHandoverController.handOver': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  // AUT-3750: taking a handover back needs the same right as recording it.
+  'WorkshopOrderHandoverController.revert': op(
     'workshop.ready_email.resend',
     BACK_OFFICE,
     'site',

@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ImportJob } from '@/api/imports'
@@ -161,5 +162,38 @@ describe('useImportDryRunAction', () => {
     })
 
     expect(onDryRunJob).not.toHaveBeenCalled()
+  })
+
+  it('AUT-3475: keeps the number-format question for this file and sends the answer', async () => {
+    mutateAsync.mockRejectedValueOnce({
+      response: {
+        data: { code: 'IMPORT_AMBIGUOUS_NUMBER_FORMAT', value: '1.200', column: 'EK' },
+      },
+    })
+    mutateAsync.mockResolvedValue(dryRunJob)
+    const file = fileWithSize('small.csv', 10)
+    const onDryRunJob = vi.fn()
+    const { result, rerender } = renderHook(
+      (props: { file: File }) => useImportDryRunAction(actionParams(props.file, onDryRunJob)),
+      { initialProps: { file } },
+    )
+
+    await act(async () => {
+      await result.current.runDryRun()
+    })
+    expect(result.current.numberFormat.question).toMatchObject({ value: '1.200', column: 'EK' })
+    expect(result.current.numberFormat.isUnanswered).toBe(true)
+    expect(toast.error).not.toHaveBeenCalled()
+
+    act(() => result.current.numberFormat.choose('decimal'))
+    await act(async () => {
+      await result.current.runDryRun()
+    })
+    expect(mutateAsync.mock.lastCall?.[0].options).toMatchObject({
+      ambiguous_number_reading: 'decimal',
+    })
+
+    rerender({ file: fileWithSize('other.csv', 10) })
+    expect(result.current.numberFormat.question).toBeNull()
   })
 })
