@@ -4943,7 +4943,15 @@
         "currentMake",
         "newMake",
         "currentModel",
-        "newModel"
+        "newModel",
+        "currentOwner",
+        "sellerName",
+        "currentPlate",
+        "newPlate",
+        "currentMileage",
+        "newMileage",
+        "// JSON list of { id",
+        "number } of the vehicles open workshop orders (AUT-3577).\n    openOrders"
       ]
     },
     "VEHICLE_PURCHASE_VIN_INVALID": {
@@ -5325,6 +5333,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED": {
       "public": true,
       "params": []
     },

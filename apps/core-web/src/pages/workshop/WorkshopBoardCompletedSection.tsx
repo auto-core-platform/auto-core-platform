@@ -33,8 +33,16 @@ export function WorkshopBoardCompletedSection({
   const { mutate: handOver, isPending, variables } = useVehicleHandover()
   const handoverAction = React.useMemo(() => createWorkOrderHandoverActions(t)[0], [t])
   const handoverContext = React.useMemo<WorkOrderHandoverActionContext>(
-    () => ({ navigate, page: { handOver: (orderId) => handOver(orderId) } }),
-    [navigate, handOver],
+    () => ({
+      navigate,
+      page: {
+        handOver: (orderId) => {
+          const vehicle = orders.find((order) => order.id === orderId)?.vehicle
+          handOver({ orderId, vehicleLabel: vehicle?.plate || formatVehicleLabel(vehicle) })
+        },
+      },
+    }),
+    [navigate, handOver, orders],
   )
   return (
     <div data-testid="board-column-completed" className={workshopBoardColumnClassName}>
@@ -83,7 +91,7 @@ export function WorkshopBoardCompletedSection({
                   record={{ orderId: order.id, orderStatus: 'COMPLETED', handedOverAt: null }}
                   runContext={handoverContext}
                   access={access}
-                  loading={isPending && variables === order.id}
+                  loading={isPending && variables?.orderId === order.id}
                   variant="outline"
                   size="sm"
                   className="min-h-11"

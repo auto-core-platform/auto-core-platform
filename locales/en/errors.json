@@ -1250,6 +1250,7 @@
     "WORKSHOP_ORDER_ALREADY_INVOICED": "The order is already invoiced.",
     "WORKSHOP_ORDER_CLOSED": "A closed job does not need another notice.",
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": "The vehicle can only be handed over on a completed order.",
+    "WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED": "The handover of an invoiced order cannot be undone.",
     "WORKSHOP_ORDER_NOT_CANCELLABLE": "This job can no longer be cancelled.",
     "WORKSHOP_ORDER_NOT_COMPLETED": "The ready-for-pickup email can only be sent when the order is completed.",
     "WORKSHOP_ORDER_NOT_ESTIMATABLE": "This job is no longer open. Estimates are sent only for open jobs.",
