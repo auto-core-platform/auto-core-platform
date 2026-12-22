@@ -45,7 +45,9 @@ export type DashboardEntityType =
   | 'SITE'
   | 'CUSTOMER_NOTE'
   | 'SIGNATURE_REQUEST'
-  | 'ESTIMATE';
+  | 'ESTIMATE'
+  /** "The open workshop capacity may have changed": no model and no id, only the signal (AUT-3829). */
+  | 'WORKSHOP_CAPACITY';
 
 export type DashboardEntityAction = 'CREATED' | 'UPDATED' | 'DELETED';
 

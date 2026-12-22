@@ -44,7 +44,8 @@ export type RealtimeEntityType =
   | "SITE"
   | "CUSTOMER_NOTE"
   | "SIGNATURE_REQUEST"
-  | "ESTIMATE";
+  | "ESTIMATE"
+  | "WORKSHOP_CAPACITY";
 
 export type RealtimeEntityAction = "CREATED" | "UPDATED" | "DELETED";
 
