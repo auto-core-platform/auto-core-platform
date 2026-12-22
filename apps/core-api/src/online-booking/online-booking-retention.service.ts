@@ -191,27 +191,34 @@ export class OnlineBookingRetentionService {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     await this.prisma.$transaction(async (tx) => {
-      const changed = await tx.workshopBookingRequest.updateMany({
-        where: {
-          id: requestId,
-          tenant_id: tenantId,
-          site_id: siteId,
-          anonymized_at: null,
-        },
-        data: { retention_hold: hold },
+      const where = {
+        id: requestId,
+        tenant_id: tenantId,
+        site_id: siteId,
+        anonymized_at: null,
+      };
+      const row = await tx.workshopBookingRequest.findFirst({
+        where,
+        select: { retention_hold: true, updatedAt: true },
       });
-      if (changed.count === 0) {
+      if (!row) {
         throw new NotFoundException({
           code: ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
           message: 'The booking request was not found.',
         });
       }
+      if (row.retention_hold === hold) return;
+      // `updatedAt` orders the history and dates rows without `decided_at`: retention must not move it.
+      await tx.workshopBookingRequest.updateMany({
+        where,
+        data: { retention_hold: hold, updatedAt: row.updatedAt },
+      });
       await this.audit.recordTenantMutation(
         {
           entityType: 'WorkshopBookingRequest',
           entityId: requestId,
           action: AuditLogAction.UPDATE,
-          before: { retention_hold: !hold },
+          before: { retention_hold: row.retention_hold },
           after: { retention_hold: hold },
         },
         tx,
@@ -296,7 +303,12 @@ export class OnlineBookingRetentionService {
       const due = { ...decidedDueWhere(tenantId, now), id };
       const row = await tx.workshopBookingRequest.findFirst({
         where: due,
-        select: { status: true, message: true, attached_order_id: true },
+        select: {
+          status: true,
+          message: true,
+          attached_order_id: true,
+          updatedAt: true,
+        },
       });
       if (!row) return false;
       const changed = await tx.workshopBookingRequest.updateMany({
@@ -312,6 +324,8 @@ export class OnlineBookingRetentionService {
           vehicle_label: null,
           otp_hash: null,
           anonymized_at: now,
+          // Keeps the row at its place in the history instead of above today's decisions.
+          updatedAt: row.updatedAt,
         },
       });
       if (changed.count === 0) return false;

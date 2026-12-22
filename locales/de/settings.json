@@ -3115,6 +3115,7 @@
     }
   },
   "onlineBooking": {
+    "decidedRequests": "Erledigte Buchungsanfragen",
     "enabled": "Online-Buchung aktiv",
     "enabledHint": "Kunden buchen über den öffentlichen Link. Standardmäßig aus.",
     "allSites": "Für alle Standorte",

@@ -6,6 +6,7 @@ import {
   useBookingRequestHistory,
   type BookingRequestHistoryItem,
 } from '@/api/online-booking'
+import { useAuthSession } from '@/api/auth-session'
 import { LoadMoreButton } from '@/components/list/LoadMoreButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -29,7 +30,9 @@ const SEARCH_DEBOUNCE_MS = 300
 /** AUT-1891: tab (`tab=done`) and search (`q`) live in the URL, so a view can be bookmarked and survives reload. */
 export function useHistoryView() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab = searchParams.get('tab') === 'done' ? 'done' : 'open'
+  // Switched off, there are no open requests to decide: only the history is left.
+  const bookingOff = useAuthSession().data?.onlineBookingEnabled === false
+  const tab = bookingOff || searchParams.get('tab') === 'done' ? 'done' : 'open'
   const q = searchParams.get('q') ?? ''
   const [draft, setDraft] = useState(q)
   useEffect(() => {
@@ -57,7 +60,7 @@ export function useHistoryView() {
       },
       { replace: true },
     )
-  return { tab, q, draft, setDraft, setTab }
+  return { tab, q, draft, setDraft, setTab, bookingOff }
 }
 
 type ButtonProps = Omit<ComponentProps<typeof RegistryActionByIdButton<BookingRequestsActionRecord, BookingRequestActionContext>>, 'actionId'>

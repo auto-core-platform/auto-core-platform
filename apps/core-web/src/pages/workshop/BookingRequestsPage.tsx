@@ -254,11 +254,12 @@ function RequestList({
 }
 
 /** All open requests, the search hits soonest hold first, and the clock that keeps their remaining time true. */
-function useVisibleRequests(data: RequestItem[] | undefined, q: string) {
+function useVisibleRequests(data: RequestItem[] | undefined, q: string, bookingOff: boolean) {
   const items = useMemo(() => data ?? [], [data])
   const now = useNowTick()
   const visibleItems = useMemo(() => sortByHoldExpiry(filterBookingRequests(items, q), now), [items, q, now])
-  return { items, now, visibleItems }
+  // Switched off, no open list is coming, so nothing has to wait for it.
+  return { items, now, visibleItems, listSettled: bookingOff || data !== undefined }
 }
 
 /** The Sperrvermerk on decided requests: who can carry one (Cmd+K) and how it is set or lifted. */
@@ -277,18 +278,34 @@ function useRetentionHoldActions(q: string, enabled: boolean) {
   return { decided: decidedHoldItems(history.data?.pages.flatMap((page) => page.items) ?? []), setRetentionHold }
 }
 
+function RequestTabList({ bookingOff }: { bookingOff: boolean }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <TabsList>
+      {bookingOff ? null : (
+        <TabsTrigger value="open" className="max-md:min-h-11">
+          {t('bookingRequests.tabOpen')}
+        </TabsTrigger>
+      )}
+      <TabsTrigger value="done" className="max-md:min-h-11">
+        {t('bookingRequests.tabDone')}
+      </TabsTrigger>
+    </TabsList>
+  )
+}
+
 export default function BookingRequestsPage() {
   const { t } = useTranslation('workshop')
   const view = useHistoryView()
   const navigate = useNavigate()
   const access = useActionAccess()
-  const requests = useBookingRequests()
+  const requests = useBookingRequests({ enabled: !view.bookingOff })
   const flow = useAcceptFlow()
   const reject = useRejectBookingRequest()
   const retention = useRetentionHoldActions(view.q, view.tab === 'done')
   const { rejectId, draft, setDraft, open: openReject, close: closeReject } = useRejectDraft()
 
-  const { items, now, visibleItems } = useVisibleRequests(requests.data, view.q)
+  const { items, now, visibleItems, listSettled } = useVisibleRequests(requests.data, view.q, view.bookingOff)
   const actions = useMemo(() => createBookingRequestActions(t), [t])
   const record: BookingRequestsActionRecord = {
     id: 'booking-requests',
@@ -305,7 +322,7 @@ export default function BookingRequestsPage() {
     },
   }
   // A Cmd+K link waits for the list, so the id finds its request.
-  useRegistryActionParam(actions, requests.data ? record : null, runContext, access)
+  useRegistryActionParam(actions, listSettled ? record : null, runContext, access)
 
   const acceptTarget = items.find((item) => item.id === flow.acceptId)
   const rejectTarget = items.find((item) => item.id === rejectId)
@@ -340,14 +357,7 @@ export default function BookingRequestsPage() {
       />
 
       <Tabs value={view.tab} onValueChange={view.setTab}>
-        <TabsList>
-          <TabsTrigger value="open" className="max-md:min-h-11">
-            {t('bookingRequests.tabOpen')}
-          </TabsTrigger>
-          <TabsTrigger value="done" className="max-md:min-h-11">
-            {t('bookingRequests.tabDone')}
-          </TabsTrigger>
-        </TabsList>
+        <RequestTabList bookingOff={view.bookingOff} />
         <TabsContent value="open" className="mt-4 space-y-4">
           <BookingRequestSearchField value={view.draft} onChange={view.setDraft} />
           <RequestList

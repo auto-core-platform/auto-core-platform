@@ -24,6 +24,7 @@ import { useVendor } from '@/api/vendors'
 import { useVehicleNotices } from '@/api/vehicle-notices'
 import { selectNoticeTargets } from '@/pages/vehicles/vehicle-notice-model'
 import { useWarrantyClaims } from '@/api/warranty-claims'
+import { useAuthSession } from '@/api/auth-session'
 import { useBookingRequestHistory, useBookingRequests } from '@/api/online-booking'
 import { useLoanerBooking, useLoanerBookings, useLoanerFleet } from '@/api/loaner-vehicles'
 import { useVehicleStockActionRecord } from '@/features/actions/vehicle-stock-prep-orders'
@@ -36,7 +37,9 @@ function idOfEntity(recordRef: GlobalSearchRecordRef | null, entity: GlobalSearc
 
 /** Open requests for the decisions and the newest decided ones for the Sperrvermerk, only on the request page. */
 function useBookingRequestPaletteLists(enabled: boolean) {
-  const open = useBookingRequests({ enabled })
+  // The open list is refused while booking is off; the history stays readable for the Sperrvermerk.
+  const bookingOn = useAuthSession().data?.onlineBookingEnabled !== false
+  const open = useBookingRequests({ enabled: enabled && bookingOn })
   const decided = useBookingRequestHistory('', { enabled })
   return {
     bookingRequests: open.data,

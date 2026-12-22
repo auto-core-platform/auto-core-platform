@@ -404,6 +404,66 @@ describe('Retention of online booking requests (AUT-3782 e2e)', () => {
       .expect(404);
   });
 
+  it('WHEN a row is anonymised or held THEN it keeps its place below newer decisions', async () => {
+    const old = await createRequest(main, { status: 'REJECTED', ageDays: 91 });
+    const fresh = await createRequest(main, { status: 'REJECTED', ageDays: 1 });
+    // The history orders by `updatedAt`, which the seed would otherwise set to now for both.
+    for (const [id, age] of [
+      [old, 91],
+      [fresh, 1],
+    ] as const) {
+      await main.prisma.workshopBookingRequest.updateMany({
+        where: { id, tenant_id: main.tenantId },
+        data: { updatedAt: daysAgo(age) },
+      });
+    }
+    const before = (await find(main, old))!.updatedAt;
+
+    await api(salesToken)
+      .post(`requests/${old}/retention-hold`, { hold: true })
+      .expect(200);
+    await api(salesToken)
+      .post(`requests/${old}/retention-hold`, { hold: false })
+      .expect(200);
+    await service.run();
+
+    expect(await find(main, old)).toMatchObject({
+      customer_name: 'Anonymisiert',
+      updatedAt: before,
+    });
+    const history = await api(salesToken).get('requests/history').expect(200);
+    const ids = history.body.items.map((item: { id: string }) => item.id);
+    expect(ids.indexOf(fresh)).toBeLessThan(ids.indexOf(old));
+  });
+
+  it('WHEN online booking is switched off THEN history and Sperrvermerk still work and the held request stays', async () => {
+    const held = await createRequest(main, { status: 'REJECTED', ageDays: 91 });
+    await main.prisma.tenant.update({
+      where: { id: main.tenantId },
+      data: { online_booking_enabled: false },
+    });
+    try {
+      await api(salesToken).get('requests').expect(403);
+      await api(salesToken).post(`requests/${held}/reject`).expect(403);
+      const history = await api(salesToken).get('requests/history').expect(200);
+      expect(
+        history.body.items.map((item: { id: string }) => item.id),
+      ).toContain(held);
+      await api(salesToken)
+        .post(`requests/${held}/retention-hold`, { hold: true })
+        .expect(200);
+
+      await service.run();
+
+      expect((await find(main, held))?.customer_name).toBe('Erika Beispiel');
+    } finally {
+      await main.prisma.tenant.update({
+        where: { id: main.tenantId },
+        data: { online_booking_enabled: true },
+      });
+    }
+  });
+
   it('WHEN an accepted request is anonymised THEN its message is on the order and the link stays', async () => {
     const missing = await createRequest(main, {
       status: 'ACCEPTED',

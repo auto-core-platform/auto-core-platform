@@ -3115,6 +3115,7 @@
     }
   },
   "onlineBooking": {
+    "decidedRequests": "Decided booking requests",
     "enabled": "Online booking on",
     "enabledHint": "Customers book via the public link. Off by default.",
     "allSites": "For all sites",

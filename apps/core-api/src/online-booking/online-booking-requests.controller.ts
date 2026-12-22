@@ -31,7 +31,7 @@ import { OnlineBookingDecisionService } from './online-booking-decision.service.
 import { OnlineBookingEnabledGuard } from './online-booking-enabled.guard.js';
 
 @ApiTags('online-booking')
-@UseGuards(PermissionGuard, OnlineBookingEnabledGuard)
+@UseGuards(PermissionGuard)
 @Controller('online-booking/requests')
 export class OnlineBookingRequestsController {
   constructor(
@@ -40,6 +40,7 @@ export class OnlineBookingRequestsController {
   ) {}
 
   @Get()
+  @UseGuards(OnlineBookingEnabledGuard)
   @ApiOperation({ summary: 'Open (held) booking requests of the active site' })
   @ApiOkResponse({ type: BookingRequestListResponseDto })
   list() {
@@ -47,6 +48,7 @@ export class OnlineBookingRequestsController {
   }
 
   @Get('summary')
+  @UseGuards(OnlineBookingEnabledGuard)
   @ApiOperation({
     summary: 'Count and soonest expiry of the open booking requests',
   })
@@ -56,6 +58,7 @@ export class OnlineBookingRequestsController {
   }
 
   @Get(':id/match')
+  @UseGuards(OnlineBookingEnabledGuard)
   @ApiOperation({
     summary: 'Preview the customer and vehicle an accept would use',
   })
@@ -64,6 +67,7 @@ export class OnlineBookingRequestsController {
     return this.decisions.match(id);
   }
 
+  /** Not behind the feature flag, like the retention job: stored requests stay visible and can be held. */
   @Get('history')
   @ApiOperation({
     summary: 'Decided and expired booking requests of the active site',
@@ -74,6 +78,7 @@ export class OnlineBookingRequestsController {
   }
 
   @Post(':id/accept')
+  @UseGuards(OnlineBookingEnabledGuard)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Accept a held booking request and schedule its order',
@@ -87,6 +92,7 @@ export class OnlineBookingRequestsController {
   }
 
   @Post(':id/reject')
+  @UseGuards(OnlineBookingEnabledGuard)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reject a held booking request and free its slot' })
   @ApiOkResponse({ type: BookingRequestDecisionResponseDto })

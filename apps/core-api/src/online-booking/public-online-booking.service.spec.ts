@@ -294,7 +294,7 @@ describe('PublicOnlineBookingService', () => {
         maxDaysAhead: 42,
         minLeadHours: 24,
         holdTtlHours: 24,
-      retention: { unverifiedDays: 7, decidedDays: 90 },
+        retention: { unverifiedDays: 7, decidedDays: 90 },
         emailDeliveryAvailable: false,
         appointmentTypes: [
           { id: TYPE_ID, name: 'Inspection', durationMinutes: 60 },

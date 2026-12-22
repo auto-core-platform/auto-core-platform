@@ -51,7 +51,7 @@ The public surface follows the pattern of the public estimate approval (ADR-0025
 |---|---|---|
 | F1 | `GET /book/<slug>` in core-web | renders the generic not-found page, same as an unknown slug |
 | F2 | any `/api/public/online-booking/:slug/**` endpoint | `404` with the same body as an unknown slug; no hint that the slug exists or that booking is disabled |
-| F3 | staff UI | no booking-request inbox, no navigation entry, no planner layer for requests, no Cmd+K booking-request actions |
+| F3 | staff UI | no booking-request inbox, no navigation entry, no planner layer for requests, no Cmd+K actions on open requests. Exception for retention (§9.3, AUT-3782): the decided requests and their Sperrvermerk stay reachable from the online-booking settings (page, history API, hold API, Cmd+K) |
 | F4 | switching it off while requests are open | in the same transaction, every `PENDING_VERIFICATION` and `HELD` request of the tenant becomes `EXPIRED` and releases its hold; `HELD` ones get the rejection email with reason `ONLINE_BOOKING_DISABLED` (§8). The same applies per site when a site is unpublished or deactivated |
 | F5 | switching it back on | old requests stay expired; nothing is restored |
 
@@ -232,7 +232,8 @@ Roles as we understand them: the **workshop (tenant) is the controller** for boo
 A daily job (same cron mechanism as §4.6) applies this. Data-subject requests go to the workshop as controller.
 
 - The periods live in one constant (`ONLINE_BOOKING_RETENTION`); the job and the notice on the booking page read it.
-- A Sperrvermerk (`retention_hold`, set by staff on the request) keeps a request during a dispute or an open access request.
+- A Sperrvermerk (`retention_hold`, set by staff on the request) keeps a request during a dispute or an open access request. It also works while the feature flag is off (§1, F3).
+- Anonymising and setting a Sperrvermerk keep `updatedAt`, so old rows do not move above current decisions in the history.
 - Before an accepted request is anonymised, the customer's message is added to the order notes if the order no longer holds it.
 - Tenants with requests from before the job get counts only, until an owner or admin approves the deletion once.
 
