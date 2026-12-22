@@ -435,7 +435,9 @@
       "reverseFailed": "Die Überweisung konnte nicht storniert werden.",
       "disabled": {
         "date": "Datum wählen (nicht in der Zukunft)",
-        "amount": "Betrag bis zum offenen Rest eingeben",
+        "amount": "Betrag eingeben",
+        "amountFormat": "Format nicht erkannt, z. B. 1.200,00",
+        "amountTooHigh": "Betrag ist höher als der offene Rest",
         "reference": "Referenz eintragen",
         "reason": "Grund eintragen"
       }
