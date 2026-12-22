@@ -293,8 +293,9 @@ export function useTyreBinOccupancy(params: TyreBinOccupancyParams) {
   })
 }
 
-export function useTyreStorageSettings() {
+export function useTyreStorageSettings({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<TyreStorageSettings>({
+    enabled,
     queryKey: tyreStorageKeys.settings(),
     queryFn: ({ signal }) =>
       fetchJsonWithAuth<TyreStorageSettings>(
