@@ -443,8 +443,8 @@ export function MarginRulesTab() {
                 <IntegerInput
                   id="rule-priority"
                   value={formData.priority}
-                  onValueChange={(priority) => {
-                    setPriorityError(false)
+                  onValueChange={(priority, edited) => {
+                    if (edited) setPriorityError(false)
                     setFormData((prev) => ({ ...prev, priority }))
                   }}
                   aria-invalid={priorityError}

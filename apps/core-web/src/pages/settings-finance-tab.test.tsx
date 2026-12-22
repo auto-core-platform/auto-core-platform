@@ -351,6 +351,14 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     );
     const alert = await screen.findByText(/höchste vergebene Nummer \(10\)/);
     expect(alert).toHaveAttribute("id", "next_number-error");
+    // Leaving the field is no edit: the rejected number stays flagged and without preview (AUT-3494).
+    fireEvent.blur(
+      screen.getByLabelText(deSettings.finance.invoicing.nextNumber),
+    );
+    expect(alert).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("invoice-number-preview"),
+    ).not.toBeInTheDocument();
     fireEvent.change(
       screen.getByLabelText(deSettings.finance.invoicing.nextNumber),
       { target: { value: "11" } },

@@ -62,6 +62,13 @@ describe("MarginRulePreviewCard", () => {
     expect(screen.queryByText(copy.costInvalid)).not.toBeInTheDocument();
   });
 
+  it("keeps the empty-cost message when the field is only left", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+    fireEvent.blur(screen.getByLabelText(copy.cost));
+    expect(screen.getByText(copy.costInvalid)).toBeInTheDocument();
+  });
+
   it("flags an unreadable RRP instead of dropping it", () => {
     renderCard();
     fireEvent.change(screen.getByLabelText(copy.cost), {

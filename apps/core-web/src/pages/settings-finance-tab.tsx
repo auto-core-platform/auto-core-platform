@@ -279,8 +279,8 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                                 disabled={!canEdit}
                                 aria-invalid={form.nextNumberError ? true : undefined}
                                 aria-describedby="next_number-error"
-                                onValueChange={nextNumber => {
-                                    form.clearNextNumberError()
+                                onValueChange={(nextNumber, edited) => {
+                                    if (edited) form.clearNextNumberError()
                                     setFormState(prev => ({ ...prev, next_invoice_number: nextNumber }))
                                 }}
                             />

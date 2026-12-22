@@ -132,8 +132,8 @@ export function MarginRulePreviewCard({
                 id="preview-cost"
                 className="min-h-11"
                 value={cost}
-                onValueChange={(text) => {
-                  setCostError(false);
+                onValueChange={(text, edited) => {
+                  if (edited) setCostError(false);
                   setCost(text);
                 }}
                 showError={submitted}

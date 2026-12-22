@@ -310,6 +310,9 @@ describe('MarginRulesTab', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Priorität 10 ist schon vergeben. Bitte eine freie Priorität wählen.',
     )
+    // Leaving the field is no edit: the taken priority stays flagged (AUT-3494).
+    fireEvent.blur(screen.getByRole('textbox', { name: /^Priorität/i }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Priorität 10 ist schon vergeben.')
     expect(createMutation.mutateAsync).not.toHaveBeenCalled()
   })
 

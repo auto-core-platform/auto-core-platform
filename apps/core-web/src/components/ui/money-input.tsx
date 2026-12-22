@@ -8,7 +8,8 @@ import { amountToText, readAmount } from '@/lib/amount-input'
 type MoneyInputProps = Omit<React.ComponentProps<typeof Input>, 'type' | 'value' | 'onChange' | 'onBlur'> & {
   id: string
   value: string
-  onValueChange: (text: string) => void
+  /** `edited` is false for the reformatting on leaving the field, which must not clear an error. */
+  onValueChange: (text: string, edited: boolean) => void
   /** Set after a save attempt, so Enter flags unreadable text without leaving the field. */
   showError?: boolean
 }
@@ -32,11 +33,11 @@ export function MoneyInput({ id, value, onValueChange, showError = false, ...pro
         value={value}
         onChange={(event) => {
           setLeft(false)
-          onValueChange(event.target.value)
+          onValueChange(event.target.value, true)
         }}
         onBlur={() => {
           setLeft(true)
-          if (amount !== undefined) onValueChange(amountToText(amount))
+          if (amount !== undefined) onValueChange(amountToText(amount), false)
         }}
       />
       <FieldError id={errorId} message={message} />
