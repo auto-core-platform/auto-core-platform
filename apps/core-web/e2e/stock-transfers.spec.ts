@@ -1495,7 +1495,7 @@ test.describe('Stock Transfer receive settlement (AUT-964)', () => {
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
-    const qtyInput = dialog.getByRole('spinbutton')
+    const qtyInput = dialog.getByRole('textbox', { name: /^Received quantity/ })
     expect((await qtyInput.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await qtyInput.fill('3')
 
@@ -2838,13 +2838,13 @@ test.describe('Stock Transfer return acceptance (AUT-3543)', () => {
   test('WHEN only one of two parts has arrived THEN the other can be left out (375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const oneLine = returningTransfer('NOT_ARRIVED')
-    const twoLines = { ...oneLine, lines: [oneLine.lines[0]!, { ...oneLine.lines[0]!, id: 'line-2', sku: 'PAD-02' }] }
+    const twoLines = { ...oneLine, lines: [oneLine.lines[0]!, { ...oneLine.lines[0]!, id: 'line-2', catalogItemId: 'catalog-2' }] }
     const bodies = await routeAccept(page, { status: 200, body: twoLines })
     await routeTransferDetail(page, twoLines, { locations: [MAIN_SOURCE_BIN], activeSiteId: MAIN_SITE_ID })
 
     await acceptButton(page).click()
     const dialog = page.getByRole('alertdialog')
-    await dialog.getByRole('checkbox', { name: detailCopy.acceptDialog.arrived.replace('{{part}}', 'PAD-02') }).uncheck()
+    await dialog.getByRole('checkbox', { name: detailCopy.acceptDialog.arrived.replace('{{part}}', 'BRAKE-02') }).uncheck()
     await expect(dialog.getByTestId('accept-return-line').nth(1).getByRole('spinbutton')).toHaveCount(0)
     await testInfo.attach('stock-transfer-accept-return-partial-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByRole('button', { name: detailCopy.acceptDialog.confirm }).click()

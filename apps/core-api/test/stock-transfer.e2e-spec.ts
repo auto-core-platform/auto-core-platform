@@ -521,6 +521,203 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     });
   });
 
+  describe('ship from several bins (AUT-3547)', () => {
+    let secondBinId: string;
+
+    /** 3 in BIN-A1 and 3 in BIN-A2, 5 requested and approved. */
+    async function approvedSplitCase() {
+      const second = await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).storageLocation.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: mainSiteId,
+          code: 'BIN-A2',
+          name: 'Bin A2',
+          type: 'bin',
+        },
+        select: { id: true },
+      });
+      secondBinId = second.id;
+      await seedBinStock(mainSiteId, mainBinId, 3);
+      await seedBinStock(mainSiteId, secondBinId, 3);
+      const created = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        lines: [{ catalogItemId, requestedQty: 5 }],
+      }).expect(201);
+      await postAction(created.body.id, 'approve', {
+        expectedVersion: 1,
+      }).expect(201);
+      return {
+        transferId: created.body.id as string,
+        lineId: created.body.lines[0].id as string,
+      };
+    }
+
+    const shipSplit = (
+      transferId: string,
+      lineId: string,
+      first: number,
+      second: number,
+      authToken?: string,
+    ) =>
+      postAction(
+        transferId,
+        'ship',
+        {
+          expectedVersion: 2,
+          lines: [
+            {
+              id: lineId,
+              sources: [
+                { locationId: mainBinId, quantity: first },
+                { locationId: secondBinId, quantity: second },
+              ],
+            },
+          ],
+        },
+        authToken,
+      );
+
+    function ledger(transferId: string) {
+      return createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).inventoryTransaction.findMany({
+        where: {
+          tenant_id: tenant.tenantId,
+          stock_transfer_id: transferId,
+          location_id: { in: [mainBinId, secondBinId] },
+        },
+        orderBy: { seq: 'asc' },
+        select: { type: true, location_id: true, quantity: true },
+      });
+    }
+
+    it('ships 5 from two bins with one booking per bin, then returns, acceptance and history match per bin', async () => {
+      const { transferId, lineId } = await approvedSplitCase();
+
+      const shipped = await shipSplit(transferId, lineId, 3, 2).expect(201);
+
+      expect(shipped.body.lines[0].sourceBins).toEqual([
+        expect.objectContaining({ code: 'BIN-A1', quantity: '3' }),
+        expect.objectContaining({ code: 'BIN-A2', quantity: '2' }),
+      ]);
+      expect(await onHandAt(mainBinId)).toBe(0);
+      expect(await onHandAt(secondBinId)).toBe(1);
+      expect(
+        (await ledger(transferId)).map((row) => [
+          row.type,
+          row.location_id,
+          Number(row.quantity),
+        ]),
+      ).toEqual([
+        ['TRANSFER_OUT', mainBinId, -3],
+        ['TRANSFER_OUT', secondBinId, -2],
+      ]);
+
+      const returned = await postAction(transferId, 'return', {
+        expectedVersion: 3,
+        idempotencyKey: 'aut3547-return',
+        reason: 'NOT_ARRIVED',
+        lines: [{ id: lineId, returnQty: 4 }],
+      }).expect(200);
+
+      // AUT-3543: the goods are on the way back until the source site accepts them.
+      expect(returned.body.lines[0].returningQty).toBe('4');
+      expect(await onHandAt(mainBinId)).toBe(0);
+      expect(await onHandAt(secondBinId)).toBe(1);
+
+      const accepted = await postAction(transferId, 'accept-return', {
+        expectedVersion: 4,
+        idempotencyKey: 'aut3547-accept',
+        lines: [
+          {
+            id: lineId,
+            acceptQty: 4,
+            disposition: 'RESTOCK',
+            locationId: mainBinId,
+          },
+        ],
+      }).expect(200);
+
+      expect(accepted.body.lines[0].sourceBins).toEqual([
+        expect.objectContaining({ code: 'BIN-A1', returnedQty: '3' }),
+        expect.objectContaining({ code: 'BIN-A2', returnedQty: '1' }),
+      ]);
+      expect(await onHandAt(mainBinId)).toBe(4);
+      expect(await onHandAt(secondBinId)).toBe(1);
+
+      const history = await request(app.getHttpServer())
+        .get(`/api/stock-transfers/${transferId}/history`)
+        .set('Authorization', `Bearer ${token()}`)
+        .expect(200);
+      const linesOf = (kind: string) =>
+        history.body
+          .filter((event: { kind: string }) => event.kind === kind)
+          .flatMap((event: { lines: unknown[] }) => event.lines)
+          .map((line: { binCode: string; quantity: string }) => [
+            line.binCode,
+            line.quantity,
+          ])
+          .sort();
+      expect(linesOf('SHIPPED')).toEqual([
+        ['BIN-A1', '3'],
+        ['BIN-A2', '2'],
+      ]);
+      // One booking per shipped bin share, both into the chosen bin.
+      expect(linesOf('RETURNED')).toEqual([
+        ['BIN-A1', '1'],
+        ['BIN-A1', '3'],
+      ]);
+    });
+
+    it.each([
+      ['TECH', 'both sites', () => [mainSiteId, grzSiteId]],
+      ['ACCOUNTING', 'both sites', () => [mainSiteId, grzSiteId]],
+      ['SALES', 'the to-site only', () => [grzSiteId]],
+    ] as const)(
+      'WHEN a %s member of %s ships a split THEN 403 and nothing is booked',
+      async (role, _sites, siteIds) => {
+        const { transferId, lineId } = await approvedSplitCase();
+        const bearer = await memberToken(role, siteIds());
+
+        await shipSplit(transferId, lineId, 3, 2, bearer).expect(403);
+
+        expect(await ledger(transferId)).toEqual([]);
+        expect(await onHandAt(mainBinId)).toBe(3);
+        expect(await onHandAt(secondBinId)).toBe(3);
+      },
+    );
+
+    it('rejects a split that does not add up and books nothing', async () => {
+      const { transferId, lineId } = await approvedSplitCase();
+
+      const res = await shipSplit(transferId, lineId, 3, 1).expect(422);
+
+      expect(res.body).toMatchObject({
+        code: 'STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH',
+        assigned: '4',
+        requested: '5',
+      });
+      expect(await ledger(transferId)).toEqual([]);
+    });
+
+    it('rejects a split with more than a bin holds and books nothing', async () => {
+      const { transferId, lineId } = await approvedSplitCase();
+
+      const res = await shipSplit(transferId, lineId, 1, 4).expect(422);
+
+      expect(res.body).toMatchObject({
+        code: 'STOCK_TRANSFER_INSUFFICIENT_STOCK',
+        locationCode: 'BIN-A2',
+      });
+      expect(await ledger(transferId)).toEqual([]);
+    });
+  });
+
   function getDetail(transferId: string, authToken: string = token()) {
     return request(app.getHttpServer())
       .get(`/api/stock-transfers/${transferId}`)
@@ -932,7 +1129,10 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     expect(await onHandAt(mainBinId)).toBe(0);
   });
 
-  async function memberToken(role: 'SALES' | 'TECH', siteIds: string[]) {
+  async function memberToken(
+    role: 'SALES' | 'TECH' | 'ACCOUNTING',
+    siteIds: string[],
+  ) {
     const unique = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
     const firebaseUid = `e2e-member-${unique}`;
     const email = `member-${unique}@example.com`;

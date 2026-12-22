@@ -851,6 +851,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_EMAIL_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_EMAIL_TAKEN": {
       "public": true,
       "params": [
@@ -1578,6 +1582,13 @@
       "public": true,
       "params": []
     },
+    "IMPORT_AMBIGUOUS_NUMBER_FORMAT": {
+      "public": true,
+      "params": [
+        "value",
+        "column"
+      ]
+    },
     "IMPORT_AMBIGUOUS_VENDOR": {
       "public": true,
       "params": []
@@ -2263,6 +2274,14 @@
     "INVOICE_NOT_ISSUED": {
       "public": true,
       "params": []
+    },
+    "INVOICE_NUMBER_ALREADY_USED": {
+      "public": true,
+      "params": [
+        "takenNumber",
+        "nextFreeNumber",
+        "legalEntityId"
+      ]
     },
     "INVOICE_ORDER_NOT_COMPLETED": {
       "public": true,
@@ -4006,6 +4025,14 @@
       "public": true,
       "params": []
     },
+    "SETTLEMENT_AMOUNT_EXCEEDS_OUTSTANDING": {
+      "public": true,
+      "params": []
+    },
+    "SETTLEMENT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "SETTLEMENT_AMOUNT_MISMATCH": {
       "public": true,
       "params": []
@@ -4347,6 +4374,15 @@
     "STOCK_TRANSFER_SOURCE_BIN_INVALID": {
       "public": true,
       "params": []
+    },
+    "STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku",
+        "assigned",
+        "requested"
+      ]
     },
     "TASK_ALREADY_COMPLETED": {
       "public": true,
@@ -4923,6 +4959,10 @@
       "params": [
         "maxYear"
       ]
+    },
+    "VEHICLE_SALE_CUSTOMER_BLOCKED": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
       "public": true,

@@ -250,6 +250,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The vehicle no longer belongs to the buyer or was sold again.",
   VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK:
     'New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.',
+  VEHICLE_SALE_CUSTOMER_BLOCKED:
+    'The customer is blocked. No vehicle invoice can be issued.',
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:
     'This vehicle is reserved for {{customerName}}. Select that customer as the buyer or release the reservation first.',
   GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW:
@@ -314,6 +316,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Another legal entity already uses this prefix. Choose a different one.',
   INVOICE_NEXT_NUMBER_TOO_LOW:
     'The next number must be higher than the highest issued number ({{highestIssued}}).',
+  INVOICE_NUMBER_ALREADY_USED:
+    '{{takenNumber}} is already in use. Free from {{nextFreeNumber}}.',
   IMPORT_AMBIGUOUS_VENDOR:
     'The supplier could not be matched unambiguously. Select the correct supplier.',
   IMPORT_APPLY_FAILED:
@@ -446,6 +450,8 @@ export const CANONICAL_EN_MESSAGES = {
     'A record with this name may already exist. Check for duplicates.',
   IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE:
     'The price change needs approval. Check the affected rows and approve the new prices.',
+  IMPORT_AMBIGUOUS_NUMBER_FORMAT:
+    'Unclear number format: “{{value}}” in column “{{column}}”. Choose how it is meant.',
   IMPORT_ROW_LIMIT_EXCEEDED:
     'The file contains too many rows. Split it into smaller files.',
   IMPORT_ROW_STALE:

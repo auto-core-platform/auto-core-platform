@@ -36,6 +36,7 @@ const {
 }))
 
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/customers', () => ({ useCustomer: () => ({ data: undefined }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: employees.list } }) }))
 vi.mock('@/api/vehicle-lookup', () => ({ useVehicleLookup: () => ({ vehicles: [], isError: false }), useCustomerVehicles: () => ({ vehicles: [], isError: false }) }))
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: null }) }))

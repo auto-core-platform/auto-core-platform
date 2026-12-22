@@ -30,13 +30,14 @@ import {
   SerializedStockTransfer,
   StockTransferWithSitesAndLines,
 } from './stock-transfer-serializer.js';
+import { allocateReturn } from './stock-transfer-source-bins.js';
 import { StockTransferSiteLockService } from './stock-transfer-site-lock.service.js';
 
 type TransferLine = StockTransferWithSitesAndLines['lines'][number];
 type AcceptedLine = {
   update: AcceptReturnStockTransferLineDto;
   line: TransferLine;
-};
+} & ReturnType<typeof allocateReturn>;
 
 /**
  * AUT-3543: the source site confirms that a return arrived and decides where it goes. Until then the goods stay in
@@ -170,7 +171,7 @@ export class StockTransferAcceptReturnService {
       );
     }
 
-    for (const { update, line } of accepted) {
+    for (const { update, line, sourceBins } of accepted) {
       const result = await tx.stockTransferLine.updateMany({
         where: {
           tenant_id: tenantId,
@@ -184,6 +185,9 @@ export class StockTransferAcceptReturnService {
           returned_qty: { increment: update.acceptQty },
           ...(update.disposition === ReturnDisposition.BLOCKED
             ? { blocked_qty: { increment: update.acceptQty } }
+            : {}),
+          ...(sourceBins
+            ? { source_bins: sourceBins as unknown as Prisma.InputJsonValue }
             : {}),
         },
       });
@@ -207,14 +211,17 @@ export class StockTransferAcceptReturnService {
       : null;
     await this.ledgerPostingService.writeSettlementLedgerPairs(tx, tenantId, {
       transfer,
-      movements: accepted.map(({ update, line }) => ({
-        line,
-        quantity: update.acceptQty,
-        inLocationId:
-          update.disposition === ReturnDisposition.BLOCKED
-            ? blockedId!
-            : update.locationId!,
-      })),
+      // A line shipped from several bins carries each bin's own cost.
+      movements: accepted.flatMap(({ update, line, parts }) =>
+        parts.map((part) => ({
+          line: { ...line, source_location_id: part.locationId },
+          quantity: part.quantity,
+          inLocationId:
+            update.disposition === ReturnDisposition.BLOCKED
+              ? blockedId!
+              : update.locationId!,
+        })),
+      ),
     });
   }
 }
@@ -235,7 +242,7 @@ function matchAcceptedLines(
       );
     }
     assertAcceptable(transfer.return_reason, line, update);
-    return { update, line };
+    return { update, line, ...allocateReturn(line, update.acceptQty) };
   });
 }
 

@@ -1,6 +1,7 @@
 import { can, type Access } from '@/access/access'
 import type { StockTransfer } from '@/api/stock-transfers'
 import { hasOutstanding, returningQty } from './stock-transfer-progress'
+import { isSplitValid, splitAssigned, type SplitRow } from './ship-source-options'
 
 /** Approving, rejecting and the from-site admin part of cancel/return: the permission OWNER and ADMIN hold. */
 function holdsTransferAdminPermission(access: Access | null | undefined) {
@@ -117,9 +118,12 @@ export function resolveShipSourceLocationId(
 export function getLinesMissingShipSourceBins(
   transfer: StockTransfer,
   sourceLocationByLine: Record<string, string>,
+  splitByLine: Record<string, SplitRow[]> = {},
 ) {
   return transfer.lines.filter((line) => {
     if (Number(line.approvedQty) <= 0) return false
+    const split = splitByLine[line.id]
+    if (split?.length) return !isSplitValid(split, line.approvedQty, line.sourceLocationId)
     return !resolveShipSourceLocationId(line, sourceLocationByLine)
   })
 }
@@ -127,10 +131,21 @@ export function getLinesMissingShipSourceBins(
 export function canSubmitShip(
   transfer: StockTransfer,
   sourceLocationByLine: Record<string, string>,
+  splitByLine: Record<string, SplitRow[]> = {},
 ) {
   const shippableLines = transfer.lines.filter((line) => Number(line.approvedQty) > 0)
   if (shippableLines.length === 0) return false
-  return getLinesMissingShipSourceBins(transfer, sourceLocationByLine).length === 0
+  return getLinesMissingShipSourceBins(transfer, sourceLocationByLine, splitByLine).length === 0
+}
+
+/** The first split that does not work out, to say under the ship button why it is off. */
+export function findSplitProblem(transfer: StockTransfer, splitByLine: Record<string, SplitRow[]>) {
+  const line = transfer.lines.find((candidate) => {
+    const split = splitByLine[candidate.id]
+    return Boolean(split?.length) && !isSplitValid(split, candidate.approvedQty, candidate.sourceLocationId)
+  })
+  if (!line) return null
+  return { assigned: splitAssigned(splitByLine[line.id]), requested: Number(line.approvedQty) }
 }
 
 export function canReturnTransfer(

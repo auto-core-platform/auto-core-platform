@@ -19,6 +19,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { STOCK_TRANSFER_MAX_QTY } from '../stock-transfer-quantity.js';
 
 export class CreateStockTransferLineDto {
   @ApiProperty()
@@ -143,6 +144,18 @@ export class CancelStockTransferDto {
   reason?: string;
 }
 
+export class ShipStockTransferSourceDto {
+  @ApiProperty()
+  @IsUUID()
+  locationId!: string;
+
+  @ApiProperty({ example: 3 })
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  @Max(STOCK_TRANSFER_MAX_QTY)
+  quantity!: number;
+}
+
 export class ShipStockTransferLineDto {
   @ApiProperty()
   @IsUUID()
@@ -152,6 +165,19 @@ export class ShipStockTransferLineDto {
   @IsOptional()
   @IsUUID()
   sourceLocationId?: string;
+
+  @ApiPropertyOptional({
+    type: [ShipStockTransferSourceDto],
+    description:
+      'Split over several source bins; the quantities add up to the approved quantity. Not together with sourceLocationId.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => ShipStockTransferSourceDto)
+  sources?: ShipStockTransferSourceDto[];
 }
 
 export class ShipStockTransferDto {

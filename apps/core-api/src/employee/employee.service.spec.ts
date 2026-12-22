@@ -581,7 +581,11 @@ describe('EmployeeService', () => {
         allowance_minutes: 15450,
         carryover_minutes: 0,
       },
-      update: { allowance_minutes: 15450 },
+      update: {
+        allowance_minutes: {
+          increment: 15450 - baseEmployee.annual_leave_minutes,
+        },
+      },
     });
   });
 
@@ -615,7 +619,11 @@ describe('EmployeeService', () => {
         allowance_minutes: 15450,
         carryover_minutes: 0,
       },
-      update: { allowance_minutes: 15450 },
+      update: {
+        allowance_minutes: {
+          increment: 15450 - baseEmployee.annual_leave_minutes,
+        },
+      },
     });
   });
 

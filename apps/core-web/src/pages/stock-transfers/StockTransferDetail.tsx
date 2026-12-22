@@ -180,10 +180,10 @@ export default function StockTransferDetail() {
       <StockTransferDetailHeader
         transfer={transfer}
         access={access}
-        shipReady={canSubmitShip(transfer, inputs.sourceLocationByLine)}
+        shipReady={canSubmitShip(transfer, inputs.sourceLocationByLine, inputs.splitByLine)}
+        inputs={inputs}
         requestActions={requestActions}
         fulfilmentActions={fulfilmentActions}
-        approveQtyByLine={inputs.approveQtyByLine}
         bins={locations.filter((location) => location.type === 'bin')}
       />
       <SiteSwitchHints transfer={transfer} access={access} />

@@ -178,6 +178,84 @@ test.describe('Legal entities seller settings', () => {
     });
   });
 
+  test('WHEN another admin changed the IBAN THEN a phone edit sends only the phone and keeps both (AUT-3391)', async ({
+    page,
+  }, testInfo) => {
+    const errors = trackErrors(page);
+    const corePage = new AutoCorePage(page, 'Legal Entity');
+    await mockCommonSettingsApi(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), async (route) => {
+      await route.fulfill({ json: [] });
+    });
+    const mockEntity = createMockLegalEntity({ iban: 'AT483200000012345864' });
+    let stored = mockEntity;
+    const patches: Record<string, unknown>[] = [];
+    let releaseFirstSave: () => void = () => undefined;
+    const firstSaveHeld = new Promise<void>((resolve) => {
+      releaseFirstSave = resolve;
+    });
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), async (route) => {
+      await route.fulfill({ json: [stored] });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${mockEntity.id}`), async (route) => {
+      const payload = route.request().postDataJSON() as { phone?: string; iban?: string; email?: string };
+      patches.push(payload);
+      if (patches.length === 1) await firstSaveHeld;
+      stored = { ...stored, ...payload };
+      await route.fulfill({ json: stored });
+    });
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/legal-entities/${mockEntity.id}/accounting-profile`),
+      async (route) => {
+        await route.fulfill({
+          json: createMockAccountingProfile({ legal_entity_id: mockEntity.id, tenant_id: mockEntity.tenant_id }),
+        });
+      },
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/legal-entities/${mockEntity.id}/document-branding`),
+      async (route) => {
+        await route.fulfill({ json: BRANDING });
+      },
+    );
+
+    await corePage.navigate('/settings/legal-entities');
+    const iban = page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.iban, { exact: true });
+    const phone = page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.phone, { exact: true });
+    await expect(iban).toHaveValue('AT483200000012345864');
+
+    // The other admin stores a new IBAN while this page is open.
+    stored = { ...stored, iban: 'DE89370400440532013000' };
+    await phone.fill('+43 316 123456');
+    await expect.poll(() => patches.length).toBe(1);
+    // Typing goes on while the first save is still running.
+    const email = page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.email, { exact: true });
+    await email.fill('office@example.com');
+    releaseFirstSave();
+
+    await expect(iban).toHaveValue('DE89370400440532013000', { timeout: 5000 });
+    await expect.poll(() => patches.length).toBe(2);
+    await expect(page.getByText(DE_COMMON.documentSave.saved)).toBeVisible();
+    await expect(phone).toHaveValue('+43 316 123456');
+    await expect(email).toHaveValue('office@example.com');
+    expect(patches).toEqual([{ phone: '+43 316 123456' }, { email: 'office@example.com' }]);
+    expect(stored).toMatchObject({ iban: 'DE89370400440532013000', phone: '+43 316 123456' });
+    await iban.scrollIntoViewIfNeeded();
+    await testInfo.attach('legal-entity-partial-save-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await iban.scrollIntoViewIfNeeded();
+    await testInfo.attach('legal-entity-partial-save-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(errors).toEqual([]);
+  });
+
   test('WHEN the settings UI renders THEN REQUIRED_ACP_RKSV shows as unavailable in DE and EN', async ({
     page,
   }, testInfo) => {

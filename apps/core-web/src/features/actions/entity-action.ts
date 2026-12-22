@@ -80,6 +80,7 @@ export const ENTITY_ACTION_IDS = {
   workshopPartLineUndoIssue: 'workshopPartLine.undoIssue',
   workshopPartLineTakeFromStock: 'workshopPartLine.takeFromStock',
   partsShortageReserve: 'partsShortage.reserve',
+  partsShortageTransfer: 'partsShortage.transfer',
   workOrderReschedule: 'workOrder.reschedule',
   workOrderPlanAppointment: 'workOrder.planAppointment',
   workOrderUndoNotes: 'workOrder.undoNotes',

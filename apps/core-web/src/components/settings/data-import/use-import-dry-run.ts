@@ -10,16 +10,21 @@ import type { ImportEntityTypeUi } from './import-field-labels'
 import { uploadImportFileDirectly } from './import-direct-upload-client'
 import { usesDirectImportUpload } from './import-upload-limit'
 import type { ImportWizardOptions } from './import-wizard-logic'
+import { useImportNumberFormat } from './use-import-number-format'
 
 function effectiveOptions(params: {
   entityType: ImportEntityTypeUi
   options: ImportWizardOptions
   configuredThreshold: number
+  reading: ImportWizardOptions['ambiguous_number_reading'] | null | undefined
 }): ImportWizardOptions {
+  const options = params.reading
+    ? { ...params.options, ambiguous_number_reading: params.reading }
+    : params.options
   if (params.entityType !== 'SUPPLIER_PRICE_LIST') {
-    return params.options
+    return options
   }
-  return { ...params.options, price_jump_threshold_percent: params.configuredThreshold }
+  return { ...options, price_jump_threshold_percent: params.configuredThreshold }
 }
 
 /** Starts the dry-run of the uploaded file and hands the resulting job to the caller. */
@@ -37,11 +42,13 @@ export function useImportDryRunAction(params: {
   runDryRun: () => Promise<void>
   isPending: boolean
   uploadProgressPercent: number | null
+  numberFormat: ReturnType<typeof useImportNumberFormat>
 } {
   const { t } = useTranslation(['settings', 'common'])
   const mutation = useImportDryRun()
   const [isDirectPending, setIsDirectPending] = React.useState(false)
   const [uploadProgressPercent, setUploadProgressPercent] = React.useState<number | null>(null)
+  const numberFormat = useImportNumberFormat(params.file, params.mapping)
   const requestCounter = React.useRef(0)
   const selection = React.useRef({
     sourceSystem: params.sourceSystem,
@@ -53,6 +60,13 @@ export function useImportDryRunAction(params: {
       configuredSources: params.configuredSources,
     }
   })
+
+  // The source can change or be deleted while the upload is in flight; a late
+  // result must not restore a job the operator can no longer apply.
+  const isSuperseded = (requestId: number, requestedSource: string) =>
+    requestId !== requestCounter.current ||
+    selection.current.sourceSystem.trim() !== requestedSource ||
+    !selection.current.configuredSources.includes(requestedSource)
 
   const runDryRun = async () => {
     if (!params.file) {
@@ -69,6 +83,7 @@ export function useImportDryRunAction(params: {
       entityType: params.entityType,
       options: params.options,
       configuredThreshold: params.configuredThreshold,
+      reading: numberFormat.question?.reading,
     })
     const direct = usesDirectImportUpload(file)
     const requestedSource = params.sourceSystem.trim()
@@ -98,17 +113,10 @@ export function useImportDryRunAction(params: {
             mapping: params.mapping,
             options,
           })
-      // The source can change or be deleted while the upload is in flight; a
-      // late result must not restore a job the operator can no longer apply.
-      if (
-        requestId !== requestCounter.current ||
-        selection.current.sourceSystem.trim() !== requestedSource ||
-        !selection.current.configuredSources.includes(requestedSource)
-      ) {
-        return
-      }
+      if (isSuperseded(requestId, requestedSource)) return
       params.onDryRunJob(job)
     } catch (error) {
+      if (numberFormat.askFrom(error)) return
       toast.error(getErrorMessage(error, t('dataImport.toast.dryRunFailed')))
     } finally {
       setIsDirectPending(false)
@@ -120,5 +128,6 @@ export function useImportDryRunAction(params: {
     runDryRun,
     isPending: mutation.isPending || isDirectPending,
     uploadProgressPercent,
+    numberFormat,
   }
 }

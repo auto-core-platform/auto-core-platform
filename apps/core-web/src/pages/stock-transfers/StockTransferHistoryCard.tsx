@@ -49,10 +49,10 @@ function HistoryEntry({ event }: { event: StockTransferHistoryEvent }) {
       {event.lines.length > 0 ? (
         <ul className="text-sm text-muted-foreground">
           {event.lines.map((line, index) => (
-            <li key={`${lineLabel(line)}-${index}`}>
+            <li key={`${lineLabel(line)}-${line.binCode}-${index}`}>
               {t('inventory:stockTransfers.detail.history.lineQty', {
                 qty: formatQuantity(line.quantity),
-                label: lineLabel(line),
+                label: [lineLabel(line), line.binCode].filter(Boolean).join(' · '),
               })}
             </li>
           ))}

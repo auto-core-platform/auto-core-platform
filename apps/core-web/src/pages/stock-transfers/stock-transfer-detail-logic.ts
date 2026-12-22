@@ -13,6 +13,7 @@ import {
   hasShipMembership,
   resolveShipSourceLocationId,
 } from './stock-transfer-permissions'
+import type { SplitRow } from './ship-source-options'
 import { outstandingQty } from './stock-transfer-progress'
 
 export interface TransferViewer {
@@ -79,13 +80,25 @@ export function getTransferAccess(
 export function buildShipLines(
   transfer: StockTransfer,
   sourceLocationByLine: Record<string, string>,
+  splitByLine: Record<string, SplitRow[]> = {},
 ) {
   return transfer.lines
     .filter((line) => Number(line.approvedQty) > 0)
-    .map((line) => ({
-      id: line.id,
-      sourceLocationId: resolveShipSourceLocationId(line, sourceLocationByLine)!,
-    }))
+    .map((line) => {
+      const split = splitByLine[line.id]
+      return split?.length
+        ? {
+            id: line.id,
+            sources: split.map((row) => ({
+              locationId: row.locationId,
+              quantity: Number(row.quantity),
+            })),
+          }
+        : {
+            id: line.id,
+            sourceLocationId: resolveShipSourceLocationId(line, sourceLocationByLine)!,
+          }
+    })
 }
 
 export function buildReceiveLines(
