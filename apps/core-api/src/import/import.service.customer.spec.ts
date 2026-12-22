@@ -241,7 +241,42 @@ describe('ImportService customer import (characterization)', () => {
       });
     });
 
-    it('flags a second new customer with the same email, case-insensitively', async () => {
+    it('AUT-3476: creates a second person with the same email as an own customer without it', async () => {
+      const text = csvOf(
+        withCells({
+          [COL.externalId]: 'K-1',
+          [COL.email]: 'familie@x.at',
+          [COL.firstName]: 'Anna',
+          [COL.lastName]: 'Mayr',
+        }),
+        withCells({
+          [COL.externalId]: 'K-2',
+          [COL.email]: 'familie@x.at',
+          [COL.firstName]: 'Bernd',
+          [COL.lastName]: 'Mayr',
+        }),
+      );
+
+      const [first, second] = await dryRunRows(text);
+
+      expect(first.normalized_json).toMatchObject({ email: 'familie@x.at' });
+      expect(second).toMatchObject({
+        action: ImportRowAction.CREATE,
+        warnings_json: [expect.objectContaining({ code: 'CUSTOMER_EMAIL_IN_USE' })],
+        normalized_json: expect.objectContaining({
+          email: null,
+          email_match: {
+            name: 'Anna Mayr',
+            external_id: 'K-1',
+            email: 'familie@x.at',
+            customer_id: null,
+            selectable: false,
+          },
+        }),
+      });
+    });
+
+    it('flags a second new customer with the same name and email, case-insensitively', async () => {
       const text = csvOf(
         withCells({
           [COL.externalId]: 'K-1',
@@ -252,8 +287,8 @@ describe('ImportService customer import (characterization)', () => {
         withCells({
           [COL.externalId]: 'K-2',
           [COL.email]: 'DUP@x.at',
-          [COL.firstName]: 'C',
-          [COL.lastName]: 'D',
+          [COL.firstName]: 'A',
+          [COL.lastName]: 'B',
         }),
       );
 
