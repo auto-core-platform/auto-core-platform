@@ -156,7 +156,7 @@ test.describe("Free text line on purchase bill (AUT-1527)", () => {
         .getByRole("row")
         .filter({ has: page.locator('input[value="Fracht"]') });
       await expect(row).toBeVisible();
-      await row.getByRole("spinbutton").nth(1).fill("9.9");
+      await row.getByRole("textbox", { name: DE_FINANCE.columns.unitCost }).fill("9.9");
       await expect.poll(() => state.items[0]?.unitPrice).toBe(9.9);
       expect(state.items[0]).toMatchObject({
         description: "Fracht",
@@ -169,8 +169,8 @@ test.describe("Free text line on purchase bill (AUT-1527)", () => {
       await expect(page.getByText(/11,88/).first()).toBeVisible();
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
-      await row.getByRole("spinbutton").nth(1).scrollIntoViewIfNeeded();
-      await expectUncovered(row.getByRole("spinbutton").nth(1));
+      await row.getByRole("textbox", { name: DE_FINANCE.columns.unitCost }).scrollIntoViewIfNeeded();
+      await expectUncovered(row.getByRole("textbox", { name: DE_FINANCE.columns.unitCost }));
       await shot(page, testInfo, `free-line-added-de-${width}`);
 
       await page
