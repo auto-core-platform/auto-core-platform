@@ -1,3 +1,4 @@
+import { PICKERL_TEMPLATE_CODE } from '../workshop/workshop-pickerl.helpers.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   findLatestMechanicFinding,
@@ -241,6 +242,16 @@ export class MechanicExecutionService {
           },
         },
         bay: { select: { id: true, name: true } },
+        inspections: {
+          where: {
+            tenant_id: tenantId,
+            inspection_template: {
+              tenant_id: tenantId,
+              code: PICKERL_TEMPLATE_CODE,
+            },
+          },
+          select: { id: true },
+        },
         line_items: {
           select: {
             id: true,
