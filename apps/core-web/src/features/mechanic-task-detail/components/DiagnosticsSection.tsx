@@ -64,8 +64,9 @@ function SentFindingNote({ sentFinding }: { sentFinding: SentFinding }) {
   )
 }
 
-function NotesSaveFailed({ onRetry }: { onRetry: () => void }) {
+function NotesSaveFailed({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
   const { t } = useTranslation('workshop')
+  if (state !== 'error') return null
   return (
     <div role="alert" className="mt-2 flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm text-destructive">{t('mechanic.taskDetail.saveState.failed')}</p>
@@ -85,9 +86,10 @@ function FindingSubmitRow({
   canSubmit: boolean
   pending: boolean
   sentFinding: SentFinding | null
-  onSubmit: () => void
+  onSubmit?: () => void
 }) {
   const { t } = useTranslation('workshop')
+  if (!onSubmit) return null
   let label = t('mechanic.taskDetail.diagnostics.sendFinding')
   if (pending) label = t('mechanic.taskDetail.diagnostics.sending')
   else if (sentFinding) label = t('mechanic.taskDetail.diagnostics.sendAddition')
@@ -154,16 +156,14 @@ export function DiagnosticsSection({
           className="min-h-11 w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-base md:text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
           disabled={disabled}
         />
-        {saveState === 'error' && <NotesSaveFailed onRetry={onRetrySave} />}
+        <NotesSaveFailed state={saveState} onRetry={onRetrySave} />
         <div className="mt-4 empty:hidden">{mediaSlot}</div>
-        {onSubmitFinding && (
-          <FindingSubmitRow
-            canSubmit={canSubmitFinding}
-            pending={submitFindingPending}
-            sentFinding={sentFinding}
-            onSubmit={onSubmitFinding}
-          />
-        )}
+        <FindingSubmitRow
+          canSubmit={canSubmitFinding}
+          pending={submitFindingPending}
+          sentFinding={sentFinding}
+          onSubmit={onSubmitFinding}
+        />
       </CardContent>
     </Card>
   )

@@ -214,9 +214,7 @@ export function MechanicTaskDetailView({
         selectedReason={lifecycle.selectedSwitchReason}
         runningTask={task.runningTask}
         retrying={lifecycle.switchRetrying}
-        pending={
-          lifecycle.savingNotes || lifecycle.switchTask.isPending || lifecycle.startTask.isPending
-        }
+        pending={lifecycle.pending.switch}
         onOpenChange={lifecycle.setSwitchDialogOpen}
         onSelectReason={lifecycle.setSelectedSwitchReason}
         onConfirm={() => void lifecycle.handleSwitchConfirm()}
@@ -224,21 +222,21 @@ export function MechanicTaskDetailView({
 
       <ClockInStartDialog
         open={lifecycle.clockInStartOpen}
-        pending={lifecycle.savingNotes || lifecycle.startTask.isPending}
+        pending={lifecycle.pending.start}
         onOpenChange={lifecycle.setClockInStartOpen}
         onConfirm={() => void lifecycle.handleClockInStart()}
       />
 
       <CompleteTaskDialog
         open={lifecycle.completeDialogOpen}
-        pending={lifecycle.savingNotes || lifecycle.completeTask.isPending}
+        pending={lifecycle.pending.complete}
         onOpenChange={lifecycle.setCompleteDialogOpen}
         onConfirm={() => void lifecycle.handleComplete()}
       />
 
       <PauseTaskDialog
         open={lifecycle.pauseDialogOpen}
-        pending={lifecycle.savingNotes || lifecycle.pauseTask.isPending}
+        pending={lifecycle.pending.pause}
         onOpenChange={lifecycle.setPauseDialogOpen}
         onConfirm={(reason, note) => void lifecycle.handlePauseConfirm(reason, note)}
       />

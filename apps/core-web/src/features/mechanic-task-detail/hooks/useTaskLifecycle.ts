@@ -269,6 +269,24 @@ export async function executeTaskSwitch({
   }
 }
 
+/** A dialog stays busy while the open note is saved and while its own request runs. */
+function useNotesFlushState(flushPendingNotes: () => Promise<boolean>) {
+  const [savingNotes, setSavingNotes] = useState(false)
+
+  const flushNotes = async () => {
+    setSavingNotes(true)
+    try {
+      return await flushPendingNotes()
+    } finally {
+      setSavingNotes(false)
+    }
+  }
+
+  const busy = (...requests: { isPending: boolean }[]) => savingNotes || requests.some((request) => request.isPending)
+
+  return { flushNotes, busy }
+}
+
 export function useTaskLifecycle({
   taskId,
   refetch,
@@ -292,16 +310,7 @@ export function useTaskLifecycle({
   const [clockInForSwitch, setClockInForSwitch] = useState(false)
   const queryClient = useQueryClient()
   const [justCompleted, setJustCompleted] = useState(false)
-  const [savingNotes, setSavingNotes] = useState(false)
-
-  const flushNotes = async () => {
-    setSavingNotes(true)
-    try {
-      return await flushPendingNotes()
-    } finally {
-      setSavingNotes(false)
-    }
-  }
+  const { flushNotes, busy } = useNotesFlushState(flushPendingNotes)
 
   const openSwitchDialog = () => {
     setSelectedSwitchReason(null)
@@ -416,7 +425,12 @@ export function useTaskLifecycle({
     switchTask,
     pauseTask,
     completeTask,
-    savingNotes,
+    pending: {
+      start: busy(startTask),
+      switch: busy(switchTask, startTask),
+      pause: busy(pauseTask),
+      complete: busy(completeTask),
+    },
     completeDialogOpen,
     justCompleted,
     setCompleteDialogOpen,

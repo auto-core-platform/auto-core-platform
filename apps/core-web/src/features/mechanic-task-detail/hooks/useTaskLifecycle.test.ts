@@ -621,7 +621,7 @@ describe('useTaskLifecycle', () => {
         done = run(result.current)
       })
 
-      expect(result.current.savingNotes).toBe(true)
+      expect(result.current.pending).toEqual({ start: true, switch: true, pause: true, complete: true })
       expect(mutate).not.toHaveBeenCalled()
 
       await act(async () => {
@@ -630,7 +630,7 @@ describe('useTaskLifecycle', () => {
       })
 
       expect(mutate).toHaveBeenCalledOnce()
-      expect(result.current.savingNotes).toBe(false)
+      expect(result.current.pending).toEqual({ start: false, switch: false, pause: false, complete: false })
     })
 
     it.each(actions)('$name does not run when the note cannot be saved', async ({ mutate, open, run, isOpen }) => {

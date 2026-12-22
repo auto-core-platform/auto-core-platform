@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useSaveDiagnostics } from '@/api/mechanic'
 import { DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS } from '../constants'
 import type { SaveState } from '../types'
 import { NO_MECHANIC_NOTES_DRAFT, type MechanicNotesDraft } from './useMechanicNotesDraft'
 import { useNotesDraftSync } from './useNotesDraftSync'
-import { isRetryableSaveError, useNotesAutoFlush } from './useNotesAutoFlush'
+import { useNotesAutoFlush } from './useNotesAutoFlush'
+import { useNotesSaveQueue } from './useNotesSaveQueue'
 
 export { DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS }
 
@@ -45,7 +45,6 @@ export function useDiagnosticsAutosave({
   initialNotes,
   draft = NO_MECHANIC_NOTES_DRAFT,
 }: UseDiagnosticsAutosaveOptions) {
-  const saveDiagnostics = useSaveDiagnostics()
   const [notesValue, setNotesValue] = useState('')
   const [notesInitialized, setNotesInitialized] = useState(false)
   const [saveState, setSaveState] = useState<SaveState>('idle')
@@ -53,9 +52,6 @@ export function useDiagnosticsAutosave({
   const notesValueRef = useRef(notesValue)
   const { serverNotesRef, markSaved } = useNotesDraftSync(draft, notesValueRef)
   const syncDraftRef = useRef<(value: string) => void>(() => undefined)
-  // Saves run one after another, so an older text can never overwrite a newer one on the server.
-  const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve())
-  const [retryable, setRetryable] = useState(false)
 
   useEffect(() => {
     setNotesInitialized(false)
@@ -88,54 +84,15 @@ export function useDiagnosticsAutosave({
     }
   }, [cancelPendingSave])
 
-  const { mutateAsync } = saveDiagnostics
-  /** Queues a save; the indicator only reports the outcome of the text that is still current. */
-  const persist = useCallback(
-    (value: string): Promise<void> => {
-      const run = saveQueueRef.current.then(async () => {
-        setSaveState('saving')
-        try {
-          await mutateAsync({ taskId, payload: { mechanicNotes: value } })
-        } catch (error) {
-          if (value === notesValueRef.current) {
-            setRetryable(isRetryableSaveError(error))
-            setSaveState('error')
-          }
-          throw error
-        }
-        markSaved(value)
-        if (value === notesValueRef.current) setSaveState('saved')
-      })
-      saveQueueRef.current = run.catch(() => undefined)
-      return run
-    },
-    [mutateAsync, taskId, markSaved],
-  )
-
-  const flushAndSaveNotes = useCallback(async (): Promise<void> => {
-    cancelPendingSave()
-    await persist(notesValueRef.current)
-  }, [cancelPendingSave, persist])
-
-  /** Saves what the server does not have yet. False: it could not be saved, the text stays. */
-  const flushPendingNotes = useCallback(async (): Promise<boolean> => {
-    cancelPendingSave()
-    await saveQueueRef.current
-    const value = notesValueRef.current
-    if (value === serverNotesRef.current) {
-      setSaveState((state) => (state === 'idle' ? state : 'saved'))
-      return true
-    }
-    try {
-      await persist(value)
-      return true
-    } catch (error) {
-      console.error('[MechanicTaskDetail] Saving diagnostics failed:', error)
-      return false
-    }
-  }, [cancelPendingSave, persist, serverNotesRef])
-
-  useNotesAutoFlush(flushPendingNotes, saveState === 'error' && retryable)
+  const { persist, flushAndSaveNotes, flushPendingNotes } = useNotesSaveQueue({
+    taskId,
+    notesValueRef,
+    serverNotesRef,
+    markSaved,
+    cancelPendingSave,
+    setSaveState,
+  })
+  useNotesAutoFlush(flushPendingNotes.run, saveState === 'error' && flushPendingNotes.retryable)
 
   const handleNotesChange = (value: string) => {
     // Set at once: a flush right after the last keystroke must see it.
@@ -162,6 +119,6 @@ export function useDiagnosticsAutosave({
     handleNotesChange,
     cancelPendingSave,
     flushAndSaveNotes,
-    flushPendingNotes,
+    flushPendingNotes: flushPendingNotes.run,
   }
 }
