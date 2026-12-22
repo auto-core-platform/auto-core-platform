@@ -604,6 +604,53 @@ describe('PurchaseInvoiceService', () => {
     });
   });
 
+  it('AUT-2885: an update that omits exportTaxRate saves the stored 7 % on the replaced line', async () => {
+    mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+    mockPrisma.site.findFirst.mockResolvedValue({
+      legal_entity: { country_iso: 'DE' },
+    });
+    mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.purchaseInvoice.findFirst
+      .mockResolvedValueOnce({
+        id: 'inv-1',
+        lines: [
+          {
+            purchase_order_item_id: null,
+            description: 'EU part',
+            quantity: 1,
+            export_tax_rate: 7,
+          },
+        ],
+      })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'inv-1', lines: [] });
+
+    await service.update('inv-1', {
+      vendorId: 'vendor-1',
+      vendorInvoiceNumber: 'INV-103',
+      invoiceDate: '2026-09-01',
+      dueDate: '2026-09-30',
+      items: [
+        {
+          description: 'EU part',
+          quantity: 2,
+          unitPrice: 10,
+          taxRate: 0,
+          taxCode: 'INTRA_COMMUNITY',
+        },
+      ],
+    });
+
+    expect(mockPrisma.purchaseInvoiceLine.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          purchase_invoice_id: 'inv-1',
+          export_tax_rate: 7,
+        }),
+      ],
+    });
+  });
+
   describe('duplicate vendor bill number (AUT-1524)', () => {
     const dto = {
       vendorId: 'vendor-1',

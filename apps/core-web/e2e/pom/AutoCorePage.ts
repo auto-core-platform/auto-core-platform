@@ -89,6 +89,23 @@ export class AutoCorePage {
             })
           : route.fallback(),
     );
+    for (const emptyListPath of [
+      "/api/hr/me/leave/notices",
+      "/api/hr/leave/notices",
+      "/api/hr/leave/pending",
+    ]) {
+      await this.page.context().route(
+        AutoCorePage.apiRouteMatcher(emptyListPath),
+        (route) =>
+          route.request().method() === "GET"
+            ? route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: "[]",
+              })
+            : route.fallback(),
+      );
+    }
     await this.page.route(
       AutoCorePage.apiRouteMatcher("/api/auth/session"),
       async (route) => {

@@ -43,6 +43,14 @@ describe('suggestPlannedSwapOn', () => {
     expect(suggestPlannedSwapOn('SUMMER', settings, new Date(2026, 11, 5))).toBe('2027-04-15')
   })
 
+  it('matches the backend rule on 2026-12-20 with default swap dates (01.03. / 01.10.)', () => {
+    const defaults = { winterSwapMonth: 10, winterSwapDay: 1, summerSwapMonth: 3, summerSwapDay: 1 }
+    const dec20 = new Date(2026, 11, 20)
+    expect(suggestPlannedSwapOn('SUMMER', defaults, dec20)).toBe('2027-03-01')
+    expect(suggestPlannedSwapOn('WINTER', defaults, dec20)).toBe('2027-10-01')
+    expect(suggestPlannedSwapOn('ALL_SEASON', defaults, dec20)).toBe('')
+  })
+
   it('suggests nothing for all-season sets, no season or missing settings', () => {
     expect(suggestPlannedSwapOn('ALL_SEASON', settings)).toBe('')
     expect(suggestPlannedSwapOn('', settings)).toBe('')
