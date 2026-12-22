@@ -2,6 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 import {
   mergeAccountingProfileSerializerParams,
   parseAccountingProfileSerializerParams,
+  resolveDatevPurchaseTaxKeys,
+  resolveDatevThirdCountryExpenseAccount,
   serializeAccountingProfileSerializerParams,
 } from './accounting-profile.serializer-params.js';
 
@@ -94,6 +96,67 @@ describe('AUT-1541: purchase expense account', () => {
     expect(() =>
       parseAccountingProfileSerializerParams({
         purchaseExpenseAccount: '34-00',
+      }),
+    ).toThrow(BadRequestException);
+  });
+});
+
+describe('AUT-2885: DATEV purchase tax keys and third-country expense account', () => {
+  it('resolves suggested defaults (19/18/94/91) when unset, preserves explicit null when cleared, and allows custom keys', () => {
+    expect(resolveDatevPurchaseTaxKeys({})).toEqual({
+      intraCommunity19: '19',
+      intraCommunity7: '18',
+      reverseCharge19: '94',
+      reverseCharge7: '91',
+    });
+    expect(resolveDatevThirdCountryExpenseAccount({})).toBeNull();
+
+    const merged = mergeAccountingProfileSerializerParams(
+      {},
+      {
+        datev: {
+          purchaseTaxKeys: {
+            intraCommunity19: null,
+            reverseCharge7: '92',
+          },
+          thirdCountryExpenseAccount: '3550',
+        },
+      },
+    );
+    expect(resolveDatevPurchaseTaxKeys(merged)).toEqual({
+      intraCommunity19: null,
+      intraCommunity7: '18',
+      reverseCharge19: '94',
+      reverseCharge7: '92',
+    });
+    expect(resolveDatevThirdCountryExpenseAccount(merged)).toBe('3550');
+  });
+
+  it('keeps a cleared key cleared when a partial patch carries it as undefined', () => {
+    const merged = mergeAccountingProfileSerializerParams(
+      { datev: { purchaseTaxKeys: { intraCommunity19: null } } },
+      {
+        datev: {
+          purchaseTaxKeys: {
+            intraCommunity19: undefined,
+            reverseCharge7: '92',
+          },
+        },
+      },
+    );
+    expect(resolveDatevPurchaseTaxKeys(merged).intraCommunity19).toBeNull();
+    expect(resolveDatevPurchaseTaxKeys(merged).reverseCharge7).toBe('92');
+  });
+
+  it('rejects non-digit keys or invalid third-country account', () => {
+    expect(() =>
+      parseAccountingProfileSerializerParams({
+        datev: { purchaseTaxKeys: { intraCommunity19: '19a' } },
+      }),
+    ).toThrow(BadRequestException);
+    expect(() =>
+      parseAccountingProfileSerializerParams({
+        datev: { thirdCountryExpenseAccount: '35-50' },
       }),
     ).toThrow(BadRequestException);
   });

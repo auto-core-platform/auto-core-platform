@@ -29,6 +29,7 @@ import { RequestContextService } from '../common/services/request-context.servic
 import {
   SALE_STATE_CHANGED_MESSAGE,
   SELLABLE_STATUSES,
+  assertBuyerNotBlockedForInvoicing,
 } from './vehicle-sale.guards.js';
 import {
   computeSaleWarrantySnapshot,
@@ -180,6 +181,7 @@ export class VehicleSaleFinalizeService {
       tenantId,
       commitmentContext.ownership.siteId,
     );
+    assertBuyerNotBlockedForInvoicing(sale.customer);
     await this.sales.assertSellable(
       tenantId,
       sale.vehicle_id,

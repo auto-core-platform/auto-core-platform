@@ -13,6 +13,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { SafeTrans } from '@/lib/i18n'
 import { useSearchParams } from 'react-router-dom'
+import { AssumedTaxRateNotice } from './accounting-export-assumed-tax-rate-notice'
 import { AutoPreview } from './auto-preview'
 import { RzlDraftFormatNotice } from './rzl-draft-format-notice'
 import { LeftOutNotice, LeftOutRunDetail, generatedToastDescription } from './accounting-export-left-out'
@@ -105,6 +106,8 @@ function getBlockerSettingsTab(blocker: AccountingExportBlockerDto): string | nu
     case 'EXPORT_PERIOD_NOT_CLOSED':
       return 'finance'
     case 'ACCOUNTING_MAPPING_INCOMPLETE':
+    case 'PURCHASE_EXPORT_TAX_KEY_MISSING':
+    case 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING':
     case 'EXPORT_PROFILE_NOT_READY':
     case 'EXPORT_PROFILE_DISABLED':
       return 'legal-entities'
@@ -205,7 +208,7 @@ function ExportProfileSection({
   onSaveStatusChange: (status: DocumentSaveStatus) => void
 }) {
   if (hidden) return null
-  return <LegalEntityAccountingProfileForm entity={entity} onSaveStatusChange={onSaveStatusChange} />
+  return <LegalEntityAccountingProfileForm key={entity.id} entity={entity} onSaveStatusChange={onSaveStatusChange} />
 }
 
 /** Quick select whose fiscal year start follows the backend: profile month, else tenant finance settings, else January. */
@@ -774,7 +777,7 @@ export function AccountingExportSettingsPanel({
                   const settingsTab = getBlockerSettingsTab(blocker)
                   return (
                     <li
-                      key={`${blocker.code}-${blocker.documentId ?? index}`}
+                      key={`${blocker.code}-${blocker.documentId ?? 'period'}-${index}`}
                       className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
                     >
                       <p>{getErrorMessage({ data: blocker })}</p>
@@ -797,6 +800,8 @@ export function AccountingExportSettingsPanel({
               </ul>
             </div>
           ) : null}
+
+          <AssumedTaxRateNotice billNumbers={preview.assumedTaxRateBillNumbers} />
 
           <LeftOutNotice
             count={preview.leftOut.documentCount}

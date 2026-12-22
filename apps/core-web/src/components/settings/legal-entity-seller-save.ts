@@ -28,10 +28,49 @@ type SaveSellerSnapshotArgs<T extends SellerValidatedValues, TResult> = {
   country: 'AT' | 'DE'
   /** Fields the server already rejected; they are not sent again until edited. */
   serverErrors?: SellerFieldErrors
-  /** Invalid fields outside the validated set (required fields); they keep their saved value too. */
-  keepSaved?: ReadonlyArray<keyof T>
   send: (sendable: T) => Promise<TResult>
   onServerIssues: (errors: SellerFieldErrors) => void
+}
+
+/** AUT-3391: the PATCH body carries only fields that differ from the saved state, so other people's changes stay. */
+export function changedFields<T extends { id: string }>(next: T, saved: T): Partial<T> & { id: string } {
+  const changes = Object.entries(next).filter(([key, value]) => !Object.is(value, saved[key as keyof T]))
+  return { ...(Object.fromEntries(changes) as Partial<T>), id: next.id }
+}
+
+/**
+ * Takes the server state over for every field the user neither changed nor typed in since sending. Changed fields
+ * keep their text, except the `normalized` ones the server rewrites.
+ */
+export function adoptServerState<T extends Record<string, string>>({
+  current,
+  sent,
+  saved,
+  server,
+  normalized,
+}: {
+  current: T
+  sent: T
+  saved: T
+  server: T
+  normalized: readonly (keyof T)[]
+}): T {
+  const next = { ...current }
+  for (const key of Object.keys(server) as (keyof T)[]) {
+    const unchanged = sent[key] === saved[key]
+    if (current[key] === sent[key] && (unchanged || normalized.includes(key))) next[key] = server[key]
+  }
+  return next
+}
+
+/** Runs the tasks one after the other, so each one compares against the result of the one before. */
+export function createSaveQueue() {
+  let last: Promise<unknown> = Promise.resolve()
+  return <TResult>(task: () => Promise<TResult>): Promise<TResult> => {
+    const result = last.then(task, task)
+    last = result
+    return result
+  }
 }
 
 /**
@@ -43,14 +82,12 @@ export async function saveSellerSnapshot<T extends SellerValidatedValues, TResul
   saved,
   country,
   serverErrors = {},
-  keepSaved = [],
   send,
   onServerIssues,
 }: SaveSellerSnapshotArgs<T, TResult>): Promise<{ sent: T; result: TResult } | null> {
   let blocked = { ...serverErrors, ...validateSellerFields(snapshot, country) }
   for (let attempt = 0; ; attempt += 1) {
     const sent = withoutInvalidFields(snapshot, saved, blocked)
-    for (const field of keepSaved) sent[field] = saved[field]
     if (JSON.stringify(sent) === JSON.stringify(saved)) return null
     try {
       return { sent, result: await send(sent) }

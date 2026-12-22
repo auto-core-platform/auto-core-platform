@@ -66,6 +66,7 @@ export function SalesOrderLinesEditor({
       <SalesOrderLinesCard
         form={form}
         lines={lines}
+        orderId={order.id}
         initialSkus={initialSkus}
         picks={{
           storedItems,
