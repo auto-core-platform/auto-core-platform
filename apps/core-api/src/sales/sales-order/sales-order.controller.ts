@@ -28,6 +28,10 @@ import {
   IDEMPOTENCY_KEY_HEADER,
 } from '../../customer/customer-create-idempotency.service.js';
 import { SalesOrderService } from './sales-order.service.js';
+import { SalesOrderPartsService } from './sales-order-parts.service.js';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
+import { ApiPaginatedResponse } from '../../common/dto/paginated-response.dto.js';
+import { InventoryItemResponseDto } from '../../inventory/dto/inventory-response.dto.js';
 import { salesOrderBarcode } from './sales-order-barcode.js';
 import { SalesOrderListService } from './sales-order-list.service.js';
 import { salesOrderStatusQueryFilter } from './sales-order-list-cursor.js';
@@ -62,6 +66,7 @@ export class SalesOrderController {
     private readonly salesOrderService: SalesOrderService,
     private readonly salesOrderList: SalesOrderListService,
     private readonly createIdempotency: CustomerCreateIdempotencyService,
+    private readonly orderParts: SalesOrderPartsService,
   ) {}
 
   @Post()
@@ -287,6 +292,19 @@ export class SalesOrderController {
   async findOne(@Param('id') id: string) {
     const order = await this.salesOrderService.findOne(id);
     return { ...order, ...salesOrderBarcode(order.order_number) };
+  }
+
+  @Get(':id/parts')
+  @ApiOperation({
+    summary: "Part search with stock and bins of the order's site (AUT-3362)",
+  })
+  @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiPaginatedResponse(InventoryItemResponseDto)
+  searchParts(
+    @Param('id', ResourceIdPipe) id: string,
+    @Query('search') search?: string,
+  ) {
+    return this.orderParts.search(id, search);
   }
 
   @Patch(':id')

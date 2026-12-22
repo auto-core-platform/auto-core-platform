@@ -319,7 +319,7 @@ describe('CustomFieldsGdprService', () => {
     );
     expect(prisma.importJob.findMany).toHaveBeenCalledWith({
       where: { tenant_id: tenantId, entity_type: 'CUSTOMER' },
-      select: { id: true },
+      select: { id: true, source_system: true },
     });
     expect(prisma.customer.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({

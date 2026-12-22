@@ -103,6 +103,12 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'SalesOrderController.searchParts': op(
+    ['sales.order.update', 'stock.read'],
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'SalesOrderController.update': op('sales.order.update', BACK_OFFICE, 'site', [
     'business_state',
   ]),
