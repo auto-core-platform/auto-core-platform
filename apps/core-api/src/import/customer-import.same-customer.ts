@@ -9,10 +9,12 @@ type StoredRow = { row_no: number; normalized_json: Prisma.JsonValue };
 
 function chosenData(row: StoredRow, updateExisting: boolean) {
   const normalized = row.normalized_json as Record<string, unknown>;
-  const match = normalized.email_match as CustomerEmailMatch;
+  const match = normalized.email_match as Partial<CustomerEmailMatch> & {
+    vendor_id?: string;
+  };
   return {
     action: updateExisting ? ImportRowAction.UPDATE : ImportRowAction.SKIP,
-    entity_id: match.customer_id,
+    entity_id: match.customer_id ?? match.vendor_id ?? null,
     normalized_json: {
       ...normalized,
       email: match.email,
@@ -21,7 +23,7 @@ function chosenData(row: StoredRow, updateExisting: boolean) {
 }
 
 /**
- * Writes the Inhaber's "same customer" choice onto the dry-run rows, so apply and undo see an
+ * Writes the "same customer" or "same supplier" choice onto the dry-run rows, so apply and undo see an
  * ordinary row. Runs inside the apply-lock transaction of a job that still was a dry run: every
  * row is still its own customer then, so only the chosen rows differ and are written.
  */
