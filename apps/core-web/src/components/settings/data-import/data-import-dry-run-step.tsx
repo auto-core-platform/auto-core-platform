@@ -9,6 +9,7 @@ import { formatNumber } from '@/lib/format'
 
 import { DataImportDryRunRows } from './data-import-dry-run-rows'
 import type { SameCustomerChoice } from './data-import-email-match'
+import { DataImportSkippedColumns } from './data-import-skipped-columns'
 import {
   DataImportDryRunSupplierPanels,
   DataImportDryRunToolbar,
@@ -30,6 +31,7 @@ export type DataImportDryRunStepProps = {
   options: ImportWizardOptions
   onOptionsChange: (patch: Partial<ImportWizardOptions>) => void
   dryRunStale: boolean
+  skippedColumns: string[]
   priceJumps: {
     acceptAll: boolean
     acceptedRowNumbers: number[]
@@ -191,6 +193,8 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
           </Button>
         </div>
       ) : null}
+
+      <DataImportSkippedColumns columns={props.skippedColumns} />
 
       <div className="flex flex-wrap gap-2">
         {isExpiredOrPurged ? (
