@@ -65442,6 +65442,36 @@
           "customer_id"
         ]
       },
+      "OpenVehicleNoticeCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone_consent_allowed": {
+            "type": "boolean",
+            "description": "May this customer be called about this notice? Safety recalls always, campaigns only with phone consent."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone",
+          "email",
+          "phone_consent_allowed"
+        ]
+      },
       "OpenVehicleNoticeOrderDto": {
         "type": "object",
         "properties": {
@@ -65554,6 +65584,16 @@
           "vehicle": {
             "$ref": "#/components/schemas/OpenVehicleNoticeVehicleDto"
           },
+          "customer": {
+            "nullable": true,
+            "description": "Customer of the vehicle; null for stock or unassigned ones.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenVehicleNoticeCustomerDto"
+              }
+            ]
+          },
           "open_order": {
             "nullable": true,
             "description": "Newest open workshop order of the vehicle at the active site, if any",
@@ -65584,6 +65624,7 @@
           "createdAt",
           "updatedAt",
           "vehicle",
+          "customer",
           "open_order"
         ]
       },
