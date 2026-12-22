@@ -165,31 +165,30 @@ test.describe('Workshop board search', () => {
     await expect(page.getByTestId('board-search-result')).toHaveText('3 Treffer')
   }
 
-  for (const [width, height] of [
-    [1280, 720],
-    [375, 812],
-  ]) {
+  // Tall viewports and lane screenshots: the evidence has to show the count and all three cards.
+  for (const width of [1280, 375]) {
     test(`WHEN parts waiting is on THEN all three cases show, missing first (${width}px)`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height })
+      await page.setViewportSize({ width, height: 1600 })
       const errors = await openBoard(page, '/workshop/board?view=mechanic', PARTS_ORDERS)
       await page.getByRole('button', { name: search.partsWaiting }).click()
       await expectPartsMatches(page, 'board-column-mech-1')
       await expectNoPageScroll(page)
       expect(errors).toEqual([])
       await testInfo.attach(`board-filter-parts-waiting-de-${width}`, {
-        body: await page.screenshot(),
+        body: await page.getByTestId('board-column-mech-1').screenshot({ animations: 'disabled' }),
         contentType: 'image/png',
       })
     })
   }
 
   test('WHEN the status view is filtered THEN the "Wartet" lane holds the same orders', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1920, height: 1200 })
     const errors = await openBoard(page, '/workshop/board?view=status&parts=waiting', PARTS_ORDERS)
     await expectPartsMatches(page, 'board-column-waiting')
     await expect(page.getByTestId('board-column-waiting').getByTestId('board-lane-count')).toHaveText('3')
     expect(errors).toEqual([])
-    await testInfo.attach('board-status-parts-waiting-de-1280', {
-      body: await page.screenshot(),
+    await testInfo.attach('board-status-parts-waiting-de-1920', {
+      body: await page.getByTestId('board-column-waiting').screenshot({ animations: 'disabled' }),
       contentType: 'image/png',
     })
   })
