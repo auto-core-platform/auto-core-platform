@@ -14,6 +14,7 @@ import {
 import type { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js';
 import { assertEstimateApprovedOrAcknowledged } from '../workshop/workshop-estimate-approval-gate.js';
 import { assertTaskPartsComplete } from '../parts-requisition/task-parts-conflict.js';
+import { assertPickerlChecklistComplete } from '../workshop/workshop-inspection-completion.gate.js';
 
 export const MECHANIC_TASK_PARTS_OPEN = 'MECHANIC_TASK_PARTS_OPEN';
 
@@ -291,6 +292,7 @@ export async function completeLaborAndTask(
     MECHANIC_TASK_PARTS_OPEN,
     'Task cannot be completed while part lines are still open.',
   );
+  await assertPickerlChecklistComplete(tx, tenantId, taskId);
   await assertEstimateGateForLastTask(tx, params);
 
   if (openEntryId) {

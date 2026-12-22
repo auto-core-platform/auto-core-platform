@@ -588,6 +588,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SITE_DEACTIVATION_BLOCKED',
   // The mechanic task detail names the open part lines; the complete button is disabled with the same gate.
   'MECHANIC_TASK_PARTS_OPEN',
+  // AUT-3190: the §57a checklist is incomplete; the complete dialog shows the same counts.
+  'WORKSHOP_INSPECTION_ITEMS_OPEN',
+  'WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING',
   // Leave booking gates (AUT-1415). The leave dialog shows the message inline.
   'LEAVE_END_BEFORE_START',
   'LEAVE_SPANS_TWO_YEARS',
@@ -1578,6 +1581,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
+  // AUT-3190: number of checklist points without a verdict.
+  WORKSHOP_INSPECTION_ITEMS_OPEN: ['open'],
   // The task the mechanic is already clocked in on, so the client can offer to switch.
   LABOR_ENTRY_ALREADY_OPEN: ['runningTaskId'],
   // Comma-joined part lines (number, description, quantity) that block completing a workshop task.
