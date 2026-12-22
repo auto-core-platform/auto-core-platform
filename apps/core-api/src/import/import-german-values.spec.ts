@@ -13,7 +13,8 @@ describe('import German values (AUT-3481)', () => {
     ['12,50', 12.5],
     ['12.50', 12.5],
     ['1.234,56', 1234.56],
-    ['1.200', 1200],
+    ['1.200', 1.2],
+    ['1.250', 1.25],
     ['1.234.567', 1234567],
     ['1200', 1200],
     ['0', 0],
@@ -21,7 +22,7 @@ describe('import German values (AUT-3481)', () => {
     expect(parseImportAmount(raw)).toBe(expected);
   });
 
-  it.each(['', 'abc', '-1,00', '+1', '12,345', '0.500', '1,2,3', '12 €'])(
+  it.each(['', 'abc', '-1,00', '+1', '12,345', '12.345', '0.500', '1,2,3', '12 €'])(
     'rejects the amount "%s"',
     (raw) => {
       expect(parseImportAmount(raw)).toBeNull();

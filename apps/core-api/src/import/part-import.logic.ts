@@ -12,6 +12,7 @@ import {
   CATALOG_ITEM_SKU_MAX_LENGTH,
 } from '../inventory/dto/inventory-item-text.js';
 import {
+  isSameImportUnit,
   normalizeImportUnit,
   parseImportAmount,
 } from './import-german-values.js';
@@ -463,7 +464,7 @@ function isPartRecordEqual(
   const comparableExisting: Record<string, unknown> = {
     sku: existing.sku,
     name: existing.name,
-    unit: existing.unit,
+    unit: isSameImportUnit(existing.unit, row.unit) ? row.unit : existing.unit,
     cost_price: existing.cost_price,
     retail_price: existing.retail_price,
     ean: existing.ean,

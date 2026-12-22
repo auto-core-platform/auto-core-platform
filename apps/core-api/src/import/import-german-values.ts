@@ -6,13 +6,19 @@ import { parseGermanNumber } from './number-parse.util.js';
  * accepting the program code, so canonical files are read as before.
  */
 
-/** "1.200" or "12.500": dots that only group thousands. */
-const THOUSANDS_ONLY = /^[1-9]\d{0,2}(\.\d{3})+$/;
+/** "1.234.567": repeated dots can only group thousands. */
+const REPEATED_THOUSANDS = /^[1-9]\d{0,2}(\.\d{3}){2,}$/;
+/**
+ * "1.250": a single dot the number format check (AUT-3475) has left as a decimal point.
+ * With a closing zero it is an exact 2-decimal amount.
+ */
+const DECIMAL_WITH_CLOSING_ZERO = /^[1-9]\d{0,2}\.\d{2}0$/;
 
-/** Non-negative amount with at most 2 decimals ("12,50", "1.234,56", "1.200", "12.50"), or null. */
+/** Non-negative amount with at most 2 decimals ("12,50", "1.234,56", "12.50"), or null. */
 export function parseImportAmount(raw: string): number | null {
   const text = raw.trim();
-  if (THOUSANDS_ONLY.test(text)) return Number(text.replace(/\./g, ''));
+  if (REPEATED_THOUSANDS.test(text)) return Number(text.replace(/\./g, ''));
+  if (DECIMAL_WITH_CLOSING_ZERO.test(text)) return Number(text);
   if (/^[+-]/.test(text) || /[.,]\d{3,}$/.test(text)) return null;
   return parseGermanNumber(text);
 }
@@ -99,6 +105,11 @@ const UNIT_ALIASES: Record<string, string> = {
 /** Catalog unit code for a German unit word; other input stays as it is. */
 export function normalizeImportUnit(raw: string): string {
   return lookup(UNIT_ALIASES, raw) ?? raw;
+}
+
+/** "Stk" stored by an earlier import and "pcs" from this file are one unit. */
+export function isSameImportUnit(stored: string, next: string): boolean {
+  return normalizeImportUnit(stored) === normalizeImportUnit(next);
 }
 
 const SEASON_ALIASES: Record<string, TyreSeason> = {
