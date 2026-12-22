@@ -184,4 +184,20 @@ describe('workshop-capacity.occupancy (AUT-3824)', () => {
       });
     },
   );
+
+  it.each(['2026-10-19', '2026-12-22'])(
+    'compares a past week with the appointment alone when today is %s',
+    (today) => {
+      const [, tuesday] = cells(
+        [
+          order('2026-10-13T06:00:00Z', '2026-10-13T16:00:00Z', '10', {
+            status: 'IN_PROGRESS',
+          }),
+        ],
+        { today, now: new Date(`${today}T08:00:00Z`) },
+      );
+
+      expect(tuesday).toMatchObject({ bookedHours: 9, overloadHours: 1 });
+    },
+  );
 });

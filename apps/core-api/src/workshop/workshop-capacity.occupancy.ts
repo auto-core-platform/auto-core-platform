@@ -55,9 +55,11 @@ export function withBayOccupancy(
     start: held.window.start > today.start ? held.window.start : today.start,
     end: held.window.end,
   };
-  const total = occupiedHours(
-    coveredDates([planned, heldFromToday], week).flatMap(onDay),
-  );
+  // A week without today shows no held time, so it must not dilute the excess.
+  const standing = week.dates.includes(week.today)
+    ? [planned, heldFromToday]
+    : [planned];
+  const total = occupiedHours(coveredDates(standing, week).flatMap(onDay));
   // An appointment outside the opening hours has no standing time to compare with.
   const excess = total.isZero()
     ? ZERO
