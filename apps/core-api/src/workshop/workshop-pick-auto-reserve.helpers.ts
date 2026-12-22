@@ -157,6 +157,7 @@ async function allocateReservations(
   tx: Prisma.TransactionClient,
   atp: AtpService,
   tenantId: string,
+  siteId: string,
   lineId: string,
   stocks: ReadonlyArray<StockCandidate & { available: Decimal }>,
   quantity: Decimal,
@@ -168,7 +169,8 @@ async function allocateReservations(
       break;
     }
     const slice = Decimal.min(remaining, stock.available);
-    await atp.reserveOnHand({ stockId: stock.id, quantity: slice }, tx);
+    // The site of the stocks (the order's site), which can differ from the session's active site (AUT-3191).
+    await atp.reserveOnHand({ stockId: stock.id, quantity: slice, siteId }, tx);
     const reservation = await tx.partsReservation.create({
       data: {
         tenant_id: tenantId,
@@ -210,11 +212,19 @@ async function reserveForLine(
       totalAvailable,
     );
   }
-  return allocateReservations(tx, atp, tenantId, line.id, stocks, missing);
+  return allocateReservations(
+    tx,
+    atp,
+    tenantId,
+    siteId,
+    line.id,
+    stocks,
+    missing,
+  );
 }
 
 /**
- * Reserves up to `quantity` of a catalog line from free stock at the active site: with too little free stock only
+ * Reserves up to `quantity` of a catalog line from free stock at the given site: with too little free stock only
  * the free part is booked (partial reservation) and the rest stays a Fehlmenge. Never reserves past the line
  * quantity or the free stock. Returns the new reservations (empty when not reserved).
  */
@@ -249,7 +259,15 @@ export async function tryReserveLineQuantity(
   if (reservable.lte(0)) {
     return [];
   }
-  return allocateReservations(tx, atp, tenantId, line.id, stocks, reservable);
+  return allocateReservations(
+    tx,
+    atp,
+    tenantId,
+    siteId,
+    line.id,
+    stocks,
+    reservable,
+  );
 }
 
 /**

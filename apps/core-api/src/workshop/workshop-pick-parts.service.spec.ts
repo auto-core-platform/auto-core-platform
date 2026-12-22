@@ -1217,7 +1217,11 @@ describe('WorkshopPickPartsService', () => {
 
     expect(mockAtpService.reserveOnHand).toHaveBeenCalledTimes(1);
     expect(mockAtpService.reserveOnHand).toHaveBeenCalledWith(
-      { stockId: 'stock-default', quantity: new Prisma.Decimal(2) },
+      {
+        stockId: 'stock-default',
+        quantity: new Prisma.Decimal(2),
+        siteId: 'site-1',
+      },
       mockPrisma,
     );
     expect(mockPrisma.partsReservation.create).toHaveBeenCalledWith({

@@ -553,7 +553,20 @@
       "complete": {
         "title": "Aufgabe abschließen?",
         "message": "Danach ist die Aufgabe erledigt und kann nicht mehr geöffnet werden.",
-        "confirm": "Ja, abschließen"
+        "confirm": "Ja, abschließen",
+        "checklistLoading": "Checkliste wird geladen",
+        "checklistFailed": "Checkliste nicht geladen. Seite neu laden.",
+        "openPoints": "{{open}} von {{total}} Punkten offen",
+        "allAnswered": "{{total}} Punkte beantwortet",
+        "defects_one": "{{count}} Mangel",
+        "defects_other": "{{count}} Mängel",
+        "goToOpen": "Zum offenen Punkt",
+        "noteMissing": "Beim Mangel fehlt die Notiz.",
+        "addNote": "Notiz ergänzen",
+        "defectLine": "Mangel: {{label}} – {{note}}",
+        "sendReport": "Befund an Berater senden",
+        "skipReport": "Ohne Meldung abschließen",
+        "uploading": "Foto wird noch hochgeladen"
       }
     }
   },

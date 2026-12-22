@@ -467,7 +467,7 @@
       "counterLines_other": "{{count}} lines",
       "counterEntries_one": "{{count}} entry",
       "counterEntries_other": "{{count}} entries",
-      "searchPlaceholder": "Search SKU, item or location…",
+      "searchPlaceholder": "Search SKU, EAN, OE, item or bin…",
       "filter": "Filter",
       "filters": {
         "all": "All",
@@ -477,6 +477,8 @@
         "implausible": "Conspicuous only"
       },
       "noMatches": "No matching lines.",
+      "notInCount": "Not in this stocktake. Add line?",
+      "addMissingLine": "Add line",
       "previous": "Previous",
       "next": "Next",
       "pageOf": "Page {{page}} of {{total}}",
@@ -612,6 +614,22 @@
       "balance": "Balance",
       "differences": "Differences",
       "uncounted": "Uncounted"
+    },
+    "queue": {
+      "offline": "No connection",
+      "waiting_one": "{{count}} quantity waiting",
+      "waiting_other": "{{count}} quantities waiting",
+      "sending_one": "Sending {{count}} quantity",
+      "sending_other": "Sending {{count}} quantities",
+      "failed_one": "{{count}} not saved",
+      "failed_other": "{{count}} not saved",
+      "lineWaiting": "Waiting: {{quantity}}",
+      "lineNotSaved": "Not saved: {{quantity}}",
+      "kept": "{{sku}} @ {{location}}: {{quantity}} waiting for connection",
+      "notSent": "No connection. Not saved.",
+      "discard": "Discard",
+      "waitingHintLabel": "About waiting quantities",
+      "waitingHint": "Waiting quantities stay on this device. They are sent once this stocktake is open with a connection."
     }
   },
   "stockTransfers": {
