@@ -651,6 +651,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/{id}/receipts/{receiptId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a goods receipt back (stock, order, reservation) */
+        post: operations["PurchaseController_reverseReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/receipts/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct delivery note number, date or note of a goods receipt */
+        patch: operations["PurchaseController_correctReceipt"];
+        trace?: never;
+    };
     "/api/purchase-orders/{id}/mark-as-sent": {
         parameters: {
             query?: never;
@@ -4440,7 +4474,7 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopController_handOverVehicle"];
-        delete?: never;
+        delete: operations["WorkshopController_revertVehicleHandover"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9455,10 +9489,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING) */
+        /** Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING, or SALES with the payment right) */
         get: operations["SettlementController_getSettlement"];
         put?: never;
-        /** Record a cash or card payment, full or part, on an issued invoice (OWNER/ADMIN) */
+        /** Record a cash or card payment, full or part, on an issued invoice (OWNER/ADMIN; SALES with the payment right) */
         post: operations["SettlementController_recordSettlement"];
         delete?: never;
         options?: never;
@@ -11660,6 +11694,12 @@ export interface components {
             purchase_order_item_id: string;
             quantity: number;
         };
+        PurchaseReceiptReversedResponseDto: {
+            /** Format: date-time */
+            at: string;
+            reason: string | null;
+            by: components["schemas"]["PurchaseReceiptUserResponseDto"] | null;
+        };
         PurchaseReceiptResponseDto: {
             id: string;
             delivery_note_number: string | null;
@@ -11670,6 +11710,28 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             lines: components["schemas"]["PurchaseReceiptLineResponseDto"][];
+            /** @description Set when the receipt was taken back. */
+            reversed: components["schemas"]["PurchaseReceiptReversedResponseDto"] | null;
+            /**
+             * @description Why the receipt cannot be reversed; null when it can.
+             * @enum {string|null}
+             */
+            reversal_block: "PURCHASE_RECEIPT_ALREADY_REVERSED" | "PURCHASE_ORDER_CANCELLED_READ_ONLY" | "PURCHASE_RECEIPT_REVERSAL_UNLINKED" | "PURCHASE_RECEIPT_REVERSAL_INVOICED" | "PURCHASE_RECEIPT_REVERSAL_CONSUMED" | null;
+        };
+        ReversePurchaseReceiptDto: {
+            /** @description Why the goods receipt is taken back (mandatory). Shown in the order history with the user. */
+            reason: string;
+        };
+        CorrectPurchaseReceiptDto: {
+            /** @description Empty clears it. */
+            deliveryNoteNumber?: string;
+            /**
+             * @description YYYY-MM-DD.
+             * @example 2026-12-09
+             */
+            receivedOn?: string;
+            /** @description Empty clears it. */
+            note?: string;
         };
         CancelPurchaseOrderDto: {
             /** @description Why the order is cancelled (mandatory). Shown in the order history with the user. */
@@ -11693,7 +11755,7 @@ export interface components {
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         /** @enum {string} */
-        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED";
+        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ORDER_CANCELLED" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED" | "RECEIPT_DELIVERY_NOTE_CORRECTED" | "RECEIPT_DATE_CORRECTED" | "RECEIPT_NOTE_CORRECTED";
         PurchaseOrderHistoryActorDto: {
             userId: string | null;
             name: string | null;
@@ -11709,11 +11771,11 @@ export interface components {
             itemId: string | null;
             /** @description SKU and name of the line, when the line is known. */
             itemLabel: string | null;
-            /** @description Old quantity or unit cost. Null when the event has no previous value. */
+            /** @description Old quantity, unit cost or receipt field. Null when the event has no previous value. */
             from: string | null;
-            /** @description New quantity or unit cost, or the quantity received (negative when reversed). */
+            /** @description New quantity, unit cost or receipt field, or the quantity received (negative when reversed). */
             to: string | null;
-            /** @description Reason given when the order was cancelled. */
+            /** @description Reason given when the order was cancelled or a goods receipt reversed. */
             reason: string | null;
             /** @description True when a line was added, removed or changed after the order was sent. */
             afterSent: boolean;
@@ -12909,7 +12971,7 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "INTERVAL_FROM_INSPECTION";
+        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "ANNUAL_VEHICLE" | "INTERVAL_FROM_INSPECTION";
         PickerlNextSuggestionDto: {
             /**
              * @description Inspection date (UTC)
@@ -13008,6 +13070,13 @@ export interface components {
             /** @description Workshop order that already carries the campaign task. */
             workshop_order_id: string | null;
         };
+        CustomerHistoryMetaDto: {
+            page: number;
+            pageSize: number;
+            totalCount: number;
+            pageCount: number;
+            hasMore: boolean;
+        };
         /** @enum {string} */
         PickerlHideReason: "DEREGISTERED" | "SOLD_OR_OTHER_KEEPER" | "OTHER_WORKSHOP" | "CUSTOMER_DECLINED";
         PickerlHiddenDto: {
@@ -13056,6 +13125,8 @@ export interface components {
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
+            /** @description Pickerl due every year (AUT-3664). */
+            pickerl_annual?: boolean;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -13070,6 +13141,10 @@ export interface components {
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
             /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
             open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** @description Detail only: paging of the workshop order history. */
+            workshop_orders_meta?: components["schemas"]["CustomerHistoryMetaDto"];
+            /** @description Detail only: paging of the invoice history. */
+            invoices_meta?: components["schemas"]["CustomerHistoryMetaDto"];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -13758,13 +13833,6 @@ export interface components {
             status: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
             date: string;
             total_gross: string;
-        };
-        CustomerHistoryMetaDto: {
-            page: number;
-            pageSize: number;
-            totalCount: number;
-            pageCount: number;
-            hasMore: boolean;
         };
         CustomerBillToSummaryDto: {
             id: string;
@@ -15811,6 +15879,8 @@ export interface components {
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
+            /** @description Pickerl due every year (AUT-3664). */
+            pickerl_annual?: boolean;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -15825,6 +15895,10 @@ export interface components {
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
             /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
             open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** @description Detail only: paging of the workshop order history. */
+            workshop_orders_meta?: components["schemas"]["CustomerHistoryMetaDto"];
+            /** @description Detail only: paging of the invoice history. */
+            invoices_meta?: components["schemas"]["CustomerHistoryMetaDto"];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -15897,6 +15971,8 @@ export interface components {
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
+            /** @description Pickerl due every year (AUT-3664). */
+            pickerl_annual?: boolean;
             emission_class?: string | null;
             customer: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -15911,6 +15987,10 @@ export interface components {
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
             /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
             open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** @description Detail only: paging of the workshop order history. */
+            workshop_orders_meta?: components["schemas"]["CustomerHistoryMetaDto"];
+            /** @description Detail only: paging of the invoice history. */
+            invoices_meta?: components["schemas"]["CustomerHistoryMetaDto"];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -15969,6 +16049,8 @@ export interface components {
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
+            /** @description Pickerl due every year (AUT-3664). */
+            pickerl_annual?: boolean;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -15983,6 +16065,10 @@ export interface components {
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
             /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
             open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** @description Detail only: paging of the workshop order history. */
+            workshop_orders_meta?: components["schemas"]["CustomerHistoryMetaDto"];
+            /** @description Detail only: paging of the invoice history. */
+            invoices_meta?: components["schemas"]["CustomerHistoryMetaDto"];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -16175,6 +16261,11 @@ export interface components {
             scheduledStartAt?: string | null;
             /** Format: date-time */
             scheduledEndAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Pickup time promised to the customer (AUT-3739).
+             */
+            pickupPromisedAt?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -16190,6 +16281,11 @@ export interface components {
              * @description Last order update, used as the completion time.
              */
             completedAt: string;
+            /**
+             * Format: date-time
+             * @description Pickup time promised to the customer (AUT-3739).
+             */
+            pickupPromisedAt?: string | null;
         };
         BoardActiveResponseDto: {
             data: components["schemas"]["BoardOrderDto"][];
@@ -18077,15 +18173,15 @@ export interface components {
             model?: string;
             year?: number;
             engine_code?: string;
-            plate?: string;
-            color?: string;
-            mileage?: number;
-            key_number?: string;
-            registration_certificate_no?: string;
+            plate?: string | null;
+            color?: string | null;
+            mileage?: number | null;
+            key_number?: string | null;
+            registration_certificate_no?: string | null;
             /** Format: date */
-            first_registration_date?: string;
-            fuel_type?: string;
-            power_kw?: number;
+            first_registration_date?: string | null;
+            fuel_type?: string | null;
+            power_kw?: number | null;
             purchase_price?: number;
             location_id?: Record<string, never>;
             /** @description Target site ID to retarget vehicle purchase to (DRAFT only) */
@@ -18169,6 +18265,8 @@ export interface components {
             first_registration_date?: string;
             plate?: string;
             color?: string;
+            /** @description Confirms that the known vehicle with this VIN is taken over although its data, owner, plate or mileage differ or it has open orders. */
+            confirm_stock_data_overwrite?: boolean;
         };
         CorrectGewaehrleistungSnapshotDto: {
             reason: string;
@@ -18318,7 +18416,11 @@ export interface components {
             inventory_role: "USED" | "NEW" | "DEMO" | null;
             invoice_id: string;
             invoice_number: string | null;
+            /** @description Invoice date; on a credit note row the credit note date. */
             invoice_date: string;
+            /** @description Set on a credit note minus row (negative amounts). */
+            credit_note_id: string | null;
+            credit_note_number: string | null;
             sale_price: string;
             cost_basis_snapshot: string | null;
             gross_margin_eur: string | null;
@@ -19939,6 +20041,8 @@ export interface components {
             nova_class?: "NOT_SET" | "STANDARD" | "ELECTRIC_EXEMPT" | "OTHER" | null;
             /** @description Emission class (e.g. Euro 6d) */
             emission_class?: string | null;
+            /** @description Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t). */
+            pickerl_annual?: boolean;
             make: string;
             model: string;
             year: number;
@@ -20030,6 +20134,8 @@ export interface components {
             nova_class?: "NOT_SET" | "STANDARD" | "ELECTRIC_EXEMPT" | "OTHER" | null;
             /** @description Emission class (e.g. Euro 6d) */
             emission_class?: string | null;
+            /** @description Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t). */
+            pickerl_annual?: boolean;
             make?: string;
             model?: string;
             year?: number;
@@ -20153,6 +20259,14 @@ export interface components {
             inventory_role: components["schemas"]["VehicleInventoryRole"];
             customer_id: string | null;
         };
+        OpenVehicleNoticeCustomerDto: {
+            id: string;
+            name: string;
+            phone: string | null;
+            email: string | null;
+            /** @description May this customer be called about this notice? Safety recalls always, campaigns only with phone consent. */
+            phone_consent_allowed: boolean;
+        };
         OpenVehicleNoticeOrderDto: {
             id: string;
             order_number: string;
@@ -20184,6 +20298,8 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             vehicle: components["schemas"]["OpenVehicleNoticeVehicleDto"];
+            /** @description Customer of the vehicle; null for stock or unassigned ones. */
+            customer: components["schemas"]["OpenVehicleNoticeCustomerDto"] | null;
             /** @description Newest open workshop order of the vehicle at the active site, if any */
             open_order: components["schemas"]["OpenVehicleNoticeOrderDto"] | null;
         };
@@ -21299,6 +21415,7 @@ export interface components {
             lastName?: string | null;
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
+            canCollectPayment: boolean;
             /**
              * @description INVITED until the first sign-in; null when the status is unknown.
              * @enum {string|null}
@@ -21337,6 +21454,7 @@ export interface components {
             lastName?: string | null;
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
+            canCollectPayment: boolean;
             /**
              * @description INVITED until the first sign-in; null when the status is unknown.
              * @enum {string|null}
@@ -21357,6 +21475,8 @@ export interface components {
         UpdateTenantMemberDto: {
             role?: components["schemas"]["TenantMemberRole"];
             isActive?: boolean;
+            /** @description Right to collect cash and card payments; only kept for SALES members. */
+            canCollectPayment?: boolean;
         };
         BayResponseDto: {
             /** Format: uuid */
@@ -26331,6 +26451,54 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PurchaseReceiptResponseDto"][];
                 };
+            };
+        };
+    };
+    PurchaseController_reverseReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReversePurchaseReceiptDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PurchaseController_correctReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectPurchaseReceiptDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -33499,6 +33667,25 @@ export interface operations {
             };
         };
     };
+    WorkshopController_revertVehicleHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopOrderRescheduleNoticeController_record: {
         parameters: {
             query?: never;
@@ -37807,7 +37994,10 @@ export interface operations {
     };
     VehicleController_findOne: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page of the workshop order and invoice history (20 each). */
+                historyPage?: number;
+            };
             header?: never;
             path: {
                 id: string;

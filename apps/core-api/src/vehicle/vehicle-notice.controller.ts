@@ -33,6 +33,7 @@ import {
   VehicleNoticeResponseDto,
   VehicleNoticesResponseDto,
 } from './dto/vehicle-notice.dto.js';
+import { VehicleNoticeContactService } from './vehicle-notice-contact.service.js';
 import { VehicleNoticeService } from './vehicle-notice.service.js';
 
 @ApiTags('Vehicles')
@@ -42,6 +43,7 @@ export class VehicleNoticeController {
   constructor(
     private readonly notices: VehicleNoticeService,
     private readonly siteContext: SiteContextService,
+    private readonly contacts: VehicleNoticeContactService,
   ) {}
 
   @Get('vehicle-notices/open/makes')
@@ -60,7 +62,8 @@ export class VehicleNoticeController {
   @ApiOkResponse({ type: OpenVehicleNoticesResponseDto })
   async listOpen(@Query() query: ListOpenVehicleNoticesQueryDto) {
     const activeSiteId = await this.siteContext.resolveSiteId();
-    return this.notices.listOpen(query, activeSiteId);
+    const list = await this.notices.listOpen(query, activeSiteId);
+    return { ...list, data: await this.contacts.withContact(list.data) };
   }
 
   @Get('vehicles/:vehicleId/notices')

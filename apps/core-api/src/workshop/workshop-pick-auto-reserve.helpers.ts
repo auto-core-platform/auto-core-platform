@@ -441,6 +441,9 @@ export async function calculatePickAvailability(
                 in: [
                   PartsReservationStatus.OPEN,
                   PartsReservationStatus.ORDERED,
+                  // Received or issued, no longer "ordered": counts as delivered below (AUT-3283).
+                  PartsReservationStatus.STAGED,
+                  PartsReservationStatus.FULFILLED,
                 ],
               },
             },
@@ -490,13 +493,18 @@ export async function calculatePickAvailability(
     const onHand = line.parts_reservations.filter(
       (reservation) => reservation.kind === PartsReservationKind.ON_HAND,
     );
+    const requisitioned = line.parts_reservations.filter(
+      (reservation) => reservation.kind === PartsReservationKind.REQUISITION,
+    );
+    const isDelivered = (reservation: { status: PartsReservationStatus }) =>
+      reservation.status === PartsReservationStatus.STAGED ||
+      reservation.status === PartsReservationStatus.FULFILLED;
+    const delivered = requisitioned.filter(isDelivered);
     const ordered = summarizeOrdered(
-      line.parts_reservations.filter(
-        (reservation) => reservation.kind === PartsReservationKind.REQUISITION,
-      ),
+      requisitioned.filter((reservation) => !isDelivered(reservation)),
     );
     // Returned parts left the tote again but stay counted in quantity_received (AUT-3125).
-    const received = onHand.reduce(
+    const received = [...onHand, ...delivered].reduce(
       (sum, reservation) =>
         sum.add(
           Decimal.max(
