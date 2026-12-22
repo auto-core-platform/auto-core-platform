@@ -52127,6 +52127,12 @@
             "type": "string",
             "nullable": true
           },
+          "pickupPromisedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Pickup time promised to the customer (AUT-3739)."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -52172,6 +52178,12 @@
             "format": "date-time",
             "type": "string",
             "description": "Last order update, used as the completion time."
+          },
+          "pickupPromisedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Pickup time promised to the customer (AUT-3739)."
           }
         },
         "required": [

@@ -10,6 +10,7 @@ import {
   type WorkOrderHandoverActionContext,
 } from '@/features/actions/work-order-handover-actions'
 import { InfoHint } from '@/components/ui/info-hint'
+import { PickupPromise } from '@/components/workshop/PickupPromise'
 import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { workshopBoardColumnClassName } from './workshop-board-column-styles'
@@ -68,6 +69,7 @@ export function WorkshopBoardCompletedSection({
                 {joinLabelParts([order.vehicle.plate ? formatVehicleLabel(order.vehicle) : '', order.orderNumber, name])}
               </p>
               {readyLabel && <p className="text-xs text-foreground mt-1">{readyLabel}</p>}
+              <PickupPromise status="COMPLETED" pickupPromisedAt={order.pickupPromisedAt} />
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Link
                   to={`/workshop/orders/${order.id}`}
