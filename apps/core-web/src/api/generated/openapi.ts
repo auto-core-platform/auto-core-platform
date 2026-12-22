@@ -11994,6 +11994,26 @@ export interface components {
             /** @example 10.000 */
             quantity: string;
         };
+        ShortageOtherSiteStockDto: {
+            /** Format: uuid */
+            siteId: string;
+            /** @example Wien */
+            siteName: string;
+            /** @example 5 */
+            freeQuantity: string;
+        };
+        ShortageOpenTransferDto: {
+            /** Format: uuid */
+            transferId: string;
+            /** @example TR-2026-0018 */
+            transferNumber: string;
+            /** @example Wien */
+            fromSiteName: string;
+            /** @enum {string} */
+            status: "REQUESTED" | "APPROVED" | "SHIPPED";
+            /** @example 2 */
+            quantity: string;
+        };
         PartsShortageResponseDto: {
             /** Format: uuid */
             workshopOrderId: string;
@@ -12055,6 +12075,12 @@ export interface components {
              */
             openOrderQuantity: string;
             openOrders: components["schemas"]["ShortageOpenOrderDto"][];
+            /** @description Stock unit of the catalog article. */
+            catalogItemUnit: string | null;
+            /** @description Free stock of the item at the other sites of the same legal entity (stock above zero only). */
+            otherSiteStock: components["schemas"]["ShortageOtherSiteStockDto"][];
+            /** @description Requested, approved or shipped stock transfers of the item to the active site for this workshop order. */
+            openTransfers: components["schemas"]["ShortageOpenTransferDto"][];
         };
         PartsRequisitionItemDto: {
             /** Format: uuid */

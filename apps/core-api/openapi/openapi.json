@@ -38241,6 +38241,64 @@
           "quantity"
         ]
       },
+      "ShortageOtherSiteStockDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteName": {
+            "type": "string",
+            "example": "Wien"
+          },
+          "freeQuantity": {
+            "type": "string",
+            "example": "5"
+          }
+        },
+        "required": [
+          "siteId",
+          "siteName",
+          "freeQuantity"
+        ]
+      },
+      "ShortageOpenTransferDto": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transferNumber": {
+            "type": "string",
+            "example": "TR-2026-0018"
+          },
+          "fromSiteName": {
+            "type": "string",
+            "example": "Wien"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "APPROVED",
+              "SHIPPED"
+            ]
+          },
+          "quantity": {
+            "type": "string",
+            "example": "2"
+          }
+        },
+        "required": [
+          "transferId",
+          "transferNumber",
+          "fromSiteName",
+          "status",
+          "quantity"
+        ]
+      },
       "PartsShortageResponseDto": {
         "type": "object",
         "properties": {
@@ -38348,6 +38406,25 @@
             "items": {
               "$ref": "#/components/schemas/ShortageOpenOrderDto"
             }
+          },
+          "catalogItemUnit": {
+            "type": "string",
+            "nullable": true,
+            "description": "Stock unit of the catalog article."
+          },
+          "otherSiteStock": {
+            "description": "Free stock of the item at the other sites of the same legal entity (stock above zero only).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortageOtherSiteStockDto"
+            }
+          },
+          "openTransfers": {
+            "description": "Requested, approved or shipped stock transfers of the item to the active site for this workshop order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortageOpenTransferDto"
+            }
           }
         },
         "required": [
@@ -38372,7 +38449,10 @@
           "freeQuantity",
           "reserveLocationId",
           "openOrderQuantity",
-          "openOrders"
+          "openOrders",
+          "catalogItemUnit",
+          "otherSiteStock",
+          "openTransfers"
         ]
       },
       "PartsRequisitionItemDto": {
