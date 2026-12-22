@@ -67,15 +67,21 @@ export function useVendors(
     })
 }
 
-export function useVendor<TVendor = Vendor>(id: string) {
-    return useQuery<TVendor | null, Error, TVendor | undefined>({
+export function vendorDetailQuery<TVendor = Vendor>(id: string) {
+    return {
         queryKey: vendorKeys.detail(id),
-        queryFn: async () => {
+        queryFn: async (): Promise<TVendor | null> => {
             const res = await fetchWithAuth(`${VENDORS_API}/${id}`)
             if (res.status === 404 || res.status === 400) return null
             if (!res.ok) throw new Error('Failed to fetch vendor')
             return res.json()
         },
+    }
+}
+
+export function useVendor<TVendor = Vendor>(id: string) {
+    return useQuery<TVendor | null, Error, TVendor | undefined>({
+        ...vendorDetailQuery<TVendor>(id),
         select: (vendor) => vendor ?? undefined,
         enabled: !!id,
     })

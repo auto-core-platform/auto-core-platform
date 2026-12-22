@@ -345,6 +345,10 @@
     "switchSiteFailed": "Standortwechsel fehlgeschlagen.",
     "pushLinkSiteRefused": "Der Link gehört zu einem Standort, auf den Sie keinen Zugriff haben.",
     "mechanicBadge": "Mechaniker",
+    "mechanicNotices": {
+      "newWork": "Neue Arbeit: {{title}}",
+      "partsReady": "Teile liegen bereit: {{title}}"
+    },
     "loading": "Laden…",
     "skipToMainContent": "Zum Hauptinhalt springen",
     "authInitTimedOut": {
@@ -553,6 +557,7 @@
       "calculateFailed": "NoVA-Berechnung fehlgeschlagen"
     },
     "purchaseInvoices": {
+      "assignLegalEntityFailed": "Rechtsträger konnte nicht gespeichert werden",
       "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
       "postFailed": "Eingangsrechnung konnte nicht gebucht werden",
       "updateFailed": "Eingangsrechnung konnte nicht gespeichert werden",

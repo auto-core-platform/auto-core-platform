@@ -55,10 +55,14 @@ function LeaveEditNoteField({ note, onChange, t }: { note: string; onChange: (va
         id='leave-edit-note'
         value={note}
         maxLength={500}
+        aria-describedby='leave-edit-note-hint'
         onChange={(e) => onChange(e.target.value)}
         className='min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring'
         placeholder={t('leave.bookingSheet.notePlaceholder')}
       />
+      <p id='leave-edit-note-hint' className='text-sm text-muted-foreground'>
+        {t('leave.bookingSheet.noteVisibilityHint')}
+      </p>
     </div>
   )
 }

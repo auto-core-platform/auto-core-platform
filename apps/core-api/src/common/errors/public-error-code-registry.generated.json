@@ -2110,12 +2110,20 @@
       "public": true,
       "params": []
     },
+    "INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE": {
       "public": true,
       "params": [
         "minDate",
         "maxDate"
       ]
+    },
+    "INVENTORY_COUNT_ENTRY_OUTDATED": {
+      "public": true,
+      "params": []
     },
     "INVENTORY_COUNT_FOUR_EYES_REQUIRED": {
       "public": true,
@@ -2958,6 +2966,10 @@
       "public": false,
       "params": []
     },
+    "MISSING_LEGAL_ENTITY": {
+      "public": false,
+      "params": []
+    },
     "MISSING_OWNERSHIP_EVIDENCE": {
       "public": false,
       "params": []
@@ -3135,6 +3147,10 @@
     },
     "PARKING_REAR": {
       "public": false,
+      "params": []
+    },
+    "PARTS_RETURN_LOCATION_UNAVAILABLE": {
+      "public": true,
       "params": []
     },
     "PART_NOT_AVAILABLE": {
@@ -3587,10 +3603,6 @@
       ]
     },
     "PURCHASE_RECEIPT_ITEMS_REQUIRED": {
-      "public": true,
-      "params": []
-    },
-    "PURCHASE_RECEIPT_LOCATION_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -5161,6 +5173,16 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_INSPECTION_ITEMS_OPEN": {
+      "public": true,
+      "params": [
+        "open"
+      ]
+    },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
       "public": true,
       "params": [
@@ -5235,6 +5257,10 @@
       "params": []
     },
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED": {
       "public": true,
       "params": []
     },

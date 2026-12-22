@@ -96,7 +96,10 @@ describe('membership role change when the audit insert fails', () => {
     };
     const systemPrisma = {
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue(membership),
+        findFirst: jest.fn(
+          (args?: { select?: { roleAssignments?: unknown } }) =>
+            Promise.resolve(args?.select?.roleAssignments ? null : membership),
+        ),
         findUnique: jest.fn().mockResolvedValue(null),
         findFirstOrThrow: jest.fn().mockResolvedValue(committedMembership),
         update,

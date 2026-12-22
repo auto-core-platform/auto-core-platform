@@ -25,8 +25,8 @@ export const purchaseInvoiceKeys = {
     cappedCounts: () => [...purchaseInvoiceKeys.all, 'capped-count'] as const,
     cappedCount: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.cappedCounts(), filters] as const,
     summary: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.all, 'summary', filters] as const,
-    duplicateCheck: (vendorId: string, number: string, excludeId?: string) =>
-        [...purchaseInvoiceKeys.all, 'duplicate-check', vendorId, number, excludeId ?? null] as const,
+    /** Which bill is being checked first, what else is known about it last: the hint keeps its result by the first part. */
+    duplicateCheck: (bill: string, details: string) => [...purchaseInvoiceKeys.all, 'duplicate-check', bill, details] as const,
     taxPolicy: () => [...purchaseInvoiceKeys.all, 'tax-policy'] as const,
     detail: (id: string) => [...purchaseInvoiceKeys.all, 'detail', id] as const,
     unbilledAll: () => [...purchaseInvoiceKeys.all, 'unbilled'] as const,
@@ -186,6 +186,27 @@ export function useUpdatePurchaseInvoice() {
                 signal,
             })
             if (!response.ok) return throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.updateFailed'))
+            return response.json() as Promise<PurchaseInvoice>
+        },
+        onSuccess: (data) => {
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
+        },
+    })
+}
+
+/** AUT-2882: sets the legal entity of a bill, also after posting. */
+export function useAssignPurchaseInvoiceLegalEntity() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'assign-legal-entity'],
+        mutationFn: async ({ id, legalEntityId }: { id: string, legalEntityId: string }) => {
+            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/legal-entity`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ legalEntityId }),
+            })
+            if (!response.ok) return throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.assignLegalEntityFailed'))
             return response.json() as Promise<PurchaseInvoice>
         },
         onSuccess: (data) => {

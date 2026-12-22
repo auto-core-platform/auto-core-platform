@@ -709,6 +709,7 @@ model LegalEntity {
   accountingProfile                LegalEntityAccountingProfile?
   financeSettings                  LegalEntityFinanceSettings?
   accountingExports                AccountingExport[]
+  purchaseInvoices                 PurchaseInvoice[]
   documentBrandProfile             DocumentBrandProfile?
   documentBrandAssets              DocumentBrandAsset[]
   documentBrandExtractions         DocumentBrandExtraction[]
@@ -4820,6 +4821,9 @@ model PurchaseInvoice {
   cancel_reason                    String?
   /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
   document_total                   Decimal?              @db.Decimal(10, 2)
+  /// AUT-2882 legal entity the bill belongs to (accounting export). Null = not assigned.
+  legal_entity_id                  String?
+  legal_entity                     LegalEntity?          @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
 
   /// AUT-1538 original supplier document (PDF/JPG/PNG). Replaceable while DRAFT only; the object itself is create-only.
   document_storage_bucket String?
@@ -4841,6 +4845,7 @@ model PurchaseInvoice {
   @@index([tenant_id])
   @@index([tenant_id, due_date, id])
   @@index([tenant_id, vendor_id, vendor_invoice_number_normalized])
+  @@index([tenant_id, legal_entity_id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")
   @@map("purchase_invoices")
@@ -6783,6 +6788,8 @@ model LaborEntry {
   @@index([workshop_task_id])
   @@index([employee_id])
   @@index([ended_at], map: "labor_entries_ended_at_idx")
+  // AUT-3189: partial unique index labor_entries_one_open_per_employee_key (tenant_id, employee_id)
+  // WHERE ended_at IS NULL lives in the migration; Prisma cannot express it.
   @@map("labor_entries")
 }
 

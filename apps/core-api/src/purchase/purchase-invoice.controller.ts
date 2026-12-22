@@ -42,6 +42,7 @@ import { PurchaseInvoiceDocumentService } from './purchase-invoice-document.serv
 import { PURCHASE_DOCUMENT_MAX_BYTES } from './purchase-invoice-document.helpers.js';
 import { PurchaseInvoiceService } from './purchase-invoice.service.js';
 import {
+  AssignPurchaseInvoiceLegalEntityDto,
   CreatePurchaseInvoiceDto,
   PostPurchaseInvoiceDto,
 } from './dto/create-purchase-invoice.dto.js';
@@ -63,6 +64,11 @@ import {
   PurchaseInvoiceCountQueryDto,
 } from './dto/find-purchase-invoices-query.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
+
+/** A repeated query parameter arrives as an array, whatever the declared type says: treated as not sent. */
+function singleQueryValue(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
 
 @UseGuards(PermissionGuard)
 @Controller('purchase-invoices')
@@ -93,7 +99,8 @@ export class PurchaseInvoiceController {
   @Get('duplicate-check')
   @ApiOperation({
     operationId: 'PurchaseInvoiceController_duplicateCheck',
-    summary: 'Existing bill of the vendor with the same vendor bill number',
+    summary:
+      'Existing bill of the vendor with the same or a similar vendor bill number',
   })
   @ApiQuery({ name: 'vendorId', required: true, schema: { type: 'string' } })
   @ApiQuery({
@@ -102,10 +109,16 @@ export class PurchaseInvoiceController {
     schema: { type: 'string' },
   })
   @ApiQuery({ name: 'excludeId', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'invoiceDate',
+    required: false,
+    schema: { type: 'string' },
+  })
+  @ApiQuery({ name: 'amount', required: false, schema: { type: 'string' } })
   @ApiOkResponse({
     schema: {
       type: 'object',
-      required: ['duplicate'],
+      required: ['duplicate', 'similar'],
       properties: {
         duplicate: {
           nullable: true,
@@ -116,6 +129,17 @@ export class PurchaseInvoiceController {
             vendorInvoiceNumber: { type: 'string' },
           },
         },
+        similar: {
+          nullable: true,
+          type: 'object',
+          required: ['id', 'vendorInvoiceNumber', 'invoiceDate', 'totalAmount'],
+          properties: {
+            id: { type: 'string' },
+            vendorInvoiceNumber: { type: 'string' },
+            invoiceDate: { type: 'string' },
+            totalAmount: { type: 'number' },
+          },
+        },
       },
     },
   })
@@ -123,11 +147,15 @@ export class PurchaseInvoiceController {
     @Query('vendorId') vendorId: string,
     @Query('vendorInvoiceNumber') vendorInvoiceNumber: string,
     @Query('excludeId') excludeId?: string,
+    @Query('invoiceDate') invoiceDate?: string,
+    @Query('amount') amount?: string,
   ) {
     return this.service.checkDuplicate(
-      vendorId ?? '',
-      vendorInvoiceNumber ?? '',
-      excludeId,
+      singleQueryValue(vendorId) ?? '',
+      singleQueryValue(vendorInvoiceNumber) ?? '',
+      singleQueryValue(excludeId),
+      singleQueryValue(invoiceDate),
+      singleQueryValue(amount),
     );
   }
 
@@ -264,6 +292,15 @@ export class PurchaseInvoiceController {
   @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
   update(@Param('id') id: string, @Body() updateDto: CreatePurchaseInvoiceDto) {
     return this.service.update(id, updateDto);
+  }
+
+  @Patch(':id/legal-entity')
+  @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
+  assignLegalEntity(
+    @Param('id') id: string,
+    @Body() dto: AssignPurchaseInvoiceLegalEntityDto,
+  ) {
+    return this.service.assignLegalEntity(id, dto.legalEntityId);
   }
 
   @Post(':id/document')

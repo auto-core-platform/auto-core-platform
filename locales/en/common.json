@@ -345,6 +345,10 @@
     "switchSiteFailed": "Failed to switch site.",
     "pushLinkSiteRefused": "The link belongs to a site you do not have access to.",
     "mechanicBadge": "Mechanic",
+    "mechanicNotices": {
+      "newWork": "New work: {{title}}",
+      "partsReady": "Parts are ready: {{title}}"
+    },
     "loading": "Loading…",
     "skipToMainContent": "Skip to main content",
     "authInitTimedOut": {
@@ -553,6 +557,7 @@
       "calculateFailed": "NoVA calculation failed"
     },
     "purchaseInvoices": {
+      "assignLegalEntityFailed": "Legal entity could not be saved",
       "createFailed": "Failed to create bill",
       "postFailed": "Purchase bill could not be posted",
       "updateFailed": "Failed to save bill",

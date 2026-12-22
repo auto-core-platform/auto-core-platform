@@ -1,0 +1,291 @@
+import { test, expect, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockWorkshopOrder } from './utils/mock-factories'
+import { mockWorkshopOrderDetail } from './utils/workshop-order-page-mocks'
+import { trackErrors } from './utils/track-errors'
+
+/**
+ * AUT-3124: Cancelling a workshop order with staged parts returns them to their origin bin
+ * (or default bin / dialog selection) instead of failing with 422 on the staging tote.
+ */
+test.use({ deviceScaleFactor: 2 })
+
+const ORDER_ID = 'order-cancel-staged'
+const ORDER_NUMBER = 'WO-2026-0070'
+
+const STAGED_TASKS = [
+  {
+    id: 'TASK-1',
+    title: 'Bremsen vorne',
+    done: false,
+    status: 'NOT_STARTED',
+    lineItems: [
+      {
+        id: 'line-1',
+        type: 'PART',
+        itemNo: '0 986 494 123',
+        description: 'Bremsbelagsatz',
+        qty: 2,
+        pickedQty: 2,
+        unitPrice: 45,
+        partExecutionStatus: 'STAGED',
+      },
+    ],
+    mechanicNotes: '',
+  },
+]
+
+const BINS = [
+  { id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01', type: 'bin', is_active: true },
+  { id: 'bin-b2', code: 'B-02', name: 'Regal B, Fach 02', type: 'bin', is_active: true },
+]
+
+async function setupStagedOrder(
+  page: Page,
+  options: {
+    preview: unknown
+    cancelResponse?: { status: number; body: unknown }
+  },
+) {
+  await mockWorkshopOrderDetail(page, {
+    id: ORDER_ID,
+    orderNumber: ORDER_NUMBER,
+    status: 'INTAKE',
+    tasks: STAGED_TASKS,
+  })
+
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/cancel-preview`), (route) =>
+    route.fulfill({ status: 200, json: options.preview }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+    route.fulfill({ status: 200, json: BINS }),
+  )
+
+  const cancelBodies: unknown[] = []
+  let current = createMockWorkshopOrder({
+    id: ORDER_ID,
+    order_number: ORDER_NUMBER,
+    status: 'INTAKE',
+    tasks: STAGED_TASKS,
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+    route.fulfill({ status: 200, json: current }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/cancel`), async (route) => {
+    const raw = route.request().postData()
+    cancelBodies.push(raw ? JSON.parse(raw) : null)
+    if (options.cancelResponse) {
+      return route.fulfill({ status: options.cancelResponse.status, json: options.cancelResponse.body })
+    }
+    current = createMockWorkshopOrder({
+      id: ORDER_ID,
+      order_number: ORDER_NUMBER,
+      status: 'CANCELLED',
+      tasks: STAGED_TASKS,
+    })
+    return route.fulfill({ status: 200, json: current })
+  })
+
+  return { cancelBodies }
+}
+
+async function openCancelDialog(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height })
+  await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+  await expect(page.getByRole('heading', { name: ORDER_NUMBER })).toBeVisible()
+  await page.getByTestId('order-status-trigger').click()
+  await page.getByTestId('order-status-item-workOrder.cancel').click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toBeVisible()
+  return dialog
+}
+
+test.describe('AUT-3124: cancel order with staged parts', () => {
+  for (const viewport of [
+    { name: '1280', width: 1280, height: 900 },
+    { name: '375', width: 375, height: 812 },
+  ]) {
+    test(`WHEN cancelling an order with staged parts THEN origin bin is shown and order cancels (${viewport.name})`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const { cancelBodies } = await setupStagedOrder(page, {
+        preview: {
+          stagedParts: [
+            {
+              reservationId: 'res-1',
+              lineItemId: 'line-1',
+              itemNo: '0 986 494 123',
+              description: 'Bremsbelagsatz',
+              quantity: 2,
+              unit: 'pcs',
+              originLocation: BINS[0],
+              defaultLocation: null,
+              resolvedLocation: BINS[0],
+              resolutionSource: 'origin',
+            },
+          ],
+        },
+      })
+
+      const dialog = await openCancelDialog(page, viewport.width, viewport.height)
+      await expect(dialog).toContainText('2 Stk. 0 986 494 123 zurück nach Regal A, Fach 01')
+      const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+      expect(fits, 'dialog overflows viewport').toBe(true)
+      await testInfo.attach(`aut3124-cancel-staged-dialog-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await dialog.getByRole('button', { name: 'Stornieren' }).click()
+      await expect(page.locator('header').filter({ hasText: ORDER_NUMBER })).toContainText('Storniert')
+      expect(cancelBodies).toEqual([{ returnLocations: [{ reservationId: 'res-1', locationId: 'bin-a1' }] }])
+      if (viewport.name === '1280') {
+        await testInfo.attach('aut3124-cancel-staged-done-de-1280', {
+          body: await page.locator('header').filter({ hasText: ORDER_NUMBER }).screenshot(),
+          contentType: 'image/png',
+        })
+      }
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('WHEN advisor changes the return bin in the dialog THEN the chosen bin is submitted', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const { cancelBodies } = await setupStagedOrder(page, {
+      preview: {
+        stagedParts: [
+          {
+            reservationId: 'res-1',
+            lineItemId: 'line-1',
+            itemNo: '0 986 494 123',
+            description: 'Bremsbelagsatz',
+            quantity: 2,
+            unit: 'pcs',
+            originLocation: BINS[0],
+            defaultLocation: null,
+            resolvedLocation: BINS[0],
+            resolutionSource: 'origin',
+          },
+        ],
+      },
+    })
+
+    const dialog = await openCancelDialog(page, 1280, 900)
+    await dialog.getByTestId('cancel-return-bin-res-1').click()
+    await page.getByRole('option', { name: /Regal B, Fach 02/ }).click()
+    await expect(dialog).toContainText('2 Stk. 0 986 494 123 zurück nach Regal B, Fach 02')
+    await testInfo.attach('aut3124-cancel-staged-bin-changed-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByRole('button', { name: 'Stornieren' }).click()
+    await expect(page.locator('header').filter({ hasText: ORDER_NUMBER })).toContainText('Storniert')
+    expect(cancelBodies).toEqual([{ returnLocations: [{ reservationId: 'res-1', locationId: 'bin-b2' }] }])
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN origin bin is missing or inactive THEN default bin is preselected with hint', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await setupStagedOrder(page, {
+      preview: {
+        stagedParts: [
+          {
+            reservationId: 'res-1',
+            lineItemId: 'line-1',
+            itemNo: '0 986 494 123',
+            description: 'Bremsbelagsatz',
+            quantity: 2,
+            unit: 'pcs',
+            originLocation: null,
+            defaultLocation: BINS[1],
+            resolvedLocation: BINS[1],
+            resolutionSource: 'default',
+          },
+        ],
+      },
+    })
+
+    const dialog = await openCancelDialog(page, 1280, 900)
+    await expect(dialog).toContainText('2 Stk. 0 986 494 123 zurück nach Regal B, Fach 02')
+    await expect(dialog).toContainText('Herkunftsplatz fehlt oder inaktiv – Standardplatz gewählt.')
+    await testInfo.attach('aut3124-cancel-staged-default-bin-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN neither origin nor default bin exists THEN confirm is disabled with DisabledReason until selected', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await setupStagedOrder(page, {
+      preview: {
+        stagedParts: [
+          {
+            reservationId: 'res-1',
+            lineItemId: 'line-1',
+            itemNo: '0 986 494 123',
+            description: 'Bremsbelagsatz',
+            quantity: 2,
+            unit: 'pcs',
+            originLocation: null,
+            defaultLocation: null,
+            resolvedLocation: null,
+            resolutionSource: 'none',
+          },
+        ],
+      },
+    })
+
+    const dialog = await openCancelDialog(page, 1280, 900)
+    const confirm = dialog.getByRole('button', { name: 'Stornieren' })
+    await expect(confirm).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Lagerplatz für bereitgelegte Teile wählen.')
+    await testInfo.attach('aut3124-cancel-staged-missing-bin-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByTestId('cancel-return-bin-res-1').click()
+    await page.getByRole('option', { name: /Regal A, Fach 01/ }).click()
+    await expect(confirm).toBeEnabled()
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN server returns WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED THEN German error toast is shown', async ({ page }, testInfo) => {
+    await setupStagedOrder(page, {
+      preview: {
+        stagedParts: [
+          {
+            reservationId: 'res-1',
+            lineItemId: 'line-1',
+            itemNo: '0 986 494 123',
+            description: 'Bremsbelagsatz',
+            quantity: 2,
+            unit: 'pcs',
+            originLocation: BINS[0],
+            defaultLocation: null,
+            resolvedLocation: BINS[0],
+            resolutionSource: 'origin',
+          },
+        ],
+      },
+      cancelResponse: {
+        status: 422,
+        body: {
+          code: 'WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED',
+          message: 'No active return bin found for staged parts. Please select a storage bin.',
+        },
+      },
+    })
+
+    const dialog = await openCancelDialog(page, 1280, 900)
+    await dialog.getByRole('button', { name: 'Stornieren' }).click()
+    const toast = page.getByText('Für bereitgelegte Teile fehlt ein aktiver Rückgabe-Lagerplatz. Bitte Lagerplatz auswählen.')
+    await expect(toast).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]').first()).toHaveCSS('opacity', '1')
+    await testInfo.attach('aut3124-cancel-staged-error-422-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})

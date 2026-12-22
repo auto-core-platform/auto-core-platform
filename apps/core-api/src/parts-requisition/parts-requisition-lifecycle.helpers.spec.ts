@@ -535,6 +535,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
           tenant_id: tenantId,
           site_id: siteId,
           deletedAt: null,
+          is_active: true,
           type: LocationType.bin,
           site: { is_active: true },
         },
