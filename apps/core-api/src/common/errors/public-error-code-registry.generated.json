@@ -851,6 +851,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_EMAIL_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_EMAIL_TAKEN": {
       "public": true,
       "params": [
@@ -959,6 +963,10 @@
       "params": []
     },
     "CUSTOM_FIELD_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOM_FIELD_NUMBER_INVALID": {
       "public": true,
       "params": []
     },
@@ -1577,6 +1585,13 @@
     "IMPLAUSIBLE_MEASUREMENT": {
       "public": true,
       "params": []
+    },
+    "IMPORT_AMBIGUOUS_NUMBER_FORMAT": {
+      "public": true,
+      "params": [
+        "value",
+        "column"
+      ]
     },
     "IMPORT_AMBIGUOUS_VENDOR": {
       "public": true,
@@ -2263,6 +2278,14 @@
     "INVOICE_NOT_ISSUED": {
       "public": true,
       "params": []
+    },
+    "INVOICE_NUMBER_ALREADY_USED": {
+      "public": true,
+      "params": [
+        "takenNumber",
+        "nextFreeNumber",
+        "legalEntityId"
+      ]
     },
     "INVOICE_ORDER_NOT_COMPLETED": {
       "public": true,
@@ -3505,6 +3528,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_ITEM_HAS_RECEIPTS": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_ITEM_NOT_FOUND": {
       "public": true,
       "params": []
@@ -3603,6 +3630,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_RECEIPT_ALREADY_REVERSED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_RECEIPT_DATE_IN_FUTURE": {
       "public": true,
       "params": []
@@ -3619,6 +3650,22 @@
       "params": []
     },
     "PURCHASE_RECEIPT_LOCATION_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_REVERSAL_CONSUMED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_REVERSAL_INVOICED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_REVERSAL_UNLINKED": {
       "public": true,
       "params": []
     },
@@ -3890,6 +3937,12 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_STALE": {
+      "public": true,
+      "params": [
+        "changedBy"
+      ]
+    },
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": []
@@ -4003,6 +4056,14 @@
       "params": []
     },
     "SESSION_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "SETTLEMENT_AMOUNT_EXCEEDS_OUTSTANDING": {
+      "public": true,
+      "params": []
+    },
+    "SETTLEMENT_AMOUNT_INVALID": {
       "public": true,
       "params": []
     },
@@ -4325,6 +4386,15 @@
     "STOCK_TRANSFER_SOURCE_BIN_INVALID": {
       "public": true,
       "params": []
+    },
+    "STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku",
+        "assigned",
+        "requested"
+      ]
     },
     "TASK_ALREADY_COMPLETED": {
       "public": true,
@@ -4787,6 +4857,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_NOTICE_CAMPAIGN_DUPLICATE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_NOTICE_DISMISS_WITH_ORDER": {
       "public": true,
       "params": []
@@ -4903,7 +4977,15 @@
         "currentMake",
         "newMake",
         "currentModel",
-        "newModel"
+        "newModel",
+        "currentOwner",
+        "sellerName",
+        "currentPlate",
+        "newPlate",
+        "currentMileage",
+        "newMileage",
+        "// JSON list of { id",
+        "number } of the vehicles open workshop orders (AUT-3577).\n    openOrders"
       ]
     },
     "VEHICLE_PURCHASE_VIN_INVALID": {
@@ -4921,6 +5003,10 @@
       "params": [
         "maxYear"
       ]
+    },
+    "VEHICLE_SALE_CUSTOMER_BLOCKED": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
       "public": true,
@@ -5006,7 +5092,18 @@
         "itemNo"
       ]
     },
+    "VENDOR_CHANGED_CONFLICT": {
+      "public": true,
+      "params": [
+        "changedBy",
+        "fields"
+      ]
+    },
     "VENDOR_COUNTRY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_EMAIL_IN_USE": {
       "public": true,
       "params": []
     },
@@ -5125,6 +5222,19 @@
         "orderNumber",
         "startAt",
         "endAt"
+      ]
+    },
+    "WORKSHOP_BOARD_ASSIGNMENT_CHANGED": {
+      "public": true,
+      "params": [
+        "orderNumber",
+        "assignee"
+      ]
+    },
+    "WORKSHOP_BOARD_ASSIGNMENT_REMOVED": {
+      "public": true,
+      "params": [
+        "orderNumber"
       ]
     },
     "WORKSHOP_BOARD_BAY_INACTIVE": {
@@ -5281,6 +5391,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED": {
       "public": true,
       "params": []
     },

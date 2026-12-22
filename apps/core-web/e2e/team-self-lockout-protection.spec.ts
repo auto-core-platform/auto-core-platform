@@ -14,6 +14,7 @@ const member = (id: string, email: string, firstName: string, role: string) => (
   lastName: 'Test',
   role,
   isActive: true,
+  canCollectPayment: false,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 })
@@ -22,12 +23,13 @@ const members = [
   member('m-self', 'testauto@auto.core.at', 'Selma', 'ADMIN'),
   member('m-owner', 'chef@werkstatt.example', 'Chef', 'OWNER'),
   member('m-tech', 'tim@werkstatt.example', 'Tim', 'TECH'),
+  member('m-sales', 'sara@werkstatt.example', 'Sara', 'SALES'),
 ]
 
 async function openTeam(page: Page, width = 375) {
   await page.setViewportSize({ width, height: 812 })
   await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
-    route.fulfill(json({ data: members, meta: { total: 3, page: 1, limit: 100, pageCount: 1 } })),
+    route.fulfill(json({ data: members, meta: { total: 4, page: 1, limit: 100, pageCount: 1 } })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill(json([])))
@@ -145,5 +147,58 @@ test.describe('Team member protection (AUT-1644)', () => {
     await expect.poll(() => patches.length).toBe(1)
     expect(patches[0]).toEqual({ isActive: false })
     expect(errors).toEqual([])
+  })
+})
+
+test.describe('Payment right for sales members (AUT-3326)', () => {
+  test('WHEN the admin ticks "Darf kassieren" THEN the right is saved and stays ticked', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await openTeam(page)
+    const patches: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m-sales'), (route) => {
+      patches.push(route.request().postDataJSON())
+      return route.fulfill(json({ ...members[3], canCollectPayment: true }))
+    })
+    await openRow(page, 'Sara Test')
+
+    const checkbox = page.getByRole('dialog').getByRole('checkbox', { name: 'Darf kassieren' })
+    await expect(checkbox).not.toBeChecked()
+    await expectNoPageScroll(page)
+    await checkbox.click()
+
+    await expect(checkbox).toBeChecked()
+    await expect(page.getByText('Kassierrecht gespeichert')).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1')
+    expect(patches).toEqual([{ canCollectPayment: true }])
+    await testInfo.attach('aut-3326-payment-right-granted-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN saving the right fails THEN the box stays empty and the message shows', async ({ page }, testInfo) => {
+    await openTeam(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m-sales'), (route) =>
+      route.fulfill(json({ statusCode: 500, message: 'Internal server error' }, 500)),
+    )
+    await openRow(page, 'Sara Test')
+
+    const checkbox = page.getByRole('dialog').getByRole('checkbox', { name: 'Darf kassieren' })
+    await checkbox.click()
+
+    const toast = page.locator('[data-sonner-toast]')
+    await expect(toast).toContainText('Ein unerwarteter Fehler ist aufgetreten.')
+    await expect(checkbox).not.toBeChecked()
+    // The toast fades in; wait for it so the screenshot is readable.
+    await expect(toast).toHaveCSS('opacity', '1')
+    await testInfo.attach('aut-3326-payment-right-failed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the admin opens a mechanic THEN there is no payment right to grant', async ({ page }, testInfo) => {
+    await openTeam(page)
+    await openRow(page, 'Tim Test')
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('button', { name: 'Mitglied deaktivieren' })).toBeVisible()
+    await expect(dialog.getByRole('checkbox', { name: 'Darf kassieren' })).toHaveCount(0)
+    await testInfo.attach('aut-3326-mechanic-no-payment-right-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

@@ -96,14 +96,33 @@ export const WORKSHOP_BOARD_STATUS_COLUMN_IDS: readonly WorkshopBoardStatusColum
   'done',
 ]
 
+export type WaitingReason = 'estimatePending' | 'partsMissing' | 'pausedParts' | 'pausedCustomer'
+
+/** Stock is short at the staging location, or a mechanic's part request is still open. "Not picked yet" is not missing. */
+function hasMissingParts(order: BoardOrder): boolean {
+  if (order.partsStatus === 'SHORTAGE') return true
+  return order.tasks.some((task) =>
+    task.lineItems.some((line) => line.type === 'PART' && line.partExecutionStatus === 'REQUESTED'),
+  )
+}
+
 /**
- * "Waiting" collects every open order that is stuck on parts (shortage / not yet picked) or on the
- * customer (a task waits for approval). Finished orders are never waiting.
+ * Why an order is stuck: estimate sent and undecided, parts missing, or work paused for parts or the customer.
+ * Only orders in the workshop can wait: a planned appointment stays planned, a finished order stays done.
  */
+export function waitingReasonsOf(order: BoardOrder): WaitingReason[] {
+  if (order.status !== 'INTAKE' && order.status !== 'IN_PROGRESS') return []
+  const reasons: Array<[WaitingReason, boolean]> = [
+    ['estimatePending', order.estimateState === 'PENDING'],
+    ['partsMissing', hasMissingParts(order)],
+    ['pausedParts', order.tasks.some((task) => task.status === 'WAITING_PARTS')],
+    ['pausedCustomer', order.tasks.some((task) => task.status === 'WAITING_CUSTOMER')],
+  ]
+  return reasons.filter(([, applies]) => applies).map(([reason]) => reason)
+}
+
 export function isWaitingOrder(order: BoardOrder): boolean {
-  if (order.status === 'COMPLETED' || order.status === 'INVOICED') return false
-  if (order.partsStatus === 'SHORTAGE' || order.partsStatus === 'WAITING') return true
-  return order.tasks.some((task) => task.status === 'WAITING_PARTS' || task.status === 'WAITING_CUSTOMER')
+  return waitingReasonsOf(order).length > 0
 }
 
 export function statusColumnIdOf(order: BoardOrder): WorkshopBoardStatusColumnId {

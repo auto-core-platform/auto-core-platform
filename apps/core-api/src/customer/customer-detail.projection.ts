@@ -1,3 +1,4 @@
+import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import {
   projectVehicleListOperationalFields,
   stripWorkshopOrdersVehicleIdentity,
@@ -45,6 +46,10 @@ export function projectCustomerDetail(
 
   return {
     ...customerRest,
+    // The snapshot is private: a margin-scheme invoice carries the Einstand in it (AUT-3578).
+    invoices: customerRest.invoices?.map((invoice) =>
+      omitInvoiceSnapshot(invoice),
+    ),
     vehicles: projectVehicleListOperationalFields(
       customer.vehicles?.map((vehicle): Record<string, unknown> => {
         const stripped = omitCustomFields(

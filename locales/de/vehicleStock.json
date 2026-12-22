@@ -234,8 +234,13 @@
       "title": "Bekanntes Fahrzeug wird überschrieben",
       "change": "{{current}} → {{incoming}}",
       "confirm": "Überschreiben und einbuchen",
-      "cancel": "Abbrechen"
-    }
+      "cancel": "Abbrechen",
+      "owner": "Halter laut Akte: {{owner}}, Verkäufer: {{seller}}",
+      "plateKept": "Kennzeichen {{plate}} bleibt",
+      "openOrders": "Offene Aufträge",
+      "confirmTradeIn": "Trotzdem übernehmen"
+    },
+    "checkHint": "Bitte prüfen: {{fields}}"
   },
   "seller": {
     "label": "Verkäufer",
@@ -258,6 +263,9 @@
       "title": "Verkauf nicht möglich",
       "body": "Neu- und Vorführwagen (Regelbesteuerung) können noch nicht verkauft werden. Verkauft werden nur Gebrauchtfahrzeuge."
     },
+    "buyerBlocked": "Kunde gesperrt",
+    "buyerBlockedReason": "Kunde gesperrt: {{reason}}",
+    "buyerBlockedFinalize": "Kunde gesperrt – keine Rechnung möglich",
     "reservedBuyerHint": "Reserviert für {{name}}",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",
@@ -354,7 +362,8 @@
       "irreversible": "Die Rechnung ist danach nicht mehr änderbar.",
       "confirmLabel": "Ausstellen bestätigen",
       "openNotice": "Warnung: {{label}} „{{title}}“ offen."
-    }
+    },
+    "priceUnclear": "Verkaufspreis prüfen."
   },
   "reports": {
     "title": "Fahrzeug-Auswertungen",
@@ -446,7 +455,7 @@
       "location": "Stellplatz"
     },
     "marginTable": {
-      "invoiceDate": "Rechnungsdatum",
+      "invoiceDate": "Belegdatum",
       "saleNumber": "Verkaufsnummer",
       "buyer": "Käufer",
       "seller": "Verkäufer",
@@ -480,7 +489,7 @@
       "location": "Stellplatz"
     },
     "csvMargin": {
-      "invoiceDate": "Rechnungsdatum",
+      "invoiceDate": "Belegdatum",
       "saleNumber": "Verkaufsnummer",
       "make": "Marke",
       "model": "Modell",
@@ -492,7 +501,8 @@
       "grossMarginEur": "Rohertrag (EUR)",
       "grossMarginPercent": "Rohertrag (%)",
       "daysToSell": "Standzeit bis Verkauf (Tage)",
-      "marginTaxation": "Besteuerung"
+      "marginTaxation": "Besteuerung",
+      "creditNote": "Gutschrift"
     },
     "site": "Standort",
     "siteAll": "Alle meine Standorte",
@@ -505,7 +515,8 @@
     "sortLabel": "Sortierung",
     "sortDefault": "Standardreihenfolge",
     "sortHighest": "{{column}}: höchste zuerst",
-    "sortLowest": "{{column}}: niedrigste zuerst"
+    "sortLowest": "{{column}}: niedrigste zuerst",
+    "creditNoteRow": "Gutschrift {{credit}} zu {{invoice}}"
   },
   "listing": {
     "title": "Inserat bearbeiten",
@@ -698,5 +709,10 @@
         "action": "Aufheben"
       }
     }
+  },
+  "numberField": {
+    "amount": "Betrag unklar, z. B. 12.500,00",
+    "integer": "Ganze Zahl, z. B. 125.000",
+    "year": "Jahr vierstellig, z. B. 2019"
   }
 }

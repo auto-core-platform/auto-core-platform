@@ -66,7 +66,7 @@ export class StockTransferHistoryService {
           quantity: true,
           created_by_user_id: true,
           item: { select: { sku: true, name: true } },
-          location: { select: { type: true } },
+          location: { select: { type: true, code: true } },
         },
       }) as Promise<HistoryLedgerRow[]>,
     ]);
@@ -113,6 +113,7 @@ export class StockTransferHistoryService {
 
     return buildStockTransferHistory({
       tenantId: access.tenantId,
+      includeSourceBin: access.accessBySite.has(transfer.from_site_id),
       transfer,
       audit,
       ledger,

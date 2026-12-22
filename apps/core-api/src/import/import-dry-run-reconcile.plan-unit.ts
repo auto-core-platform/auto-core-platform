@@ -16,21 +16,7 @@ import {
   oversizedRowNosFromImportJobRows,
   oversizedRowNosFromParsedCsv,
 } from './import-dry-run-group-limit.js';
-import { readCsvSliceByRange } from './import-csv-stream.util.js';
-
-async function loadFileHeaders(
-  fileStorage: ImportFileStorageService,
-  upload: ImportJobUploadRef,
-  fileSha256: string,
-): Promise<string[]> {
-  const head = await readCsvSliceByRange(
-    (start, end) => fileStorage.readByteRange(upload, start, end),
-    0,
-    1,
-    fileSha256,
-  );
-  return head?.headers ?? [];
-}
+import { applyImportNumberFormat } from './import-number-format.js';
 
 function allRowsOversized(rowNos: number[], oversized: Set<number>): boolean {
   return rowNos.length > 0 && rowNos.every((rowNo) => oversized.has(rowNo));
@@ -89,16 +75,7 @@ export async function replanImportDryRunUnit(params: {
     return [];
   }
 
-  const headers = await loadFileHeaders(
-    params.fileStorage,
-    params.upload,
-    params.fileSha256,
-  );
-  const parsed = toParsedCsvFromRecords(
-    headers.length > 0 ? headers : Object.values(params.input.mapping),
-    records,
-    params.fileSha256,
-  );
+  const parsed = toParsedCsvFromRecords(records, params.fileSha256);
   const planBudget = {
     deadlineMs: Number.MAX_SAFE_INTEGER,
     rowNoOffset: rowNos[0],
@@ -116,7 +93,7 @@ export async function replanImportDryRunUnit(params: {
 
   const planned = await params.handler.planDryRun(
     { ...params.input, planBudget },
-    parsed,
+    applyImportNumberFormat(parsed, params.input.mapping, params.input.options),
   );
   const unitSet = new Set(rowNos);
   return planned

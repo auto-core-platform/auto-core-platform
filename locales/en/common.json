@@ -19,6 +19,9 @@
     "openInFull": "Open",
     "moreActions": "More actions"
   },
+  "invoiceNumber": {
+    "openSettings": "Open number series"
+  },
   "documentSave": {
     "saving": "Saving…",
     "saved": "All changes saved",
@@ -26,7 +29,10 @@
     "invalid": "Not saved – check entries",
     "checkConnection": "Please check your internet connection.",
     "invalidFields": "Invalid input: {{fields}}",
-    "conflict": "Changed in the meantime – please reload."
+    "conflict": "Changed in the meantime – please reload.",
+    "leaveError": "Change not saved",
+    "leaveInvalid": "Invalid input not saved",
+    "leaveBack": "Back to entry"
   },
   "appVersion": {
     "available": "New version available",
@@ -578,7 +584,9 @@
       "sendFailed": "Purchase order could not be e-mailed",
       "pdfFailed": "Purchase order PDF could not be loaded",
       "updateDeliveryFailed": "Failed to save the delivery date",
-      "cancelFailed": "Failed to cancel PO"
+      "cancelFailed": "Failed to cancel PO",
+      "reverseReceiptFailed": "The goods receipt could not be reversed",
+      "correctReceiptFailed": "The receipt could not be updated"
     },
     "sales": {
       "fetchInvoiceFailed": "Failed to fetch invoice",
@@ -669,6 +677,10 @@
     "booleanNo": "No",
     "saved": "Saved",
     "saveFailed": "Failed to save.",
+    "number": {
+      "invalid": "{{field}}: Enter a number, e.g. 1,200 or 12.5.",
+      "ambiguous": "{{field}}: {{grouped}} or {{decimal}}? Type it that way."
+    },
     "list": {
       "apply": "Apply",
       "operator": "Comparison for {{field}}",
@@ -677,7 +689,8 @@
       "any": "Any",
       "from": "From",
       "to": "To"
-    }
+    },
+    "retiredOption": "{{value}} (no longer selectable)"
   },
   "legacyHistory": {
     "banner": "Legacy document from previous system, not created in ACP",
