@@ -1547,7 +1547,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'available',
     'pickable',
   ],
-  // Receiving a purchase would change year, make or model of the known vehicle: current vs. incoming values.
+  // Taking over a known vehicle would change its data, owner, plate or mileage, or it has open orders.
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: [
     'currentYear',
     'newYear',
@@ -1555,6 +1555,14 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'newMake',
     'currentModel',
     'newModel',
+    'currentOwner',
+    'sellerName',
+    'currentPlate',
+    'newPlate',
+    'currentMileage',
+    'newMileage',
+    // JSON list of { id, number } of the vehicle's open workshop orders (AUT-3577).
+    'openOrders',
   ],
   // The VIN already belongs to an active dealer-stock vehicle: its id lets the client link to it.
   VEHICLE_PURCHASE_VIN_IN_STOCK: ['vehicleId'],
