@@ -1911,6 +1911,90 @@
         ]
       }
     },
+    "/api/purchase-orders/{id}/receipts/{receiptId}/reverse": {
+      "post": {
+        "operationId": "PurchaseController_reverseReceipt",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "receiptId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReversePurchaseReceiptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Take a goods receipt back (stock, order, reservation)",
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/receipts/{receiptId}": {
+      "patch": {
+        "operationId": "PurchaseController_correctReceipt",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "receiptId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectPurchaseReceiptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Correct delivery note number, date or note of a goods receipt",
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
     "/api/purchase-orders/{id}/mark-as-sent": {
       "post": {
         "operationId": "PurchaseController_markAsSent",
@@ -37168,6 +37252,33 @@
           "quantity"
         ]
       },
+      "PurchaseReceiptReversedResponseDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "by": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseReceiptUserResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "reason",
+          "by"
+        ]
+      },
       "PurchaseReceiptResponseDto": {
         "type": "object",
         "properties": {
@@ -37204,6 +37315,28 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseReceiptLineResponseDto"
             }
+          },
+          "reversed": {
+            "nullable": true,
+            "description": "Set when the receipt was taken back.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseReceiptReversedResponseDto"
+              }
+            ]
+          },
+          "reversal_block": {
+            "type": "string",
+            "enum": [
+              "PURCHASE_RECEIPT_ALREADY_REVERSED",
+              "PURCHASE_ORDER_CANCELLED_READ_ONLY",
+              "PURCHASE_RECEIPT_REVERSAL_UNLINKED",
+              "PURCHASE_RECEIPT_REVERSAL_INVOICED",
+              "PURCHASE_RECEIPT_REVERSAL_CONSUMED"
+            ],
+            "nullable": true,
+            "description": "Why the receipt cannot be reversed; null when it can."
           }
         },
         "required": [
@@ -37213,8 +37346,43 @@
           "note",
           "received_by",
           "createdAt",
-          "lines"
+          "lines",
+          "reversed",
+          "reversal_block"
         ]
+      },
+      "ReversePurchaseReceiptDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the goods receipt is taken back (mandatory). Shown in the order history with the user.",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CorrectPurchaseReceiptDto": {
+        "type": "object",
+        "properties": {
+          "deliveryNoteNumber": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Empty clears it."
+          },
+          "receivedOn": {
+            "type": "string",
+            "example": "2026-12-09",
+            "description": "YYYY-MM-DD."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Empty clears it."
+          }
+        }
       },
       "CancelPurchaseOrderDto": {
         "type": "object",
@@ -37293,7 +37461,10 @@
           "QUANTITY_CHANGED",
           "PRICE_CHANGED",
           "GOODS_RECEIVED",
-          "GOODS_RECEIPT_REVERSED"
+          "GOODS_RECEIPT_REVERSED",
+          "RECEIPT_DELIVERY_NOTE_CORRECTED",
+          "RECEIPT_DATE_CORRECTED",
+          "RECEIPT_NOTE_CORRECTED"
         ]
       },
       "PurchaseOrderHistoryActorDto": {
@@ -37356,17 +37527,17 @@
           "from": {
             "type": "string",
             "nullable": true,
-            "description": "Old quantity or unit cost. Null when the event has no previous value."
+            "description": "Old quantity, unit cost or receipt field. Null when the event has no previous value."
           },
           "to": {
             "type": "string",
             "nullable": true,
-            "description": "New quantity or unit cost, or the quantity received (negative when reversed)."
+            "description": "New quantity, unit cost or receipt field, or the quantity received (negative when reversed)."
           },
           "reason": {
             "type": "string",
             "nullable": true,
-            "description": "Reason given when the order was cancelled."
+            "description": "Reason given when the order was cancelled or a goods receipt reversed."
           },
           "afterSent": {
             "type": "boolean",

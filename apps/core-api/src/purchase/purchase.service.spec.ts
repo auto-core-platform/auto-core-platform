@@ -370,6 +370,8 @@ describe('PurchaseService', () => {
     it('maps receipts of the order with delivery note, date and user', async () => {
       mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
         id: 'order1',
+        status: 'PARTIAL',
+        items: [],
       });
       mockPrismaService.purchaseReceipt.findMany.mockResolvedValue([
         {
@@ -407,6 +409,9 @@ describe('PurchaseService', () => {
           received_on: '2026-12-01',
           received_by: { id: 'u1', name: 'Anna Teile' },
           lines: [{ purchase_order_item_id: 'poi1', quantity: 6 }],
+          reversed: null,
+          // No link to a ledger row: an older receipt cannot be reversed.
+          reversal_block: 'PURCHASE_RECEIPT_REVERSAL_UNLINKED',
         }),
       ]);
     });
