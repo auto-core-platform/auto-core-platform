@@ -17,8 +17,10 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate, formatQuantity } from '@/lib/format'
+import { ShortageSources } from './ShortageSources'
 import { ShortageReserveButton, ShortageStockLine } from './ShortageStockLine'
-import { articleBrandIds, blockingShortages, isCoveredByStock, isOrderable, parseUnitCost, shortageGroupKey, vendorsForBrands, type ShortageGroup } from './shortage-groups'
+import type { StartShortageTransfer } from './use-shortage-transfer'
+import { articleBrandIds, blockingShortages, isCoveredByStock, isCoveredByTransfer, isOrderable, parseUnitCost, shortageGroupKey, vendorsForBrands, type ShortageGroup } from './shortage-groups'
 
 function JobSummary({ shortage }: { shortage: PartsShortage }) {
   const { t } = useTranslation('finance')
@@ -40,7 +42,9 @@ function ShortageRow({
   unitCost,
   onToggle,
   onUnitCost,
+  onTransfer,
 }: {
+  onTransfer: StartShortageTransfer
   shortage: PartsShortage
   selected: boolean
   unitCost: string
@@ -66,6 +70,7 @@ function ShortageRow({
         <div className="font-medium break-words">{label}</div>
         <JobSummary shortage={shortage} />
         <ShortageStockLine shortage={shortage} />
+        <ShortageSources shortage={shortage} onTransfer={onTransfer} />
       </div>
       <ShortageReserveButton shortage={shortage} />
       {shortage.catalogItemId ? null : (
@@ -153,13 +158,13 @@ function useGroupOrder(group: ShortageGroup, vendors: Vendor[]) {
   const navigate = useNavigate()
   const order = useOrderShortages()
   const orderable = group.shortages.filter(isOrderable)
-  // Lines the free stock already covers start unselected, so stock on the shelf is not bought twice (AUT-2763).
+  // Lines that free stock (AUT-2763) or an open transfer (AUT-3545) already covers start unselected, so nothing is bought twice.
   const [toggled, setToggled] = useState<Set<string>>(new Set())
   const [costs, setCosts] = useState<Record<string, string>>({})
   const [chosenVendorId, setVendorId] = useState('')
 
   const costOf = (shortage: PartsShortage) => costs[shortage.workshopTaskLineItemId] ?? shortage.suggestedUnitCost ?? ''
-  const isSelected = (shortage: PartsShortage) => !isCoveredByStock(shortage) !== toggled.has(shortage.workshopTaskLineItemId)
+  const isSelected = (shortage: PartsShortage) => !(isCoveredByStock(shortage) || isCoveredByTransfer(shortage)) !== toggled.has(shortage.workshopTaskLineItemId)
   const selected = orderable.filter(isSelected)
   const parsed = selected.map((shortage) => ({ shortage, unitCost: parseUnitCost(costOf(shortage)) }))
   const brandIds = articleBrandIds(selected)
@@ -212,7 +217,9 @@ export function ShortageGroupCard({
   group,
   vendors,
   vendorsLoaded,
+  onTransfer,
 }: {
+  onTransfer: StartShortageTransfer
   group: ShortageGroup
   vendors: Vendor[]
   vendorsLoaded: boolean
@@ -239,6 +246,7 @@ export function ShortageGroupCard({
               unitCost={state.costOf(shortage)}
               onToggle={() => state.toggle(shortage)}
               onUnitCost={(value) => state.setCost(shortage, value)}
+              onTransfer={onTransfer}
             />
           ))}
         </ul>
