@@ -115,6 +115,7 @@ test.describe('AUT-3942: hours of a shared task follow clocked time', () => {
     await openMockedKpiReport(page, {
       ...report,
       data: [splitRow('florian', 'Florian', '3.00', '300.00'), splitRow('lukas', 'Lukas', '1.00', '100.00')],
+      totals: kpiRow('total', null, { clocked_hours: '4.00', sold_hours: '4.00', labor_net_revenue: '400.00', productivity_percent: '100.00', fees_net_revenue: '0.00' }),
     })
 
     const table = page.getByRole('table').first()

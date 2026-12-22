@@ -46,6 +46,7 @@ import {
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
 import {
+  orderWeights,
   splitByWeights,
   splitTaskHours,
 } from './workshop-kpi-labor-allocation.js';
@@ -679,7 +680,7 @@ function addInvoiceAmounts(
   target.closedOrders += orderDelta;
 }
 
-/** Shares an invoice by labor hours; without labor hours revenue is split evenly and no hours are sold. */
+/** Shares an invoice by labor hours; without labor hours revenue follows clocked time and no hours are sold. */
 function addInvoiceToMechanics(
   buckets: ReportBuckets,
   order: ReportOrder,
@@ -689,10 +690,13 @@ function addInvoiceToMechanics(
   totalNet: Prisma.Decimal,
   orderDelta = 1,
 ): void {
-  // Stable order, so the invoice and its credit note give the same mechanic the leftover cent.
-  const allocations = [...laborByMechanic.entries()].sort(([a], [b]) =>
-    a.localeCompare(b),
+  const { weights: unsorted, hasHours } = orderWeights(
+    laborByMechanic,
+    order.tasks.flatMap((task) => task.labor_entries),
+    (employeeId) => buckets.mechanics.has(employeeId),
   );
+  // Stable order, so the invoice and its credit note give the same mechanic the leftover cent.
+  const allocations = unsorted.sort(([a], [b]) => a.localeCompare(b));
   if (allocations.length === 0) {
     addInvoiceAmounts(
       unassignedFor(buckets, period),
@@ -705,16 +709,9 @@ function addInvoiceToMechanics(
     }
     return;
   }
-  const assignedLaborHours = allocations.reduce(
-    (total, [, hours]) => total.plus(hours),
-    new Prisma.Decimal(0),
-  );
-  const noHours = assignedLaborHours.isZero();
-  const weights = allocations.map(([, hours]) =>
-    noHours ? new Prisma.Decimal(1) : hours,
-  );
+  const weights = allocations.map(([, weight]) => weight);
   const split = (amount: Prisma.Decimal) => splitByWeights(amount, weights);
-  const soldHours = split(noHours ? new Prisma.Decimal(0) : amounts.soldHours);
+  const soldHours = split(hasHours ? amounts.soldHours : new Prisma.Decimal(0));
   const laborRevenue = split(amounts.laborRevenue);
   const partsRevenue = split(amounts.partsRevenue);
   const feesRevenue = split(amounts.feesRevenue);

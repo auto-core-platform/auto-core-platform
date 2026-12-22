@@ -49,6 +49,26 @@ export function splitTaskHours(
   ]);
 }
 
+/**
+ * Weights of an order's invoice amounts per mechanic: the labor-hour shares. Without labor
+ * hours the clocked time counts, and only when nobody clocked do the assigned mechanics share
+ * evenly; no hours are sold then.
+ */
+export function orderWeights(
+  laborHours: ReadonlyMap<string, Prisma.Decimal>,
+  entries: readonly ClockedTaskEntry[],
+  isMechanic: (employeeId: string) => boolean,
+): { weights: Array<[string, Prisma.Decimal]>; hasHours: boolean } {
+  const hasHours = [...laborHours.values()].some((hours) => !hours.isZero());
+  if (hasHours) return { weights: [...laborHours], hasHours };
+  const millis = clockedMillisByMechanic(entries, isMechanic);
+  const weights: Array<[string, Prisma.Decimal]> =
+    millis.size > 0
+      ? [...millis].map(([id, value]) => [id, new Prisma.Decimal(value)])
+      : [...laborHours.keys()].map((id) => [id, new Prisma.Decimal(1)]);
+  return { weights, hasHours };
+}
+
 const CENT = new Prisma.Decimal('0.01');
 
 /**

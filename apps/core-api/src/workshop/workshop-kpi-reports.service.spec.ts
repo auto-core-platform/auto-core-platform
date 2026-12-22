@@ -3525,4 +3525,57 @@ describe('WorkshopKpiReportsService.getReport split by clocked time (AUT-3942)',
       );
     }
   });
+
+  /** Fixed 200.00 fee on a task without labor lines, assigned to Lukas. */
+  function billedFee(entries: Array<ReturnType<typeof clocked>>) {
+    return reportService({
+      employees,
+      closedEntries: entries,
+      invoices: [
+        {
+          id: 'invoice-1',
+          date: new Date('2026-01-06T10:00:00.000Z'),
+          total_net: new Prisma.Decimal('200.00'),
+          workshop_order: {
+            id: 'order-1',
+            mechanic_id: 'lukas',
+            tasks: [
+              {
+                mechanic_id: 'lukas',
+                labor_entries: entries,
+                line_items: [line('FEE', 'Flat rate', '1.00')],
+              },
+            ],
+          },
+          items: [
+            invoiceItem('1.00', '200.00', '200.00', lineId('FEE', 'Flat rate')),
+          ],
+        },
+      ],
+    });
+  }
+
+  async function feeRows(fixture: ReturnType<typeof billedFee>) {
+    const report = await fixture.service.getReport(query, {
+      mechanicDetail: true,
+    });
+    return report.data
+      .filter((row) => row.closed_orders > 0)
+      .map((row) => [row.mechanic_id, row.fees_net_revenue, row.sold_hours]);
+  }
+
+  it('WHEN an order has no labor lines THEN revenue follows clocked time and no hours are sold', async () => {
+    await expect(
+      feeRows(billedFee([clocked('lukas', 3), clocked('florian', 1)])),
+    ).resolves.toEqual([
+      ['florian', '50.00', '0.00'],
+      ['lukas', '150.00', '0.00'],
+    ]);
+  });
+
+  it('WHEN an order has no labor lines and nobody clocked THEN the assignee gets the revenue', async () => {
+    await expect(feeRows(billedFee([]))).resolves.toEqual([
+      ['lukas', '200.00', '0.00'],
+    ]);
+  });
 });
