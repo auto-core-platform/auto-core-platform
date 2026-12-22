@@ -705,14 +705,15 @@ describe('CustomFieldsGdprService', () => {
     );
 
     const statusBefore = await service.getCustomerErasureStatus(customerId);
-    expect(statusBefore.state).toBe('READY_FOR_ERASURE');
+    // Nothing blocks, but the erasure waits for the reply.
+    expect(statusBefore.state).toBe('PENDING_REPLY');
     expect(statusBefore.erased).toBe(false);
     expect(statusBefore.tasks.map((t) => t.kind)).toEqual([
       'REPLY_TO_CUSTOMER',
-      'ERASURE_READY_FOR_CONFIRMATION',
     ]);
 
     const statusAfter = await service.completeErasureResponseTask(customerId);
+    expect(statusAfter.state).toBe('READY_FOR_ERASURE');
     expect(statusAfter.erasureResponseCompletedAt).not.toBeNull();
     expect(statusAfter.tasks.map((t) => t.kind)).toEqual([
       'ERASURE_READY_FOR_CONFIRMATION',
@@ -885,5 +886,8 @@ describe('CustomFieldsGdprService', () => {
     ).rejects.toMatchObject({
       response: { code: 'CUSTOMER_ERASURE_RECEIVED_IN_FUTURE' },
     });
+    await expect(
+      service.requestCustomerErasure(customerId, '2000-01-01'),
+    ).rejects.toMatchObject({ response: { code: 'DATE_INVALID' } });
   });
 });

@@ -229,11 +229,10 @@ async function checkWorkshopOrderBlockers(
                 ],
               },
             },
-            // Completed customer work that no invoice covers yet; its lines are judged below.
+            // Completed customer work that is not INVOICED yet; its lines are judged below.
             {
               status: WorkshopOrderStatus.COMPLETED,
               purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
-              invoices: { none: { status: { not: InvoiceStatus.CANCELLED } } },
             },
           ],
         },
@@ -243,6 +242,7 @@ async function checkWorkshopOrderBlockers(
       id: true,
       order_number: true,
       status: true,
+      invoices: { select: { status: true, cost_bearer: true } },
       tasks: {
         select: {
           cost_bearer: true,
@@ -258,20 +258,29 @@ async function checkWorkshopOrderBlockers(
     },
   });
 
-  const open = orders.filter(
-    (order) =>
-      order.status !== WorkshopOrderStatus.COMPLETED ||
-      order.tasks.some((task) =>
-        task.line_items.some(
-          (line) =>
-            line.unit_price.gt(0) &&
-            line.part_execution_status !==
-              WorkshopPartLineExecutionStatus.CANCELLED &&
-            // Internal lines are never invoiced, so they must not block for good.
-            effectiveLineCostBearer(task, line) !== CostBearer.INTERNAL,
-        ),
-      ),
-  );
+  const open = orders.filter((order) => {
+    if (order.status !== WorkshopOrderStatus.COMPLETED) return true;
+    // A bearer with a non-draft invoice is never invoiced again (createSplitDraftInvoices), and a
+    // discarded sibling draft can leave the order COMPLETED. Another bearer's draft covers nothing.
+    const invoiced = new Set(
+      order.invoices
+        .filter((invoice) => invoice.status !== InvoiceStatus.DRAFT)
+        .map((invoice) => invoice.cost_bearer),
+    );
+    return order.tasks.some((task) =>
+      task.line_items.some((line) => {
+        const bearer = effectiveLineCostBearer(task, line);
+        return (
+          line.unit_price.gt(0) &&
+          line.part_execution_status !==
+            WorkshopPartLineExecutionStatus.CANCELLED &&
+          // Internal lines are never invoiced, so they must not block for good.
+          bearer !== CostBearer.INTERNAL &&
+          !invoiced.has(bearer)
+        );
+      }),
+    );
+  });
 
   return open.map((order) => ({
     category: 'OPEN_WORKSHOP_ORDER',

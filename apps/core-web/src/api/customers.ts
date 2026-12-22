@@ -462,6 +462,7 @@ export type CustomerErasureWorkflowState =
     | 'ELIGIBLE'
     | 'BLOCKED'
     | 'PENDING_BLOCKED'
+    | 'PENDING_REPLY'
     | 'READY_FOR_ERASURE'
     | 'ERASED'
 

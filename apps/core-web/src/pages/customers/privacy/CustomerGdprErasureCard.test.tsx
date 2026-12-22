@@ -181,7 +181,7 @@ describe('CustomerGdprErasureCard & Dialog (AUT-2819)', () => {
     vi.mocked(customersApi.useCustomerErasureStatus).mockReturnValue({
       data: {
         customerId: 'cust-1',
-        state: 'READY_FOR_ERASURE',
+        state: 'PENDING_REPLY',
         erased: false,
         erasureRequestedAt: '2026-12-01T12:00:00.000Z',
         erasureResponseDueAt: '2027-01-01T12:00:00.000Z',
@@ -201,6 +201,8 @@ describe('CustomerGdprErasureCard & Dialog (AUT-2819)', () => {
       </MemoryRouter>,
     )
 
+    expect(screen.queryByTestId('gdpr-ready-banner')).not.toBeInTheDocument()
+    expect(screen.getByTestId('gdpr-erasure-state-badge')).toHaveTextContent('Antwort offen')
     expect(screen.getByTestId('gdpr-erasure-confirm-btn')).toBeDisabled()
     expect(screen.getByText('Zuerst die Antwort an den Kunden als beantwortet markieren')).toBeInTheDocument()
     expect(screen.getByTestId('gdpr-erasure-reply-draft')).not.toHaveTextContent('Jahre')

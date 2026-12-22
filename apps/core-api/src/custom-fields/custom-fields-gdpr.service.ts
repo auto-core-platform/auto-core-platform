@@ -472,6 +472,7 @@ export class CustomFieldsGdprService {
         const locked = await tx.customer.findFirst({
           where: { id: customerId, tenant_id: tenantId },
           select: {
+            email: true,
             erasure_requested_at: true,
             erasure_response_completed_at: true,
           },
@@ -533,7 +534,7 @@ export class CustomFieldsGdprService {
           tx,
           tenantId,
           customerId,
-          existing.email,
+          locked?.email ?? null,
         );
         await anonymizeImportRows(tx, tenantId, customerId);
 
@@ -766,10 +767,12 @@ export class CustomFieldsGdprService {
       : await collectCustomerErasureBlockers(this.prisma, tenantId, customerId);
 
     const requested = customer.erasure_requested_at != null;
+    const replied = customer.erasure_response_completed_at != null;
     const state = resolveErasureWorkflowState(
       erased,
       requested,
       blockers.blocked,
+      replied,
     );
     const tasks = buildErasureTasks(
       erased,
@@ -813,7 +816,12 @@ export class CustomFieldsGdprService {
 }
 
 export type CustomerErasureWorkflowState =
-  'ELIGIBLE' | 'BLOCKED' | 'PENDING_BLOCKED' | 'READY_FOR_ERASURE' | 'ERASED';
+  | 'ELIGIBLE'
+  | 'BLOCKED'
+  | 'PENDING_BLOCKED'
+  | 'PENDING_REPLY'
+  | 'READY_FOR_ERASURE'
+  | 'ERASED';
 
 export interface CustomerErasureTask {
   kind: 'REPLY_TO_CUSTOMER' | 'ERASURE_READY_FOR_CONFIRMATION';
@@ -850,8 +858,17 @@ function assertErasureReplySent(
   }
 }
 
+/** The GDPR applies from this day, so an earlier receipt day is a typing error. */
+const EARLIEST_RECEIVED_ON = '2018-05-25';
+
 /** Receipt day of the request at noon UTC; today in Vienna at the latest. */
 function parseReceivedOn(receivedOn: string): Date {
+  if (receivedOn < EARLIEST_RECEIVED_ON) {
+    throw new BadRequestException({
+      code: 'DATE_INVALID',
+      message: 'The receipt date is too old.',
+    });
+  }
   if (receivedOn > viennaToday()) {
     throw new BadRequestException({
       code: 'CUSTOMER_ERASURE_RECEIVED_IN_FUTURE',
@@ -901,10 +918,12 @@ function resolveErasureWorkflowState(
   erased: boolean,
   requested: boolean,
   blocked: boolean,
+  replied: boolean,
 ): CustomerErasureWorkflowState {
   if (erased) return 'ERASED';
-  if (requested) return blocked ? 'PENDING_BLOCKED' : 'READY_FOR_ERASURE';
-  return blocked ? 'BLOCKED' : 'ELIGIBLE';
+  if (!requested) return blocked ? 'BLOCKED' : 'ELIGIBLE';
+  if (blocked) return 'PENDING_BLOCKED';
+  return replied ? 'READY_FOR_ERASURE' : 'PENDING_REPLY';
 }
 
 function buildErasureTasks(
@@ -923,7 +942,7 @@ function buildErasureTasks(
       completedAt: null,
     });
   }
-  if (!blocked) {
+  if (!blocked && completedAt) {
     tasks.push({
       kind: 'ERASURE_READY_FOR_CONFIRMATION',
       dueAt: null,

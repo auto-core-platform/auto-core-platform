@@ -553,6 +553,7 @@
       "eligible": "Erasure eligible",
       "blocked": "Blocked",
       "pendingBlocked": "Erasure scheduled",
+      "pendingReply": "Reply pending",
       "readyForErasure": "Erasure now possible",
       "erased": "Anonymized"
     },

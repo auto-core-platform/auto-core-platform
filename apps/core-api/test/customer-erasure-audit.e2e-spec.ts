@@ -4,6 +4,8 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
+import { addOneCalendarMonth } from '../src/custom-fields/custom-fields-gdpr.service.js';
+import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
@@ -153,19 +155,23 @@ describe('Customer erasure leaves no personal data in the audit log (AUT-2665, e
       .send({ type: 'PRIVATE', first_name: 'Paul', last_name: 'Frist' })
       .expect(201);
     const path = `/api/customers/${created.id}`;
+    // Relative to now: a day in the past in Vienna, and the month rule of the service.
+    const receivedOn = viennaToday(new Date(Date.now() - 3 * 86_400_000));
+    const requestedAt = `${receivedOn}T12:00:00.000Z`;
+    const dueAt = addOneCalendarMonth(new Date(requestedAt)).toISOString();
 
     await request(server)
       .post(`${path}/erase-request`)
       .set('Authorization', auth)
-      .send({ receivedOn: '2026-01-15' })
+      .send({ receivedOn })
       .expect(200);
 
     const { body: status } = await request(server)
       .get(`${path}/erasure-status`)
       .set('Authorization', auth)
       .expect(200);
-    expect(status.erasureRequestedAt).toBe('2026-01-15T12:00:00.000Z');
-    expect(status.erasureResponseDueAt).toBe('2026-02-15T12:00:00.000Z');
+    expect(status.erasureRequestedAt).toBe(requestedAt);
+    expect(status.erasureResponseDueAt).toBe(dueAt);
 
     // The erasure columns stay behind the status endpoint.
     const { body: customer } = await request(server)
@@ -179,7 +185,7 @@ describe('Customer erasure leaves no personal data in the audit log (AUT-2665, e
     const audit = await prismaT.auditLog.findMany({
       where: { tenant_id: tenantId, entity_id: created.id, action: 'UPDATE' },
     });
-    expect(JSON.stringify(audit)).toContain('2026-02-15T12:00:00.000Z');
+    expect(JSON.stringify(audit)).toContain(dueAt);
 
     const refused = await request(server)
       .post(`${path}/erase`)

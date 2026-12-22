@@ -150,6 +150,8 @@ function ErasureStateBadge({ status }: { status: CustomerErasureStatus }) {
       return <Badge variant='default' data-testid='gdpr-erasure-state-badge'>{t('erasure.states.readyForErasure')}</Badge>
     case 'PENDING_BLOCKED':
       return <Badge variant='outline' data-testid='gdpr-erasure-state-badge'>{t('erasure.states.pendingBlocked')}</Badge>
+    case 'PENDING_REPLY':
+      return <Badge variant='outline' data-testid='gdpr-erasure-state-badge'>{t('erasure.states.pendingReply')}</Badge>
     case 'BLOCKED':
       return <Badge variant='destructive' data-testid='gdpr-erasure-state-badge'>{t('erasure.states.blocked')}</Badge>
     case 'ELIGIBLE':
@@ -181,9 +183,9 @@ function ErasureNotices({ status }: { status: CustomerErasureStatus }) {
     <>
       {status.blockers.blocked ? (
         <BlockedSummary blockers={status.blockers} />
-      ) : (
+      ) : status.state !== 'PENDING_REPLY' ? (
         <p className='text-sm text-muted-foreground'>{t('erasure.readyToEraseHint')}</p>
-      )}
+      ) : null}
       {!status.erasureRequestedAt ? (
         <p className='text-sm font-medium' data-testid='gdpr-reply-first-hint'>{t('erasure.replyFirstHint')}</p>
       ) : null}
@@ -228,6 +230,9 @@ function ErasureDialogBody({
   )
 }
 
+/** The server refuses older receipt days: the GDPR applies from this one. */
+const EARLIEST_RECEIVED_ON = '2018-05-25'
+
 /** Confirmation of "Löschung vormerken": the marketing lock it sets cannot be lifted in the app. */
 function RequestConfirmPanel({
   busy,
@@ -246,7 +251,7 @@ function RequestConfirmPanel({
       <p className='text-sm font-medium'>{t('erasure.requestWarning')}</p>
       <div className='space-y-1.5'>
         <Label htmlFor={RECEIVED_ON_ID}>{t('erasure.receivedOn')}</Label>
-        <DateField id={RECEIVED_ON_ID} value={receivedOn} maxDate={today} onChange={setReceivedOn} />
+        <DateField id={RECEIVED_ON_ID} value={receivedOn} minDate={EARLIEST_RECEIVED_ON} maxDate={today} onChange={setReceivedOn} />
       </div>
       <div className='flex flex-wrap gap-2'>
         <Button type='button' variant='outline' className='min-h-11 sm:min-h-9' data-action-exempt='ui-state' onClick={onCancel}>

@@ -270,6 +270,7 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
     id: 'wo-done',
     order_number: 'WO-2026-0100',
     status: 'COMPLETED',
+    invoices: [] as unknown[],
     tasks,
   });
 
@@ -296,6 +297,50 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
     },
   );
 
+  it.each([
+    [
+      'the draft of another bearer covers nothing',
+      [{ status: 'DRAFT', cost_bearer: 'WARRANTY' }],
+      [line('WARRANTY'), line('CUSTOMER')],
+      1,
+    ],
+    [
+      'an issued invoice of another bearer does not cover the customer',
+      [{ status: 'ISSUED', cost_bearer: 'WARRANTY' }],
+      [line('WARRANTY'), line('CUSTOMER')],
+      1,
+    ],
+    [
+      'every billable bearer is invoiced',
+      [
+        { status: 'PAID', cost_bearer: 'CUSTOMER' },
+        { status: 'ISSUED', cost_bearer: 'WARRANTY' },
+      ],
+      [line('WARRANTY'), line('CUSTOMER')],
+      0,
+    ],
+  ])(
+    'judges completed work by the invoiced bearers: %s',
+    async (_name, invoices, lines, expected) => {
+      const client = createMockClient({
+        workshopOrders: [
+          {
+            ...completed([{ cost_bearer: 'CUSTOMER', line_items: lines }]),
+            invoices,
+          },
+        ],
+      });
+
+      const summary = await collectCustomerErasureBlockers(
+        client,
+        tenantId,
+        customerId,
+      );
+
+      expect(summary.totalCount).toBe(expected);
+    },
+  );
+
   it('blocks on completed work that no invoice covers yet', async () => {
     const client = createMockClient();
 
@@ -303,7 +348,7 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
 
     const workshopCalls = jest.mocked(client.workshopOrder.findMany).mock.calls;
     expect(JSON.stringify(workshopCalls)).toContain(
-      '"status":"COMPLETED","purpose":"CUSTOMER_REPAIR","invoices":{"none"',
+      '"status":"COMPLETED","purpose":"CUSTOMER_REPAIR"}',
     );
     const salesCalls = jest.mocked(client.salesOrder.findMany).mock.calls;
     expect(JSON.stringify(salesCalls)).toContain(

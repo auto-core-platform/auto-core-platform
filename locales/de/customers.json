@@ -553,6 +553,7 @@
       "eligible": "Löschung möglich",
       "blocked": "Gesperrt",
       "pendingBlocked": "Löschung vorgemerkt",
+      "pendingReply": "Antwort offen",
       "readyForErasure": "Löschung jetzt möglich",
       "erased": "Anonymisiert"
     },

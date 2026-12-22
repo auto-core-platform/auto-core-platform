@@ -52,7 +52,9 @@ function buildStatusPayload(state: ErasureMockState) {
   const status = state.erased
     ? 'ERASED'
     : state.requestedAt && !state.blocked
-      ? 'READY_FOR_ERASURE'
+      ? state.completedAt
+        ? 'READY_FOR_ERASURE'
+        : 'PENDING_REPLY'
       : state.requestedAt && state.blocked
         ? 'PENDING_BLOCKED'
         : state.blocked
@@ -63,7 +65,7 @@ function buildStatusPayload(state: ErasureMockState) {
   if (!state.erased && state.requestedAt && !state.completedAt) {
     tasks.push({ kind: 'REPLY_TO_CUSTOMER', dueAt: state.dueAt, completedAt: null })
   }
-  if (!state.erased && state.requestedAt && !state.blocked) {
+  if (!state.erased && state.requestedAt && !state.blocked && state.completedAt) {
     tasks.push({ kind: 'ERASURE_READY_FOR_CONFIRMATION', dueAt: null, completedAt: null })
   }
 
@@ -209,13 +211,14 @@ test.describe('Customer GDPR erasure (AUT-2819)', () => {
       contentType: 'image/png',
     })
 
-    // Last blocker disappears -> reload dialog status -> "Löschung jetzt möglich"
+    // Last blocker disappears -> the reply is still open -> then "Löschung jetzt möglich"
     state.blocked = false
     await page.reload()
     await page.getByTestId('customer-gdpr-erasure-card').getByRole('button', { name: 'DSGVO-Löschung' }).click()
-    await expect(dialog.getByTestId('gdpr-ready-banner')).toContainText('Löschung jetzt möglich')
     await expect(dialog.getByTestId('gdpr-erasure-confirm-btn')).toBeDisabled()
+    await expect(dialog.getByTestId('gdpr-ready-banner')).not.toBeVisible()
     await dialog.getByRole('button', { name: 'Als beantwortet markieren' }).click()
+    await expect(dialog.getByTestId('gdpr-ready-banner')).toContainText('Löschung jetzt möglich')
     await expect(dialog.getByTestId('gdpr-erasure-confirm-btn')).toBeEnabled()
     await testInfo.attach('gdpr-erasure-ready-de-1280', {
       body: await page.screenshot(),

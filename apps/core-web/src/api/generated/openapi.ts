@@ -13759,7 +13759,7 @@ export interface components {
         CustomerErasureStatusDto: {
             customerId: string;
             /** @enum {string} */
-            state: "ELIGIBLE" | "BLOCKED" | "PENDING_BLOCKED" | "READY_FOR_ERASURE" | "ERASED";
+            state: "ELIGIBLE" | "BLOCKED" | "PENDING_BLOCKED" | "PENDING_REPLY" | "READY_FOR_ERASURE" | "ERASED";
             erased: boolean;
             erasureRequestedAt: string | null;
             erasureResponseDueAt: string | null;
