@@ -379,7 +379,8 @@ export class SalesOrderService {
       customer_id: updateDto.customer_id,
       vehicle_id: updateDto.vehicle_id,
       notes: updateDto.notes,
-      total_amount: replacement?.totalAmount ?? order.total_amount,
+      // Only a line replacement changes the total: a parallel line save keeps its own.
+      total_amount: replacement?.totalAmount,
     };
 
     if (isRetargeting) {

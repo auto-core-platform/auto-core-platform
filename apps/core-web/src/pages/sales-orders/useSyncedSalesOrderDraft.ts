@@ -4,9 +4,9 @@ import type { UseFormReturn } from 'react-hook-form'
 import { salesOrderDetailQueryOptions } from '@/api/sales-orders'
 import { getApiErrorBody } from '@/api/api-error'
 import type { SalesOrder } from '@/api/types'
-import { getErrorCode } from '@/lib/error-utils'
+import { getErrorCode, getHttpErrorStatus } from '@/lib/error-utils'
 import { orderItemsToForm, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
-import { mergeSalesOrderLines, sameSalesOrderLines, type SalesOrderLineNote } from './sales-order-line-merge'
+import { adoptLostSave, mergeSalesOrderLines, sameSalesOrderLines, type SalesOrderLineNote } from './sales-order-line-merge'
 import { useSalesOrderDraft, type SalesOrderUpdate } from './useSalesOrderDraft'
 
 export type SalesOrderConflict = { changedBy?: string; notes: SalesOrderLineNote[] }
@@ -18,6 +18,27 @@ const versionOf = (order: { updatedAt?: string; items: unknown }): Version => ({
   updatedAt: order.updatedAt,
   lines: orderItemsToForm(order.items as Parameters<typeof orderItemsToForm>[0]),
 })
+
+const sentLines = (rows: SalesOrderPayload['items']): SalesOrderForm['items'] =>
+  rows.map(({ id, ...row }) => ({ ...row, order_item_id: id }))
+
+/** No response or a server error: the save may have been stored all the same. */
+function mayBeStored(error: unknown) {
+  const status = getHttpErrorStatus(error)
+  return status === null || status >= 500
+}
+
+/** Lines entered in the field the user is in keep the focus when the form takes over the server's rows. */
+function keepLineFocus(form: UseFormReturn<SalesOrderForm>, change: () => void) {
+  const [, index, field] = document.activeElement?.id.match(/^line-(\d+)-(\w+)$/) ?? []
+  const rowId = index ? form.getValues('items')[Number(index)]?.order_item_id : undefined
+  change()
+  if (!index) return
+  requestAnimationFrame(() => {
+    const moved = form.getValues('items').findIndex((row) => rowId && row.order_item_id === rowId)
+    document.getElementById(`line-${moved < 0 ? index : moved}-${field}`)?.focus()
+  })
+}
 
 function changedByOf(error: unknown): string | undefined {
   const body = getApiErrorBody(error)
@@ -38,6 +59,8 @@ export function useSyncedSalesOrderDraft(
   const queryClient = useQueryClient()
   const [initial] = useState(() => versionOf(order))
   const versionRef = useRef<Version>(initial)
+  /** Lines of saves without a readable answer since the last known version. */
+  const unknownRef = useRef<SalesOrderForm['items'][]>([])
   /** Set while the merged form waits for the user; holds the rejection so later saves fail the same way. */
   const heldRef = useRef<{ error: unknown } | null>(null)
   const markSavedRef = useRef<(values: SalesOrderForm) => void>(() => undefined)
@@ -47,9 +70,10 @@ export function useSyncedSalesOrderDraft(
   const takeServerLines = useCallback(
     (latest: Version, formLines: SalesOrderForm['items']) => {
       versionRef.current = latest
+      unknownRef.current = []
       markSavedRef.current({ ...form.getValues(), items: latest.lines })
       if (!sameSalesOrderLines(formLines, form.getValues('items'))) {
-        form.reset({ ...form.getValues(), items: formLines })
+        keepLineFocus(form, () => form.reset({ ...form.getValues(), items: formLines }))
       }
     },
     [form],
@@ -65,18 +89,25 @@ export function useSyncedSalesOrderDraft(
             data: { ...args.data, expectedUpdatedAt: versionRef.current.updatedAt },
           })
           versionRef.current = versionOf(saved)
+          unknownRef.current = []
           return saved
         } catch (error: unknown) {
+          if (mayBeStored(error)) unknownRef.current.push(sentLines(args.data.items))
           if (getErrorCode(error) !== 'SALES_ORDER_STALE') throw error
           const latest = versionOf(
             await queryClient.fetchQuery({ ...salesOrderDetailQueryOptions(args.id), staleTime: 0 }),
           )
-          // Only notes or the status changed: the lines are still the loaded ones, so the save goes through.
-          if (mayRetry && sameSalesOrderLines(versionRef.current.lines, latest.lines)) {
+          const base = versionRef.current.lines
+          const sent = adoptLostSave(base, unknownRef.current, sentLines(args.data.items), latest.lines)
+          // Nobody else changed the lines (only notes, the status or an own save without answer): save on top.
+          if (mayRetry && sameSalesOrderLines(sent.base, latest.lines)) {
             versionRef.current = latest
-            return save(args, false)
+            unknownRef.current = []
+            const items = args.data.items.map((row, i) => ({ ...row, id: sent.mine[i].order_item_id }))
+            return save({ ...args, data: { ...args.data, items } }, false)
           }
-          const { items, notes } = mergeSalesOrderLines(versionRef.current.lines, form.getValues('items'), latest.lines)
+          const own = adoptLostSave(base, unknownRef.current, form.getValues('items'), latest.lines)
+          const { items, notes } = mergeSalesOrderLines(own.base, own.mine, latest.lines)
           heldRef.current = { error }
           takeServerLines(latest, items)
           setConflict({ changedBy: changedByOf(error), notes })

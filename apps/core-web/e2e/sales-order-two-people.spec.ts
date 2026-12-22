@@ -8,6 +8,7 @@ import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 const PHONE = { width: 375, height: 812 }
 const ORDER_ID = 'so-two-people'
 const conflictText = deSales.orders.detail.conflict
+const leaveText = deSales.orders.detail.leave
 const TITLE_BY_BERTA = conflictText.titleBy.replace('{{name}}', 'Berta Teiledienst')
 
 type Line = {
@@ -72,7 +73,7 @@ type Server = ReturnType<typeof createServer>
  * A browser of one person. `frozen` keeps serving the first answer to GET until that browser tries to save, so the
  * person works on an outdated order however long the steps take.
  */
-async function openAs(browser: Browser, server: Server, options: { frozen?: boolean } = {}) {
+async function openAs(browser: Browser, server: Server, options: { frozen?: boolean; loseResponse?: boolean } = {}) {
   const context = await browser.newContext({ viewport: PHONE })
   const page = await context.newPage()
   const errors: string[] = []
@@ -89,6 +90,7 @@ async function openAs(browser: Browser, server: Server, options: { frozen?: bool
     }
   })
   let snapshot = options.frozen ? server.order() : null
+  let lose = options.loseResponse ?? false
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
@@ -101,6 +103,12 @@ async function openAs(browser: Browser, server: Server, options: { frozen?: bool
     }
     snapshot = null
     if (server.save(route.request().postDataJSON())) {
+      // Stored, but the answer never reaches the browser.
+      if (lose) {
+        lose = false
+        await route.abort('connectionreset')
+        return
+      }
       await route.fulfill({ json: server.order() })
       return
     }
@@ -115,8 +123,8 @@ async function openAs(browser: Browser, server: Server, options: { frozen?: bool
 }
 
 const description = (page: Page, row: number) => page.locator('input[id$="-description"]').nth(row)
-/** Each line has a quantity and a price field, in this order. */
-const price = (page: Page, row: number) => page.locator('input[type="number"]').nth(row * 2 + 1)
+/** The price field of a line. */
+const price = (page: Page, row: number) => page.locator(`#line-${row}-price`)
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -141,6 +149,7 @@ test.describe('Two people in the same sales order (AUT-3355)', () => {
     await expect(description(anna.page, 0)).toHaveValue('Bremsscheibe vorne')
     await expect(description(anna.page, 1)).toHaveValue('BMW Filter')
     await expect(price(anna.page, 0)).toHaveValue('90')
+    await expect(price(anna.page, 0)).toBeFocused()
     await expect(anna.page.getByText(deErrors.codes.SALES_ORDER_STALE).first()).toBeVisible()
     expect(server.lines()).toEqual(['Bremsscheibe vorne:100', 'BMW Filter:12'])
     const save = notice.getByRole('button', { name: conflictText.save })
@@ -203,6 +212,60 @@ test.describe('Two people in the same sales order (AUT-3355)', () => {
     await expect.poll(() => server.lines()).toEqual(['Bremsscheibe:90'])
     await expect(anna.page.getByTestId('sales-order-conflict')).toHaveCount(0)
     expect(anna.errors).toEqual([])
+    await anna.context.close()
+  })
+
+  test('leaving with an open conflict asks first and keeps the entry on "stay"', async ({ browser }, testInfo) => {
+    const server = createServer()
+    const anna = await openAs(browser, server, { frozen: true })
+    server.change({ items: [line('line-1', 'Bremsscheibe', 111)] })
+    await price(anna.page, 0).fill('90')
+    await expect(anna.page.getByTestId('sales-order-conflict')).toBeVisible()
+
+    await anna.page.getByRole('link', { name: deSales.orders.detail.backAria }).click()
+    const dialog = anna.page.getByRole('alertdialog')
+    await expect(dialog.getByRole('heading', { name: leaveText.title })).toBeVisible()
+    await attach(anna.page, testInfo, 'sales-order-leave-conflict-de-375')
+    await dialog.getByRole('button', { name: leaveText.stay }).click()
+
+    await expect(anna.page).toHaveURL(new RegExp(ORDER_ID))
+    await expect(price(anna.page, 0)).toHaveValue('90')
+    expect(server.lines()).toEqual(['Bremsscheibe:111'])
+    expect(anna.errors).toEqual([])
+    await anna.context.close()
+  })
+
+  test('leaving right after an edit on a stale version holds the navigation and asks', async ({ browser }) => {
+    const server = createServer()
+    const anna = await openAs(browser, server, { frozen: true })
+    server.change({ items: [line('line-1', 'Bremsscheibe', 111)] })
+
+    await price(anna.page, 0).fill('90')
+    await anna.page.getByRole('link', { name: deSales.orders.detail.backAria }).click()
+
+    const dialog = anna.page.getByRole('alertdialog')
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: leaveText.stay }).click()
+    await expect(anna.page.getByTestId('sales-order-conflict')).toBeVisible()
+    await expect(price(anna.page, 0)).toHaveValue('90')
+    expect(server.lines()).toEqual(['Bremsscheibe:111'])
+    await anna.context.close()
+  })
+
+  test('an own save whose response was lost does not add the new line twice', async ({ browser }) => {
+    const server = createServer()
+    const anna = await openAs(browser, server, { loseResponse: true })
+
+    await anna.page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await anna.page.getByPlaceholder(deSales.orders.create.searchPartsBySku).fill('BMW Filter')
+    await anna.page.getByRole('option', { name: deSales.orders.create.freeLineNamed.replace('{{text}}', 'BMW Filter') }).click()
+    await expect.poll(() => server.lines()).toEqual(['Bremsscheibe:100', 'BMW Filter:0'])
+    await price(anna.page, 1).fill('12')
+
+    await expect.poll(() => server.lines()).toEqual(['Bremsscheibe:100', 'BMW Filter:12'])
+    await expect(anna.page.getByTestId('sales-order-conflict')).toHaveCount(0)
+    await expect(description(anna.page, 1)).toHaveValue('BMW Filter')
+    await expect(anna.page.locator('input[id$="-description"]')).toHaveCount(2)
     await anna.context.close()
   })
 })

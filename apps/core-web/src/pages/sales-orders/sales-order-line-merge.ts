@@ -109,3 +109,77 @@ export function mergeSalesOrderLines(
 
   return { items, notes }
 }
+
+/** A sent line as the server stores it: the description is trimmed and a missing tax rate gets the default. */
+function isStoredAs(sent: SalesOrderItemForm, stored: SalesOrderItemForm) {
+  const trimmed = (item: SalesOrderItemForm) => ({ ...item, description: item.description.trim() })
+  const expected = { ...trimmed(sent), tax_rate: sent.tax_rate ?? stored.tax_rate }
+  return sameLine(expected, trimmed(stored))
+}
+
+type StoredPair = { sent: SalesOrderItemForm; stored: SalesOrderItemForm }
+
+/** The lines of one sent save that the server holds now. */
+function storedPairs(baseIds: Map<string, SalesOrderItemForm>, sent: SalesOrderItemForm[], theirs: SalesOrderItemForm[]) {
+  const claimed = new Set<string>()
+  return sent.flatMap((row): StoredPair[] => {
+    const stored = theirs.find((other) => {
+      const id = other.order_item_id as string
+      const mayBeRow = row.order_item_id ? id === row.order_item_id : !baseIds.has(id)
+      return mayBeRow && !claimed.has(id) && isStoredAs(row, other)
+    })
+    if (!stored) return []
+    claimed.add(stored.order_item_id as string)
+    return [{ sent: row, stored }]
+  })
+}
+
+/** Gives the user's still id-less rows the ids of the lines the lost save created. */
+function adoptIds(mine: SalesOrderItemForm[], created: StoredPair[]) {
+  const rows = [...mine]
+  const open = (row: SalesOrderItemForm) => !row.order_item_id
+  for (const { sent, stored } of created) {
+    let index = rows.findIndex((row) => open(row) && sameLine(row, sent))
+    if (index < 0) {
+      index = rows.findIndex(
+        (row) => open(row) && row.description === sent.description && row.catalog_item_id === sent.catalog_item_id,
+      )
+    }
+    if (index < 0) continue
+    rows[index] = { ...rows[index], order_item_id: stored.order_item_id, tax_rate: rows[index].tax_rate ?? stored.tax_rate }
+  }
+  return rows
+}
+
+/**
+ * For saves whose response was lost: when the server holds what one of them sent, that save went through. Its lines
+ * then count as loaded (`base`) and the user's new rows take their ids, so they are not added a second time.
+ */
+export function adoptLostSave(
+  base: SalesOrderItemForm[],
+  attempts: SalesOrderItemForm[][],
+  mine: SalesOrderItemForm[],
+  theirs: SalesOrderItemForm[],
+): { base: SalesOrderItemForm[]; mine: SalesOrderItemForm[] } {
+  const baseById = byId(base)
+  let sent: SalesOrderItemForm[] = []
+  let pairs: StoredPair[] = []
+  for (const attempt of attempts) {
+    const found = storedPairs(baseById, attempt, theirs)
+    if (found.length > 0 && found.length >= pairs.length) [sent, pairs] = [attempt, found]
+  }
+  if (pairs.length === 0) return { base, mine }
+
+  const storedById = byId(pairs.map((pair) => pair.stored))
+  const sentById = byId(sent)
+  const theirsById = byId(theirs)
+  const loaded = theirs.flatMap((other) => {
+    const id = other.order_item_id as string
+    const line = storedById.get(id) ?? baseById.get(id)
+    return line ? [line] : []
+  })
+  // Lines gone on the server stay part of the base, unless the lost save itself removed them.
+  const gone = base.filter((line) => !theirsById.has(line.order_item_id as string) && sentById.has(line.order_item_id as string))
+  const created = pairs.filter((pair) => !pair.sent.order_item_id)
+  return { base: [...loaded, ...gone], mine: adoptIds(mine, created) }
+}

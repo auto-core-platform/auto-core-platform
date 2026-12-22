@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SalesOrderItemForm } from './sales-order-form'
-import { mergeSalesOrderLines, sameSalesOrderLines } from './sales-order-line-merge'
+import { adoptLostSave, mergeSalesOrderLines, sameSalesOrderLines } from './sales-order-line-merge'
 
 const line = (id: string | undefined, description: string, price: number, quantity = 1): SalesOrderItemForm => ({
   ...(id ? { order_item_id: id } : {}),
@@ -58,5 +58,40 @@ describe('mergeSalesOrderLines (AUT-3355)', () => {
     expect(sameSalesOrderLines([stored], [{ ...stored, line_discount_value: 10 }])).toBe(true)
     expect(sameSalesOrderLines([stored], [base[0]])).toBe(false)
     expect(sameSalesOrderLines(base, [base[1], base[0]])).toBe(false)
+  })
+})
+
+describe('adoptLostSave (AUT-3355)', () => {
+  const added = line(undefined, 'BMW Filter', 12)
+  const stored: SalesOrderItemForm = { ...line('c', 'BMW Filter', 12), tax_rate: 20 }
+  const merge = (mine: SalesOrderItemForm[], theirs: SalesOrderItemForm[]) => {
+    const adopted = adoptLostSave(base, [[...base, added]], mine, theirs)
+    return { ...adopted, ...mergeSalesOrderLines(adopted.base, adopted.mine, theirs) }
+  }
+
+  it('own new line already stored, response lost → one line', () => {
+    const theirs = [...base, stored]
+    const merged = merge([...base, added], theirs)
+
+    expect(merged.items).toEqual(theirs)
+    expect(merged.notes).toEqual([])
+    expect(sameSalesOrderLines(merged.base, theirs)).toBe(true)
+  })
+
+  it('keeps one line next to the other person’s change, with a later own edit', () => {
+    const merged = merge([...base, line(undefined, 'BMW Filter', 15)], [line('a', 'Scheibe', 111), base[1], stored])
+
+    expect(merged.items).toEqual([line('a', 'Scheibe', 111), base[1], { ...line('c', 'BMW Filter', 15), tax_rate: 20 }])
+    expect(merged.notes).toEqual([])
+  })
+
+  it('does not bring back the new line the user removed afterwards', () => {
+    expect(merge([...base], [...base, stored]).items).toEqual(base)
+  })
+
+  it('changes nothing when the lost save never arrived', () => {
+    const mine = [line('a', 'Scheibe', 90), base[1], added]
+
+    expect(adoptLostSave(base, [mine], mine, base)).toEqual({ base, mine })
   })
 })

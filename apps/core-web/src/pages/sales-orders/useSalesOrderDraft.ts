@@ -206,7 +206,7 @@ export function useSalesOrderDraft(
   )
 
   const saveDraft = useSerializedSave(saveDraftNow)
-  useSaveOnLeave(form, existingOrderId, saveDraft)
+  const discardOnLeave = useSaveOnLeave(form, existingOrderId, saveDraft)
 
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
@@ -232,5 +232,5 @@ export function useSalesOrderDraft(
     [toPayload],
   )
 
-  return { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft, flush, markSaved }
+  return { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft, discardOnLeave, flush, markSaved }
 }

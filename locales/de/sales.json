@@ -302,6 +302,12 @@
           "tax": "USt.",
           "discount": "Rabatt"
         }
+      },
+      "leave": {
+        "title": "Änderungen nicht gespeichert",
+        "message": "Ihre Positionen sind noch nicht gespeichert.",
+        "stay": "Hier bleiben",
+        "discard": "Verwerfen und verlassen"
       }
     },
     "create": {

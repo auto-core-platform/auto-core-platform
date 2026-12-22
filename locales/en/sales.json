@@ -302,6 +302,12 @@
           "tax": "VAT",
           "discount": "Discount"
         }
+      },
+      "leave": {
+        "title": "Changes not saved",
+        "message": "Your lines are not saved yet.",
+        "stay": "Stay here",
+        "discard": "Discard and leave"
       }
     },
     "create": {
