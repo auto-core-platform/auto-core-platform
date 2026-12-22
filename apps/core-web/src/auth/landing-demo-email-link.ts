@@ -1,5 +1,6 @@
 import { isSignInWithEmailLink } from 'firebase/auth'
 import { firebaseAuth } from '@/lib/firebase'
+import { FIREBASE_EMAIL_LINK_QUERY_KEYS } from '@/auth/firebase-email-link-query-keys'
 
 /** Matches Firebase email-link flow; landing page should use the same key when storing the address. */
 export const LANDING_DEMO_EMAIL_FOR_SIGN_IN_STORAGE_KEY = 'emailForSignIn'
@@ -65,15 +66,6 @@ export function clearStoredLandingDemoEmail(): void {
 export function isDemoGrantSessionErrorMessage(message: string): boolean {
   return isLandingDemoSignInGrantInvalidError(new Error(message))
 }
-
-const FIREBASE_EMAIL_LINK_QUERY_KEYS = [
-  'mode',
-  'oobCode',
-  'apiKey',
-  'lang',
-  'continueUrl',
-  'oobLink',
-] as const
 
 export function readFirebaseAuthErrorCode(error: unknown): string {
   if (!error || typeof error !== 'object' || !('code' in error)) {

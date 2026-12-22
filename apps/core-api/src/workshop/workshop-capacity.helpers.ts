@@ -1,5 +1,6 @@
 import { Prisma, type BayKind } from '@prisma/client';
 import type {
+  WorkshopCapacityAbsentMechanicDto,
   WorkshopCapacityBayDto,
   WorkshopCapacityCellDto,
   WorkshopCapacityDayDto,
@@ -105,6 +106,8 @@ export type CapacityDayStaffing = {
   presentMechanicCount: number;
   /** Names of mechanics on booked leave that day. */
   absentMechanicNames: string[];
+  /** Mechanics on booked leave that day with their day part. */
+  absentMechanics?: WorkshopCapacityAbsentMechanicDto[];
 };
 
 /** Staffing by site-local date; undefined means no mechanics are known (bay window applies). */
@@ -144,12 +147,16 @@ function staffingFigures(
   staffing: CapacityDayStaffing | undefined,
 ): Pick<
   WorkshopCapacityDayDto,
-  'mechanicCount' | 'presentMechanicCount' | 'absentMechanicNames'
+  | 'mechanicCount'
+  | 'presentMechanicCount'
+  | 'absentMechanicNames'
+  | 'absentMechanics'
 > {
   return {
     mechanicCount: staffing?.mechanicCount ?? null,
     presentMechanicCount: staffing?.presentMechanicCount ?? null,
     absentMechanicNames: staffing?.absentMechanicNames ?? [],
+    absentMechanics: staffing?.absentMechanics ?? [],
   };
 }
 

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BayKind } from '@prisma/client';
+import { BayKind, LeaveDayPart } from '@prisma/client';
 import { IsOptional, IsUUID, Matches } from 'class-validator';
 
 export type WorkshopCapacityOrderStatus =
@@ -105,6 +105,14 @@ export class WorkshopCapacityOrderDto {
   carriedOverFrom!: string | null;
 }
 
+export class WorkshopCapacityAbsentMechanicDto {
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ enum: LeaveDayPart, enumName: 'LeaveDayPart' })
+  dayPart!: LeaveDayPart;
+}
+
 export class WorkshopCapacityDayDto {
   @ApiProperty({ type: String, format: 'date', example: '2026-10-12' })
   date!: string;
@@ -182,6 +190,12 @@ export class WorkshopCapacityDayDto {
     description: 'Mechanics on booked leave that day.',
   })
   absentMechanicNames!: string[];
+
+  @ApiPropertyOptional({
+    type: [WorkshopCapacityAbsentMechanicDto],
+    description: 'Mechanics on booked leave that day with their day part.',
+  })
+  absentMechanics?: WorkshopCapacityAbsentMechanicDto[];
 }
 
 export class WorkshopCapacityTotalsDto {
@@ -257,6 +271,15 @@ export class WorkshopCapacityMechanicCellDto extends WorkshopCapacityCellDto {
       'Why the mechanic is away that day (booked leave); null when present. capacityHours is 0 while away.',
   })
   absence!: 'LEAVE' | null;
+
+  @ApiPropertyOptional({
+    enum: LeaveDayPart,
+    enumName: 'LeaveDayPart',
+    nullable: true,
+    description:
+      'Part of the day the mechanic is on leave (FULL, MORNING, AFTERNOON); null when present.',
+  })
+  absenceDayPart?: LeaveDayPart | null;
 }
 
 export class WorkshopCapacityMechanicDto {
