@@ -2101,7 +2101,26 @@
         "info": "Digits only (1–9). Without it, incoming bills show as blocked in the export."
       },
       "datev": {
-        "title": "DATEV export enabled"
+        "title": "DATEV export enabled",
+        "purchaseTaxTitle": "Purchase tax keys (IG / § 13b / Third country)",
+        "purchaseTaxInfoAria": "Note on DATEV purchase tax keys",
+        "purchaseTaxInfo": "Pre-filled keys for intra-community acquisition (IG) and reverse charge (§ 13b) at 19% and 7%. An empty field blocks the bill in readiness and preview.",
+        "testImportHint": "Verify values with your tax advisor and run a test import.",
+        "dismissHint": "Dismiss hint",
+        "suggestedBadge": "Suggested",
+        "automaticAccountWarning": "Warning: Account {{account}} is an automatic tax account. Adding a tax key may cause posting errors in DATEV.",
+        "automaticThirdCountryWarning": "Warning: Account {{account}} is an automatic tax account. Use a non-automatic account for third-country bills; ask your tax advisor which one.",
+        "keys": {
+          "intraCommunity19": "IG 19%",
+          "intraCommunity7": "IG 7%",
+          "reverseCharge19": "§ 13b 19%",
+          "reverseCharge7": "§ 13b 7%"
+        },
+        "thirdCountryExpenseAccount": {
+          "label": "Third-country expense account",
+          "infoAria": "Note on third-country expense account",
+          "info": "No tax key; dedicated expense account for third-country bills. Post import VAT separately."
+        }
       },
       "rzl": {
         "title": "RZL export configuration",
@@ -2289,6 +2308,7 @@
       "title": "Preview results",
       "summary": "Profile v{{version}} · {{documents}} documents · {{rows}} booking rows",
       "blockers": "Blocking issues",
+      "assumedTaxRate": "No export tax rate is stored for {{count}} IG/§ 13b bill(s), 19% was assumed: {{numbers}}. Agree the tax keys with your tax advisor. If a bill is actually 7%: cancel the bill, copy it as a draft, choose 7% there and post it again.",
       "blockersNote": "Fixable problems block the export. Documents the profile cannot book are missing from the file and listed in the block “Documents are missing from the file”.",
       "blockersInfoAria": "Show blocker info",
       "emptyPeriod": "No exportable documents in this period.",
@@ -2465,6 +2485,11 @@
       "back": "Back",
       "continue": "Continue"
     },
+    "numberFormat": {
+      "question": "{{value}}: do you mean {{first}} or {{second}}?",
+      "scope": "Column “{{column}}”. Your choice applies to the file.",
+      "reason": "Choose the number format first."
+    },
     "mapping": {
       "title": "3. Column mapping",
       "savedProfile": "Saved profile",
@@ -2513,6 +2538,17 @@
       "resume": "Resume"
     },
     "dryRun": {
+      "emailMatch": {
+        "inUse": "Email already belongs to {{name}}",
+        "inUseWithId": "Email already belongs to {{name}} ({{id}})",
+        "legend": "Customer in row {{row}}",
+        "own": "Own customer",
+        "same": "Same customer",
+        "withoutEmail": "Imported without email",
+        "rename": "Name: {{from}} → {{to}}",
+        "sameRenames": "Same customer: {{from}} → {{to}}",
+        "sameKeeps": "Same customer: {{from}} stays, not {{to}}"
+      },
       "title": "4. Dry-run report",
       "stale": {
         "title": "Stale dry-run",

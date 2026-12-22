@@ -76,6 +76,9 @@ async function mockOrder(
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
     route.fulfill({ json: createMockListResponse([part]) }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}/parts`), (route) =>
+    route.fulfill({ json: createMockListResponse([part]) }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), async (route) => {
     if (route.request().method() !== 'PATCH') {
       await route.fulfill({ json: order() })

@@ -41,6 +41,7 @@ import {
   assertTenantOwner,
 } from '../site/site.authorization.js';
 import {
+  assertInvoiceSeriesFree,
   calendarDateInTimeZone,
   calendarYearInTimeZone,
   DEFAULT_INVOICE_PREFIX,
@@ -236,6 +237,36 @@ async function maybeAdvanceInvoiceSequence(
   );
 }
 
+/** A new prefix or next number must not lead into already issued numbers (AUT-3468). */
+async function assertNewSeriesFree(
+  tx: Prisma.TransactionClient,
+  current: LegalEntityFinanceSettingsRow,
+  input: EntitySettingsUpdate,
+): Promise<void> {
+  const { tenantId, legalEntityId, siteId, nextInvoiceNumber } = input;
+  const prefix = input.invoicePrefix ?? current.invoice_prefix;
+  if (nextInvoiceNumber === undefined && prefix === current.invoice_prefix) {
+    return;
+  }
+  await assertInvoiceSeriesFree(tx, tenantId, {
+    legalEntityId,
+    prefix,
+    year: calendarYearInTimeZone(
+      new Date(),
+      await resolveSiteTimeZone(tx, tenantId, siteId),
+    ),
+    nextNumber:
+      nextInvoiceNumber ??
+      (await currentNextInvoiceNumber(
+        tx,
+        tenantId,
+        legalEntityId,
+        { ...current, invoice_prefix: prefix },
+        siteId,
+      )),
+  });
+}
+
 /**
  * Number the next invoice gets: the counter of the current year (site time zone) when the prefix
  * contains {YYYY}, else the one without year. The stored value is only a snapshot of the last
@@ -339,6 +370,7 @@ async function updateEntitySettings(
     current.invoice_prefix,
     { invoice_prefix: invoicePrefix, next_invoice_number: nextInvoiceNumber },
   );
+  await assertNewSeriesFree(tx, current, input);
 
   const entityData = {
     ...(invoicePrefix !== undefined && { invoice_prefix: invoicePrefix }),

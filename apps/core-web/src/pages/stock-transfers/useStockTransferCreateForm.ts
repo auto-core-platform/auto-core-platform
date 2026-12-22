@@ -15,6 +15,9 @@ export type StockTransferCreatePrefill = {
   fromSiteId: string
   part: { id: string; sku: string; name: string; unit?: string }
   quantity: string
+  /** Workshop order the transfer is for, with the date the part is needed by. */
+  context?: TransferContextDraft
+  workshopOrder?: { id: string; number: string }
 }
 
 /** What the user entered in the dialog: kept with a create request so "Bearbeiten" can put it back. */
@@ -131,7 +134,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
   )
   const [searchQuery, setSearchQuery] = useState('')
   const { lines, setLines, focusLineId, clearFocusLine, addLine, updateLine } = useTransferDraftLines(initialDraft(prefill).lines, setSearchQuery)
-  const [context, setContext] = useState<TransferContextDraft>(EMPTY_TRANSFER_CONTEXT)
+  const [context, setContext] = useState<TransferContextDraft>(prefill?.context ?? EMPTY_TRANSFER_CONTEXT)
 
   const showSourceBin = canSuggestSourceBin(fromSiteId, memberSiteIds)
   const { data: locations = [] } = useLocations({ enabled: open && showSourceBin })
@@ -149,7 +152,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     setToSiteId(defaultToSiteId)
     setSearchQuery('')
     setLines(initial.lines)
-    setContext(EMPTY_TRANSFER_CONTEXT)
+    setContext(prefill?.context ?? EMPTY_TRANSFER_CONTEXT)
   }
 
   /** Takes a refused request back: sites, lines and context as entered. */

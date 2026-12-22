@@ -17,12 +17,15 @@ function historyIndex(state: unknown): number | null {
 export function useUnsavedLeaveGuard(hasUnsaved: () => boolean, ask: Ask) {
   const navigate = useNavigate()
   const latest = useRef({ hasUnsaved, ask })
+  const bypass = useRef(false)
+  /** Set while the history position is being restored; runs once the browser is back on the page's entry. */
+  const restoring = useRef<(() => void) | null>(null)
+  const currentIdx = useRef(historyIndex(window.history.state))
   useEffect(() => {
     latest.current = { hasUnsaved, ask }
+    // The page may push entries of its own while mounted (section links), so the index is read after every render.
+    if (!restoring.current) currentIdx.current = historyIndex(window.history.state)
   })
-  const bypass = useRef(false)
-  /** Set while the history position is restored; asks once the restore arrived, so `go(delta)` cannot overtake it. */
-  const restoring = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
@@ -55,23 +58,23 @@ export function useUnsavedLeaveGuard(hasUnsaved: () => boolean, ask: Ask) {
   }, [navigate])
 
   useEffect(() => {
-    let currentIdx = historyIndex(window.history.state)
     const onPop = (event: PopStateEvent) => {
-      if (restoring.current) {
-        const ask = restoring.current
+      const afterRestore = restoring.current
+      if (afterRestore) {
         restoring.current = null
         event.stopImmediatePropagation()
-        ask()
+        afterRestore()
         return
       }
       const nextIdx = historyIndex(event.state)
       if (bypass.current || !latest.current.hasUnsaved()) {
         bypass.current = false
-        currentIdx = nextIdx
+        currentIdx.current = nextIdx
         return
       }
       event.stopImmediatePropagation()
-      const delta = currentIdx !== null && nextIdx !== null ? nextIdx - currentIdx : -1
+      const delta = currentIdx.current !== null && nextIdx !== null ? nextIdx - currentIdx.current : -1
+      // Ask only after the restore: an answer that comes at once must not overtake it.
       restoring.current = () =>
         latest.current.ask(() => {
           bypass.current = true

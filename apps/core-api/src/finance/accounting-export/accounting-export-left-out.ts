@@ -11,6 +11,7 @@ import type {
 const PURCHASE_LIMIT_CODES: ReadonlySet<AccountingExportBlockerCode> = new Set([
   'PURCHASE_PROFILE_UNSUPPORTED',
   'PURCHASE_TAX_RATE_UNSUPPORTED',
+  'PURCHASE_RATED_LINE_NOT_EXPORTABLE',
 ]);
 
 /**
