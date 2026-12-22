@@ -5,7 +5,7 @@ import { formatIsoDateOnly, formatTimeInZone, resolvedSystemTimeZone } from '@/l
 type Mechanic = WorkshopResourcesResponse['mechanics'][number]
 
 /** Today's presence of a mechanic as the resources endpoint reports it (AUT-1868). */
-export type BoardPresence = Pick<Mechanic, 'presenceStatus' | 'presentSince' | 'leaveUntil'>
+export type BoardPresence = Pick<Mechanic, 'presenceStatus' | 'presentSince' | 'leaveUntil' | 'leaveDayPart'>
 
 /** Absent today: on leave or not clocked in. Assigning to them shows a hint. */
 export function isBoardPresenceAbsent(presence: Pick<BoardPresence, 'presenceStatus'> | undefined): boolean {
@@ -20,8 +20,13 @@ export function boardPresenceText(t: TFunction<'workshop'>, presence: BoardPrese
       return t('board.presence.paused')
     case 'AT_DOCTOR':
       return t('board.presence.atDoctor')
-    case 'ON_LEAVE':
-      return t('board.presence.onLeave', { date: formatIsoDateOnly(presence.leaveUntil) })
+    case 'ON_LEAVE': {
+      const date = formatIsoDateOnly(presence.leaveUntil)
+      if (presence.leaveDayPart === 'MORNING' || presence.leaveDayPart === 'AFTERNOON') {
+        return t('board.presence.onLeaveHalfDay', { date, part: t(`dayPart.${presence.leaveDayPart}`) })
+      }
+      return t('board.presence.onLeave', { date })
+    }
     default:
       return t('board.presence.notPresent')
   }
