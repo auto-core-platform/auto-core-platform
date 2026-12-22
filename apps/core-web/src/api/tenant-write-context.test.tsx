@@ -14,6 +14,7 @@ import { keepShownTenant, type AuthSession } from './auth-session'
 import { TenantContextMismatchDialog } from '@/components/shell/TenantContextMismatchDialog'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getClientSessionGeneration } from '@/auth/client-session-reset'
+import { hasUnsavedInput, registerUnsavedGuard } from '@/lib/unsaved-input'
 
 afterEach(() => setShownTenantId(null))
 
@@ -84,7 +85,8 @@ describe('TenantContextMismatchDialog', () => {
         <form>
           <input aria-label="Name" />
         </form>
-        <input aria-label="Suche" />
+        <input aria-label="Suche" data-list-filter />
+        <input aria-label="Fahrgestellnummer" />
         <TenantContextMismatchDialog
           shownTenant={{ id: 'tenant-b', name: 'Autohaus B' }}
           shownSiteId="site-1"
@@ -111,7 +113,7 @@ describe('TenantContextMismatchDialog', () => {
     const { clear } = await renderDialog()
     fireEvent.input(screen.getByLabelText('Suche'), { target: { value: 'Golf' } })
     await refuse('GET')
-    await waitFor(() => expect(clear).toHaveBeenCalled())
+    await waitFor(() => expect(clear).toHaveBeenCalledTimes(1))
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
@@ -125,7 +127,25 @@ describe('TenantContextMismatchDialog', () => {
     expect(screen.getByRole('alertdialog')).toBeTruthy()
     expect(clear).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Autohaus A laden' }))
-    await waitFor(() => expect(clear).toHaveBeenCalled())
+    await waitFor(() => expect(clear).toHaveBeenCalledTimes(1))
+  })
+
+  it('WHEN a field outside a form holds input THEN the notice asks first (AUT-3221)', async () => {
+    const { clear } = await renderDialog()
+    fireEvent.input(screen.getByLabelText('Fahrgestellnummer'), { target: { value: 'WVWZZZ' } })
+    await refuse('GET')
+    expect(await screen.findByRole('alertdialog', { name: 'Autohaus gewechselt' })).toBeTruthy()
+    expect(clear).not.toHaveBeenCalled()
+  })
+
+  it('WHEN a page guard holds unsaved input no field shows THEN the notice asks first until it is released (AUT-3221)', async () => {
+    const release = registerUnsavedGuard(() => true)
+    const { clear } = await renderDialog()
+    await refuse('GET')
+    expect(await screen.findByRole('alertdialog', { name: 'Autohaus gewechselt' })).toBeTruthy()
+    expect(clear).not.toHaveBeenCalled()
+    release()
+    expect(hasUnsavedInput()).toBe(false)
   })
 
   it('WHEN the shown tenant is reported as active (own tab, way back) THEN nothing happens (AUT-3221)', async () => {

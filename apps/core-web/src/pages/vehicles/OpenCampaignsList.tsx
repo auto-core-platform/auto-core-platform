@@ -411,7 +411,7 @@ type CampaignFilterState = ReturnType<typeof useCampaignFilters>
 function CampaignFilterGrid({ f }: { f: CampaignFilterState }) {
   const { t } = useTranslation('vehicles')
   return (
-    <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+    <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3' data-list-filter>
       <FilterField id='open-campaigns-search' label={t('openCampaigns.filters.search')} value={f.search} onChange={f.onSearch} />
       <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={f.code} onChange={f.onCode} />
       <MakeSelect value={f.make} onChange={f.onMake} />

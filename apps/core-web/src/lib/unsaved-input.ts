@@ -1,18 +1,17 @@
 /**
- * AUT-3221: whether the page holds input the user typed or picked, so a reload forced from outside asks first. A field
- * counts while it is still on the page.
+ * AUT-3221: whether the page holds input that is not saved, so a reload forced from outside asks first. Two sources:
+ * the leave guards of pages that track their own state, and the fields the user typed or picked in that are still on
+ * the page.
  */
 const edited = new Set<Element>()
+const guards = new Set<() => boolean>()
 
-/** A field of a form or dialog, or free text anywhere. List search and filter boxes outside a form do not count. */
-function holdsInput(element: Element): boolean {
-  if (element.matches('[type="search"], [role="searchbox"], [role="combobox"]')) return false
-  return element.matches('textarea, [contenteditable="true"]') || element.closest('form, [role="dialog"]') !== null
-}
+/** Search and filter boxes only change what is shown; mark those without a matching type or role `data-list-filter`. */
+const FILTER_FIELDS = '[type="search"], [role="searchbox"], [role="combobox"], [role="search"], [data-list-filter]'
 
 function remember(event: Event): void {
   const { target } = event
-  if (target instanceof Element && holdsInput(target)) edited.add(target)
+  if (target instanceof Element && !target.closest(FILTER_FIELDS)) edited.add(target)
 }
 
 if (typeof document !== 'undefined') {
@@ -20,7 +19,16 @@ if (typeof document !== 'undefined') {
   document.addEventListener('change', remember, true)
 }
 
+/** For a page's unsaved-changes guard: it knows about input that no field on screen shows. Returns the release. */
+export function registerUnsavedGuard(hasUnsaved: () => boolean): () => void {
+  guards.add(hasUnsaved)
+  return () => {
+    guards.delete(hasUnsaved)
+  }
+}
+
 export function hasUnsavedInput(): boolean {
+  for (const hasUnsaved of guards) if (hasUnsaved()) return true
   for (const element of edited) if (!element.isConnected) edited.delete(element)
   return edited.size > 0
 }

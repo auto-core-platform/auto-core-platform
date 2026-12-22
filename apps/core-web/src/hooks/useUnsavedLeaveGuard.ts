@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { registerUnsavedGuard } from '@/lib/unsaved-input'
 import { internalLinkTarget, registerNavigationInterceptor, registerPopStateInterceptor } from '@/lib/navigation-guard'
 
 type Ask = (proceed: () => void) => void
@@ -20,6 +21,8 @@ export function useUnsavedLeaveGuard(hasUnsaved: () => boolean, ask: Ask) {
   useEffect(() => {
     latest.current = { hasUnsaved, ask }
   })
+  useEffect(() => registerUnsavedGuard(() => latest.current.hasUnsaved()), [])
+
   const bypass = useRef(false)
   const restoring = useRef(false)
 

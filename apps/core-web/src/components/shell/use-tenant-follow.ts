@@ -22,10 +22,13 @@ export function useTenantFollow(shownTenantId: string, shownSiteId: string | nul
   const follow = React.useCallback(async () => {
     if (following.current) return
     following.current = true
-    // The next requests must carry the claims of the new tenant; a failed refresh is retried by the request itself.
-    await firebaseAuth?.currentUser?.getIdToken(true).catch(() => undefined)
-    await resetClientContextAndRescope(queryClient, true)
-    following.current = false
+    try {
+      // The next requests must carry the claims of the new tenant; a failed refresh is retried by the request itself.
+      await firebaseAuth?.currentUser?.getIdToken(true).catch(() => undefined)
+      await resetClientContextAndRescope(queryClient, true)
+    } finally {
+      following.current = false
+    }
   }, [queryClient])
 
   React.useEffect(() => {
