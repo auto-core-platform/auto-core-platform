@@ -112,7 +112,8 @@ function useTransferDraftLines(initialLines: DraftLine[], setSearchQuery: (query
 }
 
 /** AUT-3221: picked parts live in state, not in a typed field, so the open dialog reports them itself. */
-function useUnsavedDraftGuard(hasDraft: boolean) {
+function useUnsavedDraftGuard(open: boolean, lineCount: number) {
+  const hasDraft = open && lineCount > 0
   useEffect(() => {
     if (hasDraft) return registerUnsavedGuard(() => true)
   }, [hasDraft])
@@ -140,7 +141,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
   const [searchQuery, setSearchQuery] = useState('')
   const { lines, setLines, focusLineId, clearFocusLine, addLine, updateLine } = useTransferDraftLines(initialDraft(prefill).lines, setSearchQuery)
   const [context, setContext] = useState<TransferContextDraft>(EMPTY_TRANSFER_CONTEXT)
-  useUnsavedDraftGuard(open && lines.length > 0)
+  useUnsavedDraftGuard(open, lines.length)
 
   const showSourceBin = canSuggestSourceBin(fromSiteId, memberSiteIds)
   const { data: locations = [] } = useLocations({ enabled: open && showSourceBin })
