@@ -40796,6 +40796,17 @@
           "matchedOn"
         ]
       },
+      "VendorExpectedDto": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
       "UpdateVendorDto": {
         "type": "object",
         "properties": {
@@ -40804,6 +40815,9 @@
             "items": {
               "$ref": "#/components/schemas/VendorContactDto"
             }
+          },
+          "expected": {
+            "$ref": "#/components/schemas/VendorExpectedDto"
           }
         }
       },
