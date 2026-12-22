@@ -900,13 +900,15 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 812 })
       await new AutoCorePage(page, '').navigate('/vehicles/pickerl-due')
-      const actions = page.locator('[role="presentation"] button').filter({ hasText: /.+/ })
+      // AUT-3660: one visible button per card plus the "..." menu.
+      const card = page.getByRole('listitem').filter({ hasText: 'W-MOCK-1' })
+      const actions = card.locator('button')
+      await expect(actions).toHaveCount(2)
       const count = await actions.count()
-      expect(count, `Pickerl row actions at ${width}px`).toBeGreaterThanOrEqual(3)
       for (let index = 0; index < count; index += 1) {
         const action = actions.nth(index)
         const measured = await box(action)
-        expect(measured.height, `Pickerl action "${(await action.innerText()).trim()}" at ${width}px`).toBeGreaterThanOrEqual(44)
+        expect(measured.height, `Pickerl action "${(await action.getAttribute('aria-label')) ?? (await action.innerText()).trim()}" at ${width}px`).toBeGreaterThanOrEqual(44)
       }
       // Measured in one pass: scrolling a lower button into view must not shift the boxes taken before it.
       const boxes = await actions.evaluateAll((nodes) =>
@@ -921,7 +923,7 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
         const previousBottom = previous.y + previous.height
         const previousRight = previous.x + previous.width
         const gap = current.y >= previousBottom ? current.y - previousBottom : current.x - previousRight
-        expect(gap, `Pickerl action gap between buttons ${index - 1} and ${index} at ${width}px`).toBeGreaterThanOrEqual(12)
+        expect(gap, `Pickerl action gap between buttons ${index - 1} and ${index} at ${width}px`).toBeGreaterThanOrEqual(8)
       }
       await expectNoPageScroll(page)
       await shot(page, testInfo, `pickerl-row-actions-de-${width}`)

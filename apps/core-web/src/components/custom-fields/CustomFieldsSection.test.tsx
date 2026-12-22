@@ -198,4 +198,18 @@ describe('CustomFieldsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: '1.200,5' }))
     expect(await screen.findByRole('textbox', { name: 'Länge' })).toHaveValue('1200,5')
   })
+
+  it('AUT-3531: keeps a value whose option was removed visible and marks it', () => {
+    mockUseAuthSession.mockReturnValue({ data: { customFieldsEnabled: true } })
+    mockUseCustomFieldDefinitions.mockReturnValue({
+      data: [
+        { id: 'def-card', entity: 'CUSTOMER', key: 'kartentyp', label: 'Kartentyp', type: 'SELECT', options: ['Silber'], archived: false },
+      ],
+    })
+
+    renderSection({ values: { kartentyp: 'Gold' } })
+
+    expect(screen.getByRole('combobox', { name: 'Kartentyp' })).toHaveTextContent('Gold (nicht mehr wählbar)')
+  })
 })
+

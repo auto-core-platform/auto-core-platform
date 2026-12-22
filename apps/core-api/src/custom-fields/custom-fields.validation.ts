@@ -15,6 +15,8 @@ export type CustomFieldDefinitionLike = {
   key: string;
   type: CustomFieldType;
   options: unknown;
+  /** No longer offered; only the list filter accepts them. */
+  retired_options?: unknown;
   archived: boolean;
 };
 
@@ -210,6 +212,10 @@ export function validateAndMergeCustomFieldValues(
     }
     if (rawValue === null || rawValue === undefined || rawValue === '') {
       delete result[key];
+      continue;
+    }
+    // A stored SELECT value whose option was removed may be sent back unchanged.
+    if (def.type === CustomFieldType.SELECT && result[key] === rawValue) {
       continue;
     }
     result[key] = validateSingleValue(def, rawValue);

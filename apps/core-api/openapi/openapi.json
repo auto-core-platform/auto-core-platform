@@ -1911,6 +1911,90 @@
         ]
       }
     },
+    "/api/purchase-orders/{id}/receipts/{receiptId}/reverse": {
+      "post": {
+        "operationId": "PurchaseController_reverseReceipt",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "receiptId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReversePurchaseReceiptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Take a goods receipt back (stock, order, reservation)",
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/receipts/{receiptId}": {
+      "patch": {
+        "operationId": "PurchaseController_correctReceipt",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "receiptId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectPurchaseReceiptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Correct delivery note number, date or note of a goods receipt",
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
     "/api/purchase-orders/{id}/mark-as-sent": {
       "post": {
         "operationId": "PurchaseController_markAsSent",
@@ -7487,6 +7571,37 @@
         ]
       }
     },
+    "/api/custom-fields/definitions/{id}/usage": {
+      "get": {
+        "operationId": "CustomFieldsController_getUsage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomFieldUsageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Count the records holding a value of a custom field (OWNER/ADMIN)",
+        "tags": [
+          "CustomFields"
+        ]
+      }
+    },
     "/api/custom-fields/definitions/{id}": {
       "patch": {
         "operationId": "CustomFieldsController_updateDefinition",
@@ -10652,6 +10767,59 @@
             "description": ""
           }
         },
+        "tags": [
+          "SalesOrder"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/parts": {
+      "get": {
+        "operationId": "SalesOrderController_searchParts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/InventoryItemResponseDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "summary": "Part search with stock and bins of the order's site (AUT-3362)",
         "tags": [
           "SalesOrder"
         ]
@@ -21975,6 +22143,16 @@
         "operationId": "VehicleController_findOne",
         "parameters": [
           {
+            "name": "historyPage",
+            "required": false,
+            "in": "query",
+            "description": "Page of the workshop order and invoice history (20 each).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
             "name": "id",
             "required": true,
             "in": "path",
@@ -30611,7 +30789,7 @@
             }
           }
         },
-        "summary": "Record full settlement for an issued invoice (OWNER/ADMIN)",
+        "summary": "Record a cash or card payment, full or part, on an issued invoice (OWNER/ADMIN)",
         "tags": [
           "Settlement"
         ]
@@ -37074,6 +37252,33 @@
           "quantity"
         ]
       },
+      "PurchaseReceiptReversedResponseDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "by": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseReceiptUserResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "reason",
+          "by"
+        ]
+      },
       "PurchaseReceiptResponseDto": {
         "type": "object",
         "properties": {
@@ -37110,6 +37315,28 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseReceiptLineResponseDto"
             }
+          },
+          "reversed": {
+            "nullable": true,
+            "description": "Set when the receipt was taken back.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseReceiptReversedResponseDto"
+              }
+            ]
+          },
+          "reversal_block": {
+            "type": "string",
+            "enum": [
+              "PURCHASE_RECEIPT_ALREADY_REVERSED",
+              "PURCHASE_ORDER_CANCELLED_READ_ONLY",
+              "PURCHASE_RECEIPT_REVERSAL_UNLINKED",
+              "PURCHASE_RECEIPT_REVERSAL_INVOICED",
+              "PURCHASE_RECEIPT_REVERSAL_CONSUMED"
+            ],
+            "nullable": true,
+            "description": "Why the receipt cannot be reversed; null when it can."
           }
         },
         "required": [
@@ -37119,8 +37346,43 @@
           "note",
           "received_by",
           "createdAt",
-          "lines"
+          "lines",
+          "reversed",
+          "reversal_block"
         ]
+      },
+      "ReversePurchaseReceiptDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the goods receipt is taken back (mandatory). Shown in the order history with the user.",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CorrectPurchaseReceiptDto": {
+        "type": "object",
+        "properties": {
+          "deliveryNoteNumber": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Empty clears it."
+          },
+          "receivedOn": {
+            "type": "string",
+            "example": "2026-12-09",
+            "description": "YYYY-MM-DD."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Empty clears it."
+          }
+        }
       },
       "CancelPurchaseOrderDto": {
         "type": "object",
@@ -37199,7 +37461,10 @@
           "QUANTITY_CHANGED",
           "PRICE_CHANGED",
           "GOODS_RECEIVED",
-          "GOODS_RECEIPT_REVERSED"
+          "GOODS_RECEIPT_REVERSED",
+          "RECEIPT_DELIVERY_NOTE_CORRECTED",
+          "RECEIPT_DATE_CORRECTED",
+          "RECEIPT_NOTE_CORRECTED"
         ]
       },
       "PurchaseOrderHistoryActorDto": {
@@ -37262,17 +37527,17 @@
           "from": {
             "type": "string",
             "nullable": true,
-            "description": "Old quantity or unit cost. Null when the event has no previous value."
+            "description": "Old quantity, unit cost or receipt field. Null when the event has no previous value."
           },
           "to": {
             "type": "string",
             "nullable": true,
-            "description": "New quantity or unit cost, or the quantity received (negative when reversed)."
+            "description": "New quantity, unit cost or receipt field, or the quantity received (negative when reversed)."
           },
           "reason": {
             "type": "string",
             "nullable": true,
-            "description": "Reason given when the order was cancelled."
+            "description": "Reason given when the order was cancelled or a goods receipt reversed."
           },
           "afterSent": {
             "type": "boolean",
@@ -38188,6 +38453,64 @@
           "quantity"
         ]
       },
+      "ShortageOtherSiteStockDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteName": {
+            "type": "string",
+            "example": "Wien"
+          },
+          "freeQuantity": {
+            "type": "string",
+            "example": "5"
+          }
+        },
+        "required": [
+          "siteId",
+          "siteName",
+          "freeQuantity"
+        ]
+      },
+      "ShortageOpenTransferDto": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transferNumber": {
+            "type": "string",
+            "example": "TR-2026-0018"
+          },
+          "fromSiteName": {
+            "type": "string",
+            "example": "Wien"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "APPROVED",
+              "SHIPPED"
+            ]
+          },
+          "quantity": {
+            "type": "string",
+            "example": "2"
+          }
+        },
+        "required": [
+          "transferId",
+          "transferNumber",
+          "fromSiteName",
+          "status",
+          "quantity"
+        ]
+      },
       "PartsShortageResponseDto": {
         "type": "object",
         "properties": {
@@ -38295,6 +38618,25 @@
             "items": {
               "$ref": "#/components/schemas/ShortageOpenOrderDto"
             }
+          },
+          "catalogItemUnit": {
+            "type": "string",
+            "nullable": true,
+            "description": "Stock unit of the catalog article."
+          },
+          "otherSiteStock": {
+            "description": "Free stock of the item at the other sites of the same legal entity (stock above zero only).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortageOtherSiteStockDto"
+            }
+          },
+          "openTransfers": {
+            "description": "Requested, approved or shipped stock transfers of the item to the active site for this workshop order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortageOpenTransferDto"
+            }
           }
         },
         "required": [
@@ -38319,7 +38661,10 @@
           "freeQuantity",
           "reserveLocationId",
           "openOrderQuantity",
-          "openOrders"
+          "openOrders",
+          "catalogItemUnit",
+          "otherSiteStock",
+          "openTransfers"
         ]
       },
       "PartsRequisitionItemDto": {
@@ -41492,6 +41837,33 @@
           "workshop_order_id"
         ]
       },
+      "CustomerHistoryMetaDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "totalCount": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "totalCount",
+          "pageCount",
+          "hasMore"
+        ]
+      },
       "PickerlHideReason": {
         "type": "string",
         "enum": [
@@ -41707,6 +42079,22 @@
             "items": {
               "$ref": "#/components/schemas/VehicleOpenNoticeDto"
             }
+          },
+          "workshop_orders_meta": {
+            "description": "Detail only: paging of the workshop order history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
+          },
+          "invoices_meta": {
+            "description": "Detail only: paging of the invoice history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
           },
           "last_contacted_at": {
             "type": "string",
@@ -43934,33 +44322,6 @@
           "total_gross"
         ]
       },
-      "CustomerHistoryMetaDto": {
-        "type": "object",
-        "properties": {
-          "page": {
-            "type": "number"
-          },
-          "pageSize": {
-            "type": "number"
-          },
-          "totalCount": {
-            "type": "number"
-          },
-          "pageCount": {
-            "type": "number"
-          },
-          "hasMore": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "page",
-          "pageSize",
-          "totalCount",
-          "pageCount",
-          "hasMore"
-        ]
-      },
       "CustomerBillToSummaryDto": {
         "type": "object",
         "properties": {
@@ -44502,6 +44863,13 @@
               "type": "string"
             }
           },
+          "retired_options": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "purpose": {
             "type": "string"
           },
@@ -44547,6 +44915,39 @@
           "sort_order",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "CustomFieldValueUsageDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ]
+      },
+      "CustomFieldUsageResponseDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomFieldValueUsageDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "values"
         ]
       },
       "CreateCustomFieldDefinitionDto": {
@@ -44613,6 +45014,25 @@
           "purpose"
         ]
       },
+      "CustomFieldOptionReplacementDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Removed option whose stored values move.",
+            "maxLength": 100
+          },
+          "to": {
+            "type": "string",
+            "description": "One of the new options.",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
       "UpdateCustomFieldDefinitionDto": {
         "type": "object",
         "properties": {
@@ -44625,6 +45045,13 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "option_replacements": {
+            "description": "Removed SELECT options whose stored values are converted, in batches: while the response still lists a `from` option, send the same update again. Removed options without an entry stay visible on the records.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomFieldOptionReplacementDto"
             }
           },
           "purpose": {
@@ -48724,6 +49151,11 @@
           "order_number": {
             "type": "string"
           },
+          "site_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The site the order belongs to; its stock is booked there."
+          },
           "status": {
             "allOf": [
               {
@@ -50715,6 +51147,22 @@
               "$ref": "#/components/schemas/VehicleOpenNoticeDto"
             }
           },
+          "workshop_orders_meta": {
+            "description": "Detail only: paging of the workshop order history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
+          },
+          "invoices_meta": {
+            "description": "Detail only: paging of the invoice history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
+          },
           "last_contacted_at": {
             "type": "string",
             "format": "date-time",
@@ -51018,6 +51466,22 @@
               "$ref": "#/components/schemas/VehicleOpenNoticeDto"
             }
           },
+          "workshop_orders_meta": {
+            "description": "Detail only: paging of the workshop order history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
+          },
+          "invoices_meta": {
+            "description": "Detail only: paging of the invoice history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
+          },
           "last_contacted_at": {
             "type": "string",
             "format": "date-time",
@@ -51279,6 +51743,22 @@
             "items": {
               "$ref": "#/components/schemas/VehicleOpenNoticeDto"
             }
+          },
+          "workshop_orders_meta": {
+            "description": "Detail only: paging of the workshop order history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
+          },
+          "invoices_meta": {
+            "description": "Detail only: paging of the invoice history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
           },
           "last_contacted_at": {
             "type": "string",
@@ -58794,6 +59274,10 @@
           },
           "color": {
             "type": "string"
+          },
+          "confirm_stock_data_overwrite": {
+            "type": "boolean",
+            "description": "Confirms that the known vehicle with this VIN is taken over although its data, owner, plate or mileage differ or it has open orders."
           }
         },
         "required": [
@@ -59413,7 +59897,17 @@
             "nullable": true
           },
           "invoice_date": {
-            "type": "string"
+            "type": "string",
+            "description": "Invoice date; on a credit note row the credit note date."
+          },
+          "credit_note_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set on a credit note minus row (negative amounts)."
+          },
+          "credit_note_number": {
+            "type": "string",
+            "nullable": true
           },
           "sale_price": {
             "type": "string"
@@ -59462,6 +59956,8 @@
           "invoice_id",
           "invoice_number",
           "invoice_date",
+          "credit_note_id",
+          "credit_note_number",
           "sale_price",
           "cost_basis_snapshot",
           "gross_margin_eur",
@@ -65442,6 +65938,36 @@
           "customer_id"
         ]
       },
+      "OpenVehicleNoticeCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone_consent_allowed": {
+            "type": "boolean",
+            "description": "May this customer be called about this notice? Safety recalls always, campaigns only with phone consent."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone",
+          "email",
+          "phone_consent_allowed"
+        ]
+      },
       "OpenVehicleNoticeOrderDto": {
         "type": "object",
         "properties": {
@@ -65554,6 +66080,16 @@
           "vehicle": {
             "$ref": "#/components/schemas/OpenVehicleNoticeVehicleDto"
           },
+          "customer": {
+            "nullable": true,
+            "description": "Customer of the vehicle; null for stock or unassigned ones.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenVehicleNoticeCustomerDto"
+              }
+            ]
+          },
           "open_order": {
             "nullable": true,
             "description": "Newest open workshop order of the vehicle at the active site, if any",
@@ -65584,6 +66120,7 @@
           "createdAt",
           "updatedAt",
           "vehicle",
+          "customer",
           "open_order"
         ]
       },
@@ -68418,7 +68955,7 @@
             "type": "number",
             "minimum": 0,
             "example": 12875,
-            "description": "Annual leave allowance minutes for this year"
+            "description": "Annual leave allowance minutes. For the current year this is the new annual allowance of the employee: the stored balance changes by the difference to the old one. For any other year it replaces the stored balance."
           },
           "carryoverMinutes": {
             "type": "number",
@@ -68448,7 +68985,8 @@
           },
           "allowanceMinutes": {
             "type": "number",
-            "example": 12875
+            "example": 12875,
+            "description": "Stored allowance of this year. After a work schedule change it can differ from the annual allowance; do not send it back as allowanceMinutes."
           },
           "carryoverMinutes": {
             "type": "number",
@@ -69438,6 +69976,36 @@
           "permissionsVersion"
         ]
       },
+      "StockTransferLineSourceBinDto": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "A01"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "example": "3"
+          },
+          "returnedQty": {
+            "type": "string",
+            "example": "0"
+          }
+        },
+        "required": [
+          "locationId",
+          "code",
+          "name",
+          "quantity",
+          "returnedQty"
+        ]
+      },
       "StockTransferLineBinAvailabilityDto": {
         "type": "object",
         "properties": {
@@ -69528,6 +70096,14 @@
             "type": "string",
             "nullable": true
           },
+          "sourceBins": {
+            "nullable": true,
+            "description": "Bins of a line shipped from several bins; null otherwise. Source-site members only.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockTransferLineSourceBinDto"
+            }
+          },
           "availableQty": {
             "type": "string",
             "nullable": true,
@@ -69558,6 +70134,7 @@
           "fromBinName",
           "toBinCode",
           "toBinName",
+          "sourceBins",
           "availableQty",
           "availableByBin"
         ]
@@ -69721,12 +70298,19 @@
           "quantity": {
             "type": "string",
             "example": "2"
+          },
+          "binCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "A01",
+            "description": "Source bin of a shipped or returned quantity; source-site members only."
           }
         },
         "required": [
           "sku",
           "name",
-          "quantity"
+          "quantity",
+          "binCode"
         ]
       },
       "StockTransferHistoryEventDto": {
@@ -69897,6 +70481,22 @@
           "expectedVersion"
         ]
       },
+      "ShipStockTransferSourceDto": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "locationId",
+          "quantity"
+        ]
+      },
       "ShipStockTransferLineDto": {
         "type": "object",
         "properties": {
@@ -69905,6 +70505,13 @@
           },
           "sourceLocationId": {
             "type": "string"
+          },
+          "sources": {
+            "description": "Split over several source bins; the quantities add up to the approved quantity. Not together with sourceLocationId.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShipStockTransferSourceDto"
+            }
           }
         },
         "required": [
@@ -73376,6 +73983,16 @@
               "type": "number"
             }
           },
+          "same_customer_row_numbers": {
+            "description": "Customer import rows to merge into the customer that already holds their email",
+            "example": [
+              3
+            ],
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
           "accept_older_snapshot": {
             "type": "boolean",
             "description": "Confirm that an open items file older than the current snapshot replaces it",
@@ -75781,6 +76398,7 @@
             "type": "string",
             "enum": [
               "SETTLED",
+              "SETTLED_EXTERNAL",
               "REVERSED"
             ]
           },
@@ -75888,6 +76506,11 @@
               "CASH",
               "CARD"
             ]
+          },
+          "amount": {
+            "type": "string",
+            "example": "700.00",
+            "description": "EUR, up to the open amount. Omit to collect the whole open amount."
           },
           "externalReceiptNumber": {
             "type": "string",

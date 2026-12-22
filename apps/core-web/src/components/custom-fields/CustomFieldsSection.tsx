@@ -31,6 +31,18 @@ type CustomFieldsSectionProps = {
   onSaveField: (key: string, value: string | number | boolean | null) => Promise<unknown>
 }
 
+/** AUT-3531: a stored value whose option was removed stays visible, but cannot be picked again. */
+function RetiredOption({ def, rawValue }: { def: CustomFieldDefinition; rawValue: unknown }) {
+  const { t } = useTranslation('common')
+  if (typeof rawValue !== 'string' || rawValue === '') return null
+  if ((def.options ?? []).includes(rawValue)) return null
+  return (
+    <SelectItem value={rawValue} disabled>
+      {t('customFields.retiredOption', { value: rawValue })}
+    </SelectItem>
+  )
+}
+
 function CustomFieldRow({
   def,
   rawValue,
@@ -96,6 +108,7 @@ function CustomFieldRow({
                 {option}
               </SelectItem>
             ))}
+            <RetiredOption def={def} rawValue={rawValue} />
           </SelectContent>
         </Select>
       </div>

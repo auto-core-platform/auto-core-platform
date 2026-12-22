@@ -1,9 +1,5 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import {
-  PartsReservationStatus,
-  PurchaseOrderStatus,
-  type Prisma,
-} from '@prisma/client';
+import { PurchaseOrderStatus, type Prisma } from '@prisma/client';
 import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
@@ -14,10 +10,8 @@ import {
   lockPurchaseOrderHeader,
   lockPurchaseOrderItems,
 } from './purchase-lock.helpers.js';
-import {
-  cancelLinkedOpenReservations,
-  recomputeLinkedRequisitions,
-} from './purchase-order-mutation.helpers.js';
+import { recomputeLinkedRequisitions } from './purchase-order-mutation.helpers.js';
+import { releaseUndeliveredReservations } from './purchase-order-cancel-reservations.js';
 import { assertPurchaseOrderIsNotCompleted } from './purchase-order-guards.helpers.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 
@@ -42,7 +36,8 @@ export function assertPurchaseOrderCanBeCancelled(order: {
 
 /**
  * Cancels a sent order ("Rest stornieren" when goods already arrived): status CANCELLED with reason and time (the
- * audit diff carries user, reason, old and new status), open reservation slices are released, goods receipts stay.
+ * audit diff carries user, reason, old and new status), the undelivered part of the reservation slices is released,
+ * goods receipts and delivered quantities stay.
  */
 export async function executeCancelPurchaseOrder(
   tx: Prisma.TransactionClient,
@@ -62,8 +57,11 @@ export async function executeCancelPurchaseOrder(
             select: {
               id: true,
               status: true,
-              quantity_staged: true,
+              quantity: true,
               quantity_received: true,
+              quantity_consumed: true,
+              quantity_staged: true,
+              quantity_returned: true,
               requisition_line: { select: { requisition_id: true } },
             },
           },
@@ -82,18 +80,7 @@ export async function executeCancelPurchaseOrder(
   const linked = order.items
     .map((item) => item.parts_reservation)
     .filter((r): r is NonNullable<typeof r> => r !== null);
-  const releasable = linked.filter(
-    (r) =>
-      (r.status === PartsReservationStatus.OPEN ||
-        r.status === PartsReservationStatus.ORDERED) &&
-      r.quantity_staged.eq(0) &&
-      r.quantity_received.eq(0),
-  );
-  await cancelLinkedOpenReservations(
-    tx,
-    tenantId,
-    releasable.map((r) => r.id),
-  );
+  const changed = await releaseUndeliveredReservations(tx, tenantId, linked);
 
   await guardedStatusUpdate(bindStatusUpdateMany(tx.purchaseOrder), {
     id,
@@ -105,7 +92,7 @@ export async function executeCancelPurchaseOrder(
     conflictMessage:
       'Purchase order status changed concurrently. Please refresh and try again.',
   });
-  await recomputeLinkedRequisitions(tx, tenantId, releasable);
+  await recomputeLinkedRequisitions(tx, tenantId, changed);
 
   const updated = await tx.purchaseOrder.findFirst({
     where: { id, tenant_id: tenantId, site_id: siteId },

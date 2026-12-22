@@ -192,6 +192,7 @@
         "noLines": "At least one line is required",
         "description": "Description in line {{position}} is missing",
         "quantity": "Quantity in line {{position}} must be above 0",
+        "price": "Price in line {{position}} is invalid",
         "taxRate": "Choose a VAT rate in line {{position}}",
         "totalNegative": "Total below 0 – use a credit note",
         "date": "Invoice date is missing",
@@ -200,6 +201,11 @@
         "dueBeforeDate": "Due date before invoice date"
       }
     }
+  },
+  "lineNumber": {
+    "required": "Value missing",
+    "format": "Invalid number (e.g. 1.200,50)",
+    "tooLarge": "Number too large"
   },
   "orders": {
     "list": {
@@ -233,6 +239,7 @@
       "breadcrumbFallback": "Sales order",
       "backAria": "Back to sales orders",
       "createdOn": "Created on {{date}}",
+      "site": "Site {{name}}",
       "scannerCode": "Scanner code",
       "createInvoice": "Create Invoice",
       "createInvoiceTitle": "Create invoice draft?",

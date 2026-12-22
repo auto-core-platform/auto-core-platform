@@ -39,6 +39,7 @@ const item = (id: string, extra: Record<string, unknown> = {}) =>
     workshop_order_id: null,
     workshop_order_number: null,
     open_order: null,
+    customer: null,
     vehicle: { id: 'v-1', make: 'Skoda', model: 'Octavia', plate: 'W-1234' },
     ...extra,
   }) as never
@@ -590,5 +591,76 @@ describe('OpenCampaignsList', () => {
       expect(screen.queryByRole('button', { name: deVehicles.openCampaigns.addToOrder })).toBeNull()
       expect(screen.queryByRole('button', { name: deVehicles.openCampaigns.selectAll })).toBeNull()
     })
+  })
+})
+
+describe('OpenCampaignsList contact and appointment (AUT-3661)', () => {
+  const contact = {
+    id: 'cust-1',
+    name: 'Erika Muster',
+    phone: '+43 660 1234567',
+    email: 'erika@example.test',
+    phone_consent_allowed: true,
+  }
+  const planLink = () => screen.queryByRole('link', { name: deVehicles.dueRowActions.plan })
+  const show = (extra: Record<string, unknown>) => {
+    mockQuery({ data: { data: [item('a', extra)], total: 1 }, isSuccess: true })
+    renderList()
+  }
+
+  beforeEach(async () => {
+    role.current = 'ADMIN'
+    vi.mocked(noticesApi.useResolveOpenNotice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    vi.mocked(noticesApi.useAddNoticeTasks).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    await ensureNamespaceLoaded('vehicles')
+  })
+
+  it('shows the linked customer, a callable phone and the e-mail', () => {
+    show({ customer: contact })
+
+    expect(screen.getByRole('link', { name: contact.name }).getAttribute('href')).toBe('/customers/cust-1')
+    expect(screen.getByRole('link', { name: contact.phone }).getAttribute('href')).toBe(`tel:${contact.phone}`)
+    expect(screen.getByRole('link', { name: contact.email }).getAttribute('href')).toBe(`mailto:${contact.email}`)
+    expect(screen.queryByTestId('customer-no-call-badge')).toBeNull()
+  })
+
+  it('marks a number that may not be called and offers no tel link', () => {
+    show({ customer: { ...contact, phone_consent_allowed: false } })
+
+    expect(screen.getByTestId('customer-no-call-badge').textContent).toBe(deVehicles.customerContact.noCall)
+    expect(screen.queryByRole('link', { name: contact.phone })).toBeNull()
+  })
+
+  it('links "Termin planen" to the planner with vehicle, reason and case', () => {
+    show({ customer: contact })
+
+    const url = new URL(planLink()?.getAttribute('href') ?? '', 'http://x')
+    expect(url.pathname).toBe('/workshop/planner')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      action: 'create',
+      vehicleId: 'v-1',
+      reason: 'SYN-9 Synthetic campaign a',
+      noticeId: 'a',
+    })
+  })
+
+  it('shows no contact and no appointment for a vehicle without a customer', () => {
+    show({ customer: null })
+
+    expect(screen.queryByTestId('open-campaign-contact')).toBeNull()
+    expect(planLink()).toBeNull()
+  })
+
+  it('offers no second appointment for a planned case', () => {
+    show({ customer: contact, workshop_order_id: 'order-9', workshop_order_number: 'WO-2026-0009' })
+
+    expect(planLink()).toBeNull()
+  })
+
+  it('offers no appointment to a role that cannot create orders', () => {
+    role.current = 'TECH'
+    show({ customer: contact })
+
+    expect(planLink()).toBeNull()
   })
 })

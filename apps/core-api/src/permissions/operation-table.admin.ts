@@ -96,6 +96,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'CustomFieldsController.getUsage': op(
+    'custom_field.definition.manage',
+    ADMINS,
+    'tenant',
+  ),
   'CustomFieldsController.createDefinition': op(
     'custom_field.definition.manage',
     ADMINS,

@@ -17,3 +17,13 @@ export function useQuantityWithUnit() {
       unit: t(`unit.short.${unit ?? DEFAULT_INVENTORY_UNIT}`, { defaultValue: unit ?? '' }),
     })
 }
+
+/** Units counted in whole pieces; mirrors `isWholeNumberUnit` of the API (imports store units as free text). */
+const WHOLE_NUMBER_UNITS: ReadonlySet<string> = new Set([
+  'pcs', 'pc', 'piece', 'pieces', 'stk', 'stk.', 'st', 'st.', 'stck', 'ea', 'stück', 'stueck', 'set',
+])
+
+/** Like the API, a missing unit counts as pieces; every unit not listed keeps decimals. */
+export function isWholeNumberUnit(unit: string | null | undefined): boolean {
+  return WHOLE_NUMBER_UNITS.has((unit ?? DEFAULT_INVENTORY_UNIT).trim().toLowerCase())
+}

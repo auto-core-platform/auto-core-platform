@@ -4,7 +4,6 @@ import { AlertTriangle, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   useCreateCustomFieldDefinition,
-  useUpdateCustomFieldDefinition,
   type CustomFieldDefinition,
   type CustomFieldEntity,
   type CustomFieldType,
@@ -30,6 +29,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { OptionRemovalQuestion } from './OptionRemovalQuestion'
+import { useDefinitionUpdate } from './use-option-removal'
 
 const FIELD_TYPES: readonly CustomFieldType[] = ['TEXT', 'NUMBER', 'DATE', 'SELECT', 'BOOLEAN']
 
@@ -56,7 +57,6 @@ export function CustomFieldDefinitionDialog({
 }: CustomFieldDefinitionDialogProps) {
   const { t } = useTranslation(['settings', 'common'])
   const createMutation = useCreateCustomFieldDefinition()
-  const updateMutation = useUpdateCustomFieldDefinition()
 
   const [label, setLabel] = React.useState('')
   const [key, setKey] = React.useState('')
@@ -69,6 +69,8 @@ export function CustomFieldDefinitionDialog({
   const [needsArt9Confirm, setNeedsArt9Confirm] = React.useState(false)
   const [confirmNoArt9, setConfirmNoArt9] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
+  const update = useDefinitionUpdate()
+  const resetUpdate = update.reset
 
   React.useEffect(() => {
     if (!open) return
@@ -94,11 +96,12 @@ export function CustomFieldDefinitionDialog({
     setNeedsArt9Confirm(false)
     setConfirmNoArt9(false)
     setErrorMessage(null)
-  }, [open, editing])
+    resetUpdate()
+  }, [open, editing, resetUpdate])
 
   const effectiveType = editing ? editing.type : type
   const searchableAllowed = canSearchType(effectiveType)
-  const isPending = createMutation.isPending || updateMutation.isPending
+  const isPending = createMutation.isPending || update.isPending
 
   const parseOptions = () =>
     optionsText
@@ -106,23 +109,26 @@ export function CustomFieldDefinitionDialog({
       .map((line) => line.trim())
       .filter((line) => line.length > 0)
 
+  const removalQuestion = update.questionFor(parseOptions())
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     setErrorMessage(null)
 
     try {
       if (editing) {
-        await updateMutation.mutateAsync({
-          id: editing.id,
-          data: {
+        const saved = await update.save(
+          editing,
+          {
             label: label.trim(),
             purpose: purpose.trim(),
             personal_data: personalData,
             ...displayFlags(effectiveType, searchable, showAsColumn),
-            ...(editing.type === 'SELECT' ? { options: parseOptions() } : {}),
             ...(confirmNoArt9 ? { confirmNoArt9: true } : {}),
           },
-        })
+          parseOptions(),
+        )
+        if (!saved) return
         toast.success(t('settings:customFields.dialog.updated'))
       } else {
         await createMutation.mutateAsync({
@@ -211,6 +217,13 @@ export function CustomFieldDefinitionDialog({
                 onChange={(e) => setOptionsText(e.target.value)}
                 rows={4}
                 placeholder={t('settings:customFields.dialog.optionsPlaceholder')}
+              />
+              <OptionRemovalQuestion
+                entity={entity}
+                used={removalQuestion}
+                options={parseOptions()}
+                targets={update.targets}
+                onTarget={update.setTarget}
               />
             </div>
           )}

@@ -55,3 +55,15 @@ describe('CustomFieldListFilters number filter (AUT-3526)', () => {
   })
 })
 
+describe('CustomFieldListFilters retired options', () => {
+  it('WHEN an option was removed THEN it can still be filtered and is marked', () => {
+    const definition = { id: 'cf-2', key: 'kartentyp', label: 'Kartentyp', type: 'SELECT', options: ['Silber'], retired_options: ['Gold'] } as CustomFieldDefinition
+    const onApply = vi.fn()
+    render(<CustomFieldListFilters definitions={[definition]} filters={new URLSearchParams()} onApply={onApply} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Eigene Felder' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Gold (nicht mehr wählbar)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Anwenden' }))
+
+    expect((onApply.mock.calls[0]?.[0] as URLSearchParams).getAll('cf.kartentyp[in]')).toEqual(['Gold'])
+  })
+})
