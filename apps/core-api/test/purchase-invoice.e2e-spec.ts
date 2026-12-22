@@ -750,6 +750,78 @@ describe('PurchaseInvoice (e2e)', () => {
     expect(check.body.duplicate.vendorInvoiceNumber).toBe('UIA-ER-03');
   });
 
+  const entry = (vendorInvoiceNumber: string, unitPrice = 710) => ({
+    vendorId,
+    vendorInvoiceNumber,
+    invoiceDate: new Date().toISOString().slice(0, 10),
+    dueDate: new Date().toISOString().slice(0, 10),
+    items: [{ description: 'Filter', quantity: 1, unitPrice }],
+  });
+  const enter = (vendorInvoiceNumber: string, unitPrice?: number) =>
+    request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(entry(vendorInvoiceNumber, unitPrice));
+  const check = (query: Record<string, string>) =>
+    request(app.getHttpServer())
+      .get('/purchase-invoices/duplicate-check')
+      .query({ vendorId, ...query })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+  it('creates exactly one bill from 4 parallel requests with the same number (AUT-3253)', async () => {
+    const responses = await Promise.all(
+      [1, 2, 3, 4].map(() => enter('AUT3253-PARALLEL')),
+    );
+
+    expect(responses.map((res) => res.status).sort()).toEqual([
+      201, 409, 409, 409,
+    ]);
+    for (const res of responses.filter((r) => r.status === 409)) {
+      expect(res.body.code).toBe('PURCHASE_INVOICE_DUPLICATE_NUMBER');
+    }
+    expect(
+      await prisma.purchaseInvoice.count({
+        where: {
+          tenant_id: tenantId,
+          vendor_invoice_number: 'AUT3253-PARALLEL',
+        },
+      }),
+    ).toBe(1);
+  });
+
+  it('hints at a bill that differs only in separators or has the same date and amount, not once it is cancelled (AUT-3253)', async () => {
+    // An amount no other test bills today, so only this bill can match.
+    const created = await enter('RE-2026/001', 1310).expect(201);
+    const id = created.body.id as string;
+
+    const spaced = await check({ vendorInvoiceNumber: 'RE 2026 001' });
+    expect(spaced.body.duplicate).toBeNull();
+    expect(spaced.body.similar).toMatchObject({
+      id,
+      vendorInvoiceNumber: 'RE-2026/001',
+      totalAmount: 1572,
+    });
+    const twin = await check({
+      vendorInvoiceNumber: 'COMPLETELY-OTHER',
+      invoiceDate: entry('x').invoiceDate,
+      amount: '1572',
+    });
+    expect(twin.body.similar).toMatchObject({ id });
+
+    await prisma.purchaseInvoice.update({
+      where: { id },
+      data: { status: 'CANCELLED' },
+    });
+    const after = await check({
+      vendorInvoiceNumber: 'RE 2026 001',
+      invoiceDate: entry('x').invoiceDate,
+      amount: '1572',
+    });
+    expect(after.body).toEqual({ duplicate: null, similar: null });
+    await enter('RE-2026/001', 1310).expect(201);
+  });
+
   it('rejects a blank bill number and a blank line description with their own codes on POST and PATCH (AUT-1542)', async () => {
     const dto = {
       vendorId,
