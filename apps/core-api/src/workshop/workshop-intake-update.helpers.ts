@@ -36,6 +36,7 @@ export type PositionPlanIntakeHooks = {
   ): Promise<void>;
 };
 
+import type { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { DefaultLocationsLookup } from './workshop-parts-return-location.helpers.js';
 
@@ -50,6 +51,10 @@ export interface WorkshopIntakeServices {
   positionPlan?: PositionPlanIntakeHooks;
   auditService?: AuditService;
   defaultLocations?: DefaultLocationsLookup;
+  estimateSignatures?: Pick<
+    WorkshopEstimateSignatureService,
+    'cancelWithdrawnInTx'
+  >;
 }
 
 export interface ExecuteBasicOrderUpdateParams {

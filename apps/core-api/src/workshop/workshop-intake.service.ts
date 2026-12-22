@@ -40,6 +40,7 @@ import {
   executePickList,
   type PickListParams,
 } from './workshop-pick-list.helpers.js';
+import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 
 @Injectable()
 export class WorkshopIntakeService {
@@ -54,6 +55,7 @@ export class WorkshopIntakeService {
   private readonly positionPlan: WorkshopPositionPlanService;
   private readonly auditService?: AuditService;
   private readonly defaultLocations?: CatalogItemDefaultLocationService;
+  private readonly estimateSignatures?: WorkshopEstimateSignatureService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -67,6 +69,7 @@ export class WorkshopIntakeService {
     positionPlan: WorkshopPositionPlanService,
     @Optional() auditService?: AuditService,
     @Optional() defaultLocations?: CatalogItemDefaultLocationService,
+    @Optional() estimateSignatures?: WorkshopEstimateSignatureService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
@@ -79,6 +82,7 @@ export class WorkshopIntakeService {
     this.positionPlan = positionPlan;
     this.auditService = auditService;
     this.defaultLocations = defaultLocations;
+    this.estimateSignatures = estimateSignatures;
   }
 
   private getServices(): WorkshopIntakeServices {
@@ -93,6 +97,7 @@ export class WorkshopIntakeService {
       positionPlan: this.positionPlan,
       auditService: this.auditService,
       defaultLocations: this.defaultLocations,
+      estimateSignatures: this.estimateSignatures,
     };
   }
 

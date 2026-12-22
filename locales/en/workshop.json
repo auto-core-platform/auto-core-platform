@@ -1833,6 +1833,7 @@
         "ESTIMATE_REACTION_MISMATCH": "The customer reaction does not match the selected decision.",
         "ESTIMATE_AMOUNT_MISMATCH": "The amount does not match the estimate total.",
         "ESTIMATE_DECISION_TIME_INVALID": "Decision time must be after send and not in the future.",
+        "ESTIMATE_ORDER_CLOSED": "The order is cancelled or invoiced. No decision is possible any more.",
         "ESTIMATE_DECISION_CONFLICT": "The estimate changed just now. Reload and try again.",
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action.",
         "ESTIMATE_NOTE_REQUIRED": "Please add a note.",
@@ -2972,6 +2973,7 @@
       "429": "Too many requests. Please try again later.",
       "codes": {
         "ESTIMATE_APPROVAL_EXPIRED": "This estimate has expired. Please contact the workshop.",
+        "ESTIMATE_ORDER_CLOSED": "This estimate is no longer valid. Please contact the workshop.",
         "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email."
       }
     },
