@@ -790,6 +790,7 @@
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für markierte Positionen angeben",
+      "amountUnreadableBlocked": "Ungültigen Betrag korrigieren, dann erneut speichern",
       "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
       "ofDelivered": "von {{max}}",
       "overDeliveryBlocked": "Menge über Lieferung: Positionen prüfen, dann buchen",

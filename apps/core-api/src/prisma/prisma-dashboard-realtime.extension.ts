@@ -15,10 +15,16 @@ import {
   recordDryRunChange,
   recordDryRunCreates,
 } from './prisma-dashboard-realtime.dry-run.js';
-import { upsertTargetExists } from './prisma-dashboard-realtime.upsert.js';
 import {
+  flattenUniqueWhere,
+  upsertTargetExists,
+} from './prisma-dashboard-realtime.upsert.js';
+import {
+  addRecipientsAfterWrite,
   attachStatuses,
   BULK_EVENT_CAP,
+  changesRecipient,
+  mergeRecipients,
   lookupRouting,
   readContext,
   readEntityId,
@@ -344,7 +350,12 @@ const EXPLICIT_BULK_EMIT_TYPES: ReadonlySet<DashboardEntityType> = new Set([
   'TYRE_SET',
 ]);
 
-type PreWrite = { preRead?: PreReadResult; preRouting?: RoutingFields };
+type PreWrite = {
+  preRead?: PreReadResult;
+  preRouting?: RoutingFields;
+  /** Recipients of a single row before a write that reassigns it. */
+  previousRecipients?: string[];
+};
 
 async function preReadBulk(
   ctx: unknown,
@@ -374,6 +385,21 @@ async function preReadDeleted(
   };
 }
 
+async function preReadReassigned(
+  ctx: unknown,
+  model: string,
+  type: DashboardEntityType,
+  args: WriteArgs,
+): Promise<PreWrite> {
+  if (!needsRoutingLookup(type) || !changesRecipient(args)) {
+    return {};
+  }
+  const where = flattenUniqueWhere(args.where);
+  const [target] =
+    (await preReadTargets(ctx, model, type, where))?.targets ?? [];
+  return { previousRecipients: target?.recipients };
+}
+
 /** Reads what the write will destroy or change: bulk ids and sites, or the routing behind a relation before a delete. */
 async function preReadForWrite(
   ctx: unknown,
@@ -388,7 +414,48 @@ async function preReadForWrite(
   if (operation === 'updateMany' || operation === 'deleteMany') {
     return preReadBulk(ctx, model, type, args);
   }
+  if (operation === 'update') {
+    return preReadReassigned(ctx, model, type, args);
+  }
   return operation === 'delete' ? preReadDeleted(ctx, model, type, args) : {};
+}
+
+/** A single write that reassigned the row also reaches the mechanic it was taken from. */
+async function resolveSingleWithPrevious(
+  ctx: unknown,
+  model: string,
+  operation: string,
+  result: unknown,
+  pre: PreWrite,
+): Promise<ResolvedRealtime | undefined> {
+  const resolved = await resolveSingleWrite(
+    ctx,
+    model,
+    operation,
+    result,
+    pre.preRouting,
+  );
+  if (!pre.previousRecipients) {
+    return resolved;
+  }
+  return {
+    ...resolved,
+    recipients: mergeRecipients(pre.previousRecipients, resolved?.recipients),
+  };
+}
+
+/** The pre-read targets of a bulk write, completed with what only the written rows can tell. */
+async function completeBulkTargets(
+  ctx: unknown,
+  model: string,
+  type: DashboardEntityType,
+  args: WriteArgs,
+  targets: RealtimeTarget[],
+): Promise<RealtimeTarget[]> {
+  const withStatus = await attachStatuses(ctx, model, type, targets);
+  return changesRecipient(args)
+    ? addRecipientsAfterWrite(ctx, model, type, withStatus)
+    : withStatus;
 }
 
 async function resolveAfterWrite(
@@ -401,7 +468,7 @@ async function resolveAfterWrite(
 ): Promise<ResolvedRealtime | undefined> {
   const type = realtimeTypeFor(model);
   if (operation !== 'updateMany' && operation !== 'deleteMany') {
-    return resolveSingleWrite(ctx, model, operation, result, pre.preRouting);
+    return resolveSingleWithPrevious(ctx, model, operation, result, pre);
   }
   if (!type || !pre.preRead) {
     return undefined;
@@ -411,7 +478,7 @@ async function resolveAfterWrite(
     overflowSites,
     targets:
       operation === 'updateMany' && !overflowSites
-        ? await attachStatuses(ctx, model, type, targets)
+        ? await completeBulkTargets(ctx, model, type, args, targets)
         : targets,
   };
 }
