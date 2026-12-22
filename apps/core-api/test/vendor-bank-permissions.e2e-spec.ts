@@ -17,6 +17,11 @@ import { teardownTestApp } from './test-lifecycle.js';
 
 jest.setTimeout(60000);
 
+/** Calendar day relative to now; two days off stays on the right side of the Vienna/UTC boundary. */
+const day = (offset: number) =>
+  new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const CALL_DAY = day(-2);
+
 const IBAN = 'AT611904300234573201';
 const IBAN_MASKED = 'AT61************3201';
 
@@ -115,7 +120,7 @@ describe('Vendor bank details permissions (AUT-1828 e2e)', () => {
     });
   });
 
-  const CONFIRMATION = { contactName: 'Frau Huber', confirmedOn: '2020-01-15' };
+  const CONFIRMATION = { contactName: 'Frau Huber', confirmedOn: CALL_DAY };
   const OTHER_IBAN = 'DE89370400440532013000';
   const storedIban = async () =>
     (await prisma.vendor.findFirstOrThrow({ where: { id: vendorId } })).iban;
@@ -206,11 +211,11 @@ describe('Vendor bank details permissions (AUT-1828 e2e)', () => {
         { iban: null },
         {
           iban: OTHER_IBAN,
-          bankConfirmation: { contactName: ' ', confirmedOn: '2020-01-15' },
+          bankConfirmation: { contactName: ' ', confirmedOn: CALL_DAY },
         },
         {
           iban: OTHER_IBAN,
-          bankConfirmation: { contactName: 'X', confirmedOn: '2999-01-01' },
+          bankConfirmation: { contactName: 'X', confirmedOn: day(2) },
         },
       ]) {
         const res = await putBank(bearers.ACCOUNTING, payload).expect(400);
