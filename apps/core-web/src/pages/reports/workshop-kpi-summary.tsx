@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Badge } from '@/components/ui/badge'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { KpiDelta, deltaValue, previousRowFor, type KpiDeltaMetric } from './workshop-kpi-compare'
+import { KpiPersonBadges } from './workshop-kpi-person-badges'
 import { OpenEntriesCell } from './workshop-kpi-open-entries'
 import { KpiRowTargetBadge } from './workshop-kpi-targets'
 import { ClockedRatioValue } from './workshop-kpi-thin-value'
@@ -210,7 +210,7 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
           <li key={row.key} className="rounded-lg border p-3" data-testid="kpi-mechanic-card">
             <div className="font-medium">
               {unassigned ? <UnassignedRowName orders={report.meta.unassigned_orders} /> : title}
-              {row.mechanic_inactive && <Badge variant="secondary" className="ml-2">{t('workshopKpi.inactive')}</Badge>}
+              <KpiPersonBadges row={row} />
             </div>
             {!periodGrouped && !unassigned && <p className="text-xs text-muted-foreground">{period}</p>}
             <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">

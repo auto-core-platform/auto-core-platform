@@ -23904,6 +23904,74 @@
         ]
       }
     },
+    "/api/employees/{id}/productivity": {
+      "get": {
+        "operationId": "EmployeeProductivityController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeProductivityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "employees"
+        ]
+      },
+      "put": {
+        "operationId": "EmployeeProductivityController_set",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetEmployeeProductivityDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeProductivityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "employees"
+        ]
+      }
+    },
     "/api/hr/me": {
       "get": {
         "operationId": "HrController_me",
@@ -54890,6 +54958,19 @@
           "mechanic_inactive": {
             "type": "boolean"
           },
+          "mechanic_apprentice": {
+            "type": "boolean",
+            "description": "Apprentice at the end of the row period (effective-dated)."
+          },
+          "mechanic_productive_percent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Productive share at the end of the row period; null for rows without a person."
+          },
+          "utilisation_clocked_hours": {
+            "type": "string",
+            "description": "Clocked hours of days with a productive share: the basis of utilisation_percent."
+          },
           "period": {
             "type": "string"
           },
@@ -54973,6 +55054,9 @@
           "mechanic_id",
           "mechanic_name",
           "mechanic_inactive",
+          "mechanic_apprentice",
+          "mechanic_productive_percent",
+          "utilisation_clocked_hours",
           "period",
           "period_start",
           "period_end",
@@ -55068,7 +55152,7 @@
             "type": "number"
           },
           "unassigned_mechanics": {
-            "description": "Active mechanics without a site in their work schedule: their hours are missing from available hours.",
+            "description": "Productive employees without a site in their work schedule: their hours are missing from available hours.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WorkshopKpiUnassignedMechanicDto"
@@ -68200,6 +68284,69 @@
         },
         "required": [
           "id"
+        ]
+      },
+      "EmployeeProductivityEntryDto": {
+        "type": "object",
+        "properties": {
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Null for the initial value that applies from the start."
+          },
+          "productivePercent": {
+            "type": "number"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EmployeeRole"
+              }
+            ]
+          }
+        },
+        "required": [
+          "effectiveFrom",
+          "productivePercent",
+          "role"
+        ]
+      },
+      "EmployeeProductivityResponseDto": {
+        "type": "object",
+        "properties": {
+          "currentPercent": {
+            "type": "number",
+            "description": "Share in effect today."
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeProductivityEntryDto"
+            }
+          }
+        },
+        "required": [
+          "currentPercent",
+          "entries"
+        ]
+      },
+      "SetEmployeeProductivityDto": {
+        "type": "object",
+        "properties": {
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "productivePercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "effectiveFrom",
+          "productivePercent"
         ]
       },
       "HrMeEmployeeDto": {

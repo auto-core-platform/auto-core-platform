@@ -19,6 +19,7 @@ import {
 import { assertCanDeactivate } from './employee-deactivation.guard.js';
 import { EmployeeLifecycleService } from './employee-lifecycle.service.js';
 import { assertUserLinkable } from './employee-user-link.js';
+import { recordRoleChange } from './employee-productivity.js';
 import { EmployeeLeaveService } from './employee-leave.service.js';
 import {
   buildEmployeeUpdateData,
@@ -207,6 +208,15 @@ export class EmployeeService {
         ? true
         : undefined;
 
+    const roleChange =
+      dto.role && dto.role !== existing.role
+        ? {
+            from: existing.role,
+            to: dto.role,
+            today: await this.leaveService.getCurrentLocalDate(tenantId),
+          }
+        : undefined;
+
     try {
       const updateData = buildEmployeeUpdateData(dto);
       let saved: Awaited<ReturnType<typeof this.saveEmployeeUpdate>>;
@@ -230,6 +240,7 @@ export class EmployeeService {
             tenantId,
             updateData,
             dto,
+            roleChange,
             transaction,
           );
           return { employeeResult, postCommit };
@@ -237,7 +248,13 @@ export class EmployeeService {
         saved = result.employeeResult;
         afterCommit = result.postCommit;
       } else {
-        saved = await this.saveEmployeeUpdate(id, tenantId, updateData, dto);
+        saved = await this.saveEmployeeUpdate(
+          id,
+          tenantId,
+          updateData,
+          dto,
+          roleChange,
+        );
       }
 
       if (afterCommit) {
@@ -264,6 +281,7 @@ export class EmployeeService {
     tenantId: string,
     updateData: Prisma.EmployeeUncheckedUpdateManyInput,
     dto: UpdateEmployeeDto,
+    roleChange?: Parameters<typeof recordRoleChange>[2],
     existingTx?: Prisma.TransactionClient,
   ): Promise<{
     employee: Employee;
@@ -274,7 +292,8 @@ export class EmployeeService {
     if (
       annualLeaveMinutes === undefined &&
       reassignOpenOrdersTo === undefined &&
-      !restoreOrderIds?.length
+      !restoreOrderIds?.length &&
+      !roleChange
     ) {
       return {
         employee: await this.updateEmployee(
@@ -315,6 +334,13 @@ export class EmployeeService {
         reassignedOrderIds?: string[];
         restoredOrderCount?: number;
       } = { employee: updated };
+      if (roleChange) {
+        await recordRoleChange(
+          transaction,
+          { tenantId, employeeId: id },
+          roleChange,
+        );
+      }
       if (reassignOpenOrdersTo !== undefined) {
         const siteIds = await this.listTenantSiteIds(tenantId, transaction);
         const where = {

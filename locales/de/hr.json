@@ -86,7 +86,8 @@
         "master": "Stammdaten",
         "schedule": "Arbeitszeit",
         "leave": "Urlaub",
-        "evidence": "Nachweise"
+        "evidence": "Nachweise",
+        "productivity": "Produktiv"
       },
       "unsaved": "Ungespeichert",
       "saveMaster": "Stammdaten speichern",
@@ -181,6 +182,24 @@
       "inactive": "Es gibt bereits einen inaktiven Mitarbeiter „{{name}}“.",
       "open": "Öffnen",
       "reactivate": "Reaktivieren"
+    },
+    "productivity": {
+      "current": "Heute produktiv: {{percent}} %",
+      "hintLabel": "Hinweis zum Produktivanteil",
+      "hint": "Nur der produktive Anteil zählt als verfügbare Werkstattzeit. Vorbelegt: Mechaniker 100 %, Lehrling 50 %, sonst 0 %.",
+      "percent": "Anteil (%)",
+      "effectiveFrom": "Gültig ab",
+      "save": "Anteil speichern",
+      "saved": "Produktivanteil gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "loading": "Lädt …",
+      "loadFailed": "Produktivanteil nicht geladen",
+      "noHistory": "Noch keine Änderung erfasst.",
+      "fromStart": "Von Beginn",
+      "from": "Ab {{date}}",
+      "reasonPercent": "Anteil von 0 bis 100 eingeben",
+      "reasonDate": "Gültig-ab-Datum wählen",
+      "reasonUnchanged": "Noch nichts geändert"
     }
   },
   "clock": {

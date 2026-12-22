@@ -244,6 +244,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.employeeWorkScheduleDay.deleteMany(),
   },
   {
+    table: 'employee_productivity',
+    clean: (p) => p.employeeProductivity.deleteMany(),
+  },
+  {
     table: 'employee_work_schedules',
     clean: (p) => p.employeeWorkSchedule.deleteMany(),
   },

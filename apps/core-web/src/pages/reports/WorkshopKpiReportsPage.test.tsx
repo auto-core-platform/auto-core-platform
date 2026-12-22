@@ -29,7 +29,7 @@ vi.mock('@/api/workshop-kpi-targets', () => ({ useWorkshopKpiTargets: vi.fn() })
 const reportsT = i18n.getFixedT('de', 'reports')
 
 const row: WorkshopKpiReportRow = {
-  key: 'm1', period: '2026-01', period_start: '2026-01-01', period_end: '2026-01-31', period_partial: false, mechanic_id: 'm1', mechanic_name: 'Müller', mechanic_inactive: false,
+  key: 'm1', period: '2026-01', period_start: '2026-01-01', period_end: '2026-01-31', period_partial: false, mechanic_id: 'm1', mechanic_name: 'Müller', mechanic_inactive: false, mechanic_apprentice: false, mechanic_productive_percent: 100, utilisation_clocked_hours: '100',
   available_hours: '10.00', attended_hours: '12.50', clocked_hours: '7.50', sold_hours: '6.00', labor_net_revenue: '100.00', parts_net_revenue: '25.50', fees_net_revenue: '31.00',
   utilisation_percent: '75.00', productivity_percent: '80.00', presence_utilisation_percent: '60.00', missing_attendance_days: 3, closed_orders: 2,
   average_net_revenue_per_order: '125.50', effective_hourly_rate: '16.67', revenue_per_clocked_hour: '13.33', open_labor_entry_count: 0,
@@ -775,7 +775,7 @@ describe('ThroughputCard (AUT-1982)', () => {
 describe('KPI mechanic x period matrix (AUT-1981)', () => {
   const cell = (id: string | null, name: string | null, period: string, available: string, clocked: string, sold: string): WorkshopKpiReportRow => ({
     ...row, key: `${id ?? 'unassigned'}:${period}`, period, mechanic_id: id, mechanic_name: name,
-    available_hours: available, clocked_hours: clocked, sold_hours: sold,
+    available_hours: available, clocked_hours: clocked, utilisation_clocked_hours: clocked, sold_hours: sold,
     utilisation_percent: (Number(clocked) / Number(available) * 100).toFixed(2), productivity_percent: '80.00',
   })
   const matrixData: WorkshopKpiReport = {
