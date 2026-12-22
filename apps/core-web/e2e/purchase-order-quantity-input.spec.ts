@@ -92,8 +92,9 @@ async function openOrder(page: Page, items: Line[], status: "DRAFT" | "SENT") {
   };
 }
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
+async function attach(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
+}
 
 async function stagePart(page: Page) {
   const search = page.getByPlaceholder(detail.searchPartsPlaceholder);
