@@ -481,9 +481,10 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const { waitingPhotoIds, rejectedPhotos } = splitQueuedPhotos(offline.queuedPhotos)
   const rejectedPhotoIds = rejectedPhotos.map((photo) => photo.clientUploadId)
   const removeRejectedPhotos = async () => {
-    await offline.removePhotos(rejectedPhotoIds)
-    setSessionMedia((previous) => previous.filter((item) => !rejectedPhotoIds.includes(item.id)))
+    // Links first: once the queue rows are gone, an autosave would send them as if they were uploaded.
     if (draft) patchDraft({ damage_markers: withoutMediaIds(draft, rejectedPhotoIds).damage_markers })
+    setSessionMedia((previous) => previous.filter((item) => !rejectedPhotoIds.includes(item.id)))
+    await offline.removePhotos(rejectedPhotoIds)
   }
   const { localPreviewUrls, registerPreview, onEnqueuePhoto: handleEnqueueTyrePhoto } = useCheckInTyrePhotos(offline.enqueuePhoto)
   useEffect(() => {

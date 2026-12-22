@@ -23,6 +23,7 @@ async function mockCheckIn(page: Page, mode: UploadMode) {
     media: [] as string[],
     uploadedSizes: [] as number[][],
     errors: [] as string[],
+    refusedSaves: 0,
   }
   // Only this flow's requests: the app shell's own unmocked calls answer 502 in the preview server.
   page.on('console', (message) => {
@@ -78,6 +79,7 @@ async function mockCheckIn(page: Page, mode: UploadMode) {
       return
     }
     if (body.damage_markers.some((marker) => marker.media_ids.some((id) => !state.media.includes(id)))) {
+      state.refusedSaves += 1
       await route.fulfill(json(422, { code: 'CHECK_IN_MEDIA_INVALID' }))
       return
     }
@@ -140,7 +142,7 @@ async function takePhoto(page: Page, width: number, height: number) {
 async function addDamage(page: Page, note: string) {
   await page.getByLabel(deWorkshop.checkIn.fields.damageNote).fill(note)
   await page.getByTestId('check-in-add-marker').click()
-  await expect(page.getByTestId('check-in-damage-marker')).toContainText(note)
+  await expect(page.getByTestId('check-in-damage-marker').last()).toContainText(note)
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
@@ -198,6 +200,9 @@ test.describe('AUT-3902: large phone photos on check-in', () => {
     expect(state.markers[0].media_ids).toEqual([])
     await attach(page, testInfo, 'check-in-photo-rejected-de-375')
 
+    // A second refused photo is still selected for the next damage when both are removed.
+    await takePhoto(page, 800, 600)
+    await expect(page.getByTestId('check-in-rejected-photos').locator('img')).toHaveCount(2)
     const remove = page.getByRole('button', { name: deWorkshop.checkIn.actions.removeRejectedPhotos })
     expect((await remove.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await remove.click()
@@ -205,6 +210,15 @@ test.describe('AUT-3902: large phone photos on check-in', () => {
     await expect(page.getByTestId('check-in-rejected-photos')).toHaveCount(0)
     await expect(page.getByTestId('check-in-damage-marker')).toContainText('Riss')
     await attach(page, testInfo, 'check-in-photo-rejected-removed-de-375')
+
+    state.mode = 'accept'
+    await takePhoto(page, 800, 600)
+    await addDamage(page, 'Delle')
+
+    await expect.poll(() => state.markers[1]?.media_ids.length).toBe(1)
+    expect(state.markers[1].media_ids).toEqual(state.media)
+    expect(state.refusedSaves).toBe(0)
+    await attach(page, testInfo, 'check-in-photo-retaken-after-removal-de-375')
   })
 
   test('damage and fields are saved while a photo still waits, also across reload', async ({ page }, testInfo) => {
