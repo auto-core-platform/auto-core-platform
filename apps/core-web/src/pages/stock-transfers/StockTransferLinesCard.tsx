@@ -14,7 +14,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTablePaginationHidden } from '@/components/data-table/data-table-pagination'
 import { InfoHint } from '@/components/ui/info-hint'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -24,8 +23,9 @@ import {
 } from '@/components/ui/select'
 import { formatNumber } from '@/lib/format'
 import { useIsBelowWidth } from '@/hooks/use-mobile'
-import { defaultApproveQty, lineHasQtyDeviation } from './stock-transfer-detail-logic'
+import { approveQtyIssue, bookingQtyIssue, defaultApproveQty, lineHasQtyDeviation } from './stock-transfer-detail-logic'
 import type { TransferAccess } from './stock-transfer-detail-logic'
+import { TransferQtyInput } from './TransferQtyInput'
 import { AvailabilityCell } from './StockTransferAvailability'
 import { hasAvailability } from './stock-transfer-approval-shortfall'
 import { buildShipSourceOptions, pickDefaultShipSource } from './ship-source-options'
@@ -219,17 +219,17 @@ function ShipSourceSelect({ line, ctx, forApproval = false }: LineProps & { forA
 function ApproveQtyInput({ line, ctx }: LineProps) {
   const { t } = useTranslation(['inventory'])
   const { inputs } = ctx
+  const value = inputs.approveQtyByLine[line.id] ?? defaultApproveQty(line)
 
   return (
-    <Input
+    <TransferQtyInput
       className="h-11 w-24 lg:h-9"
-      type="number"
-      min="0"
-      max={Number(line.requestedQty)}
-      step="0.001"
       aria-label={t('inventory:stockTransfers.detail.approveQtyLabel', { part: line.sku ?? line.name ?? line.catalogItemId })}
-      value={inputs.approveQtyByLine[line.id] ?? defaultApproveQty(line)}
-      onChange={(event) => inputs.setApproveQty(line.id, event.target.value)}
+      value={value}
+      onValueChange={(next) => inputs.setApproveQty(line.id, next)}
+      issue={approveQtyIssue(value, line)}
+      max={line.requestedQty}
+      errorId={`approve-qty-error-${line.id}`}
     />
   )
 }
@@ -282,6 +282,30 @@ function ReceiveDestination({ line, ctx, invalid }: LineProps & { invalid: boole
   )
 }
 
+/** The typed receive quantity; a refused entry is explained here, a missing one once receive was tried. */
+function ReceiveQtyField({ line, ctx }: LineProps) {
+  const { t } = useTranslation(['inventory'])
+  const { inputs } = ctx
+  const missing = inputs.receiveIssues[line.id]?.qty
+  const qty = inputs.receiveQtyByLine[line.id] ?? ''
+  const issue = bookingQtyIssue(qty, line.unit)
+
+  return (
+    <>
+      <TransferQtyInput
+        className="h-11 lg:h-9"
+        placeholder={t('inventory:stockTransfers.detail.receiveQtyPlaceholder')}
+        aria-invalid={missing || undefined}
+        value={qty}
+        onValueChange={(next) => inputs.setReceiveQty(line.id, next)}
+        issue={issue}
+        errorId={`receive-qty-error-${line.id}`}
+      />
+      <FieldError text={missing && !issue ? t('inventory:stockTransfers.detail.receiveQtyRequired') : null} />
+    </>
+  )
+}
+
 /** Receive quantity and bin, pre-filled with the open quantity and the article's default bin (AUT-1283). */
 function ReceiveFields({ line, ctx }: LineProps) {
   const { t } = useTranslation(['inventory'])
@@ -291,17 +315,7 @@ function ReceiveFields({ line, ctx }: LineProps) {
 
   return (
     <div className="space-y-2">
-      <Input
-        className="h-11 lg:h-9"
-        type="number"
-        min="0.001"
-        step="0.001"
-        placeholder={t('inventory:stockTransfers.detail.receiveQtyPlaceholder')}
-        aria-invalid={issue?.qty || undefined}
-        value={inputs.receiveQtyByLine[line.id] ?? ''}
-        onChange={(event) => inputs.setReceiveQty(line.id, event.target.value)}
-      />
-      <FieldError text={issue?.qty ? t('inventory:stockTransfers.detail.receiveQtyRequired') : null} />
+      <ReceiveQtyField line={line} ctx={ctx} />
       <ReceiveDestination line={line} ctx={ctx} invalid={Boolean(issue?.dest)} />
       <FieldError text={issue?.dest ? t('inventory:stockTransfers.detail.destinationBinRequired') : null} />
     </div>
@@ -321,14 +335,13 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
           <p className="text-xs font-medium text-muted-foreground">
             {t('inventory:stockTransfers.detail.returnSection')}
           </p>
-          <Input
+          <TransferQtyInput
             className="h-11 lg:h-9"
-            type="number"
-            min="0.001"
-            step="0.001"
             placeholder={t('inventory:stockTransfers.detail.returnQtyPlaceholder')}
             value={inputs.returnQtyByLine[line.id] ?? ''}
-            onChange={(event) => inputs.setReturnQty(line.id, event.target.value)}
+            onValueChange={(next) => inputs.setReturnQty(line.id, next)}
+            issue={bookingQtyIssue(inputs.returnQtyByLine[line.id] ?? '', line.unit)}
+            errorId={`return-qty-error-${line.id}`}
           />
         </div>
       ) : null}

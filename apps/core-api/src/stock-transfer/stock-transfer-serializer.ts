@@ -10,6 +10,7 @@ export interface SerializedTransferLine {
   catalogItemId: string;
   sku: string | null;
   name: string | null;
+  unit: string | null;
   requestedQty: string;
   approvedQty: string;
   shippedQty: string;
@@ -146,6 +147,7 @@ export function serializeStockTransfer(
       catalogItemId: line.catalog_item_id,
       sku: line.catalog_item?.sku ?? null,
       name: line.catalog_item?.name ?? null,
+      unit: line.catalog_item?.unit ?? null,
       requestedQty: line.requested_qty.toString(),
       approvedQty: line.approved_qty.toString(),
       shippedQty: line.shipped_qty.toString(),

@@ -21167,6 +21167,11 @@ export interface components {
             sku: string | null;
             /** @example Oil Filter */
             name: string | null;
+            /**
+             * @description Unit of the part; decides whole pieces vs. decimals.
+             * @example pcs
+             */
+            unit: string | null;
             /** @example 5.000 */
             requestedQty: string;
             /** @example 5.000 */

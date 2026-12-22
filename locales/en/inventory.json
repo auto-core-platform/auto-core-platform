@@ -694,6 +694,7 @@
       "receiveQtyPlaceholder": "Receive qty",
       "destinationBin": "Destination bin",
       "receiveQtyRequired": "Quantity missing",
+      "shipBlockedBin": "Choose a source bin",
       "destinationBinRequired": "Select a bin",
       "destinationFixed": "Destination fixed",
       "destinationFixedHint": "The remainder goes to the same bin; move it afterwards in stock.",
@@ -711,6 +712,7 @@
       "switchSiteAction": "Switch to {{site}}",
       "switchSiteActionFallback": "Switch site",
       "rejectDialog": {
+        "reasonRequired": "Enter a reason",
         "title": "Reject transfer request?",
         "description": "The destination site will be notified that this request was rejected.",
         "reason": "Reason",
@@ -722,6 +724,7 @@
         }
       },
       "returnDialog": {
+        "reasonRequired": "Choose a reason",
         "title": "Return unreceived stock?",
         "effect": "The stock counts as back at the source site.",
         "hintLabel": "Return info",
@@ -753,6 +756,7 @@
         "switchSiteBeforeReceive": "Switch your active site to the destination site before receiving",
         "enterReceiveQty": "Enter receive quantity and destination bin for at least one line",
         "enterReturnQty": "Enter return quantity for at least one line",
+        "qtyInvalid": "Check the quantity",
         "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals"
       },
       "availability": {
@@ -1268,6 +1272,7 @@
     "negative": "Quantity must not be negative",
     "zero": "Quantity must not be 0",
     "notWhole": "Whole pieces only",
+    "aboveRequested": "At most {{max}}",
     "tooManyDecimals": "At most 3 decimal places"
   }
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { ArrowLeft } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
 import type { StockTransfer } from '@/api/stock-transfers'
@@ -15,6 +16,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -45,8 +47,8 @@ interface ReasonDialogProps {
   dismissLabel: string
   confirmLabel: string
   onConfirm: () => void
-  /** AUT-1683: confirm stays off until a non-blank reason is typed. */
-  required?: boolean
+  /** AUT-1683: set when a reason is mandatory; confirm stays off, showing this line, until one is typed. */
+  requiredReason?: string
   /** One-tap reasons that fill the field; the text stays editable. */
   quickReasons?: string[]
   quickLabel?: string
@@ -64,10 +66,12 @@ function ReasonDialog({
   dismissLabel,
   confirmLabel,
   onConfirm,
-  required = false,
+  requiredReason,
   quickReasons = [],
   quickLabel,
 }: ReasonDialogProps) {
+  const required = requiredReason !== undefined
+  const blocked = required && reason.trim() === '' ? requiredReason : null
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -105,7 +109,16 @@ function ReasonDialog({
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel>{dismissLabel}</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} disabled={required && reason.trim() === ''}>{confirmLabel}</AlertDialogAction>
+          <div className="flex flex-col gap-1 sm:items-end">
+            <AlertDialogAction
+              onClick={onConfirm}
+              disabled={blocked !== null}
+              aria-describedby={disabledReasonDescribedBy(`${inputId}-blocked`, blocked)}
+            >
+              {confirmLabel}
+            </AlertDialogAction>
+            <DisabledReason id={`${inputId}-blocked`} reason={blocked} />
+          </div>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -119,6 +132,11 @@ interface TransferActionButtonsProps {
   requestActions: ReturnType<typeof useRequestActions>
   fulfilmentActions: ReturnType<typeof useFulfilmentActions>
   approveQtyByLine: Record<string, string>
+}
+
+/** Why the ship button is grey: a position still lacks its source bin. */
+function shipBlockedReason(access: TransferAccess, shipReady: boolean, t: TFunction<['inventory', 'common']>) {
+  return access.canShip && !shipReady ? t('inventory:stockTransfers.detail.shipBlockedBin') : null
 }
 
 function TransferActionButtons({
@@ -135,6 +153,7 @@ function TransferActionButtons({
   const [cancelOpen, setCancelOpen] = useState(false)
   const approveGuard = useApproveWithShortfallCheck({ transfer, access, requestActions, approveQtyByLine })
   const [returnOpen, setReturnOpen] = useState(false)
+  const shipBlocked = shipBlockedReason(access, shipReady, t)
 
   const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction] =
     useMemo(() => createStockTransferDetailActions(t), [t])
@@ -216,7 +235,7 @@ function TransferActionButtons({
           title={t('inventory:stockTransfers.detail.rejectDialog.title')}
           description={t('inventory:stockTransfers.detail.rejectDialog.description')}
           reasonLabel={t('inventory:stockTransfers.detail.rejectDialog.reason')}
-          required
+          requiredReason={t('inventory:stockTransfers.detail.rejectDialog.reasonRequired')}
           quickLabel={t('inventory:stockTransfers.detail.rejectDialog.reasonQuickLabel')}
           quickReasons={[
             t('inventory:stockTransfers.detail.rejectDialog.quickReasons.outOfStock'),
@@ -260,17 +279,21 @@ function TransferActionButtons({
 
       <StockTransferDocumentButtons transfer={transfer} access={access} />
 
-      <RegistryActionButton
-        action={shipAction}
-        record={record}
-        runContext={runContext}
-        access={actionAccess}
-        variant="default"
-        showIcon={false}
-        className="max-lg:min-h-11"
-        aria-busy={fulfilmentActions.shipPending}
-        loading={fulfilmentActions.shipPending}
-      />
+      <div className="flex flex-col items-end gap-1 empty:hidden">
+        <RegistryActionButton
+          action={shipAction}
+          record={record}
+          runContext={runContext}
+          access={actionAccess}
+          variant="default"
+          showIcon={false}
+          className="max-lg:min-h-11"
+          aria-busy={fulfilmentActions.shipPending}
+          aria-describedby={disabledReasonDescribedBy('transfer-ship-blocked', shipBlocked)}
+          loading={fulfilmentActions.shipPending}
+        />
+        <DisabledReason id="transfer-ship-blocked" reason={shipBlocked} />
+      </div>
 
       <RegistryActionButton
         action={receiveAction}

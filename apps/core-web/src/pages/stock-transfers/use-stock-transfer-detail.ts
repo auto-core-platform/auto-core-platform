@@ -26,6 +26,7 @@ import {
   buildShipLines,
   findReceiveIssues,
   getTransferAccess,
+  hasInvalidBookingQty,
 } from './stock-transfer-detail-logic'
 import type { ReceiveLineIssues, TransferAccess } from './stock-transfer-detail-logic'
 import { buildMemberSiteIdSet, getLinesMissingShipSourceBins } from './stock-transfer-permissions'
@@ -233,6 +234,10 @@ export function useFulfilmentActions(
         toast.error(t('inventory:stockTransfers.detail.toast.switchSiteBeforeReceive'))
         return
       }
+      if (hasInvalidBookingQty(transfer, inputs.receiveQtyByLine)) {
+        toast.error(t('inventory:stockTransfers.detail.toast.qtyInvalid'))
+        return
+      }
       const lines = buildReceiveLines(transfer, inputs.receiveQtyByLine, inputs.destLocationByLine)
       const issues = findReceiveIssues(transfer, inputs.receiveQtyByLine, inputs.destLocationByLine)
       inputs.setReceiveIssues(issues)
@@ -252,6 +257,10 @@ export function useFulfilmentActions(
     returnLines: (transfer: StockTransfer) => buildReturnLines(transfer, inputs.returnQtyByLine),
     /** Validates the typed quantities; true when the confirmation dialog may open. */
     hasReturnLines: (transfer: StockTransfer) => {
+      if (hasInvalidBookingQty(transfer, inputs.returnQtyByLine)) {
+        toast.error(t('inventory:stockTransfers.detail.toast.qtyInvalid'))
+        return false
+      }
       if (buildReturnLines(transfer, inputs.returnQtyByLine).length > 0) return true
       toast.error(t('inventory:stockTransfers.detail.toast.enterReturnQty'))
       return false
