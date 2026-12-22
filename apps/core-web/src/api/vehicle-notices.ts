@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { VEHICLE_NOTICES_QUERY_ROOT } from './vehicle-notice-query-root'
 import { requestVehicleJson, vehicleKeys } from './vehicles'
 import { workshopKeys } from './workshop'
 import type { components } from './generated/openapi'
@@ -8,6 +9,7 @@ export type VehicleNoticesResponse = components['schemas']['VehicleNoticesRespon
 export type OpenVehicleNoticesResponse = components['schemas']['OpenVehicleNoticesResponseDto']
 export type OpenNoticeMakeOption = components['schemas']['OpenVehicleNoticeMakeDto']
 type CreateVehicleNoticeDto = components['schemas']['CreateVehicleNoticeDto']
+type CreateVehicleCampaignDto = components['schemas']['CreateVehicleCampaignDto']
 type UpdateVehicleNoticeDto = components['schemas']['UpdateVehicleNoticeDto']
 export type ResolveVehicleNoticeDto = components['schemas']['ResolveVehicleNoticeDto']
 
@@ -28,7 +30,7 @@ export type OpenNoticeFilters = {
 }
 
 export const vehicleNoticeKeys = {
-  all: ['vehicle-notices'] as const,
+  all: VEHICLE_NOTICES_QUERY_ROOT,
   forVehicle: (vehicleId: string) => [...vehicleNoticeKeys.all, 'vehicle', vehicleId] as const,
   list: (vehicleId: string, status?: 'OPEN') => [...vehicleNoticeKeys.forVehicle(vehicleId), status ?? 'all'] as const,
   open: (filters: OpenNoticeFilters) => [...vehicleNoticeKeys.all, 'open', filters] as const,
@@ -110,6 +112,16 @@ export function useCreateVehicleNotice(vehicleId: string) {
       noticesUrl(vehicleId),
       { method: 'POST', body: JSON.stringify(data) },
       'Failed to create vehicle notice',
+    ),
+  )
+}
+
+export function useCreateVehicleCampaign(vehicleId: string) {
+  return useNoticeMutation(vehicleId, 'create-campaign', (data: CreateVehicleCampaignDto) =>
+    requestNotice<VehicleNotice>(
+      `/api/vehicles/${encodeURIComponent(vehicleId)}/campaigns`,
+      { method: 'POST', body: JSON.stringify(data) },
+      'Failed to create vehicle campaign',
     ),
   )
 }

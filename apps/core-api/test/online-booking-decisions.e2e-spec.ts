@@ -1566,7 +1566,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const outbox = await prisma.notificationOutbox.findFirstOrThrow({
       where: { tenant_id: tenantId, source_entity_id: id },
     });
-    // The mail names the appointment of the existing order, not the requested slot.
+    // AUT-3777: the order's appointment and the type, and the requested slot only as dropped.
     const when = (date: Date | null) =>
       new Intl.DateTimeFormat('de-AT', {
         timeZone: 'Europe/Vienna',
@@ -1576,15 +1576,38 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     expect(order.scheduled_start_at?.toISOString()).not.toBe(
       window.start.toISOString(),
     );
-    expect(outbox.body).toContain(when(order.scheduled_start_at));
-    expect(outbox.body).not.toContain(when(window.start));
-    expect(outbox.subject).toContain(when(order.scheduled_start_at));
+    expect(outbox.body).toContain(
+      `Wir erledigen Hour bei Ihrem Termin am ${when(order.scheduled_start_at)} mit. Ihr Wunschtermin am ${when(window.start)} entfällt.`,
+    );
+    expect(outbox.subject).not.toContain('Terminbestätigung');
   });
 
-  it('AUT-1890: WHEN the live order has no appointment (INTAKE) THEN attach still confirms by mail, without a time', async () => {
+  it('AUT-3777: WHEN attach also carries another slot THEN the mail still names the slot the customer asked for as dropped', async () => {
+    const plate = `G${randomUUID().slice(0, 6).toUpperCase()}`;
+    const order = await liveOrderFor(plate);
+    const { id, window } = await heldRequest({ plateNormalized: plate });
+    const other = nextWindow();
+
+    await post(salesToken, `${id}/accept`, {
+      attachToOrderId: order.id,
+      scheduledStartAt: other.start.toISOString(),
+      scheduledEndAt: other.end.toISOString(),
+    }).expect(200);
+    const outbox = await prisma.notificationOutbox.findFirstOrThrow({
+      where: { tenant_id: tenantId, source_entity_id: id },
+    });
+    const when = new Intl.DateTimeFormat('de-AT', {
+      timeZone: 'Europe/Vienna',
+      dateStyle: 'full',
+      timeStyle: 'short',
+    }).format(window.start);
+    expect(outbox.body).toContain(`Ihr Wunschtermin am ${when} entfällt.`);
+  });
+
+  it('AUT-1890/AUT-3777: WHEN the live order has no appointment (INTAKE) THEN the mail says the time is still to be agreed and drops the wish', async () => {
     const plate = `F${randomUUID().slice(0, 6).toUpperCase()}`;
     const order = await liveOrderFor(plate, 'INTAKE', false);
-    const { id } = await heldRequest({ plateNormalized: plate });
+    const { id, window } = await heldRequest({ plateNormalized: plate });
 
     await post(salesToken, `${id}/accept`, {
       attachToOrderId: order.id,
@@ -1593,8 +1616,13 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const outbox = await prisma.notificationOutbox.findFirstOrThrow({
       where: { tenant_id: tenantId, source_entity_id: id },
     });
-    expect(outbox.body).toContain('bestehenden Auftrag');
-    expect(outbox.body).not.toMatch(/\d{2}:\d{2}/);
+    expect(outbox.body).toContain('Den Termin stimmen wir mit Ihnen ab.');
+    const wish = new Intl.DateTimeFormat('de-AT', {
+      timeZone: 'Europe/Vienna',
+      dateStyle: 'full',
+      timeStyle: 'short',
+    }).format(window.start);
+    expect(outbox.body).toContain(`Ihr Wunschtermin am ${wish} entfällt.`);
     expect(outbox.subject).not.toMatch(/\d{2}:\d{2}/);
   });
 

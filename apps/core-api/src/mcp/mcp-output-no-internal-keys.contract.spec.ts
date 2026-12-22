@@ -12,6 +12,7 @@ import {
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import type { McpWorkshopOrderDetailReadService } from './mcp-workshop-order-detail.read.service.js';
 import type { McpWritePipelineService } from './mcp-write-pipeline.service.js';
+import { passThroughCostVisibility } from './mcp-cost-visibility.spec.support.js';
 
 /** Keys that never appear in an MCP output schema or answer without an explicit allowlist entry. */
 const FORBIDDEN_KEYS = ['tenant_id', 'tenantId', 'deletedAt'];
@@ -201,6 +202,7 @@ describe('MCP outputs carry no internal keys (AUT-2568)', () => {
         {} as unknown as McpWritePipelineService,
         noop,
         readTools,
+        passThroughCostVisibility,
       );
     }
 
