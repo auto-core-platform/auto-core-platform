@@ -99,6 +99,11 @@ function trackInFlight(track: { inFlight: Promise<boolean> | null }, promise: Pr
   return tracked
 }
 
+/** A change is waiting for the debounce or still being saved. */
+function isSaveOutstanding(track: { pending: object | null; inFlight: Promise<boolean> | null }): boolean {
+  return track.pending !== null || track.inFlight !== null
+}
+
 function isOkStatus(status: DocumentSaveStatus): boolean {
   return status !== 'error' && status !== 'invalid'
 }
@@ -197,12 +202,6 @@ export function useDebouncedAutoSave<TSnapshot>({
     return settleFlush(pending, trackRef.current.inFlight, trackRef.current.lastOk, performAutoSave)
   }, [clearPendingSave, performAutoSave])
 
-  /** A change is waiting for the debounce or still being saved. */
-  const hasPendingSave = useCallback(
-    () => trackRef.current.pending !== null || trackRef.current.inFlight !== null,
-    [],
-  )
-
   useEffect(() => {
     return () => {
       clearPendingSave()
@@ -231,7 +230,8 @@ export function useDebouncedAutoSave<TSnapshot>({
     saveStatus,
     triggerAutoSave,
     flush,
-    hasPendingSave,
+    /** Not memoized: only read from event handlers. */
+    hasPendingSave: () => isSaveOutstanding(trackRef.current),
     clearPendingSave,
     abortInFlightSave,
     markIdle,
