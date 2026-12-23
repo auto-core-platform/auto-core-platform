@@ -102,6 +102,8 @@ for (const width of WIDTHS) {
 
       await expect(page.getByRole('tab', { name: 'Standzeit' })).toBeVisible()
       await expect(page.getByRole('tab', { name: 'Rohertrag' })).toHaveCount(0)
+      // AUT-3568: the margin VAT correction list needs the cost right too.
+      await expect(page.getByRole('button', { name: deVehicleStock.reports.vatCorrections })).toHaveCount(0)
       await expect(page.getByText('Volvo V60 (2021)').first()).toBeVisible()
       // No cost or margin column, total or footer: neither dashes nor made-up zeros.
       for (const text of ['Kostenbasis', 'Rohertrag', 'Bestandswert', '€ 0,00']) {
@@ -137,6 +139,7 @@ for (const width of WIDTHS) {
       await expect(page.getByTestId('sale-price-insight')).not.toContainText(deVehicleStock.sale.priceInsight.margin)
       await expect(page.getByText(deVehicleStock.sale.preview.costBasis)).toHaveCount(0)
       await expect(page.getByText(deVehicleStock.sale.preview.marginVat)).toHaveCount(0)
+      await expect(page.getByText(deVehicleStock.sale.preview.purchasePrice)).toHaveCount(0)
       if (width === 375) await expectNoPageScroll(page)
       await testInfo.attach(`sale-page-cost-hidden-sales-de-${width}`, {
         body: await page.screenshot(), contentType: 'image/png',

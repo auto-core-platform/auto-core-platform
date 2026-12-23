@@ -761,7 +761,9 @@ describe('AccountingExportReadinessPage', () => {
       })
       renderPage()
 
-      expect(screen.getByText(deFinance.accountingExportReadiness.whatToDo.ACCOUNTING_MAPPING_INCOMPLETE)).toBeInTheDocument()
+      const { whatToDo, profileOwnerHint } = deFinance.accountingExportReadiness
+      const suffix = expected === 0 ? ` ${profileOwnerHint}` : ''
+      expect(screen.getByText(`${whatToDo.ACCOUNTING_MAPPING_INCOMPLETE}${suffix}`)).toBeInTheDocument()
       expect(profileLinks()).toHaveLength(expected)
     })
   })

@@ -1080,6 +1080,75 @@ describe('Accounting export (e2e)', () => {
     expect(csv2).not.toContain(bvNumber(unvaluedTx));
   });
 
+  // The month boundary depends only on the season, so the year follows the clock.
+  const year = new Date().getUTCFullYear() + 1;
+
+  it.each([
+    {
+      season: 'winter time',
+      // 30.11. 23:30 and 01.12. 00:30 Vienna
+      before: `${year}-11-30T22:30:00.000Z`,
+      after: `${year}-11-30T23:30:00.000Z`,
+      earlier: { dateFrom: `${year}-11-01`, dateTo: `${year}-11-30` },
+      later: { dateFrom: `${year}-12-01`, dateTo: `${year}-12-31` },
+      earlierDay: '3011',
+      laterDay: '0112',
+    },
+    {
+      season: 'summer time',
+      // 30.06. 23:30 and 01.07. 00:30 Vienna
+      before: `${year}-06-30T21:30:00.000Z`,
+      after: `${year}-06-30T22:30:00.000Z`,
+      earlier: { dateFrom: `${year}-06-01`, dateTo: `${year}-06-30` },
+      later: { dateFrom: `${year}-07-01`, dateTo: `${year}-07-31` },
+      earlierDay: '3006',
+      laterDay: '0107',
+    },
+  ])(
+    'AUT-2895: stock adjustments around midnight export in their Vienna month ($season)',
+    async ({ before, after, earlier, later, earlierDay, laterDay }) => {
+      await openFinancePeriod();
+      const beforeTx = await bookValuedAdjustment({
+        quantity: '1.000',
+        costBasis: '5.0000',
+        createdAt: before,
+      });
+      const afterTx = await bookValuedAdjustment({
+        quantity: '2.000',
+        costBasis: '5.0000',
+        createdAt: after,
+      });
+      await closeFinancePeriod(prisma, tenantA.tenantId, later.dateTo);
+
+      for (const [period, included, excluded, day] of [
+        [earlier, beforeTx, afterTx, earlierDay],
+        [later, afterTx, beforeTx, laterDay],
+      ] as const) {
+        const preview = await previewExport({
+          legalEntityId: deEntityId,
+          ...period,
+        }).expect(200);
+        const generated = await generateExport({
+          legalEntityId: deEntityId,
+          ...period,
+          previewHash: preview.body.previewHash,
+          profileVersion: preview.body.profileVersion,
+          idempotencyKey: `aut2895-${randomUUID()}`,
+          acknowledgeOverlap: true,
+        }).expect(201);
+        const csv = decodeDatevCsv(
+          (await downloadExport(generated.body.id)).body as Buffer,
+        );
+        const line = csv
+          .split('\r\n')
+          .find((entry) => entry.includes(bvNumber(included)));
+
+        expect(line?.split(';')[9]).toBe(day);
+        expect(csv).not.toContain(bvNumber(excluded));
+      }
+    },
+  );
+
   it('AUT-1102 scenario 1: overlapping preview counts include already-exported adjustments and lists the prior run', async () => {
     await openFinancePeriod();
     await finalizeSalesInvoice(1, 100, '2027-05-10');
@@ -1280,7 +1349,8 @@ describe('Accounting export (e2e)', () => {
     expect(response.body.fiscalYearStartMonth).toBe('1');
   });
 
-  it('AUT-2879: creates the export for a bill with a return line instead of failing with 500', async () => {
+  /** Posts one bill with a return line in August and returns the exported DATEV rows. */
+  async function exportPostedBill(billNumber: string): Promise<string[][]> {
     await seedDeAccountingExportProfile(prisma, tenantA.tenantId, deEntityId, {
       isEnabled: true,
       serializerParams: {
@@ -1290,7 +1360,6 @@ describe('Accounting export (e2e)', () => {
     });
     const augustDay = (day: number) =>
       new Date(Date.UTC(2026, 7, day)).toISOString().slice(0, 10);
-    const billNumber = `ER-2879-${randomUUID().slice(0, 8)}`;
     const vendor = await tenantPrisma.vendor.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -1371,12 +1440,18 @@ describe('Accounting export (e2e)', () => {
     }).expect(201);
 
     const download = await downloadExport(generated.body.id);
-    const lines = decodeDatevCsv(download.body as Buffer)
+    return decodeDatevCsv(download.body as Buffer)
       .trimEnd()
       .split('\r\n')
       .slice(2)
-      .map((line) => line.split(';'))
-      .filter((fields) => fields.includes(`"${billNumber}"`));
+      .map((line) => line.split(';'));
+  }
+
+  it('AUT-2879: creates the export for a bill with a return line instead of failing with 500', async () => {
+    const billNumber = `ER-2879-${randomUUID().slice(0, 8)}`;
+    const lines = (await exportPostedBill(billNumber)).filter((fields) =>
+      fields.includes(`"${billNumber}"`),
+    );
     expect(lines.map((fields) => [fields[1], fields[0]])).toEqual([
       ['"S"', '32,10'],
       ['"H"', '238,00'],
@@ -1495,5 +1570,18 @@ describe('Accounting export (e2e)', () => {
       authTokenB,
     ).expect(200);
     expect(foreignList.body.data).toEqual([]);
+  });
+
+  it('AUT-2900: writes a long vendor number with umlauts shortened to Belegfeld 1 and in full to the booking text', async () => {
+    const billNumber = 'DE-Größe/2026-0000012345678901234567890';
+    const lines = (await exportPostedBill(billNumber)).filter((fields) =>
+      fields.includes(`"ER ${billNumber}"`),
+    );
+    expect(lines).toHaveLength(2);
+    for (const fields of lines) {
+      expect(fields[10]).toMatch(
+        /^"DE-Groesse\/2026-00000123456-[0-9A-F]{8}"$/,
+      );
+    }
   });
 });

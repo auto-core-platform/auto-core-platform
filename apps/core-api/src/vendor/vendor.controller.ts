@@ -11,7 +11,9 @@ import {
   Query,
   Headers,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { VendorBankMaskInterceptor } from './vendor-bank-mask.interceptor.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
@@ -86,6 +88,7 @@ function buildVendorOffsetParams(query: {
   return queryParams;
 }
 
+@UseInterceptors(VendorBankMaskInterceptor)
 @Controller('vendors')
 @UseGuards(PermissionGuard)
 export class VendorController {

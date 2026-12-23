@@ -30,7 +30,7 @@ import { AvailabilityCell } from './StockTransferAvailability'
 import { hasAvailability } from './stock-transfer-approval-shortfall'
 import { ShipSourceField, ShipSourceSelect, SplitSummary } from './ShipSourceField'
 import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
-import { outstandingQty } from './stock-transfer-progress'
+import { outstandingQty, returningQty } from './stock-transfer-progress'
 import type { TransferLineInputs, useTransferLabels } from './use-stock-transfer-detail'
 import { useReceivePrefill } from './use-receive-prefill'
 import { formatLocationLabel } from '@/lib/location-label'
@@ -403,12 +403,34 @@ function LinePhoneDetails({ line, ctx }: LineProps) {
   )
 }
 
+/** What a return left behind: goods on the way back, goods held as damaged, the part that was delivered instead. */
+function ReturnNotes({ line }: { line: TransferLine }) {
+  const { t } = useTranslation(['inventory'])
+  const notes = [
+    returningQty(line) > 0
+      ? t('inventory:stockTransfers.detail.returningNote', { qty: formatNumber(returningQty(line)) })
+      : null,
+    Number(line.blockedQty ?? 0) > 0
+      ? t('inventory:stockTransfers.detail.blockedNote', { qty: formatQty(line.blockedQty) })
+      : null,
+    line.wrongItemNote
+      ? t('inventory:stockTransfers.detail.wrongItemFound', { item: line.wrongItemNote })
+      : null,
+  ].filter(Boolean)
+  return notes.map((note) => (
+    <div key={note} className="break-words text-xs font-medium text-warning">
+      {note}
+    </div>
+  ))
+}
+
 function PartCell({ line, ctx }: LineProps) {
   const lineError = ctx.inputs.lineError?.lineId === line.id ? ctx.inputs.lineError : null
   return (
     <div className="min-w-0" data-line-error={lineError ? 'true' : undefined}>
       <div className="break-words font-medium">{line.sku ?? line.catalogItemId}</div>
       {line.name ? <div className="break-words text-xs text-muted-foreground">{line.name}</div> : null}
+      <ReturnNotes line={line} />
       {lineError ? (
         <p role="alert" className="mt-1 break-words text-sm font-medium text-destructive">
           {lineError.text}

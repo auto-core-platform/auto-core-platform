@@ -289,7 +289,8 @@
       "confirm": "Switch and open",
       "cancel": "Cancel",
       "failed": "Could not switch the site."
-    }
+    },
+    "planReason": "§57a inspection"
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",

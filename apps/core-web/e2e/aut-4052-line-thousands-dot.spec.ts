@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { WorkshopPOM } from './pom/WorkshopPOM';
+import { revealSettled } from './utils/reveal';
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 
 /** AUT-4052: "1.200" means twelve hundred in quantity, price and hours of a task line. */
@@ -42,8 +43,7 @@ async function openLines(page: Page) {
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string, target: Locator) {
-  await target.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
-  await expect(target).toBeInViewport();
+  await revealSettled(target);
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
 }
 

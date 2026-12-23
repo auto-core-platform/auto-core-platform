@@ -125,6 +125,10 @@
       "countUnavailable": "Count unavailable"
     }
   },
+  "siteScope": {
+    "all": "All sites",
+    "mine": "My sites"
+  },
   "dashboard": {
     "title": "Dashboard",
     "description": "Your overview built from lists with filters.",
@@ -154,6 +158,8 @@
     "groupByRequired": "Select a Group By field.",
     "sumColumnRequired": "Select a column to sum.",
     "widgetAdded": "Widget added to dashboard.",
+    "widgetAddedToast": "Widget added",
+    "widgetPositionName": "{{name}} (position {{position}})",
     "defaultWidgetName": "{{sourceLabel}} widget",
     "builtInWidgetTitle": {
       "list": "{{sourceLabel}}",
@@ -162,6 +168,8 @@
       "metricCount": "{{sourceLabel}} total",
       "metricSum": "{{sourceLabel}} Sum"
     },
+    "dueOn": "due {{date}}",
+    "openAmount": "{{amount}} open",
     "openFullList": "Show all",
     "openSourceTitle": "Open list",
     "editWidgetTitle": "Edit widget",
@@ -186,6 +194,8 @@
     "cardLoadFailed": "Could not be loaded",
     "retry": "Try again",
     "noWidgetData": "No data for this widget.",
+    "partialSumWithheld": "No sum: only {{count}} of {{total}} loaded",
+    "partialChartWithheld": "No chart: only {{count}} of {{total}} loaded",
     "noWidgetDataPartial": "No matches in the first {{count}} of {{total}} entries.",
     "noPreviewData": "No preview data",
     "summedValue": "Summed value",
@@ -511,6 +521,7 @@
     "placeholder": "DD.MM.YYYY",
     "openCalendar": "Open calendar",
     "invalid": "Please enter a valid date as DD.MM.YYYY.",
+    "nonexistent": "Date does not exist",
     "outOfRange": "The date is outside the allowed range.",
     "previousDay": "Previous day",
     "nextDay": "Next day",
