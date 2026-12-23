@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { formatDateTime } from '@/lib/format'
 import { useTranslation } from 'react-i18next'
-import { useLoanerBooking, getLoanerBookingCustomerLabel, type LoanerBooking } from '@/api/loaner-vehicles'
+import { useLoanerBooking, useLoanerBookingDamages, getLoanerBookingCustomerLabel, type LoanerBooking } from '@/api/loaner-vehicles'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -23,6 +23,7 @@ import {
   LoanerPrintTerms,
   LoanerPrintVehicle,
 } from './loaner-print-sections'
+import { LoanerPrintDamagePhotos, LoanerPrintKnownDamages, LoanerPrintReturnDamages } from './LoanerPrintDamages'
 
 function getLoanerBookingTitle(booking: LoanerBooking): string | undefined {
   const vehicle = booking.loanerVehicle?.displayName
@@ -59,6 +60,8 @@ export default function LoanerBookingPrintPage() {
   const { t } = useTranslation('workshop')
   const { id = '' } = useParams<{ id: string }>()
   const { data: booking, isLoading, isError } = useLoanerBooking(id)
+
+  const damages = useLoanerBookingDamages(id)
 
   useDocumentTitle(booking ? getLoanerBookingTitle(booking) : undefined)
 
@@ -141,6 +144,7 @@ export default function LoanerBookingPrintPage() {
                 <dt className='text-muted-foreground'>{t('loanerPrint.licenceChecked')}</dt>
                 <dd className='text-right'><LoanerLicenceText booking={booking} /></dd>
               </div>
+              <LoanerPrintKnownDamages damages={damages} />
               <div>
                 <dt className='text-muted-foreground'>{t('loanerPrint.damageNotes')}</dt>
                 <dd className='mt-1 whitespace-pre-wrap'>{booking.damageNotesOut || emDash}</dd>
@@ -166,6 +170,7 @@ export default function LoanerBookingPrintPage() {
                 <dt className='text-muted-foreground'>{t('loanerPrint.fuel')}</dt>
                 <dd>{formatFuelPercent(booking.fuelIn) ?? emDash}</dd>
               </div>
+              <LoanerPrintReturnDamages damages={damages} returned={Boolean(booking.returnedAt)} />
               <div>
                 <dt className='text-muted-foreground'>{t('loanerPrint.damageNotes')}</dt>
                 <dd className='mt-1 whitespace-pre-wrap'>{booking.damageNotesIn || emDash}</dd>
@@ -174,6 +179,8 @@ export default function LoanerBookingPrintPage() {
             <LoanerPrintSignature label={t('loanerPrint.signatureReturn')} />
           </div>
         </section>
+
+        <LoanerPrintDamagePhotos damages={damages} />
 
         {booking.notes ? (
           <section className='space-y-2'>

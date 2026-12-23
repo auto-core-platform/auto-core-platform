@@ -35,6 +35,6 @@ describe('audit entity target', () => {
   })
 
   it('builds the filtered audit log link', () => {
-    expect(auditHistoryHref('Customer', 'c1')).toBe('/settings/audit-logs?auditEntityType=Customer&auditEntityId=c1')
+    expect(auditHistoryHref('Customer', 'c1')).toBe('/settings/audit-logs?filter_entityType=Customer&filter_entityId=c1')
   })
 })

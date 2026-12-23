@@ -2,6 +2,7 @@ import { cardRequestInit, type CardRequestOptions } from '@/api/card-request-tim
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
+import { refreshReceivables } from '@/api/receivables-refresh'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
@@ -216,6 +217,26 @@ export function fetchAllVehicleStockMarginRows(filters: Omit<VehicleStockMarginR
   }, maxRows)
 }
 
+export type VehicleMarginVatCorrectionRow = {
+  sale_id: string
+  invoice_number: string | null
+  invoice_date: string
+  sale_price: string
+  purchase_price: string | null
+  tax_old: string
+  tax_new: string | null
+  difference: string | null
+  exported: boolean
+}
+
+/** Invoiced sales whose stored margin VAT differs from sale price minus purchase price (AUT-3568). */
+export async function fetchVehicleMarginVatCorrections(): Promise<VehicleMarginVatCorrectionRow[]> {
+  const response = await fetchWithAuth('/api/vehicle-stock/reports/margin-vat-corrections')
+  if (!response.ok) throw new Error('Failed to fetch margin VAT corrections')
+  const body: { data: VehicleMarginVatCorrectionRow[] } = await response.json()
+  return body.data
+}
+
 export type VehicleStockRow = {
   id: string
   make: string
@@ -237,6 +258,8 @@ export type VehicleStockRow = {
   created_at?: string | null
   /** Open campaigns and recalls; the list flags the vehicle. */
   open_notice_count?: number
+  /** The cover photo, shown as a thumbnail in the list. */
+  cover_photo_id?: string | null
   location?: { id: string; name: string } | null
   reserved_for_customer?: {
     id: string
@@ -410,8 +433,14 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   /** Responsible salesperson (employee); null for sales without one. */
   seller_employee_id?: string | null
   cost_basis_preview?: string | number
-  margin_vat_preview?: string | number
+  margin_vat_preview?: string | number | null
+  /** Einkaufspreis the margin VAT deducts; absent without the cost right. */
+  purchase_price_preview?: string | number | null
+  /** Draft without a recorded purchase price: it cannot be invoiced. */
+  purchase_price_missing?: boolean
   amount_due_preview?: string | number
+  /** Deposit from the buyer's reservation; kept on the sale after it was invoiced. */
+  reservation_deposit?: string | number | null
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
   /** Vehicle facts the sale needs; readable with `vehicle_sale.read`, without the stock endpoint. */
   vehicle?: VehicleSaleVehicle | null
@@ -678,11 +707,11 @@ export function useCreateVehiclePurchase() {
   })
 }
 
-export function useUpdateVehiclePurchase(id: string) {
+export function useUpdateVehiclePurchase() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'purchase', 'update'],
-    mutationFn: async (data: PatchVehiclePurchaseInput) => {
+    mutationFn: async ({ id, data }: { id: string; data: PatchVehiclePurchaseInput }) => {
       const response = await fetchWithAuth(`/api/vehicle-purchases/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -857,6 +886,7 @@ export function useReverseVehicleSale() {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
+      refreshReceivables(queryClient)
     },
   })
 }

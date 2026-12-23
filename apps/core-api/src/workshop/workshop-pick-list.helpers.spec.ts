@@ -109,6 +109,18 @@ describe('workshop pick list (AUT-2051)', () => {
     });
   });
 
+  it.each(['orderNo', 'pickProgress'])(
+    'loads the tenant-scoped live reservations with the page sorted by %s (AUT-4076)',
+    async (sortField) => {
+      const { prisma, findMany } = makePrisma([], 0);
+      await executePickList(prisma, 'tenant-1', 'site-1', { sortField });
+      const where = { tenant_id: 'tenant-1', status: { not: 'CANCELLED' } };
+      expect(findMany.mock.calls.at(-1)?.[0]).toMatchObject({
+        include: { tasks: { include: { line_items: { include: { parts_reservations: { where } } } } } },
+      });
+    },
+  );
+
   it('returns an empty page when nothing is open to pick', async () => {
     const { prisma } = makePrisma([], 0);
     const result = await executePickList(prisma, 'tenant-1', 'site-1', {});

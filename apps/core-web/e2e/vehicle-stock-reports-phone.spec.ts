@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from './fixtures/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { expectNoPageScroll } from './utils/phone-layout';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';

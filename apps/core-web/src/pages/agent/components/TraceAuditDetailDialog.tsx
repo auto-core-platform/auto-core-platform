@@ -18,6 +18,7 @@ import {
   resolveDecidedByLabel,
   resolveUserId,
 } from '../agent-labels'
+import { resolveActionLabel } from '../agent-action-label'
 
 interface TraceAuditDetailDialogProps {
   traceId: string | null
@@ -32,9 +33,11 @@ export function TraceAuditDetailDialog({
 }: TraceAuditDetailDialogProps) {
   const { data, isLoading, error } = useAgentActionTraceDetail(traceId ?? '')
   const { t } = useTranslation('agent')
+  const { t: tSettings } = useTranslation('settings')
 
   useEffect(() => {
     void ensureNamespaceLoaded('agent')
+    void ensureNamespaceLoaded('settings')
   }, [])
 
   return (
@@ -42,10 +45,7 @@ export function TraceAuditDetailDialog({
       <DialogContent fullScreenOnPhone className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t('traceDialog.title')}</DialogTitle>
-          <DialogDescription>
-            {t('traceDialog.description')}{' '}
-            <span className="font-mono font-medium text-foreground">{traceId}</span>
-          </DialogDescription>
+          <DialogDescription>{t('traceDialog.description')}</DialogDescription>
         </DialogHeader>
 
         {isLoading && (
@@ -69,7 +69,11 @@ export function TraceAuditDetailDialog({
               <div className="space-y-2">
                 {data.logs?.map((act) => {
                   const agentName = resolveActivityAgentName(act.agentId)
-                  const onBehalfOfId = resolveUserId(act.onBehalfOfUserId)
+                  // A submitted proposal names its requester only when we know who that is.
+                  const onBehalfOfId =
+                    act.status === 'PROPOSED' && !act.onBehalfOfUserName && !act.onBehalfOfUserEmail
+                      ? null
+                      : resolveUserId(act.onBehalfOfUserId)
 
                   return (
                     <div
@@ -77,7 +81,7 @@ export function TraceAuditDetailDialog({
                       className="rounded-lg border border-border bg-muted/50 p-3 text-xs space-y-1"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                        <span className="font-semibold text-foreground">{act.actionType}</span>
+                        <span className="font-semibold text-foreground">{resolveActionLabel(t, act.actionType)}</span>
                         <div className="flex items-center gap-1.5">
                           <StatusBadge status={act.tier} />
                           <StatusBadge status={act.status} />
@@ -89,23 +93,15 @@ export function TraceAuditDetailDialog({
                           <strong className="text-foreground">{agentName}</strong>
                         </span>
                         {onBehalfOfId && (
-                          <div className="space-y-1">
-                            <span>
-                              {t('traceDialog.onBehalfOf')}:{' '}
-                              <strong className="text-foreground">
-                                {resolveDecidedByLabel(
-                                  { name: act.onBehalfOfUserName, email: act.onBehalfOfUserEmail },
-                                  t('common.unknownUser'),
-                                )}
-                              </strong>
-                            </span>
-                            <details className="text-xs text-muted-foreground">
-                              <summary className="cursor-pointer hover:text-foreground">
-                                {t('activity.showDetails')}
-                              </summary>
-                              <div className="mt-1 break-all font-mono">{onBehalfOfId}</div>
-                            </details>
-                          </div>
+                          <span>
+                            {t('traceDialog.onBehalfOf')}:{' '}
+                            <strong className="text-foreground">
+                              {resolveDecidedByLabel(
+                                { name: act.onBehalfOfUserName, email: act.onBehalfOfUserEmail },
+                                t('common.unknownUser'),
+                              )}
+                            </strong>
+                          </span>
                         )}
                         <span>
                           {t('traceDialog.time')}: {formatDateTime(act.createdAt)}
@@ -133,15 +129,19 @@ export function TraceAuditDetailDialog({
                       className="rounded-lg border border-border bg-card p-3 text-xs space-y-1"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                        <span className="font-mono font-medium text-foreground">
-                          {entry.entityType} ({entry.entityId.slice(0, 8)}...)
+                        <span className="min-w-0 break-words font-medium text-foreground">
+                          {tSettings(`auditLogs.entityTypes.${entry.entityType}`, {
+                            defaultValue: t('traceDialog.record'),
+                          })}
+                          {entry.entityLabel ? `: ${entry.entityLabel}` : null}
                         </span>
                         <StatusBadge status={entry.action} />
                       </div>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
                         <span className="min-w-0 break-all">
                           {t('traceDialog.user')}:{' '}
-                          {entry.actorName ?? entry.actorUserId ?? t('traceDialog.systemActor')}
+                          {entry.actorName ??
+                            t(entry.actorUserId ? 'common.unknownUser' : 'traceDialog.systemActor')}
                         </span>
                         <span>{formatDateTime(entry.occurredAt)}</span>
                       </div>

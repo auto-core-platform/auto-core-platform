@@ -62,7 +62,7 @@ for (const width of [375, 1280]) {
       await testInfo.attach(`terms-customer-change-log-detail-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await button.click()
-      await expect(page).toHaveURL(/\/settings\/audit-logs\?.*auditEntityType=Customer/)
+      await expect(page).toHaveURL(/\/settings\/audit-logs\?.*filter_entityType=Customer/)
       // Settings area: the admin name stays (product decision 2026-12-14); the removed term never shows.
       await expect(page.getByText('Audit-Logs').first()).toBeVisible()
       await expect(page.getByText('Änderungsprotokoll')).toHaveCount(0)

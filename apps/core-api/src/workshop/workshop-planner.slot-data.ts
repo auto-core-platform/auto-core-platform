@@ -2,6 +2,7 @@ import type { BayKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { findOccupyingHolds } from './workshop-booking-holds.js';
 import type { PlannerBookableOrder } from './workshop-planner.bookings.js';
+import { loadMechanicFreeMinutes } from './workshop-planner.mechanic-hours.js';
 import {
   plannerBayFilter,
   plannerOrderFilter,
@@ -81,7 +82,17 @@ export async function loadSiteSlotData(
       overlapping: { from: range.from, to: range.to },
     }),
   ]);
+  const mechanicFreeMinutes = await loadMechanicFreeMinutes(deps.prisma, {
+    tenantId,
+    siteId,
+    timeZone: settings.timezone,
+    openingHours: settings.openingHours,
+    holidays,
+    range,
+    now,
+  });
   return {
+    mechanicFreeMinutes,
     timeZone: settings.timezone,
     slotMinutes: settings.slot_minutes,
     bays,

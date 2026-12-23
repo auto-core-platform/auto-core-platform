@@ -11,7 +11,7 @@ import { useWorkshopCheckIn } from '@/api/workshop-check-in'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useGenerateWorkshopPdf } from '@/api/workshop'
-import { formatCurrency, formatDateShort, formatDateTime, formatOdometerKm } from '@/lib/format'
+import { formatDateShort, formatDateTime } from '@/lib/format'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -31,6 +31,8 @@ import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplet
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
 import { OrderPickupField } from './OrderPickupField'
+import { OrderIntakeValueField } from './OrderIntakeValueField'
+import { OrderIntakeHistory } from './OrderIntakeHistory'
 import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
 import { OrderProgress } from './OrderProgress'
 import { OrderNextStep } from './OrderNextStep'
@@ -300,31 +302,6 @@ function AssignedTechField({
   )
 }
 
-/** Callback number and approval limit given at intake; shown only when captured. */
-function CallbackCommitments({ order }: { order: WorkshopOrder }) {
-  const { t } = useTranslation('workshop')
-  const limitCents = order.approval_limit_cents
-  return (
-    <>
-      {order.callback_phone ? (
-        <div>
-          <div className='text-muted-foreground mb-1'>{t('orderHeader.callbackPhone')}</div>
-          <a className='font-medium flex items-center min-h-11' href={`tel:${normalizePhone(order.callback_phone)}`}>
-            <Phone className='w-4 h-4 mr-1.5 text-muted-foreground' />
-            {order.callback_phone}
-          </a>
-        </div>
-      ) : null}
-      {typeof limitCents === 'number' ? (
-        <div>
-          <div className='text-muted-foreground mb-1'>{t('orderHeader.approvalLimit')}</div>
-          <div className='font-medium'>{formatCurrency(limitCents / 100)}</div>
-        </div>
-      ) : null}
-    </>
-  )
-}
-
 export function CustomerVehicleInfo({
   order,
   assignedTechName,
@@ -353,7 +330,7 @@ export function CustomerVehicleInfo({
   const unassigned = t('orderHeader.unassigned')
   const notSet = t('orderHeader.notSet')
   const na = t('orderHeader.noPlate')
-  const missing = t('placeholders.missing', { ns: 'common' })
+  const editable = !isWorkshopOrderLockedStatus(order.status)
 
   return (
     <>
@@ -393,9 +370,10 @@ export function CustomerVehicleInfo({
             </div>
             <div>
               <div className='text-muted-foreground mb-1'>{t('orderHeader.pickup.label')}</div>
-              <OrderPickupField order={order} canEdit={!isWorkshopOrderLockedStatus(order.status)} />
+              <OrderPickupField order={order} canEdit={editable} />
             </div>
-            <CallbackCommitments order={order} />
+            <OrderIntakeValueField order={order} field='callbackPhone' canEdit={editable} />
+            <OrderIntakeValueField order={order} field='approvalLimitCents' canEdit={editable} />
             <div>
               <div className='text-muted-foreground mb-1'>{t('orderHeader.keyTag')}</div>
               <div className='font-medium flex items-center'>
@@ -403,6 +381,7 @@ export function CustomerVehicleInfo({
                 {notSet}
               </div>
             </div>
+            <OrderIntakeHistory orderId={order.id} />
           </div>
         </CardContent>
       </Card>
@@ -449,18 +428,8 @@ export function CustomerVehicleInfo({
               <div className='text-muted-foreground'>{t('orderHeader.plate')}</div>
               <div className='font-medium'>{order.vehicle.plate || na}</div>
             </div>
-            <div>
-              <div className='text-muted-foreground'>{t('orderHeader.mileage')}</div>
-              <div className='font-medium'>
-                {typeof order.odometer === 'number' ? formatOdometerKm(order.odometer) : missing}
-              </div>
-            </div>
-            <div>
-              <div className='text-muted-foreground'>{t('orderHeader.fuel')}</div>
-              <div className='font-medium'>
-                {typeof order.fuel_level === 'number' ? `${order.fuel_level}%` : missing}
-              </div>
-            </div>
+            <OrderIntakeValueField order={order} field='odometer' canEdit={editable} />
+            <OrderIntakeValueField order={order} field='fuelLevel' canEdit={editable} />
           </div>
         </CardContent>
       </Card>

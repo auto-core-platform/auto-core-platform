@@ -9,7 +9,9 @@ import type { AccountingExportBookingRow } from './accounting-export.types.js';
  * Margin-scheme (Differenzbesteuerung) export, built best-effort under AUT-369
  * while accountant review is pending (ADR-0023 deferral log). A margin document
  * books its net sale to the mapped revenue account and its frozen margin VAT to
- * the entity's margin VAT account. The rows carry no BU key. That keeps the BU key
+ * the entity's margin VAT account. A trade-in line (negative) is its own posting
+ * against the debtor on the entity's trade-in account, so the postings sum to the
+ * amount due (AUT-4361). The rows carry no BU key. That keeps the BU key
  * out of the file, but it does not stop DATEV from applying tax from an
  * automatic-tax account. The mapped revenue account must therefore not be an
  * automatic-tax account. ACP does not check the DATEV chart, so the accountant
@@ -64,10 +66,29 @@ const MARGIN_LINE_ALLOCATION_MISSING =
 const MARGIN_MANUAL_BU_NOT_SUPPORTED =
   'Manual BU keys are not used for margin-scheme documents.';
 
+type MarginLines = { vehicleGross: string; hasTradeIn: boolean };
+
+/**
+ * A margin document is one vehicle line, optionally with one negative trade-in
+ * line. Any other shape returns null, because the margin VAT is frozen per document.
+ */
+function readMarginLines(lineGrosses: string[]): MarginLines | null {
+  if (lineGrosses.length === 1) {
+    return { vehicleGross: lineGrosses[0], hasTradeIn: false };
+  }
+  const vehicle = lineGrosses.filter((gross) => !gross.startsWith('-'));
+  return lineGrosses.length === 2 && vehicle.length === 1
+    ? { vehicleGross: vehicle[0], hasTradeIn: true }
+    : null;
+}
+
+const TRADE_IN_ACCOUNT_MISSING_MESSAGE =
+  'The trade-in account (marginScheme.tradeInAccount) is not configured for this export profile.';
+
 /**
  * Document-level issue for a margin-scheme document, or null when it can be
- * booked or is not a margin document. Only single-line documents qualify because
- * the margin VAT is frozen per document. `notSupportedMessage` keeps the invoice
+ * booked or is not a margin document. Only one vehicle line qualifies, with or
+ * without a trade-in line. `notSupportedMessage` keeps the invoice
  * or credit wording of the blanket block.
  */
 export function marginDocumentIssue(input: {
@@ -77,6 +98,7 @@ export function marginDocumentIssue(input: {
   notSupportedMessage: string;
   margin: unknown;
   lineGrosses: string[];
+  tradeInAccount?: string;
 }): AccountingExportRuleIssue | null {
   if (!input.isMarginDocument) {
     return null;
@@ -95,7 +117,8 @@ export function marginDocumentIssue(input: {
         'The margin VAT account is not configured for this export profile.',
     };
   }
-  if (input.lineGrosses.length !== 1) {
+  const lines = readMarginLines(input.lineGrosses);
+  if (lines === null) {
     return {
       code: 'ACCOUNTING_MAPPING_INCOMPLETE',
       message: 'Margin-scheme export supports one vehicle line per document.',
@@ -109,11 +132,17 @@ export function marginDocumentIssue(input: {
         'Margin-scheme VAT facts are missing from the document snapshot.',
     };
   }
-  if (new Prisma.Decimal(marginTax).greaterThan(input.lineGrosses[0])) {
+  if (new Prisma.Decimal(marginTax).greaterThan(lines.vehicleGross)) {
     return {
       code: 'ACCOUNTING_MAPPING_INCOMPLETE',
       message:
         'Margin-scheme VAT facts are inconsistent with the document total.',
+    };
+  }
+  if (lines.hasTradeIn && !input.tradeInAccount) {
+    return {
+      code: 'TRADE_IN_ACCOUNT_MISSING',
+      message: TRADE_IN_ACCOUNT_MISSING_MESSAGE,
     };
   }
   return null;
@@ -174,8 +203,11 @@ type MarginRowBase = Pick<
 >;
 
 /**
- * Two booking rows for one margin line: the net sale on the revenue account and
- * the frozen margin VAT on the margin VAT account. Neither row carries a BU key.
+ * Two booking rows for the vehicle line: the net sale on the revenue account and
+ * the frozen margin VAT on the margin VAT account. A negative line is the
+ * trade-in: one row with its full value on the trade-in account, returned with a
+ * negative amount for `reverseNegativeLines` to move to the opposite side. No
+ * margin row carries a BU key.
  * The revenue account must not be an automatic-tax account (see the module note
  * above).
  */
@@ -187,6 +219,7 @@ export function buildMarginBookingRows(input: {
   revenueAccount: string;
   debtorAccount: string;
   vatAccount: string | null;
+  tradeInAccount?: string;
 }): AccountingExportBookingRow[] {
   const marginTax = readMarginTax(input.margin);
   if (marginTax === null || input.vatAccount === null) {
@@ -212,6 +245,20 @@ export function buildMarginBookingRows(input: {
     buKey: null,
     ...fields,
   });
+
+  if (input.gross.startsWith('-')) {
+    if (input.tradeInAccount === undefined) {
+      throw new Error('Margin trade-in rows require a trade-in account.');
+    }
+    return [
+      rowFor({
+        net: input.gross,
+        tax: '0.00',
+        gross: input.gross,
+        revenueAccount: input.tradeInAccount,
+      }),
+    ];
+  }
 
   const rows: AccountingExportBookingRow[] = [];
   if (net !== '0.00') {

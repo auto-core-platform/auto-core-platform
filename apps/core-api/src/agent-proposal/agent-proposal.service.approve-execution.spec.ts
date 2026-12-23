@@ -99,6 +99,8 @@ describe('AgentProposalService approve execution', () => {
         data: {
           status: AgentProposalStatus.FAILED,
           reason: 'Dispatch failure',
+          decided_by: expect.any(String),
+          decided_at: expect.any(Date),
         },
       });
     });
@@ -374,6 +376,8 @@ describe('AgentProposalService approve execution', () => {
           status: AgentProposalStatus.FAILED,
           reason:
             'Unsupported action type for automatic execution: unsupported.action_type',
+          decided_by: expect.any(String),
+          decided_at: expect.any(Date),
         },
       });
     });

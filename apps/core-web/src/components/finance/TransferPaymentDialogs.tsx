@@ -1,7 +1,11 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useRecordTransferPayment, useReverseTransferPayment } from '@/api/useTransferPayments'
+import {
+  useRecordTransferPayment,
+  useReverseExternalSettlement,
+  useReverseTransferPayment,
+} from '@/api/useTransferPayments'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import {
@@ -26,6 +30,7 @@ import {
   transferAmountPrefill,
   transferBlocker,
 } from './transfer-payment-form'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 type RecordProps = {
   invoiceId: string
@@ -113,7 +118,7 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
               className="min-h-11"
               disabled={Boolean(blocker) || record.isPending}
               aria-describedby={disabledReasonDescribedBy(ids.reason, reason)}
-              onClick={submit}
+              onClick={guardDateSave(submit)}
             >
               {t('settlement.transfer.submit')}
             </Button>
@@ -132,10 +137,13 @@ type ReasonDialogProps = {
   onClose: () => void
   /** Called with the trimmed, non-empty reason. */
   onSubmit: (reason: string) => void
+  hint?: { label: string; text: string }
+  /** Names the record being reversed, where the user may not have picked it from its row. */
+  subject?: string
 }
 
 /** Dialog that asks for a required reason before a reversal (shared by transfers and credit bookings). */
-export function ReasonDialog({ open, title, pending, onClose, onSubmit }: ReasonDialogProps) {
+export function ReasonDialog({ open, title, pending, onClose, onSubmit, hint, subject }: ReasonDialogProps) {
   const { t } = useTranslation('finance')
   const ids = { reason: useId(), hint: useId() }
   const [text, setText] = useState('')
@@ -153,7 +161,11 @@ export function ReasonDialog({ open, title, pending, onClose, onSubmit }: Reason
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <div className="space-y-1">
-          <Label htmlFor={ids.reason} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.reason')}</Label>
+          {subject ? <p className="text-sm text-muted-foreground">{subject}</p> : null}
+          <div className="flex items-center gap-1">
+            <Label htmlFor={ids.reason} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.reason')}</Label>
+            {hint ? <InfoHint label={hint.label}>{hint.text}</InfoHint> : null}
+          </div>
           <Textarea
             id={ids.reason}
             aria-required
@@ -208,6 +220,36 @@ export function ReverseTransferDialog({ invoiceId, paymentId, onClose }: Reverse
               onClose()
             },
             onError: (error) => toast.error(getErrorMessage(error, t('settlement.transfer.reverseFailed'))),
+          },
+        )
+      }}
+    />
+  )
+}
+
+/** Storno of a cash or card payment with an external receipt; the register has to be reversed by hand (AUT-3319). */
+export function ReverseExternalSettlementDialog({ invoiceId, paymentId, subject, onClose }: ReverseProps & { subject?: string }) {
+  const { t } = useTranslation('finance')
+  const reverse = useReverseExternalSettlement(invoiceId)
+  return (
+    <ReasonDialog
+      key={paymentId ?? 'none'}
+      open={paymentId !== null}
+      title={t('settlement.externalReversal.title')}
+      subject={subject}
+      hint={{ label: t('settlement.externalReversal.hintLabel'), text: t('settlement.externalReversal.registerHint') }}
+      pending={reverse.isPending}
+      onClose={onClose}
+      onSubmit={(reason) => {
+        if (!paymentId) return
+        reverse.mutate(
+          { paymentId, reason },
+          {
+            onSuccess: () => {
+              toast.success(t('settlement.externalReversal.reversed'))
+              onClose()
+            },
+            onError: (error) => toast.error(getErrorMessage(error, t('settlement.externalReversal.failed'))),
           },
         )
       }}

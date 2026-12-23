@@ -16,6 +16,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { WorkshopEstimatePdfRenderer } from '../src/workshop/workshop-estimate-pdf.renderer.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 import { createInMemoryPdfArchive } from './support/in-memory-pdf-archive.js';
+import { restoreEnv } from './support/estimate-test-app.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import {
   cleanupTestUsers,
@@ -630,11 +631,3 @@ describe('Workshop estimate PDF (e2e)', () => {
     }
   });
 });
-
-function restoreEnv(name: string, value: string | undefined): void {
-  if (value === undefined) {
-    delete process.env[name];
-  } else {
-    process.env[name] = value;
-  }
-}

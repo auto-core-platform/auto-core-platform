@@ -1,6 +1,8 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { collectFlowErrors } from './helpers/flow-errors'
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 
 type Item = {
   workshopOrderId: string
@@ -16,7 +18,9 @@ type Item = {
   binLabel: string | null
   worstStatus: 'GOOD' | 'RECOMMENDED' | 'URGENT' | null
   dotWarning: boolean
-  setSource: 'ORDER_LINK'
+  setSource: 'ASSIGNED' | 'ORDER_LINK' | 'SEASON'
+  needsSetChoice: boolean
+  setAssignable: boolean
   prepared: boolean
   preparedAt: string | null
 }
@@ -40,6 +44,8 @@ function makeItem(id: string, overrides: Partial<Item>): Item {
     worstStatus: 'GOOD',
     dotWarning: false,
     setSource: 'ORDER_LINK',
+    needsSetChoice: false,
+    setAssignable: true,
     prepared: false,
     preparedAt: null,
     ...overrides,
@@ -213,5 +219,114 @@ test.describe('Reifen vorbereiten (AUT-1140)', () => {
     const href = await page.getByRole('link', { name: 'Drucken' }).getAttribute('href')
     await page.goto(href ?? '')
     await expect(page.getByTestId('prepare-print-box')).toHaveCount(3)
+  })
+})
+
+/** Two winter sets for one car; assigning one leaves only that one, as the server answers it (AUT-4162). */
+function twoWinterSets(): Item[] {
+  const shared = { workshopOrderId: 'order-A', orderNumber: 'WA-A', plate: 'W-A', needsSetChoice: true, setSource: 'SEASON' as const }
+  return [
+    makeItem('A', { ...shared, tyreSetId: 'set-old', setLabel: 'Winter alt', binLabel: 'F1' }),
+    makeItem('A', { ...shared, tyreSetId: 'set-new', setLabel: 'Winter neu', binLabel: 'F2' }),
+  ]
+}
+
+async function mockAssign(page: Page, state: { items: Item[] }, failWith?: string) {
+  const writes: string[] = []
+  await page.route('**/api/tyre-outbound-assignments/orders/*', async (route) => {
+    if (failWith) {
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ statusCode: 409, code: failWith }) })
+    }
+    const { tyreSetId } = route.request().postDataJSON() as { tyreSetId: string }
+    writes.push(tyreSetId)
+    state.items = state.items
+      .filter((entry) => entry.tyreSetId === tyreSetId)
+      .map((entry) => ({ ...entry, needsSetChoice: false, setSource: 'ASSIGNED' as const }))
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ workshopOrderId: 'order-A', state: 'ASSIGNED', pickable: true, set: null, competingOrders: [] }) })
+  })
+  return writes
+}
+
+test.describe('Reifen vorbereiten: zugeordneter Satz (AUT-4162)', () => {
+  for (const [width, height] of [[1280, 800], [375, 812]] as const) {
+    test(`WHEN two sets fit and none is assigned THEN both say Satz klären and choosing one leaves only it at ${width}px`, async ({ page }, testInfo) => {
+      const flowErrors = collectFlowErrors(page)
+      await enableFlag(page)
+      await mockBootstrap(page)
+      const state = await mockPrepareApi(page, twoWinterSets())
+      const writes = await mockAssign(page, state)
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/tyre-storage/prepare')
+
+      await expect(page.getByText('Satz klären')).toHaveCount(2)
+      const choose = page.getByTestId('prepare-row-order-A:set-new').getByRole('button', { name: 'Diesen Satz wählen' })
+      expect((await choose.boundingBox())?.height).toBeGreaterThanOrEqual(43.5)
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `aut-4162-prepare-clarify-de-${width}`)
+
+      await choose.click()
+      await expect(page.getByText('Satz zugeordnet')).toBeVisible()
+      await expect(page.locator('li[data-testid^="prepare-row-"]')).toHaveCount(1)
+      await expect(page.getByText('Winter neu')).toBeVisible()
+      await expect(page.getByText('Satz klären')).toHaveCount(0)
+      expect(writes).toEqual(['set-new'])
+      await attach(page, testInfo, `aut-4162-prepare-assigned-only-de-${width}`)
+      // Page errors and tyre endpoints of this flow; other shell requests have no backend in this project.
+      expect(flowErrors.filter((entry) => entry.startsWith('pageerror') || entry.includes('/api/tyre'))).toEqual([])
+    })
+  }
+
+  test('WHEN the list is printed THEN an open choice is marked and an assigned set stands alone', async ({ page }, testInfo) => {
+    await enableFlag(page)
+    await mockBootstrap(page)
+    const state = await mockPrepareApi(page, twoWinterSets())
+    await page.goto('/workshop/tyre-storage/prepare/print?date=2026-12-07')
+    await expect(page.getByText('Satz klären')).toHaveCount(2)
+    await attach(page, testInfo, 'aut-4162-print-clarify-de-1280')
+
+    state.items = [{ ...twoWinterSets()[1], needsSetChoice: false, setSource: 'ASSIGNED' }]
+    await page.reload()
+    await expect(page.getByTestId('prepare-print-box')).toHaveCount(1)
+    await expect(page.getByText('Winter neu')).toBeVisible()
+    await expect(page.getByText('Winter alt')).toHaveCount(0)
+    await attach(page, testInfo, 'aut-4162-print-assigned-only-de-1280')
+  })
+
+  test('WHEN a technician opens the list THEN the mark shows without the choice', async ({ page }, testInfo) => {
+    await enableFlag(page, 'TECH')
+    await mockBootstrap(page)
+    await mockPrepareApi(page, twoWinterSets())
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/workshop/tyre-storage/prepare')
+    await expect(page.getByText('Satz klären')).toHaveCount(2)
+    await expect(page.getByRole('button', { name: 'Diesen Satz wählen' })).toHaveCount(0)
+    await attach(page, testInfo, 'aut-4162-prepare-clarify-tech-de-375')
+  })
+
+  test('WHEN the choice is made from Cmd+K THEN the selected row is assigned', async ({ page }, testInfo) => {
+    await enableFlag(page)
+    await mockBootstrap(page)
+    const state = await mockPrepareApi(page, twoWinterSets())
+    const writes = await mockAssign(page, state)
+    await page.goto('/workshop/tyre-storage/prepare')
+    await page.getByTestId('prepare-row-order-A:set-old').getByRole('link', { name: 'WA-A' }).focus()
+    await page.keyboard.press('Control+k')
+    const option = page.getByRole('option', { name: /Diesen Satz wählen/ })
+    await expect(option).toBeVisible()
+    await attach(page, testInfo, 'aut-4162-prepare-cmdk-choose-de-1280')
+    await option.click()
+    await expect.poll(() => writes).toEqual(['set-old'])
+  })
+
+  test('WHEN assigning fails THEN the reason is shown and both sets stay', async ({ page }, testInfo) => {
+    await enableFlag(page)
+    await mockBootstrap(page)
+    const state = await mockPrepareApi(page, twoWinterSets())
+    await mockAssign(page, state, 'TYRE_SET_STATE_CHANGED')
+    await page.goto('/workshop/tyre-storage/prepare')
+    await page.getByTestId('prepare-row-order-A:set-new').getByRole('button', { name: 'Diesen Satz wählen' }).click()
+    await expect(page.getByText(deErrors.codes.TYRE_SET_STATE_CHANGED)).toBeVisible()
+    await expect(page.getByText('Satz klären')).toHaveCount(2)
+    await attach(page, testInfo, 'aut-4162-prepare-assign-failed-de-1280')
   })
 })

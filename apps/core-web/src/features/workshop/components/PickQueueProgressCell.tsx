@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { useLocations } from '@/api/locations'
+import { formatQuantityLocalized } from '@/lib/format/display'
 import type { PickStagingProgress } from '../pick-progress'
 
 interface PickQueueProgressCellProps {
@@ -17,7 +18,7 @@ interface PickQueueProgressCellProps {
 
 /** Pick progress ("1/2 bereitgelegt"), Fehlmenge badge and tote code of one pick queue row. */
 export function PickQueueProgressCell({ hasShortage, progress, stagingLocationId, stage, returnButton }: PickQueueProgressCellProps) {
-  const { t } = useTranslation('workshop')
+  const { t, i18n } = useTranslation('workshop')
   const { data: locations } = useLocations({ enabled: !!stagingLocationId })
 
   const toteCode = stagingLocationId
@@ -32,7 +33,12 @@ export function PickQueueProgressCell({ hasShortage, progress, stagingLocationId
       {stage === 'PLANNED' ? <StatusBadge status='SCHEDULED' label={t('pick.queue.stage.planned')} /> : null}
       {returnButton ? null : (
         <Badge variant='outline' className='tabular-nums'>
-          {t('pick.queue.progress.done', { done: progress.done, total: progress.total })}
+          {progress.quantity
+            ? t('pick.queue.progress.quantity', {
+                picked: formatQuantityLocalized(progress.quantity.picked, i18n.language),
+                required: formatQuantityLocalized(progress.quantity.required, i18n.language),
+              })
+            : t('pick.queue.progress.done', { done: progress.done, total: progress.total })}
         </Badge>
       )}
       {hasShortage ? (

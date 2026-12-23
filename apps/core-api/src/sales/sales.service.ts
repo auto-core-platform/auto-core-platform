@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { FinanceService } from '../finance/finance.service.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
+import { UpdateInvoiceDraftDto } from './dto/update-invoice-draft.dto.js';
 import { InvoiceStatus } from '@prisma/client';
 import { InvoiceReadScopeService } from './invoice-read-scope.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -56,7 +57,7 @@ export class SalesService {
     });
   }
 
-  async updateDraft(id: string, updateInvoiceDto: CreateInvoiceDto) {
+  async updateDraft(id: string, updateInvoiceDto: UpdateInvoiceDraftDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const existing = await this.prisma.invoice.findFirst({
@@ -79,7 +80,7 @@ export class SalesService {
       });
     }
 
-    const { items = [], ...invoiceData } = updateInvoiceDto;
+    const { items = [], expectedUpdatedAt, ...invoiceData } = updateInvoiceDto;
 
     if (invoiceData.customerId) {
       await assertCustomerBelongsToTenant(
@@ -131,6 +132,7 @@ export class SalesService {
           total_gross: totalGross,
         },
         formattedItems,
+        expectedUpdatedAt,
       });
     });
   }
