@@ -72,12 +72,15 @@ function fileRows(): Record<string, string>[] {
 
 describe('Labor operation import with a large catalog (e2e)', () => {
   const suite = setupImportE2eSuite('aut4314-labor');
-  const { dryRun, applyWithTotals, rowsOf } = createImportTestClient(suite, {
-    entityType: 'LABOR_OPERATION',
-    sourceSystem: SOURCE,
-    headers: HEADERS,
-    auditEntityTypes: ['LaborOperation'],
-  });
+  const { dryRun, applyJob, applyWithTotals, rowsOf } = createImportTestClient(
+    suite,
+    {
+      entityType: 'LABOR_OPERATION',
+      sourceSystem: SOURCE,
+      headers: HEADERS,
+      auditEntityTypes: ['LaborOperation'],
+    },
+  );
 
   async function seedCatalog(
     tenantId: string,
@@ -176,6 +179,41 @@ describe('Labor operation import with a large catalog (e2e)', () => {
       }),
     ).toBe(500);
   }, 600_000);
+
+  it('still rejects a code that conflicts with a mapping or belongs to another make', async () => {
+    await suite.prisma.importSource.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        key: SOURCE,
+        label: 'Synthetic Import',
+      },
+    });
+    const seed = await dryRun(
+      rowsFor([1, 3], (n) => ({
+        external_id: `OP-${n}`,
+        ...(n === 2 ? { make: 'Example Make' } : {}),
+        code: `A${n}`,
+        description: `Operation ${n}`,
+      })),
+    );
+    await applyJob(seed.id);
+
+    const job = await dryRun(
+      rowsFor([1, 2], (n) => ({
+        // Row 1: OP-1 is mapped to A1 but names the code of operation 3.
+        external_id: n === 1 ? 'OP-1' : 'UNMAPPED',
+        make: n === 1 ? '' : 'Other Make',
+        code: n === 1 ? 'a3' : 'A2',
+        description: 'Conflict',
+      })),
+      { labor_make_prefixes: { 'Other Make': 'EX-' } },
+    );
+
+    expect((await rowsOf(job.id)).map((row) => row.errors[0]?.code)).toEqual([
+      'IMPORT_LABOR_CODE_CONFLICT',
+      'IMPORT_LABOR_CODE_OTHER_MAKE',
+    ]);
+  });
 });
 
 describe('Labor package import with a large catalog (e2e)', () => {

@@ -1,4 +1,8 @@
-import { ImportEntityType, ImportRowAction } from '@prisma/client';
+import {
+  ImportEntityType,
+  ImportRowAction,
+  type Prisma,
+} from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { cell, loadImportMappingRows } from './canonical-csv-cell.util.js';
 import { rowToRecord, type ParsedCsv } from './csv-parse.util.js';
@@ -37,54 +41,47 @@ function mapFitment(fitment: {
   };
 }
 
-/** Bound parameters per lookup stay far below the PostgreSQL limit of 65,535. */
-const OPERATION_ID_CHUNK_SIZE = 1_000;
+/** Values per lookup, far below the PostgreSQL limit of 65,535 parameters. */
+const OPERATION_LOOKUP_CHUNK_SIZE = 1_000;
+
+function lookupChunks(values: string[]): string[][] {
+  // PostgreSQL text cannot contain a null byte, so such cells cannot match.
+  const keys = [
+    ...new Set(
+      values.filter((value) => value !== '' && !value.includes('\0')),
+    ),
+  ];
+  const chunks: string[][] = [];
+  for (let i = 0; i < keys.length; i += OPERATION_LOOKUP_CHUNK_SIZE) {
+    chunks.push(keys.slice(i, i + OPERATION_LOOKUP_CHUNK_SIZE));
+  }
+  return chunks;
+}
 
 /**
- * Ids of the tenant's operations whose code equals one of the file's codes,
- * ignoring case. All codes travel as one array parameter.
+ * The tenant's operations, with fitments, that the file can match: by code
+ * ignoring case, or by the id an external id is mapped to.
  */
-async function findOperationIdsByCode(
+async function loadMatchableOperations(
   prisma: PrismaService,
   tenantId: string,
   codes: string[],
-): Promise<string[]> {
-  // PostgreSQL text cannot contain a null byte, so such cells cannot match.
-  const keys = [
-    ...new Set(codes.filter((code) => code !== '' && !code.includes('\0'))),
-  ];
-  if (keys.length === 0) {
-    return [];
-  }
-  const rows = await prisma.$queryRaw<Array<{ id: string }>>`
-    SELECT id::text AS id
-    FROM labor_operations
-    WHERE tenant_id = ${tenantId}
-      AND lower(code) IN (
-        SELECT lower(file_code) FROM unnest(${keys}::text[]) AS file_code
-      )`;
-  return rows.map((row) => row.id);
-}
-
-async function loadOperationsById(
-  prisma: PrismaService,
-  tenantId: string,
-  ids: string[],
+  mappedIds: string[],
 ) {
-  const unique = [...new Set(ids)];
-  const operations = [];
-  for (
-    let offset = 0;
-    offset < unique.length;
-    offset += OPERATION_ID_CHUNK_SIZE
-  ) {
-    const chunk = unique.slice(offset, offset + OPERATION_ID_CHUNK_SIZE);
+  const load = (where: Prisma.LaborOperationWhereInput) =>
+    prisma.laborOperation.findMany({
+      where: { ...where, tenant_id: tenantId },
+      include: { fitments: { where: { tenant_id: tenantId } } },
+    });
+  const operations: Awaited<ReturnType<typeof load>> = [];
+  for (const chunk of lookupChunks(codes)) {
     operations.push(
-      ...(await prisma.laborOperation.findMany({
-        where: { tenant_id: tenantId, id: { in: chunk } },
-        include: { fitments: { where: { tenant_id: tenantId } } },
-      })),
+      ...(await load({ code: { in: chunk, mode: 'insensitive' } })),
     );
+  }
+  const loaded = new Set(operations.map((operation) => operation.id));
+  for (const chunk of lookupChunks(mappedIds.filter((id) => !loaded.has(id)))) {
+    operations.push(...(await load({ id: { in: chunk } })));
   }
   return operations;
 }
@@ -115,15 +112,12 @@ async function loadLaborMatchContext(
     'external_id',
     records.map((record) => cell(record, mapping, 'external_id')),
   );
-  const codeMatchIds = await findOperationIdsByCode(
+  const operations = await loadMatchableOperations(
     prisma,
     tenantId,
     records.map((record) => laborImportCode(record, mapping, makeContext)),
+    mappings.map((row) => row.entity_id),
   );
-  const operations = await loadOperationsById(prisma, tenantId, [
-    ...mappings.map((row) => row.entity_id),
-    ...codeMatchIds,
-  ]);
 
   const operationByCode = new Map<string, string>();
   const operationById = new Map<string, LaborOperationSnapshot>();

@@ -15,7 +15,6 @@ const mapping = Object.fromEntries(headers.map((h) => [h, h]));
 function prismaMock() {
   const empty = jest.fn().mockResolvedValue([]);
   return {
-    $queryRaw: jest.fn().mockResolvedValue([{ id: 'op-1' }]),
     externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
     laborOperation: { findMany: jest.fn().mockResolvedValue([]) },
     laborCategory: { findMany: empty },
@@ -58,10 +57,10 @@ describe('labor-operation-import make-scoped dry-run', () => {
     ]) {
       expect(model.findMany.mock.calls[0][0].where.tenant_id).toBe('tenant-a');
     }
-    // Code lookup: the tenant and the file's prefixed codes are bound values.
-    expect(prisma.$queryRaw.mock.calls[0].slice(1)).toEqual([
-      'tenant-a',
-      ['EX-A1', 'SM-A1'],
-    ]);
+    // Code lookup: only the file's prefixed codes, ignoring case.
+    expect(prisma.laborOperation.findMany.mock.calls[0][0].where).toEqual({
+      tenant_id: 'tenant-a',
+      code: { in: ['EX-A1', 'SM-A1'], mode: 'insensitive' },
+    });
   });
 });
