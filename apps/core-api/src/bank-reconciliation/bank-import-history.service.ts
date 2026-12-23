@@ -36,6 +36,7 @@ type ImportRow = {
   duplicate_count: number;
   skipped_zero_count: number;
   rejected_future_count: number;
+  skipped_pending_count: number;
   warnings: unknown;
   total_entries: number;
   createdAt: Date;
@@ -58,6 +59,7 @@ const IMPORT_SELECT = {
   duplicate_count: true,
   skipped_zero_count: true,
   rejected_future_count: true,
+  skipped_pending_count: true,
   warnings: true,
   total_entries: true,
   createdAt: true,
@@ -82,6 +84,7 @@ function toImportDto(row: ImportRow): BankStatementImportItemDto {
     duplicate_count: row.duplicate_count,
     skipped_zero_count: row.skipped_zero_count,
     rejected_future_count: row.rejected_future_count,
+    skipped_pending_count: row.skipped_pending_count,
     warnings: toImportWarnings(row.warnings),
     total_entries: row.total_entries,
     booking_from: row.booking_from ? isoDate(row.booking_from) : null,
