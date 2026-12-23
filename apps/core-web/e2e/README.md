@@ -153,6 +153,7 @@ Helpers in `e2e/utils` for the usual causes:
 | Compare positions of several elements | `settledBoxes(page, { a, b })` |
 | Scroll to an element that a late response can replace | `revealSettled(locator)` |
 | Click, reload or `goto` away while an error tracker listens (cancelled requests count as failed) | `const requestsSettled = trackRequests(page)` at the start, `await requestsSettled()` before leaving |
+| A limit on the page's own computing time | `toBeLessThan(1_000 * CPU_SLOWDOWN)` from `cpu-slowdown.ts`: exact in normal runs, 3x in the burn-in |
 
 A row under the mouse loads its detail in advance: mock `/api/<list>/<id>` too. `?action=create` leaves the URL as soon as the
 sheet is open: call `page.waitForURL(...)` before the click, not `toHaveURL` after it.
@@ -254,6 +255,7 @@ When you add a new list page, your E2E test MUST:
 - [ ] Call `corePage.verifyHeaderConsistency(pageTitle)` to enforce header layout.
 - [ ] Call `corePage.openRowDetails(seedText)` to verify row interaction.
 - [ ] New background request in the app shell (sidebar, header)? Add its empty answer to `vite-plugins/e2e-shell-api-defaults.ts`, or unrelated specs fail with 502 in the merge queue.
+      The list of sites and the saved views are already answered (empty). Mock them only when the test needs entries or an error.
 - [ ] Use `createMockListResponse()` to wrap mock items.
 - [ ] Add a factory to `mock-factories.ts` if the entity doesn't have one yet.
 - [ ] Add a row to the `modules` array in `core-workflows.spec.ts`.

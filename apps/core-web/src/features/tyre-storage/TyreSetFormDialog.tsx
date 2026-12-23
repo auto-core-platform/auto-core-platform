@@ -5,6 +5,7 @@ import type { components } from '@/api/generated/openapi'
 import { useTyreStorageSettings, useUpdateTyreSet, type TyreSet } from '@/api/tyre-storage'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
+import { guardDateSave } from '@/components/ui/date-guard'
 import {
   Dialog,
   DialogContent,
@@ -163,7 +164,7 @@ export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
           </div>
         </div>
         <DialogFooter>
-          <Button className="min-h-11" onClick={() => void submit()} disabled={!label.trim()}>
+          <Button className="min-h-11" onClick={guardDateSave(submit)} disabled={!label.trim()}>
             {t('common:actions.save')}
           </Button>
         </DialogFooter>

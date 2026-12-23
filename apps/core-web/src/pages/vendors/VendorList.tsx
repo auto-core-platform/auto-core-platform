@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { useDeleteVendor, useUpdateVendor } from '@/api/vendors'
 import { useVendorPayablesByVendor, type VendorPayablesRow } from '@/api/vendor-payables'
 import { formatCurrency } from '@/lib/utils'
@@ -183,6 +184,7 @@ export default function VendorList() {
             <div className={PAGE_HEADER_ROW}>
                 <div className="min-w-0 max-sm:w-full">
                     <h1 className="text-2xl font-semibold tracking-tight">{t('vendors.list.title')}</h1>
+                    <ListSiteScopeNote />
                 </div>
                 <RegistryActionButton
                     action={listActions.create}

@@ -60,9 +60,12 @@ export class RegisterIntakeDto {
   @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   model!: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional({
+    description: 'Omitted when unknown (e.g. booked on the phone).',
+  })
+  @IsOptional()
   @IsInt()
-  year!: number;
+  year?: number;
 
   @ApiPropertyOptional()
   @IsString()
