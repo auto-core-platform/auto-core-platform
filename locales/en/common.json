@@ -125,6 +125,10 @@
       "countUnavailable": "Count unavailable"
     }
   },
+  "siteScope": {
+    "all": "All sites",
+    "mine": "My sites"
+  },
   "dashboard": {
     "title": "Dashboard",
     "description": "Your overview built from lists with filters.",

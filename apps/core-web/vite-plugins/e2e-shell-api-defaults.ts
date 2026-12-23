@@ -11,6 +11,8 @@ import type { Plugin } from 'vite'
 export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/agent-supervision/summary': { count: 0, expires_today_count: 0 },
   '/api/hr/leave/pending': [],
+  // AUT-2866: cards and lists that are not per site ask how many sites the tenant has.
+  '/api/sites': [],
 }
 
 /** Serves {@link E2E_SHELL_API_DEFAULTS} from `vite preview`. Only playwright.config.ts enables it. */

@@ -33,6 +33,8 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
     : { data: { effectiveCapabilities: mocks.capabilities }, isPending: false }),
 }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
+// AUT-2866: the site scope note is covered by SiteScopeNote.test.tsx.
+vi.mock('@/features/site-scope/SiteScopeNote', () => ({ SiteScopeNote: () => null, ListSiteScopeNote: () => null }))
 vi.mock('@/api/cursor-list', () => ({ fetchCursorPageWithCount: mocks.fetchCursorPageWithCount }))
 vi.mock('@/auth/use-scope-context-digest', () => ({
   useScopeContextReady: () => mocks.scope.ready,

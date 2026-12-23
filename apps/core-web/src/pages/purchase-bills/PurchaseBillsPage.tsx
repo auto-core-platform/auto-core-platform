@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
@@ -221,6 +222,7 @@ export default function PurchaseBillsPage() {
             <div className={PAGE_HEADER_ROW}>
                 <div className="min-w-0 max-sm:w-full">
                     <h1 className="text-2xl font-semibold tracking-tight">{t('purchaseBills.list.title')}</h1>
+                    <ListSiteScopeNote />
                 </div>
                 {canCreate && (
                     <Button asChild>

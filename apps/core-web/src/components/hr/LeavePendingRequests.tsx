@@ -2,6 +2,8 @@ import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { SiteScopeNote } from '@/features/site-scope/SiteScopeNote'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { useAccess } from '@/access/use-access'
 import {
   type LeaveNotice,
@@ -186,7 +188,10 @@ function LeavePendingList({
 
   return (
     <div className='space-y-3' data-testid='leave-pending-list'>
-      <h3 className='text-lg font-semibold'>{t('leave.pending.title', { count: pending.length })}</h3>
+      <div>
+        <h3 className='text-lg font-semibold'>{t('leave.pending.title', { count: pending.length })}</h3>
+        <SiteScopeNote href={APP_ROUTE_PATHS.hrLeave} />
+      </div>
       <ul className='space-y-2'>
         {pending.map((request) => (
           <PendingRow
