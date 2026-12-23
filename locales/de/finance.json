@@ -1645,8 +1645,8 @@
     "summaryFailed": "Summen konnten nicht geladen werden",
     "empty": "Heute keine Zahlungen",
     "emptyFiltered": "Keine Zahlungen für diesen Filter",
-    "hintLabel": "So zählt das Journal",
-    "hint": "Erfasst: Tag der Eingabe. Wertstellung: Bankbuchung, Überweisungs- oder Belegdatum. Ein Storno zählt am Tag der Stornierung; der Benutzer ist, wer die Zahlung erfasst hat. Verrechnungen mit Guthaben sind kein Geldeingang.",
+    "pageHintLabel": "So zählt das Journal",
+    "pageHint": "Erfasst: Tag der Eingabe. Wertstellung: Bankbuchung, Überweisungs- oder Belegdatum. Ein Storno zählt am Tag der Stornierung; der Benutzer ist, wer die Zahlung erfasst hat. Verrechnungen mit Guthaben sind kein Geldeingang.",
     "recordedAt": "Erfasst {{at}}",
     "valueDate": "Wertstellung {{date}}",
     "filters": {

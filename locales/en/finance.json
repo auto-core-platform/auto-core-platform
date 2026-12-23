@@ -1645,8 +1645,8 @@
     "summaryFailed": "Could not load the totals",
     "empty": "No payments today",
     "emptyFiltered": "No payments for this filter",
-    "hintLabel": "How the journal counts",
-    "hint": "Recorded: day of entry. Value date: bank booking, transfer or receipt date. A reversal counts on the day it was made; the user is who recorded the payment. Credit offsets are not money received.",
+    "pageHintLabel": "How the journal counts",
+    "pageHint": "Recorded: day of entry. Value date: bank booking, transfer or receipt date. A reversal counts on the day it was made; the user is who recorded the payment. Credit offsets are not money received.",
     "recordedAt": "Recorded {{at}}",
     "valueDate": "Value date {{date}}",
     "filters": {

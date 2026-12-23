@@ -194,8 +194,8 @@ describe('PaymentJournalPage', () => {
 
   it('has a hint that explains the two dates', async () => {
     renderPage()
-    const hint = await screen.findByRole('button', { name: t.hintLabel })
+    const hint = await screen.findByRole('button', { name: t.pageHintLabel })
     fireEvent.click(hint)
-    expect(within(await screen.findByRole('dialog')).getByText(t.hint)).toBeInTheDocument()
+    expect(within(await screen.findByRole('dialog')).getByText(t.pageHint)).toBeInTheDocument()
   })
 })

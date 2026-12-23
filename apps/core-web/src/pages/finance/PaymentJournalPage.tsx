@@ -36,8 +36,8 @@ export default function PaymentJournalPage() {
         className='mb-0'
         title={t('paymentJournal.title')}
         badge={
-          <InfoHint label={t('paymentJournal.hintLabel')} data-testid='payment-journal-hint'>
-            {t('paymentJournal.hint')}
+          <InfoHint label={t('paymentJournal.pageHintLabel')} data-testid='payment-journal-hint'>
+            {t('paymentJournal.pageHint')}
           </InfoHint>
         }
         actions={
