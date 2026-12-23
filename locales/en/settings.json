@@ -212,6 +212,11 @@
         "manual": "Manual lines"
       }
     },
+    "estimateOverrun": {
+      "title": "Estimate",
+      "label": "Ask from extra cost of",
+      "info": "Gross above the approved total. From this value the customer has to agree. New work always needs consent."
+    },
     "jumpDialog": {
       "title": "Skip numbers?",
       "skipped": "{{skipped}} numbers will be skipped.",

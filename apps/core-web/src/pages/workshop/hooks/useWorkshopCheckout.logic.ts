@@ -1,4 +1,5 @@
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
+import { extraWorkConflictOf, requestExtraWork, type ExtraWorkConflict } from '@/features/workshop/extra-work'
 import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { toast } from 'sonner'
 import { parseDiscountValue } from '@/lib/discount'
@@ -173,6 +174,8 @@ export async function executeCreateDraftInvoice(
     reason?: string
     /** Called instead of the error toast while the estimate was not approved (AUT-2023). */
     onNotApproved: (estimateNumber: string) => void
+    /** Creates the draft again once declined or unconfirmed extra work is settled (AUT-3871). */
+    retry?: () => void
   },
 ): Promise<string | null> {
   try {
@@ -191,6 +194,11 @@ export async function executeCreateDraftInvoice(
     }
     return invoice.id
   } catch (error: unknown) {
+    const extraWork = estimateGate ? extraWorkConflictOf(error) : null
+    if (estimateGate && extraWork) {
+      void requestExtraWork({ orderId, conflict: extraWork, resume: () => estimateGate.retry?.() })
+      return null
+    }
     const estimateNumber = estimateGate ? estimateNotApprovedNumber(error) : null
     if (estimateGate && estimateNumber !== null) {
       estimateGate.onNotApproved(estimateNumber)
@@ -273,6 +281,8 @@ export async function executeIssueInvoiceWithDiscounts(params: {
   onCustomerIncomplete?: (fields: MissingCustomerField[]) => void
   /** Receives a taken invoice number, which the dialog shows with the way to the settings. */
   onNumberTaken?: (notice: InvoiceNumberTakenNotice) => void
+  /** Called instead of the error toast while extra work is declined or unconfirmed (AUT-3871). */
+  onExtraWork?: (conflict: ExtraWorkConflict) => void
 }): Promise<boolean> {
   const {
     activeInvoiceId,
@@ -284,6 +294,7 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     override,
     onCustomerIncomplete,
     onNumberTaken,
+    onExtraWork,
   } = params
 
   try {
@@ -309,6 +320,11 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     const missing = getMissingCustomerFields(error)
     if (missing.length > 0 && onCustomerIncomplete) {
       onCustomerIncomplete(missing)
+      return false
+    }
+    const extraWork = extraWorkConflictOf(error)
+    if (extraWork && onExtraWork) {
+      onExtraWork(extraWork)
       return false
     }
     const numberTaken = invoiceNumberTakenNotice(error)

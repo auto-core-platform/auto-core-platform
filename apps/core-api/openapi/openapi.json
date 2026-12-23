@@ -7295,6 +7295,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseCustomerDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -14480,6 +14490,46 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/extra-work-resolution": {
+      "post": {
+        "operationId": "WorkshopEstimateController_resolveExtraWork",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveWorkshopExtraWorkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopExtraWorkResolutionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/estimates/{versionId}/pdf": {
       "post": {
         "operationId": "WorkshopEstimateController_requestPdf",
@@ -16221,6 +16271,87 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LoanerBookingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-driver-records": {
+      "get": {
+        "operationId": "LoanerDriverRecordsController_list",
+        "parameters": [
+          {
+            "name": "at",
+            "required": false,
+            "in": "query",
+            "description": "Only loans running at this moment.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "plate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 20,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDriverRecordListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-driver-records/{id}/hold": {
+      "put": {
+        "operationId": "LoanerDriverRecordsController_setHold",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLoanerDriverHoldDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDriverRecordDto"
                 }
               }
             }
@@ -39928,6 +40059,13 @@
             "type": "string",
             "maxLength": 1000
           },
+          "loanerDriverRetentionMonths": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 12,
+            "maximum": 36,
+            "description": "Months loaner driver data is kept after the return; null = country default (AT 13, DE 12)."
+          },
           "shopSuppliesEnabled": {
             "type": "boolean",
             "description": "Automatic shop supplies surcharge on drafts."
@@ -45034,6 +45172,15 @@
           }
         }
       },
+      "EraseCustomerDto": {
+        "type": "object",
+        "properties": {
+          "confirmOpenReservations": {
+            "type": "boolean",
+            "description": "Cancel the open loaner reservations of the customer and erase (AUT-3987)."
+          }
+        }
+      },
       "CustomerNoteRetentionClass": {
         "type": "string",
         "enum": [
@@ -45943,6 +46090,10 @@
           "split_invoicing_enabled": {
             "type": "boolean"
           },
+          "estimate_overrun_threshold_pct": {
+            "type": "string",
+            "description": "AUT-3871: overrun threshold in gross percent, as a decimal string."
+          },
           "dunning_enabled": {
             "type": "boolean"
           },
@@ -45983,6 +46134,7 @@
           "vehicle_sale_prefix",
           "bank_reconciliation_enabled",
           "split_invoicing_enabled",
+          "estimate_overrun_threshold_pct",
           "dunning_enabled",
           "inventory_count_four_eyes",
           "default_revenue_group_labor_id",
@@ -46013,6 +46165,12 @@
           "split_invoicing_enabled": {
             "type": "boolean",
             "description": "Split invoicing (AUT-640): one invoice per cost bearer and payer. OWNER only."
+          },
+          "estimate_overrun_threshold_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "AUT-3871: surplus over the approved estimate, gross percent, from which the customer has to be told or asked."
           },
           "dunning_enabled": {
             "type": "boolean"
@@ -53405,34 +53563,34 @@
           },
           "pickedQty": {
             "type": "number",
-            "description": "Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty."
+            "description": "Quantity already staged or consumed (order detail and pick list); open to pick = qty - pickedQty."
           },
           "stagedQty": {
             "type": "number",
-            "description": "Quantity currently staged in the job tote (order detail only)."
+            "description": "Quantity currently staged in the job tote (order detail and pick list)."
           },
           "consumedQty": {
             "type": "number",
-            "description": "Quantity already consumed/issued from the job tote (order detail only)."
+            "description": "Quantity already consumed/issued from the job tote (order detail and pick list)."
           },
           "returnLocationId": {
             "type": "string",
             "nullable": true,
-            "description": "Storage bin to return staged parts to: origin bin, else default bin (order detail only)."
+            "description": "Storage bin to return staged parts to: origin bin, else default bin (order detail and pick list)."
           },
           "returnLocationLabel": {
             "type": "string",
             "nullable": true,
-            "description": "Display label of the return storage bin (order detail only)."
+            "description": "Display label of the return storage bin (order detail and pick list)."
           },
           "onOrderQty": {
             "type": "number",
-            "description": "Quantity still on order for this line, only when above zero (order detail only)."
+            "description": "Quantity still on order for this line, only when above zero (order detail and pick list)."
           },
           "ean": {
             "type": "string",
             "nullable": true,
-            "description": "EAN of the linked catalog item (order detail only); used to match scanner input."
+            "description": "EAN of the linked catalog item (order detail and pick list); used to match scanner input."
           },
           "unitPrice": {
             "type": "number"
@@ -53447,7 +53605,7 @@
           },
           "unit": {
             "type": "string",
-            "description": "Unit of the catalog item (order detail only); decides whether fractional quantities can be picked."
+            "description": "Unit of the catalog item (order detail and pick list); decides whether fractional quantities can be picked."
           },
           "partExecutionStatus": {
             "type": "string",
@@ -53462,7 +53620,7 @@
           },
           "blocksCompletion": {
             "type": "boolean",
-            "description": "Part lines (order detail only): true while this line keeps its task from being completed. Same rule as the server gate."
+            "description": "Part lines (order detail and pick list): true while this line keeps its task from being completed. Same rule as the server gate."
           },
           "laborOperationId": {
             "type": "string",
@@ -57661,6 +57819,64 @@
           "note"
         ]
       },
+      "ResolveWorkshopExtraWorkDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "LIMIT_TO_APPROVED",
+              "CUSTOMER_AGREED"
+            ]
+          },
+          "agreed_by_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "description": "Who agreed. Required for CUSTOMER_AGREED, like the fields below."
+          },
+          "agreed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "PHONE",
+              "IN_PERSON",
+              "EMAIL"
+            ]
+          },
+          "amount_gross": {
+            "type": "string",
+            "example": "611.88",
+            "description": "Gross total the customer agreed to; must equal the order now."
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "WorkshopExtraWorkResolutionDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "LIMIT_TO_APPROVED",
+              "CUSTOMER_AGREED"
+            ]
+          },
+          "total_gross": {
+            "type": "string",
+            "description": "Gross total of the order after the resolution."
+          }
+        },
+        "required": [
+          "mode",
+          "total_gross"
+        ]
+      },
       "WorkshopEstimatePreviewDto": {
         "type": "object",
         "properties": {
@@ -59645,6 +59861,118 @@
         "required": [
           "odometerIn",
           "fuelIn"
+        ]
+      },
+      "LoanerDriverRecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "bookingId": {
+            "type": "string"
+          },
+          "companyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCountry": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "returnedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "retainUntil": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "holdReason": {
+            "type": "string",
+            "enum": [
+              "OPEN_DAMAGE",
+              "OPEN_INQUIRY",
+              "LEGAL_DISPUTE"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "bookingId",
+          "companyName",
+          "firstName",
+          "lastName",
+          "addressStreet",
+          "addressZip",
+          "addressCity",
+          "addressCountry",
+          "plate",
+          "handedOverAt",
+          "returnedAt",
+          "retainUntil",
+          "holdReason"
+        ]
+      },
+      "LoanerDriverRecordListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDriverRecordDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SetLoanerDriverHoldDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "OPEN_DAMAGE",
+              "OPEN_INQUIRY",
+              "LEGAL_DISPUTE"
+            ],
+            "nullable": true,
+            "description": "null removes the hold."
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "CreateVehiclePurchaseDto": {
