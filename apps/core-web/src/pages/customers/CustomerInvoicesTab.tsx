@@ -218,7 +218,8 @@ export function CustomerInvoicesTab({ customer }: { customer: CustomerDetailResp
           emptyText={t(onlyOpen ? 'detail.invoices.noOpen' : 'detail.tables.noRecentInvoices')}
         />
         {openInvoices.totals && <OpenTotals totals={openInvoices.totals} />}
-        {!onlyOpen && <HistoryMore history={history} />}
+        {/* Open items pulled in from later pages can already complete the list. */}
+        {!onlyOpen && rows.length < history.totalCount && <HistoryMore history={history} />}
       </CardContent>
     </Card>
   )

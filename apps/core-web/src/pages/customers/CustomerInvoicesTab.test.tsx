@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
+import { receivablesKeys } from '@/api/receivables'
 import { formatCurrency } from '@/lib/utils'
 import { deCustomers } from '@/test/de-customers'
 import { CustomerInvoicesTab } from './CustomerInvoicesTab'
@@ -67,9 +68,11 @@ function mockLedger({ items = [notDue, overdueOld], fail = false }: { items?: un
   })
 }
 
-function renderTab(value: CustomerDetailResponse = customer) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+/** The app keeps queries fresh for five minutes; the tab must not rely on a shorter time. */
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } } })
+
+function renderTab(value: CustomerDetailResponse = customer, client = newClient()) {
+  return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <CustomerInvoicesTab customer={value} />
@@ -146,6 +149,36 @@ describe('CustomerInvoicesTab (AUT-2824)', () => {
 
     await screen.findByTestId('customer-invoices-totals')
     expect(rowNumbers()).toEqual(['RE-0', 'RE-2', 'RE-1'])
+    // All three of three invoices show, so there is nothing more to load.
+    expect(screen.queryByRole('button', { name: t.tables.invoicesLoadMore })).not.toBeInTheDocument()
+  })
+
+  it('reloads rows and total together after a booking', async () => {
+    mockLedger()
+    const client = newClient()
+    renderTab(customer, client)
+    await screen.findByTestId('customer-invoices-totals')
+
+    mockLedger({ items: [] })
+    await client.invalidateQueries({ queryKey: receivablesKeys.all })
+
+    await waitFor(() => expect(screen.getByTestId('customer-invoices-totals')).toHaveTextContent(money(0)))
+    await waitFor(() => expect(rowNumbers()).toEqual(['RE-1', 'RE-2']))
+    expect(screen.queryByText(t.invoices.overdue)).not.toBeInTheDocument()
+  })
+
+  it('reads rows and total again when the tab is opened again', async () => {
+    mockLedger({ items: [] })
+    const client = newClient()
+    const first = renderTab(customer, client)
+    await screen.findByTestId('customer-invoices-totals')
+    first.unmount()
+
+    mockLedger()
+    renderTab(customer, client)
+
+    await waitFor(() => expect(rowNumbers()).toEqual(['RE-0', 'RE-2', 'RE-1']))
+    await waitFor(() => expect(screen.getByTestId('customer-invoices-totals')).toHaveTextContent(money(500)))
   })
 
   it('keeps the history and offers a reload when the open amounts fail', async () => {
