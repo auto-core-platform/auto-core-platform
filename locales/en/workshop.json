@@ -1347,6 +1347,12 @@
     "sendEmail": "Send by email",
     "printHandOver": "Print and hand over",
     "sending": "Sending…",
+    "amount": "Version {{version}} · {{amount}} gross",
+    "blocked": {
+      "invalidField": "Invalid field in the line items.",
+      "saving": "Saving line items…",
+      "goToField": "Go to field"
+    },
     "genericError": "Could not send estimate.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Customer email is not confirmed for job communication.",
@@ -1356,6 +1362,7 @@
       "ESTIMATE_EMAIL_INCOMPLETE": "Email details are incomplete. Check customer and vehicle.",
       "ESTIMATE_APPROVAL_LINK_UNAVAILABLE": "Approval link cannot be created right now. Try again later.",
       "ESTIMATE_SEND_DISABLED": "Customer send is currently disabled.",
+      "ESTIMATE_TOTAL_CHANGED": "The total changed. Check the amount and send again.",
       "ESTIMATE_NOT_DRAFT": "This version is no longer a draft and cannot be sent.",
       "ESTIMATE_NO_LINES": "The estimate needs at least one labor or parts line.",
       "ESTIMATE_CUSTOMER_REQUIRED": "This job has no customer yet.",

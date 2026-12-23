@@ -60,7 +60,8 @@ test.describe('Site membership removal confirmation (AUT-1645)', () => {
     await page.getByRole('button', { name: 'Entfernen' }).click()
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText('Selma Test (testauto@auto.core.at) entfernen?')
-    await expect(dialog).toContainText('Verliert den Zugriff auf Wien')
+    // the signed-in mock account is the member being removed (AUT-3393)
+    await expect(dialog).toContainText('Sie entfernen sich selbst. Kein Zugriff mehr auf Wien.')
     await expect(dialog).toContainText('Rolle: Admin')
     await testInfo.attach('site-membership-remove-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -163,6 +164,8 @@ test.describe('Site membership removal confirmation (AUT-1645)', () => {
       const dialog = page.getByRole('alertdialog')
       await expect(dialog).toContainText('testautomation-beta@auto.core.at')
       await expect(dialog).toContainText('Rolle: Mechaniker')
+      await expect(dialog).toContainText('Verliert den Zugriff auf Wien')
+      await expect(dialog).not.toContainText('Sie entfernen sich selbst')
       await testInfo.attach(`site-member-remove-role-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
