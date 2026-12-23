@@ -1,5 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
+type AttendanceLockClient = Pick<Prisma.TransactionClient, '$executeRaw'>;
+
 type BoundExecuteRaw = (
   query: TemplateStringsArray,
   ...values: unknown[]
@@ -12,7 +14,7 @@ type BoundExecuteRaw = (
  * see what the previous holder committed.
  */
 export async function lockEmployeeAttendance(
-  tx: Prisma.TransactionClient,
+  tx: AttendanceLockClient,
   tenantId: string,
   employeeId: string,
 ): Promise<void> {
@@ -23,7 +25,7 @@ export async function lockEmployeeAttendance(
 
 /** Same lock for a writer that only knows the event; an unknown event locks nothing. */
 export async function lockAttendanceOfEvent(
-  tx: Prisma.TransactionClient,
+  tx: AttendanceLockClient,
   tenantId: string,
   eventId: string,
 ): Promise<void> {
