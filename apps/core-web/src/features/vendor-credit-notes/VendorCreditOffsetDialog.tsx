@@ -13,8 +13,6 @@ import { formatCurrency } from '@/lib/format'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { parseCreditAmount } from './credit-amount'
 
-const SELECT_CLASS = `${mobileNativeSelectClass} min-h-11 w-full`
-
 type Props = {
     bill: { id: string; open: number }
     /** Open credit notes of the bill's supplier (at least one). */
@@ -65,7 +63,7 @@ export function VendorCreditOffsetDialog({ bill, notes, onClose }: Props) {
                         <Label htmlFor="offset-note">{t('vendorCredit.offset.note')}</Label>
                         <select
                             id="offset-note"
-                            className={SELECT_CLASS}
+                            className={`${mobileNativeSelectClass} min-h-11`}
                             value={note.id}
                             onChange={(e) => {
                                 const next = notes.find((entry) => entry.id === e.target.value) ?? notes[0]

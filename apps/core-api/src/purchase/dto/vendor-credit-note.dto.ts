@@ -7,19 +7,23 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
 } from 'class-validator';
+import { VENDOR_CREDIT_NOTE_MAX_AMOUNT } from '../vendor-credit-note.helpers.js';
 
 /** Multipart fields of a new supplier credit note; the document is the `file` part. */
 export class CreateVendorCreditNoteDto {
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   vendorId!: string;
 
   @ApiPropertyOptional({ description: 'Bill the credit note belongs to.' })
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   purchaseInvoiceId?: string;
 
   @ApiProperty({ description: 'Number printed by the supplier.' })
@@ -29,16 +33,19 @@ export class CreateVendorCreditNoteDto {
 
   @ApiProperty({ example: '2026-12-19' })
   @IsString()
+  @MaxLength(10)
   creditDate!: string;
 
   @ApiProperty({ description: 'Gross amount, positive.' })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
+  @Max(VENDOR_CREDIT_NOTE_MAX_AMOUNT)
   amount!: number;
 
   @ApiProperty()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
+  @Max(100)
   taxRate!: number;
 
   @ApiPropertyOptional({ enum: PurchaseTaxCode })
@@ -51,10 +58,12 @@ export class OffsetVendorCreditNoteDto {
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   purchaseInvoiceId!: string;
 
   @ApiProperty({ description: 'Amount of the credit to set against the bill.' })
   @IsNumber({ maxDecimalPlaces: 2 })
+  @Max(VENDOR_CREDIT_NOTE_MAX_AMOUNT)
   amount!: number;
 }
 
