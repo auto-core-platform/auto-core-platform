@@ -13,6 +13,7 @@ import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { loadTypstToolchain, type TypstToolchain } from './typst-assets.js';
 import { compileWithTypst, TYPST_TIMEOUT_MS } from './typst-compile.js';
@@ -24,6 +25,17 @@ const run = promisify(execFile);
 function isDead(pid: number): boolean {
   const status = `/proc/${pid}/status`;
   return !existsSync(status) || /State:\s+Z/.test(readFileSync(status, 'utf8'));
+}
+
+/**
+ * A killed process closes its pipes shortly before the kernel marks it dead, so the
+ * result can arrive first. Waits briefly; a surviving process stays far longer.
+ */
+async function diesShortly(pid: number): Promise<boolean> {
+  for (let attempt = 0; attempt < 100 && !isDead(pid); attempt += 1) {
+    await setTimeout(20);
+  }
+  return isDead(pid);
 }
 
 describe('compileWithTypst', () => {
@@ -144,6 +156,8 @@ describe('compileWithTypst', () => {
 
     expect(result.timedOut).toBe(true);
     expect(Date.now() - started).toBeGreaterThanOrEqual(14_900);
-    expect(isDead(Number(readFileSync(pidFile, 'utf8')))).toBe(true);
+    await expect(
+      diesShortly(Number(readFileSync(pidFile, 'utf8'))),
+    ).resolves.toBe(true);
   }, 30_000);
 });
