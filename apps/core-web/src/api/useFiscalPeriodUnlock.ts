@@ -24,7 +24,7 @@ function unlockUrl(legalEntityId: string | undefined, newLockDate?: string | nul
 /** Current lock date and the exports of the period that `newLockDate` would reopen (null: remove the lock). */
 export function useFiscalPeriodUnlockPreview(legalEntityId: string | undefined, newLockDate: string | null) {
   return useQuery<FiscalPeriodUnlockPreview>({
-    queryKey: [...financeKeys.all, 'period-unlock', legalEntityId ?? 'default', newLockDate] as const,
+    queryKey: financeKeys.periodUnlock(legalEntityId, newLockDate),
     // Always read again: the warning must include exports made a moment ago.
     staleTime: 0,
     queryFn: async () => {
@@ -38,6 +38,7 @@ export function useFiscalPeriodUnlockPreview(legalEntityId: string | undefined, 
 export function useUnlockFiscalPeriod(legalEntityId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['finance', 'period-unlock'],
     mutationFn: async (body: UnlockFiscalPeriodBody) => {
       const response = await fetchWithAuth(unlockUrl(legalEntityId), {
         method: 'POST',

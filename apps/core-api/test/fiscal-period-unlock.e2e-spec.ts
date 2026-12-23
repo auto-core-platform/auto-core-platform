@@ -90,7 +90,7 @@ describe('Fiscal period unlock (e2e)', () => {
     request(http())
       .post('/api/finance/period-unlock')
       .query({ legal_entity_id: legalEntityId })
-      .set('Authorization', bearers[role]!)
+      .set('Authorization', bearers[role])
       .send(body);
 
   const unlockEntries = () =>
@@ -129,8 +129,8 @@ describe('Fiscal period unlock (e2e)', () => {
           unlock_reason: `Tippfehler ${role}`,
         },
       });
-      expect(entry!.actor_user_id).toBeTruthy();
-      expect(entry!.occurred_at).toBeInstanceOf(Date);
+      expect(entry.actor_user_id).toBeTruthy();
+      expect(entry.occurred_at).toBeInstanceOf(Date);
     },
   );
 
@@ -142,7 +142,7 @@ describe('Fiscal period unlock (e2e)', () => {
 
       const preview = await request(http())
         .get('/api/finance/period-unlock')
-        .set('Authorization', bearers[role]!)
+        .set('Authorization', bearers[role])
         .expect(403);
       const response = await unlock(role, {
         new_lock_date: null,
@@ -197,7 +197,7 @@ describe('Fiscal period unlock (e2e)', () => {
     const response = await request(http())
       .patch('/api/finance/settings')
       .query({ legal_entity_id: primaryEntityId })
-      .set('Authorization', bearers.OWNER!)
+      .set('Authorization', bearers.OWNER)
       .send({ lock_date: day(10) })
       .expect(422);
 
@@ -254,7 +254,7 @@ describe('Fiscal period unlock (e2e)', () => {
       request(http())
         .get('/api/finance/period-unlock')
         .query({ legal_entity_id: primaryEntityId, ...query })
-        .set('Authorization', bearers.ADMIN!)
+        .set('Authorization', bearers.ADMIN)
         .expect(200);
 
     const partial = await preview({ new_lock_date: day(30) });
@@ -280,7 +280,7 @@ describe('Fiscal period unlock (e2e)', () => {
     const bookYesterday = () =>
       request(http())
         .post(`/api/vehicle-stock/${received.vehicle_id as string}/costs`)
-        .set('Authorization', bearers.ADMIN!)
+        .set('Authorization', bearers.ADMIN)
         .send({ amount: 100, category: 'TRANSPORT', postingDate: day(1) });
     await lockAll(day(1));
     const blocked = await bookYesterday().expect(422);

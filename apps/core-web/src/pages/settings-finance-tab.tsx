@@ -238,12 +238,11 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                                 {t('finance.fiscal.previousMonthEnd')}
                             </Button>
                         ) : null}
-                        {canEdit ? (
-                            <FinancePeriodUnlock
-                                legalEntityId={form.selectedLegalEntityId || undefined}
-                                hasLock={form.initialLockDate !== ''}
-                            />
-                        ) : null}
+                        <FinancePeriodUnlock
+                            canEdit={canEdit}
+                            legalEntityId={form.selectedLegalEntityId}
+                            lockDate={form.initialLockDate}
+                        />
                     </div>
                 </div>
 

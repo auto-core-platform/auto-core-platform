@@ -43,7 +43,7 @@ function ExportWarning({ exports }: { exports: FiscalPeriodUnlockPreview['export
   const { t } = useTranslation('settings')
   if (exports.length === 0) return null
   return (
-    <div role="alert" className="rounded-md border border-warning bg-warning/10 p-3 text-sm">
+    <div role="alert" className="rounded-md border border-warning p-3 text-sm">
       <p className="font-medium">{t('finance.unlock.exported')}</p>
       <ul>
         {exports.map((run) => (
@@ -198,16 +198,25 @@ function UnlockBody({ legalEntityId, onDone }: { legalEntityId: string | undefin
 }
 
 /** AUT-2921: the lock date only moves back through this action, with a reason (ADR-0003). */
-export function FinancePeriodUnlock({ legalEntityId, hasLock }: { legalEntityId: string | undefined; hasLock: boolean }) {
+export function FinancePeriodUnlock({
+  canEdit,
+  legalEntityId,
+  lockDate,
+}: {
+  canEdit: boolean
+  /** Empty while there is no legal entity: the server then picks the one of the active site. */
+  legalEntityId: string
+  lockDate: string
+}) {
   const { t } = useTranslation(['settings', 'common'])
   const access = useActionAccess()
   const { open, onOpenChange } = useActionDialogParam(ids.financePeriodUnlock)
   const action = createFinancePeriodUnlockAction(t)
 
-  if (!action.isAllowed(access)) return null
+  if (!canEdit || !action.isAllowed(access)) return null
   return (
     <>
-      {hasLock ? (
+      {lockDate ? (
         <RegistryActionButton
           action={action}
           record={{}}
@@ -221,7 +230,7 @@ export function FinancePeriodUnlock({ legalEntityId, hasLock }: { legalEntityId:
           <AlertDialogHeader>
             <AlertDialogTitle>{t('finance.unlock.title')}</AlertDialogTitle>
           </AlertDialogHeader>
-          <UnlockBody legalEntityId={legalEntityId} onDone={() => onOpenChange(false)} />
+          <UnlockBody legalEntityId={legalEntityId || undefined} onDone={() => onOpenChange(false)} />
         </AlertDialogContent>
       </AlertDialog>
     </>
