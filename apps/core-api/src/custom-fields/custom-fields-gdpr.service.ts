@@ -16,6 +16,7 @@ import {
   anonymizeBookingRequests,
   anonymizeImportRows,
 } from './customer-erasure-residue.js';
+import { fetchArt15LinkedRecords } from './art15-linked-records.js';
 import { getLoanerNow } from '../loaner-vehicles/loaner-clock.js';
 import { eraseCustomerLoanerData } from '../loaner-vehicles/loaner-erasure.helpers.js';
 import { asPlainRecord } from './custom-fields.validation.js';
@@ -262,6 +263,10 @@ export class CustomFieldsGdprService {
           odometer: true,
           reported_issue: true,
           notes: true,
+          scheduled_start_at: true,
+          scheduled_end_at: true,
+          pickup_promised_at: true,
+          callback_phone: true,
           createdAt: true,
           updatedAt: true,
         },
@@ -321,6 +326,10 @@ export class CustomFieldsGdprService {
     ]);
 
     const { customer, customerDefs } = portable;
+    const linkedRecords = await fetchArt15LinkedRecords(
+      { prisma: this.prisma, tenantId, customerId },
+      customer.email,
+    );
 
     return {
       generatedAt: new Date().toISOString(),
@@ -349,6 +358,7 @@ export class CustomFieldsGdprService {
         legacy_restricted_reason: customer.legacy_restricted_reason,
         payment_terms_days: customer.payment_terms_days,
         payment_terms_text: customer.payment_terms_text,
+        default_bill_to_customer_id: customer.default_bill_to_customer_id,
         createdAt: customer.createdAt,
         updatedAt: customer.updatedAt,
         custom_fields: this.mapCustomFieldEntries(
@@ -365,6 +375,7 @@ export class CustomFieldsGdprService {
       customer_notes: customerNotes,
       vehicle_roles: vehicleRoles,
       change_history: changeHistory,
+      ...linkedRecords,
     };
   }
 

@@ -8,7 +8,7 @@ const ERASED_BOOKING_NAME = 'Anonymisiert';
  * Online booking requests of a customer (AUT-2818): the ones that became one of the customer's orders, the ones
  * attached to such an order, and the ones sent with the customer's e-mail address. Every query carries `tenant_id`.
  */
-async function findBookingRequestIds(
+export async function findBookingRequestIds(
   tx: Prisma.TransactionClient,
   tenantId: string,
   customerId: string,
