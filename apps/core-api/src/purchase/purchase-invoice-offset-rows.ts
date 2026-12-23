@@ -2,6 +2,10 @@ import { Prisma } from '@prisma/client';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import type { PurchaseInvoiceDueFilter } from './purchase-invoice-due.js';
 import { PURCHASE_INVOICE_LIST_LINES } from './purchase-invoice-payment.helpers.js';
+import {
+  findAcrossBuckets,
+  skontoDeadlineSortBuckets,
+} from './purchase-invoice-skonto-sort.js';
 
 type PayDates = { id: string; due_date: Date; skonto_deadline: Date | null };
 
@@ -39,7 +43,8 @@ export function payWeekOrder(
 type OffsetRowsQuery = {
   tenantId: string;
   where: Prisma.PurchaseInvoiceWhereInput;
-  orderBy: Prisma.PurchaseInvoiceOrderByWithRelationInput[];
+  /** `null`: the Skonto deadline sort, which pages over its own buckets (AUT-2766). */
+  orderBy: Prisma.PurchaseInvoiceOrderByWithRelationInput[] | null;
   due: PurchaseInvoiceDueFilter | undefined;
   sortBy: string;
   order: Prisma.SortOrder;
@@ -56,6 +61,23 @@ export async function fetchPurchaseInvoiceOffsetRows(
   query: OffsetRowsQuery,
 ) {
   const { tenantId, where, orderBy, skip, take } = query;
+  if (orderBy === null) {
+    return findAcrossBuckets(
+      skontoDeadlineSortBuckets(where, query.order, new Date()),
+      { skip, take },
+      {
+        count: (bucketWhere) =>
+          prisma.purchaseInvoice.count({ where: bucketWhere }),
+        findMany: (bucket, bucketSkip, bucketTake) =>
+          prisma.purchaseInvoice.findMany({
+            ...bucket,
+            include,
+            skip: bucketSkip,
+            take: bucketTake,
+          }),
+      },
+    );
+  }
   if (query.due !== 'pay_week' || query.sortBy !== 'due_date') {
     return Promise.all([
       prisma.purchaseInvoice.findMany({

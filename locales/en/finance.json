@@ -1556,6 +1556,13 @@
     }
   },
   "payables": {
+    "sortSkonto": "Discount deadline",
+    "skonto": {
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "expired": "expired",
+      "partPaid": "Part paid: no discount"
+    },
     "title": "Payables",
     "saveViewTitle": "Payables",
     "empty": "No open incoming bills",
@@ -1565,6 +1572,8 @@
       "dueDate": "Due",
       "openAmount": "Open",
       "skontoDeadline": "Discount deadline",
+      "skontoRate": "Discount rate",
+      "skontoAmount": "Discount amount",
       "reason": "Reason"
     },
     "filter": {

@@ -2,11 +2,12 @@ import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { useCursorList, type CursorListQueryParams } from './cursor-list'
 import { resolveListSearch } from './data-table-query'
 import { useOffsetLatchPage } from './cursor-recovery'
-import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
+import { readScopedOffset, scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
 import { purchaseInvoiceDueFilter, purchaseInvoiceStatusFilter, purchaseInvoiceVendorFilter } from './purchase-invoice-filters'
 import type { PurchaseInvoiceDueFilter } from './purchase-invoice-filters'
 import type { PurchaseInvoice, PurchaseInvoiceStatus } from './types'
-import { purchaseInvoiceKeys, usePurchaseInvoices } from './usePurchaseInvoices'
+import { fetchPurchaseInvoicesPage, purchaseInvoiceKeys, usePurchaseInvoices, type PurchaseInvoicesParams } from './usePurchaseInvoices'
+import { MAX_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 
 /** Cursor sorts of the incoming bill list (ADR-0035 §3): scalar columns of the row. Status and total stay offset. */
 const CURSOR_SORT_FIELDS = new Set(['due_date', 'invoice_date', 'vendor_invoice_number'])
@@ -18,6 +19,7 @@ const OFFSET_SORT_FIELDS = new Map([
   ['invoice_date', 'invoice_date'],
   ['due_date', 'due_date'],
   ['total_amount', 'total_amount'],
+  ['skonto_deadline', 'skonto_deadline'],
   ['status', 'status'],
 ])
 
@@ -84,10 +86,27 @@ function usePurchaseInvoiceCursorList(query: DataTableQueryParams, enabled: bool
   })
 }
 
+/** Every bill of the filtered and sorted offset list, page by page with the API maximum, cut at `cap` rows. */
+async function fetchAllPurchaseInvoices(
+  params: PurchaseInvoicesParams,
+  { cap, scopeDigest }: { cap: number; scopeDigest?: string },
+): Promise<{ rows: PurchaseInvoice[]; capped: boolean }> {
+  const rows: PurchaseInvoice[] = []
+  let page = 1
+  let meta: { total: number; pageCount: number }
+  do {
+    const result = await readScopedOffset(scopeDigest, () => fetchPurchaseInvoicesPage({ ...params, page, pageSize: MAX_LIST_PAGE_SIZE }))
+    rows.push(...result.data)
+    meta = result.meta
+    page += 1
+  } while (page <= meta.pageCount && rows.length < cap)
+  return { rows: rows.slice(0, cap), capped: meta.total > cap }
+}
+
 /**
  * Rows and `<DataTable>` props of the incoming bill list. No sort, due date, issue date or bill number scrolls
- * without pages (blocks of 50, cap 2,000, "1.000+" only when the count is capped); vendor, status and total
- * sorts keep offset pages. Only the active mode requests.
+ * without pages (blocks of 50, cap 2,000, "1.000+" only when the count is capped); vendor, status, total and
+ * Skonto deadline sorts keep offset pages. Only the active mode requests.
  */
 export function usePurchaseInvoiceListState(query: DataTableQueryParams) {
   const sortEligible = isPurchaseInvoiceCursorEligible(query)
@@ -97,8 +116,9 @@ export function usePurchaseInvoiceListState(query: DataTableQueryParams) {
   const episodeKey = purchaseInvoiceEpisodeKey(query)
   const offset = useOffsetLatchPage(episodeKey, offsetLatched, query.page)
   const scope = useOffsetScopeGate(purchaseInvoiceKeys.lists())
+  const offsetParams = { ...purchaseInvoiceFilters(query), ...purchaseInvoiceOffsetSort(query) }
   const offsetList = usePurchaseInvoices(
-    { page: offset.page, pageSize: query.pageSize, ...purchaseInvoiceFilters(query), ...purchaseInvoiceOffsetSort(query) },
+    { page: offset.page, pageSize: query.pageSize, ...offsetParams },
     {
       enabled: !infiniteMode && scope.enabled,
       offsetEpisodeKey: episodeKey,
@@ -113,6 +133,8 @@ export function usePurchaseInvoiceListState(query: DataTableQueryParams) {
   const pageCount = data?.meta.pageCount ?? 1
   return {
     bills: scope.hidden ? NO_BILLS : (data?.data ?? NO_BILLS),
+    // Without this the CSV button of an offset-sorted list only holds the shown page.
+    exportAllRows: scope.hidden ? undefined : (cap: number) => fetchAllPurchaseInvoices(offsetParams, { cap, scopeDigest: scope.digest }),
     tableProps: {
       ...scopedOffsetTableProps(offsetList, scope, pageCount),
       isFetching: offsetList.isFetching,
