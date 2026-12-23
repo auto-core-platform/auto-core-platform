@@ -117,27 +117,35 @@ export function useCreditNoteDraft({
     [saveDraft],
   )
 
-  const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave } = useDebouncedAutoSave({
-    enabled: canEditDraft,
-    save: persistDraft,
-    shouldSave: (snapshot) =>
+  const isSaveable = React.useCallback(
+    (snapshot: DraftSnapshot) =>
       Boolean(snapshot.reason.trim()) &&
       !isBeforeDateInput(snapshot.date, minDate) &&
       snapshot.lines.length > 0 &&
       snapshot.lines.every((line) => validateDraftLine(line, remainingByItemId.get(line.originalItemId)) === null),
+    [minDate, remainingByItemId],
+  )
+
+  const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave, markInvalid } = useDebouncedAutoSave({
+    enabled: canEditDraft,
+    save: persistDraft,
+    shouldSave: isSaveable,
   })
 
   const queueAutoSave = React.useCallback(
     (next: { date?: string; reason?: string; lines?: DraftLineState[] }) => {
       if (!canEditDraft) return
-      void triggerAutoSave({
+      const snapshot = {
         date: next.date ?? date,
         reason: next.reason ?? reason,
         lines: next.lines ?? lines,
         version,
-      })
+      }
+      // Says "not saved" and warns on leave, instead of keeping an earlier "saved" (AUT-2951).
+      if (isSaveable(snapshot)) void triggerAutoSave(snapshot)
+      else markInvalid()
     },
-    [canEditDraft, date, lines, reason, triggerAutoSave, version],
+    [canEditDraft, date, isSaveable, lines, markInvalid, reason, triggerAutoSave, version],
   )
 
   return {

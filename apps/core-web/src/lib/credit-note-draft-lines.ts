@@ -53,7 +53,8 @@ export function addableDraftLines<T extends { id: string }>(
   return invoiceItems.filter((item) => {
     const remaining = remainingByItemId.get(item.id)
     if (used.has(item.id) || !remaining || !(Number(remaining.remainingQuantity) > 0)) return false
-    // A price reduction is not possible on a negative or fully reduced line.
-    return !amountOnly || Number(remaining.remainingNet) > 0
+    // The API refuses a line without remaining net; a price reduction is also not possible on a negative line.
+    const net = Number(remaining.remainingNet)
+    return amountOnly ? net > 0 : net !== 0
   })
 }

@@ -41,11 +41,13 @@ describe('credit note draft lines', () => {
   })
 
   it('offers only unused lines with something left; no negative line for a price reduction', () => {
-    const items = [{ id: 'a' }, { id: 'b' }, { id: 'used-up' }, { id: 'negative' }]
+    const items = [{ id: 'a' }, { id: 'b' }, { id: 'used-up' }, { id: 'no-net' }, { id: 'negative' }]
     const balances = new Map([
       ['a', remaining],
       ['b', remaining],
       ['used-up', { remainingQuantity: '0.000', remainingNet: '0.00' }],
+      // Free of charge, or fully reduced by an earlier price reduction: the quantity stays, the money is gone.
+      ['no-net', { remainingQuantity: '1.000', remainingNet: '0.00' }],
       ['negative', { remainingQuantity: '1.000', remainingNet: '-50.00' }],
     ])
     expect(addableDraftLines([amountLine('1')], items, balances)).toEqual([{ id: 'b' }])

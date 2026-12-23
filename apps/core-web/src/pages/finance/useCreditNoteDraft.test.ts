@@ -14,6 +14,7 @@ vi.mock('@/hooks/useDebouncedAutoSave', () => ({
     triggerAutoSave: vi.fn(),
     clearPendingSave: vi.fn(),
     abortInFlightSave: vi.fn(),
+    markInvalid: vi.fn(),
   }),
 }))
 
