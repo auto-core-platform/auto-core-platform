@@ -12293,6 +12293,7 @@ export interface components {
             overdue: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
             due_soon: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
             skonto: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
+            pay_week: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
         };
         PurchaseInvoicePaginatedResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];

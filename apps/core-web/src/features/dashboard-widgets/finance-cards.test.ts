@@ -26,7 +26,7 @@ describe('resolveFinanceCard', () => {
     expect(cards(accessForRole('ACCOUNTING'))).toEqual([
       { kind: 'overdueInvoices', href: '/finance/receivables?overdueOnly=true' },
       { kind: 'openInvoices', href: '/finance/receivables' },
-      { kind: 'billsDue', href: '/finance/payables?filter_due=due_soon' },
+      { kind: 'billsDue', href: '/finance/payables?filter_due=pay_week' },
       { kind: 'bankLines', href: '/finance/bank-reconciliation' },
       { kind: 'dunningDue', href: '/finance/receivables?overdueOnly=true' },
     ])
@@ -39,7 +39,7 @@ describe('resolveFinanceCard', () => {
 
   it('WHEN a member only reads invoices and bills THEN invoices stay plain widgets and bank and dunning are hidden (role matrix)', () => {
     const access = toAccess({ permissions: ['invoice.read', 'purchase.invoice.read'], uiProfile: 'STANDARD', permissionsVersion: 'v1' })
-    expect(cards(access)).toEqual([null, null, { kind: 'billsDue', href: '/finance/payables?filter_due=due_soon' }, 'hidden', 'hidden'])
+    expect(cards(access)).toEqual([null, null, { kind: 'billsDue', href: '/finance/payables?filter_due=pay_week' }, 'hidden', 'hidden'])
   })
 
   it('WHEN TECH opens a stored finance widget THEN no card that needs a finance right is shown (role matrix)', () => {

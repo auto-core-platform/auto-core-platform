@@ -182,7 +182,7 @@ function filterInvoices(rows: typeof INVOICE_ROWS, params: URLSearchParams) {
 /** AUT-2857: the finance cards read sums and rows of the receivables, bill, bank and dunning APIs. */
 type FinanceMock = {
   modules?: boolean
-  billsDue?: { count: number; amount: string }
+  payWeek?: { count: number; amount: string }
   skonto?: { count: number; amount: string }
   bank?: { unmatchedCount: number; unmatchedOpenAmount: string }
   dunning?: { noticeCount: number; invoiceCount: number; outstandingTotal: string }
@@ -244,7 +244,7 @@ async function mockFinance(page: Page, invoices: typeof INVOICE_ROWS, finance: F
         ),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/summary'), (route) =>
-    route.fulfill(json({ open: NONE, overdue: NONE, due_soon: finance.billsDue ?? NONE, skonto: finance.skonto ?? NONE })),
+    route.fulfill(json({ open: NONE, overdue: NONE, due_soon: NONE, pay_week: finance.payWeek ?? NONE, skonto: finance.skonto ?? NONE })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/summary'), (route) =>
     route.fulfill(json({ matchedCount: 0, ignoredCount: 0, followUpCount: 0, ...(finance.bank ?? { unmatchedCount: 0, unmatchedOpenAmount: '0.00' }) })),
@@ -558,7 +558,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     const FINANCE: FinanceMock = {
       modules: true,
       overdueTotal: { invoiceCount: 45, totalOverdue: '105224.16' },
-      billsDue: { count: 3, amount: '4210.50' },
+      payWeek: { count: 3, amount: '4210.50' },
       skonto: { count: 1, amount: '980.00' },
       bank: { unmatchedCount: 7, unmatchedOpenAmount: '2326.80' },
       dunning: { noticeCount: 4, invoiceCount: 6, outstandingTotal: '1800.00' },
@@ -620,7 +620,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
 
       const targets: Array<[string, RegExp, RegExp]> = [
         [TEMPLATES.invoicesOverdue, /^45/, /\/finance\/receivables\?overdueOnly=true$/],
-        [TEMPLATES.purchaseBillsDue, /^3/, /\/finance\/payables\?filter_due=due_soon$/],
+        [TEMPLATES.purchaseBillsDue, /^3/, /\/finance\/payables\?filter_due=pay_week$/],
         [TEMPLATES.purchaseBillsDue, /^Skonto/, /\/finance\/payables\?filter_due=skonto$/],
         [TEMPLATES.bankOpenLines, /^7/, /\/finance\/bank-reconciliation$/],
         [TEMPLATES.dunningDue, /^4/, /\/finance\/receivables\?overdueOnly=true$/],

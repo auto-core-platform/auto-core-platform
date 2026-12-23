@@ -68,7 +68,7 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     permission: 'purchase.invoice.read',
     rolePermission: 'finance.receivables.read',
     sourceKey: 'purchase-bills',
-    href: '/finance/payables?filter_due=due_soon',
+    href: '/finance/payables?filter_due=pay_week',
     displayType: 'metric',
     metricCalculation: 'count',
   },

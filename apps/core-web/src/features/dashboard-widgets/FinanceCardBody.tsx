@@ -104,9 +104,9 @@ function BillsDueBody() {
   const query = usePurchaseInvoiceSummary({})
   return (
     <CardData query={query}>
-      {({ due_soon, skonto }) => (
+      {({ pay_week, skonto }) => (
         <>
-          <Figure href={BILLS_DUE_HREF} count={due_soon.count} amount={due_soon.amount} />
+          <Figure href={BILLS_DUE_HREF} count={pay_week.count} amount={pay_week.amount} />
           <Link to={BILLS_SKONTO_HREF} className={`${LINK_CLASS} flex min-h-11 items-center justify-center text-sm text-primary hover:underline`}>
             {t('dashboard.finance.skonto', { count: skonto.count, amount: formatCurrency(skonto.amount) })}
           </Link>

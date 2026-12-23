@@ -38986,13 +38986,17 @@
           },
           "skonto": {
             "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          },
+          "pay_week": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
           }
         },
         "required": [
           "open",
           "overdue",
           "due_soon",
-          "skonto"
+          "skonto",
+          "pay_week"
         ]
       },
       "PurchaseInvoicePaginatedResponseDto": {

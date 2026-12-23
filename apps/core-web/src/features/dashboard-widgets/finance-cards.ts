@@ -17,7 +17,7 @@ type FinanceCardRule = FinanceCard & {
 }
 
 export const OVERDUE_RECEIVABLES_HREF = `${APP_ROUTE_PATHS.receivables}?overdueOnly=true`
-export const BILLS_DUE_HREF = `${APP_ROUTE_PATHS.payables}?filter_due=due_soon`
+export const BILLS_DUE_HREF = `${APP_ROUTE_PATHS.payables}?filter_due=pay_week`
 export const BILLS_SKONTO_HREF = `${APP_ROUTE_PATHS.payables}?filter_due=skonto`
 
 const FINANCE_CARD_RULES: Partial<Record<DashboardWidgetTemplateKey, FinanceCardRule>> = {

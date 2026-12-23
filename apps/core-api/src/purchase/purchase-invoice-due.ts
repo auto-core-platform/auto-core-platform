@@ -86,6 +86,8 @@ export type PurchaseInvoiceSummary = {
   due_soon: PurchaseInvoiceSummaryBucket;
   /** Bills whose Skonto deadline falls into the next 7 days (matches the `skonto` due filter). */
   skonto: PurchaseInvoiceSummaryBucket;
+  /** Overdue, due soon or Skonto ending soon, each bill once (matches the `pay_week` due filter). */
+  pay_week: PurchaseInvoiceSummaryBucket;
 };
 
 type SummaryRow = {
@@ -113,6 +115,7 @@ export function summarizePurchaseInvoices(
     overdue: { count: 0, amount: new Decimal(0) },
     due_soon: { count: 0, amount: new Decimal(0) },
     skonto: { count: 0, amount: new Decimal(0) },
+    pay_week: { count: 0, amount: new Decimal(0) },
   };
   const add = (key: keyof typeof sums, amount: Decimal) => {
     sums[key].count += 1;
@@ -124,7 +127,9 @@ export function summarizePurchaseInvoices(
     add('open', open);
     if (row.due_date < today) add('overdue', open);
     else if (row.due_date < soonEnd) add('due_soon', open);
-    if (isWithin(row.skonto_deadline, today, soonEnd)) add('skonto', open);
+    const skontoEndsSoon = isWithin(row.skonto_deadline, today, soonEnd);
+    if (skontoEndsSoon) add('skonto', open);
+    if (row.due_date < soonEnd || skontoEndsSoon) add('pay_week', open);
   }
   return {
     open: { count: sums.open.count, amount: sums.open.amount.toFixed(2) },
@@ -139,6 +144,10 @@ export function summarizePurchaseInvoices(
     skonto: {
       count: sums.skonto.count,
       amount: sums.skonto.amount.toFixed(2),
+    },
+    pay_week: {
+      count: sums.pay_week.count,
+      amount: sums.pay_week.amount.toFixed(2),
     },
   };
 }
