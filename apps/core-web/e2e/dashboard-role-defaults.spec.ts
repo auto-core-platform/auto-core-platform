@@ -30,7 +30,11 @@ const ORDER_ROWS = [
   { ...createMockWorkshopOrder({ id: 'o4', order_number: 'WA-4', status: 'SCHEDULED' }), scheduled_start_at: atVienna(-2, 9) },
 ]
 
-/** Server-side filter of the order API: statuses and a half-open range on the scheduled start. */
+/** AUT-2849: the API's pickup rule (finished or invoiced, not handed over). */
+const readyForPickup = (row: { status: string; vehicle_handed_over_at?: string | null }) =>
+  (row.status === 'COMPLETED' || row.status === 'INVOICED') && !row.vehicle_handed_over_at
+
+/** Server-side filter of the order API: statuses, pickup and a half-open range on the scheduled start. */
 function filterOrders(rows: typeof ORDER_ROWS, params: URLSearchParams) {
   const statuses = params.get('statuses')?.split(',')
   const from = params.get('scheduledFrom')
@@ -38,6 +42,7 @@ function filterOrders(rows: typeof ORDER_ROWS, params: URLSearchParams) {
   return rows.filter(
     (row) =>
       (!statuses || statuses.includes(row.status)) &&
+      (params.get('readyForPickup') !== 'true' || readyForPickup(row)) &&
       (!from || row.scheduled_start_at >= from) &&
       (!before || row.scheduled_start_at < before),
   )
@@ -255,7 +260,7 @@ async function mockFinance(page: Page, invoices: typeof INVOICE_ROWS, finance: F
   return { list, requests, state }
 }
 
-async function mockDashboard(page: Page, { role, permissions, invoices = [], store, finance = {} }: { role?: string; permissions?: string[]; invoices?: typeof INVOICE_ROWS; store?: Parameters<typeof mockWidgetStore>[1]; finance?: FinanceMock } = {}) {
+async function mockDashboard(page: Page, { role, permissions, invoices = [], orders = ORDER_ROWS, store, finance = {} }: { role?: string; permissions?: string[]; invoices?: typeof INVOICE_ROWS; orders?: typeof ORDER_ROWS; store?: Parameters<typeof mockWidgetStore>[1]; finance?: FinanceMock } = {}) {
   if (role) await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
   if (permissions) await page.addInitScript((value) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(value)), permissions)
   await mockDashboardRest(page)
@@ -265,10 +270,10 @@ async function mockDashboard(page: Page, { role, permissions, invoices = [], sto
   // The filtered order list prefetches the detail of a row on hover/intent; unmocked it answers 502 and fails `problems`.
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/workshop\/orders\/[^/?]+(\?.*)?$/), (route) => {
     const id = new URL(route.request().url()).pathname.split('/').pop()
-    const row = ORDER_ROWS.find((order) => order.id === id)
+    const row = orders.find((order) => order.id === id)
     return route.fulfill(row ? json(row) : { status: 404, contentType: 'application/json', body: '{}' })
   })
-  const orderRequests = await mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
+  const orderRequests = await mockCursorList(page, { path: '/api/workshop/orders', rows: orders, filterRows: filterOrders })
   const financeRequests = await mockFinance(page, invoices, finance)
   return Object.assign(orderRequests, { invoiceRequests, defaultsCalls, storedWidgetsServed, finance: financeRequests })
 }
@@ -420,6 +425,83 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(page.getByRole('dialog', { name: workshopDe.dashboard.pickSourceTitle })).toBeVisible()
       await attach(page, testInfo, 'dashboard-cmdk-add-widget-de-desktop')
     })
+  })
+
+  /** AUT-2849: one finished and one invoiced car stand in the yard; an invoiced, collected one does not count. */
+  const pickupRows = (): Array<(typeof ORDER_ROWS)[number] & { vehicle_handed_over_at?: string | null }> => [
+    ...ORDER_ROWS.map((row) => ({ ...row })),
+    { ...createMockWorkshopOrder({ id: 'o5', order_number: 'WA-5', status: 'INVOICED' }), scheduled_start_at: atVienna(-3, 9) },
+    { ...createMockWorkshopOrder({ id: 'o6', order_number: 'WA-6', status: 'INVOICED' }), scheduled_start_at: atVienna(-4, 9), vehicle_handed_over_at: atVienna(-1, 17) },
+  ]
+  const readyCard = (page: Page) =>
+    page.locator('.dashboard-widgets-grid > *').filter({ has: page.getByRole('button', { name: TEMPLATES.workshopReady, exact: true }) })
+  const storedReadyWidget = {
+    id: 'ready', name: 'workshopReady', sourceKey: 'workshop-orders', sourceLabel: 'workshop-orders',
+    href: '/workshop/orders?filter_statuses=COMPLETED', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-10-01T00:00:00.000Z',
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2849: Fertig zur Abholung counts invoiced cars, drops after the handover and opens the same list at ${width}px`, async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      await page.setViewportSize({ width, height: 800 })
+      const rows = pickupRows()
+      // A widget stored before AUT-2849 still carries the COMPLETED link.
+      const { list } = await mockDashboard(page, { orders: rows, store: { defaultsOffered: true, widgets: [storedReadyWidget] } })
+      await page.goto('/dashboard')
+
+      await expect(readyCard(page).getByText('2', { exact: true })).toBeVisible()
+      await readyCard(page).scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `aut-2849-widget-before-handover-de-${width}`)
+
+      rows.find((row) => row.id === 'o3')!.vehicle_handed_over_at = new Date().toISOString()
+      await page.reload()
+      await expect(readyCard(page).getByText('1', { exact: true })).toBeVisible()
+      await readyCard(page).scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `aut-2849-widget-after-handover-de-${width}`)
+
+      const title = readyCard(page).getByRole('button', { name: TEMPLATES.workshopReady, exact: true })
+      if (width < 768) await expectTouchTarget(title)
+      await title.click()
+      await expect(page).toHaveURL(/\/workshop\/orders\?filter_status=pickup/)
+      const chip = page.getByTestId('workshop-order-quick-filter-pickup')
+      await expect(chip).toHaveAttribute('aria-pressed', 'true')
+      await expect(chip).toHaveText(workshopDe.orders.list.quickFilters.pickup)
+      if (width < 768) await expectTouchTarget(chip)
+      await expect(page.getByText('WA-5').first()).toBeVisible()
+      for (const number of ['WA-3', 'WA-6', 'WA-1']) await expect(page.getByText(number)).toHaveCount(0)
+      expect(list.at(-1)?.searchParams.get('readyForPickup')).toBe('true')
+      await attach(page, testInfo, `aut-2849-list-pickup-filter-de-${width}`)
+      expect(problems).toEqual([])
+    })
+  }
+
+  test('AUT-2849: no car in the yard shows a real zero and an empty list', async ({ page }, testInfo) => {
+    const problems = trackProblems(page)
+    const rows = pickupRows().filter((row) => !readyForPickup(row))
+    await mockDashboard(page, { orders: rows, store: { defaultsOffered: true, widgets: [storedReadyWidget] } })
+    await page.goto('/dashboard')
+
+    await expect(readyCard(page).getByText('0', { exact: true })).toBeVisible()
+    await readyCard(page).scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'aut-2849-widget-empty-de-1280')
+    await readyCard(page).getByRole('button', { name: TEMPLATES.workshopReady, exact: true }).click()
+    await expect(page.getByTestId('workshop-order-quick-filter-pickup')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText(workshopDe.orders.list.emptyViewElsewhere_other.replace('{{formatted}}', String(rows.length)))).toBeVisible()
+    await attach(page, testInfo, 'aut-2849-list-pickup-empty-de-1280')
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2849: a failing order API shows the widget error, not a zero', async ({ page }, testInfo) => {
+    await mockDashboard(page, { store: { defaultsOffered: true, widgets: [storedReadyWidget] } })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
+    )
+    await page.goto('/dashboard')
+
+    await expect(readyCard(page).getByText(DE_COMMON.dashboard.loadWidgetFailed)).toBeVisible()
+    await expect(readyCard(page).getByText('0', { exact: true })).toHaveCount(0)
+    await readyCard(page).scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'aut-2849-widget-error-de-1280')
   })
 
   test.describe('Pickerl module off (AUT-1265)', () => {
