@@ -688,6 +688,101 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
     }
   });
 
+  async function createRequestedLine(taskId: string) {
+    return prisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: taskId,
+        type: 'PART',
+        item_no: 'REQ-FT',
+        description: 'Requested wiper blade',
+        quantity: 1,
+        unit_price: 40,
+        part_execution_status: 'REQUESTED',
+      },
+    });
+  }
+
+  it('the parts desk cancels an open free-text request: task finishes, nothing is billed, picked or in demand (AUT-4397)', async () => {
+    const { orderId, taskId } = await createOrderWithTask();
+    await prisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: taskId,
+        type: 'LABOR',
+        item_no: 'LAB-90',
+        description: 'Work',
+        quantity: 1,
+        unit_price: 90,
+      },
+    });
+    const line = await createRequestedLine(taskId);
+    const setStatus = (status: 'IN_PROGRESS' | 'DONE') =>
+      request(app.getHttpServer())
+        .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ status });
+    const listedIds = async (url: string, key: string) => {
+      const res = await request(app.getHttpServer())
+        .get(url)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      return res.body.data.map((row: Record<string, string>) => row[key]);
+    };
+    await setStatus('IN_PROGRESS').expect(200);
+    await setStatus('DONE').expect(409);
+    expect(
+      await listedIds('/api/workshop/part-requests', 'lineItemId'),
+    ).toContain(line.id);
+
+    await request(app.getHttpServer())
+      .post(`/api/workshop/part-requests/${line.id}/cancel`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const cancelled = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: line.id, tenant_id: tenantId },
+    });
+    expect(cancelled.part_execution_status).toBe('CANCELLED');
+    expect(
+      await listedIds('/api/workshop/part-requests', 'lineItemId'),
+    ).not.toContain(line.id);
+    expect(
+      await listedIds(
+        '/api/parts-requisitions/shortages',
+        'workshopTaskLineItemId',
+      ),
+    ).not.toContain(line.id);
+    expect(await listedIds('/api/workshop/pick-list', 'id')).not.toContain(
+      orderId,
+    );
+    await setStatus('DONE').expect(200);
+    const invoice = await request(app.getHttpServer())
+      .post('/api/invoices/drafts')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ workshopOrderId: orderId })
+      .expect(201);
+    expect(invoice.body.items).toHaveLength(1);
+    expect(JSON.stringify(invoice.body.items)).not.toContain(
+      'Requested wiper blade',
+    );
+  });
+
+  it.each(['PENDING_PICK', 'STAGED', 'CONSUMED'] as const)(
+    'the database check still refuses %s on a part line without an article (AUT-4397)',
+    async (status) => {
+      const { taskId } = await createOrderWithTask();
+      const line = await createRequestedLine(taskId);
+
+      await expect(
+        prisma.workshopTaskLineItem.update({
+          where: { id: line.id },
+          data: { part_execution_status: status },
+        }),
+      ).rejects.toThrow('workshop_task_line_items_part_status_check');
+    },
+  );
+
   it('migration backfill clears legacy free-text PART lines stuck in PENDING_PICK', async () => {
     const dropPartStatusCheck = `ALTER TABLE workshop_task_line_items DROP CONSTRAINT IF EXISTS workshop_task_line_items_part_status_check`;
     const backfillFreeTextPartStatus = `
@@ -719,6 +814,11 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
       },
     });
 
+    const [{ definition }] = await prisma.$queryRawUnsafe<
+      { definition: string }[]
+    >(
+      `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname = 'workshop_task_line_items_part_status_check'`,
+    );
     await prisma.$executeRawUnsafe(dropPartStatusCheck);
     await prisma.workshopTaskLineItem.update({
       where: { id: line.id },
@@ -740,8 +840,11 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
       });
       expect(updated.part_execution_status).toBeNull();
     } finally {
+      // Put back the live check; the historical one above refuses CANCELLED (AUT-4397).
       await prisma.$executeRawUnsafe(dropPartStatusCheck);
-      await prisma.$executeRawUnsafe(addPartStatusCheck);
+      await prisma.$executeRawUnsafe(
+        `ALTER TABLE workshop_task_line_items ADD CONSTRAINT workshop_task_line_items_part_status_check ${definition}`,
+      );
     }
   });
   // AUT-2706: after "Zeile löschen" the cancelled line may come back in a replace; it must neither fail nor change.
