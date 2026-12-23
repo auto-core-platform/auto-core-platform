@@ -48,6 +48,7 @@ import {
   LastOdometerQueryDto,
   LastOdometerResponseDto,
 } from './workshop-odometer.helpers.js';
+import { WorkshopOrderIntakeChangesResponseDto } from './dto/workshop-order-intake-changes.dto.js';
 import * as invoice from './workshop-invoice.service.js';
 import {
   ApiWorkshopOrderCreatedResponse,
@@ -157,6 +158,17 @@ export class WorkshopOrdersController {
   @ApiWorkshopOrderOkResponse()
   findOne(@Param('id') id: string) {
     return this.intakeService.findOne(id);
+  }
+
+  @Get('orders/:id/intake-changes')
+  @ApiOperation({
+    operationId: 'WorkshopController_intakeChanges',
+    summary:
+      'History of callback number, approval limit, odometer and fuel level changes',
+  })
+  @ApiOkResponse({ type: WorkshopOrderIntakeChangesResponseDto })
+  intakeChanges(@Param('id') id: string) {
+    return this.intakeService.intakeChanges(id);
   }
 
   @Patch('orders/:id')

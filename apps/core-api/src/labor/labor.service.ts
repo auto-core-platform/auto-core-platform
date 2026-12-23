@@ -26,6 +26,7 @@ import {
   resolveAwMinutes,
 } from './labor-aw-hours.js';
 import { rethrowAsConflict } from './labor-shared.helpers.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const SEARCH_LIMIT = 20;
 
@@ -239,7 +240,7 @@ export class LaborService {
           category: { select: { id: true, name: true } },
           fitments: true,
         },
-        orderBy,
+        orderBy: withIdTieBreak(orderBy),
         skip,
         take: safeLimit,
       }),

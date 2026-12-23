@@ -144,6 +144,18 @@
     "noSiteAvailable": "No site assigned.",
     "sitesLoadFailed": "Sites not loaded."
   },
+  "siteSetup": {
+    "title": "Welcome, let's set up your dealership",
+    "company": "Company",
+    "site": "Site",
+    "done": "Done",
+    "createCompany": "Create company",
+    "createSite": "Create site",
+    "assignTeam": "Assign team",
+    "pending": "Your dealership is still being set up.",
+    "contact": "Please contact {{names}}.",
+    "contactFallback": "the owner or an admin"
+  },
   "globalSearch": {
     "title": "Global Search",
     "inputLabel": "Search parts, customers, vehicles, jobs, or commands",

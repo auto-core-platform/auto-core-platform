@@ -41,6 +41,7 @@ import {
   findBlockerSortedOrderIds,
 } from './workshop-order-blocker-sort.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 100;
@@ -435,9 +436,9 @@ export function buildWorkshopOrderListWhere(
   };
 }
 
-export function buildWorkshopOrderOrderBy(
-  sortField?: string,
-  sortDirection: 'asc' | 'desc' = 'desc',
+function workshopOrderSortKey(
+  sortField: string | undefined,
+  sortDirection: 'asc' | 'desc',
 ): Prisma.WorkshopOrderOrderByWithRelationInput {
   switch (sortField) {
     case 'status':
@@ -454,6 +455,13 @@ export function buildWorkshopOrderOrderBy(
     default:
       return { createdAt: sortDirection };
   }
+}
+
+export function buildWorkshopOrderOrderBy(
+  sortField?: string,
+  sortDirection: 'asc' | 'desc' = 'desc',
+): Prisma.WorkshopOrderOrderByWithRelationInput[] {
+  return withIdTieBreak(workshopOrderSortKey(sortField, sortDirection));
 }
 
 export function buildVehicleSearchWhere(

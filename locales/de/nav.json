@@ -144,6 +144,18 @@
     "noSiteAvailable": "Kein Standort freigegeben.",
     "sitesLoadFailed": "Standorte nicht geladen."
   },
+  "siteSetup": {
+    "title": "Willkommen, richten wir Ihr Autohaus ein",
+    "company": "Firma",
+    "site": "Standort",
+    "done": "Erledigt",
+    "createCompany": "Firma anlegen",
+    "createSite": "Standort anlegen",
+    "assignTeam": "Team zuordnen",
+    "pending": "Ihr Autohaus wird noch eingerichtet.",
+    "contact": "Bitte wenden Sie sich an {{names}}.",
+    "contactFallback": "Inhaber oder Admin"
+  },
   "globalSearch": {
     "title": "Globale Suche",
     "inputLabel": "Teile, Kunden, Fahrzeuge, Aufträge oder Befehle suchen",

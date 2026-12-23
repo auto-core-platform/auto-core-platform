@@ -136,10 +136,7 @@ export function buildPickListOrderBy(
     case 'customer':
     case 'vehicle':
     case 'status':
-      return [
-        buildWorkshopOrderOrderBy(sortField, sortDirection),
-        { id: 'asc' },
-      ];
+      return buildWorkshopOrderOrderBy(sortField, sortDirection);
     default:
       return urgencyOrderBy('asc');
   }
