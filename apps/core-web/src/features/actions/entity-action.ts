@@ -143,6 +143,7 @@ export const ENTITY_ACTION_IDS = {
   agentProposalClearSelection: 'agentProposal.clearSelection',
   agentProposalSwitchSite: 'agentProposal.switchSite',
   bookingRequestAccept: 'bookingRequest.accept',
+  bookingRequestAcceptSeparate: 'bookingRequest.acceptSeparate',
   bookingRequestReschedule: 'bookingRequest.reschedule',
   bookingRequestReject: 'bookingRequest.reject',
   vehicleOpen: 'vehicle.open',

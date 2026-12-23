@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { CalendarCheck, CalendarClock, CalendarX } from 'lucide-react'
+import { CalendarCheck, CalendarClock, CalendarPlus, CalendarX } from 'lucide-react'
 
 import { can } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -9,7 +9,12 @@ import { buildActionDialogHref } from './use-action-dialog-param'
 import { sanitizeActionIdSegment } from './work-order-row-actions'
 
 /** One open request as the actions see it; the label names it in Cmd+K. */
-export type BookingRequestActionItem = { id: string; label: string }
+export type BookingRequestActionItem = {
+  id: string
+  label: string
+  /** AUT-3776: the plate has a live order on other days, so a second appointment can be booked. */
+  separateAllowed?: boolean
+}
 
 export type BookingRequestsActionRecord = { id: string; requests: BookingRequestActionItem[] }
 
@@ -18,6 +23,7 @@ export type BookingRequestActionContext = {
   navigate: NavigateFunction
   page?: {
     accept: (requestId: string) => void
+    acceptSeparate: (requestId: string) => void
     reschedule: (requestId: string) => void
     reject: (requestId: string) => void
   }
@@ -36,17 +42,26 @@ export function bookingRequestActionId(parentId: string, requestId: string): str
 
 function decisionAction(
   t: TFunction<'workshop'>,
-  spec: { id: string; label: string; icon: BookingRequestActionDefinition['icon']; open: 'accept' | 'reschedule' | 'reject' },
+  spec: {
+    id: string
+    label: string
+    icon: BookingRequestActionDefinition['icon']
+    open: 'accept' | 'acceptSeparate' | 'reschedule' | 'reject'
+    /** The requests the action applies to; all open ones by default. */
+    applies?: (request: BookingRequestActionItem) => boolean
+  },
 ): BookingRequestActionDefinition {
+  const requestsOf = (record: BookingRequestsActionRecord) =>
+    spec.applies ? record.requests.filter(spec.applies) : record.requests
   return {
     id: spec.id,
     kind: 'dialog',
     label: spec.label,
     icon: spec.icon,
     isAllowed: (access) => can(access, 'online_booking.request.decide'),
-    isEnabled: (record) => record.requests.length > 0,
+    isEnabled: (record) => requestsOf(record).length > 0,
     children: (record): Child[] =>
-      record.requests.map((request) => {
+      requestsOf(record).map((request) => {
         const id = bookingRequestActionId(spec.id, request.id)
         return {
           id,
@@ -69,6 +84,13 @@ export function createBookingRequestActions(t: TFunction<'workshop'>): BookingRe
       label: t('registryActions.bookingRequestAccept'),
       icon: CalendarCheck,
       open: 'accept',
+    }),
+    decisionAction(t, {
+      id: ENTITY_ACTION_IDS.bookingRequestAcceptSeparate,
+      label: t('registryActions.bookingRequestAcceptSeparate'),
+      icon: CalendarPlus,
+      open: 'acceptSeparate',
+      applies: (request) => request.separateAllowed === true,
     }),
     decisionAction(t, {
       id: ENTITY_ACTION_IDS.bookingRequestReschedule,
