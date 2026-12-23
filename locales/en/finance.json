@@ -1420,7 +1420,8 @@
       },
       "toBeforeFrom": "To is before From.",
       "account": "Account",
-      "allAccounts": "All accounts"
+      "allAccounts": "All accounts",
+      "toggle": "Filter"
     },
     "ignoreDialog": {
       "title": "Reason for ignoring",
@@ -1457,7 +1458,11 @@
       "gapHint": "Booking days are missing between statements.",
       "loadMore": "Load more",
       "unknownUser": "Unknown",
-      "account": "Account {{iban}}"
+      "account": "Account {{iban}}",
+      "gapShort": "Gap",
+      "accountCount_one": "{{count}} account",
+      "accountCount_other": "{{count}} accounts",
+      "summaryUntil": "As of {{date}}"
     },
     "accounting": {
       "open": "Reconciliation export",
