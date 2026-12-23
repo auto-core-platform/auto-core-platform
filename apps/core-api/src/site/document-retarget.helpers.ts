@@ -119,14 +119,15 @@ export async function lockLegalEntityAndAssertActive(
   throw new NotFoundException('Legal entity not found');
 }
 
-export async function lockSitesAndAssertActive(
+/** Locks the site rows until the transaction ends, in one global order. */
+export async function lockSites(
   tx: Prisma.TransactionClient,
   tenantId: string,
   siteIds: string[],
-): Promise<void> {
+): Promise<Array<{ id: string; is_active: boolean }>> {
   const sorted = Array.from(new Set(siteIds.filter(Boolean))).sort();
   if (sorted.length === 0) {
-    return;
+    return [];
   }
 
   // eslint-disable-next-line no-restricted-syntax -- Ruling 41 site lock order
@@ -146,7 +147,15 @@ export async function lockSitesAndAssertActive(
       'Target site not found in this tenant',
     );
   }
+  return lockedSites;
+}
 
+export async function lockSitesAndAssertActive(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteIds: string[],
+): Promise<void> {
+  const lockedSites = await lockSites(tx, tenantId, siteIds);
   const inactive = lockedSites.find((s) => !s.is_active);
   if (inactive) {
     throw new UnprocessableEntityException('Target site is inactive');

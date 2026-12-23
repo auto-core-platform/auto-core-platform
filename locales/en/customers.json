@@ -281,7 +281,7 @@
     "legacyOpenItemsOverdue": "({{overdue}} overdue)",
     "legacyOpenItemsDetail_one": "{{count}} item, {{overdue}} overdue, as of {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} items, {{overdue}} overdue, as of {{date}}",
-    "legacyOverdueFlag": "Legacy system: overdue items – check with accounting",
+    "overdueInvoicesHint": "Overdue invoices – check with accounting",
     "receivablesBadge": "Open {{open}} / of which overdue {{overdue}}",
     "receivablesBadgeOpen": "Open {{open}}",
     "receivablesBadgeLink": "{{amounts}} – show open items",
@@ -465,8 +465,15 @@
       "withdraw": "Withdraw request",
       "signedPdf": "Proof PDF"
     },
+    "template": {
+      "setUp": "Set up template",
+      "askAdmin": "Ask an administrator"
+    },
     "reasons": {
-      "noTemplate": "No published template for this customer type",
+      "noTemplate": {
+        "PRIVATE": "No template is published for private customers",
+        "COMPANY": "No template is published for business customers"
+      },
       "noConnection": "No autosign connection for this company",
       "paused": "autosign connection paused",
       "noTablet": "No active tablet",
