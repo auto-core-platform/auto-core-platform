@@ -1,5 +1,5 @@
 /** Version of the permission catalogue. Raise it with every added, renamed or removed identifier. */
-export const PERMISSION_CATALOGUE_VERSION = 13;
+export const PERMISSION_CATALOGUE_VERSION = 14;
 
 /**
  * Operation-based permission identifiers (ADR-0034 section 1): `[id, German (de-AT) label, English label]`.
@@ -432,6 +432,16 @@ const DEFINITIONS = [
   ],
   ['loaner.booking.return', 'Leihwagen zurücknehmen', 'Return loaner'],
   ['loaner.booking.update', 'Leihwagenbuchung ändern', 'Edit loaner booking'],
+  [
+    'loaner.driver_record.read',
+    'Aufbewahrte Lenkerdaten ansehen',
+    'View retained driver data',
+  ],
+  [
+    'loaner.driver_record.update',
+    'Sperrvermerk für Lenkerdaten setzen',
+    'Set hold on retained driver data',
+  ],
   ['loaner.vehicle.create', 'Leihwagen anlegen', 'Create loaner vehicle'],
   ['loaner.vehicle.delete', 'Leihwagen löschen', 'Delete loaner vehicle'],
   [

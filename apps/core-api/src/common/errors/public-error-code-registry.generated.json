@@ -862,6 +862,19 @@
         "existingCustomerName"
       ]
     },
+    "CUSTOMER_ERASE_LOANER_OUT": {
+      "public": true,
+      "params": [
+        "plates",
+        "reservations"
+      ]
+    },
+    "CUSTOMER_ERASE_OPEN_RESERVATIONS": {
+      "public": true,
+      "params": [
+        "reservations"
+      ]
+    },
     "CUSTOMER_HAS_ACTIVE_REFERENCES": {
       "public": true,
       "params": []

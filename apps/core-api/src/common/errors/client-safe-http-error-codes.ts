@@ -213,6 +213,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_VEHICLE_OVERDUE',
   'LOANER_ORDER_CUSTOMER_MISMATCH',
   'LOANER_ORDER_NOT_OPEN',
+  'CUSTOMER_ERASE_LOANER_OUT',
+  'CUSTOMER_ERASE_OPEN_RESERVATIONS',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'PLATFORM_TENANT_SLUG_TAKEN',
   // AUT-1505: the login screen explains a deactivated tenant.
@@ -1681,6 +1683,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED: ['lastOdometer'],
   // Names the customer holding the vehicle that cannot join the loaner fleet.
   LOANER_VEHICLE_CUSTOMER_OWNED: ['ownerName'],
+  // AUT-3987: names the loaner plates the customer still has, and the reservations to be cancelled.
+  CUSTOMER_ERASE_LOANER_OUT: ['plates', 'reservations'],
+  CUSTOMER_ERASE_OPEN_RESERVATIONS: ['reservations'],
   // Names the existing fleet row that already holds the vehicle.
   LOANER_VEHICLE_ALREADY_IN_FLEET: ['displayName'],
   LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
