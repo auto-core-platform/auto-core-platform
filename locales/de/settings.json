@@ -1208,6 +1208,7 @@
       "InventoryCount": "Inventur",
       "Invoice": "Rechnung",
       "InvoiceItem": "Rechnungsposition",
+      "CreditNote": "Gutschrift",
       "LaborCategory": "Arbeitskategorie",
       "LaborEntry": "Arbeitszeit",
       "LaborEntryCorrection": "Korrektur Arbeitszeit",
