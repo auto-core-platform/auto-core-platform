@@ -11,31 +11,42 @@ import {
 } from '@/features/actions/customer-privacy-actions'
 import { ENTITY_ACTION_IDS as ids } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
-import { openSignedPrivacyPdf } from './use-customer-privacy-handlers'
+import { openPrivacyDocument, openSignedPrivacyPdf } from './use-customer-privacy-handlers'
 
-/** "Nachweis-PDF" of one signature request: the registered action, so the link is also reachable by Strg+K. */
+/** The proof of one signature (autosign request or paper receipt): a registered action, so it is also in Strg+K. */
 export function PrivacyEvidenceButton({
   customerId,
   state,
   requestId,
+  paperReceiptId,
 }: {
   customerId: string
   state: PrivacyControllerState
-  requestId: string
+  requestId?: string
+  paperReceiptId?: string
 }) {
   const { t } = useTranslation('customers')
   const access = useAccess()
   const navigate = useNavigate()
   const actions = useMemo(() => createCustomerPrivacyActions(t), [t])
-  const record = useMemo<CustomerPrivacyRecord>(() => ({ customerId, state, options: null, pdfRequestId: requestId }), [customerId, requestId, state])
+  const record = useMemo<CustomerPrivacyRecord>(
+    () => ({ customerId, state, options: null, pdfRequestId: requestId, paperReceiptId }),
+    [customerId, paperReceiptId, requestId, state],
+  )
   const context = useMemo<CustomerPrivacyContext>(
-    () => ({ page: { openSignedPdf: (id) => openSignedPrivacyPdf(id, t) }, navigate: (href) => void navigate(href) }),
-    [navigate, t],
+    () => ({
+      page: {
+        openSignedPdf: (id) => openSignedPrivacyPdf(id, t),
+        openPaperProof: (id) => openPrivacyDocument(customerId, { kind: 'paper', receiptId: id }, t),
+      },
+      navigate: (href) => void navigate(href),
+    }),
+    [customerId, navigate, t],
   )
   return (
     <RegistryActionByIdButton
       definitions={actions}
-      actionId={ids.customerPrivacySignedPdf}
+      actionId={paperReceiptId ? ids.customerPrivacyPaperProof : ids.customerPrivacySignedPdf}
       record={record}
       runContext={context}
       access={access}

@@ -8,6 +8,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { invoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { shorteningSaveErrorMessage } from '@/lib/vehicle-sale-warranty'
 import type { VehicleSaleDraft } from './useVehicleSaleAutosave'
+import { holdsForInvalidDate } from '@/components/ui/date-guard'
 
 /** Invoices the sale once every edit still in flight is saved; `isFinalizing` locks the form meanwhile. */
 export function useVehicleSaleInvoicing() {
@@ -35,7 +36,7 @@ export function useVehicleSaleInvoicing() {
     tradeInRef: RefObject<VehicleSaleTradeInHandle | null>,
   ) => {
     const { saleId } = draft
-    if (!saleId || finalizingRef.current) return
+    if (!saleId || finalizingRef.current || holdsForInvalidDate()) return
     finalizingRef.current = true
     setIsFinalizing(true)
     try {

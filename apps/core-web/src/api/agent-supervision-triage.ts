@@ -1,6 +1,6 @@
 import { i18n } from '@/lib/i18n'
 import { useEffect } from 'react'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { useAuthSession } from './auth-session'
 import { fetchJsonWithAuth } from './api-error'
@@ -122,4 +122,28 @@ export function useAgentSupervisionTriage(
     fetchNextPage,
     isFetchNextPageError,
   }
+}
+
+type MarkTriageSeenBody = components['schemas']['MarkSupervisionTriageSeenDto']
+
+/** Marks a hint as seen for the whole team; the list reloads either way. */
+export function useMarkTriageSeen() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['agent-supervision', 'triage', 'mark-seen'],
+    mutationFn: async (body: MarkTriageSeenBody) => {
+      const response = await fetchWithAuth('/api/agent-supervision/triage/seen', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      // 404: someone else marked it or the case is closed; the reload removes the card.
+      if (!response.ok && response.status !== 404) {
+        throw new Error(
+          await getErrorMessage(response, i18n.t('agent:approvals.seen.failed')),
+        )
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: agentSupervisionTriageKeys.all }),
+  })
 }

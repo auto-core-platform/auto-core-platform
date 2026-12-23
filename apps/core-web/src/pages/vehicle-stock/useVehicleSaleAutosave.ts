@@ -11,6 +11,7 @@ import { ClientValidationError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
 import { shorteningSaveErrorMessage } from '@/lib/vehicle-sale-warranty'
 import { storedSaleSerialized, type VehicleSaleDraftFacts } from './vehicle-sale-draft'
+import { scheduleWhenDatesValid } from '@/components/ui/date-guard'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
 
@@ -201,8 +202,8 @@ export function useVehicleSaleAutosave({
     if (!enabled) return
     const serialized = JSON.stringify(facts)
     if (serialized === lastSavedSerialized.current) return
-    const handle = window.setTimeout(() => {
-      saveTimer.current = null
+    let handle: number | null = null
+    const cancel = scheduleWhenDatesValid(() => {
       const saveRequest = persistSaleFacts(facts, serialized)
       pendingSave.current = saveRequest
       void saveRequest
@@ -210,10 +211,12 @@ export function useVehicleSaleAutosave({
         .finally(() => {
           if (pendingSave.current === saveRequest) pendingSave.current = null
         })
-    }, AUTO_SAVE_DEBOUNCE_MS)
-    saveTimer.current = handle
+    }, AUTO_SAVE_DEBOUNCE_MS, (next) => {
+      handle = next
+      saveTimer.current = next
+    })
     return () => {
-      window.clearTimeout(handle)
+      cancel()
       if (saveTimer.current === handle) saveTimer.current = null
     }
   }, [enabled, facts, saleId, lastSavedSerialized, persistSaleFacts, t])

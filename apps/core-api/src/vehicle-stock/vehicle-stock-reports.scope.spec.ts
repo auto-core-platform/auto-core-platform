@@ -28,6 +28,7 @@ describe('VehicleStockReportsService MCP scope', () => {
     },
     invoice: { aggregate: jest.fn() },
     creditNote: { findMany: jest.fn() },
+    site: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const tenantContext = { getTenantId: jest.fn().mockResolvedValue(TENANT_A) };
   const siteContext = {

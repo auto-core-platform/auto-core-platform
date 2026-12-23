@@ -1,6 +1,7 @@
 import { assertCustomerNamePresent } from '../customer/customer-name.validation.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
+import { UNKNOWN_VEHICLE_YEAR } from '../vehicle/vehicle-incomplete.util.js';
 import {
   normalizePlate,
   withPlateNormalized,
@@ -139,7 +140,7 @@ export async function createNewIntakeVehicle(
         make: dto.make,
         make_brand_id: await resolveVehicleMakeBrandId(tx, tenantId, dto.make),
         model: dto.model,
-        year: dto.year,
+        year: dto.year ?? UNKNOWN_VEHICLE_YEAR,
       }),
       select: { id: true },
     });

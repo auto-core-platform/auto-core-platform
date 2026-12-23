@@ -734,6 +734,9 @@ describe('useWorkshopKpiUrlState writes', () => {
     ['to', '2026-12-02'],
     ['siteId', 'site-2'],
     ['groupBy', 'month'],
+    ['compare', 'month'],
+    ['period', 'week'],
+    ['metric', 'sold'],
   ] as const)('writes %s into the URL and reads it back', (key, value) => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <MemoryRouter initialEntries={['/workshop/reports/kpis?from=2026-12-01&to=2026-12-06']}>{children}</MemoryRouter>
@@ -742,6 +745,16 @@ describe('useWorkshopKpiUrlState writes', () => {
     act(() => result.current.state.update(key, value))
     expect(new URLSearchParams(result.current.search).get(key)).toBe(value)
     expect(result.current.state[key]).toBe(value)
+  })
+})
+
+describe('useWorkshopKpiUrlState fallbacks (AUT-2873)', () => {
+  it('ignores unknown comparison, period and metric values', () => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MemoryRouter initialEntries={['/workshop/reports/kpis?compare=x&period=x&metric=x']}>{children}</MemoryRouter>
+    )
+    const { result } = renderHook(() => useWorkshopKpiUrlState(), { wrapper })
+    expect(result.current).toMatchObject({ compare: 'previous', period: 'range', metric: 'utilisation' })
   })
 })
 
