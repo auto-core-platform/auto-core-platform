@@ -17370,6 +17370,8 @@ export interface components {
             /** @description False until CUSTOMER_ESTIMATE_SEND_ENABLED is on (legal copy approval pending). Sending is refused with 503 while false. */
             send_enabled: boolean;
             overrun_threshold_pct: string;
+            /** @description Gross total of the order lines as they are now, i.e. what sending the draft or a new version would freeze (AUT-3874). */
+            live_total_gross: string;
             /** @description Gross total of the order now, priced like the approved version. Null while no version is approved. */
             current_total_gross: string | null;
             /** @description Deviation of the current gross total from the approved gross total in percent, one decimal. Null while no version is approved. */
@@ -17608,6 +17610,8 @@ export interface components {
         SendWorkshopEstimateVersionDto: {
             /** @default false */
             notifyCustomerByEmail: boolean;
+            /** @example 300.00 */
+            expectedTotalGross?: string;
             signature?: components["schemas"]["EstimateSignatureInputDto"];
         };
         AutosignClientDto: {
@@ -24763,6 +24767,11 @@ export interface components {
             status: "ACTIVE" | "REVOKED";
             /** @description True while the previous secret is still accepted after a rotation. */
             previousSecretActive: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the previous secret is still accepted. Null when only one secret is active.
+             */
+            previousSecretExpiresAt: string | null;
             /** Format: date-time */
             createdAt: string;
             createdByEmail: string | null;
@@ -24813,6 +24822,11 @@ export interface components {
             status: "ACTIVE" | "REVOKED";
             /** @description True while the previous secret is still accepted after a rotation. */
             previousSecretActive: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the previous secret is still accepted. Null when only one secret is active.
+             */
+            previousSecretExpiresAt: string | null;
             /** Format: date-time */
             createdAt: string;
             createdByEmail: string | null;
@@ -24829,6 +24843,10 @@ export interface components {
             disabledAt: string | null;
             /** @description Signing secret (`whsec_...`). Shown once, at create and rotate. It cannot be read again. */
             secret: string;
+        };
+        RotateWebhookSecretDto: {
+            /** @description Required while the previous secret is still accepted: confirms that it stops working now. Without it the rotation is refused with `WEBHOOK_SECRET_LIMIT_REACHED`. */
+            invalidatePreviousSecret?: boolean;
         };
         WebhookTestPingResponseDto: {
             delivered: boolean;
@@ -24849,6 +24867,11 @@ export interface components {
             status: "ACTIVE" | "REVOKED";
             /** @description True while the previous secret is still accepted after a rotation. */
             previousSecretActive: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the previous secret is still accepted. Null when only one secret is active.
+             */
+            previousSecretExpiresAt: string | null;
             /** Format: date-time */
             createdAt: string;
             createdByEmail: string | null;
@@ -44937,7 +44960,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RotateWebhookSecretDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {
