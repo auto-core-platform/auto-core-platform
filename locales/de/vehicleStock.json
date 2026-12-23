@@ -670,6 +670,13 @@
     "by": "(von {{name}})",
     "untilShort": "bis {{date}}",
     "depositLine": "Anzahlung {{amount}}",
+    "previousDeposit": "vorher {{amount}}",
+    "conflict": {
+      "taken": "Inzwischen für {{name}} reserviert.",
+      "takenBy": "Inzwischen für {{name}} reserviert (von {{seller}}).",
+      "released": "Reservierung inzwischen aufgehoben.",
+      "continue": "Weiter"
+    },
     "history": "Verlauf",
     "events": {
       "RESERVED": "Reserviert für {{name}}",

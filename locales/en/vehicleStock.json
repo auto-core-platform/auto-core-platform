@@ -670,6 +670,13 @@
     "by": "(by {{name}})",
     "untilShort": "until {{date}}",
     "depositLine": "Deposit {{amount}}",
+    "previousDeposit": "before {{amount}}",
+    "conflict": {
+      "taken": "Meanwhile reserved for {{name}}.",
+      "takenBy": "Meanwhile reserved for {{name}} (by {{seller}}).",
+      "released": "Reservation was released meanwhile.",
+      "continue": "Continue"
+    },
     "history": "History",
     "events": {
       "RESERVED": "Reserved for {{name}}",

@@ -125,6 +125,46 @@ describe('DataImportSettingsTab resume from ?job', () => {
     ).toBeInTheDocument()
   })
 
+  it.each([
+    { entity: 'VEHICLE', undoable: true },
+    { entity: 'LEGACY_INVOICE', undoable: false },
+  ] as const)(
+    'says what a failed $entity apply wrote, undo hint: $undoable',
+    async ({ entity, undoable }) => {
+      const job: ImportJob = {
+        ...failedApplyJob('IMPORT_APPLY_FAILED'),
+        id: 'job-resume-1',
+        entity_type: entity,
+        written: { create: 2, update: 1 },
+        undoable,
+      }
+      installImportApiMocks({ dryRunJob: job })
+      mockResumedJob(job)
+
+      renderImportSettingsTab({ initialEntries: [RESUME_URL] })
+
+      const line = await screen.findByTestId('import-failed-written')
+      const counts = di.result.written.replace('{{created}}', '2').replace('{{updated}}', '1')
+      expect(line.textContent).toBe(undoable ? `${counts} ${di.result.writtenUndoHint}` : counts)
+    },
+  )
+
+  it('claims nothing was written for a failed dry run with planned totals', async () => {
+    const job: ImportJob = {
+      ...failedApplyJob('IMPORT_APPLY_FAILED'),
+      id: 'job-resume-1',
+      totals: { rows: 600, create: 500, update: 0, skip: 0, error: 0 },
+      written: null,
+    }
+    installImportApiMocks({ dryRunJob: job })
+    mockResumedJob(job)
+
+    renderImportSettingsTab({ initialEntries: [RESUME_URL] })
+
+    expect(await screen.findByText(di.result.failed)).toBeInTheDocument()
+    expect(screen.queryByTestId('import-failed-written')).toBeNull()
+  })
+
   it('applies a resumed dry run without re-uploading the file', async () => {
     const job: ImportJob = { ...customerDryRunJob, id: 'job-resume-1' }
     const { apply } = installImportApiMocks({ dryRunJob: job })
