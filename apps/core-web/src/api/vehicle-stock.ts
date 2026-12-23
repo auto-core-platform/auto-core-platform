@@ -57,6 +57,7 @@ export const vehicleStockKeys = {
   detail: (id: string) => [...vehicleStockKeys.all, 'detail', id] as const,
   purchases: () => [...vehicleStockKeys.all, 'purchases'] as const,
   purchase: (id: string) => [...vehicleStockKeys.purchases(), id] as const,
+  purchaseReversal: (id: string) => [...vehicleStockKeys.purchases(), id, 'reversal'] as const,
   sale: (id: string) => [...vehicleStockKeys.all, 'sales', id] as const,
   saleReversal: (id: string) => [...vehicleStockKeys.all, 'sales', id, 'reversal'] as const,
   stockAgeReport: (filters: VehicleStockAgeReportFilters) =>
@@ -286,6 +287,10 @@ export type VehicleReservationEntry = {
   customer_name: string | null
   previous_customer_name: string | null
   reserved_until: string | null
+  /** Deposit after this step (null once released). */
+  deposit?: string | null
+  /** Deposit the reservation held before this step. */
+  previous_deposit?: string | null
   note: string | null
 }
 
@@ -460,6 +465,9 @@ export type PatchVehiclePurchaseInput = Partial<Omit<CreateVehiclePurchaseInput,
 export type PatchVehicleStockInput = {
   location_id?: string | null
   reserved_for_customer_id?: string | null
+  /** The reservation the screen showed; a write that no longer matches is refused (409). */
+  expected_reserved_for_customer_id?: string | null
+  expected_reserved_at?: string | null
   reserved_until?: string | null
   reservation_note?: string | null
   reservation_deposit?: number | null
@@ -726,6 +734,41 @@ export function useDeleteVehiclePurchase() {
       return id
     },
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
+    },
+  })
+}
+
+export type VehiclePurchaseReversalStatus = components['schemas']['VehiclePurchaseReversalStatusDto']
+
+/** Whether a received purchase may be cancelled, and why not (AUT-3576). */
+export function useVehiclePurchaseReversal(purchaseId: string, enabled: boolean) {
+  return useQuery<VehiclePurchaseReversalStatus>({
+    // Below the vehicle-stock root: stock and sale mutations refresh it.
+    queryKey: vehicleStockKeys.purchaseReversal(purchaseId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`/api/vehicle-purchases/${purchaseId}/reversal`)
+      if (!response.ok) await parseError(response, 'Failed to check the purchase cancellation')
+      return response.json() as Promise<VehiclePurchaseReversalStatus>
+    },
+    enabled,
+  })
+}
+
+export function useReverseVehiclePurchase() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'purchase', 'reverse'],
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      const response = await fetchWithAuth(`/api/vehicle-purchases/${id}/reverse`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      })
+      if (!response.ok) await parseError(response, 'Failed to cancel vehicle purchase')
+      return response.json() as Promise<VehiclePurchaseReversalStatus>
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
     },
   })

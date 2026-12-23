@@ -56,13 +56,17 @@ import {
   RESERVATION_AUDIT_ENTITY,
   RESERVATION_EXPIRED_FILTER,
   customerDisplayName,
+  expectedReservationWhere,
   expiredReservationWhere,
   mapReservationHistory,
   reservationHistoryCustomerIds,
   reservationAuditParams,
+  reservationChangedError,
   reservationColumns,
   reservationEvent,
+  reservationMatches,
   reservationSnapshot,
+  type ExpectedReservation,
 } from './vehicle-reservation.js';
 import type { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
 import { syncVehicleListingContentHashWhenStockCycleExists } from '../vehicle/listing/vehicle-listing-hash-sync.js';
@@ -425,7 +429,11 @@ function applyReservationUpdate(
   data: Prisma.VehicleUncheckedUpdateManyInput,
   currentStatus: VehicleStockStatus | null,
   reservedCustomerId?: string | null,
+  expected: ExpectedReservation = {},
 ): void {
+  if (reservedCustomerId !== undefined) {
+    Object.assign(where, expectedReservationWhere(expected));
+  }
   if (reservedCustomerId === null) {
     data.reserved_for_customer_id = null;
     if (currentStatus === VehicleStockStatus.RESERVED) {
@@ -489,6 +497,7 @@ export function buildPatchUpdateData(
     data,
     vehicle.stock_status,
     dto.reserved_for_customer_id,
+    dto,
   );
 
   return { where, data };
@@ -739,10 +748,7 @@ export class VehicleStockQueryService {
         ...toGewaehrleistungReadFields(sale, viennaIsoDay(new Date())),
       })),
       // Only the current stock cycle counts, as at sale finalize (AUT-2946).
-      cost_basis: costBasisOfCurrentCycle(
-        vehicle.ledger_entries,
-        vehicle.stock_received_at,
-      ),
+      cost_basis: costBasisOfCurrentCycle(vehicle.ledger_entries),
     };
   }
 
@@ -883,12 +889,34 @@ export class VehicleStockQueryService {
         });
 
     if (updated.count === 0) {
+      await this.assertReservationUnchanged(tenantId, vehicleId, dto);
       throw new ConflictException(
         'Vehicle status changed concurrently and cannot be patched',
       );
     }
 
     return this.detail(vehicleId);
+  }
+
+  /** A refused reservation write names the reservation that got there first. */
+  private async assertReservationUnchanged(
+    tenantId: string,
+    vehicleId: string,
+    dto: PatchVehicleStockDto,
+  ): Promise<void> {
+    if (dto.reserved_for_customer_id === undefined) return;
+    const current = await this.prisma.vehicle.findFirst({
+      where: { id: vehicleId, tenant_id: tenantId },
+      select: {
+        reserved_for_customer_id: true,
+        reserved_at: true,
+        reserved_for_customer: { select: RESERVED_CUSTOMER_SELECT },
+        reserved_by: { select: RESERVED_BY_SELECT },
+      },
+    });
+    if (current && !reservationMatches(current, dto)) {
+      throw reservationChangedError(current);
+    }
   }
 
   /** Names of the reservation history actors, read per tenant at read time (the audit row stores only the user id). */

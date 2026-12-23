@@ -966,6 +966,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_NUMBER_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CUSTOM_FIELD_PURPOSE_REQUIRED": {
       "public": true,
       "params": []
@@ -1214,6 +1218,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_PDF_NOT_GENERATED": {
       "public": true,
       "params": []
@@ -1247,6 +1255,10 @@
       "params": []
     },
     "ESTIMATE_SEND_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_TOTAL_CHANGED": {
       "public": true,
       "params": []
     },
@@ -1838,6 +1850,10 @@
       "params": []
     },
     "IMPORT_MATCHED_BY_PLATE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_MILEAGE_INVALID": {
       "public": true,
       "params": []
     },
@@ -3933,6 +3949,12 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_STALE": {
+      "public": true,
+      "params": [
+        "changedBy"
+      ]
+    },
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": []
@@ -4134,6 +4156,14 @@
       "params": []
     },
     "SITE_DEACTIVATION_BLOCKED": {
+      "public": true,
+      "params": []
+    },
+    "SITE_MEMBERSHIP_OWNER_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "SITE_MEMBERSHIP_OWN_LAST_SITE": {
       "public": true,
       "params": []
     },
@@ -4776,6 +4806,10 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_FIELD_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_FIELD_TOO_LONG": {
       "public": true,
       "params": []
@@ -4844,6 +4878,10 @@
       "params": []
     },
     "VEHICLE_MODEL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOTICE_CAMPAIGN_DUPLICATE": {
       "public": true,
       "params": []
     },
@@ -4935,6 +4973,26 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PURCHASE_REVERSAL_IN_PREP": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_RESERVED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_TRADE_IN": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": {
       "public": true,
       "params": [
@@ -4968,6 +5026,15 @@
       "public": true,
       "params": [
         "maxYear"
+      ]
+    },
+    "VEHICLE_RESERVATION_CHANGED": {
+      "public": true,
+      "params": [
+        "customerId",
+        "customerName",
+        "reservedByName",
+        "reservedAt"
       ]
     },
     "VEHICLE_SALE_CUSTOMER_BLOCKED": {
@@ -5058,7 +5125,18 @@
         "itemNo"
       ]
     },
+    "VENDOR_CHANGED_CONFLICT": {
+      "public": true,
+      "params": [
+        "changedBy",
+        "fields"
+      ]
+    },
     "VENDOR_COUNTRY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_EMAIL_IN_USE": {
       "public": true,
       "params": []
     },
@@ -5143,6 +5221,10 @@
       "public": true,
       "params": []
     },
+    "WEBHOOK_SECRET_LIMIT_REACHED": {
+      "public": true,
+      "params": []
+    },
     "WEBHOOK_URL_NOT_ALLOWED": {
       "public": true,
       "params": []
@@ -5177,6 +5259,19 @@
         "orderNumber",
         "startAt",
         "endAt"
+      ]
+    },
+    "WORKSHOP_BOARD_ASSIGNMENT_CHANGED": {
+      "public": true,
+      "params": [
+        "orderNumber",
+        "assignee"
+      ]
+    },
+    "WORKSHOP_BOARD_ASSIGNMENT_REMOVED": {
+      "public": true,
+      "params": [
+        "orderNumber"
       ]
     },
     "WORKSHOP_BOARD_BAY_INACTIVE": {
@@ -5216,6 +5311,10 @@
       "params": []
     },
     "WORKSHOP_BREAK_OUTSIDE_HOURS": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CANCEL_NOTICE_UNAVAILABLE": {
       "public": true,
       "params": []
     },
@@ -5340,6 +5439,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_NOT_CANCELLABLE": {
       "public": true,
       "params": []
@@ -5355,6 +5458,12 @@
     "WORKSHOP_ORDER_NOT_OPEN": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_ORDER_ODOMETER_LOWER": {
+      "public": true,
+      "params": [
+        "lastOdometer"
+      ]
     },
     "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
       "public": true,

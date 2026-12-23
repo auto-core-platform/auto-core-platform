@@ -137,7 +137,6 @@
         "outstanding": "Outstanding"
       },
       "vehicle": "Vehicle",
-      "workshopOrder": "Workshop order",
       "salesOrder": "Sales order"
     },
     "draft": {
@@ -168,12 +167,14 @@
       "noStreet": "No street provided",
       "emailLabel": "Email: {{email}}",
       "invoiceDate": "Invoice Date",
+      "setOnIssue": "Set when issued",
       "dueDate": "Due Date",
+      "dueDateHintLabel": "About the due date",
+      "dueDateHint": "Leave empty: the payment term counts from the issue date.",
       "supplyDate": "Supply date",
       "supplyDateTo": "Supply end (optional)",
       "supplyRangeInvalid": "End before start",
-      "dueBeforeInvoiceDate": "Due date not before invoice date",
-      "dateRequired": "Date required",
+      "dueBeforeInvoiceDate": "Due date is before the issue date",
       "subtotal": "Subtotal",
       "taxVat": "Tax (VAT)",
       "total": "Total",
@@ -200,10 +201,8 @@
         "price": "Price in line {{position}} is invalid",
         "taxRate": "Choose a VAT rate in line {{position}}",
         "totalNegative": "Total below 0 – use a credit note",
-        "date": "Invoice date is missing",
-        "dueDate": "Due date is missing",
         "supplyRange": "Supply period: end is before start",
-        "dueBeforeDate": "Due date before invoice date"
+        "dueBeforeDate": "Due date before issue date"
       }
     }
   },
@@ -295,7 +294,33 @@
       "lockedHint": "Lines can no longer be changed once invoiced. Corrections go through a credit note.",
       "discountLine": "Discount {{value}}",
       "subtotal": "Subtotal",
-      "discountTotal": "Total discount"
+      "discountTotal": "Total discount",
+      "createInvoiceBlocked": "Customer block: issuing will be refused",
+      "conflict": {
+        "title": "Order was changed",
+        "titleBy": "Order was changed by {{name}}",
+        "body": "New version loaded, your entries are kept.",
+        "save": "Save my changes",
+        "changed": "{{line}}: theirs {{values}}",
+        "removed": "{{line}}: removed by them",
+        "kept": "{{line}}: changed by them, kept",
+        "otherArticle": "different",
+        "noDiscount": "none",
+        "fields": {
+          "description": "Text",
+          "article": "Article",
+          "quantity": "Quantity",
+          "price": "Price",
+          "tax": "VAT",
+          "discount": "Discount"
+        }
+      },
+      "leave": {
+        "title": "Changes not saved",
+        "message": "Your lines are not saved yet.",
+        "stay": "Stay here",
+        "discard": "Discard and leave"
+      }
     },
     "create": {
       "backAria": "Go back",
@@ -328,7 +353,11 @@
       "total": "Total",
       "internalNotes": "Internal Notes",
       "addItem": "Add Item",
-      "stock": {"available": "{{count}} available", "none": "out of stock", "location": "Bin {{location}}"},
+      "stock": {
+        "available": "{{count}} available",
+        "none": "out of stock",
+        "location": "Bin {{location}}"
+      },
       "searchPartsBySku": "Search parts by SKU or Name...",
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
       "fieldAria": "{{field}}: {{label}}",
@@ -364,6 +393,11 @@
       "net": "Net",
       "tax": "VAT {{rate}} %",
       "gross": "Gross"
+    },
+    "block": {
+      "noNewOrder": "Full block: no new order",
+      "invoiceRefused": "The invoice cannot be issued",
+      "overrideNeeded": "Override the block and give a reason first"
     }
   },
   "invoiceEditor": {

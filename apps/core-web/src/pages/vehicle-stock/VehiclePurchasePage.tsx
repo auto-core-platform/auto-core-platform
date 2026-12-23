@@ -8,6 +8,7 @@ import { ArrowLeft } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { NumberField } from '@/components/vehicle-stock/NumberField'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { PurchaseVendorPicker } from './PurchaseVendorPicker'
@@ -35,6 +36,7 @@ import {
 } from './PurchaseRegistrationFields'
 import { PurchaseFieldError } from './PurchaseFieldError'
 import {
+  hasInvalidPurchaseNumber,
   purchaseFieldA11y,
   toPurchaseIdentity,
   validatePurchaseIdentity,
@@ -42,6 +44,7 @@ import {
 import { PurchaseLeaveDialog } from './use-purchase-leave-guard'
 import { usePurchaseRequiredState } from './use-purchase-required-state'
 import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAction'
+import { PurchaseReversalPanel } from './PurchaseReversalPanel'
 import { PurchaseVinField, usePurchaseVinInStock } from './PurchaseVinField'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
 import { usePurchaseAutosave } from './usePurchaseAutosave'
@@ -81,7 +84,7 @@ function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
   const year = Number(form.year)
   const purchase_price = Number(form.purchase_price)
   const identity = toPurchaseIdentity(form)
-  if (!identity || !year || !purchase_price) {
+  if (!identity || !year || !purchase_price || hasInvalidPurchaseNumber(form)) {
     return null
   }
   if (form.seller_type === 'VENDOR' && !form.vendor_id) return null
@@ -101,6 +104,19 @@ function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
 }
 
 type ExistingVehiclePurchase = NonNullable<ReturnType<typeof useVehiclePurchase>['data']>
+
+/** The form payload plus what the form does not edit, so a correction starts from the same data. */
+function correctionDraft(
+  payload: CreateVehiclePurchaseInput | null,
+  existing: ExistingVehiclePurchase | undefined,
+): CreateVehiclePurchaseInput | null {
+  if (!payload) return null
+  return {
+    ...payload,
+    engine_code: existing?.engine_code ?? undefined,
+    location_id: existing?.location_id ?? undefined,
+  }
+}
 
 function buildPurchaseFormFromExisting(existing: ExistingVehiclePurchase): PurchaseForm {
   return {
@@ -166,6 +182,7 @@ export default function VehiclePurchasePage() {
   const payload = useMemo(() => toPayload(form), [form])
   const identityErrors = useMemo(() => validatePurchaseIdentity(form), [form])
   const isDraft = !existing || existing.status === 'DRAFT'
+  const invalidNumber = hasInvalidPurchaseNumber(form)
   const onCreated = useCallback(
     (createdId: string) => {
       // Only the number and address of the page change; the form keeps what was typed meanwhile.
@@ -217,8 +234,9 @@ export default function VehiclePurchasePage() {
   const purchaseActions = useMemo(() => createVehiclePurchaseActions(t), [t])
 
   const purchaseRecord = useMemo(
-    () => ({ id: purchaseId, isDraft: isDraft && !vinInStockId }),
-    [isDraft, purchaseId, vinInStockId],
+    // An unclear number is not saved, so receiving would book the older stored one.
+    () => ({ id: purchaseId, isDraft: isDraft && !vinInStockId && !invalidNumber }),
+    [invalidNumber, isDraft, purchaseId, vinInStockId],
   )
   const purchaseRunContext = useMemo(() => ({ navigate, receive: receiveSaved }), [navigate, receiveSaved])
   const publishedActions = useMemo(
@@ -261,7 +279,7 @@ export default function VehiclePurchasePage() {
         actions={
           <>
             {saveStatus === 'saving' && <span className="text-sm text-muted-foreground">{t('shared.saving')}</span>}
-            {saveStatus === 'saved' && <span className="text-sm text-success">{t('shared.saved')}</span>}
+            {saveStatus === 'saved' && !invalidNumber && <span className="text-sm text-success">{t('shared.saved')}</span>}
             {saveStatus === 'error' && <span className="text-sm text-destructive">{t('shared.saveFailed')}</span>}
             <PurchaseReceiveAction
               action={purchaseActions.receive}
@@ -275,6 +293,8 @@ export default function VehiclePurchasePage() {
       />
 
       <PurchaseMissingHint hint={missingHint} />
+
+      <PurchaseReversalPanel purchaseId={purchaseId} purchase={existing} draft={correctionDraft(payload, existing)} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <label className="space-y-1 text-sm">
@@ -369,11 +389,11 @@ export default function VehiclePurchasePage() {
         </label>
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('purchase.mileage')}</span>
-          <Input
+          <NumberField
+            kind="integer"
             disabled={!isDraft}
-            type="number"
             value={form.mileage}
-            onChange={(event) => setForm((current) => ({ ...current, mileage: event.target.value }))}
+            onValueChange={(mileage) => setForm((current) => ({ ...current, mileage }))}
           />
         </label>
         <PurchasePriceField

@@ -312,6 +312,11 @@ export function canManageVehicleParties(access: Access | null | undefined): bool
   return can(access, 'vehicle.party.manage')
 }
 
+/** Who may enter a recall or campaign by hand. */
+export function canCreateVehicleCampaign(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.campaign.create')
+}
+
 /** Who may read the consent ledger and the privacy declaration card. */
 export function canReadCustomerConsent(access: Access | null | undefined): boolean {
   return can(access, 'customer.consent.read')

@@ -1,3 +1,5 @@
+import { parseLoanerKm } from "./loaner-km";
+
 export type LoanerProtocolErrors = {
   odometer?:
     | "odometerRequired"
@@ -17,7 +19,7 @@ export function isLoanerOdometerJump(
   raw: string,
   lastOdometer: number | null | undefined,
 ): boolean {
-  const value = parseRequiredNumber(raw);
+  const value = parseLoanerKm(raw);
   return (
     value !== null &&
     lastOdometer != null &&
@@ -43,9 +45,9 @@ export function validateLoanerProtocol(input: {
   jumpConfirmed?: boolean;
 }): LoanerProtocolErrors {
   const errors: LoanerProtocolErrors = {};
-  const odometer = parseRequiredNumber(input.odometer);
+  const odometer = parseLoanerKm(input.odometer);
   if (input.odometer.trim() === "") errors.odometer = "odometerRequired";
-  else if (odometer === null || odometer < 0 || !Number.isInteger(odometer))
+  else if (odometer === null)
     errors.odometer = "odometerInvalid";
   else if (input.minOdometer != null && odometer < input.minOdometer)
     errors.odometer = "odometerBelowOut";

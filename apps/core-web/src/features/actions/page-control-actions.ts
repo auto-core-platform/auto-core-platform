@@ -9,6 +9,8 @@ import {
   Star,
   Trash2,
   X,
+  Check,
+  Save,
 } from 'lucide-react'
 
 import { can, canAny } from '@/access/access'
@@ -71,6 +73,23 @@ export function createRetryCheckInCreateAction(
     paletteLabel: t('checkIn.actions.retryCreatePalette'),
     icon: RotateCw,
     isAllowed: (access) => can(access, 'workshop.check_in.create'),
+    isEnabled: (record) => record.enabled,
+    whenUnavailable: 'disable',
+    run: (_record, { run }) => run(),
+  }
+}
+
+/** `workOrder.confirmCheckInOdometer`: saves an odometer reading that is lower than the last one. */
+export function createConfirmCheckInOdometerAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderConfirmCheckInOdometer,
+    kind: 'run',
+    label: t('checkIn.odometer.confirm'),
+    paletteLabel: t('checkIn.odometer.confirmPalette'),
+    icon: Check,
+    isAllowed: (access) => can(access, 'workshop.check_in.edit'),
     isEnabled: (record) => record.enabled,
     whenUnavailable: 'disable',
     run: (_record, { run }) => run(),
@@ -145,6 +164,18 @@ export function createSalesOrderFinishAction(
     t('orders.create.done'),
     CircleCheck,
     (access) => can(access, 'sales.order.create'),
+  )
+}
+
+/** `salesOrder.saveOwnChanges`: saves the merged lines after another person changed the order. */
+export function createSalesOrderSaveOwnChangesAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return createFormAction(
+    ENTITY_ACTION_IDS.salesOrderSaveOwnChanges,
+    t('orders.detail.conflict.save'),
+    Save,
+    (access) => can(access, 'sales.order.update'),
   )
 }
 

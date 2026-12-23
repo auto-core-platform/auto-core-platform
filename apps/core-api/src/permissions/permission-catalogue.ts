@@ -714,6 +714,11 @@ const DEFINITIONS = [
   ['tyre.set.update', 'Reifensatz ändern', 'Edit tyre set'],
   ['tyre.settings.read', 'Reifeneinstellungen ansehen', 'View tyre settings'],
   ['tyre.settings.update', 'Reifeneinstellungen ändern', 'Edit tyre settings'],
+  [
+    'vehicle.campaign.create',
+    'Rückrufe und Kampagnen anlegen',
+    'Create recalls and campaigns',
+  ],
   ['vehicle.create', 'Fahrzeug anlegen', 'Create vehicle'],
   [
     'vehicle.identity.resolve',
@@ -789,6 +794,11 @@ const DEFINITIONS = [
     'vehicle_purchase.receive',
     'Fahrzeugankauf übernehmen',
     'Receive vehicle purchase',
+  ],
+  [
+    'vehicle_purchase.reverse',
+    'Eingebuchten Ankauf stornieren',
+    'Reverse received vehicle purchase',
   ],
   ['vehicle_purchase.update', 'Fahrzeugankauf ändern', 'Edit vehicle purchase'],
   [

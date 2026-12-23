@@ -29,6 +29,9 @@ const stored = {
 
 const clean = { pending: false, failed: false, unsavable: false }
 
+const input = (field: 'allowanceLabel' | 'vin' | 'make' | 'model' | 'year' | 'mileage') =>
+  screen.getByLabelText(deVehicleStock.sale.tradeIn[field], { exact: true })
+
 function renderStored() {
   const ref = createRef<VehicleSaleTradeInHandle>()
   render(<VehicleSaleTradeInSection ref={ref} saleId="sale-1" salePrice={14990} purchase={stored} editable customer={null} />)
@@ -39,12 +42,12 @@ describe('VehicleSaleTradeInSection unsaved state', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it.each([
-    ['a trailing space in the model', '500', '500 '],
-    ['decimals added to the allowance', '5000', '5000.00'],
-    ['the VIN retyped in lower case', 'WVWZZZ1JZXW000002', 'wvwzzz1jzxw000002'],
-  ])('has nothing to save after %s', async (_name, shown, typed) => {
+    ['a trailing space in the model', 'model', '500 '],
+    ['the allowance retyped without grouping', 'allowanceLabel', '5000'],
+    ['the VIN retyped in lower case', 'vin', 'wvwzzz1jzxw000002'],
+  ] as const)('has nothing to save after %s', async (_name, field, typed) => {
     const ref = renderStored()
-    fireEvent.change(screen.getByDisplayValue(shown), { target: { value: typed } })
+    fireEvent.change(input(field), { target: { value: typed } })
 
     expect(ref.current?.unsaved()).toEqual(clean)
     await act(() => ref.current!.flush())
@@ -52,18 +55,17 @@ describe('VehicleSaleTradeInSection unsaved state', () => {
   })
 
   it.each([
-    ['incomplete', '4000', ''],
-    ['empty', 'all', ''],
-  ])('lets flush wait for the running save when the form has become %s', async (_name, field, value) => {
+    ['incomplete', ['allowanceLabel']],
+    ['empty', ['allowanceLabel', 'vin', 'make', 'model', 'year', 'mileage']],
+  ] as const)('lets flush wait for the running save when the form has become %s', async (_name, emptied) => {
     let answer: (sale: unknown) => void = () => {}
     upsert.mockReturnValue(new Promise((resolve) => { answer = resolve }))
     const ref = renderStored()
-    fireEvent.change(screen.getByDisplayValue('5000'), { target: { value: '4000' } })
+    fireEvent.change(input('allowanceLabel'), { target: { value: '4000' } })
     let first: Promise<void> = Promise.resolve()
     await act(async () => { first = ref.current!.flush() })
 
-    const emptied = field === 'all' ? ['4000', 'WVWZZZ1JZXW000002', 'Fiat', '500', '2015', '90000'] : [field]
-    for (const shown of emptied) fireEvent.change(screen.getByDisplayValue(shown), { target: { value } })
+    for (const field of emptied) fireEvent.change(input(field), { target: { value: '' } })
     let settled = false
     let second: Promise<unknown> = Promise.resolve()
     await act(async () => {

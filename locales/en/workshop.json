@@ -193,15 +193,16 @@
       "done": "Done"
     },
     "statusWaitingHintAria": "Waiting hint",
-    "statusWaitingHint": "Waiting: parts missing or not picked, or customer approval open.",
+    "statusWaitingHint": "Waiting: estimate pending, parts missing, or paused for parts or customer. Appointments stay in Scheduled.",
     "unassigned": "Unassigned",
     "presence": {
       "present": "in since {{time}}",
       "paused": "On break",
       "atDoctor": "At doctor",
-      "onLeave": "On leave until {{date}}",
-      "onLeaveHalfDay": "On leave until {{date}} ({{part}})",
+      "onLeave": "Absent until {{date}}",
+      "onLeaveHalfDay": "Absent until {{date}} ({{part}})",
       "notPresent": "not in yet",
+      "leaveAssigned": "{{name}}: {{status}} – assigned",
       "absentAssigned": "{{name}} is absent ({{status}}). Assigned."
     },
     "loadError": {
@@ -268,7 +269,13 @@
       "readyOn": "done since {{date}}, {{time}}",
       "openOrder": "Open order {{orderNumber}}",
       "hintAria": "About “Done – ready for pickup”",
-      "info": "Completed, not yet invoiced. Cannot be assigned.",
+      "info": "Done, not handed over yet. Cannot be assigned.",
+      "invoice": {
+        "NONE": "No invoice",
+        "DRAFT": "Draft",
+        "OPEN": "Invoice open",
+        "PAID": "Paid"
+      },
       "open": "Open"
     },
     "search": {
@@ -627,6 +634,13 @@
     "tasksToggle": "Show or hide tasks",
     "runningSince": "Running since {{time}} ({{name}})",
     "paused": "Paused: {{reason}}",
+    "waitingReason": "Reason: {{reasons}}",
+    "waitingReasons": {
+      "estimatePending": "estimate pending",
+      "partsMissing": "parts missing",
+      "pausedParts": "paused: parts",
+      "pausedCustomer": "paused: customer"
+    },
     "pauseReasons": {
       "WAITING_PARTS": "waiting for parts",
       "WAITING_CUSTOMER": "waiting for customer",
@@ -811,7 +825,10 @@
       "durationHours": "{{hours}} h",
       "durationDay": "Full day",
       "durationNeedsStart": "Choose a start time first.",
-      "durationMinutes": "{{minutes}} min"
+      "durationMinutes": "{{minutes}} min",
+      "unknownBayTitle": "Bay not available",
+      "unknownBayDescription": "Not at {{site}}. Choose another or switch site.",
+      "unknownBayDescriptionNoSite": "Not at this site. Choose another bay."
     },
     "tyre": {
       "urgent": "Urgent",
@@ -1187,6 +1204,7 @@
     "onlineRequest": "Online request from {{date}}",
     "onlineRequestType": "Appointment type: {{type}}",
     "onlineRequestMessage": "Customer message: {{message}}",
+    "onlineRequestRequester": "Requested by {{who}}",
     "onlineRequestVehicle": "Customer's vehicle details: {{vehicle}}",
     "startCheckIn": "Vehicle check-in",
     "orderInfo": "Order info",
@@ -1211,6 +1229,24 @@
     },
     "callbackPhone": "Call back at",
     "approvalLimit": "Approval limit without call",
+    "intakeValues": {
+      "edit": "Change",
+      "add": "Add",
+      "save": "Save",
+      "saveAnyway": "Save anyway",
+      "clear": "Remove",
+      "saveFailed": "Saving failed",
+      "invalid": "Invalid value",
+      "lower": "Below the last reading ({{reading}})",
+      "history": {
+        "title": "Change history",
+        "empty": "No changes yet",
+        "loading": "Loading …",
+        "loadFailed": "History not loaded",
+        "retry": "Reload",
+        "unknown": "Unknown"
+      }
+    },
     "times": {
       "edit": "Change time",
       "invalid": "End must be after start",
@@ -1324,6 +1360,12 @@
     "sendEmail": "Send by email",
     "printHandOver": "Print and hand over",
     "sending": "Sending…",
+    "amount": "Version {{version}} · {{amount}} gross",
+    "blocked": {
+      "invalidField": "Invalid field in the line items.",
+      "saving": "Saving line items…",
+      "goToField": "Go to field"
+    },
     "genericError": "Could not send estimate.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Customer email is not confirmed for job communication.",
@@ -1333,6 +1375,7 @@
       "ESTIMATE_EMAIL_INCOMPLETE": "Email details are incomplete. Check customer and vehicle.",
       "ESTIMATE_APPROVAL_LINK_UNAVAILABLE": "Approval link cannot be created right now. Try again later.",
       "ESTIMATE_SEND_DISABLED": "Customer send is currently disabled.",
+      "ESTIMATE_TOTAL_CHANGED": "The total changed. Check the amount and send again.",
       "ESTIMATE_NOT_DRAFT": "This version is no longer a draft and cannot be sent.",
       "ESTIMATE_NO_LINES": "The estimate needs at least one labor or parts line.",
       "ESTIMATE_CUSTOMER_REQUIRED": "This job has no customer yet.",
@@ -1564,6 +1607,7 @@
       "occupiedSince": "Occupied since {{date}}",
       "hoursAppointment": "per appointment",
       "noLaborTime": "No labour time set",
+      "done": "Done",
       "details": {
         "open": "Details for {{order}}",
         "start": "Start",
@@ -1612,6 +1656,14 @@
       "done": "Order moved",
       "failed": "Move failed",
       "occupied": "Bay is taken at that time"
+    },
+    "switchAndPlan": {
+      "title": "Switch to {{site}} and plan?",
+      "message": "{{site}} becomes your active site.",
+      "confirm": "Switch and plan",
+      "cancel": "Cancel",
+      "pending": "Switching site …",
+      "failed": "Could not switch the site."
     }
   },
   "catalog": {
@@ -1833,6 +1885,7 @@
         "ESTIMATE_REACTION_MISMATCH": "The customer reaction does not match the selected decision.",
         "ESTIMATE_AMOUNT_MISMATCH": "The amount does not match the estimate total.",
         "ESTIMATE_DECISION_TIME_INVALID": "Decision time must be after send and not in the future.",
+        "ESTIMATE_ORDER_CLOSED": "The order is cancelled or invoiced. No decision is possible any more.",
         "ESTIMATE_DECISION_CONFLICT": "The estimate changed just now. Reload and try again.",
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action.",
         "ESTIMATE_NOTE_REQUIRED": "Please add a note.",
@@ -1982,6 +2035,7 @@
     "emptyAction": "Add loaner vehicle",
     "empty": "No loaner vehicles yet.",
     "searchPlaceholder": "Search loaner vehicles…",
+    "resetSearch": "Reset search",
     "rowAria": "Loaner vehicle {{name}}",
     "handOverBlockedPreparation": "Being prepared. Hand-over after “Available again”.",
     "returnNotice": {
@@ -2533,8 +2587,11 @@
       "loading": "Loading loaners…",
       "loadError": "Could not load loaners",
       "empty": "No loaners available",
-      "listAria": "Loaners today",
-      "today": "Today",
+      "listAria": "Loaner cars",
+      "from": "From",
+      "to": "Until",
+      "fromTime": "From time",
+      "toTime": "Until time",
       "free": "Free",
       "occupied": "Booked",
       "pickHint": "Pick a free loaner, otherwise none is booked.",
@@ -2588,6 +2645,7 @@
     "odometerConfirmed": "Confirmed.",
     "confirmSubmit": "Start anyway",
     "fuelPlaceholder": "Fuel Level (%)",
+    "fuelQuickPick": "Fuel level quick pick",
     "reason": {
       "registration": "Confirm the registration above",
       "vehicle": "Select a vehicle",
@@ -2658,6 +2716,7 @@
     "toastFrontRequired": "Upload the front of the Zulassungsschein.",
     "toastConfirmed": "Customer and vehicle confirmed",
     "toastOdometerRequired": "Enter a valid odometer reading before creating the order.",
+    "toastFuelRequired": "Enter the fuel level (0–100 %) before creating the order.",
     "toastOrderCreated": "Workshop order created",
     "toastCheckInReady": "Workshop order created — start vehicle check-in",
     "extractionFailed": "The document could not be read. Delete it and upload it again.",
@@ -2746,7 +2805,7 @@
     "odometer": "Odometer",
     "fuel": "Fuel",
     "licenceChecked": "Driver licence checked",
-    "damageNotes": "Damage / notes",
+    "damageNotes": "Notes",
     "signatureHandover": "Customer signature (handover)",
     "signatureReturn": "Customer signature (return)",
     "bookingNotes": "Booking notes",
@@ -2762,9 +2821,21 @@
     "termsFuel": "Return with the fuel level at handover; missing fuel is charged.",
     "termsDamage": "Report new damage at return; it is borne by the customer as per contract.",
     "signatureDatePlace": "Date, place",
-    "licenceCheckedBy": "Yes, checked by {{name}}"
+    "licenceCheckedBy": "Yes, checked by {{name}}",
+    "knownDamages": "Known damage",
+    "noKnownDamages": "No known damage",
+    "newAtReturn": "New at return",
+    "noNewDamages": "No new damage",
+    "photos": "Damage photos",
+    "photoLoading": "Loading photo …"
   },
   "checkIn": {
+    "odometer": {
+      "lastUnavailable": "Last reading unavailable",
+      "confirm": "Confirm reading",
+      "confirmPalette": "Confirm odometer",
+      "nextBlocked": "Check the odometer"
+    },
     "flowLabel": "Vehicle check-in",
     "pageTitle": "Check-in {{orderNumber}}",
     "pageTitleFallback": "Vehicle check-in",
@@ -2972,6 +3043,7 @@
       "429": "Too many requests. Please try again later.",
       "codes": {
         "ESTIMATE_APPROVAL_EXPIRED": "This estimate has expired. Please contact the workshop.",
+        "ESTIMATE_ORDER_CLOSED": "This estimate is no longer valid. Please contact the workshop.",
         "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email."
       }
     },
@@ -3129,6 +3201,7 @@
     "loanerNoShowKeep": "Keep booking",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Accept booking request",
+    "bookingRequestAcceptSeparate": "Accept booking request as separate appointment",
     "bookingRequestReschedule": "Accept booking request with another time",
     "bookingRequestReject": "Reject booking request",
     "bookingRequestOption": "{{request}}",
@@ -3223,7 +3296,9 @@
       "name": "Please enter your name.",
       "email": "Please enter a valid email.",
       "plate": "Please enter the plate.",
-      "code": "Please enter the 6-digit code."
+      "code": "Please enter the 6-digit code.",
+      "phone": "Please enter a valid phone number.",
+      "invalid": "Please check this entry."
     },
     "submit": "Continue",
     "submitting": "Checking …",
@@ -3296,6 +3371,7 @@
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
     "candidatesHint": "Same phone number, or same name and plate:",
+    "savePhone": "Save new number to customer",
     "newCustomerCompany": "New customer is a company",
     "candidateBlocked": "Blocked",
     "acceptConfirm": "Accept",
@@ -3341,8 +3417,10 @@
     "existingOrder": "Open order {{orderNumber}}",
     "existingOrderOn": "Open order {{orderNumber}} on {{date}}",
     "attach": "Add to order",
+    "acceptSeparate": "Accept as separate appointment",
     "attachReleased": "Order keeps {{orderSlot}}, requested {{wishSlot}} is released.",
     "attachReleasedNoSlot": "Requested {{wishSlot}} is released.",
+    "slotRequested": "Requested slot",
     "slotReleased": "Requested slot (released)",
     "attachTitle": "Add to order?",
     "attachConfirm": "Add",
@@ -3533,14 +3611,20 @@
       "defaultBinHint": "Origin bin missing or inactive – default bin selected.",
       "loadingParts": "Loading staged parts …",
       "previewError": "Could not load staged parts.",
-      "missingBinReason": "Select a storage bin for staged parts."
+      "missingBinReason": "Select a storage bin for staged parts.",
+      "notify": "Email cancellation to customer",
+      "message": "Message (optional)",
+      "loadingReason": "Loading …",
+      "loadErrorReason": "Loading failed. Reopen the dialog."
     },
     "toast": {
       "cancelled": "Order cancelled",
+      "cancelledNotified": "Order cancelled, email is being sent",
       "failed": "Cancelling failed"
     }
   },
   "handover": {
+    "nextStep": "Next step",
     "action": "Hand over vehicle",
     "done": "Handed over {{when}}",
     "invoiceOpen": "Invoice open",

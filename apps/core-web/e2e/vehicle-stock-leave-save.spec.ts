@@ -38,13 +38,17 @@ async function openPurchase(page: Page, { refuse = false, fields = {} as Record<
     stored = { ...stored, ...update };
     return fulfill(route, stored);
   });
+  // A received purchase asks whether it can be cancelled.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-purchases/${PURCHASE_ID}/reversal`), (route) =>
+    fulfill(route, { eligible: true, blockedCode: null }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-purchases/${PURCHASE_ID}/receive`), (route) => {
     calls.push(`receive ${stored.purchase_price}`);
     stored = { ...stored, status: 'RECEIVED' };
     return fulfill(route, stored);
   });
   await new AutoCorePage(page, p.title).navigate(`/vehicle-stock/purchases/${PURCHASE_ID}`);
-  await expect(page.getByLabel(p.purchasePrice)).toHaveValue('10000');
+  await expect(page.getByLabel(p.purchasePrice)).toHaveValue('10.000,00');
   return calls;
 }
 
@@ -139,7 +143,7 @@ async function openSale(page: Page, { refuse = false, tradeIn = false } = {}) {
     return fulfill(route, stored);
   });
   await new AutoCorePage(page, s.title).navigate(`/vehicle-stock/sales/${SALE_ID}`);
-  await expect(page.getByLabel(s.salePriceGross)).toHaveValue('14990');
+  await expect(page.getByLabel(s.salePriceGross)).toHaveValue('14.990,00');
   return calls;
 }
 
@@ -166,8 +170,8 @@ async function searchToCustomers(page: Page) {
 }
 
 const sides = [
-  { side: 'purchase', record: `/vehicle-stock/purchases/${PURCHASE_ID}`, open: openPurchase, price: p.purchasePrice, path: /\/vehicle-stock\/purchases\/purchase-1/, back: p.backAria, typed: '9000' },
-  { side: 'sale', record: `/vehicle-stock/sales/${SALE_ID}`, open: openSale, price: s.salePriceGross, path: /\/vehicle-stock\/sales\/sale-1/, back: s.backToVehicleAria, typed: '13500' },
+  { side: 'purchase', record: `/vehicle-stock/purchases/${PURCHASE_ID}`, open: openPurchase, price: p.purchasePrice, path: /\/vehicle-stock\/purchases\/purchase-1/, back: p.backAria, typed: '9000', formatted: '9.000,00' },
+  { side: 'sale', record: `/vehicle-stock/sales/${SALE_ID}`, open: openSale, price: s.salePriceGross, path: /\/vehicle-stock\/sales\/sale-1/, back: s.backToVehicleAria, typed: '13500', formatted: '13.500,00' },
 ];
 
 const badRequest = (side: string): ExpectedApiError => ({
@@ -175,7 +179,7 @@ const badRequest = (side: string): ExpectedApiError => ({
   urlSuffix: side === 'purchase' ? `/vehicle-purchases/${PURCHASE_ID}` : `/vehicle-sales/${SALE_ID}`,
 });
 
-for (const { side, record, open, price, path, back, typed } of sides) {
+for (const { side, record, open, price, path, back, typed, formatted } of sides) {
   test.describe(`Vehicle ${side}: the last price is saved on leaving (AUT-3571)`, () => {
     test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -188,7 +192,7 @@ for (const { side, record, open, price, path, back, typed } of sides) {
       expect(calls).toEqual([`save ${typed}`]);
       await expect(page.getByRole('alertdialog')).toHaveCount(0);
       expect(errors).toEqual([]);
-      await reopen(page, record, price, typed);
+      await reopen(page, record, price, formatted);
       await testInfo.attach(`aut3571-${side}-menu-saved-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
@@ -200,7 +204,7 @@ for (const { side, record, open, price, path, back, typed } of sides) {
       await expect(page).toHaveURL(/\/customers/);
       expect(calls).toEqual([`save ${typed}`]);
       expect(errors).toEqual([]);
-      await reopen(page, record, price, typed);
+      await reopen(page, record, price, formatted);
       await testInfo.attach(`aut3571-${side}-strgk-saved-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
@@ -210,7 +214,7 @@ for (const { side, record, open, price, path, back, typed } of sides) {
       await page.getByRole('button', { name: back }).click();
       await expect(page).not.toHaveURL(path);
       expect(calls).toEqual([`save ${typed}`]);
-      await reopen(page, record, price, typed);
+      await reopen(page, record, price, formatted);
       await testInfo.attach(`aut3571-${side}-back-button-saved-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
@@ -243,7 +247,7 @@ for (const { side, record, open, price, path, back, typed } of sides) {
         await expect(page).toHaveURL(path);
         await testInfo.attach(`aut3571-${side}-save-refused-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
         await dialog.getByRole('button', { name: p.leave.stay }).click();
-        await expect(page.getByLabel(price)).toHaveValue(typed);
+        await expect(page.getByLabel(price)).toHaveValue(formatted);
         expect(errors).toEqual([]);
       });
     }
@@ -334,13 +338,13 @@ test.describe('Vehicle sale: the trade-in is saved on leaving (AUT-3571)', () =>
     const errors = trackErrors(page);
     const calls = await openSale(page, { tradeIn: true });
     const allowance = page.getByLabel(s.tradeIn.allowanceLabel);
-    await expect(allowance).toHaveValue('5000');
+    await expect(allowance).toHaveValue('5.000,00');
     await allowance.fill('4000');
     await sidebarCustomers(page).click();
     await expect(page).toHaveURL(/\/customers/);
     expect(calls).toEqual(['trade-in 4000']);
     expect(errors).toEqual([]);
-    await reopen(page, `/vehicle-stock/sales/${SALE_ID}`, s.tradeIn.allowanceLabel, '4000');
+    await reopen(page, `/vehicle-stock/sales/${SALE_ID}`, s.tradeIn.allowanceLabel, '4.000,00');
     await testInfo.attach('aut3571-sale-trade-in-saved-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -358,7 +362,7 @@ test.describe('Vehicle sale: the trade-in is saved on leaving (AUT-3571)', () =>
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     expect(calls).toEqual([]);
     expect(errors).toEqual([]);
-    await reopen(page, `/vehicle-stock/sales/${SALE_ID}`, s.tradeIn.allowanceLabel, '5000');
+    await reopen(page, `/vehicle-stock/sales/${SALE_ID}`, s.tradeIn.allowanceLabel, '5.000,00');
     await testInfo.attach('aut3571-sale-trade-in-space-left-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',

@@ -4,7 +4,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
 import { VehicleSaleLeaveGuard } from './VehicleSaleLeaveGuard'
-import { Input } from '@/components/ui/input'
+import { NumberField } from '@/components/vehicle-stock/NumberField'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import {
   VehicleSaleTradeInSection,
@@ -258,11 +258,11 @@ export default function VehicleSalePage() {
         <div className="space-y-4">
           <label className="space-y-1 text-sm">
             <span className="text-muted-foreground">{t('sale.salePriceGross')}</span>
-            <Input
+            <NumberField
+              kind="amount"
               disabled={locked}
-              type="number"
               value={form.salePrice}
-              onChange={(event) => form.setSalePrice(event.target.value)}
+              onValueChange={form.setSalePrice}
             />
           </label>
           <VehicleSalePriceNotes form={form} listingPrice={listingPrice} vehicle={vehicle} />
