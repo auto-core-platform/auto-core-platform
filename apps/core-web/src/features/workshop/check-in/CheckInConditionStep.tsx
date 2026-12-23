@@ -116,7 +116,9 @@ export function CheckInConditionStep({
       type: damageType,
       note: note.trim(),
       // A selected photo can be gone meanwhile (discarded draft, failed capture).
-      media_ids: selectedMediaIds.filter((id) => isCapturing || media.some((item) => item.id === id)),
+      media_ids: selectedMediaIds.filter(
+        (id) => isCapturing || pendingUploadIds.includes(id) || media.some((item) => item.id === id),
+      ),
     }
     onPatch({ damage_markers: [...draft.damage_markers, marker] })
     setNote('')

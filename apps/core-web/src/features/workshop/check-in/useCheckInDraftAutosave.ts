@@ -250,10 +250,21 @@ export function useCheckInDraftAutosave({
     [],
   )
 
+  /** A local draft the server has not confirmed: shown at once, and sent until the server holds it. */
+  const restoreDraft = useCallback(
+    (snapshot: CheckInDraftSnapshot, revision: number) => {
+      revisionRef.current = revision
+      setDraft(snapshot)
+      void triggerAutoSave(snapshot)
+    },
+    [triggerAutoSave],
+  )
+
   return {
     draft,
     setDraft,
     replaceDraft,
+    restoreDraft,
     patchDraft,
     patchCondition,
     saveStatus,

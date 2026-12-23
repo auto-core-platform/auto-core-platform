@@ -230,6 +230,7 @@ function CheckInConflictDialogHost({
   localDraftRef,
   checkInQuery,
   replaceDraft,
+  restoreDraft,
   offline,
   onClose,
 }: {
@@ -239,6 +240,7 @@ function CheckInConflictDialogHost({
   localDraftRef: React.MutableRefObject<CheckInDraftSnapshot | null>
   checkInQuery: ReturnType<typeof useWorkshopCheckIn>
   replaceDraft: (draft: CheckInDraftSnapshot, revision: number) => void
+  restoreDraft: (draft: CheckInDraftSnapshot, revision: number) => void
   offline: ReturnType<typeof useCheckInOffline>
   onClose: () => void
 }) {
@@ -262,6 +264,8 @@ function CheckInConflictDialogHost({
         ...buildUpdatePayload(fresh.data.revision, withoutMissingPhotos(snapshot, offline.queuedPhotos)),
       })
       replaceDraft(draftFromCheckIn(updated), updated.revision)
+      // A photo left out of the payload stays on its marker here, so a successful retry links it.
+      restoreDraft(snapshot, updated.revision)
       localDraftRef.current = null
       await offline.markDraftSynced(snapshot)
       await checkInQuery.refetch()
@@ -402,6 +406,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const {
     draft,
     replaceDraft,
+    restoreDraft,
     patchDraft,
     patchCondition,
     saveStatus,
@@ -420,9 +425,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const onApplyLocalDraft = useCallback(
     (snapshot: CheckInDraftSnapshot, baseRevision: number) => {
       localDraftRef.current = snapshot
-      replaceDraft(snapshot, baseRevision)
+      restoreDraft(snapshot, baseRevision)
     },
-    [replaceDraft],
+    [restoreDraft],
   )
 
   const onRevisionSynced = useCallback(() => {
@@ -900,6 +905,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         localDraftRef={localDraftRef}
         checkInQuery={checkInQuery}
         replaceDraft={replaceDraft}
+        restoreDraft={restoreDraft}
         offline={offline}
         onClose={() => setConflictOpen(false)}
       />

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 import { accessForRole } from '@/access/test-access'
 import type { WorkshopCheckInMedia } from '@/api/workshop-check-in'
 import { WorkshopCheckInFlow } from './WorkshopCheckInFlow'
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => {
     order: { data: { id: 'order-1', status: 'INTAKE', order_number: 'WO-SYNTH-3918' } },
     query: { data: record, refetch: vi.fn(async () => ({ data: record })) },
     media: { data: [], refetch: vi.fn() },
+    stored: { draft: null as null | Record<string, unknown> },
     queue: { photos: [] as Array<{ clientUploadId: string; status: string; nextRetryAt: null }> },
   }
 })
@@ -34,14 +36,25 @@ vi.mock('@/api/workshop-check-in', () => ({
   useCompleteWorkshopCheckIn: () => ({ mutateAsync: mocks.complete, isPending: false }),
   useUploadWorkshopCheckInMedia: () => ({ mutateAsync: vi.fn() }),
 }))
-vi.mock('./useCheckInOffline', () => ({
-  useCheckInOffline: () => ({
+vi.mock('./useCheckInOffline', async () => {
+  const { useEffect } = await import('react')
+  return {
+  useCheckInOffline: ({ onApplyLocalDraft }: { onApplyLocalDraft: (draft: unknown, revision: number) => void }) => {
+    // As after a reload: the dirty draft from IndexedDB is applied once.
+    useEffect(() => {
+      const draft = mocks.stored.draft
+      mocks.stored.draft = null
+      if (draft) onApplyLocalDraft(draft, 1)
+    })
+    return {
     queuedPhotos: mocks.queue.photos,
     persistDraftLocally: async () => undefined,
     markDraftSynced: async () => undefined,
     discardLocalDraft: async () => { mocks.queue.photos = [] },
-  }),
-}))
+    }
+  },
+  }
+})
 vi.mock('./CheckInVehicleStep', () => ({ CheckInVehicleStep: () => null }))
 vi.mock('./CheckInConditionStep', () => ({
   CheckInConditionStep: ({ onPatch, onMediaUploaded }: {
@@ -72,6 +85,7 @@ vi.mock('./CheckInConflictDialog', () => ({
 
 beforeEach(() => {
   mocks.queue.photos = [{ clientUploadId: 'lost', status: 'failed', nextRetryAt: null }]
+  mocks.stored.draft = null
   mocks.update.mockResolvedValue({ revision: 2 })
   mocks.complete.mockResolvedValue({})
 })
@@ -111,7 +125,33 @@ describe('check-in completion with photos (AUT-3918)', () => {
     const savesBefore = mocks.update.mock.calls.length
     fireEvent.click(screen.getByTestId('check-in-complete'))
     await waitFor(() => expect(mocks.update.mock.calls.length).toBeGreaterThan(savesBefore))
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(mocks.complete).not.toHaveBeenCalled()
+  })
+
+  const restored = {
+    odometer: 87000, fuel_level: 50, items_left: '', key_count: 1, warning_lights: [], condition: {},
+    damage_markers: [{ id: 'm', zone_id: 'ROOF', type: 'DENT', note: '', media_ids: [] }],
+  }
+
+  it('sends a restored unsaved draft before completing, without any further edit', async () => {
+    mocks.stored.draft = restored
+    await openCondition()
+    await openReview()
+    fireEvent.click(screen.getByTestId('check-in-complete'))
+    await waitFor(() => expect(mocks.complete).toHaveBeenCalledTimes(1))
+    expect(mocks.update.mock.calls.at(-1)?.[0].body.damage_markers).toEqual(restored.damage_markers)
+    expect(mocks.update.mock.invocationCallOrder.at(-1)).toBeLessThan(mocks.complete.mock.invocationCallOrder[0])
+  })
+
+  it('does not complete a restored draft the server rejects', async () => {
+    mocks.stored.draft = restored
+    mocks.update.mockRejectedValue(new Error('rejected'))
+    await openCondition()
+    await openReview()
+    fireEvent.click(screen.getByTestId('check-in-complete'))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled())
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
     expect(mocks.complete).not.toHaveBeenCalled()
   })
 
