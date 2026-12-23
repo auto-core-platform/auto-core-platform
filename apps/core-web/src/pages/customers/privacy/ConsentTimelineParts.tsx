@@ -15,7 +15,8 @@ function isGrantWithoutContactPoint(event: CommunicationEventSummary): boolean {
 export function TimelineEventDetail({ event }: { event: CommunicationEventSummary }) {
   const { t } = useTranslation('customers')
   const withoutEffect = isGrantWithoutContactPoint(event)
-  if (!event.text_version && !event.text_snapshot && event.source !== 'SIGNATURE' && !withoutEffect) return null
+  const signed = event.source === 'SIGNATURE' || event.source === 'PAPER'
+  if (!event.text_version && !event.text_snapshot && !signed && !withoutEffect) return null
   return (
     <div className='mt-1 space-y-1 text-xs text-muted-foreground' data-testid='consent-event-detail'>
       {withoutEffect ? (
@@ -24,6 +25,7 @@ export function TimelineEventDetail({ event }: { event: CommunicationEventSummar
         </p>
       ) : null}
       {event.source === 'SIGNATURE' ? <p>{t('privacy.source.signature')}</p> : null}
+      {event.source === 'PAPER' ? <p>{t('privacy.source.paper')}</p> : null}
       {event.text_version ? <p>{t('privacy.timeline.version', { version: event.text_version })}</p> : null}
       {event.text_snapshot ? (
         <details>
@@ -54,6 +56,11 @@ export function TimelineReceiptDetail({
         {t('privacy.timeline.receipt', { version: receipt.noticeTextVersion })}
       </p>
       <p>{t('privacy.timeline.receiptNote')}</p>
+      {receipt.source === 'PAPER' ? (
+        <p data-testid='consent-receipt-paper'>
+          {t('privacy.timeline.paperRecordedBy', { name: receipt.recordedByName ?? '—' })}
+        </p>
+      ) : null}
       {skipped.map((field) => (
         <p key={`${field.purpose}-${field.channel}`}>
           {t('privacy.notApplied.line', {
@@ -65,6 +72,9 @@ export function TimelineReceiptDetail({
       ))}
       {state && receipt.signatureRequestId ? (
         <PrivacyEvidenceButton customerId={customerId} state={state} requestId={receipt.signatureRequestId} />
+      ) : null}
+      {state && receipt.source === 'PAPER' ? (
+        <PrivacyEvidenceButton customerId={customerId} state={state} paperReceiptId={receipt.id} />
       ) : null}
     </div>
   )

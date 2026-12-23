@@ -20,8 +20,9 @@ import { RegistryActionRow } from '@/features/actions/RegistryActionRow'
 import { useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
 import { executeEntityAction, findEntityActionById } from '@/features/actions/entity-action'
 import { toast } from 'sonner'
-import { formatDateTime } from '@/lib/format'
+import { formatDate, formatDateTime } from '@/lib/format'
 import { translateEnumWithGenericFallback } from '@/lib/i18n'
+import { PaperSignatureDialog } from './PaperSignatureDialog'
 import { notAppliedFields, notAppliedReason, privacyCardStatus, type PrivacyCardStatus } from './privacy-declaration-view'
 import { useCustomerPrivacyHandlers } from './use-customer-privacy-handlers'
 
@@ -31,7 +32,9 @@ const REQUEST_ACTIONS = [
   ids.customerPrivacyRefresh,
   ids.customerPrivacyWithdraw,
   ids.customerPrivacySignedPdf,
+  ids.customerPrivacyPaperProof,
 ]
+const PAPER_ACTIONS = [ids.customerPrivacyPrintTemplate, ids.customerPrivacyPaper]
 
 function statusTone(status: PrivacyCardStatus): string {
   switch (status.kind) {
@@ -52,10 +55,15 @@ function PrivacyStatusLine({ status }: { status: PrivacyCardStatus }) {
     case 'current':
       return (
         <p className='text-sm font-medium' data-testid='privacy-status'>
-          {t('privacy.status.current', {
-            version: status.receipt.noticeTextVersion,
-            date: formatDateTime(status.receipt.suppliedAt),
-          })}
+          {status.receipt.source === 'PAPER'
+            ? t('privacy.status.currentPaper', {
+                version: status.receipt.noticeTextVersion,
+                date: formatDate(status.receipt.suppliedAt),
+              })
+            : t('privacy.status.current', {
+                version: status.receipt.noticeTextVersion,
+                date: formatDateTime(status.receipt.suppliedAt),
+              })}
         </p>
       )
     case 'newVersionOpen':
@@ -171,6 +179,7 @@ function CustomerPrivacyCardBody({ customerId, state, options, access, handlesAc
         <NotAppliedFields state={state} />
         <div className='flex flex-wrap items-start gap-2' data-testid='privacy-actions'>
           <RegistryActionRow {...rowProps} ids={SIGN_ACTIONS} />
+          <RegistryActionRow {...rowProps} ids={PAPER_ACTIONS} />
           <RegistryActionRow {...rowProps} ids={REQUEST_ACTIONS} />
         </div>
         <SignatureTabletDialog
@@ -181,6 +190,9 @@ function CustomerPrivacyCardBody({ customerId, state, options, access, handlesAc
           onClose={handlers.closeTablet}
         />
         <SigningLinkDialog requestId={handlers.linkRequestId} onClose={handlers.closeLink} />
+        {handlers.paperOpen ? (
+          <PaperSignatureDialog state={state} busy={handlers.busy} onSave={(body) => void handlers.savePaper(body)} onClose={handlers.closePaper} />
+        ) : null}
       </CardContent>
     </Card>
   )

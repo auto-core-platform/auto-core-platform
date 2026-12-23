@@ -524,6 +524,21 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'CustomerPrivacyDeclarationController.recordPaper': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerPrivacyDeclarationController.templatePdf': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerPrivacyDeclarationController.paperDocument': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'DunningBlockController.setCustomerBlock': op(
     'finance.dunning.block.update',
     ADMINS,

@@ -27,6 +27,19 @@ async function readJson<T>(response: Response, fallbackMessage: string): Promise
   return (await response.json()) as T
 }
 
+export type PrivacyDocument = { kind: 'template'; controllerId: string } | { kind: 'paper'; receiptId: string }
+
+/** The bytes of the printable declaration or of a stored paper signature. */
+export async function fetchPrivacyDocument(customerId: string, document: PrivacyDocument): Promise<Blob> {
+  const path =
+    document.kind === 'template'
+      ? `template-pdf?controller_legal_entity_id=${encodeURIComponent(document.controllerId)}`
+      : `receipts/${encodeURIComponent(document.receiptId)}/document`
+  const response = await fetchWithAuth(`${customerApi(customerId)}/${path}`)
+  if (!response.ok) await throwHttpError(response, 'Dokument konnte nicht geladen werden.')
+  return response.blob()
+}
+
 /** Receipts, requests and the "Neue Fassung offen" state of every controller the member may read. */
 export function usePrivacyDeclarations(customerId: string, enabled: boolean) {
   return useQuery({
@@ -49,6 +62,7 @@ export type PrivacyCommand =
   | { type: 'create'; customerId: string; body: PrivacySignatureInput }
   | { type: 'refresh'; requestId: string }
   | { type: 'withdraw'; requestId: string }
+  | { type: 'paper'; customerId: string; body: FormData }
 
 function runPrivacyCommand(command: PrivacyCommand): Promise<Response> {
   if (command.type === 'create') {
@@ -57,6 +71,9 @@ function runPrivacyCommand(command: PrivacyCommand): Promise<Response> {
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify(command.body),
     })
+  }
+  if (command.type === 'paper') {
+    return fetchWithAuth(`${customerApi(command.customerId)}/paper`, { method: 'POST', body: command.body })
   }
   return fetchWithAuth(`/api/signature-requests/${command.requestId}/${command.type}`, { method: 'POST' })
 }

@@ -7,6 +7,7 @@ import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
 import { DE_STATUS } from './helpers/de-enums'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import enCustomers from '../../../locales/en/customers.json' with { type: 'json' }
 
 /**
  * AUT-2736: Kunde → Einwilligungen: card "Datenschutzerklärung", proof, history. The API is mocked; the backend
@@ -31,6 +32,7 @@ const VIEWPORTS = [
 type Receipt = Record<string, unknown>
 type State = {
   currentVersion: { templateVersionId: string; versionNumber: number; noticeTextVersion: string } | null
+  paperVersions?: unknown[]
   newVersionOpen: boolean
   receipts: Receipt[]
   requests: Array<Record<string, unknown>>
@@ -61,6 +63,18 @@ function request(overrides: Record<string, unknown> = {}) {
   }
 }
 
+const PAPER_VERSION = {
+  templateVersionId: TEMPLATE_V1,
+  noticeTextVersion: 'v1',
+  consents: [{ purpose: 'PICKERL_REMINDER', channel: 'EMAIL', text: 'Pickerl-Erinnerung per E-Mail.' }],
+}
+
+function paperReceipt(): Receipt {
+  return { ...receipt(1, TEMPLATE_V1), id: 'receipt-paper', source: 'PAPER', deliveryChannel: null, signatureRequestId: null, recordedByName: 'Sabine Berger' }
+}
+
+const SCAN_FILE = { name: 'unterschrieben.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 scan') }
+
 function receipt(versionNumber: number, templateVersionId: string): Receipt {
   return {
     id: `receipt-${versionNumber}`,
@@ -71,6 +85,8 @@ function receipt(versionNumber: number, templateVersionId: string): Receipt {
     suppliedAt: SIGNED_AT,
     deliveryChannel: 'TABLET',
     signatureRequestId: REQUEST_ID,
+    source: 'SIGNATURE',
+    recordedByName: null,
     fields: [],
   }
 }
@@ -87,14 +103,14 @@ function newState(overrides: Partial<State> = {}): State {
   }
 }
 
-type Mocks = { revoked?: boolean }
+type Mocks = { revoked?: boolean; signatureOptions?: unknown }
 
 async function mockCustomerPage(page: Page, state: State, mocks: Mocks = {}) {
   const route = (path: string | RegExp, handler: Parameters<Page['route']>[1]) => page.route(AutoCorePage.apiRouteMatcher(path), handler)
   await mockConsentPage(page, {
     customerId: CUSTOMER_ID,
     legalEntityId: LE_ID,
-    signatureOptions: OPTIONS,
+    signatureOptions: mocks.signatureOptions ?? OPTIONS,
     revision: () => 2,
     isGranted: (purpose, channel) => state.signed && !mocks.revoked && purpose === 'PICKERL_REMINDER' && channel === 'EMAIL',
     grantedExtras: () => ({ source: 'SIGNATURE', signature_request_id: REQUEST_ID }),
@@ -104,6 +120,7 @@ async function mockCustomerPage(page: Page, state: State, mocks: Mocks = {}) {
         controllerName: 'Demo GmbH',
         customerType: 'PRIVATE',
         currentVersion: state.currentVersion,
+        paperVersions: state.paperVersions ?? (state.currentVersion ? [PAPER_VERSION] : []),
         newVersionOpen: state.newVersionOpen,
         receipts: state.receipts,
         requests: state.requests,
@@ -232,4 +249,105 @@ test.describe('Kunde → Einwilligungen: Datenschutzerklärung (AUT-2736)', () =
       })
     })
   }
+})
+
+test.describe('Kunde → Einwilligungen: Unterschrift auf Papier (AUT-2833)', () => {
+  const paperRoute = new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations/paper`)
+
+  for (const viewport of VIEWPORTS) {
+    test.describe(`${viewport.width}px`, () => {
+      test('WHEN the connection is paused THEN a paper signature is recorded and the card names the source', async ({ page }, testInfo) => {
+        const state = newState()
+        const bodies: string[] = []
+        const card = await openConsent(page, state, viewport, { signatureOptions: { ...OPTIONS, connection: 'PAUSED' } })
+        await page.route(AutoCorePage.apiRouteMatcher(paperRoute), async (r) => {
+          bodies.push(r.request().postDataBuffer()?.toString('latin1') ?? '')
+          state.receipts = [paperReceipt()]
+          await r.fulfill(json({ controllers: [] }, 201))
+        })
+
+        await expect(card.getByRole('button', { name: P.actions.tablet })).toBeDisabled()
+        await card.getByRole('button', { name: P.actions.paper }).click()
+        const dialog = page.getByRole('dialog')
+        const save = dialog.getByRole('button', { name: P.paper.save })
+        await expect(save).toBeDisabled()
+        await expect(save).toHaveAccessibleDescription(P.paper.blocked.dateAndFile)
+        await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(0)
+        await dialog.getByLabel(P.paper.date, { exact: true }).fill('02.01.2020')
+        await expect(save).toHaveAccessibleDescription(P.paper.blocked.file)
+        await testInfo.attach(`privacy-paper-blocked-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+        await dialog.getByLabel(P.paper.file).setInputFiles(SCAN_FILE)
+        await dialog.getByRole('checkbox').check()
+        await expect(save).toBeEnabled()
+        await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+        await save.click()
+
+        await expect(dialog).toBeHidden()
+        await expect(card.getByTestId('privacy-status')).toContainText('Aktuell: Fassung v1 auf Papier unterschrieben am')
+        expect(bodies).toHaveLength(1)
+        expect(bodies[0]).toContain('PICKERL_REMINDER:EMAIL')
+        expect(bodies[0]).toContain('2020-01-02')
+        expect(bodies[0]).toContain('unterschrieben.pdf')
+        const detail = page.getByTestId('consent-receipt-detail').first()
+        await expect(detail).toContainText('Quelle: Papier – erfasst von Sabine Berger')
+        await expect(detail.getByRole('button', { name: P.actions.paperProof })).toBeVisible()
+        await expect(card.getByRole('button', { name: P.actions.signedPdf })).toHaveCount(0)
+        await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+        await shot(page, card, testInfo, `privacy-paper-signed-de-${viewport.width}`)
+        await shot(page, detail, testInfo, `privacy-paper-history-de-${viewport.width}`)
+      })
+
+      test('WHEN there is no autosign connection THEN "Vorlage drucken" opens the published PDF', async ({ page }, testInfo) => {
+        const card = await openConsent(page, newState(), viewport, { signatureOptions: { ...OPTIONS, connection: 'NONE' } })
+        const requested: string[] = []
+        await page.context().route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations/template-pdf`)), async (r) => {
+          requested.push(r.request().url())
+          await r.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4 template' })
+        })
+
+        await expect(card.getByRole('button', { name: P.actions.paper })).toBeEnabled()
+        await shot(page, card, testInfo, `privacy-paper-no-connection-de-${viewport.width}`)
+        await card.getByRole('button', { name: P.actions.printTemplate }).click()
+        await expect.poll(() => requested.length).toBe(1)
+        expect(requested[0]).toContain(`controller_legal_entity_id=${LE_ID}`)
+      })
+
+      test('WHEN the server refuses the paper THEN the dialog stays open and says why', async ({ page }, testInfo) => {
+        const card = await openConsent(page, newState(), viewport)
+        await page.route(AutoCorePage.apiRouteMatcher(paperRoute), (r) =>
+          r.fulfill(json({ code: 'PRIVACY_PAPER_ALREADY_RECORDED', message: 'recorded' }, 409)),
+        )
+        await card.getByRole('button', { name: P.actions.paper }).click()
+        const dialog = page.getByRole('dialog')
+        await dialog.getByLabel(P.paper.date, { exact: true }).fill('02.01.2020')
+        await dialog.getByLabel(P.paper.file).setInputFiles(SCAN_FILE)
+        await dialog.getByRole('button', { name: P.paper.save }).click()
+
+        await expect(page.getByText(P.errors.PRIVACY_PAPER_ALREADY_RECORDED)).toBeVisible()
+        await expect(dialog).toBeVisible()
+        await testInfo.attach(`privacy-paper-refused-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+
+      test('WHEN no version was ever published THEN no paper action is offered', async ({ page }) => {
+        const card = await openConsent(page, newState({ currentVersion: null }), viewport)
+        await expect(card.getByRole('button', { name: P.actions.tablet })).toBeVisible()
+        await expect(card.getByRole('button', { name: P.actions.paper })).toHaveCount(0)
+        await expect(card.getByRole('button', { name: P.actions.printTemplate })).toHaveCount(0)
+      })
+    })
+  }
+
+  test('WHEN the UI is English THEN the save button says what is missing', async ({ page }, testInfo) => {
+    await mockNoLegacyDocuments(page)
+    await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+    await page.setViewportSize(VIEWPORTS[0])
+    await mockCustomerPage(page, newState())
+    await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`)
+    await page.getByRole('button', { name: enCustomers.privacy.actions.paper }).click()
+
+    const save = page.getByRole('dialog').getByRole('button', { name: enCustomers.privacy.paper.save })
+    await expect(save).toHaveAccessibleDescription(enCustomers.privacy.paper.blocked.dateAndFile)
+    await testInfo.attach('privacy-paper-blocked-en-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })
