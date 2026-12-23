@@ -230,8 +230,8 @@ for (const viewport of VIEWPORTS) {
         body: { statusCode: 400, code: 'CUSTOMER_VAT_ID_INVALID', message: 'vat_id is not a valid AT VAT identifier format', field: 'vat_id' },
       });
       const problems = watchForErrors(page);
-      await page.goto(`/customers/${CUSTOMER_ID}`)
-      await openContactMore(page);;
+      await page.goto(`/customers/${CUSTOMER_ID}`);
+      await openContactMore(page);
 
       await page.getByRole('button', { name: 'ATU12345678', exact: true }).click();
       const input = page.getByLabel(DE_CUSTOMERS.detail.aria.vatId);

@@ -112,6 +112,59 @@ for (const viewport of [
   });
 }
 
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+]) {
+  const { width } = viewport;
+  test.describe(`Customer detail long history (AUT-2837) ${width}px`, () => {
+    test.use({ viewport });
+
+    test('WHEN the history has more pages THEN the contact card is reachable and no further page loads by scrolling', async ({ page }, testInfo) => {
+      await mockDetail(page);
+      const cursors: (string | null)[] = [];
+      await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) => {
+        const cursor = new URL(route.request().url()).searchParams.get('cursor');
+        cursors.push(cursor);
+        const offset = cursor ? 25 : 0;
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: Array.from({ length: 25 }, (_, i) => ({
+              id: `inv-${offset + i}`,
+              type: 'invoice',
+              occurred_at: '2026-04-01T10:00:00.000Z',
+              title: `RE-2026-${String(offset + i + 1).padStart(4, '0')}`,
+              ref_id: `inv-${offset + i}`,
+              ref_link: null,
+              summary: { status: 'PAID', total_gross: 100 },
+            })),
+            meta: { nextCursor: cursor ? null : 'page-2', hasNextPage: !cursor, limit: 25 },
+          }),
+        });
+      });
+      await page.goto(`/customers/${CUSTOMER_ID}`);
+
+      // The end of the first page is where scrolling used to load the next one.
+      const loadMore = page.getByRole('button', { name: DE_CUSTOMERS.activity.loadMore });
+      await loadMore.scrollIntoViewIfNeeded();
+      await expect(loadMore).toBeInViewport();
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const card = page.getByTestId('customer-contact-card');
+      await card.getByText(DE_CUSTOMERS.detail.contactInformation).scrollIntoViewIfNeeded();
+      await expect(card.getByText(DE_CUSTOMERS.detail.contactInformation)).toBeInViewport();
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      expect(cursors).toEqual([null]);
+      await testInfo.attach(`customer-detail-long-history-card-reachable-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+      await loadMore.click();
+      await expect(page.getByText('RE-2026-0050')).toBeVisible();
+      expect(cursors).toEqual([null, 'page-2']);
+    });
+  });
+}
+
 test.describe('Customer detail desktop (AUT-2837) 1440px', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 

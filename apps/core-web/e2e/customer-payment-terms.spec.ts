@@ -92,8 +92,8 @@ for (const viewport of [
           body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
         }),
       );
-      await page.goto(`/customers/${CUSTOMER_ID}`)
-      await openContactMore(page);;
+      await page.goto(`/customers/${CUSTOMER_ID}`);
+      await openContactMore(page);
       const days = page.getByLabel(TERMS.days);
       await days.scrollIntoViewIfNeeded();
       await expect(days).toBeVisible();

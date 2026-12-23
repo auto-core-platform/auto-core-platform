@@ -51,8 +51,8 @@ for (const width of [390]) {
     await page.getByPlaceholder(DE_CUSTOMERS.list.searchPlaceholder).fill('00123');
     await searched;
     await expect(page.locator('[data-table-row="true"]').filter({ hasText: 'Mira Example' })).toBeVisible();
-    await page.goto(`/customers/${customer.id}`)
-    await openContactMore(page);;
+    await page.goto(`/customers/${customer.id}`);
+    await openContactMore(page);
     await expect(page.getByText('Alte Kundennr. (Vorsystem) — legacy_system:company_a')).toBeVisible();
     await expect(page.getByText('Alte Kundennr. (Vorsystem) — legacy_system:company_b')).toBeVisible();
     await expect(page.getByText('00123', { exact: true })).toHaveCount(2);

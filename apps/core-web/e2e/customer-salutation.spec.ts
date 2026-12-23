@@ -52,8 +52,8 @@ for (const viewport of VIEWPORTS) {
         title_suffix: 'BSc',
         letter_salutation: 'Lieber Max',
       });
-      await page.goto(`/customers/${CUSTOMER_ID}`)
-      await openContactMore(page);;
+      await page.goto(`/customers/${CUSTOMER_ID}`);
+      await openContactMore(page);
 
       await expect(page.getByRole('button', { name: 'Dr.', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'BSc', exact: true })).toBeVisible();
@@ -70,8 +70,8 @@ for (const viewport of VIEWPORTS) {
 
     test('edits the title and the salutation and persists them', async ({ page }, testInfo) => {
       await mockCustomer(page);
-      await page.goto(`/customers/${CUSTOMER_ID}`)
-      await openContactMore(page);;
+      await page.goto(`/customers/${CUSTOMER_ID}`);
+      await openContactMore(page);
 
       const titlePatch = page.waitForRequest(
         (req) => req.method() === 'PATCH' && req.url().includes(`/api/customers/${CUSTOMER_ID}`),

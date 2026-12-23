@@ -178,8 +178,8 @@ for (const viewport of [
         });
       });
 
-      await page.goto("/customers/cust-1")
-      await openContactMore(page);;
+      await page.goto("/customers/cust-1");
+      await openContactMore(page);
       const section = page.getByTestId("custom-fields-section-customer");
       const select = section.getByRole("combobox", { name: "Kartentyp" });
       await expect(select).toHaveText("Gold (nicht mehr wählbar)");

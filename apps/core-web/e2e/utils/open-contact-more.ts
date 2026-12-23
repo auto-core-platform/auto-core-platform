@@ -5,6 +5,6 @@ import { DE_CUSTOMERS } from '../helpers/de-customers'
 export async function openContactMore(page: Page, label: string = DE_CUSTOMERS.detail.contactMore) {
   const card = page.getByTestId('customer-contact-card')
   await expect(card).toBeVisible()
-  const more = card.getByRole('button', { name: label, exact: true })
-  if (await more.isVisible()) await more.click()
+  if ((page.viewportSize()?.width ?? 0) >= 1024) return
+  await card.getByRole('button', { name: label, exact: true }).click()
 }

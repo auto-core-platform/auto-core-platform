@@ -199,8 +199,8 @@ test.describe("Custom fields (AUT-1043)", () => {
         });
       });
 
-      await page.goto("/customers/cust-1")
-      await openContactMore(page);;
+      await page.goto("/customers/cust-1");
+      await openContactMore(page);
       const section = page.getByTestId("custom-fields-section-customer");
       const input = section.getByRole("textbox", { name: "Leasing-Ende" });
       await input.fill("31.02.2027");
