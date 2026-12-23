@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockWorkshopOrderDetail } from './utils/workshop-order-page-mocks'
 import { mockEmptyLastOdometer } from './utils/start-service-mocks'
@@ -80,6 +80,10 @@ async function openOrder(page: Page, status: string, viewport = VIEWPORTS[0], ro
   return posted
 }
 
+async function attach2836(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
 test.describe('AUT-2626: Fahrzeug annehmen auf geplantem Auftrag', () => {
   for (const viewport of VIEWPORTS) {
     test(`WHEN an advisor opens a SCHEDULED order THEN "Fahrzeug annehmen" is the main button (${viewport.name})`, async ({ page }, testInfo) => {
@@ -121,6 +125,21 @@ test.describe('AUT-2626: Fahrzeug annehmen auf geplantem Auftrag', () => {
     const toast = page.locator('[data-sonner-toast]').filter({ hasText: oi.toastOrderTaken.replace('{{orderNumber}}', ORDER_NUMBER) })
     await expect(toast).toHaveCSS('opacity', '1')
     await testInfo.attach('aut2626-accept-opens-check-in-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN a planned order without km and fuel is accepted THEN both are required first (AUT-2836)', async ({ page }, testInfo) => {
+    const posted = await openOrder(page, 'SCHEDULED', VIEWPORTS[1])
+    await page.getByTestId('workshop-order-accept').click()
+    const dialog = page.getByRole('dialog', { name: oi.titleTakeScheduled })
+    const submit = dialog.getByRole('button', { name: oi.takeOrder, exact: true })
+    await expect(submit).toBeDisabled()
+    await expect(dialog.getByText(oi.reason.odometer)).toBeVisible()
+    await attach2836(page, testInfo, 'aut2836-accept-requires-km-de-375')
+    await dialog.getByLabel('Kilometerstand (km)', { exact: true }).fill('45000')
+    await expect(submit).toBeDisabled()
+    await expect(dialog.getByText(oi.reason.fuel)).toBeVisible()
+    await attach2836(page, testInfo, 'aut2836-accept-requires-fuel-de-375')
+    expect(posted).toEqual([])
   })
 
   test('WHEN Cmd+K opens the accept action (?action=workOrder.accept) THEN the same dialog shows', async ({ page }, testInfo) => {
