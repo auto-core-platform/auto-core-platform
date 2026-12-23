@@ -6,6 +6,14 @@ import { newWheel } from '@/features/tyre-report/tyre-measurement-payload'
 
 type Form = UseFormReturn<TyreMeasurementValues>
 
+/** Brand, model, size, DOT, construction and marking of every wheel from the prefill; tread values stay. */
+export function fillWheelDetails(form: Form, prefill: components['schemas']['TyreMeasurementResponseDto'] | undefined) {
+  form.getValues('wheels').forEach((wheel, index) => {
+    const next = newWheel(wheel.position, prefill)
+    for (const field of DETAIL_FIELDS) form.setValue(`wheels.${index}.${field}`, next[field])
+  })
+}
+
 /**
  * Keeps the measurement form in step with the set: the chosen season is inherited by every wheel, and a prefill that
  * arrives later (vehicle or season chosen after opening) fills brand, model, size and DOT. Tread values are never
@@ -24,9 +32,6 @@ export function useEinlagernMeasurementSync(
     if (!prefill) return
     const wheels = form.getValues('wheels')
     if (wheels.some((wheel) => typeof wheel.treadMiddleMm === 'number')) return
-    wheels.forEach((wheel, index) => {
-      const next = newWheel(wheel.position, prefill)
-      for (const field of DETAIL_FIELDS) form.setValue(`wheels.${index}.${field}`, next[field])
-    })
+    fillWheelDetails(form, prefill)
   }, [form, prefill])
 }

@@ -5,6 +5,7 @@ import { parseOdometer } from './odometer-input'
 type Season = components['schemas']['TyreSeason']
 type ActionBody = components['schemas']['TyreSetLocationActionDto']
 type CreateBody = components['schemas']['CreateTyreSetDto']
+type Measurement = components['schemas']['CreateTyreMeasurementDto']
 
 export const NEW_SET = 'new'
 
@@ -38,11 +39,31 @@ export type SwapDraft = {
   locationId: string
   binLabel: string
   odometer: string
+  /** Storage fee position on the order; only sent while the fee is offered. */
+  billStorageFee: boolean
 }
 
-export function isSwapValid(draft: SwapDraft): boolean {
-  if (!draft.outgoingId || !draft.locationId || !parseOdometer(draft.odometer).valid) return false
-  return draft.incomingId !== NEW_SET || Boolean(draft.season && draft.label.trim())
+type BlockedBin = { blocked: boolean; pending: boolean }
+
+type BlockedReasonKey =
+  | 'tyreStorage.swap.outgoingRequired'
+  | 'tyreStorage.einlagern.errors.season'
+  | 'tyreStorage.einlagern.errors.label'
+  | 'tyreStorage.einlagern.errors.rack'
+  | 'tyreStorage.einlagern.reason.binPending'
+  | 'tyreStorage.einlagern.reason.binOccupied'
+  | 'tyreStorage.actionDialog.odometerInvalid'
+
+/** What the user still has to fix before the swap can be booked (i18n key in `inventory`), or null. */
+export function swapBlockedReason(draft: SwapDraft, bin: BlockedBin): BlockedReasonKey | null {
+  const isNew = draft.incomingId === NEW_SET
+  if (!draft.outgoingId) return 'tyreStorage.swap.outgoingRequired'
+  if (isNew && !draft.season) return 'tyreStorage.einlagern.errors.season'
+  if (isNew && !draft.label.trim()) return 'tyreStorage.einlagern.errors.label'
+  if (!draft.locationId) return 'tyreStorage.einlagern.errors.rack'
+  if (bin.pending) return 'tyreStorage.einlagern.reason.binPending'
+  if (bin.blocked) return 'tyreStorage.einlagern.reason.binOccupied'
+  return parseOdometer(draft.odometer).valid ? null : 'tyreStorage.actionDialog.odometerInvalid'
 }
 
 type BodyContext = { workshopOrderId: string; customerId: string; vehicleId: string }
@@ -51,19 +72,31 @@ function sharedFields(draft: SwapDraft, ctx: BodyContext) {
   return { workshopOrderId: ctx.workshopOrderId, odometer: parseOdometer(draft.odometer).value }
 }
 
-export function buildCheckOutBody(draft: SwapDraft, ctx: BodyContext): ActionBody {
-  return sharedFields(draft, ctx)
-}
+/** What the incoming set gets besides its place: the measured wheels and the storage fee. */
+export type IncomingExtras = { measurement?: Measurement; billFee?: boolean }
 
-export function buildCheckInBody(draft: SwapDraft, ctx: BodyContext): ActionBody {
-  return { ...sharedFields(draft, ctx), locationId: draft.locationId, binLabel: draft.binLabel.trim() || undefined }
-}
-
-export function buildCreateBody(draft: SwapDraft, ctx: BodyContext): CreateBody {
+function incomingFields(draft: SwapDraft, { measurement, billFee }: IncomingExtras) {
   return {
-    ...sharedFields(draft, ctx),
     locationId: draft.locationId,
     binLabel: draft.binLabel.trim() || undefined,
+    billStorageFee: billFee || undefined,
+    wheels: measurement?.wheels,
+    weightClass: measurement?.weightClass,
+  }
+}
+
+export function buildCheckOutBody(draft: SwapDraft, ctx: BodyContext, note = ''): ActionBody {
+  return { ...sharedFields(draft, ctx), note: note || undefined }
+}
+
+export function buildCheckInBody(draft: SwapDraft, ctx: BodyContext, extras: IncomingExtras = {}): ActionBody {
+  return { ...sharedFields(draft, ctx), ...incomingFields(draft, extras) }
+}
+
+export function buildCreateBody(draft: SwapDraft, ctx: BodyContext, extras: IncomingExtras = {}): CreateBody {
+  return {
+    ...sharedFields(draft, ctx),
+    ...incomingFields(draft, extras),
     customerId: ctx.customerId,
     vehicleId: ctx.vehicleId,
     label: draft.label.trim(),

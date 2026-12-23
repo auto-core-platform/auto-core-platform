@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockListResponse, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 const swap = deInventory.tyreStorage.swap
 const ORDER_ID = '90970000-0000-4000-8000-000000000001'
@@ -25,9 +26,9 @@ const storedWinter = tyreSet(WINTER_ID, {
 })
 const summerOnVehicle = tyreSet(SUMMER_ID, { label: 'Sommer 17"', season: 'SUMMER', status: 'ON_VEHICLE' })
 
-type Options = { sets: unknown[]; failCheckIn?: boolean }
+type Options = { sets: unknown[]; failCheckIn?: boolean; occupiedBin?: string; feeCents?: number }
 
-async function mockSwapOrder(page: Page, { sets, failCheckIn = false }: Options) {
+async function mockSwapOrder(page: Page, { sets, failCheckIn = false, occupiedBin, feeCents }: Options) {
   const calls: Array<{ path: string; body: Record<string, unknown> }> = []
   const state = { failCheckIn }
   const vehicle = createMockVehicle({ id: VEHICLE_ID, plate: 'W-SWAP-97' })
@@ -40,7 +41,8 @@ async function mockSwapOrder(page: Page, { sets, failCheckIn = false }: Options)
     localStorage.setItem('e2e-active-site-id', 'e2e-site-1')
   })
   await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
-    const path = new URL(route.request().url()).pathname
+    const url = new URL(route.request().url())
+    const path = url.pathname
     const method = route.request().method()
     const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
     if (method === 'POST' && path.startsWith('/api/tyre-sets')) {
@@ -51,6 +53,11 @@ async function mockSwapOrder(page: Page, { sets, failCheckIn = false }: Options)
     if (path === `/api/workshop/orders/${ORDER_ID}`) return json(order)
     if (path === `/api/vehicles/${VEHICLE_ID}`) return json(vehicle)
     if (path === `/api/tyre-sets/by-vehicle/${VEHICLE_ID}`) return json({ data: sets })
+    if (path === '/api/tyre-sets/bin-occupancy') {
+      const taken = url.searchParams.get('binLabel') === occupiedBin
+      return json({ occupants: taken ? [{ id: 'other', number: 'TS-000028' }] : [], suggestedBinLabel: occupiedBin ? 'A4' : '' })
+    }
+    if (path === '/api/tyre-sets/settings') return json({ storageFeeCents: feeCents ?? null, storageFeeCurrentPeriod: 'current' })
     if (path === '/api/inventory/locations') return json([{ id: RACK_ID, code: 'R1', name: 'R1', type: 'customer_storage' }])
     if (path === '/api/search/stream') return route.fulfill({ contentType: 'application/x-ndjson', body: '' })
     if (path === '/api/workshop/resources') return json({ mechanics: [], bays: [] })
@@ -72,6 +79,14 @@ async function openSwap(page: Page) {
   return dialog
 }
 
+const skipMeasurement = (dialog: Locator) => dialog.getByLabel(swap.measure).click()
+
+async function fillTreads(dialog: Locator, values: readonly string[]) {
+  const inputs = dialog.locator('[data-tread]')
+  await expect(inputs).toHaveCount(values.length)
+  for (const [index, value] of values.entries()) await inputs.nth(index).fill(value)
+}
+
 test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
   test('WHEN a stored set and an on-vehicle set exist THEN one save books check-out and check-in with one odometer', async ({ page }, testInfo) => {
     const errors: string[] = []
@@ -84,6 +99,7 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
     await expect(dialog.getByLabel(swap.incoming)).toContainText('Sommer 17"')
     await expect(dialog.getByLabel(deInventory.tyreStorage.actionDialog.location)).toContainText('R1')
     await expect(dialog.getByLabel(swap.bin)).toHaveValue('A3')
+    await skipMeasurement(dialog)
     await testInfo.attach('aut-2097-swap-dialog-prefilled-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
     await expect(page.getByText(swap.success)).toBeVisible()
@@ -105,6 +121,7 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
     await expect(dialog.getByLabel(swap.incoming)).toContainText(swap.newSet)
     await expect(dialog.getByLabel(swap.season)).toContainText(deInventory.tyreStorage.list.filters.summer)
     await expect(dialog.getByLabel(swap.label)).toHaveValue(/W-SWAP-97/)
+    await skipMeasurement(dialog)
     const submit = dialog.getByRole('button', { name: swap.submit, exact: true })
     expect((await submit.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
     await testInfo.attach('aut-2097-swap-new-set-opposite-season-de-375', { body: await page.screenshot(), contentType: 'image/png' })
@@ -121,6 +138,7 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
     const state = await mockSwapOrder(page, { sets: [storedWinter, summerOnVehicle], failCheckIn: true })
     await page.setViewportSize({ width: 1280, height: 900 })
     const dialog = await openSwap(page)
+    await skipMeasurement(dialog)
     const submit = dialog.getByRole('button', { name: swap.submit, exact: true })
     await submit.click()
     await expect(dialog.getByText(swap.partial)).toBeVisible()
@@ -158,5 +176,116 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
     await expect(dialog).toBeVisible()
     await expect(page).not.toHaveURL(/action=tyreSet\.swap/)
     await testInfo.attach('aut-2097-swap-opened-from-palette-link-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+const warningDe = deInventory.tyreStorage.actionDialog.outboundWarning
+const binDe = deInventory.tyreStorage.binOccupancy
+const wornWinter = {
+  ...storedWinter,
+  recordedEvaluation: { FL: { status: 'URGENT', reasonCodes: ['TREAD_BELOW_LEGAL_MINIMUM'], minimumTreadMm: 1.4 } },
+}
+
+function collectErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()) })
+  page.on('response', (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`) })
+  return errors
+}
+
+test.describe('AUT-4167 Räderwechsel mit denselben Prüfungen wie Ein- und Auslagern', () => {
+  test('WHEN the outgoing set is below the legal tread THEN the safety warning shows and the check-out notes it (375px)', async ({ page }, testInfo) => {
+    const state = await mockSwapOrder(page, { sets: [wornWinter, summerOnVehicle] })
+    const errors = collectErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const dialog = await openSwap(page)
+    const warning = dialog.getByTestId('tyre-outbound-warning')
+    await expect(warning).toContainText(warningDe.belowLegal)
+    await expect(dialog.getByRole('button', { name: swap.submit, exact: true })).toBeEnabled()
+    await testInfo.attach('aut-4167-swap-outgoing-warning-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await skipMeasurement(dialog)
+    await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
+    await expect(page.getByText(swap.success)).toBeVisible()
+    expect(state.calls[0].body.note).toContain(warningDe.belowLegal)
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the bin is occupied THEN saving needs "Trotzdem belegen" and a free bin is suggested (375px)', async ({ page }, testInfo) => {
+    const state = await mockSwapOrder(page, { sets: [storedWinter], occupiedBin: 'A3' })
+    const errors = collectErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const dialog = await openSwap(page)
+    await skipMeasurement(dialog)
+    const submit = dialog.getByRole('button', { name: swap.submit, exact: true })
+    await expect(dialog.getByTestId('tyre-swap-bin-occupied')).toContainText('TS-000028')
+    await expect(submit).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(deInventory.tyreStorage.einlagern.reason.binOccupied)
+    const suggestion = dialog.getByTestId('tyre-swap-bin-suggestion')
+    await expect(suggestion).toContainText('A4')
+    expect((await suggestion.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+    await dialog.getByTestId('tyre-swap-bin-occupied').scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-4167-swap-bin-occupied-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByLabel(binDe.confirm).click()
+    await expect(submit).toBeEnabled()
+    await testInfo.attach('aut-4167-swap-bin-confirmed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await submit.click()
+    await expect(page.getByText(swap.success)).toBeVisible()
+    expect(state.calls[1].body).toMatchObject({ binLabel: 'A3' })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN a storage fee is configured THEN it is preselected and billed with the incoming set', async ({ page }, testInfo) => {
+    const state = await mockSwapOrder(page, { sets: [storedWinter, summerOnVehicle], feeCents: 4500 })
+    const errors = collectErrors(page)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const dialog = await openSwap(page)
+    await skipMeasurement(dialog)
+    const fee = dialog.getByTestId('storage-fee-option')
+    await expect(fee.getByRole('checkbox')).toBeChecked()
+    await fee.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-4167-swap-storage-fee-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
+    await expect(page.getByText(swap.success)).toBeVisible()
+    expect(state.calls[1].body).toMatchObject({ billStorageFee: true, workshopOrderId: ORDER_ID })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the removed wheels are measured THEN treads, brand, size and DOT go with the incoming set (375px)', async ({ page }, testInfo) => {
+    const state = await mockSwapOrder(page, { sets: [storedWinter] })
+    const errors = collectErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const dialog = await openSwap(page)
+    await fillTreads(dialog, ['1,2', '5', '6', '6'])
+    await dialog.locator('input[id="wheels.0.brand"]').fill('Michelin')
+    await dialog.locator('input[id="wheels.0.size"]').fill('225/45 R17')
+    await dialog.locator('input[id="wheels.0.dot"]').fill('2323')
+    await expect(dialog.locator('[data-tread-warning="belowLegal"]')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: swap.submit, exact: true })).toBeEnabled()
+    await dialog.locator('[data-tread-warning="belowLegal"]').scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-4167-swap-measurement-below-legal-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
+    await expect(page.getByText(swap.success)).toBeVisible()
+    const wheels = state.calls[1].body.wheels as Array<Record<string, unknown>>
+    expect(wheels.map((wheel) => wheel.treadMiddleMm)).toEqual([1.2, 5, 6, 6])
+    expect(wheels[0]).toMatchObject({ brand: 'Michelin', size: '225/45 R17', dot: '2323', season: 'SUMMER' })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN treads are missing THEN nothing is booked; WHEN the measurement is skipped THEN the set is saved unmeasured', async ({ page }, testInfo) => {
+    const state = await mockSwapOrder(page, { sets: [storedWinter] })
+    await page.setViewportSize({ width: 375, height: 812 })
+    const dialog = await openSwap(page)
+    const submit = dialog.getByRole('button', { name: swap.submit, exact: true })
+    await submit.click()
+    await expect(dialog.getByText(deWorkshop.tyreReport.treadRequired).first()).toBeVisible()
+    expect(state.calls).toEqual([])
+    await testInfo.attach('aut-4167-swap-treads-required-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await skipMeasurement(dialog)
+    await expect(dialog.getByTestId('tyre-swap-unmeasured')).toHaveText(swap.unmeasured)
+    await dialog.getByTestId('tyre-swap-unmeasured').scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-4167-swap-unmeasured-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await submit.click()
+    await expect(page.getByText(swap.success)).toBeVisible()
+    expect(state.calls[1].body.wheels).toBeUndefined()
   })
 })
