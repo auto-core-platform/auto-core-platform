@@ -24,6 +24,17 @@ import {
   VendorContactDto,
 } from './create-vendor.dto.js';
 
+export class VendorBankConfirmationDto {
+  @IsString()
+  @MaxLength(200)
+  contactName!: string;
+
+  @ApiProperty({ description: 'Day of the phone call, YYYY-MM-DD' })
+  @IsString()
+  @MaxLength(10)
+  confirmedOn!: string;
+}
+
 /** Wider than any write limit: a stored legacy value must stay comparable. */
 const EXPECTED_VALUE_MAX_LENGTH = 1000;
 
@@ -173,6 +184,12 @@ export class UpdateVendorDto {
   @MaxLength(16)
   @IsOptional()
   bic?: string | null;
+
+  @ApiProperty({ type: () => VendorBankConfirmationDto, required: false })
+  @ValidateNested()
+  @Type(() => VendorBankConfirmationDto)
+  @IsOptional()
+  bankConfirmation?: VendorBankConfirmationDto;
 
   @IsBoolean()
   @IsOptional()

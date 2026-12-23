@@ -49,7 +49,8 @@ async function openSession(page: Page, server: Server) {
   await route('/open-orders', { data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false } })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (r) => {
     if (r.request().method() === 'PUT') {
-      const { expected, ...data } = r.request().postDataJSON() as Record<string, unknown> & { expected: Record<string, unknown> }
+      const { expected, ...data } = r.request().postDataJSON() as Record<string, unknown> & { expected: Record<string, unknown>; bankConfirmation?: unknown }
+      delete data.bankConfirmation
       const fields = Object.keys(data).filter((key) => JSON.stringify(server[COLUMNS[key]] ?? '') !== JSON.stringify(expected[key] ?? ''))
       if (fields.length > 0) {
         return r.fulfill(json({ statusCode: 409, code: 'VENDOR_CHANGED_CONFLICT', fields: fields.join(','), changedBy: ACTOR }, 409))
@@ -77,6 +78,12 @@ async function expectNoErrorPage(page: Page) {
 const bankForm = (page: Page) => page.getByTestId('vendor-bank-form')
 const addressForm = (page: Page) => page.getByTestId('vendor-address-form')
 
+/** An IBAN change needs a phone confirmation before the save button is enabled (AUT-3702). */
+async function confirmIban(page: Page, bank = DE.bank) {
+  await page.getByLabel(`${bank.confirmName} *`).fill('Frau Huber')
+  await page.getByLabel(`${bank.confirmDate} *`).fill('15.01.2020')
+}
+
 async function expectFitsViewport(page: Page, width: number) {
   const box = (await page.getByTestId('vendor-conflict').boundingBox())!
   expect(box.x + box.width).toBeLessThanOrEqual(width)
@@ -93,6 +100,7 @@ for (const width of [375, 1280]) {
       const accounting = await openSession(accountingPage, server)
 
       await accountingPage.getByLabel(DE.bank.iban, { exact: true }).fill(NEW_IBAN)
+      await confirmIban(accountingPage)
       await bankForm(accountingPage).getByRole('button', { name: DE.bank.save }).click()
       await expect(accountingPage.getByText(DE.bank.saved)).toBeVisible()
 
@@ -113,6 +121,7 @@ for (const width of [375, 1280]) {
       server.iban = NEW_IBAN
 
       await page.getByLabel(DE.bank.iban, { exact: true }).fill('GB82 WEST 1234 5698 7654 32')
+      await confirmIban(page)
       await bankForm(page).getByRole('button', { name: DE.bank.save }).click()
 
       const notice = page.getByTestId('vendor-conflict')
@@ -198,6 +207,7 @@ test.describe('Vendor concurrent edits in English (AUT-3701)', () => {
     const bank = enFinance.vendors.detail.bank
 
     await page.getByLabel(bank.iban, { exact: true }).fill('GB82 WEST 1234 5698 7654 32')
+    await confirmIban(page, bank)
     await bankForm(page).getByRole('button', { name: bank.save }).click()
 
     await expect(page.getByTestId('vendor-conflict')).toContainText(`Changed meanwhile by ${ACTOR}`)
