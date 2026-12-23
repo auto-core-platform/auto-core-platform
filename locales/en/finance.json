@@ -1636,7 +1636,9 @@
       "reset": "Reset",
       "invalidAmount": "Enter a valid amount.",
       "region": "Filters",
-      "customerActive": "Customer selected"
+      "customerActive": "Customer selected",
+      "search": "Search open items",
+      "searchPlaceholder": "Number, customer or amount"
     },
     "columns": {
       "invoiceNumber": "Invoice",

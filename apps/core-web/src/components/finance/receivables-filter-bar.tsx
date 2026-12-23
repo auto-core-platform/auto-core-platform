@@ -5,6 +5,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { hasReceivablesFilter, type ReceivablesFilter } from '@/lib/receivables-filter'
+import { ReceivablesSearchField } from './receivables-search-field'
 
 const ALL = 'all'
 const AMOUNT = /^\d{1,10}([.,]\d{1,2})?$/
@@ -12,6 +13,8 @@ const AMOUNT = /^\d{1,10}([.,]\d{1,2})?$/
 type Props = {
   filter: ReceivablesFilter
   onChange: (filter: ReceivablesFilter) => void
+  /** Typing replaces the history entry instead of adding one per pause. */
+  onSearchChange: (search: string | undefined) => void
 }
 
 /** Minimum open amount; applied once the text is a valid amount, an empty field clears it. */
@@ -41,11 +44,12 @@ function MinOutstandingField({ value, onChange }: { value: string | undefined; o
   )
 }
 
-export function ReceivablesFilterBar({ filter, onChange }: Props) {
+export function ReceivablesFilterBar({ filter, onChange, onSearchChange }: Props) {
   const { t } = useTranslation('finance')
   const patch = (next: Partial<ReceivablesFilter>) => onChange({ ...filter, ...next })
   return (
     <div role='group' aria-label={t('receivables.filters.region')} className='flex flex-wrap items-start gap-2'>
+      <ReceivablesSearchField value={filter.search ?? ''} onChange={onSearchChange} />
       <Button
         type='button'
         variant={filter.overdueOnly ? 'default' : 'outline'}
