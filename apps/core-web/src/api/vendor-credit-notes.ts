@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
@@ -15,27 +15,44 @@ export type NewVendorCreditNote = {
     amount: number
     taxRate: number
     taxCode: VendorCreditTaxCode
+    exportTaxRate?: number
     file: File
+}
+
+export type VendorCreditFilter = {
+    vendorId?: string
+    openOnly?: boolean
+    /** Only notes that can settle this bill (same supplier and company). */
+    forBillId?: string
+    pageSize?: number
 }
 
 /** Under the purchase-bill prefix: offsets, their cancellation and new notes refresh bills and balances together. */
 const creditKeys = {
     all: [...purchaseInvoiceKeys.all, 'vendor-credit-notes'] as const,
-    list: (vendorId: string | undefined, openOnly: boolean) => [...creditKeys.all, vendorId ?? '', openOnly] as const,
+    list: (filter: VendorCreditFilter) => [...creditKeys.all, filter] as const,
 }
 
-export function useVendorCreditNotes(vendorId: string | undefined, openOnly: boolean, enabled = true) {
-    return useQuery({
-        queryKey: creditKeys.list(vendorId, openOnly),
+/** Supplier credit, a page at a time; `openTotal` covers all matching notes, not only the loaded ones. */
+export function useVendorCreditNotes(filter: VendorCreditFilter, enabled = true) {
+    return useInfiniteQuery({
+        queryKey: creditKeys.list(filter),
         enabled,
-        queryFn: async () => {
-            const search = new URLSearchParams()
-            if (vendorId) search.set('vendorId', vendorId)
-            if (openOnly) search.set('openOnly', 'true')
+        initialPageParam: 1,
+        queryFn: async ({ pageParam }) => {
+            const search = new URLSearchParams({ page: String(pageParam) })
+            for (const [key, value] of Object.entries(filter)) {
+                if (value) search.set(key, String(value))
+            }
             const res = await fetchWithAuth(`/api/vendor-credit-notes?${search}`)
             if (!res.ok) await throwHttpError(res)
-            return res.json() as Promise<VendorCreditNote[]>
+            return res.json() as Promise<components['schemas']['VendorCreditNoteListResponseDto']>
         },
+        getNextPageParam: (last) => (last.meta.hasMore ? last.meta.page + 1 : undefined),
+        select: ({ pages }) => ({
+            notes: pages.flatMap((page) => page.data),
+            openTotal: Number(pages[0].open_total),
+        }),
     })
 }
 

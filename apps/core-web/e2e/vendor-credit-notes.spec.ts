@@ -57,7 +57,10 @@ async function mockServer(page: Page, opts: { duplicate?: boolean; withCredit?: 
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes'), (route) => {
     if (route.request().method() === 'GET') {
       const openOnly = new URL(route.request().url()).searchParams.get('openOnly') === 'true'
-      return route.fulfill(json(views().filter((view) => !openOnly || view.remaining_amount !== '0.00')))
+      const rows = views().filter((view) => !openOnly || view.remaining_amount !== '0.00')
+      const openTotal = euro(views().reduce((sum, view) => sum + Number(view.remaining_amount), 0))
+      const meta = { page: 1, pageSize: 20, totalCount: rows.length, pageCount: rows.length ? 1 : 0, hasMore: false }
+      return route.fulfill(json({ data: rows, meta, open_total: openTotal }))
     }
     posts.push(route.request().postDataBuffer()?.toString('utf8') ?? '')
     if (opts.duplicate) return route.fulfill(json({ code: 'VENDOR_CREDIT_NOTE_DUPLICATE_NUMBER', message: 'x' }, 409))

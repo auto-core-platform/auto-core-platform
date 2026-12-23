@@ -1218,6 +1218,7 @@
     "VENDOR_CREDIT_NOTE_DATE_INVALID": "The credit note date is invalid or in the future.",
     "VENDOR_CREDIT_NOTE_DUPLICATE_NUMBER": "This supplier already has a credit note with this number.",
     "VENDOR_CREDIT_NOTE_EXCEEDS_REMAINING": "The amount is higher than the remaining credit.",
+    "VENDOR_CREDIT_NOTE_LEGAL_ENTITY_MISMATCH": "Credit note and bill belong to different companies.",
     "VENDOR_CREDIT_NOTE_NOT_FOUND": "The credit note was not found.",
     "VENDOR_CREDIT_NOTE_NUMBER_REQUIRED": "Please enter the credit note number.",
     "VENDOR_CREDIT_NOTE_TAX_RATE_NOT_ALLOWED": "The VAT rate must be one of {{rates}} percent.",

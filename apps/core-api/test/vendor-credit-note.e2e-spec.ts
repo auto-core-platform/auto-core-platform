@@ -160,7 +160,12 @@ describe('Vendor credit notes (e2e)', () => {
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
     owner = `Bearer ${createTestAuthToken(auth, tenant)}`;
     stranger = `Bearer ${createTestAuthToken(auth, other)}`;
-    accounting = await createMemberBearer(basePrisma, auth, tenant, 'ACCOUNTING');
+    accounting = await createMemberBearer(
+      basePrisma,
+      auth,
+      tenant,
+      'ACCOUNTING',
+    );
     tech = await createMemberBearer(basePrisma, auth, tenant, 'TECH');
     const site = await prisma.site.findFirstOrThrow({});
     await joinSite(`e2e-accounting-${tenantId}`, site.id);
@@ -174,11 +179,7 @@ describe('Vendor credit notes (e2e)', () => {
 
   it('records a credit note with its document and shows it as negative payable', async () => {
     const vendorId = await vendor('Guthaben Teile');
-    const res = await record(
-      vendorId,
-      { creditNumber: 'GS-1' },
-      accounting,
-    );
+    const res = await record(vendorId, { creditNumber: 'GS-1' }, accounting);
 
     expect(res.body).toMatchObject({
       total_amount: '60.00',
@@ -272,15 +273,14 @@ describe('Vendor credit notes (e2e)', () => {
       .query({ vendorId, openOnly: 'true' })
       .set('Authorization', owner)
       .expect(200);
-    expect(open.body[0].remaining_amount).toBe('60.00');
+    expect(open.body.data[0].remaining_amount).toBe('60.00');
   });
 
   it('closes a bill that the credit settles and refuses amounts above the open amount', async () => {
     const vendorId = await vendor('Voll GmbH');
     const bill = await postedBill(vendorId, 50);
-    const note = (
-      await record(vendorId, { creditNumber: 'GS-30' }).expect(201)
-    ).body as { id: string };
+    const note = (await record(vendorId, { creditNumber: 'GS-30' }).expect(201))
+      .body as { id: string };
 
     const over = await offset(note.id, bill.id, 60).expect(400);
     expect(over.body.code).toBe('PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT');
@@ -292,11 +292,45 @@ describe('Vendor credit notes (e2e)', () => {
     expect(mismatch.body.code).toBe('VENDOR_CREDIT_NOTE_VENDOR_MISMATCH');
   });
 
+  it('pages the list, filters open notes in the database and totals all of them', async () => {
+    const vendorId = await vendor('Seiten AG');
+    const bill = await postedBill(vendorId, 60);
+    const ids: string[] = [];
+    for (const creditNumber of ['GS-P1', 'GS-P2', 'GS-P3']) {
+      const res = await record(vendorId, { creditNumber }).expect(201);
+      ids.push((res.body as { id: string }).id);
+    }
+    await offset(ids[0], bill.id, 60).expect(201);
+    const list = async (query: Record<string, string>) =>
+      (
+        await http()
+          .get('/api/vendor-credit-notes')
+          .query({ vendorId, ...query })
+          .set('Authorization', owner)
+          .expect(200)
+      ).body as {
+        data: { id: string }[];
+        meta: { totalCount: number; hasMore: boolean; pageSize: number };
+        open_total: string;
+      };
+
+    const first = await list({ openOnly: 'true', pageSize: '1' });
+    const second = await list({ openOnly: 'true', pageSize: '1', page: '2' });
+    const all = await list({ pageSize: '1000' });
+
+    expect(first.meta).toMatchObject({ totalCount: 2, hasMore: true });
+    expect(second.meta.hasMore).toBe(false);
+    expect([first.data[0].id, second.data[0].id].sort()).toEqual(
+      [ids[1], ids[2]].sort(),
+    );
+    expect(first.open_total).toBe('120.00');
+    expect(all.meta).toMatchObject({ totalCount: 3, pageSize: 100 });
+  });
+
   it('lists the credit note as its own document in the accounting export', async () => {
     const vendorId = await vendor('Export Teile');
-    const note = (
-      await record(vendorId, { creditNumber: 'GS-40' }).expect(201)
-    ).body as { id: string };
+    const note = (await record(vendorId, { creditNumber: 'GS-40' }).expect(201))
+      .body as { id: string };
     const stored = await prisma.vendorCreditNote.findFirstOrThrow({
       where: { id: note.id },
     });
@@ -321,9 +355,8 @@ describe('Vendor credit notes (e2e)', () => {
   it('forbids technicians and hides credit notes from other tenants', async () => {
     const vendorId = await vendor('Rollen AG');
     const bill = await postedBill(vendorId, 100);
-    const note = (
-      await record(vendorId, { creditNumber: 'GS-50' }).expect(201)
-    ).body as { id: string };
+    const note = (await record(vendorId, { creditNumber: 'GS-50' }).expect(201))
+      .body as { id: string };
 
     await record(vendorId, { creditNumber: 'GS-51' }, tech).expect(403);
     await http()
@@ -340,12 +373,36 @@ describe('Vendor credit notes (e2e)', () => {
       .get('/api/vendor-credit-notes')
       .set('Authorization', stranger)
       .expect(200);
-    expect(list.body).toEqual([]);
+    expect(list.body).toMatchObject({ data: [], open_total: '0.00' });
     await http()
       .get(`/api/vendor-credit-notes/${note.id}/document`)
       .set('Authorization', stranger)
       .expect(404);
     await offset(note.id, bill.id, 10, stranger).expect(404);
     await record(vendorId, { creditNumber: 'GS-52' }, stranger).expect(404);
+  });
+
+  // Last: the second company stays in the tenant.
+  it('keeps the credit of one company away from the bill of another', async () => {
+    const vendorId = await vendor('Zwei Firmen AG');
+    const note = (await record(vendorId, { creditNumber: 'GS-60' }).expect(201))
+      .body as { id: string };
+    const second = await prisma.legalEntity.create({
+      data: { tenant_id: tenantId, name: 'Zweite GmbH', country_iso: 'AT' },
+    });
+    const bill = await postedBill(vendorId, 100);
+    await prisma.purchaseInvoice.updateMany({
+      where: { id: bill.id, tenant_id: tenantId },
+      data: { legal_entity_id: second.id },
+    });
+
+    const res = await offset(note.id, bill.id, 10).expect(400);
+    expect(res.body.code).toBe('VENDOR_CREDIT_NOTE_LEGAL_ENTITY_MISMATCH');
+    const offered = await http()
+      .get('/api/vendor-credit-notes')
+      .query({ forBillId: bill.id, openOnly: 'true' })
+      .set('Authorization', owner)
+      .expect(200);
+    expect(offered.body).toMatchObject({ data: [], open_total: '0.00' });
   });
 });

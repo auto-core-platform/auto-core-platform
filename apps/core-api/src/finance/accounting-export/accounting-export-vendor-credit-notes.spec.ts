@@ -25,6 +25,7 @@ function credit(
     total_amount: D('119.00'),
     tax_rate: D('19'),
     tax_code: PurchaseTaxCode.DOMESTIC,
+    export_tax_rate: null,
     legal_entity_id: 'le-1',
     vendor: { name: 'Teile GmbH', account_number: '70001' },
     purchase_invoice: null,
@@ -55,6 +56,31 @@ describe('supplier credit notes in the accounting export (AUT-2779)', () => {
       }),
     ]);
   });
+
+  it.each([
+    [PurchaseTaxCode.INTRA_COMMUNITY, 19],
+    [PurchaseTaxCode.INTRA_COMMUNITY, 7],
+    [PurchaseTaxCode.REVERSE_CHARGE, 19],
+    [PurchaseTaxCode.REVERSE_CHARGE, 7],
+  ])(
+    'keys a %s credit at %i % like a bill line with that reference rate',
+    (taxCode, rate) => {
+      const note = credit({
+        tax_code: taxCode,
+        tax_rate: D('0'),
+        export_tax_rate: D(String(rate)),
+      });
+      const [row] = buildVendorCreditNoteCandidate(note, ['le-1'], DATEV).rows;
+      const [assumed] = buildVendorCreditNoteCandidate(
+        { ...note, export_tax_rate: null },
+        ['le-1'],
+        DATEV,
+      ).rows;
+
+      // 19 % is what an unset rate falls back to; 7 % must change the key.
+      expect(row.buKey === assumed.buKey).toBe(rate === 19);
+    },
+  );
 
   it('writes an RZL row that reduces the referenced bill', () => {
     const [row] = buildVendorCreditNoteCandidate(

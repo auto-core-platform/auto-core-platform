@@ -1218,6 +1218,7 @@
     "VENDOR_CREDIT_NOTE_DATE_INVALID": "Das Gutschriftsdatum ist ungültig oder liegt in der Zukunft.",
     "VENDOR_CREDIT_NOTE_DUPLICATE_NUMBER": "Diese Gutschriftsnummer gibt es bei diesem Lieferanten schon.",
     "VENDOR_CREDIT_NOTE_EXCEEDS_REMAINING": "Der Betrag ist höher als das restliche Guthaben.",
+    "VENDOR_CREDIT_NOTE_LEGAL_ENTITY_MISMATCH": "Gutschrift und Rechnung gehören zu verschiedenen Firmen.",
     "VENDOR_CREDIT_NOTE_NOT_FOUND": "Die Gutschrift wurde nicht gefunden.",
     "VENDOR_CREDIT_NOTE_NUMBER_REQUIRED": "Bitte die Gutschriftsnummer eingeben.",
     "VENDOR_CREDIT_NOTE_TAX_RATE_NOT_ALLOWED": "Der Steuersatz muss einer von {{rates}} Prozent sein.",

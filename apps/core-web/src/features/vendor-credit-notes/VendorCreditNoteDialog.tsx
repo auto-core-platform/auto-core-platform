@@ -35,7 +35,7 @@ export function VendorCreditNoteDialog({ vendorId, bill, onClose }: Props) {
     const [file, setFile] = useState<File | null>(null)
     const [error, setError] = useState<string | null>(null)
 
-    const { taxCode, taxRate } = useCreditTaxRate(tax)
+    const { taxCode, taxRate, exportTaxRate } = useCreditTaxRate(tax)
     const amount = parseCreditAmount(amountText)
     const complete = creditNumber.trim() !== '' && creditDate !== '' && amount !== null && file !== null && !validatePurchaseDocumentFile(file)
     const reason = complete ? null : t('vendorCredit.form.incomplete')
@@ -53,6 +53,7 @@ export function VendorCreditNoteDialog({ vendorId, bill, onClose }: Props) {
                 amount,
                 taxRate,
                 taxCode,
+                exportTaxRate,
                 file,
             })
             toast.success(t('vendorCredit.form.saved'))

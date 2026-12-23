@@ -33,7 +33,7 @@ async function mockVendor(page: Page, opts: { empty?: boolean; failInvoices?: bo
   const invoiceUrls: string[] = []
   const vendor = createMockVendor({ id: VENDOR_ID, name: 'Volkswagen Parts Direct' })
   await mockScopeContextHandshake(page)
-  await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes'), (route) => route.fulfill(json({ data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false }, open_total: '0.00' })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill(json([])))

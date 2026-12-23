@@ -5202,6 +5202,10 @@
       "public": true,
       "params": []
     },
+    "VENDOR_CREDIT_NOTE_LEGAL_ENTITY_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_CREDIT_NOTE_NOT_FOUND": {
       "public": true,
       "params": []

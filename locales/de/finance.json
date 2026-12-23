@@ -1698,6 +1698,7 @@
     "offsetRow": "Gutschrift {{number}}",
     "included": "Guthaben {{amount}} abgezogen",
     "balance": "{{amount}} Guthaben",
+    "showMore": "Mehr laden",
     "form": {
       "number": "Gutschriftsnummer",
       "date": "Datum",

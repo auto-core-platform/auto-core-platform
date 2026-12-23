@@ -9,12 +9,18 @@ import { createVendorCreditNoteActions } from '@/features/actions/vendor-credit-
 import { VendorCreditNoteDialog } from './VendorCreditNoteDialog'
 import { VendorCreditOffsetDialog } from './VendorCreditOffsetDialog'
 
+/** Open credit that can settle this bill; one page at the maximum size is enough to choose from. */
+function useOffsettableCredits({ id, status }: PurchaseInvoice) {
+    const { data } = useVendorCreditNotes({ forBillId: id, openOnly: true, pageSize: 100 }, status === 'POSTED')
+    return data?.notes ?? []
+}
+
 /** Bill header buttons for supplier credit: record one for this bill, or set an open one against it. */
 export function PurchaseBillCreditControls({ invoice }: { invoice: PurchaseInvoice }) {
     const { t } = useTranslation('finance')
     const access = useAccess()
     const [dialog, setDialog] = useState<'record' | 'offset' | null>(null)
-    const { data: notes = [] } = useVendorCreditNotes(invoice.vendor_id, true, invoice.status === 'POSTED')
+    const notes = useOffsettableCredits(invoice)
     const actions = useMemo(() => createVendorCreditNoteActions(t), [t])
     const record = useMemo(
         () => ({ id: invoice.id, status: invoice.status, openCredits: notes.length }),

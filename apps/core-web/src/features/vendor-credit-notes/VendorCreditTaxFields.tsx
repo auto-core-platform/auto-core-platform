@@ -9,7 +9,7 @@ import { useCreditTaxRate, type CreditTax } from './use-credit-tax-rate'
 /** Tax code and VAT rate of a supplier credit note. */
 export function VendorCreditTaxFields({ value, onChange }: { value: CreditTax; onChange: (next: CreditTax) => void }) {
     const { t } = useTranslation('finance')
-    const { taxCode, taxRate, domestic, allowedRates } = useCreditTaxRate(value)
+    const { taxCode, taxRate, exportTaxRate, domestic, allowedRates } = useCreditTaxRate(value)
 
     return (
         <>
@@ -29,6 +29,16 @@ export function VendorCreditTaxFields({ value, onChange }: { value: CreditTax; o
                     ))}
                 </select>
             </div>
+            {exportTaxRate !== undefined && (
+                <div className="space-y-1.5">
+                    <Label htmlFor="credit-export-rate">{t('columns.exportTaxRate')}</Label>
+                    <select id="credit-export-rate" className={`${mobileNativeSelectClass} min-h-11`} value={exportTaxRate} onChange={(e) => onChange({ ...value, exportRate: Number(e.target.value) as 19 | 7 })}>
+                        {[19, 7].map((option) => (
+                            <option key={option} value={option}>{option} %</option>
+                        ))}
+                    </select>
+                </div>
+            )}
         </>
     )
 }

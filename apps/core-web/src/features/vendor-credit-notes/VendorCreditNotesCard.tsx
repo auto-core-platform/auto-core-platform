@@ -42,29 +42,43 @@ function CreditRow({ note, showVendor }: { note: VendorCreditNote; showVendor: b
     )
 }
 
-function CreditList({ notes, showVendor }: { notes: VendorCreditNote[]; showVendor: boolean }) {
+type CreditListProps = {
+    notes: VendorCreditNote[]
+    showVendor: boolean
+    query: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown }
+}
+
+function CreditList({ notes, showVendor, query }: CreditListProps) {
+    const { t } = useTranslation('finance')
     return (
-        <ul className="divide-y">
-            {notes.map((note) => (
-                <CreditRow key={note.id} note={note} showVendor={showVendor} />
-            ))}
-        </ul>
+        <>
+            <ul className="divide-y">
+                {notes.map((note) => (
+                    <CreditRow key={note.id} note={note} showVendor={showVendor} />
+                ))}
+            </ul>
+            {query.hasNextPage && (
+                <Button type="button" variant="outline" size="sm" className="mt-2 min-h-11" data-action-exempt="ui-state" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+                    {t('vendorCredit.showMore')}
+                </Button>
+            )}
+        </>
     )
 }
 
 /** Open supplier credit below the open bills of the payables page; nothing renders without credit. */
 export function PayablesCreditNotes({ vendorId }: { vendorId: string | undefined }) {
     const { t } = useTranslation('finance')
-    const { data: notes, error } = useVendorCreditNotes(vendorId, true)
+    const query = useVendorCreditNotes({ vendorId, openOnly: true })
+    const { data, error } = query
     if (error) return <p role="alert" className="text-sm text-destructive">{getErrorMessage(error)}</p>
-    if (!notes || notes.length === 0) return null
-    const total = notes.reduce((sum, note) => sum + Number(note.remaining_amount), 0)
+    if (!data || data.notes.length === 0) return null
     return (
         <section className="rounded-lg border p-4" aria-labelledby="payables-credit-heading" data-testid="payables-credit">
             <h2 id="payables-credit-heading" className="text-lg font-semibold">
-                {t('vendorCredit.payablesTitle', { amount: formatCurrency(total) })}
+                {t('vendorCredit.payablesTitle', { amount: formatCurrency(data.openTotal) })}
             </h2>
-            <CreditList notes={notes} showVendor />
+            <CreditList notes={data.notes} showVendor query={query} />
         </section>
     )
 }
@@ -74,7 +88,8 @@ export function VendorCreditNotesCard({ vendorId, vendorName }: { vendorId: stri
     const { t } = useTranslation('finance')
     const access = useAccess()
     const [recording, setRecording] = useState(false)
-    const { data: notes, error } = useVendorCreditNotes(vendorId, false)
+    const query = useVendorCreditNotes({ vendorId })
+    const { data, error } = query
     const actions = useMemo(() => createVendorCreditNoteActions(t), [t])
     const definitions = useMemo(() => [actions.record], [actions])
     const record = useMemo(() => ({ id: vendorId }), [vendorId])
@@ -90,8 +105,8 @@ export function VendorCreditNotesCard({ vendorId, vendorName }: { vendorId: stri
                 <RegistryActionButton action={actions.record} record={record} runContext={context} access={access} size="sm" showIcon={false} className="min-h-11" />
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{getErrorMessage(error)}</p>}
-            {notes?.length === 0 && <p className="mt-2 text-sm text-muted-foreground">{t('vendorCredit.empty')}</p>}
-            {notes && <CreditList notes={notes} showVendor={false} />}
+            {data?.notes.length === 0 && <p className="mt-2 text-sm text-muted-foreground">{t('vendorCredit.empty')}</p>}
+            {data && <CreditList notes={data.notes} showVendor={false} query={query} />}
             {recording && <VendorCreditNoteDialog vendorId={vendorId} onClose={() => setRecording(false)} />}
         </section>
     )

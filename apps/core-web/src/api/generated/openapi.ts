@@ -12339,6 +12339,19 @@ export interface components {
             purchase_invoice_number: string | null;
             document_filename: string;
         };
+        VendorCreditNotePageMetaDto: {
+            page: number;
+            pageSize: number;
+            totalCount: number;
+            pageCount: number;
+            hasMore: boolean;
+        };
+        VendorCreditNoteListResponseDto: {
+            data: components["schemas"]["VendorCreditNoteResponseDto"][];
+            meta: components["schemas"]["VendorCreditNotePageMetaDto"];
+            /** @description Decimal string: open credit of all matching notes, not only of this page */
+            open_total: string;
+        };
         CreateVendorCreditNoteDto: {
             vendorId: string;
             /** @description Bill the credit note belongs to. */
@@ -12352,6 +12365,11 @@ export interface components {
             taxRate: number;
             /** @enum {string} */
             taxCode?: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
+            /**
+             * @description DATEV rate of intra-community and reverse-charge notes.
+             * @enum {number}
+             */
+            exportTaxRate?: 19 | 7;
         };
         OffsetVendorCreditNoteDto: {
             purchaseInvoiceId: string;
@@ -28080,7 +28098,10 @@ export interface operations {
     VendorCreditNoteController_list: {
         parameters: {
             query?: {
+                forBillId?: string;
                 openOnly?: boolean;
+                page?: number;
+                pageSize?: number;
                 vendorId?: string;
             };
             header?: never;
@@ -28094,7 +28115,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VendorCreditNoteResponseDto"][];
+                    "application/json": components["schemas"]["VendorCreditNoteListResponseDto"];
                 };
             };
         };

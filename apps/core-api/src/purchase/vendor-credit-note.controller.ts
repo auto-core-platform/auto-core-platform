@@ -26,11 +26,22 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   CreateVendorCreditNoteDto,
   OffsetVendorCreditNoteDto,
+  VendorCreditNoteListResponseDto,
   VendorCreditNoteResponseDto,
 } from './dto/vendor-credit-note.dto.js';
 import { PurchaseInvoiceDocumentUploadInterceptor } from './purchase-invoice-document-upload.interceptor.js';
 import { PURCHASE_DOCUMENT_MAX_BYTES } from './purchase-invoice-document.helpers.js';
 import { VendorCreditNoteService } from './vendor-credit-note.service.js';
+
+// A repeated query parameter arrives as an array: treated as not sent.
+function single(value?: string): string | undefined {
+  return typeof value === 'string' && value ? value : undefined;
+}
+
+function positiveInt(value?: string): number | undefined {
+  const parsed = Number(single(value));
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
 
 @UseGuards(PermissionGuard)
 @Controller('vendor-credit-notes')
@@ -41,15 +52,31 @@ export class VendorCreditNoteController {
   @ApiOperation({ summary: 'Supplier credit notes (AUT-2779)' })
   @ApiQuery({ name: 'vendorId', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'openOnly', required: false, schema: { type: 'boolean' } })
-  @ApiOkResponse({ type: [VendorCreditNoteResponseDto] })
+  @ApiQuery({ name: 'forBillId', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    schema: { type: 'integer', minimum: 1 },
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    schema: { type: 'integer', minimum: 1, maximum: 100 },
+  })
+  @ApiOkResponse({ type: VendorCreditNoteListResponseDto })
   list(
     @Query('vendorId') vendorId?: string,
     @Query('openOnly') openOnly?: string,
+    @Query('forBillId') forBillId?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
   ) {
     return this.service.list({
-      // A repeated query parameter arrives as an array: treated as not sent.
-      vendorId: typeof vendorId === 'string' ? vendorId : undefined,
+      vendorId: single(vendorId),
       openOnly: openOnly === 'true',
+      forBillId: single(forBillId),
+      page: positiveInt(page),
+      pageSize: positiveInt(pageSize),
     });
   }
 

@@ -1698,6 +1698,7 @@
     "offsetRow": "Credit note {{number}}",
     "included": "Credit {{amount}} deducted",
     "balance": "{{amount}} credit",
+    "showMore": "Load more",
     "form": {
       "number": "Credit note number",
       "date": "Date",

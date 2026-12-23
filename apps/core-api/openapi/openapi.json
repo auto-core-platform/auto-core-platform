@@ -3499,11 +3499,38 @@
         "operationId": "VendorCreditNoteController_list",
         "parameters": [
           {
+            "name": "forBillId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "openOnly",
             "required": false,
             "in": "query",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
             }
           },
           {
@@ -3521,10 +3548,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/VendorCreditNoteResponseDto"
-                  }
+                  "$ref": "#/components/schemas/VendorCreditNoteListResponseDto"
                 }
               }
             }
@@ -39196,6 +39220,56 @@
           "document_filename"
         ]
       },
+      "VendorCreditNotePageMetaDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "totalCount": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "totalCount",
+          "pageCount",
+          "hasMore"
+        ]
+      },
+      "VendorCreditNoteListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorCreditNoteResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/VendorCreditNotePageMetaDto"
+          },
+          "open_total": {
+            "type": "string",
+            "description": "Decimal string: open credit of all matching notes, not only of this page"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "open_total"
+        ]
+      },
       "CreateVendorCreditNoteDto": {
         "type": "object",
         "properties": {
@@ -39229,6 +39303,14 @@
               "REVERSE_CHARGE",
               "THIRD_COUNTRY"
             ]
+          },
+          "exportTaxRate": {
+            "type": "number",
+            "enum": [
+              19,
+              7
+            ],
+            "description": "DATEV rate of intra-community and reverse-charge notes."
           }
         },
         "required": [

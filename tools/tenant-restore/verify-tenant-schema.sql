@@ -874,7 +874,7 @@ VALUES
   ('vendor_articles', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vendor_articles', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vendor_articles', 'vendors', 'vendor_id', 'id', 'RESTRICT', 'CASCADE'),
-  ('vendor_credit_notes', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('vendor_credit_notes', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vendor_credit_notes', 'purchase_invoices', 'tenant_id,purchase_invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vendor_credit_notes', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vendor_credit_notes', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),

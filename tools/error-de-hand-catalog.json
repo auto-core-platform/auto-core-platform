@@ -984,6 +984,7 @@
   "VENDOR_CREDIT_NOTE_TAX_RATE_NOT_ALLOWED": "Der Steuersatz muss einer von {{rates}} Prozent sein.",
   "VENDOR_CREDIT_NOTE_BILL_INVALID": "Die Rechnung muss eine gebuchte Rechnung desselben Lieferanten sein.",
   "VENDOR_CREDIT_NOTE_VENDOR_MISMATCH": "Gutschrift und Rechnung gehören zu verschiedenen Lieferanten.",
+  "VENDOR_CREDIT_NOTE_LEGAL_ENTITY_MISMATCH": "Gutschrift und Rechnung gehören zu verschiedenen Firmen.",
   "VENDOR_CREDIT_NOTE_EXCEEDS_REMAINING": "Der Betrag ist höher als das restliche Guthaben.",
   "VENDOR_HAS_LINKED_RECORDS": "Lieferant hat Verknüpfungen. Erst Verknüpfungen lösen.",
   "REVENUE_GROUP_VALIDATION_FAILED": "Einige Felder sind ungültig.",

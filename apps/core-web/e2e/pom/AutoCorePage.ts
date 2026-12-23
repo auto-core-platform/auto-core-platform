@@ -86,7 +86,17 @@ export class AutoCorePage {
           ? route.fulfill({
               status: 200,
               contentType: "application/json",
-              body: "[]",
+              body: JSON.stringify({
+                data: [],
+                meta: {
+                  page: 1,
+                  pageSize: 20,
+                  totalCount: 0,
+                  pageCount: 0,
+                  hasMore: false,
+                },
+                open_total: "0.00",
+              }),
             })
           : route.fallback(),
     );

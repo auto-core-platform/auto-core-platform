@@ -4931,14 +4931,18 @@ model VendorCreditNote {
   purchase_invoice_id      String?
   purchase_invoice         PurchaseInvoice? @relation(fields: [tenant_id, purchase_invoice_id], references: [tenant_id, id], onDelete: Restrict)
   legal_entity_id          String?
-  legal_entity             LegalEntity?     @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
+  legal_entity             LegalEntity?     @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
   credit_number            String
   credit_number_normalized String
   credit_date              DateTime         @db.Date
   /// Gross amount, always positive.
   total_amount             Decimal          @db.Decimal(10, 2)
+  /// Total minus the active offsets; changed together with every offset and its cancellation.
+  remaining_amount         Decimal          @db.Decimal(10, 2)
   tax_rate                 Decimal          @db.Decimal(5, 2)
   tax_code                 PurchaseTaxCode  @default(DOMESTIC)
+  /// DATEV reference rate (19/7) of intra-community and reverse-charge notes, as on bill lines.
+  export_tax_rate          Decimal?         @db.Decimal(5, 2)
 
   document_storage_bucket String
   document_storage_key    String

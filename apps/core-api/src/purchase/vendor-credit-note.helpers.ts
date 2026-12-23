@@ -1,7 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma, PurchaseTaxCode } from '@prisma/client';
 import type { PurchaseTaxPolicy } from './purchase-invoice.helpers.js';
-import { settledAmount } from './purchase-invoice-payment.helpers.js';
+import {
+  PURCHASE_PAYMENT_ERROR_CODES,
+  settledAmount,
+} from './purchase-invoice-payment.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -14,6 +17,7 @@ export const VENDOR_CREDIT_NOTE_ERROR_CODES = {
   TAX_RATE_NOT_ALLOWED: 'VENDOR_CREDIT_NOTE_TAX_RATE_NOT_ALLOWED',
   BILL_INVALID: 'VENDOR_CREDIT_NOTE_BILL_INVALID',
   VENDOR_MISMATCH: 'VENDOR_CREDIT_NOTE_VENDOR_MISMATCH',
+  LEGAL_ENTITY_MISMATCH: 'VENDOR_CREDIT_NOTE_LEGAL_ENTITY_MISMATCH',
   EXCEEDS_CREDIT: 'VENDOR_CREDIT_NOTE_EXCEEDS_REMAINING',
 } as const;
 
@@ -26,6 +30,66 @@ export function rejectCreditNote(
   params: Record<string, string> = {},
 ): never {
   throw new BadRequestException({ code, message, ...params });
+}
+
+type OffsetCredit = {
+  vendor_id: string;
+  legal_entity_id: string | null;
+  remaining_amount: Prisma.Decimal;
+};
+
+type OffsetBill = {
+  vendor_id: string;
+  legal_entity_id: string | null;
+  status: string;
+};
+
+/** Each company keeps its own books: its credit cannot settle another company's bill. */
+function assertSameParties(credit: OffsetCredit, bill: OffsetBill): void {
+  if (bill.vendor_id !== credit.vendor_id) {
+    rejectCreditNote(
+      VENDOR_CREDIT_NOTE_ERROR_CODES.VENDOR_MISMATCH,
+      'The credit note and the bill belong to different suppliers.',
+    );
+  }
+  if (
+    credit.legal_entity_id &&
+    bill.legal_entity_id &&
+    credit.legal_entity_id !== bill.legal_entity_id
+  ) {
+    rejectCreditNote(
+      VENDOR_CREDIT_NOTE_ERROR_CODES.LEGAL_ENTITY_MISMATCH,
+      'The credit note and the bill belong to different companies.',
+    );
+  }
+}
+
+/** Whether `amount` of the credit may settle the bill, which still has `open` to pay. */
+export function assertOffsetAllowed(
+  credit: OffsetCredit,
+  bill: OffsetBill,
+  amount: Prisma.Decimal,
+  open: Prisma.Decimal,
+): void {
+  assertSameParties(credit, bill);
+  if (bill.status !== 'POSTED') {
+    rejectCreditNote(
+      PURCHASE_PAYMENT_ERROR_CODES.NOT_PAYABLE,
+      'Payments can only be recorded on posted, unpaid bills.',
+    );
+  }
+  if (amount.gt(open)) {
+    rejectCreditNote(
+      PURCHASE_PAYMENT_ERROR_CODES.EXCEEDS_OPEN,
+      'The payment exceeds the open amount of the bill.',
+    );
+  }
+  if (amount.gt(credit.remaining_amount)) {
+    rejectCreditNote(
+      VENDOR_CREDIT_NOTE_ERROR_CODES.EXCEEDS_CREDIT,
+      'The amount exceeds the remaining credit.',
+    );
+  }
 }
 
 /** Credit still open: total minus the active (not cancelled) offsets. */

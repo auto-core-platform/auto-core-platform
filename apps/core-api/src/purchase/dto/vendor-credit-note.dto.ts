@@ -3,6 +3,7 @@ import { PurchaseTaxCode } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -52,6 +53,15 @@ export class CreateVendorCreditNoteDto {
   @IsOptional()
   @IsEnum(PurchaseTaxCode)
   taxCode?: PurchaseTaxCode;
+
+  @ApiPropertyOptional({
+    enum: [19, 7],
+    description: 'DATEV rate of intra-community and reverse-charge notes.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([19, 7])
+  exportTaxRate?: number;
 }
 
 export class OffsetVendorCreditNoteDto {
@@ -103,4 +113,35 @@ export class VendorCreditNoteResponseDto {
 
   @ApiProperty()
   document_filename!: string;
+}
+
+export class VendorCreditNotePageMetaDto {
+  @ApiProperty()
+  page!: number;
+
+  @ApiProperty()
+  pageSize!: number;
+
+  @ApiProperty()
+  totalCount!: number;
+
+  @ApiProperty()
+  pageCount!: number;
+
+  @ApiProperty()
+  hasMore!: boolean;
+}
+
+export class VendorCreditNoteListResponseDto {
+  @ApiProperty({ type: [VendorCreditNoteResponseDto] })
+  data!: VendorCreditNoteResponseDto[];
+
+  @ApiProperty({ type: VendorCreditNotePageMetaDto })
+  meta!: VendorCreditNotePageMetaDto;
+
+  @ApiProperty({
+    description:
+      'Decimal string: open credit of all matching notes, not only of this page',
+  })
+  open_total!: string;
 }

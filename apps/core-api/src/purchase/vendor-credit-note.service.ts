@@ -16,6 +16,7 @@ import { resolveCurrentUser } from '../site/site.authorization.js';
 import type {
   CreateVendorCreditNoteDto,
   OffsetVendorCreditNoteDto,
+  VendorCreditNoteListResponseDto,
   VendorCreditNoteResponseDto,
 } from './dto/vendor-credit-note.dto.js';
 import {
@@ -33,11 +34,12 @@ import {
   lockVendorBillNumbers,
   normalizeVendorInvoiceNumber,
   purchaseTaxPolicyForCountry,
+  resolveExportTaxRate,
 } from './purchase-invoice.helpers.js';
 import {
+  assertOffsetAllowed,
   parseCreditDate,
   rejectCreditNote,
-  remainingCredit,
   resolveCreditTaxRate,
   VENDOR_CREDIT_NOTE_ERROR_CODES as CODES,
   VENDOR_CREDIT_NOTE_MAX_AMOUNT,
@@ -45,16 +47,15 @@ import {
 
 import Decimal = Prisma.Decimal;
 
+export const VENDOR_CREDIT_PAGE_SIZE_MAX = 100;
+const DEFAULT_PAGE_SIZE = 20;
+
 type UploadedDocument = { originalname?: string; buffer?: Buffer } | undefined;
 
 const VIEW_INCLUDE = {
   vendor: { select: { name: true } },
   purchase_invoice: {
     select: { invoice_number: true, vendor_invoice_number: true },
-  },
-  offsets: {
-    where: { cancelled_at: null },
-    select: { amount: true, discount_amount: true },
   },
 } satisfies Prisma.VendorCreditNoteInclude;
 
@@ -71,7 +72,7 @@ function toView(row: ViewRow): VendorCreditNoteResponseDto {
     credit_number: row.credit_number,
     credit_date: row.credit_date,
     total_amount: row.total_amount.toFixed(2),
-    remaining_amount: remainingCredit(row.total_amount, row.offsets).toFixed(2),
+    remaining_amount: row.remaining_amount.toFixed(2),
     tax_rate: row.tax_rate.toFixed(2),
     tax_code: row.tax_code,
     purchase_invoice_id: row.purchase_invoice_id,
@@ -102,20 +103,77 @@ export class VendorCreditNoteService {
   async list(query: {
     vendorId?: string;
     openOnly?: boolean;
-  }): Promise<VendorCreditNoteResponseDto[]> {
+    /** Only notes that can settle this bill: same supplier and legal entity. */
+    forBillId?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<VendorCreditNoteListResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
-    const rows = await this.prisma.vendorCreditNote.findMany({
-      where: {
+    const page = query.page ?? 1;
+    const pageSize = Math.min(
+      query.pageSize ?? DEFAULT_PAGE_SIZE,
+      VENDOR_CREDIT_PAGE_SIZE_MAX,
+    );
+    const scope = await this.listScope(tenantId, query);
+    const openWhere = { ...scope, remaining_amount: { gt: 0 } };
+    const where = query.openOnly ? openWhere : scope;
+    const [rows, totalCount, open] = await Promise.all([
+      this.prisma.vendorCreditNote.findMany({
+        where,
+        include: VIEW_INCLUDE,
+        orderBy: [{ credit_date: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.vendorCreditNote.count({ where }),
+      this.prisma.vendorCreditNote.aggregate({
+        where: openWhere,
+        _sum: { remaining_amount: true },
+      }),
+    ]);
+    const pageCount = Math.ceil(totalCount / pageSize);
+    return {
+      data: rows.map(toView),
+      meta: {
+        page,
+        pageSize,
+        totalCount,
+        pageCount,
+        hasMore: page < pageCount,
+      },
+      open_total: (open._sum.remaining_amount ?? new Decimal(0)).toFixed(2),
+    };
+  }
+
+  /** Which notes of the tenant a list is about. */
+  private async listScope(
+    tenantId: string,
+    query: { vendorId?: string; forBillId?: string },
+  ): Promise<Prisma.VendorCreditNoteWhereInput & { tenant_id: string }> {
+    if (!query.forBillId) {
+      return {
         tenant_id: tenantId,
         ...(query.vendorId ? { vendor_id: query.vendorId } : {}),
-      },
-      include: VIEW_INCLUDE,
-      orderBy: [{ credit_date: 'desc' }, { id: 'asc' }],
+      };
+    }
+    const bill = await this.prisma.purchaseInvoice.findFirst({
+      where: { id: query.forBillId, tenant_id: tenantId },
+      select: { vendor_id: true, legal_entity_id: true },
     });
-    const views = rows.map(toView);
-    return query.openOnly
-      ? views.filter((view) => view.remaining_amount !== '0.00')
-      : views;
+    if (!bill) throw new NotFoundException('Invoice not found');
+    return {
+      tenant_id: tenantId,
+      vendor_id: bill.vendor_id,
+      // A bill without a company can take any credit of its supplier.
+      ...(bill.legal_entity_id
+        ? {
+            OR: [
+              { legal_entity_id: bill.legal_entity_id },
+              { legal_entity_id: null },
+            ],
+          }
+        : {}),
+    };
   }
 
   private async currentUserId(tenantId: string): Promise<string | null> {
@@ -159,10 +217,12 @@ export class VendorCreditNoteService {
       dto.purchaseInvoiceId,
     );
     const taxCode = dto.taxCode ?? PurchaseTaxCode.DOMESTIC;
-    const taxRate = resolveCreditTaxRate(
+    const policy = purchaseTaxPolicyForCountry(legalEntity.country_iso);
+    const taxRate = resolveCreditTaxRate(taxCode, dto.taxRate, policy);
+    const exportTaxRate = resolveExportTaxRate(
       taxCode,
-      dto.taxRate,
-      purchaseTaxPolicyForCountry(legalEntity.country_iso),
+      dto.exportTaxRate,
+      policy,
     );
     const userId = await this.currentUserId(tenantId);
     const id = randomUUID();
@@ -196,8 +256,10 @@ export class VendorCreditNoteService {
           credit_number_normalized: numberKey,
           credit_date: creditDate,
           total_amount: new Decimal(dto.amount),
+          remaining_amount: new Decimal(dto.amount),
           tax_rate: taxRate,
           tax_code: taxCode,
+          export_tax_rate: exportTaxRate,
           ...document,
           created_by_user_id: userId,
         },
@@ -349,31 +411,12 @@ export class VendorCreditNoteService {
         include: { payments: true },
       });
       if (!bill) throw new NotFoundException('Invoice not found');
-      if (bill.vendor_id !== credit.vendor_id) {
-        rejectCreditNote(
-          CODES.VENDOR_MISMATCH,
-          'The credit note and the bill belong to different suppliers.',
-        );
-      }
-      if (bill.status !== PurchaseInvoiceStatus.POSTED) {
-        rejectCreditNote(
-          PURCHASE_PAYMENT_ERROR_CODES.NOT_PAYABLE,
-          'Payments can only be recorded on posted, unpaid bills.',
-        );
-      }
       const open = openAmount(bill.total_amount, bill.payments);
-      if (amount.gt(open)) {
-        rejectCreditNote(
-          PURCHASE_PAYMENT_ERROR_CODES.EXCEEDS_OPEN,
-          'The payment exceeds the open amount of the bill.',
-        );
-      }
-      if (amount.gt(remainingCredit(credit.total_amount, credit.offsets))) {
-        rejectCreditNote(
-          CODES.EXCEEDS_CREDIT,
-          'The amount exceeds the remaining credit.',
-        );
-      }
+      assertOffsetAllowed(credit, bill, amount, open);
+      await tx.vendorCreditNote.updateMany({
+        where: { id: credit.id, tenant_id: tenantId },
+        data: { remaining_amount: { decrement: amount } },
+      });
       await tx.purchaseInvoicePayment.create({
         data: {
           tenant_id: tenantId,
