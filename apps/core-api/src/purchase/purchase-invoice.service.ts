@@ -15,6 +15,11 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
 import { purchaseInvoiceOffsetOrderBy } from './purchase-invoice-offset-sort.js';
 import {
+  SKONTO_DEADLINE_SORT,
+  findAcrossBuckets,
+  skontoDeadlineSortBuckets,
+} from './purchase-invoice-skonto-sort.js';
+import {
   assertValidPurchaseInvoiceDue,
   summarizePurchaseInvoices,
   type PurchaseInvoiceDueFilter,
@@ -758,10 +763,11 @@ export class PurchaseInvoiceService {
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     assertValidPurchaseInvoiceDue(due);
-    const orderBy = purchaseInvoiceOffsetOrderBy(
-      sortBy,
-      order === 'desc' ? 'desc' : 'asc',
-    );
+    const direction = order === 'desc' ? 'desc' : 'asc';
+    const orderBy =
+      sortBy === SKONTO_DEADLINE_SORT
+        ? null
+        : purchaseInvoiceOffsetOrderBy(sortBy, direction);
     const skip = (page - 1) * pageSize;
 
     const where = buildPurchaseInvoiceListWhere(tenantId, {
@@ -770,20 +776,37 @@ export class PurchaseInvoiceService {
       search,
       due,
     });
+    const include = {
+      vendor: true,
+      payments: { where: { cancelled_at: null } },
+    };
 
-    const [data, total] = await Promise.all([
-      this.prisma.purchaseInvoice.findMany({
-        where,
-        include: {
-          vendor: true,
-          payments: { where: { cancelled_at: null } },
-        },
-        orderBy,
-        skip,
-        take: pageSize,
-      }),
-      this.prisma.purchaseInvoice.count({ where }),
-    ]);
+    const [data, total] = orderBy
+      ? await Promise.all([
+          this.prisma.purchaseInvoice.findMany({
+            where,
+            include,
+            orderBy,
+            skip,
+            take: pageSize,
+          }),
+          this.prisma.purchaseInvoice.count({ where }),
+        ])
+      : await findAcrossBuckets(
+          skontoDeadlineSortBuckets(where, direction, new Date()),
+          { skip, take: pageSize },
+          {
+            count: (bucketWhere) =>
+              this.prisma.purchaseInvoice.count({ where: bucketWhere }),
+            findMany: (bucket, bucketSkip, take) =>
+              this.prisma.purchaseInvoice.findMany({
+                ...bucket,
+                include,
+                skip: bucketSkip,
+                take,
+              }),
+          },
+        );
 
     const pageCount = Math.ceil(total / pageSize);
 

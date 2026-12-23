@@ -18,6 +18,7 @@ const OFFSET_SORT_FIELDS = new Map([
   ['invoice_date', 'invoice_date'],
   ['due_date', 'due_date'],
   ['total_amount', 'total_amount'],
+  ['skonto_deadline', 'skonto_deadline'],
   ['status', 'status'],
 ])
 

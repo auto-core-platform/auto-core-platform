@@ -14,6 +14,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PayablesDueFilter } from '@/components/finance/payables-due-filter'
+import { PayablesSkontoSortButton } from '@/components/finance/payables-skonto-sort-button'
 import { usePayablesColumns } from './payables-columns'
 
 function withColumnFilter(previous: ColumnFiltersState, id: string, value: string | undefined): ColumnFiltersState {
@@ -55,6 +56,7 @@ export default function PayablesPage() {
         toolbarFilters={
           <div className='flex flex-wrap items-center gap-2'>
             <PayablesDueFilter active={purchaseInvoiceDueFilter(queryParams)} onChange={(due) => setFilter('due', due)} />
+            <PayablesSkontoSortButton sorting={tableState.sorting} onChange={tableState.setSorting} />
             <VendorCombobox
               value={purchaseInvoiceVendorFilter(queryParams)}
               clearLabel={t('purchaseBills.list.vendorFilterAll')}

@@ -7,6 +7,7 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { PurchaseBillDueBadge } from '@/pages/purchase-bills/PurchaseBillDueBadge'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { PayablesSkontoCell } from './payables-skonto-cell'
 
 function DateCell({ value }: { value: string | null | undefined }) {
   const { t } = useTranslation('common')
@@ -70,10 +71,19 @@ export function usePayablesColumns(): ColumnDef<PurchaseInvoice>[] {
       },
       {
         accessorKey: 'skonto_deadline',
-        meta: { mobile: 'additional' },
-        enableSorting: false,
-        header: t('payables.columns.skontoDeadline'),
-        cell: ({ row }) => <DateCell value={row.original.skonto_deadline} />,
+        meta: {
+          mobile: 'additional',
+          label: t('payables.columns.skontoDeadline'),
+          csv: {
+            parts: [
+              { id: 'deadline', header: t('payables.columns.skontoDeadline') },
+              { id: 'rate', header: t('payables.columns.skontoRate') },
+              { id: 'amount', header: t('payables.columns.skontoAmount') },
+            ],
+          },
+        },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('payables.columns.skontoDeadline')} />,
+        cell: ({ row }) => <PayablesSkontoCell bill={row.original} />,
       },
     ],
     [t],

@@ -54,7 +54,7 @@ describe('purchase invoice list state (AUT-960)', () => {
     for (const sortField of ['due_date', 'invoice_date', 'vendor_invoice_number']) {
       expect(isPurchaseInvoiceCursorEligible(query({ sortField }))).toBe(true)
     }
-    for (const sortField of ['vendor_name', 'status', 'total_amount']) {
+    for (const sortField of ['vendor_name', 'status', 'total_amount', 'skonto_deadline']) {
       expect(isPurchaseInvoiceCursorEligible(query({ sortField }))).toBe(false)
     }
   })
@@ -131,6 +131,7 @@ describe('purchase invoice list state (AUT-960)', () => {
   it.each([
     ['vendor_name', 'vendor.name'],
     ['total_amount', 'total_amount'],
+    ['skonto_deadline', 'skonto_deadline'],
   ])('WHEN the %s column is sorted on page 2 THEN the offset list sends sortBy=%s with the filters', async (sortField, sortBy) => {
     renderHook(
       () =>

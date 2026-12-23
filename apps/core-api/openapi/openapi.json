@@ -38280,6 +38280,12 @@
             "nullable": true,
             "example": "2.00"
           },
+          "skonto_amount": {
+            "type": "string",
+            "nullable": true,
+            "example": "2.00",
+            "description": "Skonto still to be had while the deadline runs (list rows only); null after a payment."
+          },
           "total_amount": {
             "type": "string",
             "example": "100.00"
