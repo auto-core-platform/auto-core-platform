@@ -89,7 +89,8 @@ for (const viewport of [
 
       const button = page.getByRole('button', { name: move.action, exact: true }).first();
       await expect(button).toBeVisible();
-      expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 28);
+      // Rounded: the browser can report a 44 px button as 43.99998 px.
+      expect(Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 28);
       await expect(page.getByRole('button', { name: DE_INVENTORY.actions.edit })).toHaveCount(0);
       expect(await pageOverflow(page)).toBe(0);
       await testInfo.attach(`umlagern-detail-sales-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });

@@ -613,6 +613,18 @@ export function useLastKnownOdometer(vehicleId: string) {
   })
 }
 
+/**
+ * A booked or cancelled order changes the stand of a warranty-due case (AUT-3663). The infinite list never refetches by
+ * itself (ADR-0035), so its cached pages are dropped and the next visit loads them anew. A list on screen is only
+ * marked outdated. The key is the root of `vehicleGewaehrleistungKeys`, spelled out: importing `./vehicle-stock` here
+ * would pull it into the startup bundle.
+ */
+export function dropGewaehrleistungDueLists(queryClient: QueryClient): void {
+  const queryKey = ['vehicle-gewaehrleistung']
+  queryClient.removeQueries({ queryKey, type: 'inactive' })
+  void queryClient.invalidateQueries({ queryKey })
+}
+
 export const useCreateWorkshopOrder = () => {
   const queryClient = useQueryClient()
   return useMutation({
@@ -633,6 +645,7 @@ export const useCreateWorkshopOrder = () => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       // AUT-3662: the due list shows the open §57a order of a vehicle.
       queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
+      dropGewaehrleistungDueLists(queryClient)
       // The new reading is now the last known one for this vehicle.
       if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
     },
@@ -702,6 +715,8 @@ export const useUpdateWorkshopOrder = () => {
       // The intake history lives under the detail key, and a corrected odometer is the new last known one.
       queryClient.invalidateQueries({ queryKey: workshopKeys.intakeChanges(order.id) })
       if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
+      // A moved appointment changes the stand of a warranty-due case.
+      dropGewaehrleistungDueLists(queryClient)
     },
   })
 }
@@ -835,6 +850,7 @@ export const useCancelWorkshopOrder = () => {
       queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
+      dropGewaehrleistungDueLists(queryClient)
     },
   })
 }

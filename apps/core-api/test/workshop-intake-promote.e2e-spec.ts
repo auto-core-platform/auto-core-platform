@@ -137,6 +137,71 @@ describe('Workshop intake promote (e2e)', () => {
     );
   });
 
+  it('keeps the appointment texts unless sent, and refuses to overwrite a newer one (AUT-3906)', async () => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        make: 'VW',
+        model: 'Polo',
+        year: 2022,
+        vin: `VIN-TEXTS-${Date.now()}`,
+      },
+    });
+    const startAt = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+    const scheduled = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        vehicleId: vehicle.id,
+        status: 'SCHEDULED',
+        bayId,
+        scheduledStartAt: startAt.toISOString(),
+        scheduledEndAt: new Date(startAt.getTime() + 3_600_000).toISOString(),
+        reportedIssue: 'Klappern vorne rechts',
+        notes: 'Kulanz zugesagt',
+      })
+      .expect(201);
+
+    const intake = {
+      customerId,
+      vehicleId: vehicle.id,
+      odometer: 1000,
+      fuelLevel: 50,
+      scheduledOrderId: scheduled.body.id,
+    };
+    const refused = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        ...intake,
+        reportedIssue: 'es klopft',
+        expectedReportedIssue: 'veralteter Text',
+      })
+      .expect(409);
+    expect(refused.body.code).toBe('SCHEDULED_ORDER_TEXT_CHANGED');
+    const unchanged = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: scheduled.body.id, tenant_id: tenantId },
+    });
+    expect(unchanged.status).toBe('SCHEDULED');
+    expect(unchanged.reported_issue).toBe('Klappern vorne rechts');
+
+    const accepted = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        ...intake,
+        reportedIssue: 'Klappern vorne rechts\nes klopft',
+        expectedReportedIssue: 'Klappern vorne rechts',
+      })
+      .expect(201);
+    expect(accepted.body.reported_issue).toBe(
+      'Klappern vorne rechts\nes klopft',
+    );
+    expect(accepted.body.notes).toBe('Kulanz zugesagt');
+  });
+
   it('keeps a scheduled booking SCHEDULED when a task and labor line are added', async () => {
     const [vehicle, bay] = await Promise.all([
       prisma.vehicle.create({

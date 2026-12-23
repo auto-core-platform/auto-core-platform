@@ -1737,6 +1737,31 @@ describe('workshop-intake.helpers', () => {
       expect(result.meta.total).toBe(1);
     });
 
+    it('keeps the board later-day lookup inside tenant and site (AUT-3743)', async () => {
+      const findMany = jest.fn().mockResolvedValue([]);
+      const count = jest.fn().mockResolvedValue(0);
+
+      await executeFindAllWorkshopOrders(
+        { workshopOrder: { findMany, count } } as any,
+        'tenant-1',
+        'site-1',
+        {
+          search: 'W-10111T',
+          statuses: 'SCHEDULED',
+          scheduledFrom: new Date().toISOString(),
+        },
+      );
+
+      const scope = expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          site_id: 'site-1',
+        }),
+      });
+      expect(findMany).toHaveBeenCalledWith(scope);
+      expect(count).toHaveBeenCalledWith(scope);
+    });
+
     it('executes findOne returning normalized order', async () => {
       const prisma = {
         workshopOrder: {

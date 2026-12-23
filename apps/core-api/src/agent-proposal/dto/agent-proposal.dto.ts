@@ -197,6 +197,36 @@ export class AgentProposalEffectiveSummaryDto {
   amount_eur!: number | null;
 }
 
+export class AgentProposalEstimateImpactDto {
+  @ApiProperty({
+    enum: ['SENT', 'APPROVED'],
+    description:
+      'SENT: the customer has not answered yet. APPROVED: the customer confirmed this estimate.',
+  })
+  status!: 'SENT' | 'APPROVED';
+
+  @ApiProperty({
+    type: String,
+    example: '502.08',
+    description: 'Gross total of the estimate the customer has.',
+  })
+  estimate_gross!: string;
+
+  @ApiProperty({
+    type: String,
+    example: '723.24',
+    description:
+      'Gross total once the open line proposals of this order in the response are approved (HUMAN_ONLY left out).',
+  })
+  new_gross!: string;
+
+  @ApiProperty({
+    description:
+      'True when the new total exceeds an approved estimate by the overrun threshold.',
+  })
+  over_threshold!: boolean;
+}
+
 export class AgentProposalWorkshopOrderSummaryDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -248,6 +278,14 @@ export class AgentProposalWorkshopOrderSummaryDto {
       'True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected.',
   })
   is_locked!: boolean;
+
+  @ApiPropertyOptional({
+    type: AgentProposalEstimateImpactDto,
+    nullable: true,
+    description:
+      'Set on list and detail reads with open line proposals when the customer has a sent or approved estimate.',
+  })
+  estimate_impact?: AgentProposalEstimateImpactDto | null;
 }
 
 export class AgentProposalSubjectRefDto {
@@ -323,6 +361,12 @@ export class AgentProposalResponseDto {
       'Readable workshop order context (order number, customer, vehicle). Filled on list and detail reads; null for other proposals, on write responses, and when the order is not visible to the caller.',
   })
   workshop_order_summary!: AgentProposalWorkshopOrderSummaryDto | null;
+
+  @ApiPropertyOptional({
+    description:
+      'True on list and detail reads when the order already holds a line with the same description or item number.',
+  })
+  duplicates_order_line?: boolean;
 
   @ApiProperty({
     type: AgentProposalSubjectContextDto,

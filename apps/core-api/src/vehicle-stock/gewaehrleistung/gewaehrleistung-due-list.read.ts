@@ -3,6 +3,7 @@ import { SiteContextService } from '../../site/site-context.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { resolveGewaehrleistungDueSiteIds } from './gewaehrleistung-due-sites.js';
 import { attachFollowUpState } from './gewaehrleistung-due-follow-up.js';
+import { resolveGewaehrleistungStandWhere } from './gewaehrleistung-due-stand.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { GewaehrleistungDueListQueryDto } from '../dto/gewaehrleistung-due-list.dto.js';
 import {
@@ -30,8 +31,9 @@ export class GewaehrleistungDueListReadService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
+    const now = new Date();
     const { windowStart, windowEnd } = resolveGewaehrleistungDueWindow(
-      viennaIsoDay(new Date()),
+      viennaIsoDay(now),
       query,
     );
     const siteIds = resolveGewaehrleistungDueSiteIds(
@@ -42,13 +44,20 @@ export class GewaehrleistungDueListReadService {
         : await this.siteContext.listAuthorizedSiteIds(),
     );
 
+    const standWhere = await resolveGewaehrleistungStandWhere(
+      this.prisma,
+      { tenantId, siteIds },
+      query.followUpStand,
+      now,
+    );
+
     const data = await this.prisma.vehicleSale.findMany({
       where: {
         ...gewaehrleistungDueWhere(
           tenantId,
           siteIds,
           { windowStart, windowEnd },
-          query.followUpStand,
+          standWhere,
         ),
         tenant_id: tenantId,
         site_id: { in: siteIds },

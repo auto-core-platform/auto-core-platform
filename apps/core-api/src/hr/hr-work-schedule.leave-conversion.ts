@@ -17,6 +17,7 @@ import {
   expectedMinutesForScheduleDay,
 } from './hr-work-schedule.time.js';
 import type { ScheduleDayInput } from './hr-work-schedule.types.js';
+import { findSettingsSite } from '../site/settings-site.js';
 
 const DEFAULT_TIME_ZONE = 'Europe/Vienna';
 
@@ -398,7 +399,7 @@ export class HrWorkScheduleLeaveConversion {
     days: ScheduleDayInput[],
     excludeScheduleId?: string,
   ): Promise<PlannedConversion> {
-    const today = await this.localToday(db, tenantId);
+    const today = await this.localToday(db, tenantId, employeeId);
     const [previous, account] = await Promise.all([
       this.loadPreviousVersion(
         db,
@@ -417,11 +418,12 @@ export class HrWorkScheduleLeaveConversion {
     return planConversion({ today, previous, account, effectiveFrom, days });
   }
 
-  private async localToday(db: DbClient, tenantId: string): Promise<string> {
-    const site = await db.site.findFirst({
-      where: { tenant_id: tenantId, code: 'MAIN', is_active: true },
-      select: { timezone: true },
-    });
+  private async localToday(
+    db: DbClient,
+    tenantId: string,
+    employeeId: string,
+  ): Promise<string> {
+    const site = await findSettingsSite(db, tenantId, { employeeId });
     return formatLocalDate(new Date(), site?.timezone ?? DEFAULT_TIME_ZONE);
   }
 
