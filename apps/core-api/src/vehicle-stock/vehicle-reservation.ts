@@ -1,5 +1,10 @@
 import { ConflictException } from '@nestjs/common';
-import { AuditLogAction, Prisma, VehicleStockStatus } from '@prisma/client';
+import {
+  AuditLogAction,
+  Prisma,
+  VehicleSaleStatus,
+  VehicleStockStatus,
+} from '@prisma/client';
 import { AUDIT_OMITTED_MARKER } from '../audit/audit-field-policy.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 
@@ -42,6 +47,30 @@ export function customerDisplayName(
     customer.company_name ||
     `${customer.first_name} ${customer.last_name}`.trim()
   );
+}
+
+/**
+ * The deposit paid on a sale: a draft reads the vehicle's reservation for this buyer (a reservation for someone else
+ * blocks the sale), a finalized sale what was frozen then.
+ */
+export function saleReservationDeposit(sale: {
+  status: VehicleSaleStatus;
+  customer_id: string;
+  reservation_deposit_snapshot: Prisma.Decimal | null;
+  vehicle: {
+    reserved_for_customer_id: string | null;
+    reservation_deposit: Prisma.Decimal | null;
+  };
+}): Prisma.Decimal | null {
+  const reserved =
+    sale.vehicle.reserved_for_customer_id === sale.customer_id
+      ? sale.vehicle.reservation_deposit
+      : null;
+  const amount =
+    sale.status === VehicleSaleStatus.DRAFT
+      ? reserved
+      : sale.reservation_deposit_snapshot;
+  return amount && Number(amount) > 0 ? amount : null;
 }
 
 export function reservationSnapshot(row: ReservationRow): ReservationSnapshot {

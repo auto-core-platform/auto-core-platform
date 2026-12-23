@@ -223,6 +223,7 @@
     },
     "assignError": "Zuweisung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "bayAssigned": "Arbeitsplatz zugewiesen",
+    "bayBookedFrom": "{{bay}} ist ab {{time}} vergeben",
     "bayUnassigned": "Arbeitsplatzzuweisung entfernt",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Rückgängig",
@@ -286,7 +287,11 @@
       "clear": "Suche zurücksetzen",
       "noMatches": "Keine Treffer für Suche oder Filter",
       "matches_one": "{{count}} Treffer",
-      "matches_other": "{{count}} Treffer"
+      "matches_other": "{{count}} Treffer",
+      "ready": "abholbereit",
+      "readySome": "{{count}} abholbereit",
+      "searchAll": "In allen Aufträgen suchen",
+      "plannedOn": "Am {{date}} geplant"
     }
   },
   "mechanic": {
@@ -562,7 +567,8 @@
       "clockInStart": {
         "title": "Nicht eingestempelt",
         "message": "Mit „Kommen“ jetzt einstempeln und die Aufgabe starten.",
-        "confirm": "Kommen und starten"
+        "confirm": "Kommen und starten",
+        "onLeave": "Urlaub gebucht. Bitte im Büro melden."
       },
       "complete": {
         "title": "Aufgabe abschließen?",
@@ -798,7 +804,8 @@
         "noCustomer": "Kunde fehlt",
         "bay": "Arbeitsplatz wählen",
         "window": "Ende muss nach dem Beginn liegen",
-        "collision": "Arbeitsplatz belegt: anderen Zeitraum wählen"
+        "collision": "Arbeitsplatz belegt: anderen Zeitraum wählen",
+        "checking": "Prüfung läuft noch"
       },
       "toastVehicleNotFound": "Fahrzeug nicht gefunden. Bitte suchen.",
       "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
@@ -826,9 +833,17 @@
       "durationDay": "Ganzer Tag",
       "durationNeedsStart": "Zuerst Startzeit wählen.",
       "durationMinutes": "{{minutes}} min",
+      "pickerlType": "§57a-Begutachtung",
+      "pickerlOrderExists": "§57a-Auftrag {{orderNumber}} besteht bereits. Nicht gespeichert.",
       "unknownBayTitle": "Arbeitsplatz nicht verfügbar",
       "unknownBayDescription": "Nicht an {{site}}. Anderen wählen oder Standort wechseln.",
-      "unknownBayDescriptionNoSite": "Nicht an diesem Standort. Anderen Arbeitsplatz wählen."
+      "unknownBayDescriptionNoSite": "Nicht an diesem Standort. Anderen Arbeitsplatz wählen.",
+      "slotCheck": {
+        "loading": "Abwesenheit und Belegung werden geprüft …",
+        "error": "Abwesenheit und Belegung nicht geprüft.",
+        "tooLong": "Zeitraum zu lang: Abwesenheit und Belegung nicht geprüft.",
+        "retry": "Erneut prüfen"
+      }
     },
     "tyre": {
       "urgent": "Dringend",
@@ -865,6 +880,9 @@
       "phone": "Ich rufe an",
       "notNeeded": "Nicht nötig",
       "later": "Später",
+      "before": "Alt: {{slot}}",
+      "after": "Neu: {{slot}}",
+      "undo": "Verschieben rückgängig machen",
       "error": "Die Auswahl konnte nicht gespeichert werden.",
       "saved": {
         "EMAIL": "E-Mail an den Kunden wird gesendet",
@@ -949,6 +967,7 @@
         "staging": "Kommissionierung"
       },
       "progress": {
+        "quantity": "{{picked}} von {{required}} bereitgelegt",
         "done": "{{done}}/{{total}} bereitgelegt",
         "shortage": "Fehlmenge",
         "tote": "Behälter {{code}}",
@@ -1082,10 +1101,28 @@
         "open": "Offen",
         "today": "Heute fällig",
         "waiting": "Wartet (Teile/Kunde)",
+        "pickup": "Fertig zur Abholung",
         "ready": "Fertig – nicht abgerechnet",
         "all": "Alle"
       },
-      "emptyFiltered": "Keine Aufträge in dieser Ansicht."
+      "emptyFiltered": "Keine Aufträge in dieser Ansicht.",
+      "emptyOpenElsewhere_one": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
+      "emptyOpenElsewhere_other": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
+      "emptyViewElsewhere_one": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
+      "emptyViewElsewhere_other": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
+      "showAll": "Alle anzeigen",
+      "filterMarks": {
+        "remove": "{{label}} – Filter entfernen",
+        "status": "Status: {{value}}",
+        "scheduledFrom": "Geplant ab: {{value}}",
+        "scheduledBefore": "Geplant vor: {{value}}",
+        "today": "heute",
+        "tomorrow": "morgen",
+        "estimate": "KVA: {{value}}",
+        "customer": "Ein Kunde",
+        "vehicle": "Ein Fahrzeug",
+        "other": "Filter: {{value}}"
+      }
     },
     "peek": {
       "mechanic": "Mechaniker",
@@ -1161,6 +1198,11 @@
       "recordApproval": "Genehmigung erfassen",
       "recordRejection": "Ablehnung erfassen",
       "closeClaim": "Antrag schließen",
+      "deleteDraft": "Entwurf löschen",
+      "deleteTitle": "Diesen Entwurf löschen?",
+      "deleteDescription": "Der Entwurf wird endgültig gelöscht.",
+      "draftDeleted": "Entwurf gelöscht",
+      "deleteFailed": "Entwurf nicht gelöscht",
       "claimType": "Antragstyp",
       "claimTypeAria": "Antragstyp",
       "complaint": "Beanstandung",
@@ -1573,6 +1615,11 @@
       "unassignedMechanic": "Ohne Mechaniker",
       "captionMechanic": "Gebuchte und verfügbare Stunden pro Mechaniker und Tag in der gewählten Woche"
     },
+    "openOrders": {
+      "title_one": "Noch offen aus dieser Woche: {{count}} Auftrag · {{hours}}",
+      "title_other": "Noch offen aus dieser Woche: {{count}} Aufträge · {{hours}}",
+      "countedOn": "Zählt am {{date}} mit"
+    },
     "dayView": {
       "days": "Tage der Woche"
     },
@@ -1583,7 +1630,8 @@
       "overbooked": "Überbucht um {{hours}}",
       "fullyBooked": "Voll belegt",
       "free": "{{hours}} frei",
-      "meterLabel": "{{bay}} gebuchte Stunden",
+      "dayOccupied": "{{hours}} belegt",
+      "meterLabel": "{{bay}} belegte Stunden",
       "unassignedHours": "{{hours}} offen",
       "meterValue": "{{booked}} von {{capacity}}",
       "plan": "Planen",
@@ -1630,7 +1678,7 @@
       "weekTotal": "Woche gesamt",
       "weekTotalValue": "{{booked}} / {{available}} · {{free}} frei · {{percent}}",
       "jumpToDate": "Zu Datum springen",
-      "overbookedHint": "Rote Zellen sind überbucht: geplante Arbeit übersteigt die Öffnungszeiten des Arbeitsplatzes.",
+      "overbookedHint": "Rote Zellen sind überbucht: Die Arbeit passt nicht in die Termin- oder Öffnungszeit.",
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
       "tryAgain": "Erneut versuchen",
       "noBays": "Für diesen Standort sind noch keine aktiven Arbeitsplätze vorhanden.",
@@ -1753,6 +1801,8 @@
       "acceptedEmpty": "Noch nichts angenommen.",
       "loading": "Termine laden…",
       "loadError": "Termine konnten nicht geladen werden.",
+      "truncated": "Nicht alle Termine ohne Bühne passen in diese Liste.",
+      "allOrders": "Alle Aufträge",
       "state": {
         "expected": "Erwartet",
         "overdue": "Überfällig",
@@ -2420,6 +2470,12 @@
     "efficiency": "Effizienz {{ratio}}x",
     "quantityAria": "Menge für Position {{name}}",
     "unitPriceAria": "Einzelpreis für Position {{name}}",
+    "vatLabel": "USt",
+    "vatAria": "USt-Satz für Position {{name}}",
+    "vatReason": "Grund für 0 % *",
+    "vatReasonAria": "Grund für 0 % bei Position {{name}}",
+    "vatReasonVatGroup": "Nicht steuerbarer Innenumsatz (umsatzsteuerliche Organschaft)",
+    "vatReasonPassThrough": "Durchlaufender Posten, ohne Umsatzsteuer",
     "deleteLineAria": "Position {{name}} entfernen",
     "newQtyAria": "Menge der neuen Position",
     "notAddedYet": "Noch nicht hinzugefügt: „+ Hinzufügen“ klicken",
@@ -2436,7 +2492,23 @@
       "notANumber": "Zahl eingeben, z. B. 2,5",
       "tooManyDecimals": "Zu viele Nachkommastellen",
       "tooLarge": "Wert zu hoch"
-    }
+    },
+    "timeChoice": {
+      "several": "Zeit wählen",
+      "title": {
+        "SEVERAL_TIMES": "Mehrere Zeiten – bitte wählen",
+        "ENGINE_CODE_MISSING": "Motorcode fehlt – Zeit wählen"
+      },
+      "general": "Allgemeine Zeit",
+      "fromYear": "ab {{year}}",
+      "toYear": "bis {{year}}"
+    },
+    "timeSource": {
+      "VEHICLE": "Zeit: Fahrzeug",
+      "GENERAL": "Zeit: allgemein",
+      "CHOSEN": "Zeit: gewählt"
+    },
+    "addNeedsTime": "Erst eine Zeit wählen"
   },
   "estimateCard": {
     "title": "Kostenvoranschlag",
@@ -2553,15 +2625,39 @@
     "workRunning": "In Arbeit: {{done}} von {{total}} Aufgaben erledigt",
     "noTasks": "Noch keine Aufgaben angelegt",
     "waitingForArrival": "Wartet auf das Fahrzeug",
-    "waitingToStart": "Wartet auf Arbeitsbeginn"
+    "waitingToStart": "Wartet auf Arbeitsbeginn",
+    "openDrafts_one": "{{count}} Entwurf noch offen",
+    "openDrafts_other": "{{count}} Entwürfe noch offen"
+  },
+  "billingNotice": {
+    "label": "Rechnungen zum Auftrag",
+    "invoice": "Rechnung {{number}}",
+    "credited": "Rechnung {{number}} gutgeschrieben",
+    "creditNote": "Gutschrift {{number}}",
+    "creditNotePending": "Gutschrift",
+    "onlyNew": "Verrechnet werden nur neue Positionen.",
+    "supplementary": "Nachberechnen",
+    "supplementaryTitle": "Auftrag nachberechnen?",
+    "supplementaryDescription": "Der Auftrag geht zurück auf „Abgeschlossen“. Die neue Rechnung enthält nur neue Positionen.",
+    "supplementaryConfirm": "Nachberechnen",
+    "supplementaryCancel": "Abbrechen",
+    "supplementaryFailed": "Nachberechnen nicht möglich"
   },
   "checkout": {
+    "discountLeave": {
+      "title": "Rabatt nicht gespeichert",
+      "body": "Beim Verlassen geht der Rabatt verloren.",
+      "stay": "Bleiben",
+      "discard": "Rabatt verwerfen"
+    },
     "overApproval": "Über Freigabe: {{amount}} brutto",
     "title": "Abrechnung",
     "close": "Abrechnung schließen",
     "openInvoice": "Rechnung öffnen",
     "primaryAction": "Abrechnung",
+    "rebill": "Neu abrechnen",
     "toast": {
+      "discountSaveFailed": "Rabatt konnte nicht gespeichert werden",
       "draftInvoiceCreated": "Rechnungsentwurf erstellt ({{number}})",
       "draftInvoiceFailed": "Rechnungsentwurf konnte nicht erstellt werden",
       "invoiceIssued": "Rechnung ausgestellt ({{number}})",
@@ -2948,6 +3044,8 @@
       "backToOrder": "Zum Auftrag",
       "retry": "Erneut versuchen",
       "retryCreatePalette": "Annahme erneut anlegen",
+      "removeRejectedPhotos": "Foto entfernen",
+      "removeRejectedPhotosPalette": "Nicht lesbare Fotos entfernen",
       "retryUploadsPalette": "Foto-Upload erneut versuchen",
       "addDamageMarker": "Schaden hinzufügen"
     },
@@ -2960,11 +3058,16 @@
       "pendingUpload": "Upload ausstehend",
       "pendingUploads_one": "{{count}} Upload ausstehend",
       "pendingUploads_other": "{{count}} Uploads ausstehend",
+      "rejected_one": "Foto nicht lesbar, bitte neu aufnehmen",
+      "rejected_other": "{{count}} Fotos nicht lesbar, bitte neu aufnehmen",
+      "rejectedAlt": "Nicht lesbares Foto",
+      "addMarkerBlocked": "Foto wird noch verarbeitet.",
       "galleryAria": "Aufnahmen dieser Annahme",
       "selectPhoto": "Foto {{id}} auswählen",
       "pending": "Wird verarbeitet…"
     },
     "complete": {
+      "offline": "Ohne Netz: Abschluss nicht möglich",
       "action": "Annahme abschließen",
       "missing": "Es fehlt noch: {{fields}}",
       "fields": {
@@ -3176,6 +3279,7 @@
     "warrantyApprove": "Genehmigung des Garantieantrags erfassen",
     "warrantyReject": "Ablehnung des Garantieantrags erfassen",
     "warrantyClose": "Garantieantrag schließen",
+    "warrantyDelete": "Garantieantrag-Entwurf löschen",
     "warrantyUseLinesTotal": "Summe der Positionen als Antragsbetrag übernehmen",
     "warrantyNoLinesSelected": "Zuerst die beantragten Positionen auswählen.",
     "loanerAddVehicle": "Neues Ersatzfahrzeug",
@@ -3207,7 +3311,10 @@
     "bookingRequestOption": "{{request}}",
     "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
-    "orderLoanerBook": "Ersatzwagen buchen"
+    "orderLoanerBook": "Ersatzwagen buchen",
+    "bookingRequestRetentionHold": "Sperrvermerk für Buchungsanfrage",
+    "bookingRequestHoldSet": "Sperrvermerk setzen: {{request}}",
+    "bookingRequestHoldLift": "Sperrvermerk aufheben: {{request}}"
   },
   "orderParties": {
     "billToBlocked": "Rechnungsempfänger gesperrt",
@@ -3287,7 +3394,7 @@
       "title": "Datenschutz",
       "controller": "Verantwortlich: {{name}}{{address}}.",
       "purpose": "Zweck: Terminanfrage bearbeiten. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.",
-      "retention": "Speicherung: unbestätigt 7 Tage, sonst bis 90 Tage nach Abschluss.",
+      "retention": "Wir speichern Ihre Anfrage nur so lange wie nötig. Bestätigen Sie die Anfrage nicht, löschen wir sie {{unverifiedDays}} Tage nach Ablauf. Sonst entfernen wir Ihre Daten aus der Anfrage {{decidedDays}} Tage nach der Entscheidung. Wird daraus ein Auftrag, gelten dafür die Fristen des Auftrags.",
       "noMarketing": "Kein Marketing."
     },
     "validation": {
@@ -3318,6 +3425,7 @@
       "callUs": "Bitte rufen Sie uns an:"
     },
     "slotTaken": "Dieser Termin ist nicht mehr frei. Bitte neu wählen:",
+    "dayFull": "Dieser Tag ist ausgebucht. Bitte neu wählen:",
     "nextSlots": "Nächste freie Termine",
     "errors": {
       "400": "Eingaben prüfen und erneut versuchen.",
@@ -3343,7 +3451,7 @@
     "empty": "Kein passendes Paket",
     "added": "Paket hinzugefügt",
     "addFailed": "Paket konnte nicht hinzugefügt werden",
-    "more": "Weitere Pakete über die Suche eingrenzen"
+    "loadMore": "Mehr laden"
   },
   "bookingRequests": {
     "title": "Buchungsanfragen",
@@ -3471,7 +3579,14 @@
     "historyEmpty": "Noch keine erledigten Anfragen",
     "historyNoMatch": "Keine Treffer",
     "dashboardTitle": "Online-Anfragen",
-    "dashboardNextExpiry": "Läuft ab: {{time}}"
+    "dashboardNextExpiry": "Läuft ab: {{time}}",
+    "anonymized": "Anonymisiert",
+    "holdBadge": "Sperrvermerk",
+    "holdAdd": "Sperrvermerk setzen",
+    "holdLift": "Sperrvermerk aufheben",
+    "holdSet": "Sperrvermerk gesetzt",
+    "holdLifted": "Sperrvermerk aufgehoben",
+    "holdFailed": "Sperrvermerk nicht gespeichert"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",
@@ -3504,6 +3619,9 @@
     "templates": {
       "workshopToday": "Heute geplant",
       "workshopReady": "Fertig zur Abholung",
+      "workshopPickupToday": "Abholung heute zugesagt",
+      "workshopEstimatePending": "KVA wartet auf Antwort",
+      "workshopWaiting": "Wartet (Teile/Kunde)",
       "workshopOverdue": "Überfällig",
       "workshopByStatus": "Aufträge nach Status",
       "invoicesOverdue": "Überfällige Rechnungen",
@@ -3761,6 +3879,19 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "Diese Version ist nicht mehr offen."
     },
     "infoText": "Die Unterschrift des Kunden gilt als Freigabe dieser Version."
+  },
+  "costBearers": {
+    "customerPays": "Kunde zahlt",
+    "invoicesTitle": "Rechnungen",
+    "invoice": "Rechnung {{number}}",
+    "noDraft": "Noch kein Entwurf",
+    "payerMissing": "Zahler fehlt in den Einstellungen",
+    "internal": "Intern, keine Rechnung",
+    "net": "{{amount}} netto",
+    "loading": "Beträge werden geladen",
+    "loadFailed": "Beträge je Kostenträger fehlen",
+    "retry": "Erneut laden",
+    "openDraft": "{{number}} ({{bearer}})"
   },
   "extraWork": {
     "title": "Mehrarbeit nicht bestätigt (KVA {{number}})",

@@ -11,6 +11,7 @@ import {
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  resolveTestMainSiteId,
   cleanupTestTenantGraph,
   runWithTenantContext,
 } from './tenant-test-utils.js';
@@ -161,6 +162,43 @@ describe('Agent action log (e2e)', () => {
     expect(upperDetail.body.auditEntries[0].entityId).toBe(customer.id);
   });
 
+  it('names the member who made a change in the trace detail', async () => {
+    const traceId = '00000000-0000-4000-8000-00000000d002';
+    await prisma.user.update({
+      where: { id: tenantAUserId },
+      data: { firstName: 'Erika', lastName: 'Huber' },
+    });
+    await prismaA.agentActionLog.create({
+      data: {
+        tenant_id: tenantA,
+        trace_id: traceId,
+        actor_type: 'AGENT',
+        agent_id: 'mcp:test',
+        action_type: 'noop',
+        tier: 'AUTO',
+        status: 'EXECUTED',
+      },
+    });
+    await prismaA.auditLog.create({
+      data: {
+        tenant_id: tenantA,
+        entity_type: 'WorkshopTask',
+        entity_id: 'task-2805',
+        action: AuditLogAction.CREATE,
+        actor_type: 'USER',
+        actor_user_id: tenantAUserId,
+        request_id: traceId,
+      },
+    });
+
+    const detail = await request(app.getHttpServer())
+      .get(`/agent-actions/${traceId}`)
+      .set('Authorization', adminHeaderA)
+      .expect(200);
+
+    expect(detail.body.auditEntries[0].actorName).toBe('Erika Huber');
+  });
+
   it('denies non-admin tenant users', async () => {
     await runWithTenantContext(tenantA, async () => {
       await prisma.tenantMember.update({
@@ -279,5 +317,96 @@ describe('Agent action log (e2e)', () => {
       .get(`/agent-actions/${traceId}`)
       .set('Authorization', adminHeaderB)
       .expect(404);
+  });
+
+  it('names order, customer and vehicle of a row and filters by action type list', async () => {
+    const traceId = '00000000-0000-4000-8000-000000002805';
+    const siteId = await resolveTestMainSiteId(prisma, tenantA);
+    const customer = await prismaA.customer.create({
+      data: {
+        tenant_id: tenantA,
+        first_name: 'Susi',
+        last_name: 'Sorglos',
+        email: 'susi.a2805@example.com',
+      },
+    });
+    const vehicle = await prismaA.vehicle.create({
+      data: {
+        tenant_id: tenantA,
+        make: 'VW',
+        model: 'Golf',
+        year: 2019,
+        plate: 'W-2805AB',
+        customer_id: customer.id,
+      },
+    });
+    const order = await prismaA.workshopOrder.create({
+      data: {
+        tenant_id: tenantA,
+        site_id: siteId,
+        order_number: 'WO-A2805',
+        customer_id: customer.id,
+        vehicle_id: vehicle.id,
+      },
+    });
+    const row = {
+      tenant_id: tenantA,
+      trace_id: traceId,
+      actor_type: 'AGENT' as const,
+      tier: 'PROPOSE',
+      status: 'PROPOSED',
+    };
+    await prismaA.agentActionLog.createMany({
+      data: [
+        {
+          ...row,
+          action_type: 'mcp.propose_line_item',
+          input_summary_json: { args: { workshop_order_id: order.id } },
+        },
+        { ...row, action_type: 'customer.update' },
+      ],
+    });
+
+    const list = await request(app.getHttpServer())
+      .get('/agent-actions')
+      .query({ traceId, actionTypes: 'mcp.propose_line_item,unused.type' })
+      .set('Authorization', adminHeaderA)
+      .expect(200);
+
+    expect(list.body.data).toHaveLength(1);
+    expect(list.body.data[0].subject).toEqual({
+      order: { id: order.id, label: 'WO-A2805' },
+      customer: { id: customer.id, label: 'Susi Sorglos' },
+      vehicle: { id: vehicle.id, label: 'VW Golf · W-2805AB' },
+    });
+
+    const excluded = await request(app.getHttpServer())
+      .get('/agent-actions')
+      .query({ traceId, excludeActionTypes: 'mcp.propose_line_item' })
+      .set('Authorization', adminHeaderA)
+      .expect(200);
+    expect(
+      excluded.body.data.map((entry: { actionType: string }) => entry.actionType),
+    ).toEqual(['customer.update']);
+
+    // Another tenant's ids in a row resolve to nothing.
+    await runWithTenantContext(tenantB, async () => {
+      await prisma.agentActionLog.create({
+        data: {
+          ...row,
+          tenant_id: tenantB,
+          action_type: 'mcp.propose_line_item',
+          input_summary_json: {
+            args: { workshop_order_id: order.id, customer_id: customer.id },
+          },
+        },
+      });
+    });
+    const foreign = await request(app.getHttpServer())
+      .get('/agent-actions')
+      .query({ traceId })
+      .set('Authorization', adminHeaderB)
+      .expect(200);
+    expect(foreign.body.data[0].subject).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-appr
 import { extraWorkConflictOf, requestExtraWork, type ExtraWorkConflict } from '@/features/workshop/extra-work'
 import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { toast } from 'sonner'
-import { parseDiscountValue } from '@/lib/discount'
+import { parseDecimalInput } from '@/lib/decimal-input'
 import { formatInvoiceNumber } from '@/lib/format'
 import type { DiscountType, Invoice } from '@/api/types'
 import { EMPTY_DISCOUNT_STATE, type DiscountState } from './useWorkshopCalculations'
@@ -16,6 +16,16 @@ export interface InvoiceLineDiscountUpdate {
   id: string
   discountType: DiscountType | null
   discountValue: number | null
+}
+
+/**
+ * The discount as the server takes it. Only an empty field or 0 means "no discount". Text that is no number keeps
+ * its type without an amount, so the server refuses it with an error and a stored discount is never removed.
+ */
+export function toDiscountPayload({ type, value }: DiscountState): Omit<InvoiceLineDiscountUpdate, 'id'> {
+  const amount = parseDecimalInput(value)
+  const none = !type || !value.trim() || amount === 0
+  return none ? { discountType: null, discountValue: null } : { discountType: type, discountValue: amount }
 }
 
 export function buildInvoiceLineDiscountUpdates(
@@ -35,14 +45,7 @@ export function buildInvoiceLineDiscountUpdates(
     )
     if (!invoiceItem) continue
 
-    const discountValue = discount.type
-      ? parseDiscountValue(discount.value)
-      : null
-    lineItemUpdatesById[invoiceItem.id] = {
-      id: invoiceItem.id,
-      discountType: discount.type,
-      discountValue,
-    }
+    lineItemUpdatesById[invoiceItem.id] = { id: invoiceItem.id, ...toDiscountPayload(discount) }
   }
 
   return Object.values(lineItemUpdatesById)
@@ -77,6 +80,11 @@ export function getDraftBlockReason(params: {
   return tasks.length > 0 ? { kind: 'openTasks', tasks } : { kind: 'notCompleted' }
 }
 
+function primaryActionKey(openInvoice: boolean, rebill: boolean) {
+  if (openInvoice) return 'checkout.openInvoice'
+  return rebill ? 'checkout.rebill' : 'checkout.primaryAction'
+}
+
 export function getCheckoutCapabilities(params: {
   orderStatus?: string
   activeInvoiceId: string | null
@@ -84,6 +92,8 @@ export function getCheckoutCapabilities(params: {
   isLocked: boolean
   isCreateDraftPending: boolean
   isIssuePending: boolean
+  /** AUT-4049: an invoice of this order was credited in full and no new one exists yet. */
+  isCredited?: boolean
 }) {
   const canCreateDraftInCheckout =
     !params.activeInvoiceId &&
@@ -96,9 +106,10 @@ export function getCheckoutCapabilities(params: {
     !params.isIssuePending
   const isInvoicedWithLinkedInvoice =
     params.orderStatus === 'INVOICED' && !!params.activeInvoiceId
-  const primaryCheckoutActionLabel = isInvoicedWithLinkedInvoice
-    ? i18n.t('checkout.openInvoice', { ns: 'workshop' })
-    : i18n.t('checkout.primaryAction', { ns: 'workshop' })
+  const primaryCheckoutActionLabel = i18n.t(
+    primaryActionKey(isInvoicedWithLinkedInvoice, !!params.isCredited && !params.activeInvoiceId && params.orderStatus === 'COMPLETED'),
+    { ns: 'workshop' },
+  )
 
   return {
     canCreateDraftInCheckout,
@@ -337,4 +348,8 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     )
     return false
   }
+}
+
+export function hasAnyOrderInvoice(activeInvoiceId: string | null | undefined, order: { invoices?: unknown[] | null } | undefined): boolean {
+  return !!activeInvoiceId || !!order?.invoices?.length
 }

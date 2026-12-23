@@ -1,3 +1,4 @@
+import type { ImportPriceCheck } from './import-price-loss'
 import type { ImportJob, ImportWizardOptions } from '@/api/imports'
 
 export type { ImportWizardOptions }
@@ -106,12 +107,27 @@ export function canApplyImport(params: {
   return errors <= params.errorThreshold
 }
 
-export type ImportRowFilter = 'ALL' | 'ERROR' | 'CREATE' | 'UPDATE' | 'SKIP'
+export type ImportRowFilter =
+  | 'ALL'
+  | 'ERROR'
+  | 'CREATE'
+  | 'UPDATE'
+  | 'SKIP'
+  | ImportPriceCheck
+
+/** Only price imports plan sales prices that can be filtered for losses. */
+export function hasPriceFilters(entityType: string): boolean {
+  return entityType === 'SUPPLIER_PRICE_LIST' || entityType === 'PART'
+}
 
 export function importRowQueryFromFilter(filter: ImportRowFilter): {
   action?: 'CREATE' | 'UPDATE' | 'SKIP' | 'ERROR'
   hasErrors: boolean
+  priceCheck?: ImportPriceCheck
 } {
+  if (filter === 'BELOW_COST' || filter === 'NO_MARKUP') {
+    return { priceCheck: filter, hasErrors: false }
+  }
   if (filter === 'ERROR') {
     return { hasErrors: true }
   }

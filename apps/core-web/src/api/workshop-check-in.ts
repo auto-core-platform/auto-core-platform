@@ -218,6 +218,8 @@ export function useUpdateWorkshopCheckInDraft() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...workshopCheckInKeys.all, 'draft', 'update'],
+    // A paused mutation never settles and several would share one expected_revision (AUT-3901).
+    networkMode: 'always',
     mutationFn: (payload: {
       orderId: string
       body: UpdateWorkshopCheckInPayload
@@ -289,6 +291,8 @@ export function useUpdateWorkshopCheckInInspection() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: CHECK_IN_INSPECTION_SAVE_KEY,
+    // Like the draft: answers are queued by the caller, never paused here (AUT-3901).
+    networkMode: 'always',
     mutationFn: async (payload: {
       orderId: string
       expectedRevision: number
@@ -314,6 +318,7 @@ export function useUpdateWorkshopCheckInInspection() {
         queryFn: () => fetchWorkshopCheckInRecord(payload.orderId),
         // The PATCH bumped the revision; never serve the cached (stale) record.
         staleTime: 0,
+        networkMode: 'always',
       })
       return inspection
     },

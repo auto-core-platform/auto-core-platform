@@ -46,6 +46,8 @@ export type EstimateSourceLine = {
   quantity: Prisma.Decimal;
   unit_price: Prisma.Decimal;
   gross_unit_price?: Prisma.Decimal | null;
+  /** AUT-4368: null = the standard rate. Required, so that a select without it fails the type check. */
+  tax_rate: Prisma.Decimal | null;
   part_execution_status: WorkshopPartLineExecutionStatus | null;
   fitment_notes?: string | null;
   package_version_id: string | null;
@@ -121,6 +123,7 @@ function withEstimateShopSupplies(
           description: line.description,
           quantity: toMoney(line.quantity),
           unit_price: toMoney(line.unit_price ?? 0),
+          tax_rate: line.tax_rate == null ? null : toMoney(line.tax_rate),
           part_execution_status: null,
           package_version_id: null,
         },
@@ -140,7 +143,7 @@ export function buildWorkshopEstimateLines(
       quantity: toMoney(line.quantity),
       unitPrice: toMoney(line.unit_price),
       grossUnitPrice: line.gross_unit_price ?? null,
-      taxRate,
+      taxRate: line.tax_rate ?? taxRate,
     })),
   );
   return all.map((line) => {
@@ -156,7 +159,7 @@ export function buildWorkshopEstimateLines(
       ...(line.gross_unit_price != null
         ? { gross_unit_price: moneyString(toMoney(line.gross_unit_price)) }
         : {}),
-      tax_rate: moneyString(taxRate),
+      tax_rate: moneyString(line.tax_rate ?? taxRate),
       net: moneyString(lineAmounts?.net ?? ZERO),
       tax: moneyString(lineAmounts?.tax ?? ZERO),
       gross: moneyString(lineAmounts?.gross ?? ZERO),

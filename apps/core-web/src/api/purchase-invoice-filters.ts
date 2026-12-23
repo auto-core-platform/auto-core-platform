@@ -15,10 +15,10 @@ export function purchaseInvoiceVendorFilter(query: FilterSource): string | undef
   return query.filters.find((filter) => filter.field === 'vendorId')?.value.trim() || undefined
 }
 
-export const PURCHASE_INVOICE_DUE_FILTERS = ['overdue', 'due_soon', 'skonto'] as const
+export const PURCHASE_INVOICE_DUE_FILTERS = ['pay_week', 'overdue', 'due_soon', 'skonto'] as const
 export type PurchaseInvoiceDueFilter = (typeof PURCHASE_INVOICE_DUE_FILTERS)[number]
 
-/** Due filter (`filter_due`): posted bills that are overdue, due within 7 days or whose Skonto ends within 7 days; any other value is ignored. */
+/** Due filter (`filter_due`): posted bills that are overdue, due within 7 days, whose Skonto ends within 7 days, or any of these (`pay_week`); any other value is ignored. */
 export function purchaseInvoiceDueFilter(query: FilterSource): PurchaseInvoiceDueFilter | undefined {
   const value = query.filters.find((filter) => filter.field === 'due')?.value
   return PURCHASE_INVOICE_DUE_FILTERS.find((due) => due === value)

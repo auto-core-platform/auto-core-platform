@@ -65,6 +65,8 @@ import {
 import { TyreSwapReminderService } from './tyre-swap-reminder.service.js';
 import { TyrePrepareService } from './tyre-prepare.service.js';
 import { TyreStorageService } from './tyre-storage.service.js';
+import { TyreSwapService } from './tyre-swap.service.js';
+import { TyreSetSwapDto } from './dto/tyre-set-swap.dto.js';
 import { TyreSetResolveService } from './tyre-set-resolve.service.js';
 import { TyreSetResolveThrottlerGuard } from './tyre-set-resolve.throttling.js';
 import {
@@ -81,6 +83,7 @@ export class TyreStorageController {
     private readonly tyreSetResolveService: TyreSetResolveService,
     private readonly tyrePrepareService: TyrePrepareService,
     private readonly tyreSwapReminder: TyreSwapReminderService,
+    private readonly tyreSwapService: TyreSwapService,
   ) {}
 
   @Get('settings')
@@ -253,6 +256,26 @@ export class TyreStorageController {
       await this.tyreStorageService.createIdempotent(dto, idempotencyKey);
     if (replayed) res.status(HttpStatus.OK);
     return response;
+  }
+
+  @Post('swap')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Räderwechsel: hand out the stored set and store the removed one, both or nothing',
+  })
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description:
+      'Repeats of a booked swap return the stored set without booking again.',
+  })
+  @ApiOkResponse({ type: TyreSetResponseDto })
+  swap(
+    @Body() dto: TyreSetSwapDto,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ) {
+    return this.tyreSwapService.swap(dto, idempotencyKey);
   }
 
   @Patch(':id')

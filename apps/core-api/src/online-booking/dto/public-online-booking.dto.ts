@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsISO8601, IsUUID } from 'class-validator';
+import { BookingRetentionPeriodsDto } from './online-booking-retention.dto.js';
 
 export class PublicSlotsQueryDto {
   @ApiProperty({ format: 'uuid' })
@@ -85,6 +86,12 @@ export class PublicSiteProfileDto {
       'False while no email can be sent: the confirmation code would not reach the customer',
   })
   emailDeliveryAvailable!: boolean;
+
+  @ApiProperty({
+    type: BookingRetentionPeriodsDto,
+    description: 'Retention periods the privacy notice names (ADR-0041 §9.3)',
+  })
+  retention!: BookingRetentionPeriodsDto;
 
   @ApiProperty({ type: [PublicAppointmentTypeDto] })
   appointmentTypes!: PublicAppointmentTypeDto[];

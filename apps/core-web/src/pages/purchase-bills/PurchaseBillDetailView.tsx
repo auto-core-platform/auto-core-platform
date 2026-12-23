@@ -1,10 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, ArrowLeft } from 'lucide-react'
+import { CheckCircle2 } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
 import type { PurchaseInvoice } from '@/api/types'
-import { Button } from '@/components/ui/button'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createPurchaseInvoicePaymentActions } from '@/features/actions/purchase-invoice-payment-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
@@ -15,6 +13,7 @@ import { PurchaseBillPostDraftButton } from './PurchaseBillPostDraftButton'
 import { PurchaseBillPaymentDialog } from './PurchaseBillPaymentDialog'
 import { PurchaseBillPaymentsSection } from './PurchaseBillPaymentsSection'
 import { PurchaseBillSummaryCard } from './PurchaseBillSummaryCard'
+import { PurchaseBillBackLink } from './PurchaseBillBackLink'
 
 /** Posted or paid bill: summary, payment history and the "Zahlung erfassen" action (page button and Cmd+K). */
 export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }) {
@@ -38,12 +37,7 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
     return (
         <div className="w-full max-w-4xl mx-auto space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <Button variant="outline" className="max-md:min-h-11" asChild>
-                    <Link to="/purchase-bills">
-                        <ArrowLeft className="h-4 w-4 mr-2" />
-                        {t('actions.backToBills')}
-                    </Link>
-                </Button>
+                <PurchaseBillBackLink />
                 <div className="flex flex-wrap items-center gap-2">
                     <PurchaseBillCancelControls invoice={invoice} />
                     <PurchaseBillPostDraftButton invoice={invoice} />

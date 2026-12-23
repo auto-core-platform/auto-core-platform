@@ -119,7 +119,7 @@ function orderSources(vehicle: VehicleDetailResponse) {
 /** Sales and workshop orders that are not invoiced yet, newest first. */
 export function getActiveOrders(vehicle: VehicleDetailResponse): ActiveOrderRow[] {
   const activeSalesOrders: ActiveOrderRow[] = orderSources(vehicle).sales
-    .filter((order) => order.status !== 'INVOICED')
+    .filter((order) => order.status !== 'INVOICED' && order.status !== 'CANCELLED')
     .map((order) => ({
       id: order.id,
       type: 'Sales',

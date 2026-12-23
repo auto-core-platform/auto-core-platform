@@ -833,6 +833,54 @@ describe('McpCatalogReadService', () => {
       ]);
     });
 
+    it('returns the candidates and no time when the time is ambiguous (AUT-4329)', async () => {
+      const tables = buildTables();
+      const [fitment] = tables.laborFitments;
+      tables.laborFitments.push({
+        ...fitment,
+        id: 'fit-2',
+        year_from: 2016,
+        year_to: 2030,
+        standard_aw: dec('3'),
+      });
+      // Both entries set two fields, so neither is more specific.
+      fitment.year_to = 2030;
+      const { service } = createService({ tables });
+
+      const page = await service.listCatalogItems({
+        type: 'labor',
+        query: 'oil',
+        vehicle_id: ids.vehicle,
+      });
+
+      const [row] = page.data;
+      expect(row).not.toHaveProperty('standard_aw');
+      const candidate = {
+        make: 'SKODA',
+        model: 'octavia',
+        year_to: 2030,
+        engine_code: null,
+      };
+      expect(row).toMatchObject({
+        time_source: 'AMBIGUOUS',
+        time_ambiguity: 'SEVERAL_TIMES',
+        time_candidates: [
+          {
+            ...candidate,
+            fitment_id: 'fit-1',
+            standard_aw: '2.25',
+            year_from: 2015,
+          },
+          {
+            ...candidate,
+            fitment_id: 'fit-2',
+            standard_aw: '3.00',
+            year_from: 2016,
+          },
+        ],
+      });
+    });
+
     it("rejects another tenant's vehicle", async () => {
       const { service } = createService();
 

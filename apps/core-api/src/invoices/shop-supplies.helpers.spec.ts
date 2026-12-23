@@ -119,6 +119,25 @@ describe('withShopSupplies', () => {
     expect(String(result[3].tax_rate)).toBe('20');
   });
 
+  it('takes the highest rate of the base lines when they differ (AUT-4368)', () => {
+    const mixed = [
+      { ...lines[0], tax_rate: dec(10) },
+      lines[1],
+      { ...lines[2], tax_rate: dec(13) },
+    ];
+    expect(String(withShopSupplies(mixed, settings())[3].tax_rate)).toBe('20');
+  });
+
+  it('prefers a base line with a reason among equal rates (AUT-4368)', () => {
+    const zero = [
+      { ...lines[0], tax_rate: dec(0) },
+      { ...lines[1], tax_rate: dec(0), tax_reason: 'Durchlaufend' },
+    ];
+    expect(withShopSupplies(zero, settings())[2]).toMatchObject({
+      tax_reason: 'Durchlaufend',
+    });
+  });
+
   it('does not add a second line when drafted again', () => {
     const once = withShopSupplies(lines, settings());
     expect(withShopSupplies(once as typeof lines, settings())).toHaveLength(4);
