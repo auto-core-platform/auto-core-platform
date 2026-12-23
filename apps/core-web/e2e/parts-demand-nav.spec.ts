@@ -31,7 +31,6 @@ const line = (index: number) => ({
   activeCommitment: '0',
   shortageQuantity: '1',
   siteId: 'e2e-site-id',
-  // One make per line, so each line has its own order button.
   vehicleMake: index === 1 ? 'VW' : 'Audi',
   vehicleMakeBrandId: index === 1 ? 7 : null,
   plate: `W-100${index}UA`,
@@ -107,10 +106,9 @@ test.describe('AUT-2783: Teilebedarf in the menu and in Cmd+K', () => {
     await entry(page).scrollIntoViewIfNeeded()
     await testInfo.attach('parts-demand-menu-active-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
-    // The first group is the VW line.
-    await page.getByRole('combobox', { name: DE_FINANCE.columns.vendor }).first().click()
-    await page.getByRole('option', { name: 'Teile Nord' }).click()
-    await page.getByRole('button', { name: DE_FINANCE.shortages.order }).first().click()
+    // The list opens by vendor with both lines proposed for Teile Nord: order the first one only.
+    await page.getByRole('checkbox', { name: 'BP-2 Bremsteil 2 auswählen' }).click()
+    await page.getByRole('button', { name: DE_FINANCE.shortages.order, exact: true }).click()
 
     await expect(page).toHaveURL(/\/purchase-orders\/po-demand$/)
     await expect(entry(page).getByTestId(COUNT)).toHaveText('1')

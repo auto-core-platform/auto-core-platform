@@ -15,9 +15,13 @@ export async function pressEscapeExpectPrompt(page: Page, secretDialog: Locator)
 /** A click on the overlay outside the dialog asks as well. */
 export async function clickOutsideExpectPrompt(page: Page, secretDialog: Locator) {
   await expect(secretDialog).toBeVisible();
-  await page.mouse.click(2, 2);
   const prompt = page.getByRole("alertdialog", { name: O.confirm.title });
-  await expect(prompt).toBeVisible();
+  // Right after another prompt closed, the dialog ignores outside clicks for a moment, so click again until it asks.
+  // An extra click cannot close anything: the prompt itself ignores clicks outside.
+  await expect(async () => {
+    if (!(await prompt.isVisible())) await page.mouse.click(2, 2);
+    await expect(prompt).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
   return prompt;
 }
 

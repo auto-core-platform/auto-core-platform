@@ -30,6 +30,9 @@ export function useFollowUpLabels() {
         return t('followUp.stand.DONE')
     }
   }
+  /** A finished case without a decline is closed by its appointment (AUT-3663). */
+  const caseStand = (value: 'OPEN' | 'IN_PROGRESS' | 'DONE', last: FollowUpOutcome | undefined): string =>
+    value === 'DONE' && last !== 'DECLINED' ? t('followUp.stand.BOOKED') : stand(value)
   const filter = (value: GewaehrleistungFollowUpStand): string => {
     switch (value) {
       case 'ACTIVE':
@@ -44,5 +47,5 @@ export function useFollowUpLabels() {
         return t('followUp.filter.ALL')
     }
   }
-  return { outcome, stand, filter }
+  return { outcome, stand, caseStand, filter }
 }

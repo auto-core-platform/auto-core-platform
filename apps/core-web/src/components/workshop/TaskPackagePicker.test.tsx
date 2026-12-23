@@ -6,11 +6,19 @@ import { TaskPackagePicker } from './TaskPackagePicker'
 const state = vi.hoisted(() => ({
   items: [] as unknown[],
   add: vi.fn(),
+  hasNextPage: false,
+  fetchNextPage: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
 vi.mock('@/api/labor-packages', () => ({
-  useApplicableLaborPackages: () => ({ data: { items: state.items }, isLoading: false }),
+  useApplicableLaborPackages: () => ({
+    data: { pages: [{ items: state.items }] },
+    isLoading: false,
+    hasNextPage: state.hasNextPage,
+    isFetchingNextPage: false,
+    fetchNextPage: state.fetchNextPage,
+  }),
   useAddTaskPackage: () => ({ mutateAsync: state.add, isPending: false }),
 }))
 vi.mock('sonner', () => ({ toast: state.toast }))
@@ -18,6 +26,8 @@ vi.mock('sonner', () => ({ toast: state.toast }))
 afterEach(() => {
   cleanup()
   state.items = []
+  state.hasNextPage = false
+  state.fetchNextPage.mockReset()
   state.add.mockReset()
   state.toast.success.mockReset()
   state.toast.error.mockReset()
@@ -32,6 +42,13 @@ describe('TaskPackagePicker', () => {
   it('shows the empty state when no package fits the vehicle', async () => {
     open()
     expect((await screen.findByText('Kein passendes Paket')).textContent).toBe('Kein passendes Paket')
+  })
+
+  it('loads more packages on request', async () => {
+    state.hasNextPage = true
+    open()
+    fireEvent.click(await screen.findByText('Mehr laden'))
+    expect(state.fetchNextPage).toHaveBeenCalledTimes(1)
   })
 
   it('adds the chosen package and confirms', async () => {

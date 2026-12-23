@@ -9,6 +9,7 @@ import type { Plugin } from 'vite'
  * A `page.route` mock in a spec still wins, because the browser answers it before the request reaches this server.
  */
 export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
+  '/api/agent-supervision/summary': { count: 0, expires_today_count: 0 },
   '/api/hr/leave/pending': [],
   '/api/parts-requisitions/shortages': { data: [], meta: { total: 0, page: 1, pageSize: 1, pageCount: 1 } },
 }

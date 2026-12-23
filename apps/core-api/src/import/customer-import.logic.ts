@@ -12,6 +12,7 @@ import type {
 } from './import.types.js';
 import { ImportRowAction } from '@prisma/client';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
+import { normalizeImportCountry } from './import-german-values.js';
 import type { CustomFieldDefinitionLike } from '../custom-fields/custom-fields.validation.js';
 import {
   areCustomFieldsEqual,
@@ -361,7 +362,8 @@ export function normalizeCustomerRow(
   const vatRaw = normalizeCustomerVatId(cellValue(record, mapping, 'vat_id'));
   const hasCountryColumn = Boolean(mapping.address_country);
   const country = hasCountryColumn
-    ? cellValue(record, mapping, 'address_country') || null
+    ? normalizeImportCountry(cellValue(record, mapping, 'address_country')) ||
+      null
     : null;
 
   const vatResult = validateVatId(country ?? '', vatRaw, options);

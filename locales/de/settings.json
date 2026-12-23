@@ -2479,7 +2479,16 @@
       "noSources": "Legen Sie zuerst unter „Quellsysteme“ eine Quelle an.",
       "manageSources": "Quellsysteme verwalten",
       "templateRequired": "Pflichtfelder: {{fields}}",
-      "templateAllowedValues": "Typ (Kunde): PRIVATE oder COMPANY (auch PRIVAT, FIRMA). Land: ISO-Code, z. B. AT.",
+      "templateAllowedValues": "Erlaubte Werte:",
+      "allowedValues": {
+        "CUSTOMER": "Typ: Privat oder Firma. Land: Name oder Code, z. B. Österreich oder AT.",
+        "VEHICLE": "Kilometerstand: z. B. 45.000. Erstzulassung: TT.MM.JJJJ oder MM/JJJJ.",
+        "SUPPLIER_PRICE_LIST": "Beträge: 12,50 oder 1.234,56. Einheit: Stk, l, m, kg, Set.",
+        "LABOR_OPERATION": "AW und Stundensatz: z. B. 8 oder 120,00.",
+        "VENDOR": "Land: Name oder Code, z. B. Österreich oder AT. Marken mit Komma: VW, Audi.",
+        "PART": "Beträge: 12,50, 1.200 oder 1.234,56. Einheit: Stk, l, m, kg, Set. Pfandteil: Ja/Nein.",
+        "TYRE_SET": "Saison: Sommer, Winter, Ganzjahr. Felgentyp: Alu, Stahl, ohne. Lagerstatus: Eingelagert, Ausgegeben. Profiltiefe: z. B. 6,5. DOT: 4 Ziffern (WWJJ)."
+      },
       "templateDateFormat": "Datum: TT.MM.JJJJ oder JJJJ-MM-TT.",
       "templateFieldsInfo": "Vorlagenfelder anzeigen"
     },
@@ -2632,7 +2641,9 @@
         "error": "Fehler",
         "create": "Neu",
         "update": "Aktualisieren",
-        "skip": "Überspringen"
+        "skip": "Überspringen",
+        "belowCost": "VK unter EK",
+        "noMarkup": "Ohne Aufschlag"
       },
       "errorRowsCsv": "Fehlerzeilen CSV",
       "showing": "Angezeigt {{shown}} von {{total}} Zeilen (Seite {{page}} von {{pages}})",
@@ -2657,6 +2668,12 @@
       "purged": {
         "title": "Importdaten bereinigt",
         "description": "Die Zeilen dieses Imports wurden bereits bereinigt. Bitte laden Sie die Datei erneut hoch."
+      },
+      "priceLosses": {
+        "accept_one": "Verlustzeile bestätigen ({{count}})",
+        "accept_other": "Verlustzeilen bestätigen ({{count}})",
+        "acceptedRows": "({{rows}} Zeilen bestätigt)",
+        "acceptRow": "Verlust bestätigen"
       },
       "rowState": {
         "created": "Angelegt",
@@ -2690,7 +2707,8 @@
       "olderSnapshotHint": "Die Datei ist älter als der aktuelle Stand. Das Anwenden ersetzt ihn.",
       "olderSnapshotAccept": "Ich bestätige das Ersetzen des neueren Stands",
       "olderSnapshotReason": "Bitte das Ersetzen bestätigen",
-      "confirm": "Bestätigen"
+      "confirm": "Bestätigen",
+      "priceLosses": "Verlustzeilen bestätigt: {{confirmed}} von {{total}}"
     },
     "toast": {
       "csvReadFailed": "CSV-Datei konnte nicht gelesen werden",
@@ -2720,6 +2738,7 @@
       "loadFailed": "Importverlauf konnte nicht geladen werden.",
       "notApplied": "Nicht übernommen",
       "currentSnapshot": "Aktueller Stand",
+      "partiallyUndone": "Teilweise rückgängig ({{open}} offen)",
       "anonymousUser": "Unbekannt",
       "rowAria": "Import {{file}}",
       "totals": "Neu {{create}} · Aktualisiert {{update}} · Übersprungen {{skip}} · Fehler {{error}}",
@@ -2813,6 +2832,12 @@
         "partial": "Import teilweise rückgängig gemacht ({{blockedCount}} Datensätze blockiert).",
         "started": "Import wird rückgängig gemacht.",
         "failed": "Import konnte nicht rückgängig gemacht werden."
+      },
+      "prices": {
+        "title": "Preise",
+        "cost": "EK",
+        "retail": "VK",
+        "removed": "Neuer Artikel wird entfernt"
       }
     }
   },

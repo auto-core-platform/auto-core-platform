@@ -1002,7 +1002,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
           tenant_id: 'tenant-1',
           site_id: 'site-1',
           status: 'COMPLETED',
-          invoices: { none: { tenant_id: 'tenant-1' } },
+          invoices: { none: { tenant_id: 'tenant-1', fully_credited_at: null } },
           updatedAt: { lt: new Date('2026-02-01T00:00:00.000Z') },
         }),
       }),
