@@ -500,6 +500,16 @@ export class TyreStorageService {
     ctx: { tenantId: string; siteId: string; userId: string | null },
     idempotency: TyreSetCreateIdempotency | null,
   ): Promise<TyreSet> {
+    const write = await this.planSetCreate(dto, ctx, idempotency);
+    return this.prisma.$transaction(write);
+  }
+
+  /** Validates a create and returns its write, so a swap can run it in its own transaction. */
+  async planSetCreate(
+    dto: CreateTyreSetDto,
+    ctx: { tenantId: string; siteId: string; userId: string | null },
+    idempotency: TyreSetCreateIdempotency | null,
+  ): Promise<(tx: Prisma.TransactionClient) => Promise<TyreSet>> {
     const { tenantId, siteId, userId } = ctx;
     const settings = await this.ensureSettings(tenantId);
     const wheels = dto.wheels ?? [];
@@ -526,7 +536,7 @@ export class TyreStorageService {
     const setData = buildTyreSetCreateData(dto, ctx, planned, idempotency);
     const storageFee = await this.planCreateStorageFee(dto, tenantId);
 
-    return this.prisma.$transaction(async (tx) => {
+    return async (tx) => {
       const number = await allocateTyreSetNumber(tx, tenantId);
       const set = await tx.tyreSet.create({
         data: measured
@@ -582,7 +592,7 @@ export class TyreStorageService {
         );
       }
       return set;
-    });
+    };
   }
 
   private async planCreateStorageFee(
@@ -769,6 +779,25 @@ export class TyreStorageService {
     } else {
       assertTyreStorageWrite(this.tenantContext);
     }
+    const write = await this.planLocationEvent(
+      id,
+      eventType,
+      dto,
+      measurement,
+      guard,
+    );
+    await this.prisma.$transaction(write);
+    return this.findOne(id);
+  }
+
+  /** Validates a ledger event and returns its write. Callers check the role. */
+  async planLocationEvent(
+    id: string,
+    eventType: LocationEventType,
+    dto: TyreSetLocationActionDto,
+    measurement: TyreEventMeasurementOptions = {},
+    guard?: TyreEventGuard,
+  ): Promise<(tx: Prisma.TransactionClient) => Promise<void>> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const occurredAt = dto.occurredAt
@@ -794,7 +823,7 @@ export class TyreStorageService {
         )
       : null;
 
-    await this.prisma.$transaction((tx) =>
+    return (tx) =>
       this.writeLocationEvent(tx, {
         tenantId,
         siteId,
@@ -809,10 +838,7 @@ export class TyreStorageService {
         measurement,
         storageFee,
         guard,
-      }),
-    );
-
-    return this.findOne(id);
+      });
   }
 
   /** The fee is only billed with a check-in that names the order. */
@@ -951,7 +977,7 @@ export class TyreStorageService {
           : {}),
         ...(nextBinLabel !== undefined ? { bin_label: nextBinLabel } : {}),
         ...(draft.eventType === 'CHECK_IN'
-          ? summarizeTyreSetWheels(draft.wheels)
+          ? { ...summarizeTyreSetWheels(draft.wheels), rim_type: dto.rimType }
           : {}),
         tread_depth_mm_json: dto.treadDepthMm as Prisma.InputJsonValue,
       },
@@ -1317,7 +1343,7 @@ function buildTyreSetCreateData(
     label: normalizeTyreSetLabel(dto.label),
     season: dto.season,
     tyre_count: dto.tyreCount ?? 4,
-    rim_type: dto.rimType ?? 'NONE',
+    rim_type: dto.rimType ?? null,
     brand: dto.brand ?? null,
     model: dto.model ?? null,
     dimension: dto.dimension ?? null,

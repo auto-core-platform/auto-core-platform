@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { deviatingRequester } from '../online-booking/online-booking-requester.js';
 import {
   CostBearer,
   InvoiceStatus,
@@ -38,6 +39,7 @@ export type WorkshopOrderWithTasks = Prisma.WorkshopOrderGetPayload<{
 export const ORDER_INVOICE_SUMMARY_SELECT = {
   id: true,
   invoice_number: true,
+  draft_number: true,
   status: true,
   cost_bearer: true,
 } as const;
@@ -45,6 +47,7 @@ export const ORDER_INVOICE_SUMMARY_SELECT = {
 export type WorkshopOrderInvoiceSummary = {
   id: string;
   invoice_number: string | null;
+  draft_number?: string;
   status?: InvoiceStatus;
   cost_bearer?: CostBearer;
 };
@@ -71,6 +74,9 @@ export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
     createdAt: Date;
     message: string | null;
     vehicle_label: string | null;
+    customer_name: string;
+    phone: string | null;
+    email_normalized: string;
     appointment_type: { name: string };
   } | null;
   invoices?: WorkshopOrderInvoiceSummary[];
@@ -244,6 +250,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
           appointmentTypeName: online_booking_request.appointment_type.name,
           message: online_booking_request.message,
           vehicleLabel: online_booking_request.vehicle_label,
+          requester: deviatingRequester(online_booking_request, order.customer),
         }
       : null,
     invoice: pickCustomerInvoice(order.invoices),
@@ -285,6 +292,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             packageGroupId: line.package_group_id ?? null,
             standardAw:
               line.standard_aw != null ? Number(line.standard_aw) : null,
+            standardTimeSource: line.standard_time_source ?? null,
             actualHours:
               line.actual_hours != null ? Number(line.actual_hours) : null,
             internalCostRate:

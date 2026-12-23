@@ -1,3 +1,7 @@
+import type {
+  LaborTimeSource,
+  ResolvedLaborValues,
+} from '../labor/labor-resolve.helpers.js';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 
@@ -101,7 +105,17 @@ export type McpCatalogListRow = {
   make_brand_id?: number | null;
   /** Labor rows with a vehicle or customer: the resolved time and its source. */
   standard_aw?: string;
-  time_source?: 'FITMENT' | 'OPERATION';
+  time_ambiguity?: string;
+  time_candidates?: Array<{
+    fitment_id: string | null;
+    standard_aw: string;
+    make: string | null;
+    model: string | null;
+    year_from: number | null;
+    year_to: number | null;
+    engine_code: string | null;
+  }>;
+  time_source?: LaborTimeSource;
   rate_source?: 'PRICE_GROUP' | 'OPERATION';
 };
 
@@ -122,6 +136,25 @@ export function toMcpPartListRow(record: {
   };
 }
 
+/** The time, or for an ambiguous one the candidates instead of a guessed value. */
+function toMcpLaborTime(resolved: ResolvedLaborValues) {
+  if (resolved.timeSource !== 'AMBIGUOUS') {
+    return { standard_aw: resolved.standardAw.toFixed(2) };
+  }
+  return {
+    time_ambiguity: resolved.ambiguityReason,
+    time_candidates: resolved.candidates.map((candidate) => ({
+      fitment_id: candidate.fitmentId,
+      standard_aw: candidate.standardAw.toFixed(2),
+      make: candidate.make,
+      model: candidate.model,
+      year_from: candidate.yearFrom,
+      year_to: candidate.yearTo,
+      engine_code: candidate.engineCode,
+    })),
+  };
+}
+
 export function toMcpLaborListRow(
   record: {
     id: string;
@@ -130,12 +163,7 @@ export function toMcpLaborListRow(
     hourly_rate: Decimal;
     make_brand_id: number | null;
   },
-  resolved?: {
-    standardAw: number;
-    hourlyRate: number;
-    timeSource: 'FITMENT' | 'OPERATION';
-    rateSource: 'PRICE_GROUP' | 'OPERATION';
-  },
+  resolved?: ResolvedLaborValues,
 ): McpCatalogListRow {
   return {
     id: record.id,
@@ -149,7 +177,7 @@ export function toMcpLaborListRow(
     make_brand_id: record.make_brand_id,
     ...(resolved
       ? {
-          standard_aw: resolved.standardAw.toFixed(2),
+          ...toMcpLaborTime(resolved),
           time_source: resolved.timeSource,
           rate_source: resolved.rateSource,
         }

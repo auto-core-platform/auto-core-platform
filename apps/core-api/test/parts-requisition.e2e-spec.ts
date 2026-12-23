@@ -208,6 +208,81 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
     ]);
   });
 
+  it('shows other-site stock and the open transfer of the order, never across legal entity or tenant (AUT-3545)', async () => {
+    const { prisma, tenant, catalogItemId } = fixture;
+    await createOtherSiteBin(fixture);
+    const otherSite = await prisma.site.findFirstOrThrow({
+      where: { name: 'Other site' },
+    });
+    const bin = await prisma.storageLocation.findFirstOrThrow({
+      where: { site_id: otherSite.id },
+    });
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        catalog_item_id: catalogItemId,
+        site_id: otherSite.id,
+        location_id: bin.id,
+        quantity_on_hand: 5,
+      },
+    });
+    const otherTenant = await createReservationFixture('parts-transfer-other');
+    createdTenants.push(otherTenant.tenant);
+    const shortages = async (authToken: string) => {
+      const response = await request(app.getHttpServer())
+        .get('/api/parts-requisitions/shortages')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      return response.body.data[0];
+    };
+
+    expect(await shortages(fixture.authToken)).toEqual(
+      expect.objectContaining({
+        otherSiteStock: [
+          { siteId: otherSite.id, siteName: 'Other site', freeQuantity: '5' },
+        ],
+        openTransfers: [],
+      }),
+    );
+
+    const created = await request(app.getHttpServer())
+      .post('/api/stock-transfers')
+      .set('Authorization', `Bearer ${fixture.authToken}`)
+      .send({
+        fromSiteId: otherSite.id,
+        toSiteId: fixture.siteId,
+        workshopOrderId: fixture.orderId,
+        lines: [{ catalogItemId, requestedQty: 1 }],
+      })
+      .expect(201);
+
+    expect((await shortages(fixture.authToken)).openTransfers).toEqual([
+      {
+        transferId: created.body.id,
+        transferNumber: created.body.transferNumber,
+        fromSiteName: 'Other site',
+        status: 'REQUESTED',
+        quantity: '1',
+      },
+    ]);
+    expect(await shortages(otherTenant.authToken)).toEqual(
+      expect.objectContaining({ otherSiteStock: [], openTransfers: [] }),
+    );
+
+    const otherEntity = await prisma.legalEntity.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: 'Other GmbH',
+        country_iso: 'AT',
+      },
+    });
+    await prisma.site.update({
+      where: { id: otherSite.id },
+      data: { legal_entity_id: otherEntity.id },
+    });
+    expect((await shortages(fixture.authToken)).otherSiteStock).toEqual([]);
+  });
+
   it('lists a free-text line without status, assigns an article and orders it', async () => {
     const freeText = await createReservationFixture('parts-free-text');
     createdTenants.push(freeText.tenant);
@@ -613,9 +688,7 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         include: { location: true },
       });
       expect(ledger).toHaveLength(2);
-      const freeRow = ledger.find(
-        (row) => row.item_id === catalogItem.id,
-      );
+      const freeRow = ledger.find((row) => row.item_id === catalogItem.id);
       expect(freeRow?.location.code).toMatch(/-GEN$/);
       expect(freeRow?.parts_reservation_id).toBeNull();
       const reservedRow = ledger.find((row) => row.id !== freeRow?.id);
@@ -697,6 +770,49 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
           where: { workshop_task_line_item_id: fixture.lineId },
         });
       expect(reservation.purchase_order_item_id).toBe(ordered.body.items[0].id);
+    });
+
+    it('names part, job and purchase order when a line was already ordered (AUT-2784)', async () => {
+      const order = () =>
+        request(app.getHttpServer())
+          .post('/api/parts-requisitions/order')
+          .set('Authorization', `Bearer ${fixture.authToken}`)
+          .send({
+            vehicleMakeBrandId: fixture.brandId,
+            vendorId: fixture.vendorId,
+            items: [
+              {
+                workshopTaskLineItemId: fixture.lineId,
+                quantity: 1,
+                unitCost: 10,
+              },
+            ],
+          });
+      const first = await order();
+      expect(first.status).toBe(201);
+
+      const second = await order();
+
+      const line = await fixture.prisma.workshopTaskLineItem.findFirstOrThrow({
+        where: { id: fixture.lineId },
+      });
+      const workshopOrder = await fixture.prisma.workshopOrder.findFirstOrThrow(
+        {
+          where: { id: fixture.orderId },
+        },
+      );
+      const expected = {
+        itemNo: line.item_no,
+        workshopOrderNumber: workshopOrder.order_number,
+        orderNumber: first.body.order_number,
+      };
+      expect(second.status).toBe(409);
+      expect(second.body).toMatchObject({
+        code: 'SHORTAGE_ALREADY_ORDERED',
+        ...expected,
+        alreadyOrdered: [{ ...expected, purchaseOrderId: first.body.id }],
+      });
+      expect(await fixture.prisma.partsRequisition.count()).toBe(1);
     });
 
     it('rejects an unreasonable unit cost before anything is created (AUT-2758)', async () => {

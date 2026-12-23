@@ -1,4 +1,5 @@
 import { ImportRowAction } from '@prisma/client';
+import { normalizeImportUnit } from './import-german-values.js';
 import { parseGermanNumber } from './number-parse.util.js';
 import {
   findMatchingMarginRule,
@@ -114,7 +115,7 @@ export function normalizeSupplierPriceListRow(
   const rrp = rawRrp.length > 0 ? parseGermanNumber(rawRrp) : null;
 
   const rawUnit = cellValue(record, mapping, 'unit');
-  const unit = rawUnit.length > 0 ? rawUnit : 'pcs';
+  const unit = rawUnit.length > 0 ? normalizeImportUnit(rawUnit) : 'pcs';
 
   if (issues.length > 0) {
     return { row: null, issues, warnings };

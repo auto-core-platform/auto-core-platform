@@ -177,7 +177,7 @@ export class VehicleSaleService {
     const basis =
       sale.status !== VehicleSaleStatus.DRAFT && sale.cost_basis_snapshot
         ? sale.cost_basis_snapshot
-        : costBasisOfCurrentCycle(entries, sale.vehicle.stock_received_at);
+        : costBasisOfCurrentCycle(entries);
     const vat =
       sale.status !== VehicleSaleStatus.DRAFT && sale.margin_vat_snapshot
         ? sale.margin_vat_snapshot

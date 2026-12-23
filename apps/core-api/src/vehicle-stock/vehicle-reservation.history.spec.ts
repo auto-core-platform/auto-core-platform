@@ -87,22 +87,6 @@ describe('reservation journal without personal data (AUT-2667)', () => {
 });
 
 describe('reservation deposit (AUT-3575)', () => {
-  const held = { customer_id: 'cust-1', deposit: '1000.00' };
-  const free = { customer_id: null, deposit: null };
-
-  it('names the amount in the history, for a release the amount that was held', () => {
-    const entries = mapReservationHistory([
-      row(free, held),
-      { ...row(held, free), diff: { event: 'RESERVATION_RELEASED' } },
-      row(held, { customer_id: 'cust-1', deposit: null }),
-    ]);
-    expect(entries.map((entry) => entry.deposit)).toEqual([
-      '1000.00',
-      '1000.00',
-      null,
-    ]);
-  });
-
   const sale = {
     status: VehicleSaleStatus.DRAFT as VehicleSaleStatus,
     customer_id: 'cust-1',

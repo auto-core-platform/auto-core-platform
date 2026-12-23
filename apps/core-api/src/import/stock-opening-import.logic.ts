@@ -1,5 +1,6 @@
 import { LOCATION_CODE_PATTERN } from '../inventory/dto/create-location.dto.js';
 import { normalizeLocationCode } from '../inventory/location-mutation.helpers.js';
+import { isWholeNumberUnit } from '../inventory/stock-quantity-unit.js';
 import { ImportRowAction, LocationType } from '@prisma/client';
 import {
   cell,
@@ -31,6 +32,7 @@ export const STOCK_OPENING_ISSUE_CODES = {
   MOVEMENT_AFTER_OPENING: 'IMPORT_MOVEMENT_AFTER_OPENING',
   STOCK_OUT_OF_BOUNDS: 'IMPORT_STOCK_OUT_OF_BOUNDS',
   CUTOVER_DATE_REQUIRED: 'IMPORT_CUTOVER_DATE_REQUIRED',
+  QUANTITY_NOT_WHOLE: 'IMPORT_QUANTITY_NOT_WHOLE',
 } as const;
 
 /** `quantity_on_hand` is Decimal(10,3): seven integer digits. */
@@ -72,6 +74,7 @@ export type StockOpeningPlanContext = {
   cutoverDate: string;
   options: ImportJobOptions;
   partIdByExternalId: Map<string, string>;
+  partById: Map<string, { sku: string; unit: string }>;
   siteByCode: Map<string, { id: string }>;
   locationsBySite: Map<string, Map<string, StockLocationInfo>>;
   openingByKey: Map<string, StockOpeningState>;
@@ -381,6 +384,30 @@ function capacityIssue(scope: PlanScope, delta: bigint): ImportRowIssue | null {
   };
 }
 
+/** Mirrors the apply-time rule: piece-counted items take whole quantities only. */
+function wholeUnitIssue(
+  scope: PlanScope,
+  delta: bigint,
+): ImportRowIssue | null {
+  const part = scope.ctx.partById.get(scope.partId);
+  const millis = scope.row.quantity_millis;
+  if (delta === 0n || millis % 1000n === 0n || !isWholeNumberUnit(part?.unit)) {
+    return null;
+  }
+  const params = {
+    row: String(scope.rowNo),
+    sku: part?.sku ?? scope.row.part_external_id,
+    unit: part?.unit ?? 'pcs',
+    quantity: formatMillis(millis).replace(/0+$/, ''),
+  };
+  return {
+    code: STOCK_OPENING_ISSUE_CODES.QUANTITY_NOT_WHOLE,
+    message: `Row ${params.row}, SKU ${params.sku}: quantity ${params.quantity} is not a whole number, but unit "${params.unit}" is counted in whole pieces`,
+    field: 'quantity',
+    params,
+  };
+}
+
 /** The first reason the target cannot be posted against the current ledger, if any. */
 function ledgerIssue(
   scope: PlanScope,
@@ -388,6 +415,7 @@ function ledgerIssue(
   delta: bigint,
 ): ImportRowIssue | null {
   return (
+    wholeUnitIssue(scope, delta) ??
     costIssue(scope.row, state) ??
     movementIssue(state, delta) ??
     capacityIssue(scope, delta)

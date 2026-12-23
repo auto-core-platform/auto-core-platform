@@ -180,6 +180,29 @@
     "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
     "yearRequired": "Baujahr angeben",
     "missingHint": "Zum Speichern fehlen: {{fields}}",
+    "reversal": {
+      "action": "Ankauf stornieren",
+      "title": "Ankauf stornieren?",
+      "reason": "Grund",
+      "reasonMissing": "Grund angeben",
+      "keep": "Abbrechen",
+      "confirm": "Stornieren",
+      "confirmCorrect": "Stornieren & korrigieren",
+      "hintLabel": "Folgen des Stornos",
+      "consequences": "Bucht gegen und nimmt das Auto aus dem Bestand; das Kennzeichen wird geleert. Gebuchte Fremd- und Werkstattkosten, Ausstattung und Inserat werden nicht in einen neuen Ankauf übernommen.",
+      "done": "Ankauf storniert",
+      "failed": "Storno fehlgeschlagen",
+      "draftFailed": "Storniert, aber kein neuer Entwurf angelegt",
+      "draftIncomplete": "Angaben unvollständig, Korrektur nicht möglich",
+      "statusFailed": "Status nicht geladen. Seite neu laden.",
+      "blocked": {
+        "tradeIn": "Inzahlungnahme: im Fahrzeugverkauf ändern",
+        "sold": "Fahrzeug verkauft oder nicht mehr im Bestand",
+        "inPrep": "Zuerst die Aufbereitung abschließen",
+        "reserved": "Zuerst die Reservierung aufheben",
+        "periodLocked": "Die Periode ist gesperrt"
+      }
+    },
     "leave": {
       "title": "Seite verlassen?",
       "body": "Die Eingaben sind nicht gespeichert und gehen verloren.",
@@ -213,8 +236,13 @@
       "title": "Bekanntes Fahrzeug wird überschrieben",
       "change": "{{current}} → {{incoming}}",
       "confirm": "Überschreiben und einbuchen",
-      "cancel": "Abbrechen"
-    }
+      "cancel": "Abbrechen",
+      "owner": "Halter laut Akte: {{owner}}, Verkäufer: {{seller}}",
+      "plateKept": "Kennzeichen {{plate}} bleibt",
+      "openOrders": "Offene Aufträge",
+      "confirmTradeIn": "Trotzdem übernehmen"
+    },
+    "checkHint": "Bitte prüfen: {{fields}}"
   },
   "seller": {
     "label": "Verkäufer",
@@ -241,6 +269,9 @@
       "rest": "Rest {{amount}}",
       "notOnInvoice": "Nicht auf der Rechnung: nur den Rest kassieren."
     },
+    "buyerBlocked": "Kunde gesperrt",
+    "buyerBlockedReason": "Kunde gesperrt: {{reason}}",
+    "buyerBlockedFinalize": "Kunde gesperrt – keine Rechnung möglich",
     "reservedBuyerHint": "Reserviert für {{name}}",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",
@@ -337,7 +368,8 @@
       "irreversible": "Die Rechnung ist danach nicht mehr änderbar.",
       "confirmLabel": "Ausstellen bestätigen",
       "openNotice": "Warnung: {{label}} „{{title}}“ offen."
-    }
+    },
+    "priceUnclear": "Verkaufspreis prüfen."
   },
   "reports": {
     "title": "Fahrzeug-Auswertungen",
@@ -429,7 +461,7 @@
       "location": "Stellplatz"
     },
     "marginTable": {
-      "invoiceDate": "Rechnungsdatum",
+      "invoiceDate": "Belegdatum",
       "saleNumber": "Verkaufsnummer",
       "buyer": "Käufer",
       "seller": "Verkäufer",
@@ -463,7 +495,7 @@
       "location": "Stellplatz"
     },
     "csvMargin": {
-      "invoiceDate": "Rechnungsdatum",
+      "invoiceDate": "Belegdatum",
       "saleNumber": "Verkaufsnummer",
       "make": "Marke",
       "model": "Modell",
@@ -475,7 +507,8 @@
       "grossMarginEur": "Rohertrag (EUR)",
       "grossMarginPercent": "Rohertrag (%)",
       "daysToSell": "Standzeit bis Verkauf (Tage)",
-      "marginTaxation": "Besteuerung"
+      "marginTaxation": "Besteuerung",
+      "creditNote": "Gutschrift"
     },
     "site": "Standort",
     "siteAll": "Alle meine Standorte",
@@ -488,7 +521,8 @@
     "sortLabel": "Sortierung",
     "sortDefault": "Standardreihenfolge",
     "sortHighest": "{{column}}: höchste zuerst",
-    "sortLowest": "{{column}}: niedrigste zuerst"
+    "sortLowest": "{{column}}: niedrigste zuerst",
+    "creditNoteRow": "Gutschrift {{credit}} zu {{invoice}}"
   },
   "listing": {
     "title": "Inserat bearbeiten",
@@ -663,6 +697,13 @@
     "by": "(von {{name}})",
     "untilShort": "bis {{date}}",
     "depositLine": "Anzahlung {{amount}}",
+    "previousDeposit": "vorher {{amount}}",
+    "conflict": {
+      "taken": "Inzwischen für {{name}} reserviert.",
+      "takenBy": "Inzwischen für {{name}} reserviert (von {{seller}}).",
+      "released": "Reservierung inzwischen aufgehoben.",
+      "continue": "Weiter"
+    },
     "history": "Verlauf",
     "events": {
       "RESERVED": "Reserviert für {{name}}",
@@ -681,5 +722,10 @@
         "action": "Aufheben"
       }
     }
+  },
+  "numberField": {
+    "amount": "Betrag unklar, z. B. 12.500,00",
+    "integer": "Ganze Zahl, z. B. 125.000",
+    "year": "Jahr vierstellig, z. B. 2019"
   }
 }

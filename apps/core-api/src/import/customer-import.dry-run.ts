@@ -4,7 +4,8 @@ import {
   ImportRowAction,
 } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { rowToRecord, type ParsedCsv } from './csv-parse.util.js';
+import type { ParsedCsv } from './csv-parse.util.js';
+import { FileBillToIndex } from './customer-import.file-bill-to.js';
 import {
   customerNameKey,
   normalizeCustomerRow,
@@ -135,6 +136,8 @@ async function loadCustomerMatchContext(
     duplicateNameKeys,
     externalIdSeenInFile: new Map<string, number>(),
     emailSeenInFile: new Map<string, number>(),
+    emailHoldersInFile: new Map(),
+    externalIdByEntityId,
     priceGroupCodes: priceGroups
       ? new Set(priceGroups.map((g) => g.code))
       : undefined,
@@ -190,53 +193,12 @@ function planCustomerCsvRow(
   return planned;
 }
 
-type FileBillToIds = {
-  ids: Set<string>;
-  payersWithEarlierDependents: Set<string>;
-  billToById: Map<string, string>;
-};
-
-/** The row's external id and its bill-to, both trimmed; empty when absent. */
-function fileIdPair(
-  headers: string[],
-  row: string[],
-  mapping: Record<string, string>,
-): { id: string; billTo: string } {
-  const record = rowToRecord(headers, row);
-  return {
-    id: record[mapping.external_id ?? '']?.trim() ?? '',
-    billTo: record[mapping.bill_to_external_id ?? '']?.trim() ?? '',
-  };
-}
-
-/** The file's external ids, each row's bill-to, and the payers that a row earlier in the file names. */
-export function collectFileBillToIds(
-  parsed: ParsedCsv,
-  mapping: Record<string, string>,
-): FileBillToIds {
-  const pairs = parsed.rows.map((row) =>
-    fileIdPair(parsed.headers, row, mapping),
-  );
-  const ids = new Set(pairs.map((pair) => pair.id).filter(Boolean));
-  const billToById = new Map(
-    pairs.filter((pair) => pair.id && pair.billTo).map((p) => [p.id, p.billTo]),
-  );
-  const seen = new Set<string>();
-  const payersWithEarlierDependents = new Set<string>();
-  for (const { id, billTo } of pairs) {
-    if (ids.has(billTo) && !seen.has(billTo)) {
-      payersWithEarlierDependents.add(billTo);
-    }
-    seen.add(id);
-  }
-  return { ids, payersWithEarlierDependents, billToById };
-}
-
 /** Plans every customer row of an upload, in file order. */
 export async function planCustomerDryRun(
   prisma: PrismaService,
   input: ImportDryRunInput,
   parsed: ParsedCsv,
+  fileBillToIndex = new FileBillToIndex(),
 ): Promise<DryRunRowResult[]> {
   const mappedFields = extractCustomFieldMappings(input.mapping);
   const defsByKey = await loadValidatedImportCustomFieldDefs(
@@ -257,7 +219,7 @@ export async function planCustomerDryRun(
     Boolean(input.mapping.labor_price_group_code),
     Boolean(input.mapping.bill_to_external_id),
   );
-  const fileBillTo = collectFileBillToIds(parsed, input.mapping);
+  const fileBillTo = await fileBillToIndex.load(input, parsed);
   context.fileExternalIds = fileBillTo.ids;
   context.payersWithEarlierDependents = fileBillTo.payersWithEarlierDependents;
   context.fileBillToById = fileBillTo.billToById;

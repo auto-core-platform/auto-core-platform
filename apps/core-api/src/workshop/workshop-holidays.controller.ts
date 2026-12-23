@@ -29,7 +29,6 @@ import {
   ImportWorkshopHolidaysResponseDto,
   ListWorkshopHolidaysQueryDto,
   UpdateWorkshopHolidayDto,
-  WorkshopHolidayDto,
   WorkshopHolidayListResponseDto,
 } from './dto/workshop-holiday.dto.js';
 import {
@@ -90,7 +89,7 @@ export class WorkshopHolidayController {
 
   @Patch(':id')
   @ApiOperation({ operationId: 'WorkshopController_updateHoliday' })
-  @ApiOkResponse({ type: WorkshopHolidayDto })
+  @ApiOkResponse({ type: CreateWorkshopHolidayResponseDto })
   updateHoliday(
     @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateWorkshopHolidayDto,

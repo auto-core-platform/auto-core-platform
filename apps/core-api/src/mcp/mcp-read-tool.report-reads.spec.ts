@@ -11,6 +11,7 @@ import {
 } from './mcp-tool-handler.spec.support.js';
 import { McpToolHandlerService } from './mcp-tool-handler.service.js';
 import type { McpWritePipelineService } from './mcp-write-pipeline.service.js';
+import { passThroughCostVisibility } from './mcp-cost-visibility.spec.support.js';
 
 const VEHICLE_ID = '00000000-0000-4000-8000-0000000000c1';
 const SITE_ID = '00000000-0000-4000-8000-0000000000a9';
@@ -73,6 +74,7 @@ describe('McpToolHandlerService AUT-461 report reads', () => {
       {} as unknown as McpWritePipelineService,
       unused,
       readTools,
+      passThroughCostVisibility,
     );
   });
 

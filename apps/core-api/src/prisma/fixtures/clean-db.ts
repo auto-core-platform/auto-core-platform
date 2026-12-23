@@ -188,6 +188,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.customerContactPoint.deleteMany(),
   },
   {
+    table: 'loaner_driver_records',
+    clean: (p) => p.loanerDriverRecord.deleteMany(),
+  },
+  {
     table: 'loaner_vehicle_damages',
     clean: (p) => p.loanerVehicleDamage.deleteMany(),
   },
@@ -242,6 +246,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'employee_work_schedule_days',
     clean: (p) => p.employeeWorkScheduleDay.deleteMany(),
+  },
+  {
+    table: 'employee_productivity',
+    clean: (p) => p.employeeProductivity.deleteMany(),
   },
   {
     table: 'employee_work_schedules',

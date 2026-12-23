@@ -2,6 +2,8 @@ import { INestApplication } from '@nestjs/common';
 import { Prisma, WorkshopMediaPurpose } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
@@ -1251,6 +1253,231 @@ describe('Mechanic Execution Engine (e2e)', () => {
     });
   });
 
+  describe('partly issued reservation (AUT-4077)', () => {
+    const adminToken = () =>
+      createTestAuthToken(app.get(AuthService), fixtureTenant);
+
+    /** Line of 3 pieces with a reservation of 3 on bin stock, nothing picked yet. */
+    async function seedReservedLine() {
+      const seeded = await seedStagedPartLine(3);
+      const { task, line, reservation } = seeded;
+      const order = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: task.workshop_order_id, tenant_id: tenantId },
+      });
+      const toteId = order.staging_location_id!;
+      const bin = await prisma.storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: mainSiteId,
+          code: `AUT4077-${line.id}`,
+          name: 'Source bin',
+          type: 'bin',
+        },
+      });
+      await prisma.inventoryStock.updateMany({
+        where: { tenant_id: tenantId, location_id: toteId },
+        data: { quantity_on_hand: 0 },
+      });
+      const binStock = await prisma.inventoryStock.create({
+        data: {
+          tenant_id: tenantId,
+          catalog_item_id: line.catalog_item_id!,
+          site_id: mainSiteId,
+          location_id: bin.id,
+          quantity_on_hand: 3,
+          quantity_reserved: 3,
+        },
+      });
+      await prisma.partsReservation.update({
+        where: { id: reservation.id, tenant_id: tenantId },
+        data: { quantity_staged: 0, status: 'OPEN', location_id: bin.id },
+      });
+      await prisma.workshopTaskLineItem.update({
+        where: { id: line.id, tenant_id: tenantId },
+        data: { part_execution_status: 'PENDING_PICK' },
+      });
+      const orderPath = `/api/workshop/orders/${task.workshop_order_id}`;
+      const linePath = `${orderPath}/tasks/${task.id}/line-items/${line.id}`;
+      const post = (path: string, body?: object) =>
+        request(app.getHttpServer())
+          .post(path)
+          .set('Authorization', `Bearer ${adminToken()}`)
+          .send(body);
+      return {
+        ...seeded,
+        orderPath,
+        pick: (quantity: number) =>
+          post(`${orderPath}/pick-parts`, {
+            destinationLocationId: toteId,
+            items: [{ workshopTaskLineItemId: line.id, quantity }],
+          }).expect(201),
+        issue: () => post(`${linePath}/issue`).expect(200),
+        undo: () => post(`${linePath}/undo-issue`).expect(200),
+        async state() {
+          const slice = await prisma.partsReservation.findFirstOrThrow({
+            where: { id: reservation.id, tenant_id: tenantId },
+          });
+          const row = await prisma.workshopTaskLineItem.findFirstOrThrow({
+            where: { id: line.id, tenant_id: tenantId },
+          });
+          const stock = await prisma.inventoryStock.findFirstOrThrow({
+            where: { id: binStock.id, tenant_id: tenantId },
+          });
+          return {
+            status: slice.status,
+            quantity: slice.quantity.toNumber(),
+            staged: slice.quantity_staged.toNumber(),
+            consumed: slice.quantity_consumed.toNumber(),
+            line: row.part_execution_status,
+            reserved: stock.quantity_reserved.toNumber(),
+          };
+        },
+      };
+    }
+
+    async function pickListIds(): Promise<string[]> {
+      const res = await request(app.getHttpServer())
+        .get('/api/workshop/pick-list')
+        .query({ pageSize: 100 })
+        .set('Authorization', `Bearer ${adminToken()}`)
+        .expect(200);
+      return res.body.data.map((entry: { id: string }) => entry.id);
+    }
+
+    it('WHEN 1 of 3 was issued THEN the other 2 can be picked, issued and the task completed', async () => {
+      const flow = await seedReservedLine();
+
+      await flow.pick(1);
+      await flow.issue();
+      expect(await flow.state()).toEqual({
+        status: 'OPEN',
+        quantity: 3,
+        staged: 0,
+        consumed: 1,
+        line: 'PENDING_PICK',
+        reserved: 2,
+      });
+      const availability = await request(app.getHttpServer())
+        .get(`${flow.orderPath}/pick-availability`)
+        .set('Authorization', `Bearer ${adminToken()}`)
+        .expect(200);
+      expect(availability.body.lines[0]).toMatchObject({ reserved: '2' });
+      expect(await pickListIds()).toContain(flow.task.workshop_order_id);
+
+      await flow.pick(2);
+      expect(await flow.state()).toMatchObject({
+        status: 'STAGED',
+        staged: 2,
+        line: 'STAGED',
+        reserved: 0,
+      });
+      await flow.issue();
+      expect(await flow.state()).toMatchObject({
+        status: 'FULFILLED',
+        consumed: 3,
+        line: 'CONSUMED',
+      });
+      await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${flow.task.id}/complete`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+    });
+
+    it('WHEN the issue of 1 of 3 is undone THEN 1 is staged, 2 are open and the order stays in the pick list', async () => {
+      const flow = await seedReservedLine();
+      await flow.pick(1);
+      const before = await flow.state();
+
+      await flow.issue();
+      await flow.undo();
+
+      expect(await flow.state()).toEqual(before);
+      expect(before).toMatchObject({
+        status: 'OPEN',
+        staged: 1,
+        line: 'PENDING_PICK',
+        reserved: 2,
+      });
+      expect(await pickListIds()).toContain(flow.task.workshop_order_id);
+    });
+
+    it('WHEN the line is lowered to the issued quantity THEN the reservation and its stock are released', async () => {
+      const flow = await seedReservedLine();
+      await flow.pick(1);
+      await flow.issue();
+      const task = await prisma.workshopTask.findFirstOrThrow({
+        where: { id: flow.task.id, tenant_id: tenantId },
+      });
+
+      await request(app.getHttpServer())
+        .patch(`${flow.orderPath}/tasks/${flow.task.id}/line-items`)
+        .set('Authorization', `Bearer ${adminToken()}`)
+        .send({
+          expectedLineItemsVersion: task.line_items_version,
+          items: [
+            {
+              id: flow.line.id,
+              type: 'PART',
+              itemNo: flow.line.item_no,
+              description: flow.line.description,
+              catalogItemId: flow.line.catalog_item_id,
+              qty: 1,
+              unitPrice: 20,
+            },
+          ],
+        })
+        .expect(200);
+
+      expect(await flow.state()).toEqual({
+        status: 'FULFILLED',
+        quantity: 1,
+        staged: 0,
+        consumed: 1,
+        line: 'CONSUMED',
+        reserved: 0,
+      });
+    });
+
+    it('WHEN the repair migration runs over a stuck reservation THEN the rest is open again and a fully staged one stays', async () => {
+      const stuck = await seedReservedLine();
+      const staged = await seedStagedPartLine(2);
+      await prisma.partsReservation.update({
+        where: { id: stuck.reservation.id, tenant_id: tenantId },
+        data: { status: 'STAGED', quantity_received: 1, quantity_consumed: 1 },
+      });
+      await prisma.workshopTaskLineItem.update({
+        where: { id: stuck.line.id, tenant_id: tenantId },
+        data: { part_execution_status: 'STAGED' },
+      });
+      const statements = readFileSync(
+        resolve(
+          process.cwd(),
+          'prisma/migrations/20261223110000_aut4077_reopen_partly_issued_reservations/migration.sql',
+        ),
+        'utf8',
+      )
+        .replace(/--.*$/gm, '')
+        .split(';')
+        .map((part) => part.trim())
+        .filter(Boolean);
+
+      await basePrisma.$transaction(async (tx) => {
+        for (const statement of statements) {
+          await tx.$executeRawUnsafe(statement);
+        }
+      });
+
+      expect(await stuck.state()).toMatchObject({
+        status: 'OPEN',
+        line: 'PENDING_PICK',
+      });
+      const untouched = await prisma.partsReservation.findFirstOrThrow({
+        where: { id: staged.reservation.id, tenant_id: tenantId },
+      });
+      expect(untouched.status).toBe('STAGED');
+    });
+  });
+
   it('POST /tasks/:taskId/parts-receive-all (AUT-2308) books all staged lines of the task; non-TECH token gets 403 and consumes nothing', async () => {
     const { task } = await seedStagedPartLine(1);
     const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
@@ -2107,6 +2334,125 @@ describe('Mechanic Execution Engine (e2e)', () => {
         (t: { taskId: string }) => t.taskId === taskCId,
       );
       expect(item?.hasOpenLaborEntry).toBe(false);
+    });
+  });
+
+  describe('last two tasks completed at the same moment (AUT-3188)', () => {
+    async function seedOrderWithTwoLastTasks(label: string) {
+      return runWithTenantContext(tenantId, async () => {
+        const base = await basePrisma.workshopOrder.findFirstOrThrow({
+          where: { id: orderId, tenant_id: tenantId },
+          select: { customer_id: true, vehicle_id: true },
+        });
+        const order = await basePrisma.workshopOrder.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: mainSiteId,
+            order_number: `WO-3188-${label}-${Date.now()}`,
+            customer_id: base.customer_id,
+            vehicle_id: base.vehicle_id,
+            mechanic_id: mechanicId,
+            odometer: 80000,
+            fuel_level: 60,
+            status: 'IN_PROGRESS',
+          },
+        });
+        const taskIds: string[] = [];
+        for (const sequence of [1, 2]) {
+          const task = await basePrisma.workshopTask.create({
+            data: {
+              tenant_id: tenantId,
+              workshop_order_id: order.id,
+              title: `Parallel ${sequence}`,
+              sequence,
+              status: 'IN_PROGRESS',
+            },
+          });
+          taskIds.push(task.id);
+        }
+        return { orderId: order.id, taskIds };
+      });
+    }
+
+    const complete = (task: string) =>
+      request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${task}/complete`)
+        .set('Authorization', `Bearer ${authToken}`);
+
+    const readOrder = (id: string) =>
+      prisma.workshopOrder.findFirstOrThrow({
+        where: { id, tenant_id: tenantId },
+        select: { status: true, tasks: { select: { status: true } } },
+      });
+
+    const allDone = {
+      status: 'COMPLETED',
+      tasks: [{ status: 'DONE' }, { status: 'DONE' }],
+    };
+
+    it('two parallel mechanic completions of the last tasks always complete the order', async () => {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const seeded = await seedOrderWithTwoLastTasks(`mech-${attempt}`);
+        const responses = await Promise.all(seeded.taskIds.map(complete));
+        expect(responses.map((res) => res.status)).toEqual([200, 200]);
+        expect(await readOrder(seeded.orderId)).toEqual(allDone);
+      }
+    });
+
+    it('a mechanic and the office completing the last two tasks in parallel complete the order', async () => {
+      const adminToken = createTestAuthToken(
+        app.get(AuthService),
+        fixtureTenant,
+      );
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const seeded = await seedOrderWithTwoLastTasks(`office-${attempt}`);
+        const [mechanic, office] = await Promise.all([
+          complete(seeded.taskIds[0]),
+          request(app.getHttpServer())
+            .patch(
+              `/api/workshop/orders/${seeded.orderId}/tasks/${seeded.taskIds[1]}`,
+            )
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({ status: 'DONE' }),
+        ]);
+        expect([mechanic.status, office.status]).toEqual([200, 200]);
+        expect(await readOrder(seeded.orderId)).toEqual(allDone);
+      }
+    });
+
+    it('the estimate gate still stops the last of two parallel completions', async () => {
+      const seeded = await seedOrderWithTwoLastTasks('estimate');
+      await runWithTenantContext(tenantId, () =>
+        basePrisma.workshopEstimate.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: mainSiteId,
+            workshop_order_id: seeded.orderId,
+            estimate_number: `KV-3188-${Date.now()}`,
+            year: new Date().getUTCFullYear(),
+            versions: {
+              create: {
+                tenant_id: tenantId,
+                version: 1,
+                status: 'DRAFT',
+              },
+            },
+          },
+        }),
+      );
+
+      const responses = await Promise.all(seeded.taskIds.map(complete));
+
+      expect(responses.map((res) => res.status).sort()).toEqual([200, 409]);
+      expect(responses.find((res) => res.status === 409)?.body.code).toBe(
+        'WORKSHOP_ESTIMATE_NOT_APPROVED',
+      );
+      const order = await readOrder(seeded.orderId);
+      expect(order.status).toBe('IN_PROGRESS');
+      expect(order.tasks.map((task) => task.status).sort()).toEqual([
+        'DONE',
+        'IN_PROGRESS',
+      ]);
     });
   });
 });

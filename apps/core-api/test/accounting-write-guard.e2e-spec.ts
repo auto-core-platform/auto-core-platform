@@ -132,11 +132,10 @@ describe('ACCOUNTING write restriction (AUT-2420 e2e)', () => {
       ).toBe(invoicesBefore);
     });
 
-    /** One money write per area: vehicle sale, invoice, purchase invoice create (pay is open since AUT-1521), settlement, workshop. */
+    /** One money write per area: vehicle sale, invoice, settlement, workshop. Purchase invoices are open (AUT-1521, AUT-3257). */
     const moneyWrites: Array<[string, Method, () => string]> = [
       ['vehicle sale create', 'post', () => '/api/vehicle-sales'],
       ['invoice draft', 'post', () => '/api/invoices/drafts'],
-      ['purchase invoice create', 'post', () => '/api/purchase-invoices'],
       [
         'settlement record',
         'post',
@@ -199,26 +198,31 @@ describe('ACCOUNTING write restriction (AUT-2420 e2e)', () => {
         `/api/vehicle-sales/${saleId}/finalize`,
         bearers[role],
       ).expect(201);
-      expect(res.body.invoice.invoice_number).toBeTruthy();
+      expect(res.body.invoice.invoice_number).toEqual(expect.any(String));
+      const sale = await suite.prisma.vehicleSale.findFirstOrThrow({
+        where: { id: saleId },
+      });
+      expect(sale.status).not.toBe('DRAFT');
     });
 
-    it.each([
-      [
-        'purchase invoice pay',
-        'patch',
-        `/api/purchase-invoices/${MISSING}/pay`,
-      ],
-      [
-        'workshop invoice from order',
+    it('is not refused on workshop invoice from order', async () => {
+      const res = await call(
         'post',
         `/api/workshop/orders/${MISSING}/create-invoice`,
-      ],
-    ] as Array<[string, Method, string]>)(
-      'is not refused on %s',
-      async (_n, method, url) => {
-        const res = await call(method, url, bearers[role], {});
-        expect(res.status).not.toBe(403);
-      },
-    );
+        bearers[role],
+        {},
+      );
+      expect(res.status).not.toBe(403);
+    });
+
+    it('may pay a purchase invoice unless the role is SALES (AUT-3257)', async () => {
+      const res = await call(
+        'patch',
+        `/api/purchase-invoices/${MISSING}/pay`,
+        bearers[role],
+        {},
+      );
+      expect(res.status === 403).toBe(role === 'SALES');
+    });
   });
 });

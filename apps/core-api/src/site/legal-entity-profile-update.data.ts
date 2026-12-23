@@ -42,6 +42,10 @@ export function buildLegalEntityProfileUpdateData(
 
   applyShopSuppliesUpdate(data, dto);
 
+  if (dto.loanerDriverRetentionMonths !== undefined) {
+    data.loaner_driver_retention_months = dto.loanerDriverRetentionMonths;
+  }
+
   if (dto.rksvMode !== undefined) {
     data.rksv_mode = dto.rksvMode;
   }

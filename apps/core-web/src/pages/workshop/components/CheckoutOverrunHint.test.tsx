@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { TFunction } from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,7 +18,14 @@ vi.mock('@/api/workshop-estimates', async () => {
   const actual = await vi.importActual<typeof import('@/api/workshop-estimates')>('@/api/workshop-estimates')
   return { ...actual, useWorkshopOrderEstimate: vi.fn() }
 })
-vi.mock('./CheckoutSummary', () => ({ CheckoutSummary: () => null }))
+vi.mock('./CheckoutSummary', () => ({
+  CheckoutSummary: () => (
+    <>
+      <input aria-label="discount" />
+      <button type="button">other</button>
+    </>
+  ),
+}))
 
 const estimateMock = vi.mocked(estimateApi.useWorkshopOrderEstimate)
 const mockEstimate = (data: unknown) => estimateMock.mockReturnValue({ data } as ReturnType<typeof estimateApi.useWorkshopOrderEstimate>)
@@ -35,11 +42,15 @@ const estimateWith = (
 }
 const overrun = estimateWith
 
-function renderFooter(status: 'COMPLETED' | 'INVOICED' = 'COMPLETED') {
+function renderFooter(
+  status: 'COMPLETED' | 'INVOICED' = 'COMPLETED',
+  checkout: { isCheckoutOpen?: boolean; onCommitDiscounts?: () => void } = {},
+) {
   return render(
     <MemoryRouter>
       <CheckoutFooter
-        isCheckoutOpen={false}
+        isCheckoutOpen={checkout.isCheckoutOpen ?? false}
+        onCommitDiscounts={checkout.onCommitDiscounts}
         primaryActionLabel="Abrechnung"
         onPrimaryAction={vi.fn()}
         onClose={vi.fn()}
@@ -132,5 +143,21 @@ describe('CheckoutFooter overrun hint (AUT-2719)', () => {
     renderFooter()
     expect(screen.queryByTestId('checkout-overrun-hint')).not.toBeInTheDocument()
     expect(estimateMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('CheckoutFooter discount fields (AUT-4046)', () => {
+  afterEach(cleanup)
+
+  it('stores the discounts when a field is left, not when a button is', () => {
+    mockEstimate(null)
+    const onCommitDiscounts = vi.fn()
+    renderFooter('COMPLETED', { isCheckoutOpen: true, onCommitDiscounts })
+
+    fireEvent.blur(screen.getByRole('button', { name: 'other' }))
+    expect(onCommitDiscounts).not.toHaveBeenCalled()
+
+    fireEvent.blur(screen.getByRole('textbox', { name: 'discount' }))
+    expect(onCommitDiscounts).toHaveBeenCalledTimes(1)
   })
 })

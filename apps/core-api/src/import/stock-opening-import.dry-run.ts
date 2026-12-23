@@ -194,6 +194,21 @@ async function loadLocations(
   return bySite;
 }
 
+async function loadParts(
+  prisma: PrismaService,
+  tenantId: string,
+  partIds: string[],
+): Promise<StockOpeningPlanContext['partById']> {
+  if (partIds.length === 0) {
+    return new Map();
+  }
+  const parts = await prisma.catalogItem.findMany({
+    where: { tenant_id: tenantId, id: { in: partIds } },
+    select: { id: true, sku: true, unit: true },
+  });
+  return new Map(parts.map(({ id, sku, unit }) => [id, { sku, unit }]));
+}
+
 async function loadContext(
   prisma: PrismaService,
   input: ImportDryRunInput,
@@ -228,20 +243,25 @@ async function loadContext(
   const locationIds = [...locationsBySite.values()].flatMap((byCode) =>
     [...byCode.values()].map((location) => location.id),
   );
-  const ledger = await loadLedgerState(
-    prisma,
-    tenantId,
-    cutoverDate,
-    siteIds,
-    [...new Set(partMappings.map((m) => m.entity_id))],
-    locationIds,
-  );
+  const partIds = [...new Set(partMappings.map((m) => m.entity_id))];
+  const [ledger, partById] = await Promise.all([
+    loadLedgerState(
+      prisma,
+      tenantId,
+      cutoverDate,
+      siteIds,
+      partIds,
+      locationIds,
+    ),
+    loadParts(prisma, tenantId, partIds),
+  ]);
   return {
     cutoverDate,
     options,
     partIdByExternalId: new Map(
       partMappings.map((m) => [m.external_id, m.entity_id]),
     ),
+    partById,
     siteByCode: new Map(sites.map((site) => [site.code, { id: site.id }])),
     locationsBySite,
     ...ledger,

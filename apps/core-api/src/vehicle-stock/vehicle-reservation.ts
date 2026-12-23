@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import {
   AuditLogAction,
   Prisma,
@@ -114,6 +115,78 @@ export type ReservationDetails = {
   reservation_deposit?: number | null;
 };
 
+export const VEHICLE_RESERVATION_CHANGED = 'VEHICLE_RESERVATION_CHANGED';
+
+/** The reservation a client saw when it decided to write. */
+export type ExpectedReservation = {
+  expected_reserved_for_customer_id?: string | null;
+  expected_reserved_at?: string | null;
+};
+
+/** Where-clause part that lets a reservation write through only while the client's view still holds. */
+export function expectedReservationWhere(
+  expected: ExpectedReservation,
+): Prisma.VehicleWhereInput {
+  const { expected_reserved_at: reservedAt } = expected;
+  return {
+    reserved_for_customer_id:
+      expected.expected_reserved_for_customer_id ?? null,
+    ...(reservedAt === undefined
+      ? {}
+      : { reserved_at: reservedAt ? new Date(reservedAt) : null }),
+  };
+}
+
+type CurrentReservation = {
+  reserved_for_customer_id: string | null;
+  reserved_at: Date | null;
+  reserved_for_customer: Parameters<typeof customerDisplayName>[0];
+  reserved_by: {
+    firstName: string | null;
+    lastName: string | null;
+    email: string;
+  } | null;
+};
+
+export function reservationMatches(
+  current: CurrentReservation,
+  expected: ExpectedReservation,
+): boolean {
+  const { expected_reserved_at: reservedAt } = expected;
+  if (
+    current.reserved_for_customer_id !==
+    (expected.expected_reserved_for_customer_id ?? null)
+  ) {
+    return false;
+  }
+  if (reservedAt === undefined) return true;
+  return (
+    (current.reserved_at?.getTime() ?? null) ===
+    (reservedAt ? new Date(reservedAt).getTime() : null)
+  );
+}
+
+/** 409 body naming the reservation that is there now: its customer and who made it. */
+export function reservationChangedError(current: CurrentReservation) {
+  const by = current.reserved_by;
+  const customerName = customerDisplayName(current.reserved_for_customer);
+  const reservedByName = by
+    ? [by.firstName, by.lastName].filter(Boolean).join(' ') || by.email
+    : null;
+  return new ConflictException({
+    code: VEHICLE_RESERVATION_CHANGED,
+    message: 'The reservation changed in the meantime',
+    ...(current.reserved_for_customer_id
+      ? { customerId: current.reserved_for_customer_id }
+      : {}),
+    ...(customerName ? { customerName } : {}),
+    ...(reservedByName ? { reservedByName } : {}),
+    ...(current.reserved_at
+      ? { reservedAt: current.reserved_at.toISOString() }
+      : {}),
+  });
+}
+
 /** Columns of a new reservation (details default to empty) or all cleared on release. */
 export function reservationColumns(
   customerId: string | null,
@@ -192,16 +265,6 @@ export function reservationHistoryCustomerIds(
   return [...ids];
 }
 
-/** A release names what was held before; every other entry what the reservation holds now. */
-function entryDeposit(
-  event: ReservationEvent | undefined,
-  before: Partial<ReservationSnapshot>,
-  after: Partial<ReservationSnapshot>,
-): string | null {
-  const held = event === 'RESERVATION_RELEASED' ? before : after;
-  return held.deposit ?? null;
-}
-
 /** One journal line of the reservation history: what happened, who did it, for whom and until when. */
 export function mapReservationHistory(
   rows: ReservationAuditRow[],
@@ -223,7 +286,8 @@ export function mapReservationHistory(
       customer_name: nameOf(after.customer_id ?? before.customer_id),
       previous_customer_name: nameOf(before.customer_id),
       reserved_until: after.reserved_until ?? null,
-      deposit: entryDeposit(diff?.event, before, after),
+      deposit: after.deposit ?? null,
+      previous_deposit: before.deposit ?? null,
       note: null,
     };
   });

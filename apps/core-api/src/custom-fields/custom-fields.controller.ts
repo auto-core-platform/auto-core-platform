@@ -20,6 +20,7 @@ import { CustomFieldsService } from './custom-fields.service.js';
 import {
   CreateCustomFieldDefinitionDto,
   CustomFieldDefinitionResponseDto,
+  CustomFieldUsageResponseDto,
   ListCustomFieldDefinitionsQueryDto,
   ReorderCustomFieldDefinitionsDto,
   UpdateCustomFieldDefinitionDto,
@@ -53,6 +54,16 @@ export class CustomFieldsController {
   @ApiOkResponse({ schema: { type: 'string' } })
   exportCatalogue() {
     return this.customFieldsService.exportCatalogueCsv();
+  }
+
+  @Get('definitions/:id/usage')
+  @ApiOperation({
+    summary:
+      'Count the records holding a value of a custom field (OWNER/ADMIN)',
+  })
+  @ApiOkResponse({ type: CustomFieldUsageResponseDto })
+  getUsage(@Param('id', ResourceIdPipe) id: string) {
+    return this.customFieldsService.getUsage(id);
   }
 
   @Post('definitions')
