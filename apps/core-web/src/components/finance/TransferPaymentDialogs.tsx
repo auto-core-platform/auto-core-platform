@@ -137,10 +137,12 @@ type ReasonDialogProps = {
   /** Called with the trimmed, non-empty reason. */
   onSubmit: (reason: string) => void
   hint?: { label: string; text: string }
+  /** Names the record being reversed, where the user may not have picked it from its row. */
+  subject?: string
 }
 
 /** Dialog that asks for a required reason before a reversal (shared by transfers and credit bookings). */
-export function ReasonDialog({ open, title, pending, onClose, onSubmit, hint }: ReasonDialogProps) {
+export function ReasonDialog({ open, title, pending, onClose, onSubmit, hint, subject }: ReasonDialogProps) {
   const { t } = useTranslation('finance')
   const ids = { reason: useId(), hint: useId() }
   const [text, setText] = useState('')
@@ -158,6 +160,7 @@ export function ReasonDialog({ open, title, pending, onClose, onSubmit, hint }: 
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <div className="space-y-1">
+          {subject ? <p className="text-sm text-muted-foreground">{subject}</p> : null}
           <div className="flex items-center gap-1">
             <Label htmlFor={ids.reason} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.reason')}</Label>
             {hint ? <InfoHint label={hint.label}>{hint.text}</InfoHint> : null}
@@ -224,7 +227,7 @@ export function ReverseTransferDialog({ invoiceId, paymentId, onClose }: Reverse
 }
 
 /** Storno of a cash or card payment with an external receipt; the register has to be reversed by hand (AUT-3319). */
-export function ReverseExternalSettlementDialog({ invoiceId, paymentId, onClose }: ReverseProps) {
+export function ReverseExternalSettlementDialog({ invoiceId, paymentId, subject, onClose }: ReverseProps & { subject?: string }) {
   const { t } = useTranslation('finance')
   const reverse = useReverseExternalSettlement(invoiceId)
   return (
@@ -232,6 +235,7 @@ export function ReverseExternalSettlementDialog({ invoiceId, paymentId, onClose 
       key={paymentId ?? 'none'}
       open={paymentId !== null}
       title={t('settlement.externalReversal.title')}
+      subject={subject}
       hint={{ label: t('settlement.externalReversal.hintLabel'), text: t('settlement.externalReversal.registerHint') }}
       pending={reverse.isPending}
       onClose={onClose}

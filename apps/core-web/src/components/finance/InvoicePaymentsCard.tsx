@@ -236,17 +236,28 @@ function CardDialogs({ invoiceId, outstanding, canRecord, credit, canReverse, op
   )
 }
 
-/** Dialog state of the external Storno; also offers it in Strg+K for the booked payment. */
+/** Receipt number, amount and method, so the user sees which payment the Storno hits. */
+function reversalSubject(item: BankPaymentHistoryItem, t: TFunction<'finance'>): string {
+  return [item.reference, formatCurrency(Number(item.amount)), paymentSourceLabel(item, t)].filter(Boolean).join(' · ')
+}
+
+/**
+ * Dialog state of the external Storno. Strg+K offers it only while exactly one external payment is booked:
+ * with split payments (AUT-3318) the palette cannot say which one is meant, so the row buttons decide.
+ */
 function useExternalReversal(invoiceId: string, payments: BankPaymentHistoryItem[], allowed: boolean) {
   const { t } = useTranslation('finance')
   const access = useAccess()
   const [paymentId, setPaymentId] = useState<string | null>(null)
-  const targetId = allowed ? payments.find(isExternalSettlement)?.id : undefined
+  const booked = allowed ? payments.filter(isExternalSettlement) : []
+  const targetId = booked.length === 1 ? booked[0].id : undefined
   const record = useMemo(() => ({ id: invoiceId }), [invoiceId])
   const context = useMemo(() => ({ run: () => setPaymentId(targetId ?? null) }), [targetId])
   const action = createInvoiceSettlementActions(t).reverseSettlement
   usePublishCurrentRecordActions('invoice', record, targetId ? [action] : [], context, access, '')
-  return { paymentId, open: allowed ? setPaymentId : undefined, close: () => setPaymentId(null) }
+  const selected = payments.find((item) => item.id === paymentId)
+  const subject = selected && reversalSubject(selected, t)
+  return { paymentId, subject, open: allowed ? setPaymentId : undefined, close: () => setPaymentId(null) }
 }
 
 function InvoicePaymentsCardLoaded({
@@ -298,7 +309,12 @@ function InvoicePaymentsCardLoaded({
         onCloseReverse={() => setReversing(null)}
       />
       {canReverseExternal ? (
-        <ReverseExternalSettlementDialog invoiceId={invoiceId} paymentId={external.paymentId} onClose={external.close} />
+        <ReverseExternalSettlementDialog
+          invoiceId={invoiceId}
+          paymentId={external.paymentId}
+          subject={external.subject}
+          onClose={external.close}
+        />
       ) : null}
     </Card>
   )

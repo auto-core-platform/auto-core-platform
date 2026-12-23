@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { accessForRole } from '@/access/test-access'
 import type { Access } from '@/access/access'
 import { todayInputValue } from '@/lib/date-utils'
 import { InvoicePaymentsCard } from './InvoicePaymentsCard'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import deFinance from '../../../../../locales/de/finance.json'
 
 import type { BankPaymentHistoryItem, SettlementResponse } from '@/api/useInvoiceSettlement'
@@ -192,6 +194,28 @@ describe('Storno of external cash and card payments (AUT-3319)', () => {
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: ' Falsche Rechnung ' } })
     fireEvent.click(within(dialog).getByRole('button', { name: deFinance.settlement.transfer.reverseSubmit }))
     expect(reverseExternalMutate).toHaveBeenCalledWith({ paymentId: 'c1', reason: 'Falsche Rechnung' }, expect.anything())
+  })
+
+  const paletteIds = () =>
+    renderHook(() => useCurrentRecordActions({ entity: 'invoice', id: 'inv-1' })).result.current.map((action) => action.id)
+  const split = () => [cash({ amount: '200.00', reference: 'K-1' }), cash({ id: 'c2', method: 'CARD', amount: '1000.00', reference: 'K-2' })]
+
+  it('offers the Storno in Strg+K for a single external payment', () => {
+    currentAccess = accessForRole('ADMIN')
+    card(withPayments([cash()]))
+    expect(paletteIds()).toContain(ENTITY_ACTION_IDS.invoiceReverseSettlement)
+  })
+
+  it('leaves Strg+K out with two external payments; the row names and reverses the chosen one', () => {
+    currentAccess = accessForRole('ADMIN')
+    card(withPayments(split()))
+    expect(paletteIds()).not.toContain(ENTITY_ACTION_IDS.invoiceReverseSettlement)
+    fireEvent.click(screen.getAllByTestId('reverse-settlement')[1])
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent(/K-2 · .*1\.000,00.* · Karte/)
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Falsche Karte' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.settlement.transfer.reverseSubmit }))
+    expect(reverseExternalMutate).toHaveBeenCalledWith({ paymentId: 'c2', reason: 'Falsche Karte' }, expect.anything())
   })
 
   it('offers no Storno without the cash right', () => {
