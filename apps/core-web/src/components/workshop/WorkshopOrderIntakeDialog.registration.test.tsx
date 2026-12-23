@@ -142,6 +142,18 @@ describe('WorkshopOrderIntakeDialog – Zulassungsschein (AUT-3910)', () => {
     expect(createRegistrationOrder).not.toHaveBeenCalled()
   })
 
+  it('refuses an out-of-range fuel level and sends exactly 0 (AUT-3920)', async () => {
+    openRegistrationTab()
+    type('order-intake-odometer', '84500')
+    type('order-intake-fuel', '999')
+    expect(createButton()).toBeDisabled()
+
+    type('order-intake-fuel', '0')
+    fireEvent.click(createButton())
+
+    await waitFor(() => expect(createRegistrationOrder).toHaveBeenCalledWith(expect.objectContaining({ fuelLevel: 0 })))
+  })
+
   it('shows a refused create in the dialog and keeps the typed values', async () => {
     createRegistrationOrder.mockRejectedValue(new Error('boom'))
     openRegistrationTab()

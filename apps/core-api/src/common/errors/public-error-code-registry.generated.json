@@ -966,6 +966,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_NUMBER_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CUSTOM_FIELD_PURPOSE_REQUIRED": {
       "public": true,
       "params": []
@@ -1247,6 +1251,10 @@
       "params": []
     },
     "ESTIMATE_SEND_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_TOTAL_CHANGED": {
       "public": true,
       "params": []
     },
@@ -4143,6 +4151,14 @@
       "public": true,
       "params": []
     },
+    "SITE_MEMBERSHIP_OWNER_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "SITE_MEMBERSHIP_OWN_LAST_SITE": {
+      "public": true,
+      "params": []
+    },
     "SITE_MISMATCH": {
       "public": true,
       "params": []
@@ -4782,6 +4798,10 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_FIELD_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_FIELD_TOO_LONG": {
       "public": true,
       "params": []
@@ -5079,6 +5099,10 @@
       "public": true,
       "params": []
     },
+    "VENDOR_EMAIL_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_FIELD_BLANK": {
       "public": true,
       "params": []
@@ -5157,6 +5181,10 @@
       "params": []
     },
     "WEBHOOK_EVENT_TYPE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOK_SECRET_LIMIT_REACHED": {
       "public": true,
       "params": []
     },
@@ -5246,6 +5274,10 @@
       "params": []
     },
     "WORKSHOP_BREAK_OUTSIDE_HOURS": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CANCEL_NOTICE_UNAVAILABLE": {
       "public": true,
       "params": []
     },

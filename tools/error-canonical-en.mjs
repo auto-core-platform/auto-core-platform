@@ -93,6 +93,8 @@ export const CANONICAL_EN_MESSAGES = {
   INTENT_INCOMPLETE: "The command is not complete yet. Please answer the clarification question.",
   PLAN_STALE: "The plan was not reviewed or has changed since review. Please review it again.",
   TENANT_MEMBER_SELF_CHANGE_FORBIDDEN: "You cannot change your own role or deactivate yourself.",
+  SITE_MEMBERSHIP_OWNER_ONLY: "Only an owner can remove sites from an owner.",
+  SITE_MEMBERSHIP_OWN_LAST_SITE: "You cannot remove your own last site.",
   TENANT_MEMBER_OWNER_ONLY: "Only an owner can grant or revoke the owner role.",
   TENANT_MEMBER_LAST_ADMIN: "The last active admin cannot be changed or removed.",
   TENANT_MEMBER_IDP_UNAVAILABLE: "The sign-in service is unreachable. Send the invitation again later.",
@@ -286,6 +288,7 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_EMPLOYEE_NOT_FOUND: 'Employee not found.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
+  VEHICLE_FIELD_CONFLICT: 'Changed by someone else in the meantime.',
   VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',
   VENDOR_ACCOUNT_NUMBER_TAKEN:
     'This account number belongs to {{existingVendorName}}.',
@@ -510,6 +513,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The existing record was not changed. Enable “Update existing” to apply the changes.',
   IMPORT_VALUE_INVALID:
     'A value is invalid. Check the values and their format in this row.',
+  CUSTOM_FIELD_NUMBER_INVALID: 'The custom field needs a number, such as 1,200 or 12.5.',
   IMPORT_INVALID_SOURCE_KEY:
     'Invalid source key. Use only lowercase letters, digits, hyphens and underscores.',
   IMPORT_VALUE_REQUIRED:
@@ -675,6 +679,8 @@ export const CANONICAL_EN_MESSAGES = {
   WEBHOOK_EVENT_TYPE_UNKNOWN: 'One or more event types are unknown.',
   WEBHOOK_URL_NOT_ALLOWED: 'The webhook URL must be a public HTTPS address.',
   WEBHOOK_ENDPOINT_REVOKED: 'This webhook endpoint has been revoked.',
+  WEBHOOK_SECRET_LIMIT_REACHED:
+    'The old secret is still valid. Confirm that it may stop working now.',
   EMPLOYEE_USER_ALREADY_LINKED:
     'This user account is already linked to another employee.',
   EMPLOYEE_USER_NOT_TENANT_MEMBER:

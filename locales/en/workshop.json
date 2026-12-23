@@ -269,7 +269,13 @@
       "readyOn": "done since {{date}}, {{time}}",
       "openOrder": "Open order {{orderNumber}}",
       "hintAria": "About “Done – ready for pickup”",
-      "info": "Completed, not yet invoiced. Cannot be assigned.",
+      "info": "Done, not handed over yet. Cannot be assigned.",
+      "invoice": {
+        "NONE": "No invoice",
+        "DRAFT": "Draft",
+        "OPEN": "Invoice open",
+        "PAID": "Paid"
+      },
       "open": "Open"
     },
     "search": {
@@ -819,7 +825,10 @@
       "durationHours": "{{hours}} h",
       "durationDay": "Full day",
       "durationNeedsStart": "Choose a start time first.",
-      "durationMinutes": "{{minutes}} min"
+      "durationMinutes": "{{minutes}} min",
+      "unknownBayTitle": "Bay not available",
+      "unknownBayDescription": "Not at {{site}}. Choose another or switch site.",
+      "unknownBayDescriptionNoSite": "Not at this site. Choose another bay."
     },
     "tyre": {
       "urgent": "Urgent",
@@ -1195,6 +1204,7 @@
     "onlineRequest": "Online request from {{date}}",
     "onlineRequestType": "Appointment type: {{type}}",
     "onlineRequestMessage": "Customer message: {{message}}",
+    "onlineRequestRequester": "Requested by {{who}}",
     "onlineRequestVehicle": "Customer's vehicle details: {{vehicle}}",
     "startCheckIn": "Vehicle check-in",
     "orderInfo": "Order info",
@@ -1332,6 +1342,12 @@
     "sendEmail": "Send by email",
     "printHandOver": "Print and hand over",
     "sending": "Sending…",
+    "amount": "Version {{version}} · {{amount}} gross",
+    "blocked": {
+      "invalidField": "Invalid field in the line items.",
+      "saving": "Saving line items…",
+      "goToField": "Go to field"
+    },
     "genericError": "Could not send estimate.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Customer email is not confirmed for job communication.",
@@ -1341,6 +1357,7 @@
       "ESTIMATE_EMAIL_INCOMPLETE": "Email details are incomplete. Check customer and vehicle.",
       "ESTIMATE_APPROVAL_LINK_UNAVAILABLE": "Approval link cannot be created right now. Try again later.",
       "ESTIMATE_SEND_DISABLED": "Customer send is currently disabled.",
+      "ESTIMATE_TOTAL_CHANGED": "The total changed. Check the amount and send again.",
       "ESTIMATE_NOT_DRAFT": "This version is no longer a draft and cannot be sent.",
       "ESTIMATE_NO_LINES": "The estimate needs at least one labor or parts line.",
       "ESTIMATE_CUSTOMER_REQUIRED": "This job has no customer yet.",
@@ -1572,6 +1589,7 @@
       "occupiedSince": "Occupied since {{date}}",
       "hoursAppointment": "per appointment",
       "noLaborTime": "No labour time set",
+      "done": "Done",
       "details": {
         "open": "Details for {{order}}",
         "start": "Start",
@@ -1620,6 +1638,14 @@
       "done": "Order moved",
       "failed": "Move failed",
       "occupied": "Bay is taken at that time"
+    },
+    "switchAndPlan": {
+      "title": "Switch to {{site}} and plan?",
+      "message": "{{site}} becomes your active site.",
+      "confirm": "Switch and plan",
+      "cancel": "Cancel",
+      "pending": "Switching site …",
+      "failed": "Could not switch the site."
     }
   },
   "catalog": {
@@ -2597,6 +2623,7 @@
     "odometerConfirmed": "Confirmed.",
     "confirmSubmit": "Start anyway",
     "fuelPlaceholder": "Fuel Level (%)",
+    "fuelQuickPick": "Fuel level quick pick",
     "reason": {
       "registration": "Confirm the registration above",
       "vehicle": "Select a vehicle",
@@ -3229,7 +3256,9 @@
       "name": "Please enter your name.",
       "email": "Please enter a valid email.",
       "plate": "Please enter the plate.",
-      "code": "Please enter the 6-digit code."
+      "code": "Please enter the 6-digit code.",
+      "phone": "Please enter a valid phone number.",
+      "invalid": "Please check this entry."
     },
     "submit": "Continue",
     "submitting": "Checking …",
@@ -3302,6 +3331,7 @@
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
     "candidatesHint": "Same phone number, or same name and plate:",
+    "savePhone": "Save new number to customer",
     "newCustomerCompany": "New customer is a company",
     "candidateBlocked": "Blocked",
     "acceptConfirm": "Accept",
@@ -3349,6 +3379,7 @@
     "attach": "Add to order",
     "attachReleased": "Order keeps {{orderSlot}}, requested {{wishSlot}} is released.",
     "attachReleasedNoSlot": "Requested {{wishSlot}} is released.",
+    "slotRequested": "Requested slot",
     "slotReleased": "Requested slot (released)",
     "attachTitle": "Add to order?",
     "attachConfirm": "Add",
@@ -3539,10 +3570,15 @@
       "defaultBinHint": "Origin bin missing or inactive – default bin selected.",
       "loadingParts": "Loading staged parts …",
       "previewError": "Could not load staged parts.",
-      "missingBinReason": "Select a storage bin for staged parts."
+      "missingBinReason": "Select a storage bin for staged parts.",
+      "notify": "Email cancellation to customer",
+      "message": "Message (optional)",
+      "loadingReason": "Loading …",
+      "loadErrorReason": "Loading failed. Reopen the dialog."
     },
     "toast": {
       "cancelled": "Order cancelled",
+      "cancelledNotified": "Order cancelled, email is being sent",
       "failed": "Cancelling failed"
     }
   },

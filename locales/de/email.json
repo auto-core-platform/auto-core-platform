@@ -73,6 +73,8 @@
       "subject": "Terminbestätigung {{when}}",
       "intro": "Ihr Termin bei {{workshop}} ist bestätigt.",
       "when": "Termin: {{when}}",
+      "movedSubject": "Neuer Termin {{when}} statt {{requested}}",
+      "movedIntro": "Ihr Wunschtermin am {{requested}} ist bei {{workshop}} nicht möglich. Wir haben stattdessen den Termin am {{when}} für Sie reserviert.",
       "type": "Art: {{type}}",
       "place": "Adresse: {{address}}",
       "phone": "Telefon: {{phone}}",
@@ -96,6 +98,10 @@
         "EXPIRED": "Die Reservierung ist abgelaufen.",
         "ONLINE_BOOKING_DISABLED": "Die Online-Terminbuchung ist derzeit nicht verfügbar."
       }
+    },
+    "cancelled": {
+      "subject": "Termin abgesagt: {{when}}",
+      "intro": "Ihr Termin bei {{workshop}} wurde abgesagt."
     },
     "otp": {
       "subject": "Ihr Bestätigungscode für {{workshop}}",
