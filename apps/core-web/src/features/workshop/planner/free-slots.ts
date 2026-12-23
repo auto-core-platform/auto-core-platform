@@ -1,6 +1,7 @@
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateLabel, formatTimeInZone } from '@/lib/format'
 import { formatLocalDate } from './planner-time'
+import { parsePickerlPlanParams } from './planner-pickerl-plan'
 import type { PlannerCreatePrefill } from '@/components/workshop/planner/PlannerCreateSheet'
 
 export const SLOT_SEARCH_DEFAULT_HOURS = 3
@@ -77,6 +78,7 @@ export function parseCreatePrefillParams(params: URLSearchParams): PlannerCreate
   const noticeId = params.get('noticeId')?.trim()
   const prefill: PlannerCreatePrefill = {
     ...parseSlotWindow(params),
+    ...parsePickerlPlanParams(params),
     ...(vehicleId ? { vehicleId } : {}),
     ...(vehicleId && orderId ? { orderId } : {}),
     ...(vehicleId && noticeId ? { noticeId } : {}),

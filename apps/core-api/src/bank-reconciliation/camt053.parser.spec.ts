@@ -73,6 +73,19 @@ const VALID_CAMT053 = `<?xml version="1.0" encoding="UTF-8"?>
 </Document>`;
 
 describe('parseCamt053', () => {
+  it('counts pending entries without importing them (AUT-2927)', () => {
+    const [statement] = parseCamt053(VALID_CAMT053).statements;
+    expect(statement.pendingCount).toBe(1);
+    expect(statement.entries.map((e) => e.bankRef)).not.toContain(
+      'PENDING-001',
+    );
+    const coded = VALID_CAMT053.replace(
+      '<Sts>PDNG</Sts>',
+      '<Sts><Cd>PDNG</Cd></Sts>',
+    );
+    expect(parseCamt053(coded).statements[0].pendingCount).toBe(1);
+  });
+
   it('reads the statement period from FrToDt and leaves it null when absent', () => {
     const withPeriod = VALID_CAMT053.replace(
       '<Id>STMT-2026-001</Id>',

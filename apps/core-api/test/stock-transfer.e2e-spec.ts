@@ -136,7 +136,14 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
 
   function postAction(
     transferId: string,
-    action: 'approve' | 'reject' | 'cancel' | 'ship' | 'receive' | 'return',
+    action:
+      | 'approve'
+      | 'reject'
+      | 'cancel'
+      | 'ship'
+      | 'receive'
+      | 'return'
+      | 'accept-return',
     body: Record<string, unknown>,
     authToken: string = token(),
   ) {
@@ -589,7 +596,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       });
     }
 
-    it('ships 5 from two bins with one booking per bin, then returns and history match per bin', async () => {
+    it('ships 5 from two bins with one booking per bin, then returns, acceptance and history match per bin', async () => {
       const { transferId, lineId } = await approvedSplitCase();
 
       const shipped = await shipSplit(transferId, lineId, 3, 2).expect(201);
@@ -618,12 +625,30 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         lines: [{ id: lineId, returnQty: 4 }],
       }).expect(200);
 
-      expect(returned.body.lines[0].sourceBins).toEqual([
+      // AUT-3543: the goods are on the way back until the source site accepts them.
+      expect(returned.body.lines[0].returningQty).toBe('4');
+      expect(await onHandAt(mainBinId)).toBe(0);
+      expect(await onHandAt(secondBinId)).toBe(1);
+
+      const accepted = await postAction(transferId, 'accept-return', {
+        expectedVersion: 4,
+        idempotencyKey: 'aut3547-accept',
+        lines: [
+          {
+            id: lineId,
+            acceptQty: 4,
+            disposition: 'RESTOCK',
+            locationId: mainBinId,
+          },
+        ],
+      }).expect(200);
+
+      expect(accepted.body.lines[0].sourceBins).toEqual([
         expect.objectContaining({ code: 'BIN-A1', returnedQty: '3' }),
         expect.objectContaining({ code: 'BIN-A2', returnedQty: '1' }),
       ]);
-      expect(await onHandAt(mainBinId)).toBe(3);
-      expect(await onHandAt(secondBinId)).toBe(2);
+      expect(await onHandAt(mainBinId)).toBe(4);
+      expect(await onHandAt(secondBinId)).toBe(1);
 
       const history = await request(app.getHttpServer())
         .get(`/api/stock-transfers/${transferId}/history`)
@@ -642,9 +667,10 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         ['BIN-A1', '3'],
         ['BIN-A2', '2'],
       ]);
+      // One booking per shipped bin share, both into the chosen bin.
       expect(linesOf('RETURNED')).toEqual([
+        ['BIN-A1', '1'],
         ['BIN-A1', '3'],
-        ['BIN-A2', '1'],
       ]);
     });
 
@@ -1185,6 +1211,18 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         reason: 'NOT_ARRIVED',
         lines: [{ id: lineId, returnQty: 1 }],
       }).expect(200);
+      await postAction(transferId, 'accept-return', {
+        expectedVersion: 6,
+        idempotencyKey: 'aut1681-accept',
+        lines: [
+          {
+            id: lineId,
+            acceptQty: 1,
+            disposition: 'RESTOCK',
+            locationId: mainBinId,
+          },
+        ],
+      }).expect(200);
 
       const history = await getHistory(transferId).expect(200);
 
@@ -1200,6 +1238,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         'SHIPPED',
         'RECEIVED',
         'RECEIVED',
+        'RETURN_ANNOUNCED',
         'RETURNED',
       ]);
       for (const event of events) {
@@ -1207,6 +1246,9 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         expect(event.actorName).toBe('Anna Huber');
       }
       expect(events[3].lines).toEqual([
+        expect.objectContaining({ quantity: '1' }),
+      ]);
+      expect(events[5].lines).toEqual([
         expect.objectContaining({ quantity: '1' }),
       ]);
       expect(JSON.stringify(events)).not.toMatch(UUID);
@@ -1410,6 +1452,166 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     });
   });
 
+  describe('return path and acceptance (AUT-3543)', () => {
+    function returnLine(
+      transferId: string,
+      lineId: string,
+      reason: string,
+      extra: Record<string, unknown> = {},
+    ) {
+      return postAction(transferId, 'return', {
+        expectedVersion: 3,
+        idempotencyKey: `aut3543-ret-${reason}`,
+        reason,
+        lines: [{ id: lineId, returnQty: 2, ...extra }],
+      });
+    }
+
+    function acceptLine(
+      transferId: string,
+      lineId: string,
+      line: Record<string, unknown>,
+      authToken: string = token(),
+    ) {
+      return postAction(
+        transferId,
+        'accept-return',
+        {
+          expectedVersion: 4,
+          idempotencyKey: 'aut3543-accept',
+          lines: [{ id: lineId, acceptQty: 2, ...line }],
+        },
+        authToken,
+      );
+    }
+
+    async function sellableAtMain(): Promise<number> {
+      const res = await request(app.getHttpServer())
+        .get(
+          `/api/inventory/stock-at-site?siteId=${mainSiteId}&itemIds=${catalogItemId}`,
+        )
+        .set('Authorization', `Bearer ${token()}`)
+        .expect(200);
+      return Number(res.body[0].quantity_available);
+    }
+
+    it('WHEN goods are returned THEN they stay in transit until the source site accepts them', async () => {
+      const { transferId, lineId } = await shipMainToGrz(2);
+
+      const returned = await returnLine(
+        transferId,
+        lineId,
+        'NOT_ARRIVED',
+      ).expect(200);
+
+      expect(returned.body.status).toBe('SHIPPED');
+      expect(returned.body.lines[0]).toMatchObject({
+        returningQty: '2',
+        returnedQty: '0',
+      });
+      expect(await sellableAtMain()).toBe(3);
+
+      const accepted = await acceptLine(transferId, lineId, {
+        disposition: 'RESTOCK',
+        locationId: mainBinId,
+      }).expect(200);
+
+      expect(accepted.body.status).toBe('COMPLETED');
+      expect(accepted.body.lines[0]).toMatchObject({
+        returningQty: '0',
+        returnedQty: '2',
+        blockedQty: '0',
+      });
+      expect(await sellableAtMain()).toBe(5);
+    });
+
+    it('WHEN damaged goods are accepted THEN they are held in the blocked location and never available', async () => {
+      const { transferId, lineId } = await shipMainToGrz(2);
+      await returnLine(transferId, lineId, 'TRANSPORT_DAMAGE').expect(200);
+
+      const refused = await acceptLine(transferId, lineId, {
+        disposition: 'RESTOCK',
+        locationId: mainBinId,
+      }).expect(422);
+      expect(refused.body.code).toBe('STOCK_TRANSFER_DAMAGED_MUST_BLOCK');
+
+      const accepted = await acceptLine(transferId, lineId, {
+        disposition: 'BLOCKED',
+      }).expect(200);
+
+      expect(accepted.body.lines[0].blockedQty).toBe('2');
+      expect(await sellableAtMain()).toBe(3);
+      const blocked = await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).inventoryStock.findFirstOrThrow({
+        where: {
+          catalog_item_id: catalogItemId,
+          location: { type: 'blocked', site_id: mainSiteId },
+        },
+        select: { quantity_on_hand: true },
+      });
+      expect(Number(blocked.quantity_on_hand)).toBe(2);
+    });
+
+    it('WHEN the old source bin is deactivated THEN the return works and another bin can be chosen', async () => {
+      const { transferId, lineId } = await shipMainToGrz(2);
+      const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
+      await tenantPrisma.storageLocation.update({
+        where: { id: mainBinId },
+        data: { is_active: false },
+      });
+      const other = await tenantPrisma.storageLocation.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: mainSiteId,
+          code: 'BIN-A2',
+          name: 'Bin A2',
+          type: 'bin',
+        },
+        select: { id: true },
+      });
+      await returnLine(transferId, lineId, 'NOT_ARRIVED').expect(200);
+
+      const refused = await acceptLine(transferId, lineId, {
+        disposition: 'RESTOCK',
+        locationId: mainBinId,
+      }).expect(409);
+      expect(refused.body.code).toBe('LOCATION_INACTIVE');
+
+      await acceptLine(transferId, lineId, {
+        disposition: 'RESTOCK',
+        locationId: other.id,
+      }).expect(200);
+      expect(await onHandAt(other.id)).toBe(2);
+    });
+
+    it('WHEN a wrong part was delivered THEN what was in the parcel is recorded', async () => {
+      const { transferId, lineId } = await shipMainToGrz(2);
+
+      const returned = await returnLine(transferId, lineId, 'WRONG_DELIVERY', {
+        wrongItemNote: 'OX-204',
+      }).expect(200);
+
+      expect(returned.body.lines[0].wrongItemNote).toBe('OX-204');
+    });
+
+    it.each([
+      ['TECH on both sites', 'TECH' as const, () => [mainSiteId, grzSiteId]],
+      ['SALES on the destination only', 'SALES' as const, () => [grzSiteId]],
+    ])('WHEN %s accepts a return THEN 403', async (_name, role, sites) => {
+      const { transferId, lineId } = await shipMainToGrz(2);
+      await returnLine(transferId, lineId, 'NOT_ARRIVED').expect(200);
+
+      await acceptLine(
+        transferId,
+        lineId,
+        { disposition: 'BLOCKED' },
+        await memberToken(role, sites()),
+      ).expect(403);
+    });
+  });
+
   describe('to-site-only member (AUT-466 review)', () => {
     // A user with membership on GRZ only: receive and return both settle
     // against the MAIN in-transit location, which this caller cannot see.
@@ -1469,7 +1671,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       expect(await onHandAt(mainBinId)).toBe(3);
     });
 
-    it('returns unreceived stock without from-site membership (200, back on the MAIN bin)', async () => {
+    it('returns unreceived stock without from-site membership (200, on the way back)', async () => {
       const grzOnlyToken = await createGrzOnlyToken();
       const { transferId, lineId } = await shipMainToGrz(2);
 
@@ -1485,9 +1687,10 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         grzOnlyToken,
       ).expect(200);
 
-      expect(returned.body.status).toBe('COMPLETED');
+      expect(returned.body.status).toBe('SHIPPED');
+      expect(returned.body.lines[0].returningQty).toBe('2');
       expect(returned.body.returnReason).toBe('NOT_ARRIVED');
-      expect(await onHandAt(mainBinId)).toBe(5);
+      expect(await onHandAt(mainBinId)).toBe(3);
       expect(await onHandAt(grzBinId)).toBe(0);
     });
 

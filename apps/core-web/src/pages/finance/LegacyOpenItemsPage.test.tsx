@@ -62,7 +62,7 @@ function listPage(page: number, total = 3) {
     page,
     page_size: 2,
     total,
-    totals: { remaining_amount: '88.00', by_customer: [] },
+    totals: { remaining_amount: '88.00', overdue_amount: '70.00', by_customer: [] },
     customers: [
       { customer_id: C1, customer_name: 'Muster GmbH' },
       { customer_id: C2, customer_name: 'Beta GmbH' },

@@ -6,7 +6,9 @@ import {
   Post,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { VendorBankMaskInterceptor } from '../vendor/vendor-bank-mask.interceptor.js';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
@@ -23,6 +25,7 @@ import { PartsShortageResponseDto } from './dto/parts-shortage-response.dto.js';
 import { PartsShortagesQueryDto } from './dto/parts-shortages-query.dto.js';
 import { PartsRequisitionService } from './parts-requisition.service.js';
 
+@UseInterceptors(VendorBankMaskInterceptor)
 @Controller()
 @UseGuards(PermissionGuard)
 @ApiTags('parts-requisitions')

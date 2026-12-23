@@ -705,7 +705,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
       schema_version: 2,
       site_id: siteId,
       margin: expect.objectContaining({
-        calculation_profile: 'vehicle-margin-v1',
+        calculation_profile: 'vehicle-margin-v2',
       }),
     });
     expect(stored.items[0].accounting_snapshot).toMatchObject({

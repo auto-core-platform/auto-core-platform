@@ -19,6 +19,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { formatCurrency, formatDateShort } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCanOpenExportProfile, useWhatToDoTexts } from './accounting-export-readiness-actions'
+import { ReadinessLockActions } from './accounting-export-readiness-lock'
 
 const ALL_FILTER_VALUE = 'all'
 
@@ -40,6 +41,7 @@ export const FILTERABLE_REASON_CODES = (
     'PURCHASE_TAX_RATE_UNSUPPORTED',
     'PURCHASE_EXPORT_TAX_KEY_MISSING',
     'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING',
+    'TRADE_IN_ACCOUNT_MISSING',
     'PURCHASE_RATED_LINE_NOT_EXPORTABLE',
   ] as AccountingExportBlockerCode[]
 ).filter((code) => code !== 'INACTIVE_SITE_BLOCKED')
@@ -260,12 +262,7 @@ export function ReadinessSummary({ response }: { response: AccountingExportReadi
                   </InfoHint>
                 </p>
               )}
-              <Link
-                to={`${APP_ROUTE_PATHS.settings}/finance?legalEntityId=${encodeURIComponent(response.legalEntityId)}`}
-                className="inline-flex min-h-11 items-center text-foreground underline underline-offset-4 sm:min-h-0 sm:pointer-coarse:min-h-11"
-              >
-                {t('accountingExportReadiness.lockSettingsLink')}
-              </Link>
+              <ReadinessLockActions legalEntityId={response.legalEntityId} lockDate={response.lockDate} />
             </div>
           ) : null
         }
@@ -373,7 +370,9 @@ function ReadinessProfileNotice({ response }: { response: AccountingExportReadin
                 {t('accountingExportReadiness.profileGaps.editProfile')}
               </Link>
             </Button>
-          ) : null}
+          ) : (
+            <p className="shrink-0 text-muted-foreground">{t('accountingExportReadiness.profileOwnerHint')}</p>
+          )}
         </div>
       </AlertDescription>
     </Alert>
@@ -394,7 +393,9 @@ function ProfileCountryMismatchNotice() {
           >
             {t('accountingExportReadiness.profileCountryMismatchLink')}
           </Link>
-        ) : null}
+        ) : (
+          <span className="text-muted-foreground">{t('accountingExportReadiness.profileOwnerHint')}</span>
+        )}
       </AlertDescription>
     </Alert>
   )

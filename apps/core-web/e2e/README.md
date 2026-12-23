@@ -40,7 +40,7 @@ Pull requests do not run the whole UI suite. The `Frontend UI Smoke` job in `.gi
 | Trigger | Mode | Tests | Shards |
 |---|---|---|---|
 | `pull_request` | `pr` | tests tagged `@golden-*` or `@smoke`, plus every UI spec the PR adds or changes (whole file) | 2, plus 1 per 600 s of changed spec weight (max. 6) |
-| merge queue, push to `main`, `workflow_dispatch` | `full` | every UI spec | 6 |
+| merge queue, push to `main`, `workflow_dispatch` | `full` | every UI spec | 10 |
 | nightly, `workflow_dispatch`, PR label `run-full-e2e` (`.github/workflows/ui-e2e-full.yaml`) | `full` | every UI spec | 6 |
 
 The merge queue is the required full gate: nothing reaches `main` without the whole suite. Add the label
@@ -101,6 +101,81 @@ npm run test:visual:update   # rewrite the baselines (only on purpose, see below
   `apps/core-web/**`, `locales/**`, or the root `package.json` / `package-lock.json` / `.nvmrc` (the inputs `npm ci`
   installs the UI dependency tree from). It never blocks a merge. On a diff it uploads expected, actual and diff images as
   the `ui-visual-diff` artifact and links it in the job summary.
+
+---
+
+## Flaky test guards
+
+Two guards find flaky tests before they reach the merge queue, and a daily report ranks the ones that got through. Only
+the lint blocks a PR.
+
+**1. Burn-in** (`.github/workflows/ui-burn-in.yaml`, check `UI Burn-in (advisory)`). Runs every UI spec the PR adds or changes
+10 times, without retries, on a page with a 3x slower CPU. It does not start when no spec changed, and it does not see a changed
+helper or POM. The job summary lists failing tests (`3/10`) with the first error; the artifact `ui-burn-in-report` has a screenshot and page snapshot of each failure.
+One job runs about 60 s of normal test time (`BUDGET_SECONDS` in `scripts/run-burn-in.mjs`), the shortest specs first. The
+summary names every spec that was left out, did not finish or ran no test. Only default time limits are doubled, not limits a
+spec sets itself.
+
+- Fails 10/10: the test is broken, or it does not tolerate a slow page at all.
+- Fails now and then: it acts before the page is ready, or checks something once. Wait for what the user would see, or poll.
+  Do not add sleeps, retries or longer timeouts.
+- The code of the test is right and only the app is slow: say so in the PR.
+
+**API requests without a mock.** The summary also lists, per test, every `/api/` request that no mock answered. No backend runs in
+the UI tests, so the proxy answers 502, and a test that ends with `expect(errors).toEqual([])` passes or fails depending on when
+that arrives. This was the largest cause of flaky tests. The list is right even if all runs passed.
+
+- A request of the page under test: mock it in the spec, before `page.goto`. Do not filter the 502 out of `errors`.
+- A GET that the app shell (sidebar, header) sends on every page: add its empty answer to `E2E_SHELL_API_DEFAULTS` in
+  `vite-plugins/e2e-shell-api-defaults.ts`. Nothing that belongs to one page, because the default would hide a missing mock there.
+- An error the test needs: `route.fulfill({ status: 502 })`. Mocked answers are never listed.
+- Not recorded: contexts from `browser.newContext()`, and requests the browser cancels before the answer (navigation, closed page).
+
+Run it in CI for any spec, also for one that was left out:
+`gh workflow run ui-burn-in.yaml --ref <branch> -f specs="e2e/my-feature.spec.ts"` (fails on an unknown name).
+On your own machine, only for a few tests: `npm run build:e2e && npm run build:pwa`, then
+`npx playwright test --config=playwright.burn-in.config.ts --project=chromium e2e/my-feature.spec.ts`.
+
+**2. Lint for one-off checks** (step `Check for new flaky test patterns in UI specs` in `build.yaml`). **It blocks the PR** when
+the PR adds a finding. Run it with `npm run e2e-flake:check -- --base main` in the repo root after committing. Rules (`eslint-e2e-flake.config.js`):
+
+| Rule | Instead write |
+|---|---|
+| `e2e-flake/no-one-off-geometry`: `expect((await x.boundingBox())?.height)` | `await expect.poll(async () => Math.round((await x.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)`, or all checks in `expect(async () => { ... }).toPass()` |
+| `e2e-flake/no-one-off-capture`: `expect(posts).toEqual(...)` right after an action, where a route handler or listener fills `posts` | `await expect.poll(() => posts).toEqual(...)`, again after every further action |
+| `playwright/missing-playwright-await`, `prefer-web-first-assertions`, `no-wait-for-timeout`, `no-networkidle` | `await expect(locator)...` for the state you wait for |
+
+Helpers in `e2e/utils` for the usual causes:
+
+| Situation | Helper |
+|---|---|
+| Touch target height | `expect.poll(heightOf(locator)).toBeGreaterThanOrEqual(44)` |
+| Compare positions of several elements | `settledBoxes(page, { a, b })` |
+| Scroll to an element that a late response can replace | `revealSettled(locator)` |
+| Click, reload or `goto` away while an error tracker listens (cancelled requests count as failed) | `const requestsSettled = trackRequests(page)` at the start, `await requestsSettled()` before leaving |
+| A limit on the page's own computing time | `toBeLessThan(1_000 * CPU_SLOWDOWN)` from `cpu-slowdown.ts`: exact in normal runs, 3x in the burn-in |
+
+A row under the mouse loads its detail in advance: mock `/api/<list>/<id>` too. `?action=create` leaves the URL as soon as the
+sheet is open: call `page.waitForURL(...)` before the click, not `toHaveURL` after it.
+
+Checks that nothing was sent (`expect(errors).toEqual([])`) are fine. The check
+compares the PR with its merge base by source text, so older findings do not count against you, also when you move code, rename a
+spec or split it. If you change the flagged line itself, fix it. There is no list of accepted findings and comments that disable the rules are ignored: the number can only fall.
+If a rule is wrong about your code, improve the rule. `npm run e2e-flake:check` without `--base` prints what is left per rule.
+
+The same step prints a notice with the number of new spec files and browser tests in the PR. It never fails; the rule behind it is
+"Browser test or component test" in `agents.md`.
+
+**3. Daily report** (`.github/workflows/flaky-report.yaml`, issue with the label `flaky-tests`). Ranks the UI tests and the Vitest
+unit tests (marked `unit`, CI retries them once, `scripts/vitest-flaky-reporter.ts`) that failed and then passed on the same
+commit in merge queue and full UI runs of the last 7 days, with the trend and example runs. The workflow
+rewrites the issue every day and closes it when nothing is flaky; put notes in a comment. When too little could be read, the
+workflow run fails and the issue stays as it is. Start with the top rows, and check
+"First error": `expect(errors).toEqual([])` usually means a request without a mock. Read-only on your own machine:
+`GITHUB_TOKEN=$(gh auth token) node tools/flaky-report.mjs --state /tmp/flaky-report.json --max-runs 50`.
+
+**Make the burn-in blocking too.** Remove `continue-on-error` in
+`ui-burn-in.yaml` and `(advisory)` from the job name (the orchestrator ignores failed checks with that suffix).
 
 ---
 
@@ -184,6 +259,7 @@ When you add a new list page, your E2E test MUST:
 - [ ] Call `corePage.verifyHeaderConsistency(pageTitle)` to enforce header layout.
 - [ ] Call `corePage.openRowDetails(seedText)` to verify row interaction.
 - [ ] New background request in the app shell (sidebar, header)? Add its empty answer to `vite-plugins/e2e-shell-api-defaults.ts`, or unrelated specs fail with 502 in the merge queue.
+      The list of sites and the saved views are already answered (empty). Mock them only when the test needs entries or an error.
 - [ ] Use `createMockListResponse()` to wrap mock items.
 - [ ] Add a factory to `mock-factories.ts` if the entity doesn't have one yet.
 - [ ] Add a row to the `modules` array in `core-workflows.spec.ts`.

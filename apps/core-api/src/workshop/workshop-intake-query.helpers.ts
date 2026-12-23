@@ -31,6 +31,7 @@ import {
   ORDER_ESTIMATE_STATE_INCLUDE,
   orderEstimateState,
 } from './workshop-order-estimate-state.js';
+import { boardPickupWhere } from './workshop-board-pickup.helpers.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
@@ -89,6 +90,7 @@ export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
 
 export const ORDER_WITH_INVOICE_RELATIONS = {
   customer: true,
+  site: { select: { legal_entity: { select: { country_iso: true } } } },
   bill_to_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
   vehicle: true,
   online_booking_request: {
@@ -189,10 +191,16 @@ export interface FindAllWorkshopOrdersParams {
   scheduledFrom?: string;
   /** Orders scheduled before this instant (ISO 8601). */
   scheduledBefore?: string;
+  /** AUT-2860: promised pickup at or after this instant (ISO 8601), car not handed over. */
+  pickupFrom?: string;
+  /** AUT-2860: promised pickup before this instant (ISO 8601), car not handed over. */
+  pickupBefore?: string;
   /** KVA-Stand filter (AUT-1927). */
   estimateStates?: string;
   /** AUT-2034: `true` keeps orders with a task waiting for parts or the customer. */
   waitingTasks?: string;
+  /** AUT-2849: `true` keeps finished orders whose car was not handed over (same rule as the board). */
+  readyForPickup?: string;
   /** AUT-4021: `true` lets an exact order number in `search` pass the status, schedule, KVA and waiting filters. */
   matchExactNumber?: string;
 }
@@ -229,6 +237,19 @@ function buildScheduledStartFilter(
   if (!gte && !lt) return {};
   return {
     scheduled_start_at: { ...(gte ? { gte } : {}), ...(lt ? { lt } : {}) },
+  };
+}
+
+/** AUT-2860: pickups still owed, so a car already handed over never counts. */
+function buildPromisedPickupFilter(
+  params: Pick<FindAllWorkshopOrdersParams, 'pickupFrom' | 'pickupBefore'>,
+): Prisma.WorkshopOrderWhereInput {
+  const gte = params.pickupFrom ? new Date(params.pickupFrom) : undefined;
+  const lt = params.pickupBefore ? new Date(params.pickupBefore) : undefined;
+  if (!gte && !lt) return {};
+  return {
+    pickup_promised_at: { ...(gte ? { gte } : {}), ...(lt ? { lt } : {}) },
+    vehicle_handed_over_at: null,
   };
 }
 
@@ -356,8 +377,11 @@ export function buildWorkshopOrderListWhere(
     | 'statuses'
     | 'scheduledFrom'
     | 'scheduledBefore'
+    | 'pickupFrom'
+    | 'pickupBefore'
     | 'estimateStates'
     | 'waitingTasks'
+    | 'readyForPickup'
     | 'matchExactNumber'
   >,
 ): Prisma.WorkshopOrderWhereInput {
@@ -380,7 +404,10 @@ export function buildWorkshopOrderListWhere(
       ? { status: { in: statuses } }
       : {}),
     ...buildScheduledStartFilter(params),
+    ...buildPromisedPickupFilter(params),
     ...estimateFilter,
+    // `AND`: the pickup rule and the search each bring their own `OR`.
+    ...(params.readyForPickup === 'true' ? { AND: [boardPickupWhere()] } : {}),
     ...(params.waitingTasks === 'true'
       ? {
           tasks: {

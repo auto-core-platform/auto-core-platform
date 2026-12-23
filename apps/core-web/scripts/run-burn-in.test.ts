@@ -1,0 +1,192 @@
+// @vitest-environment node
+import { EventEmitter } from 'node:events'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import * as playwrightTest from '@playwright/test'
+import * as throttledTest from '../e2e-burn-in/throttled-test'
+import BurnInReporter from '../e2e-burn-in/reporter.mjs'
+import { UNMOCKED_API_ANNOTATION, recordUnmockedApi } from '../e2e-burn-in/unmocked-api'
+import { UNMOCKED_API_HEADER, e2eMarkUnmockedApiPlugin } from '../vite-plugins/e2e-mark-unmocked-api'
+import { planBurnIn, toBurnInSummary, unknownSpecs } from './run-burn-in.mjs'
+
+describe('planBurnIn', () => {
+  it('takes the shortest specs first and names the ones over the budget', () => {
+    const weights = { 'e2e/heavy.spec.ts': 90, 'e2e/a.spec.ts': 20 }
+    // The new spec has no weight yet and counts with the default of 15.
+    expect(planBurnIn(['e2e/heavy.spec.ts', 'e2e/a.spec.ts', 'e2e/new.spec.ts'], weights, 100)).toEqual({
+      selected: ['e2e/new.spec.ts', 'e2e/a.spec.ts'],
+      leftOut: ['e2e/heavy.spec.ts'],
+    })
+  })
+
+  it('still runs a single spec that is over the budget', () => {
+    expect(planBurnIn(['e2e/heavy.spec.ts'], { 'e2e/heavy.spec.ts': 900 }, 100)).toEqual({ selected: ['e2e/heavy.spec.ts'], leftOut: [] })
+  })
+
+  it('plans nothing without changed specs', () => {
+    expect(planBurnIn([], {})).toEqual({ selected: [], leftOut: [] })
+  })
+})
+
+const passed = { project: 'chromium', file: 'e2e/a.spec.ts', title: 'works', planned: 10, runs: 10, failures: 0, error: null }
+
+const onlyA = { selected: ['e2e/a.spec.ts'], leftOut: [] }
+
+describe('unknownSpecs', () => {
+  it('finds misspelled names and accepts both path styles', () => {
+    expect(unknownSpecs('e2e/a.spec.ts apps/core-web/e2e/a.spec.ts\ne2e/typo.spec.ts', ['e2e/a.spec.ts'])).toEqual(['e2e/typo.spec.ts'])
+  })
+})
+
+describe('toBurnInSummary', () => {
+  it('reports success only when every planned run passed', () => {
+    expect(toBurnInSummary({ errors: [], tests: [passed] }, onlyA)).toContain('### UI burn-in passed: 1 tests passed every run (advisory)')
+  })
+
+  it('lists failing tests with failures out of runs and the first error line', () => {
+    const flaky = { ...passed, title: 'a | b', failures: 3, error: 'a.spec.ts:7: \u001b[31mError: too early\u001b[39m\nsecond line' }
+    const summary = toBurnInSummary({ errors: [], tests: [passed, flaky] }, onlyA)
+    expect(summary).toContain('1 of 2 tests are flaky or broken (advisory)')
+    expect(summary).toContain('| e2e/a.spec.ts › a \\| b (chromium) | 3/10 | a.spec.ts:7: Error: too early |')
+    expect(summary).not.toContain('works')
+  })
+
+  it('is incomplete when the time limit left tests without a run', () => {
+    const notStarted = { ...passed, runs: 0 }
+    const tests = [passed, { ...notStarted, title: 'second' }, { ...notStarted, title: 'third' }]
+    const summary = toBurnInSummary({ errors: ['Timed out waiting 900s for the test suite to run'], tests }, onlyA)
+    expect(summary).toContain('### UI burn-in incomplete: 10 of 30 runs (advisory)')
+    expect(summary).toContain('**Did not finish**\n\n- `e2e/a.spec.ts`: 10 of 30 test runs')
+    expect(summary).not.toContain('passed every run')
+  })
+
+  it('is incomplete when only an error outside of tests occurred', () => {
+    expect(toBurnInSummary({ errors: ['worker crashed'], tests: [passed] }, onlyA)).toContain('incomplete: 10 of 10 runs')
+  })
+
+  it('says so when a failing run is incomplete too', () => {
+    const summary = toBurnInSummary({ errors: [], tests: [{ ...passed, runs: 4, failures: 1, error: 'x' }] }, onlyA)
+    expect(summary).toContain('1 of 1 tests are flaky or broken, incomplete: 4 of 10 runs (advisory)')
+  })
+
+  it('names selected specs without any test run and specs that were left out', () => {
+    const plan = { selected: ['e2e/a.spec.ts', 'e2e/skipped.spec.ts'], leftOut: ['e2e/heavy.spec.ts'] }
+    const summary = toBurnInSummary({ errors: [], tests: [passed] }, plan)
+    expect(summary).toMatch(/No test ran[^\n]*\n\n- `e2e\/skipped\.spec\.ts`\n/)
+    expect(summary).toMatch(/Left out[^\n]*\n\n- `e2e\/heavy\.spec\.ts`\n/)
+  })
+
+  it('names the unmocked requests of passing tests too', () => {
+    const unmocked = { 'GET /api/me/sites': 10, 'POST /api/a|b': 4 }
+    const summary = toBurnInSummary({ errors: [], tests: [passed, { ...passed, title: 'unmocked', unmocked }] }, onlyA)
+    expect(summary).toContain('### UI burn-in passed')
+    expect(summary).toContain('**API requests without a mock: 1 tests in 1 specs**')
+    expect(summary).toContain('| e2e/a.spec.ts › unmocked (chromium) | GET /api/me/sites<br>POST /api/a\\|b (4/10) |')
+    expect(summary).toContain('How to react')
+    expect(toBurnInSummary({ errors: [], tests: [passed] }, onlyA)).not.toContain('without a mock')
+  })
+
+  it('never reports success when nothing ran', () => {
+    const summary = toBurnInSummary({ errors: ['Timed out waiting for the web server'], tests: [] }, onlyA)
+    expect(summary).toContain('did not run any test')
+    expect(summary).toContain('Timed out waiting for the web server')
+    expect(summary).toContain('- `e2e/a.spec.ts`')
+  })
+})
+
+describe('BurnInReporter', () => {
+  function runOf(status: string | null, extra: object = {}) {
+    return {
+      titlePath: () => ['', 'chromium', 'a.spec.ts', 'group', 'works'],
+      location: { file: '/repo/e2e/a.spec.ts' },
+      expectedStatus: 'passed',
+      results: status === null ? [] : [{ status, ...extra }],
+    }
+  }
+
+  it('counts failures out of the runs that finished', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'burn-in-reporter-'))
+    const outputFile = path.join(dir, 'results.json')
+    const error = { message: 'Error: too early\nCall log', location: { file: '/repo/e2e/a.spec.ts', line: 7 } }
+    const annotations = [{ type: UNMOCKED_API_ANNOTATION, description: 'GET /api/x' }, { type: 'issue', description: 'AUT-1' }]
+    const runs = [runOf('passed', { annotations }), runOf('failed', { error }), runOf('timedOut', { error: { message: 'Timeout' } }), runOf('interrupted'), runOf('skipped'), runOf(null)]
+    const reporter = new BurnInReporter({ outputFile })
+    reporter.onBegin({}, { allTests: () => [...runs, { ...runOf('skipped'), expectedStatus: 'skipped', titlePath: () => ['', 'chromium', 'a.spec.ts', 'skipped'] }] })
+    reporter.onEnd()
+    expect(JSON.parse(readFileSync(outputFile, 'utf8'))).toEqual({
+      errors: [],
+      tests: [{ project: 'chromium', file: 'e2e/a.spec.ts', title: 'group › works', planned: 6, runs: 3, failures: 2, error: 'a.spec.ts:7: Error: too early', unmocked: { 'GET /api/x': 1 } }],
+    })
+    rmSync(dir, { recursive: true })
+  })
+})
+
+describe('throttled-test', () => {
+  it('replaces only `test`, so that the specs find every other export', () => {
+    const throttledExports: Record<string, unknown> = { ...throttledTest }
+    const replaced = Object.entries(playwrightTest).filter(([name, value]) => throttledExports[name] !== value)
+    expect(replaced.map(([name]) => name).filter((name) => name !== 'default')).toEqual(['test'])
+    expect(toBurnInSummary({ errors: [], tests: [passed] }, onlyA)).toContain(`${throttledTest.CPU_SLOWDOWN}x slower CPU`)
+  })
+})
+
+describe('recordUnmockedApi', () => {
+  const requestOf = (url: string, method = 'GET') => ({ url: () => `http://localhost:5174${url}`, method: () => method })
+  type FakeRequest = ReturnType<typeof requestOf>
+  const answer = (request: FakeRequest, status: number, headers: Record<string, string> = {}) => ({ request: () => request, status: () => status, headers: () => headers })
+  const fromServer = { [UNMOCKED_API_HEADER]: 'true' }
+
+  function record() {
+    const context = new EventEmitter()
+    return { context, recorder: recordUnmockedApi(context as unknown as Parameters<typeof recordUnmockedApi>[0]) }
+  }
+
+  it('lists the 502 of the web server without query values, not a mocked 502 or an answered request', async () => {
+    const { context, recorder } = record()
+    for (const [request, status, headers] of [
+      [requestOf('/api/orders?customer=1', 'POST'), 502, fromServer],
+      [requestOf('/api/mocked'), 502, {}],
+      [requestOf('/api/live'), 200, fromServer],
+    ] as const) {
+      context.emit('request', request)
+      context.emit('response', answer(request, status, headers))
+    }
+    expect(await recorder.settle()).toEqual(['POST /api/orders'])
+  })
+
+  it('waits after the test for an answer that is still on its way', async () => {
+    const { context, recorder } = record()
+    const request = requestOf('/api/late')
+    context.emit('request', request)
+    const settled = recorder.settle()
+    context.emit('response', answer(request, 502, fromServer))
+    expect(await settled).toEqual(['GET /api/late'])
+  })
+
+  it('does not wait forever for a request that a spec leaves unanswered', async () => {
+    vi.useFakeTimers()
+    const { context, recorder } = record()
+    context.emit('request', requestOf('/api/hanging'))
+    const settled = recorder.settle()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(await settled).toEqual([])
+    vi.useRealTimers()
+  })
+})
+
+describe('e2eMarkUnmockedApiPlugin', () => {
+  function markedHeaders(url: string) {
+    const setHeader = vi.fn()
+    const use = (handler: (req: object, res: object, next: () => void) => void) => handler({ url }, { setHeader }, () => {})
+    const hook = e2eMarkUnmockedApiPlugin().configurePreviewServer as unknown as (server: object) => void
+    hook({ middlewares: { use } })
+    return setHeader.mock.calls
+  }
+
+  it('marks only /api responses', () => {
+    expect(markedHeaders('/api/x?y=1')).toEqual([[UNMOCKED_API_HEADER, 'true']])
+    expect(markedHeaders('/assets/api.js')).toEqual([])
+  })
+})
