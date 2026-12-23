@@ -10,6 +10,8 @@ export type BankIgnoreInfo = {
   reason: string | null;
   /** Set when the credit was settled because a return debit took it back (AUT-2912). */
   returnDebitId: string | null;
+  /** Set when the credit was filed under an open item of the previous system (AUT-2978). */
+  legacyDocNo: string | null;
   by: string | null;
   at: Date;
 };
@@ -58,11 +60,14 @@ export async function loadBankIgnoreInfo(
     const after = event.after as {
       reason?: unknown;
       returnDebitId?: unknown;
+      legacyDocNo?: unknown;
     } | null;
     result.set(event.entity_id, {
       reason: typeof after?.reason === 'string' ? after.reason : null,
       returnDebitId:
         typeof after?.returnDebitId === 'string' ? after.returnDebitId : null,
+      legacyDocNo:
+        typeof after?.legacyDocNo === 'string' ? after.legacyDocNo : null,
       by:
         userDisplayName(
           event.actor_user_id ? actorById.get(event.actor_user_id) : null,

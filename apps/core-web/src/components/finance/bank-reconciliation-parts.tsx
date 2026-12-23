@@ -6,6 +6,7 @@ import {
   isPartiallyAllocated,
   type BankRecordedTransfer,
   type BankReferencedInvoice,
+  type BankLegacyOpenItem,
   type BankSuggestion,
   type BankTransactionAllocation,
   type BankTransactionItem,
@@ -30,6 +31,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
+import { LegacyOpenItemsNotice } from '@/components/finance/bank-legacy-open-items'
 import { ReferencedInvoicesNotice } from './bank-referenced-invoices'
 import { RecordedTransfersSuggestion } from './bank-recorded-transfers'
 import type { BankSuggestionChecks } from '@/pages/finance/useBankSuggestionChecks'
@@ -926,6 +928,9 @@ type DetailPaneProps = {
   recordedTransfers: readonly BankRecordedTransfer[]
   onLinkRecordedTransfer: (transfer: BankRecordedTransfer) => void
   isLinking: boolean
+  legacyOpenItems: readonly BankLegacyOpenItem[]
+  onFileLegacy: (item: BankLegacyOpenItem) => void
+  isFilingLegacy: boolean
   isLoadingSuggestions: boolean
   isSuggestionsError: boolean
   onRetrySuggestions: () => void
@@ -971,6 +976,9 @@ function OpenTransactionPanel({
   | 'recordedTransfers'
   | 'onLinkRecordedTransfer'
   | 'isLinking'
+  | 'legacyOpenItems'
+  | 'onFileLegacy'
+  | 'isFilingLegacy'
   | 'onRequestUndo'
   | 'onRequestAllocationUndo'
   | 'canUndoTransaction'
@@ -1012,6 +1020,9 @@ export function TransactionDetailPane({
   recordedTransfers,
   onLinkRecordedTransfer,
   isLinking,
+  legacyOpenItems,
+  onFileLegacy,
+  isFilingLegacy,
   onRequestAllocationUndo,
   returnDebit,
   canManageReturn,
@@ -1054,6 +1065,14 @@ export function TransactionDetailPane({
           />
         ) : null}
         {isOpen ? <ReferencedInvoicesNotice invoices={referencedInvoices} /> : null}
+        {isOpen ? (
+          <LegacyOpenItemsNotice
+            items={legacyOpenItems}
+            disabled={isFilingLegacy || pane.isConfirming || pane.isIgnoring}
+            isFiling={isFilingLegacy}
+            onFile={onFileLegacy}
+          />
+        ) : null}
         {isOpen ? (
           <OpenTransactionPanel
             {...pane}

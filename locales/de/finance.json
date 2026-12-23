@@ -1303,6 +1303,16 @@
       "weak": "Schwach"
     },
     "referenceConflictWarning": "Verwendungszweck nennt {{number}}",
+    "legacy": {
+      "item": "Altposten {{number}}",
+      "remaining": "Rest {{amount}}",
+      "hint": "Wird in der Buchhaltung ausgeglichen.",
+      "file": "Als Altposten ablegen",
+      "open": "Altposten anzeigen",
+      "reason": "Altposten Vorsystem {{number}}",
+      "filed": "Als Altposten {{number}} abgelegt.",
+      "fileFailed": "Ablage fehlgeschlagen."
+    },
     "referenced": {
       "heading": "Genannte Rechnung nicht zuordenbar",
       "refundHint": "Mögliche Überzahlung – Rückerstattung prüfen.",

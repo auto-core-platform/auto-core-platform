@@ -371,6 +371,7 @@ function ignoreFields(ignore?: BankIgnoreInfo) {
   return {
     ignored_reason: ignore?.reason ?? null,
     ignored_return_debit_id: ignore?.returnDebitId ?? null,
+    ignored_legacy_doc_no: ignore?.legacyDocNo ?? null,
     ignored_by: ignore?.by ?? null,
     ignored_at: ignore?.at.toISOString() ?? null,
   };

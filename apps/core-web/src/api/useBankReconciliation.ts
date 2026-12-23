@@ -15,6 +15,7 @@ export type BankSuggestion = components['schemas']['BankSuggestionDto']
 export type BankReferencedInvoice = components['schemas']['BankReferencedInvoiceDto']
 export type BankRecordedTransfer = components['schemas']['BankRecordedTransferDto']
 export type BankSuggestionsResponse = components['schemas']['BankSuggestionsDto']
+export type BankLegacyOpenItem = components['schemas']['BankSuggestionsDto']['legacyOpenItems'][number]
 export type BankReturnSuggestion = components['schemas']['BankReturnSuggestionsDto']['data'][number]
 export type BankCandidate = components['schemas']['BankCandidatesDto']['data'][number]
 export type BankTransactionActionResult = components['schemas']['BankTransactionActionDto']
@@ -495,6 +496,39 @@ export function useIgnoreBankTransaction() {
         },
       )
       if (!response.ok) await throwHttpError(response, i18n.t('finance:bankReconciliation.toast.ignoreFailed'))
+      return (await response.json()) as BankTransactionActionResult
+    },
+    onSuccess: async (_data, variables) => {
+      dropTransactionAndSuggestions(queryClient, scopeDigest, variables.transactionId)
+      await refreshBankTransactions(queryClient, scopeDigest, 'IGNORED')
+    },
+    onError: (error, variables) => reloadAfterConflict(queryClient, scopeDigest, variables.transactionId, error),
+  })
+}
+
+export function useFileBankLegacyItem() {
+  const queryClient = useQueryClient()
+  const scopeDigest = useScopeContextDigest()
+
+  return useMutation({
+    mutationKey: ['bank-reconciliation', 'file-legacy'],
+    mutationFn: async (input: {
+      transactionId: string
+      expectedVersion: number
+      legacyDocumentId: string
+    }) => {
+      const response = await fetchWithAuth(
+        `/api/bank-reconciliation/transactions/${input.transactionId}/file-legacy`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            expectedVersion: input.expectedVersion,
+            legacyDocumentId: input.legacyDocumentId,
+          }),
+        },
+      )
+      if (!response.ok) await throwHttpError(response, i18n.t('finance:bankReconciliation.legacy.fileFailed'))
       return (await response.json()) as BankTransactionActionResult
     },
     onSuccess: async (_data, variables) => {

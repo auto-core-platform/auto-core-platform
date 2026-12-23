@@ -1303,6 +1303,16 @@
       "weak": "Weak"
     },
     "referenceConflictWarning": "Reference mentions {{number}}",
+    "legacy": {
+      "item": "Legacy item {{number}}",
+      "remaining": "remaining {{amount}}",
+      "hint": "Settled in accounting.",
+      "file": "File as legacy item",
+      "open": "View legacy item",
+      "reason": "Previous system item {{number}}",
+      "filed": "Filed as legacy item {{number}}.",
+      "fileFailed": "Filing failed."
+    },
     "referenced": {
       "heading": "Named invoice cannot be matched",
       "refundHint": "Possible overpayment – check refund.",

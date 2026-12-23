@@ -5,7 +5,8 @@ const EXPORT_TIME_ZONE = 'Europe/Vienna';
 
 /** ADR-0040 incremental reconciliation CSV: one line per new allocation or reversal. */
 export type BankExportLine = {
-  entryType: 'ALLOCATION' | 'REVERSAL';
+  /** LEGACY: a credit filed under an open item of the previous system (AUT-2978). */
+  entryType: 'ALLOCATION' | 'REVERSAL' | 'LEGACY';
   allocationId: string;
   /** Reversals only: the originally exported allocation and the batch that carried it. */
   reversesAllocationId: string | null;
@@ -45,6 +46,7 @@ export const BANK_EXPORT_COLUMNS = [
 const ENTRY_TYPE_LABEL = {
   ALLOCATION: 'Zuordnung',
   REVERSAL: 'Storno',
+  LEGACY: 'Altposten Vorsystem',
 } as const;
 
 /** `2026-12-14` to `14.12.2026`. */

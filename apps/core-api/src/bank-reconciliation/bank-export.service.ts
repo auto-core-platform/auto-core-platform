@@ -17,6 +17,10 @@ import {
   buildBankExportCsv,
   type BankExportLine,
 } from './bank-export-csv.js';
+import {
+  loadPendingLegacyFilings,
+  markLegacyFilingsExported,
+} from './bank-legacy-filing.js';
 import type {
   BankExportBatchDto,
   ListBankExportBatchesResponseDto,
@@ -164,7 +168,8 @@ async function loadPendingLines(
     select: PAYMENT_SELECT,
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
-  if (!pending.length) throw bankExportNothingNew();
+  const legacy = await loadPendingLegacyFilings(tx, tenantId, legalEntityId);
+  if (!pending.length && !legacy.lines.length) throw bankExportNothingNew();
   // A reversal is exported when the allocation was exported before; the rest never left ACP.
   const reversals = pending
     .filter((payment) => Boolean(payment.bank_export_batch_id))
@@ -193,7 +198,12 @@ async function loadPendingLines(
   const lines = [...allocations, ...reversals].map((payment) =>
     toLine(payment, remainderOf(payment), reversalOf),
   );
-  return { allocations, reversals, lines };
+  return {
+    allocations,
+    reversals,
+    legacy,
+    lines: [...lines, ...legacy.lines],
+  };
 }
 
 async function markExported(
@@ -252,11 +262,13 @@ export class BankExportService {
         tenantId,
         legalEntityId,
       );
-      const { allocations, reversals, lines } = await loadPendingLines(
+      const { allocations, reversals, legacy, lines } = await loadPendingLines(
         tx,
         tenantId,
         legalEntityId,
       );
+      const allocationCount = allocations.length + legacy.filings.length;
+      const reversalCount = reversals.length + legacy.reversals.length;
 
       const last = await tx.bankExportBatch.aggregate({
         where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
@@ -274,19 +286,22 @@ export class BankExportService {
           file_name: bankExportFileName(entityName, new Date(), sequence),
           content,
           content_sha256: createHash('sha256').update(content).digest('hex'),
-          allocation_count: allocations.length,
-          reversal_count: reversals.length,
+          allocation_count: allocationCount,
+          reversal_count: reversalCount,
           created_by_user_id: access.userId,
         },
         select: BATCH_SELECT,
       });
       await markExported(tx, tenantId, id, allocations, reversals);
+      if (!(await markLegacyFilingsExported(tx, tenantId, id, legacy))) {
+        throw bankExportNothingNew();
+      }
       await this.audit(tx, access.userId, tenantId, {
         id,
         legalEntityId,
         sequence,
-        allocations: allocations.length,
-        reversals: reversals.length,
+        allocations: allocationCount,
+        reversals: reversalCount,
       });
       return toBatchDto(batch);
     });

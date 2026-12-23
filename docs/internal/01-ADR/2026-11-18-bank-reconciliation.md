@@ -114,3 +114,12 @@ Decision recorded in [AUT-1328](https://linear.app/auto-core-platform/issue/AUT-
 ### Amendment 2026-12-20 (review): ignoring and restoring debits
 
 An open debit can leave Offen without booking a bill payment: `ignore` accepts an `UNMATCHED` debit that has no active bill payment, with a reason like a credit. `undo` on an `IGNORED` debit (no allocation id) restores it to `UNMATCHED`. The Ignoriert tab shows reason, user and time for debits ignored by a person; debits skipped on import carry no ignore event and keep the note without undo.
+
+## Amendment (2026-12-23) — Credits for open items of the previous system
+
+[AUT-2978](https://linear.app/auto-core-platform/issue/AUT-2978): a customer may pay a debt that exists only in the legacy open items (ADR-0031). ACP books nothing for it; accounting settles it.
+
+- **Hint.** For a whole, open EUR credit whose reference names the document number of an open receivable (current applied snapshot, same tenant and legal entity, remaining amount above zero), the suggestions name that item with customer and remaining amount. Only callers with `legacy_open_item.read` get it.
+- **Filing.** One action moves the credit to Ignoriert with the reason "Altposten Vorsystem" and the document number. No `Payment` is written and the legacy document stays unchanged. A `bank_legacy_filings` row records the filing.
+- **Undo.** Restoring the credit marks the filing reversed.
+- **Export.** The reconciliation CSV carries each filing once as `Altposten Vorsystem`, and an exported filing that was undone once as `Storno`.
