@@ -62,6 +62,7 @@ describe('import entity type registry', () => {
     expect([...wizardTypes].sort()).toEqual([
       ImportEntityType.CUSTOMER,
       ImportEntityType.LABOR_OPERATION,
+      ImportEntityType.LEGACY_OPEN_ITEM,
       ImportEntityType.PART,
       ImportEntityType.SUPPLIER_PRICE_LIST,
       ImportEntityType.TYRE_SET,

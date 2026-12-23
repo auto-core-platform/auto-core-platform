@@ -1517,6 +1517,9 @@
     }
   },
   "legacyOpenItems": {
+    "noImport": "Noch keine Altposten importiert.",
+    "askAdmin": "Noch keine Altposten. Bitte Admin fragen.",
+    "importAction": "Altposten importieren",
     "title": "Offene Posten Vorsystem",
     "readOnly": "Nur Ansicht",
     "asOf": "Stand {{date}}",
