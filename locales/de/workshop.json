@@ -269,7 +269,13 @@
       "readyOn": "fertig seit {{date}}, {{time}}",
       "openOrder": "Auftrag {{orderNumber}} öffnen",
       "hintAria": "Hinweis zu „Fertig – abholbereit“",
-      "info": "Abgeschlossen, noch nicht abgerechnet. Nicht zuweisbar.",
+      "info": "Fertig, noch nicht übergeben. Nicht zuweisbar.",
+      "invoice": {
+        "NONE": "Keine Rechnung",
+        "DRAFT": "Entwurf",
+        "OPEN": "Rechnung offen",
+        "PAID": "Bezahlt"
+      },
       "open": "Öffnen"
     },
     "search": {
@@ -2609,6 +2615,7 @@
     "odometerConfirmed": "Bestätigt.",
     "confirmSubmit": "Trotzdem starten",
     "fuelPlaceholder": "Tankfüllung (%)",
+    "fuelQuickPick": "Tankfüllung Schnellwahl",
     "reason": {
       "registration": "Zulassungsschein oben bestätigen",
       "vehicle": "Fahrzeug wählen",
@@ -2679,6 +2686,7 @@
     "toastFrontRequired": "Vorderseite des Zulassungsscheins hochladen.",
     "toastConfirmed": "Kunde und Fahrzeug bestätigt",
     "toastOdometerRequired": "Gültigen Kilometerstand eingeben, bevor der Auftrag erstellt wird.",
+    "toastFuelRequired": "Tankfüllung (0–100 %) eingeben, bevor der Auftrag erstellt wird.",
     "toastOrderCreated": "Werkstattauftrag erstellt",
     "toastCheckInReady": "Werkstattauftrag angelegt — Fahrzeugannahme starten",
     "extractionFailed": "Das Dokument konnte nicht gelesen werden. Bitte löschen Sie es und laden Sie es erneut hoch.",
@@ -3244,7 +3252,9 @@
       "name": "Bitte Namen angeben.",
       "email": "Bitte gültige E-Mail angeben.",
       "plate": "Bitte Kennzeichen angeben.",
-      "code": "Bitte 6-stelligen Code eingeben."
+      "code": "Bitte 6-stelligen Code eingeben.",
+      "phone": "Bitte gültige Telefonnummer angeben.",
+      "invalid": "Bitte Eingabe prüfen."
     },
     "submit": "Weiter",
     "submitting": "Wird geprüft …",
@@ -3556,10 +3566,15 @@
       "defaultBinHint": "Herkunftsplatz fehlt oder inaktiv – Standardplatz gewählt.",
       "loadingParts": "Bereitgelegte Teile werden geladen …",
       "previewError": "Bereitgelegte Teile konnten nicht geladen werden.",
-      "missingBinReason": "Lagerplatz für bereitgelegte Teile wählen."
+      "missingBinReason": "Lagerplatz für bereitgelegte Teile wählen.",
+      "notify": "Kunde per E-Mail absagen",
+      "message": "Nachricht (optional)",
+      "loadingReason": "Wird geladen …",
+      "loadErrorReason": "Laden fehlgeschlagen. Dialog neu öffnen."
     },
     "toast": {
       "cancelled": "Auftrag storniert",
+      "cancelledNotified": "Auftrag storniert, Absage wird gesendet",
       "failed": "Stornieren fehlgeschlagen"
     }
   },
