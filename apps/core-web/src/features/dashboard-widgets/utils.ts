@@ -71,7 +71,11 @@ export function parseDataTableQueryParams(searchParams: URLSearchParams): DataTa
   }
 }
 
-export function applyClientFiltersAndSort(rows: unknown[], queryParams: DataTableQueryParams): unknown[] {
+export function applyClientFiltersAndSort(
+  rows: unknown[],
+  queryParams: DataTableQueryParams,
+  alsoMatch: Readonly<Record<string, string>> = {},
+): unknown[] {
   const normalizedSearch = queryParams.search?.trim().toLowerCase()
   const normalizedFilters = queryParams.filters.map((filter) => ({
     ...filter,
@@ -87,8 +91,8 @@ export function applyClientFiltersAndSort(rows: unknown[], queryParams: DataTabl
     }
 
     for (const filter of normalizedFilters) {
-      const value = stringifyValue(getValueByPath(row, filter.field)).toLowerCase()
-      if (!value.includes(filter.value)) {
+      const fields = [filter.field, alsoMatch[filter.field]].filter(Boolean)
+      if (!fields.some((field) => stringifyValue(getValueByPath(row, field)).toLowerCase().includes(filter.value))) {
         return false
       }
     }

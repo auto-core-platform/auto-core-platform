@@ -4,6 +4,7 @@ import { mockEmployeesApi } from './utils/hr-employee-mocks'
 import { createMockEmployee } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
+import { isTableRow } from './utils/list-row'
 
 /**
  * AUT-1402: employee detail sheet with sections (Stammdaten, Arbeitszeit, Urlaub, Nachweise),
@@ -29,7 +30,7 @@ async function openDetail(page: Page, width: number) {
   await page.setViewportSize({ width, height: 900 })
   await new AutoCorePage(page, '').navigate('/hr/employees')
   const rowTable = page.getByRole('row', { name: /Lukas Hofer/ })
-  if (await rowTable.count()) {
+  if (await isTableRow(page, 'Lukas Hofer')) {
     await rowTable.first().click({ position: { x: 4, y: 4 } })
   } else {
     await page.getByRole('listitem').filter({ hasText: 'Lukas Hofer' }).getByRole('button').first().click({ position: { x: 4, y: 4 } })

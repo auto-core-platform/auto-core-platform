@@ -341,6 +341,14 @@ export const CANONICAL_EN_MESSAGES = {
     'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
   INVOICE_PREFIX_IN_USE:
     'Another legal entity already uses this prefix. Choose a different one.',
+  CREDIT_NOTE_PREFIX_INVALID:
+    'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
+  CREDIT_NOTE_PREFIX_IN_USE:
+    'Another number series already uses this prefix. Choose a different one.',
+  CREDIT_NOTE_NUMBER_ALREADY_USED:
+    '{{takenNumber}} is already used. Free from {{nextFreeNumber}}.',
+  INVOICE_PREFIX_USED_BY_CREDIT_NOTES:
+    'Credit notes already use this prefix. Choose a different one.',
   INVOICE_NEXT_NUMBER_TOO_LOW:
     'The next number must be higher than the highest issued number ({{highestIssued}}).',
   INVOICE_NUMBER_ALREADY_USED:
@@ -634,6 +642,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The package version was not found. Import the package versions first.",
   IMPORT_UNKNOWN_LABOR_OPERATION:
     "The labor operation was not found. Check the external ID or import the operation first.",
+  IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE:
+    'Possible duplicate document, see row {{row}}.',
   IMPORT_QUANTITY_NOT_WHOLE:
     'Row {{row}}, SKU {{sku}}: quantity {{quantity}} is not a whole number, unit {{unit}} is counted in pieces.',
   IMPORT_UNKNOWN_PART:
