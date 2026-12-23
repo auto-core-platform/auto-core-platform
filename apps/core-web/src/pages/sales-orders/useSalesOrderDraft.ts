@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { UseFormReturn } from 'react-hook-form'
 import { useCreateSalesOrder, useUpdateSalesOrder } from '@/api/sales-orders'
@@ -210,6 +210,8 @@ export function useSalesOrderDraft(
   const { customer_id: customerId, vehicle_id: vehicleId, notes, items } = form.watch()
   const baselineRef = useRef<AutoSaveBaseline | null>(null)
 
+  const [isStored, setIsStored] = useState(Boolean(existingOrderId))
+
   // Saves run one after the other on the live form and are never aborted: leaving the page cannot cancel a
   // request halfway, a new line is not sent twice and a new order is created exactly once, however slow the line.
   const saveDraftNow = useCallback(
@@ -219,16 +221,23 @@ export function useSalesOrderDraft(
         toPayload,
         { orderIdRef, pendingCreateRef, lastSavedRef },
         guardedMutations(mutationsRef.current, wrapUpdate),
-      ),
+      ).finally(() => setIsStored(orderIdRef.current !== null)),
     [toPayload, form, mutationsRef, wrapUpdate],
   )
 
   const saveDraft = useSerializedSave(saveDraftNow)
   const discardOnLeave = useSaveOnLeave(form, existingOrderId, saveDraft)
 
+  // Stable between renders: `triggerAutoSave` changes with it, and the autosave effect would then send a failed save
+  // again after every status change, about once a second. It changes once, when the new order is stored: lines that
+  // were removed while the create was running are sent then.
+  const shouldSave = useCallback(
+    (snapshot: SalesOrderForm) => !isHeld?.() && canSave(snapshot, isStored),
+    [isHeld, isStored],
+  )
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
-    shouldSave: (snapshot) => !isHeld?.() && canSave(snapshot, orderIdRef.current !== null),
+    shouldSave,
     // useSaveOnLeave saves a stored order; a new one is only created or discarded by the user.
     saveOnLeave: false,
   })
