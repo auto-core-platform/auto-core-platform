@@ -35,7 +35,8 @@ export function isSessionRoute(request: {
 /**
  * AUT-3220: the active tenant lives on the user record, so it is shared by every tab and device. A write that
  * names the tenant its page showed is rejected when the user works in another tenant by now, so nothing lands
- * in the wrong tenant. Callers that do not send the header (public API keys, MCP, scanner) are unchanged.
+ * in the wrong tenant. AUT-3221: the same for reads, so a stale page never shows one tenant's data under the
+ * other's name. Callers that do not send the header (public API keys, MCP, scanner) are unchanged.
  */
 @Injectable()
 export class TenantContextWriteGuard implements CanActivate {
@@ -47,12 +48,7 @@ export class TenantContextWriteGuard implements CanActivate {
       .switchToHttp()
       .getRequest<Request & { user?: AuthenticatedUser }>();
     const { user } = request;
-    if (
-      !user?.tenantId ||
-      isApiKeyPrincipal(user) ||
-      READ_METHODS.has(request.method.toUpperCase()) ||
-      isSessionRoute(request)
-    ) {
+    if (!user?.tenantId || isApiKeyPrincipal(user) || isSessionRoute(request)) {
       return true;
     }
     const presented = request.headers[TENANT_CONTEXT_HEADER];
@@ -66,7 +62,9 @@ export class TenantContextWriteGuard implements CanActivate {
       {
         statusCode: HttpStatus.PRECONDITION_FAILED,
         code: 'TENANT_CONTEXT_MISMATCH',
-        message: 'You now work in another dealership. Nothing was saved.',
+        message: READ_METHODS.has(request.method.toUpperCase())
+          ? 'You now work in another dealership.'
+          : 'You now work in another dealership. Nothing was saved.',
         activeTenantId: user.tenantId,
       },
       HttpStatus.PRECONDITION_FAILED,

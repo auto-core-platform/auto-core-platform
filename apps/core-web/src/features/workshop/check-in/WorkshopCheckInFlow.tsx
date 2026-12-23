@@ -8,6 +8,7 @@ import { CheckInCompleteButton } from './CheckInCompleteButton'
 import { CheckInRegistryButton } from './CheckInRegistryButton'
 import { createRetryCheckInCreateAction } from '@/features/actions/page-control-actions'
 import { useTranslation } from 'react-i18next'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -24,6 +25,7 @@ import {
   useWorkshopCheckInMedia,
   type WorkshopCheckInMedia,
 } from '@/api/workshop-check-in'
+import { waitForInspectionSave } from '@/api/workshop-check-in-inspection-save'
 import { describeWorkshopCheckInError } from './check-in-errors'
 import { CheckInSaveIndicator } from './CheckInSaveIndicator'
 import { CheckInVehicleStep } from './CheckInVehicleStep'
@@ -31,6 +33,8 @@ import { CheckInConditionStep } from './CheckInConditionStep'
 import { TyreMeasurementSection } from '@/features/tyre-report/TyreMeasurementSection'
 import type { TyreMeasurementFormState } from '@/features/tyre-report/TyreMeasurementForm'
 import { CheckInReviewStep } from './CheckInReviewStep'
+import { createSignatureInk } from './signature-ink'
+import { checkInSignatureBasis } from './check-in-signature-basis'
 import { CheckInFooterReasonLine, checkInCompletionGate } from './CheckInFooterReason'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInConflictDialog } from './CheckInConflictDialog'
@@ -292,12 +296,14 @@ function CheckInConflictDialogHost({
 export function WorkshopCheckInFlow({ orderId }: Props) {
   const { t, i18n } = useTranslation('workshop')
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const sessionQuery = useAuthSession()
   const orderQuery = useWorkshopOrder(orderId)
   const checkInIdRef = useRef<string | null>(null)
   const createStartedRef = useRef(false)
   const [conflictOpen, setConflictOpen] = useState(false)
   const [nextAttempted, setNextAttempted] = useState(false)
+  const [odometerPending, setOdometerPending] = useState(false)
   const [conflictCompletedRemotely, setConflictCompletedRemotely] = useState(false)
   const localDraftRef = useRef<CheckInDraftSnapshot | null>(null)
   const latestDraftRef = useRef<CheckInDraftSnapshot | null>(null)
@@ -309,6 +315,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const [signedByName, setSignedByName] = useState('')
   const [acknowledged, setAcknowledged] = useState(false)
   const [signatureMediaId, setSignatureMediaId] = useState<string | null>(null)
+  const signatureInkRef = useRef(createSignatureInk())
   const [step, setStep] = useState<CheckInStep>('vehicle')
   const [tyreFormState, setTyreFormState] = useState({ isDirty: false, isSubmitting: false })
   const tyreMeasurementPending = tyreFormState.isDirty || tyreFormState.isSubmitting
@@ -631,12 +638,13 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
 
   const goToStep = async (next: CheckInStep) => {
     await flushBeforeNavigate()
-    setPadHasInk(false)
+    // The signature is compared with the checklist, so a running save has to land first.
+    await waitForInspectionSave(queryClient)
     setNextAttempted(false)
     setStep(next)
   }
 
-  const { missingFields, nextBlockedByChecklist, reason } = checkInCompletionGate({
+  const { missingFields, nextBlocked, reason } = checkInCompletionGate({
     draft,
     requiredChecksOpen,
     acknowledged,
@@ -644,10 +652,11 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     hasSignature: hasSignatureInkOrMedia(padHasInk, signatureMediaId),
     step,
     readOnly,
+    odometerPending,
   })
 
   const handleNext = () =>
-    attemptNext(nextBlockedByChecklist, setNextAttempted, () => goToStep(STEPS[stepIndex + 1]))
+    attemptNext(nextBlocked, setNextAttempted, () => goToStep(STEPS[stepIndex + 1]))
 
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
@@ -713,6 +722,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         actions={
           <div className="flex items-center gap-1">
             <CheckInSaveIndicator
+              held={odometerPending}
               status={saveStatus}
               offlineStatus={offline.localSaveStatus}
             />
@@ -749,7 +759,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             variant={step === id ? 'default' : 'outline'}
             className="min-h-11"
             aria-current={step === id ? 'step' : undefined}
-            disabled={nextBlockedByChecklist && id !== 'vehicle'}
+            disabled={nextBlocked && id !== 'vehicle'}
             onClick={() => void goToStep(id)}
           >
             {t(`checkIn.steps.${id}.nav`)}
@@ -763,10 +773,12 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       {step === 'vehicle' && (
         <CheckInVehicleStep
           orderId={orderId}
+          vehicleId={orderQuery.data.vehicle_id}
           draft={draft}
           readOnly={readOnly}
           showChecklistErrors={nextAttempted}
           onPatch={patchDraft}
+          onOdometerPendingChange={setOdometerPending}
           onPatchCondition={patchCondition}
         />
       )}
@@ -831,6 +843,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           onSignatureCanvasClear={() => setSignatureMediaId(null)}
           onInkChange={setPadHasInk}
           missing={missingFields}
+          signatureInkRef={signatureInkRef}
+          signatureBasis={checkInSignatureBasis(draft, inspectionQuery.data, [mediaQuery.data, sessionMedia], offline.queuedPhotos)}
           media={checkInMedia}
           localPreviewUrls={localPreviewUrls}
         />
@@ -865,7 +879,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
                 type="button"
                 className="min-h-11 aria-disabled:opacity-50"
                 data-testid="check-in-next"
-                aria-disabled={nextBlockedByChecklist || undefined}
+                aria-disabled={nextBlocked || undefined}
                 aria-describedby={reason ? 'check-in-footer-reason' : undefined}
                 onClick={handleNext}
               >

@@ -37,6 +37,7 @@ import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
+import { CheckoutDiscountLeaveDialog } from "./components/CheckoutDiscountLeaveDialog";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
 import { hasOrderStagedParts, useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
 import { useWorkshopOrderActions } from "./hooks/useWorkshopOrderActions";
@@ -297,6 +298,8 @@ function OrderDialogs({
 
         <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} />
 
+        <CheckoutDiscountLeaveDialog {...checkout.discountLeaveDialogProps} />
+
         <CancelOrderDialog
           open={cancel.open}
           isCancelling={cancel.isCancelling}
@@ -307,6 +310,7 @@ function OrderDialogs({
           onReturnLocationChange={cancel.setReturnLocation}
           isLoadingPreview={cancel.isLoadingPreview}
           previewError={cancel.previewError}
+          customerNotice={cancel.customerNotice}
           onClose={cancel.close}
           onConfirm={() => void cancel.confirm()}
         />

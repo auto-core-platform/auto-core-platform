@@ -1,4 +1,5 @@
 import type { BoardOrder } from '@/api/workshop'
+import { isWaitingOnParts } from './workshop-board-model'
 import { isBoardOrderOverdue } from './workshop-board-schedule'
 
 export type WorkshopBoardFilters = {
@@ -44,7 +45,7 @@ export function findMatchingBoardOrderIds(
   return new Set(
     orders
       .filter((order) => matchesQuery(order, filters.query))
-      .filter((order) => !filters.partsWaiting || order.partsStatus === 'WAITING')
+      .filter((order) => !filters.partsWaiting || isWaitingOnParts(order))
       .filter((order) => !filters.overdue || isBoardOrderOverdue(order, nowMs))
       .map((order) => order.id),
   )

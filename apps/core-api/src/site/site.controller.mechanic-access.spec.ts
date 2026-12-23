@@ -6,7 +6,7 @@ import {
   SiteController,
 } from './site.controller.js';
 
-/** AUT-780: only the two self-scoped session-site handlers are open to mechanic-mode (TECH) sessions. */
+/** AUT-780/AUT-3224: only the self-scoped session-site handlers are open to mechanic-mode (TECH) sessions. */
 describe('site controllers: mechanic-mode access (AUT-780)', () => {
   const reflector = new Reflector();
 
@@ -29,7 +29,8 @@ describe('site controllers: mechanic-mode access (AUT-780)', () => {
     return reflector.get<boolean>(MECHANIC_ACCESSIBLE_KEY, handler) === true;
   }
 
-  it('marks listMySites and setActiveSite as mechanic accessible', () => {
+  it('marks listMySites, getSiteSetup and setActiveSite as mechanic accessible', () => {
+    expect(isMechanicAccessible(MeSiteController, 'getSiteSetup')).toBe(true);
     expect(isMechanicAccessible(MeSiteController, 'listMySites')).toBe(true);
     expect(isMechanicAccessible(MeSiteController, 'setActiveSite')).toBe(true);
   });
@@ -39,6 +40,7 @@ describe('site controllers: mechanic-mode access (AUT-780)', () => {
       undefined,
     );
     expect(handlerNames(MeSiteController).sort()).toEqual([
+      'getSiteSetup',
       'listMySites',
       'setActiveSite',
     ]);

@@ -1080,6 +1080,98 @@ describe('ApprovalsTab characterization', () => {
       expect(mutateReject).not.toHaveBeenCalled()
     })
 
+    const reasonInput = () => screen.getByLabelText(deAgent.rejectDialog.reasonLabel)
+
+    it.each([
+      ['cancel', () => fireEvent.click(screen.getByRole('button', { name: deAgent.rejectDialog.cancel }))],
+      ['Escape', () => fireEvent.keyDown(reasonInput(), { key: 'Escape' })],
+      [
+        'the close button',
+        () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /schließen|close/i })),
+      ],
+    ])('starts with an empty reason after closing with %s, for the same and another proposal', (_label, close) => {
+      renderTab({ proposals: [proposal(), proposal({ id: 'prop-2' })] })
+
+      for (const next of ['prop-1', 'prop-2']) {
+        fireEvent.click(screen.getByTestId('reject-btn-prop-1'))
+        fireEvent.change(reasonInput(), { target: { value: 'Preis zu niedrig bei Vorschlag A' } })
+        close()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+        fireEvent.click(screen.getByTestId(`reject-btn-${next}`))
+        expect(reasonInput()).toHaveValue('')
+        close()
+      }
+    })
+
+    it('names title, order and amount of the proposal being rejected', () => {
+      renderTab({
+        proposals: [
+          lineProposal(
+            { line_item: { type: 'PART', description: 'Wischerblatt', quantity: 1, unit_price_cents: 990 } },
+            {
+              effective_summary: { target_type: 'WorkshopOrder', target_id: 'order-1', amount_eur: 9.9 },
+              workshop_order_summary: { id: 'order-1', order_number: 'WO-2026-0052' },
+            },
+          ),
+        ],
+      })
+
+      fireEvent.click(screen.getByTestId('reject-btn-line-prop'))
+
+      const subject = screen.getByTestId('reject-proposal-subject')
+      expect(subject).toHaveTextContent('Wischerblatt')
+      expect(subject).toHaveTextContent('WO-2026-0052')
+      expect(subject).toHaveTextContent(formattedCurrencyPattern(9.9))
+      expect(screen.getByRole('dialog')).not.toHaveTextContent('Nutzlast')
+    })
+
+    const noContext = { customer: null, holder: null, vehicle: null, order: null, invoice: null, bay_name: null, customer_current: null }
+
+    it.each([
+      {
+        type: 'an invoice draft',
+        overrides: {
+          action_type: 'invoice.create_draft_from_workshop_order',
+          payload_json: { workshop_order_id: 'order-1' },
+          effective_summary: null,
+          subject_context: { ...noContext, order: { id: 'order-1', label: 'WO-2026-0101' } },
+          preview_json: { preview: { totals: { gross: '200.52' } } },
+        },
+        record: 'WO-2026-0101',
+        amount: 200.52,
+      },
+      {
+        type: 'a customer refund',
+        overrides: {
+          action_type: 'payment.refund_customer',
+          payload_json: { customer_id: 'cust-1', amount_cents: 4500 },
+          effective_summary: null,
+          subject_context: { ...noContext, customer: { id: 'cust-1', label: 'Erika Muster' } },
+        },
+        record: 'Erika Muster',
+        amount: 45,
+      },
+    ])('names record and amount from the subject context for $type', ({ overrides, record, amount }) => {
+      renderTab({ proposals: [proposal(overrides)] })
+
+      fireEvent.click(screen.getByTestId('reject-btn-prop-1'))
+
+      const subject = screen.getByTestId('reject-proposal-subject')
+      expect(subject).toHaveTextContent(record)
+      expect(subject).toHaveTextContent(formattedCurrencyPattern(amount))
+    })
+
+    it('leaves out order and amount when the proposal has neither', () => {
+      renderTab({ proposals: [proposal({ payload_json: {}, effective_summary: null })] })
+
+      fireEvent.click(screen.getByTestId('reject-btn-prop-1'))
+
+      const subject = screen.getByTestId('reject-proposal-subject')
+      expect(subject).not.toHaveTextContent(deAgent.approvals.orderNumber)
+      expect(subject).not.toHaveTextContent(deAgent.approvals.amount)
+    })
+
     it('shows the rejecting state and disables the dialog while a rejection is pending', () => {
       renderTab({ proposals: [proposal()], reject: { isPending: true } })
 

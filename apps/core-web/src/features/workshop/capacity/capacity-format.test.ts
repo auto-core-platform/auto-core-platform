@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeAll, describe, expect, it } from 'vitest'
 import { i18n } from '@/lib/i18n'
-import { describeCellHours, formatChipTime, formatHours } from './capacity-format'
+import { describeCellHours, formatChipTime, formatHours, openOrderHours } from './capacity-format'
 
 describe('capacity-format', () => {
   beforeAll(async () => {
@@ -35,5 +35,17 @@ describe('capacity-format', () => {
   it('shows a planned start in the site timezone and nothing for unscheduled work', () => {
     expect(formatChipTime('2026-10-12T06:00:00.000Z', 'Europe/Vienna')).toBe('08:00')
     expect(formatChipTime(null, 'Europe/Vienna')).toBeNull()
+  })
+})
+
+describe('openOrderHours (AUT-3827)', () => {
+  it('leaves finished orders out of the hours still open', () => {
+    const orders = [
+      { status: 'SCHEDULED', plannedLaborHours: 0.1 },
+      { status: 'INTAKE', plannedLaborHours: 0.2 },
+      { status: 'COMPLETED', plannedLaborHours: 4 },
+      { status: 'INVOICED', plannedLaborHours: 3 },
+    ]
+    expect(openOrderHours(orders)).toBe(0.3)
   })
 })

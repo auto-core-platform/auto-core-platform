@@ -138,7 +138,8 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
         }`}
         data-running={isRunning ? 'true' : undefined}
       >
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        {/* AUT-3192: up to 1024px the dates sit below, so the title gets the whole card width. */}
+        <div className="flex flex-col gap-3 min-[1025px]:flex-row min-[1025px]:items-center min-[1025px]:justify-between">
           <div className="min-w-0 space-y-1">
             <div className="flex min-w-0 items-baseline gap-2" data-testid="mechanic-queue-card-title-row">
               {item.sequence > 0 ? (
@@ -146,21 +147,21 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
                   {t('mechanic.queue.taskSequence', { sequence: item.sequence })}
                 </span>
               ) : null}
-              <h2 className="min-w-0 truncate font-semibold text-foreground">{item.taskTitle}</h2>
+              <h2 className="min-w-0 truncate font-semibold text-foreground md:max-[1024px]:line-clamp-2 md:max-[1024px]:whitespace-normal md:max-[1024px]:break-words">{item.taskTitle}</h2>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={item.taskStatus} />
               <MechanicQueueRunBadge item={item} timeZone={timeZone} />
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              <span>{item.orderNumber}</span>
-              <span>{item.vehicle.plate ?? t('mechanic.queue.noPlate')}</span>
+              <span className="whitespace-nowrap">{item.orderNumber}</span>
+              <span className="whitespace-nowrap">{item.vehicle.plate ?? t('mechanic.queue.noPlate')}</span>
               <span>{formatVehicle(item)}</span>
               <PartsIndicator item={item} />
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground md:shrink-0 md:justify-end">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground min-[1025px]:shrink-0 min-[1025px]:justify-end">
             {item.bay ? <span>{t('mechanic.queue.bay', { name: item.bay.name })}</span> : null}
             {scheduleLabel ? <span className="font-medium text-foreground">{scheduleLabel}</span> : null}
             {readyByLabel ? (

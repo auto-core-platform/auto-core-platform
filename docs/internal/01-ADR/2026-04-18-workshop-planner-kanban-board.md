@@ -244,6 +244,8 @@ interface BoardAssignPayload {
 
 > [!NOTE]
 > **No atomic guard needed for assignment.** Unlike status transitions, mechanic assignment is a last-write-wins operation. Two concurrent assignments to the same order result in the last one winning — this is acceptable for scheduling (the board will reflect the final state via WebSocket). No `updateMany` guard or `409 Conflict` is required.
+>
+> **Amended (AUT-3747):** a caller may send the assignment it saw (`expectedMechanicId`, `expectedBayId`). The check and the write then run in one transaction and a changed assignment answers `409` (`WORKSHOP_BOARD_ASSIGNMENT_CHANGED` / `..._REMOVED`) without changing anything. The web client always sends it. Calls without it stay last-write-wins.
 
 #### 3.3 Employee & Bay CRUD Endpoints (Master Data)
 

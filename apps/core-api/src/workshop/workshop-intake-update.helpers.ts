@@ -1,3 +1,4 @@
+import type { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { WorkshopOrderStatus, type Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -26,6 +27,10 @@ import {
   findRunningBoardWork,
 } from './workshop-board-handover.helpers.js';
 import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
+import {
+  executeIntakeValuesUpdate,
+  hasIntakeValueFields,
+} from './workshop-intake-values.helpers.js';
 
 export type PositionPlanIntakeHooks = {
   fulfillDeferredReservationsOnIntake(
@@ -36,6 +41,7 @@ export type PositionPlanIntakeHooks = {
   ): Promise<void>;
 };
 
+import type { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { DefaultLocationsLookup } from './workshop-parts-return-location.helpers.js';
 
@@ -50,6 +56,14 @@ export interface WorkshopIntakeServices {
   positionPlan?: PositionPlanIntakeHooks;
   auditService?: AuditService;
   defaultLocations?: DefaultLocationsLookup;
+  estimateSignatures?: Pick<
+    WorkshopEstimateSignatureService,
+    'cancelWithdrawnInTx'
+  >;
+  bookingNotifications?: Pick<
+    OnlineBookingNotificationService,
+    'enqueueCancelledInTx' | 'wakeUp'
+  >;
 }
 
 export interface ExecuteBasicOrderUpdateParams {
@@ -334,6 +348,18 @@ export async function executeUpdateOrder(
   const isRetargeting = isOrderRetargeting(dto, persistedSiteId);
   assertActiveSiteMatch(isRetargeting, persistedSiteId, activeSiteId, id);
   assertExpectedSiteMatch(dto.expectedSiteId, persistedSiteId);
+
+  if (hasIntakeValueFields(dto)) {
+    return executeIntakeValuesUpdate({
+      services,
+      tenantId,
+      siteId: persistedSiteId,
+      id,
+      dto,
+      otherData: basicOrderUpdateData(dto),
+      movesOrder: isRetargeting || hasScheduleUpdateFields(dto),
+    });
+  }
 
   if (isRetargeting) {
     return executeUpdateOrderRetargeting({

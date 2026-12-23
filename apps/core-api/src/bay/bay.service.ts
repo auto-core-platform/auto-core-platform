@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { CreateBayDto, ListBaysQueryDto, UpdateBayDto } from './dto/bay.dto.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 @Injectable()
 export class BayService {
@@ -65,7 +66,7 @@ export class BayService {
     const [bays, total] = await Promise.all([
       this.prisma.bay.findMany({
         where,
-        orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
+        orderBy: withIdTieBreak([{ sort_order: 'asc' }, { name: 'asc' }]),
         skip,
         take: limit,
       }),

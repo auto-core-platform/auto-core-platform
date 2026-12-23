@@ -326,4 +326,40 @@ describe('Workshop orders cursor list (AUT-956 e2e)', () => {
       .expect(200);
     expect(countRes.body).toMatchObject({ count: 1, isCapped: false });
   });
+
+  it('returns the order with the exact number in any status, and only with matchExactNumber (AUT-4021)', async () => {
+    await prisma.workshopOrder.createMany({
+      data: (['INVOICED', 'COMPLETED'] as const).map((status, index) => ({
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        order_number: `WO-2026-006${index + 5}`,
+        vehicle_id: vehicleId,
+        status,
+        odometer: 1000,
+        fuel_level: 50,
+      })),
+    });
+    const open = { statuses: 'SCHEDULED,INTAKE,IN_PROGRESS' };
+    const exact = { ...open, search: 'wo-2026-0065', matchExactNumber: 'true' };
+    const numbers = (body: { data: { order_number: string }[] }) =>
+      body.data.map((row) => row.order_number);
+
+    const cursor = await list(exact).expect(200);
+    expect(numbers(cursor.body)).toEqual(['WO-2026-0065']);
+    const counted = await count().query(exact).expect(200);
+    expect(counted.body.count).toBe(1);
+    const offset = await request(app.getHttpServer())
+      .get(ORDERS)
+      .query({ ...exact, sortField: 'order_number' })
+      .set('Authorization', bearer)
+      .expect(200);
+    expect(numbers(offset.body)).toEqual(['WO-2026-0065']);
+
+    const withoutOptIn = await list({ ...open, search: 'WO-2026-0065' }).expect(200);
+    expect(withoutOptIn.body.data).toEqual([]);
+    const partial = await list({ ...exact, search: 'WO-2026-006' }).expect(200);
+    expect(partial.body.data).toEqual([]);
+    const wildcard = await list({ ...exact, search: 'WO-2026-006_' }).expect(200);
+    expect(wildcard.body.data).toEqual([]);
+  });
 });

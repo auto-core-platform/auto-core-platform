@@ -200,4 +200,47 @@ describe('workshop-capacity.occupancy (AUT-3824)', () => {
       expect(tuesday).toMatchObject({ bookedHours: 9, overloadHours: 1 });
     },
   );
+
+  it.each([
+    ['a walk-in', { scheduled_start_at: null, scheduled_end_at: null }],
+    ['an order overdue since Monday', {}],
+  ])(
+    'keeps the bay occupied on the day %s is completed',
+    (_label, overrides) => {
+      const [, tuesday] = cells(
+        [
+          order('2026-10-12T06:00:00Z', '2026-10-12T08:00:00Z', '1', {
+            status: 'COMPLETED',
+            completedOn: '2026-10-13',
+            ...overrides,
+          }),
+        ],
+        { today: '2026-10-13', now: new Date('2026-10-13T10:00:00Z') },
+      );
+
+      expect(tuesday).toMatchObject({
+        bookedHours: 9.5,
+        freeHours: 0,
+        isOverbooked: false,
+      });
+    },
+  );
+
+  it('counts a finished appointment as planned', () => {
+    const [monday] = cells(
+      [
+        order('2026-10-12T06:00:00Z', '2026-10-12T08:00:00Z', '3', {
+          status: 'INVOICED',
+          completedOn: '2026-10-12',
+        }),
+      ],
+      { today: '2026-10-13', now: new Date('2026-10-13T10:00:00Z') },
+    );
+
+    expect(monday).toMatchObject({
+      bookedHours: 2,
+      freeHours: 7.5,
+      overloadHours: 1,
+    });
+  });
 });

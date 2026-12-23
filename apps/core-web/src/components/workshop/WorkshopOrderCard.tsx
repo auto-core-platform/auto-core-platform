@@ -22,14 +22,17 @@ import {
   type BoardScheduleDelay,
   formatBoardScheduleWindow,
   getBoardScheduleDelay,
+  isFinishedBoardOrder,
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
+import { BoardDoneSince } from './BoardDoneSince'
 import { useNowMinute } from '@/pages/workshop/useNowMinute'
 import { PickupPromise } from './PickupPromise'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { EstimateStateBadge } from './EstimateStateBadge'
 import { PartsBorderText, PartsStatusBadge } from './PartsStatusBadge'
+import { WaitingReasonLine } from './WaitingReasonLine'
 import type {
   BoardAssignmentTarget,
   BoardOrder,
@@ -50,6 +53,8 @@ interface WorkshopOrderCardContentProps {
   assignmentHintKind?: BoardAssignmentTarget['kind'] | null
   /** Mechanics that own tasks of this order other than the order's own mechanic. */
   taskMechanicNames?: string[]
+  /** Waiting lane only: the card names why it waits. */
+  showWaitingReason?: boolean
   onQuickAssign?: (target: BoardAssignmentTarget) => void
   onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
   setNodeRef?: (element: HTMLElement | null) => void
@@ -200,7 +205,9 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
   const nowMs = useNowMinute()
   const windowLabel = formatBoardScheduleWindow(order, nowMs)
   const delay = getBoardScheduleDelay(order, nowMs)
-  if (!windowLabel && !delay) return null
+  // The board has no completion stamp; the last order update is the closest one, as in the pickup section.
+  const doneAt = isFinishedBoardOrder(order.status) ? order.updatedAt : null
+  if (!windowLabel && !delay && !doneAt) return null
 
   return (
     <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -214,6 +221,7 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
         </span>
       ) : null}
       {delay ? <ScheduleDelayBadge delay={delay} /> : null}
+      {doneAt ? <BoardDoneSince completedAt={doneAt} nowMs={nowMs} className="text-xs text-foreground" /> : null}
     </div>
   )
 }
@@ -383,6 +391,7 @@ export function WorkshopOrderCardContent({
   quickAssignTargets,
   assignmentHintKind,
   taskMechanicNames,
+  showWaitingReason,
   onQuickAssign,
   onQuickUnassign,
   setNodeRef,
@@ -444,6 +453,8 @@ export function WorkshopOrderCardContent({
 
       <WorkshopOrderProgress order={order} />
 
+      <WaitingReasonLine order={order} show={showWaitingReason} />
+
       <OrderBadgesRow
         order={order}
         targets={quickAssignTargets}
@@ -467,6 +478,7 @@ interface WorkshopOrderCardProps {
   taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
   onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
+  showWaitingReason?: boolean
   /** False: view-only card without drag handle, drag listeners or assign menu. */
   canAssign?: boolean
 }
@@ -489,6 +501,7 @@ export function WorkshopOrderCard({ canAssign = true, searchMatch, ...props }: W
           quickAssignTargets={props.quickAssignTargets}
           assignmentHintKind={props.assignmentHintKind}
           taskMechanicNames={props.taskMechanicNames}
+          showWaitingReason={props.showWaitingReason}
           readOnly
         />
       )}

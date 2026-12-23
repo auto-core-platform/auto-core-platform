@@ -6,6 +6,8 @@ import {
   buildUnassignedCells,
   holdToCapacitySource,
   openWindowHours,
+  plannedLaborHoursOnDay,
+  splitRowsByMechanic,
   toCapacityOrderRows,
   type CapacityOrderRow,
   type CapacitySourceOrder,
@@ -1070,5 +1072,92 @@ describe('workshop-capacity.helpers', () => {
       });
       expect(noMechanic[0].orders).toEqual([]);
     });
+  });
+});
+
+describe('AUT-3748 hours by task mechanic', () => {
+  // A Monday; `today` is that day, so nothing is carried over or in the past.
+  const DAY = '2026-10-12';
+  const window = {
+    timezone: 'Europe/Vienna',
+    today: DAY,
+    dates: [DAY],
+    hoursFor: () => ({
+      isClosed: false,
+      openTime: '07:30',
+      closeTime: '17:00',
+    }),
+  };
+  const task = (
+    mechanic_id: string | null,
+    quantity: number,
+    status = 'NOT_STARTED',
+    title = 'Task',
+  ) => ({
+    title,
+    mechanic_id,
+    mechanic: mechanic_id ? { name: mechanic_id } : null,
+    status,
+    line_items: [{ type: 'LABOR', quantity: new Prisma.Decimal(quantity) }],
+  });
+  const order = (tasks: ReturnType<typeof task>[]) => ({
+    id: 'o1',
+    order_number: 'WO-1',
+    status: 'IN_PROGRESS',
+    bay_id: null,
+    mechanic_id: 'lukas',
+    mechanic: { name: 'lukas' },
+    scheduled_start_at: new Date(`${DAY}T06:00:00.000Z`),
+    scheduled_end_at: new Date(`${DAY}T10:00:00.000Z`),
+    vehicle: { plate: null },
+    tasks,
+  });
+  const split = order([
+    task(null, 3, 'NOT_STARTED', 'Brakes'),
+    task(null, 2, 'DONE', 'Oil'),
+    task('florian', 4, 'NOT_STARTED', 'Clutch'),
+  ]);
+
+  it('WHEN the board counts a split order THEN only open tasks count, by task mechanic', () => {
+    expect(plannedLaborHoursOnDay(split, window, DAY)).toEqual({
+      hours: 7,
+      byMechanic: [
+        { mechanicId: null, hours: 3 },
+        { mechanicId: 'florian', hours: 4 },
+      ],
+    });
+  });
+
+  it('WHEN every task is done THEN the board counts nothing, also without positions', () => {
+    const done = order([task(null, 3, 'DONE')]);
+    const noPositions = order([{ ...task(null, 0, 'DONE'), line_items: [] }]);
+    expect(plannedLaborHoursOnDay(done, window, DAY).hours).toBe(0);
+    expect(plannedLaborHoursOnDay(noPositions, window, DAY).hours).toBe(0);
+  });
+
+  it('WHEN the order has no positions THEN the appointment counts for the order mechanic', () => {
+    expect(plannedLaborHoursOnDay(order([]), window, DAY)).toEqual({
+      hours: 4,
+      byMechanic: [{ mechanicId: null, hours: 4 }],
+    });
+  });
+
+  it('WHEN capacity splits a row THEN full hours and own titles go to each task mechanic', () => {
+    const rows = splitRowsByMechanic(toCapacityOrderRows(split, window));
+    expect(
+      rows.map((row) => [
+        row.mechanicId,
+        row.plannedLaborHours.toNumber(),
+        row.taskTitles,
+      ]),
+    ).toEqual([
+      ['lukas', 5, ['Brakes', 'Oil']],
+      ['florian', 4, ['Clutch']],
+    ]);
+  });
+
+  it('WHEN a row has no positions THEN it stays one row of the order mechanic', () => {
+    const rows = splitRowsByMechanic(toCapacityOrderRows(order([]), window));
+    expect(rows.map((row) => row.mechanicId)).toEqual(['lukas']);
   });
 });
