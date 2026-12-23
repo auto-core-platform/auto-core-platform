@@ -56,6 +56,33 @@ describe('AddToDashboardButton', () => {
     expect(name).toHaveValue('Meine Kunden')
   })
 
+  it('WHEN the list writes a new filter into its URL after the dialog opened THEN the widget saves it and the untouched name follows', async () => {
+    function LateFilter() {
+      const navigate = useNavigate()
+      return <button type="button" onClick={() => void navigate('/customers?search=huber')}>late filter</button>
+    }
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/customers']}>
+          <DashboardWidgetsProvider userKey="test-user">
+            <AddToDashboardButton source={DASHBOARD_WIDGET_SOURCE_CUSTOMERS} />
+            <LateFilter />
+          </DashboardWidgetsProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: TRIGGER_NAME }))
+    const dialog = screen.getByRole('dialog')
+
+    fireEvent.click(screen.getByText('late filter'))
+
+    expect(within(dialog).getByLabelText('Widget-Name')).toHaveValue('Kunden · Suche „huber“')
+    fireEvent.click(within(dialog).getByRole('button', { name: TRIGGER_NAME }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const [saved] = JSON.parse(window.localStorage.getItem('acp:dashboard-widgets:test-user') ?? '[]') as { href: string }[]
+    expect(saved?.href).toContain('search=huber')
+  })
+
   it('names the trigger "Add to dashboard" and no longer "Add to Dashboard"', () => {
     renderAddButton()
 

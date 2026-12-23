@@ -51,6 +51,20 @@ type DashboardWidgetDialogProps = {
   pending?: boolean
 }
 
+type NameSuggestion = (type: DashboardWidgetDisplayType, calculation: DashboardWidgetMetricCalculation, groupField: string) => string
+
+/** An edited widget keeps its name; a suggestion the user has typed over stays as typed. */
+function renameUntouched(
+  setName: React.Dispatch<React.SetStateAction<string>>,
+  previous: NameSuggestion,
+  next: NameSuggestion,
+  selection: Parameters<NameSuggestion>,
+  isEdit: boolean,
+) {
+  if (isEdit || previous === next) return
+  setName((current) => (current === previous(...selection) ? next(...selection) : current))
+}
+
 export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href, existingWidgets, onSubmit, pending = false }: DashboardWidgetDialogProps) {
   const { t } = useTranslation('common')
   const isEdit = Boolean(widget)
@@ -97,8 +111,15 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
     [builtInNameFor, groupByField],
   )
 
+  /** The name suggestion of the last pass while open; null while closed. */
+  const suggestionRef = React.useRef<typeof builtInNameFor | null>(null)
+
   React.useEffect(() => {
+    const previousSuggestion = suggestionRef.current
+    suggestionRef.current = open ? builtInNameFor : null
     if (!open) return
+    // The inputs are set once per opening. A later change of the list URL only renames an untouched suggestion.
+    if (previousSuggestion) return renameUntouched(setName, previousSuggestion, builtInNameFor, [displayType, metricCalculation, groupByField], isEdit)
     setNameInvalid(false)
     if (widget) {
       setDisplayType(widget.displayType)
@@ -114,7 +135,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
     setMetricCalculation('count')
     setMetricField(numericFields[0]?.key ?? '')
     setName(builtInNameFor('list', 'count', ''))
-  }, [open, widget, source, t, builtInNameFor, categoricalFields, numericFields])
+  }, [open, widget, source, t, builtInNameFor, categoricalFields, numericFields, displayType, metricCalculation, groupByField, isEdit])
 
   const isDuplicate = hasIdenticalWidget(
     isEdit ? undefined : href,

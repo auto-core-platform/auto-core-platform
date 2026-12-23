@@ -30,19 +30,17 @@ export function AddToDashboardButton({ source }: AddToDashboardButtonProps) {
 function AddToDashboardControl({ source }: AddToDashboardButtonProps) {
   const { t } = useTranslation('common')
   const location = useLocation()
-  // The list URL as it was on opening: a list may still rewrite its URL (default sort),
-  // and a changing href would reset the dialog's inputs.
-  const [openHref, setOpenHref] = React.useState<string | null>(null)
-  const open = openHref !== null
+  const [open, setOpen] = React.useState(false)
   // The list is only needed for the duplicate hint, so it is requested once the dialog is open.
   const { widgets, createWidget } = useDashboardWidgets({ load: open })
   const [pending, setPending] = React.useState(false)
+  // Live on purpose: a list writes a new filter or search into its URL with a delay, possibly after the dialog opened.
   const href = widgetHrefForList(source.sourceKey, `${location.pathname}${location.search}`)
   const access = useActionAccess()
   const action = React.useMemo(() => createAddCurrentListToDashboardAction(t), [t])
   const definitions = React.useMemo(() => [action], [action])
   const record = React.useMemo(() => ({ id: source.sourceKey, enabled: true }), [source.sourceKey])
-  const run = useStableRun(() => setOpenHref(href))
+  const run = useStableRun(() => setOpen(true))
   const runContext = React.useMemo(() => ({ run }), [run])
   usePublishPageActions(definitions, record, runContext, access)
 
@@ -64,17 +62,17 @@ function AddToDashboardControl({ source }: AddToDashboardButtonProps) {
 
       <DashboardWidgetDialog
         open={open}
-        onOpenChange={(next) => { if (!next) setOpenHref(null) }}
+        onOpenChange={setOpen}
         source={source}
-        href={openHref ?? href}
+        href={href}
         existingWidgets={widgets}
         pending={pending}
         onSubmit={(values) => {
           setPending(true)
-          createWidget({ ...values, sourceKey: source.sourceKey, sourceLabel: t(source.labelKey), href: openHref ?? href })
+          createWidget({ ...values, sourceKey: source.sourceKey, sourceLabel: t(source.labelKey), href })
             .then(() => {
               toast.success(t('dashboard.widgetAdded'))
-              setOpenHref(null)
+              setOpen(false)
             })
             // The dialog stays open with its inputs.
             .catch((error: unknown) => toast.error(getErrorMessage(error, t('dashboard.widgetSaveFailed'))))

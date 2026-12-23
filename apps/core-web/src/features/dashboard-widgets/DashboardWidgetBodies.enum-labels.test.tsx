@@ -125,6 +125,18 @@ describe('dashboard widget repeated texts (AUT-2691)', () => {
     expect(items).toEqual(['ER-1 · Lieferant · Gebucht', 'ER-2 · Lieferant · Entwurf'])
   })
 
+  it('WHEN all estimate rows share one status THEN no row shows it', () => {
+    const estimates = dashboardWidgetSourcesByKey.estimates
+    const row = (number: string) => ({ estimate_number: number, customer_name: 'Demo Kunde', status: 'SENT' })
+    render(
+      <MemoryRouter>
+        <WidgetBody widget={widgetFor('estimates')} source={estimates} data={{ rows: [row('KV-1'), row('KV-2')], total: 2, fetchedCount: 2, hasClientFilters: false, unsupportedFilters: [] }} />
+      </MemoryRouter>,
+    )
+    const items = screen.getAllByRole('listitem').map((item) => item.textContent)
+    expect(items).toEqual(['KV-1 · Demo Kunde', 'KV-2 · Demo Kunde'])
+  })
+
   it('WHEN a single row is shown THEN its status stays', () => {
     renderRows([bill('ER-1', 'POSTED')])
     expect(screen.getByRole('listitem').textContent).toBe('ER-1 · Lieferant · Gebucht')
