@@ -18,6 +18,8 @@ export type UpdateEmployeePayload = Omit<
   userId?: string | null
   motherLanguageCode?: string | null
 }
+export type EmployeeProductivity = components['schemas']['EmployeeProductivityResponseDto']
+export type SetEmployeeProductivityPayload = components['schemas']['SetEmployeeProductivityDto']
 export type EmployeeOpenOrders = components['schemas']['EmployeeOpenOrdersResponseDto']
 export type DeleteEmployeeResponse = components['schemas']['EmployeeDeleteResponseDto']
 
@@ -39,6 +41,7 @@ export const employeeKeys = {
     [...employeeKeys.all, 'list', options && { ...options, enabled: undefined }] as const,
   detail: (id: string) => [...employeeKeys.all, 'detail', id] as const,
   openOrders: (id: string) => [...employeeKeys.all, 'open-orders', id] as const,
+  productivity: (id: string) => [...employeeKeys.all, 'productivity', id] as const,
 }
 
 export function useEmployees(options?: ListEmployeesOptions) {
@@ -156,4 +159,26 @@ export function useDeleteEmployee() {
       queryClient.invalidateQueries({ queryKey: employeeKeys.all })
     },
   });
+}
+
+export function useEmployeeProductivity(id: string) {
+  return useQuery<EmployeeProductivity>({
+    queryKey: employeeKeys.productivity(id),
+    queryFn: () =>
+      fetchJsonWithAuth<EmployeeProductivity>(`/api/employees/${id}/productivity`, 'Failed to fetch productivity'),
+  })
+}
+
+export function useSetEmployeeProductivity(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['employees', 'productivity', 'set'],
+    mutationFn: (payload: SetEmployeeProductivityPayload) =>
+      fetchJsonWithAuth<EmployeeProductivity>(`/api/employees/${id}/productivity`, 'Failed to save productivity', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (data) => queryClient.setQueryData(employeeKeys.productivity(id), data),
+  })
 }
