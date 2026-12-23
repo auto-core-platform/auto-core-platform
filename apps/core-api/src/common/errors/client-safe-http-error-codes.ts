@@ -342,6 +342,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_ITEM_DESCRIPTION_REQUIRED',
   'INVOICE_ITEM_QUANTITY_INVALID',
   'INVOICE_ITEM_TAX_RATE_NOT_ALLOWED',
+  'WORKSHOP_ZERO_RATE_REASON_REQUIRED',
   'INVOICE_TOTAL_NEGATIVE',
   'INVOICE_DRAFT_STALE',
   'INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW',
@@ -826,6 +827,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LABOR_PACKAGE_OPERATION_NOT_FOUND',
   'LABOR_PACKAGE_PART_NOT_FOUND',
   'BANK_STATEMENT_UNKNOWN_ACCOUNT',
+  'BANK_STATEMENT_UNSUPPORTED_ENCODING',
   'BANK_STATEMENT_UNSUPPORTED_FORMAT',
   'BANK_UNDO_INVOICE_CHANGED',
   'BANK_UNDO_NOT_LATEST',
@@ -1336,6 +1338,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_OWNER_CONTACT_CONFLICT',
   'IMPORT_PACKAGE_VERSION_OVERLAP',
   'IMPORT_QUANTITY_NOT_WHOLE',
+  'IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE',
   'IMPORT_SOURCE_ALREADY_EXISTS',
   'IMPORT_SOURCE_NOT_FOUND',
   'IMPORT_SNAPSHOT_DATE_IN_FUTURE',
@@ -1521,6 +1524,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   IMPORT_AMBIGUOUS_NUMBER_FORMAT: ['value', 'column'],
   // AUT-4305: the opening stock row with a fraction on a piece-counted item.
   IMPORT_QUANTITY_NOT_WHOLE: ['row', 'sku', 'unit', 'quantity'],
+  // AUT-2976: the earlier row that holds the same open item.
+  IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE: ['row'],
   // AUT-2532: the customer to open when the estimate send is refused for an incomplete address.
   ESTIMATE_CUSTOMER_INCOMPLETE: ['customerId'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
@@ -1681,6 +1686,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],
   // 1-based position of the invalid line and the comma-joined rates allowed for the legal entity.
   INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],
+  // Description of the 0 % workshop line that has no reason.
+  WORKSHOP_ZERO_RATE_REASON_REQUIRED: ['description'],
   // Comma-joined VAT rates allowed for the legal entity country of the active site.
   PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED: ['rates'],
   // 1-based position (string) of the invalid sales order line.

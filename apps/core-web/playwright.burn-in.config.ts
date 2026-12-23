@@ -1,9 +1,6 @@
 import { defineConfig } from '@playwright/test'
 import baseConfig from './playwright.config'
 
-// The web servers inherit it and mark /api responses that no mock answered, see vite-plugins/e2e-mark-unmocked-api.ts.
-process.env.E2E_MARK_UNMOCKED_API = 'true'
-
 /**
  * UI burn-in (.github/workflows/ui-burn-in.yaml): the normal config, but every test runs ten times without retries on a slowed
  * down page. scripts/run-burn-in.mjs starts it.

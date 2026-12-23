@@ -92,6 +92,7 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
     qty: number,
     price: string,
     gross?: string,
+    rate?: number,
   ) => ({
     id,
     type,
@@ -100,6 +101,7 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
     quantity: new Prisma.Decimal(qty),
     unit_price: new Prisma.Decimal(price),
     gross_unit_price: gross ? new Prisma.Decimal(gross) : null,
+    tax_rate: rate === undefined ? null : new Prisma.Decimal(rate),
     part_execution_status: null,
     fitment_notes: null,
     package_version_id: null,
@@ -171,6 +173,35 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
     ).toEqual({
       amount_eur: 270.42,
     });
+  });
+
+  it('previews each line at its own VAT rate (AUT-4368)', async () => {
+    const { totals } = await runEstimateSendPreview(
+      bindEstimateSendPreviewHost(
+        build([
+          line('ten', 'LABOR', 1, '100', undefined, 10),
+          line('zero', 'FEE', 1, '100', undefined, 0),
+          line('standard', 'PART', 1, '100'),
+        ]),
+      ),
+      { workshop_order_id: ORDER_ID, channel: 'email' },
+      { site_id: SITE_ID },
+    );
+    expect(totals).toMatchObject({
+      net: '300.00',
+      vat: '30.00',
+      gross: '330.00',
+    });
+  });
+
+  it('changes the lines digest when only the VAT rate changes', async () => {
+    const digestOf = async (rate: number): Promise<unknown> => {
+      const enriched = await build([
+        line('fee', 'FEE', 1, '100', undefined, rate),
+      ]).enrichInput({ workshop_order_id: ORDER_ID, channel: 'email' });
+      return (enriched as Record<string, unknown>).pinned_lines_digest;
+    };
+    expect(await digestOf(20)).not.toBe(await digestOf(10));
   });
 
   it('changes the lines digest when only the gross price changes', async () => {
