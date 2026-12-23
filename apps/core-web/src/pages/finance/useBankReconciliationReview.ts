@@ -16,7 +16,6 @@ import {
   useIgnoreBankTransaction,
   useImportBankStatement,
   useUndoBankTransaction,
-  type BankSuggestion,
   type BankTransactionFilters,
   type BankRecordedTransfer,
   type BankSuggestionsResponse,
@@ -44,6 +43,7 @@ import { bankImportToast } from './bankImportResultToast'
 import { useBankFilteredSummary } from './useBankTransactionFilters'
 import { useBankManualMatch, type ConfirmTarget } from './useBankManualMatch'
 import { useBankSuggestionPicking } from './useBankSuggestionChecks'
+import { useBankSuggestionSelection } from './useBankSuggestionSelection'
 import { useBankReturnDebit } from './useBankReturnDebit'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -697,6 +697,7 @@ function useBankStatusFilter(onResetSelection: () => void) {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev)
+          next.delete('tx')
           if (nextStatus === 'UNMATCHED') {
             next.delete('status')
           } else {
@@ -814,13 +815,6 @@ function useBankTransactionData(
   enabled: boolean,
 ) {
   const { ignoredKind, setIgnoredKind } = useIgnoredKind(onResetSelection)
-  const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0)
-  const [isSelectionExplicit, setIsSelectionExplicit] = useState(false)
-  const selectSuggestion = useCallback((index: number) => {
-    setSelectedSuggestionIndex(index)
-    setIsSelectionExplicit(true)
-  }, [])
-
   const transactionsQuery = useBankTransactions(statusFilter, filters, enabled, ignoredKind)
   const transactionsQueryKey = useBankTransactionsKey(statusFilter, filters, ignoredKind)
   const transactions = useMemo(
@@ -836,23 +830,18 @@ function useBankTransactionData(
   )
 
   const activeTxId = selectedTx?.id ?? null
-  useEffect(() => {
-    setSelectedSuggestionIndex(0)
-    setIsSelectionExplicit(false)
-  }, [activeTxId])
-
   const hasOpenTx = isOpenBankTransaction(selectedTx)
   const suggestionsQuery = useBankTransactionSuggestions(hasOpenTx ? activeTxId : null)
   const suggestions = useMemo(
     () => (hasOpenTx ? (suggestionsQuery.data?.data ?? []).slice(0, 3) : []),
     [hasOpenTx, suggestionsQuery.data],
   )
-  const selectedSuggestion: BankSuggestion | null =
-    suggestions[selectedSuggestionIndex] ?? suggestions[0] ?? null
+  const selection = useBankSuggestionSelection(activeTxId, suggestions)
+  const { selectedSuggestion } = selection
 
   const canEnterConfirm = canConfirmWithEnter(
     selectedSuggestion ? assessBankSuggestion(selectedSuggestion, selectedTx?.reference_text) : null,
-    isSelectionExplicit,
+    selection.isSelectionExplicit,
   )
 
   return {
@@ -865,9 +854,10 @@ function useBankTransactionData(
     suggestions,
     suggestionsQuery,
     recordedTransfers: recordedTransfersOf(suggestionsQuery.data),
-    selectedSuggestionIndex,
-    setSelectedSuggestionIndex: selectSuggestion,
+    selectedSuggestionIndex: selection.selectedSuggestionIndex,
+    setSelectedSuggestionIndex: selection.selectSuggestionIndex,
     selectedSuggestion,
+    tiedCount: selection.tiedCount,
     canEnterConfirm,
   }
 }
@@ -893,6 +883,9 @@ function useBankConfirmTarget(data: ReturnType<typeof useBankTransactionData>) {
     confirmTarget: manual.pick ? manual.target : picking.target,
     // A manual pick or checked invoices (incl. the pre-checked exact-sum combination) skip the weak-suggestion Enter gate.
     canEnterConfirm: manual.pick || picking.isMulti ? true : data.canEnterConfirm,
+    tiedCount: manual.pick || picking.isMulti ? 0 : data.tiedCount,
+    // A manual pick replaces the suggestion, so no card stays highlighted.
+    selectedSuggestionIndex: manual.pick ? -1 : data.selectedSuggestionIndex,
   }
 }
 
@@ -916,8 +909,10 @@ function useDetailSheetState(
   selectedId: string | undefined,
   setSelectedTxId: (id: string | null) => void,
   compact: boolean,
+  linkedTxId: string | undefined,
 ) {
-  const [openedTxId, setOpenedTxId] = useState<string | null>(null)
+  // A deep link opens the sheet of its transaction right away.
+  const [openedTxId, setOpenedTxId] = useState<string | null>(linkedTxId ?? null)
   const selectTx = useCallback(
     (id: string | null) => {
       setSelectedTxId(id)
@@ -974,9 +969,10 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     data.selectedTx?.id,
     setSelectedTxId,
     compact,
+    filterState.filters.tx,
   )
   const undo = useBankReconciliationUndo(setSelectedTxId, data.selectedTx, canManageReconciliation)
-  const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm } =
+  const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm, tiedCount, selectedSuggestionIndex } =
     useBankConfirmTarget(data)
   const showOpenTransactions = useCallback(() => setStatusFilter('UNMATCHED'), [setStatusFilter])
   const mutations = useBankReconciliationMutations({
@@ -1050,12 +1046,14 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     selectTx,
     closeDetail,
     ...data,
+    selectedSuggestionIndex,
     selectSuggestion,
     toggleSuggestion,
     checks,
     availableAmount: transferRemainder(data.selectedTx),
     manual,
     canConfirm: Boolean(confirmTarget),
+    tiedCount,
     canUndoTransaction,
     returnDebit,
     canManageReconciliation,

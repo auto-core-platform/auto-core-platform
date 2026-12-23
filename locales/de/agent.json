@@ -116,8 +116,8 @@
     "opensInNewTab": "öffnet in neuem Tab",
     "dueAt": "Fällig",
     "triageReason": {
-      "LOANER_RETURN_OVERDUE": "Leihfahrzeug-Rückgabe überfällig",
-      "LOANER_NOT_PICKED_UP": "Ersatzwagen nicht abgeholt",
+      "LOANER_RETURN_OVERDUE": "Rückgabe überfällig",
+      "LOANER_NOT_PICKED_UP": "Nicht abgeholt",
       "WORKSHOP_TASK_WAITING_CUSTOMER": "Werkstatt blockiert — Kunde wartet",
       "ESTIMATE_AWAITING_CUSTOMER_RESPONSE": "Kostenvoranschlag wartet auf Kundenantwort",
       "CUSTOMER_ESTIMATE_APPROVED": "Kunde hat den Kostenvoranschlag bestätigt",
@@ -211,7 +211,29 @@
       "noticeText": "Text",
       "percent": "Rabatt",
       "reason": "Grund",
-      "becomes": "wird zu"
+      "becomes": "wird zu",
+      "customer": "Kunde",
+      "plate": "Kennzeichen",
+      "order": "Auftrag",
+      "loaner": "Ersatzwagen",
+      "none": "–",
+      "site": "Standort"
+    },
+    "openReservation": "Reservierung öffnen",
+    "openReturn": "Rückgabe öffnen",
+    "age": {
+      "overdue_one": "seit 1 Tag überfällig",
+      "overdue_other": "seit {{count}} Tagen überfällig",
+      "overdueToday": "seit heute überfällig",
+      "notPickedUp_one": "Abholung war vor 1 Tag",
+      "notPickedUp_other": "Abholung war vor {{count}} Tagen",
+      "notPickedUpToday": "Abholung war heute"
+    },
+    "seen": {
+      "action": "Hinweis als gesehen abhaken",
+      "button": "Gesehen",
+      "buttonFor": "Gesehen: {{hint}}",
+      "failed": "Hinweis konnte nicht abgehakt werden."
     },
     "warning": {
       "title": "Warnung",

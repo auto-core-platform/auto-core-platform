@@ -1,5 +1,6 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  WORKSHOP_ZERO_RATE_REASON_REQUIRED: "\"{{description}}\" has 0 % VAT. Please enter a reason on the line.",
   AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN: "Unknown action type. The proposal was not created.",
   AGENT_PROPOSAL_PAYLOAD_INVALID: "The action details are invalid or incomplete.",
   ESTIMATE_ORDER_CLOSED:
@@ -261,6 +262,8 @@ export const CANONICAL_EN_MESSAGES = {
     "Only an invoiced vehicle sale can be taken back.",
   VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED:
     "The sale invoice is not fully credited.",
+  VEHICLE_SALE_PURCHASE_PRICE_MISSING:
+    'No purchase price is recorded for this vehicle, so it cannot be invoiced.',
   VEHICLE_SALE_REVERSAL_TRADE_IN:
     "A sale with a trade-in cannot be taken back automatically. Please settle the trade-in first.",
   TRADE_IN_ACCOUNT_MISSING:
@@ -338,6 +341,14 @@ export const CANONICAL_EN_MESSAGES = {
     'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
   INVOICE_PREFIX_IN_USE:
     'Another legal entity already uses this prefix. Choose a different one.',
+  CREDIT_NOTE_PREFIX_INVALID:
+    'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
+  CREDIT_NOTE_PREFIX_IN_USE:
+    'Another number series already uses this prefix. Choose a different one.',
+  CREDIT_NOTE_NUMBER_ALREADY_USED:
+    '{{takenNumber}} is already used. Free from {{nextFreeNumber}}.',
+  INVOICE_PREFIX_USED_BY_CREDIT_NOTES:
+    'Credit notes already use this prefix. Choose a different one.',
   INVOICE_NEXT_NUMBER_TOO_LOW:
     'The next number must be higher than the highest issued number ({{highestIssued}}).',
   INVOICE_NUMBER_ALREADY_USED:
@@ -567,6 +578,12 @@ export const CANONICAL_EN_MESSAGES = {
     'Split invoicing is not enabled. Only the cost bearer customer is possible.',
   SPLIT_INVOICING_USE_APP:
     'The order has lines with a cost bearer other than customer. Create the invoices in the app.',
+  E_INVOICE_PROFILE_INACTIVE:
+    'E-invoice required. The format is not activated.',
+  E_INVOICE_PROFILE_UNSUPPORTED:
+    'E-invoice required. The format is not supported yet.',
+  E_INVOICE_REVIEW_REQUIRED:
+    'Please check the e-invoicing obligation first.',
   INVOICE_BILL_TO_CHANGED:
     'The bill-to customer of the order changed after the draft was created. Create the draft again.',
   INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW:
@@ -631,6 +648,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The package version was not found. Import the package versions first.",
   IMPORT_UNKNOWN_LABOR_OPERATION:
     "The labor operation was not found. Check the external ID or import the operation first.",
+  IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE:
+    'Possible duplicate document, see row {{row}}.',
   IMPORT_QUANTITY_NOT_WHOLE:
     'Row {{row}}, SKU {{sku}}: quantity {{quantity}} is not a whole number, unit {{unit}} is counted in pieces.',
   IMPORT_UNKNOWN_PART:
@@ -836,6 +855,8 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_PART_REQUEST_NOT_OPEN:
     'This part request is no longer open.',
   WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
+  WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED:
+    "This part is on an issued invoice. Create a credit note first.",
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
   WORKSHOP_LINE_ITEMS_VERSION_CONFLICT:
@@ -918,6 +939,8 @@ export const CANONICAL_EN_MESSAGES = {
   BRAND_REQUESTER_UNAVAILABLE:
     'The person who requested the extraction is no longer available.',
   SETTLEMENT_NOTHING_OUTSTANDING: 'Nothing is outstanding on this invoice.',
+  SETTLEMENT_NOT_REVERSIBLE:
+    'Only a cash or card payment with an external receipt can be reversed here.',
   INVOICE_PAYMENT_TERMS_MISSING:
     'No payment term is set for the customer or the business. Please add a payment term.',
   PURCHASE_RECEIPT_LOCATION_UNAVAILABLE:

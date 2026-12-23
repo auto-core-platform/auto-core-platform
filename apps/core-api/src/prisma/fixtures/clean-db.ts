@@ -349,6 +349,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'invoice_sequences', clean: (p) => p.invoiceSequence.deleteMany() },
   { table: 'labor_entries', clean: (p) => p.laborEntry.deleteMany() },
+  {
+    table: 'supervision_triage_acks',
+    clean: (p) => p.supervisionTriageAck.deleteMany(),
+  },
   { table: 'leave_notices', clean: (p) => p.leaveNotice.deleteMany() },
   { table: 'leave_requests', clean: (p) => p.leaveRequest.deleteMany() },
   {
@@ -447,6 +451,18 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'margin_rules', clean: (p) => p.marginRule.deleteMany() },
   { table: 'revenue_groups', clean: (p) => p.revenueGroup.deleteMany() },
   { table: 'finance_settings', clean: (p) => p.financeSettings.deleteMany() },
+  {
+    table: 'e_invoice_recipient_requirements',
+    clean: (p) => p.eInvoiceRecipientRequirement.deleteMany(),
+  },
+  {
+    table: 'legal_entity_e_invoice_approvals',
+    clean: (p) => p.legalEntityEInvoiceApproval.deleteMany(),
+  },
+  {
+    table: 'legal_entity_e_invoice_settings',
+    clean: (p) => p.legalEntityEInvoiceSetting.deleteMany(),
+  },
   {
     table: 'legal_entity_finance_settings',
     clean: (p) => p.legalEntityFinanceSettings.deleteMany(),

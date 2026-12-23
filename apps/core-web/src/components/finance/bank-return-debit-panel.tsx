@@ -101,7 +101,7 @@ function ReturnDebitActions({
     ? null
     : t(noPayment ? 'bankReconciliation.returnDebit.noPayment' : 'bankReconciliation.returnDebit.pickPayment')
   return (
-    <div className="flex flex-col items-end gap-1 border-t border-border pt-4">
+    <div className="flex flex-col items-end gap-1 border-t border-border pt-4 lg:sticky lg:bottom-0 lg:mt-auto lg:bg-card lg:pb-4">
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           variant="outline"
@@ -154,7 +154,7 @@ export function BankReturnDebitPanel({
 }) {
   const { t } = useTranslation('finance')
   return (
-    <section className="space-y-3" data-testid="bank-return-panel">
+    <section className="space-y-3 lg:flex lg:grow lg:flex-col lg:gap-3 lg:space-y-0" data-testid="bank-return-panel">
       <div className="flex items-center gap-2">
         <h3 className="text-sm font-medium">{t('bankReconciliation.returnDebit.heading')}</h3>
         <InfoHint label={t('bankReconciliation.returnDebit.heading')}>{t('bankReconciliation.returnDebit.infoText')}</InfoHint>

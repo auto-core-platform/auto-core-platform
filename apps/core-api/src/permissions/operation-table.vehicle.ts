@@ -309,6 +309,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     ADMINS,
     'site',
   ),
+  'VehicleStockController.marginVatCorrections': op(
+    'vehicle_stock.cost.read',
+    ADMINS,
+    'site',
+  ),
   'VehicleStockController.gewaehrleistungDue': op(
     'vehicle_stock.gewaehrleistung.read',
     BACK_OFFICE_DEMO,

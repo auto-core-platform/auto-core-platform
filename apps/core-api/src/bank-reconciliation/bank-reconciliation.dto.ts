@@ -84,6 +84,9 @@ export class BankStatementImportResponseDto {
   @ApiProperty({ type: () => [BankImportWarningDto] })
   warnings!: BankImportWarningDto[];
 
+  @ApiProperty({ description: 'Pending entries (PDNG), not imported.' })
+  skippedPendingCount!: number;
+
   @ApiProperty()
   deduplicated!: boolean;
 }
@@ -249,7 +252,7 @@ export class BankTransactionFilterQueryDto {
   @ApiPropertyOptional({
     maxLength: 200,
     description:
-      'Name, reference, bank reference or exact amount; terms are ANDed.',
+      'Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed.',
   })
   @IsOptional()
   @IsString()
@@ -283,6 +286,14 @@ export class BankTransactionFilterQueryDto {
     typeof value === 'string' ? value.replace(/\s+/g, '').toUpperCase() : value,
   )
   receiving_iban?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'AUT-2931: only this transaction (deep link from an invoice).',
+  })
+  @IsOptional()
+  @IsUUID()
+  transaction_id?: string;
 }
 
 export class BankTransactionSummaryDto {
@@ -417,6 +428,9 @@ export class BankStatementImportItemDto {
 
   @ApiProperty()
   rejected_future_count!: number;
+
+  @ApiProperty({ description: 'Pending entries (PDNG), not imported.' })
+  skipped_pending_count!: number;
 
   @ApiProperty({ type: () => [BankImportWarningDto] })
   warnings!: BankImportWarningDto[];

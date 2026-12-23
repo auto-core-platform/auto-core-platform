@@ -62,6 +62,9 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
   const [metricField, setMetricField] = React.useState('')
   const [nameInvalid, setNameInvalid] = React.useState(false)
   const nameInputRef = React.useRef<HTMLInputElement>(null)
+  // Set by the first input after opening. Texts or the widget list can still load then; that must not reset the form.
+  const editedRef = React.useRef(false)
+  const nameTypedRef = React.useRef(false)
 
   const categoricalFields = React.useMemo(() => groupableFields(source), [source])
   const numericFields = React.useMemo(
@@ -98,7 +101,11 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
   )
 
   React.useEffect(() => {
-    if (!open) return
+    if (!open) {
+      editedRef.current = false
+      nameTypedRef.current = false
+    }
+    if (!open || editedRef.current) return
     setNameInvalid(false)
     if (widget) {
       setDisplayType(widget.displayType)
@@ -115,6 +122,12 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
     setMetricField(numericFields[0]?.key ?? '')
     setName(builtInNameFor('list', 'count', ''))
   }, [open, widget, source, t, builtInNameFor, categoricalFields, numericFields])
+
+  // A suggested name nobody typed over keeps following late texts and data, also after another field was changed.
+  React.useEffect(() => {
+    if (!open || widget || !editedRef.current || nameTypedRef.current) return
+    setName(builtInNameFor(displayType, metricCalculation, groupByField))
+  }, [open, widget, builtInNameFor, displayType, metricCalculation, groupByField])
 
   const isDuplicate = hasIdenticalWidget(
     isEdit ? undefined : href,
@@ -137,6 +150,8 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
           invalid={nameInvalid}
           inputRef={nameInputRef}
           onChange={(value) => {
+            editedRef.current = true
+            nameTypedRef.current = true
             setName(value)
             setNameInvalid(false)
           }}
@@ -147,6 +162,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
           <Select
             value={displayType}
             onValueChange={(value) => {
+              editedRef.current = true
               const nextType = value as DashboardWidgetDisplayType
               maybeAdoptBuiltInNameForSelection(displayType, metricCalculation, nextType, metricCalculation)
               setDisplayType(nextType)
@@ -169,6 +185,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
             <Select
               value={groupByField}
               onValueChange={(value) => {
+                editedRef.current = true
                 maybeAdoptBuiltInNameForSelection(displayType, metricCalculation, displayType, metricCalculation, groupByField, value)
                 setGroupByField(value)
               }}
@@ -194,6 +211,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
               <Select
                 value={metricCalculation}
                 onValueChange={(value) => {
+                  editedRef.current = true
                   const nextCalculation = value as DashboardWidgetMetricCalculation
                   maybeAdoptBuiltInNameForSelection(displayType, metricCalculation, displayType, nextCalculation)
                   setMetricCalculation(nextCalculation)
@@ -212,7 +230,13 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
             {metricCalculation === 'sum' ? (
               <div className="space-y-2">
               <label htmlFor="dashboard-widget-metric-field" className="text-sm font-medium">{t('dashboard.sumColumn')}</label>
-              <Select value={metricField} onValueChange={setMetricField}>
+              <Select
+                value={metricField}
+                onValueChange={(value) => {
+                  editedRef.current = true
+                  setMetricField(value)
+                }}
+              >
                 <SelectTrigger id="dashboard-widget-metric-field">
                     <SelectValue placeholder={t('dashboard.sumColumnPlaceholder')} />
                   </SelectTrigger>
