@@ -143,6 +143,118 @@ test('AUT-2966: open-item import with an error row shows Nicht übernommen, the 
   })
 })
 
+test('AUT-3477: undoing a vehicle import with holders removes all, a hand-added party leaves 2 open (375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const { consoleErrors } = trackFlowErrors(page)
+  const failedImportCalls: string[] = []
+  page.on('response', (response) => {
+    if (response.url().includes('/api/imports') && response.status() >= 400) {
+      failedImportCalls.push(`${response.status()} ${response.url()}`)
+    }
+  })
+  await installSettingsShellMocks(page)
+  await installImportMocks(page, {})
+  const { history, undo } = DE_SETTINGS.dataImport
+  let blocked = 0
+  await page.route(/\/api\/imports\/mapping-profiles/, (route) => route.fulfill({ json: { data: [] } }))
+  let undone = false
+
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), (route) => {
+    const status = !undone ? 'APPLIED' : blocked > 0 ? 'PARTIALLY_UNDONE' : 'UNDONE'
+    const job = {
+      ...createMockImportJob({ entity_type: 'VEHICLE', file_name: 'fahrzeuge.csv', status: 'APPLIED' }),
+      status,
+      totals: { rows: 3, create: 3, update: 0, skip: 0, error: 0 },
+      undoable: status !== 'UNDONE',
+      cancellable: false,
+      ...(status === 'PARTIALLY_UNDONE' ? { undo_open: blocked } : {}),
+    }
+    return route.fulfill({ json: { data: [job], meta: { total: 1, page: 1, limit: 20 } } })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/import-job-1/undo/preview'), (route) => {
+    const rows = [1, 2, 3].map((rowNumber) => ({
+      rowNumber,
+      entityType: 'VEHICLE',
+      entityId: `vehicle-${rowNumber}`,
+      action: 'CREATE',
+      displayName: `Honda Accord ${rowNumber}`,
+      status: rowNumber <= blocked ? 'BLOCKED' : 'ELIGIBLE',
+      ...(rowNumber <= blocked ? { reason: 'DOWNSTREAM_VEHICLE_PARTY' } : {}),
+    }))
+    return route.fulfill({
+      json: {
+        jobId: 'import-job-1',
+        status: 'ELIGIBLE',
+        canUndo: true,
+        counts: { total: 3, toDelete: 3 - blocked, toRestore: 0, conflicts: 0, blocked },
+        deletions: rows.slice(blocked),
+        restorations: [],
+        conflicts: [],
+        blocked: rows.slice(0, blocked),
+      },
+    })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/import-job-1/undo'), (route) => {
+    undone = true
+    return route.fulfill({
+      json: {
+        ...createMockImportJob({ entity_type: 'VEHICLE' }),
+        status: blocked > 0 ? 'PARTIALLY_UNDONE' : 'UNDONE',
+        options: { undo: { blocked } },
+      },
+    })
+  })
+
+  const openUndoDialog = async () => {
+    undone = false
+    await page.goto('/settings/data-import')
+    await page.getByRole('tab', { name: DE_SETTINGS.dataImport.view.history }).click()
+    await page.getByRole('button', { name: DE_COMMON.dataTable.rowActionsFor.replace(
+        '{{name}}',
+        history.rowAria.replace('{{file}}', 'fahrzeuge.csv'),
+      ) }).click()
+    await page.getByRole('menuitem', { name: history.actions.undo }).click()
+    await expect(page.getByTestId('undo-confirm-input')).toBeVisible()
+  }
+  const submitUndo = async () => {
+    await page.getByTestId('undo-confirm-input').fill(undo.confirmation.keyword)
+    await page.getByTestId('undo-submit-button').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+
+  await openUndoDialog()
+  await expect(page.getByTestId('undo-blocked-section-toggle')).toHaveCount(0)
+  await testInfo.attach('import-undo-vehicle-holders-preview-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+  await submitUndo()
+  await expect(page.getByText(deEnums.status.UNDONE, { exact: true })).toBeVisible()
+  await testInfo.attach('import-undo-vehicle-holders-undone-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+
+  blocked = 2
+  await openUndoDialog()
+  await page.getByTestId('undo-blocked-section-toggle').click()
+  await expect(page.getByText(undo.blockedSection.reasons.DOWNSTREAM_VEHICLE_PARTY).first()).toBeVisible()
+  await testInfo.attach('import-undo-manual-party-blocked-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+  await submitUndo()
+  await expect(
+    page.getByText(history.partiallyUndone.replace('{{open}}', '2'), { exact: true }),
+  ).toBeVisible()
+  await testInfo.attach('import-history-partially-undone-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+  expect(consoleErrors).toEqual([])
+  expect(failedImportCalls).toEqual([])
+})
+
 async function installImportMocks(
   page: Page,
   options: {

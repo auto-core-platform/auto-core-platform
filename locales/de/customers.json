@@ -1,8 +1,6 @@
 {
   "consent": {
     "noEffect": "Ohne Wirkung: keine Adresse hinterlegt",
-    "noEmail": "Keine E-Mail-Adresse hinterlegt",
-    "goToEmail": "Zum E-Mail-Feld",
     "tab": "Kontaktpräferenzen",
     "title": "Kontaktpräferenzen",
     "description": "Marketing- und Auftragskontakt für diesen Kunden (je Rechtsträger).",
@@ -33,13 +31,22 @@
       "NO_CONTACT_POINT": "Kein Kontaktweg",
       "SOFT_OPT_IN_INCOMPLETE": "Opt-in unvollständig"
     },
-    "textRequired": "Bitte den dem Kunden gezeigten Einwilligungstext eingeben.",
-    "textShown": "Dem Kunden gezeigter Einwilligungstext",
     "grantDialogTitle": "Marketing-Einwilligung erfassen",
     "revokeDialogTitle": "Marketing-Einwilligung widerrufen",
     "confirmGrant": "Bestätigen und speichern",
     "confirmRevoke": "Widerruf bestätigen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "noContact": "Keine E-Mail-Adresse oder Telefonnummer",
+    "lockedNoEmail": "{{channels}} gesperrt: keine E-Mail-Adresse",
+    "lockedNoPhone": "{{channels}} gesperrt: keine Telefonnummer",
+    "lockedNoText": "Ohne Vorlagentext nicht wählbar",
+    "textWithVersion": "Einwilligungstext · Fassung {{version}}",
+    "noTemplate": "Keine veröffentlichte Datenschutzerklärung mit Einwilligungstexten.",
+    "noTemplateShort": "Keine Vorlage veröffentlicht",
+    "openTemplateSettings": "Vorlage veröffentlichen",
+    "textsNotLoaded": "Einwilligungstext noch nicht geladen",
+    "grantNoneSelected": "Mindestens ein Feld ankreuzen",
+    "goToContact": "Zu den Kontaktdaten"
   },
   "search": {
     "selectPlaceholder": "Kunde wählen…",
@@ -107,6 +114,12 @@
     "liftRestrictionConfirm": "Altbestand-Einschränkung für diesen Kunden aufheben?",
     "liftRestrictionSuccess": "Einschränkung aufgehoben",
     "liftRestrictionFailed": "Einschränkung konnte nicht aufgehoben werden",
+    "emailConfirmation": {
+      "confirmed": "E-Mail bestätigt",
+      "confirm": "E-Mail bestätigen",
+      "confirmNew": "Neue Adresse bestätigt?",
+      "unconfirmed": "E-Mail nicht bestätigt"
+    },
     "updated": "Kunde aktualisiert",
     "updateFailed": "Kunde konnte nicht aktualisiert werden",
     "addVehicle": "Neues Fahrzeug",
@@ -126,12 +139,17 @@
       "zipMismatch": "PLZ passt nicht zu {{country}} ({{format}})",
       "countryMismatch": "PLZ {{zip}} passt nicht zu {{country}} ({{format}})",
       "countryMismatchInline": "PLZ {{zip}} passt nicht zum neuen Land – Adresse zusammen ändern",
-      "format": { "AT": "4 Ziffern", "DE": "5 Ziffern" },
+      "format": {
+        "AT": "4 Ziffern",
+        "DE": "5 Ziffern"
+      },
       "editBlock": "Adresse zusammen ändern",
       "blockTitle": "Adresse ändern",
       "save": "Adresse speichern",
       "cancel": "Abbrechen"
     },
+    "contactMore": "Mehr",
+    "contactLess": "Weniger",
     "contactInformation": "Kontaktdaten",
     "neededForOrders": "Für Aufträge nötig",
     "addressIncomplete": "Unvollständig",

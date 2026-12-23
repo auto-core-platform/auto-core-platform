@@ -266,6 +266,19 @@ describe('palette create entries (shared with the phone Create button)', () => {
     }
   })
 
+  it.each(['Fehlteile', 'Fehlmenge', 'missing parts'])('WHEN %s is typed THEN Teilebedarf is found for purchasers only (AUT-2783)', async (query) => {
+    await ensureNamespaceLoaded('nav')
+    await changeUiLanguage(query === 'missing parts' ? 'en' : 'de')
+    try {
+      const found = (role: 'SALES' | 'ACCOUNTING') =>
+        getPaletteSections(context(role), query).flatMap((section) => hrefs(section))
+      expect(found('SALES')).toContain('/purchase-orders/shortages')
+      expect(found('ACCOUNTING')).not.toContain('/purchase-orders/shortages')
+    } finally {
+      await changeUiLanguage('de')
+    }
+  })
+
   it('offers Artikel anlegen to roles that manage inventory items, with the create dialog deep link (AUT-1446)', () => {
     const href = '/inventory?action=inventoryItem.create'
     expect(createHrefs('ADMIN')).toContain(href)

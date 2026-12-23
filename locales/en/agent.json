@@ -212,6 +212,14 @@
       "percent": "Discount",
       "reason": "Reason",
       "becomes": "becomes"
+    },
+    "warning": {
+      "title": "Warning",
+      "approveAnyway": "Apply anyway",
+      "confirmTitle": "Apply despite warning?",
+      "cancel": "Cancel",
+      "skipped_one": "Skipped with warning – check individually:",
+      "skipped_other": "{{count}} skipped with warning – check individually:"
     }
   },
   "rejectDialog": {
@@ -344,7 +352,15 @@
       "national_code": "National code"
     },
     "warnings": {
-      "mileage_decrease": "Mileage decreased compared to current recorded value"
+      "mileage_decrease": "Mileage decreased compared to current recorded value",
+      "vin_check": "VIN check digit does not match",
+      "duplicate_plate": "Another vehicle has the same plate",
+      "duplicate_owner_model": "Holder already has a matching vehicle",
+      "owner_gone": "Holder no longer exists – saved without",
+      "address_incomplete": "Address incomplete – needed for orders",
+      "duplicate_customer": "Possible duplicate: {{names}}",
+      "duplicate_customer_unnamed": "Possible duplicate customer",
+      "other": "Further warning – check details"
     }
   },
   "actionTypes": {

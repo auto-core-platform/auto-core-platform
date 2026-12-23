@@ -14,11 +14,13 @@ import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
 import { purchaseInvoiceOffsetOrderBy } from './purchase-invoice-offset-sort.js';
+import { SKONTO_DEADLINE_SORT } from './purchase-invoice-skonto-sort.js';
 import {
   assertValidPurchaseInvoiceDue,
   summarizePurchaseInvoices,
   type PurchaseInvoiceDueFilter,
 } from './purchase-invoice-due.js';
+import { fetchPurchaseInvoiceOffsetRows } from './purchase-invoice-offset-rows.js';
 import {
   PURCHASE_INVOICE_CANCEL_ERROR_CODES,
   PurchaseInvoiceLifecycleService,
@@ -27,7 +29,6 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import {
-  PURCHASE_INVOICE_LIST_LINES,
   toListRowWithPaymentSummary,
   withPaymentSummary,
 } from './purchase-invoice-payment.helpers.js';
@@ -759,10 +760,11 @@ export class PurchaseInvoiceService {
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     assertValidPurchaseInvoiceDue(due);
-    const orderBy = purchaseInvoiceOffsetOrderBy(
-      sortBy,
-      order === 'desc' ? 'desc' : 'asc',
-    );
+    const direction = order === 'desc' ? 'desc' : 'asc';
+    const orderBy =
+      sortBy === SKONTO_DEADLINE_SORT
+        ? null
+        : purchaseInvoiceOffsetOrderBy(sortBy, direction);
     const skip = (page - 1) * pageSize;
 
     const where = buildPurchaseInvoiceListWhere(tenantId, {
@@ -771,21 +773,16 @@ export class PurchaseInvoiceService {
       search,
       due,
     });
-
-    const [data, total] = await Promise.all([
-      this.prisma.purchaseInvoice.findMany({
-        where,
-        include: {
-          vendor: true,
-          payments: { where: { cancelled_at: null } },
-          lines: PURCHASE_INVOICE_LIST_LINES,
-        },
-        orderBy,
-        skip,
-        take: pageSize,
-      }),
-      this.prisma.purchaseInvoice.count({ where }),
-    ]);
+    const [data, total] = await fetchPurchaseInvoiceOffsetRows(this.prisma, {
+      tenantId,
+      where,
+      orderBy,
+      due,
+      sortBy,
+      order: direction,
+      skip,
+      take: pageSize,
+    });
 
     const pageCount = Math.ceil(total / pageSize);
 

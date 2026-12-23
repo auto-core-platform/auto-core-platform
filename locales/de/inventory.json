@@ -1094,7 +1094,9 @@
       "conflict": "Geändert. Liste aktualisiert.",
       "failed": "Speichern fehlgeschlagen.",
       "dotWarning": "DOT prüfen",
-      "multipleSets": "Mehrere Sätze",
+      "clarifySet": "Satz klären",
+      "chooseSet": "Diesen Satz wählen",
+      "setAssigned": "Satz zugeordnet",
       "widgetTitle": "Reifen vorbereiten",
       "openOfTotal": "{{open}} / {{total}} offen",
       "urgentCount": "{{count}} dringend",
@@ -1220,6 +1222,11 @@
       "suggest": "Nächstes freies Fach: {{bin}}",
       "loadFailed": "Fachbelegung konnte nicht geladen werden."
     },
+    "otherSet": {
+      "title": "Anderen Satz ausgeben?",
+      "body": "Für diesen Auftrag ist ein anderer Satz zugeordnet. Die Zuordnung wird entfernt.",
+      "confirm": "Trotzdem ausgeben"
+    },
     "outbound": {
       "title": "Auszulagernder Satz",
       "hintLabel": "Hinweis zum auszulagernden Satz",
@@ -1247,6 +1254,11 @@
       "submit": "Räderwechsel buchen",
       "success": "Räderwechsel gebucht",
       "failed": "Räderwechsel fehlgeschlagen",
+      "measure": "Abmontierte Räder messen",
+      "unmeasured": "Satz wird als noch nicht gemessen markiert",
+      "outgoingRequired": "Satz zum Ausgeben wählen",
+      "checkPending": "Satz wird geprüft …",
+      "checkFailed": "Satz konnte nicht geprüft werden",
       "unconfirmed": "Nicht bestätigt. Erneut buchen: nichts wird doppelt erfasst."
     }
   },

@@ -509,6 +509,16 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'CustomerConsentController.getConsentTexts': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerConsentController.recordGrants': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'CustomerPrivacyDeclarationController.create': op(
     'customer.privacy.signature.request',
     BACK_OFFICE,

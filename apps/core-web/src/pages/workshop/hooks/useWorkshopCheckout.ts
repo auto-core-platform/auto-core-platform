@@ -15,7 +15,7 @@ import {
 import { customerBlockOf, type CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { buildIssueDialogProps, resolveIssueDialogTotals, useIssueConfirmState } from './useIssueConfirmState'
-import { getCheckoutCapabilities, getDraftBlockReason } from './useWorkshopCheckout.logic'
+import { getCheckoutCapabilities, getDraftBlockReason, hasAnyOrderInvoice } from './useWorkshopCheckout.logic'
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
 import { useOrderCostBearerView } from './useOrderCostBearerView'
 import { useCheckoutDiscountPersistence } from './useCheckoutDiscountPersistence'
@@ -51,6 +51,7 @@ export function useWorkshopCheckout({
     taskLineItemOverrides,
     lineDiscountOverrides: discounts.lineDiscountOverrides,
     fetchedInvoice: fetchedInvoice ?? null,
+    billedLineItemIds: order?.billedLineItemIds,
     isCheckoutView: isCheckoutOpen,
   })
 
@@ -70,7 +71,8 @@ export function useWorkshopCheckout({
   } = calculations
 
   const isLocked = order?.status === 'INVOICED'
-  const hasLinkedInvoice = !!activeInvoiceId
+  // Any invoice of the order, credited or not: the server then keeps its tasks (no delete).
+  const hasLinkedInvoice = hasAnyOrderInvoice(activeInvoiceId, order)
   const discountSave = useCheckoutDiscountPersistence({
     invoiceId: activeInvoiceId,
     fetchedInvoice,
@@ -94,6 +96,7 @@ export function useWorkshopCheckout({
     isLocked,
     isCreateDraftPending: createDraftInvoice.isPending,
     isIssuePending: issueInvoice.isPending,
+    isCredited: order?.invoices?.some((invoice) => !!invoice.fully_credited_at),
   })
 
   const draftBlockReason = getDraftBlockReason({ orderStatus: order?.status, activeInvoiceId, tasks })

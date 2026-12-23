@@ -417,7 +417,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
 
   return (
     <Tabs value={activeTab} onValueChange={handleTabChange}>
-      <TabsList className='flex h-auto min-h-9 w-full max-w-full flex-wrap gap-1 max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:[scrollbar-width:thin] max-sm:[&_[role=tab]]:min-h-11 max-sm:[&_[role=tab]]:shrink-0'>
+      <TabsList className='flex h-auto min-h-9 w-full max-w-full flex-wrap gap-1 max-lg:[&_[role=tab]]:min-h-11 max-sm:justify-start max-sm:[&_[role=tab]]:px-2 max-sm:[&_[role=tab]]:text-xs'>
         <TabsTrigger value='activity'>{t('detail.tabs.activity')}</TabsTrigger>
         <TabsTrigger value='orders'>{t('detail.tabs.activeOrders')}</TabsTrigger>
         <TabsTrigger value='invoices'>{t('detail.tabs.invoices')}</TabsTrigger>
@@ -446,6 +446,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
         <CustomerConsentPanel
           customerId={customer.id}
           contactEmail={customer.email}
+          contactPhone={customer.phone}
           existingControllerLegalEntityIds={customer.communication_controller_legal_entity_ids}
         />
       </TabsContent>

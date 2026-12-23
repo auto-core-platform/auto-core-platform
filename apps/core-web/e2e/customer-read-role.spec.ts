@@ -4,6 +4,7 @@ import { createMockCustomer, createMockCustomerDetailResponse, createMockListRes
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
+import { openContactMore } from './utils/open-contact-more'
 import { DE_CUSTOMERS } from './helpers/de-customers'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
@@ -87,6 +88,7 @@ test.describe('Customer pages offer only what the role may do (AUT-2826)', () =>
       await page.setViewportSize({ width, height })
       const errors = trackErrors(page)
       const forbidden = await openAs(page, 'ACCOUNTING', `/customers/${ID}?tab=consent`)
+      await openContactMore(page)
       await expect(page.getByTestId('customer-payment-terms-readonly')).toBeVisible()
       await expect(page.getByRole('tab', { name: deCustomers.detail.tabs.activity, exact: true })).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByRole('tab', { name: deCustomers.consent.tab })).toHaveCount(0)

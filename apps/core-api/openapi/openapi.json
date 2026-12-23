@@ -4540,6 +4540,84 @@
         ]
       }
     },
+    "/api/customers/{id}/consent-texts": {
+      "get": {
+        "operationId": "CustomerConsentController_getConsentTexts",
+        "parameters": [
+          {
+            "name": "controller_legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentTextsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerConsent"
+        ]
+      }
+    },
+    "/api/customers/{id}/consent-grants": {
+      "post": {
+        "operationId": "CustomerConsentController_recordGrants",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordConsentGrantsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordConsentGrantsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerConsent"
+        ]
+      }
+    },
     "/api/public/consent-unsubscribe/{token}": {
       "post": {
         "operationId": "PublicCustomerConsentUnsubscribeController_unsubscribe",
@@ -11877,6 +11955,18 @@
             }
           },
           {
+            "name": "readyForPickup",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2849: `true` returns only finished or invoiced orders whose vehicle was not handed over yet. Orders invoiced before handover tracking started count as collected.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "scheduledBefore",
             "required": false,
             "in": "query",
@@ -12031,6 +12121,18 @@
             "required": false,
             "in": "query",
             "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
+            "name": "readyForPickup",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2849: `true` returns only finished or invoiced orders whose vehicle was not handed over yet. Orders invoiced before handover tracking started count as collected.",
             "schema": {
               "type": "string",
               "enum": [
@@ -12509,6 +12611,37 @@
           }
         },
         "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/supplementary-billing": {
+      "post": {
+        "operationId": "WorkshopController_startSupplementaryBilling",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplementaryBillingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reopen an invoiced order to bill new lines on an additional invoice (AUT-4049)",
         "tags": [
           "Workshop"
         ]
@@ -21256,10 +21389,19 @@
         "operationId": "LaborPackageController_applicable",
         "parameters": [
           {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "Number of fitting packages to skip (next page).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Matches code or name.",
+            "description": "Every word matches code or name; an exact code comes first.",
             "schema": {
               "type": "string"
             }
@@ -38697,6 +38839,12 @@
             "nullable": true,
             "example": "2.00"
           },
+          "skonto_amount": {
+            "type": "string",
+            "nullable": true,
+            "example": "2.00",
+            "description": "Skonto still to be had while the deadline runs (list rows only); null after a payment."
+          },
           "total_amount": {
             "type": "string",
             "example": "100.00"
@@ -41129,6 +41277,142 @@
           "occurred_at",
           "source",
           "revision"
+        ]
+      },
+      "ConsentTextDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose",
+          "channel",
+          "text"
+        ]
+      },
+      "ConsentTextsResponseDto": {
+        "type": "object",
+        "properties": {
+          "templateVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null when no privacy declaration is published."
+          },
+          "textVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "texts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentTextDto"
+            }
+          }
+        },
+        "required": [
+          "templateVersionId",
+          "textVersion",
+          "texts"
+        ]
+      },
+      "ConsentGrantPairDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          }
+        },
+        "required": [
+          "purpose",
+          "channel"
+        ]
+      },
+      "RecordConsentGrantsDto": {
+        "type": "object",
+        "properties": {
+          "controller_legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_revision": {
+            "type": "number"
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "template_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentGrantPairDto"
+            }
+          }
+        },
+        "required": [
+          "expected_revision",
+          "idempotency_key",
+          "template_version_id",
+          "grants"
+        ]
+      },
+      "RecordConsentGrantsResponseDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number"
+          },
+          "recorded": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "revision",
+          "recorded"
         ]
       },
       "PushPlatform": {
@@ -54201,6 +54485,21 @@
           "requester"
         ]
       },
+      "WorkshopInvoiceCreditNoteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "credit_number": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
       "WorkshopInvoiceSummaryDto": {
         "type": "object",
         "properties": {
@@ -54233,6 +54532,19 @@
               "GOODWILL",
               "INTERNAL"
             ]
+          },
+          "fully_credited_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "AUT-4049: set when credit notes cover the whole invoice; the order can then be billed again."
+          },
+          "creditNotes": {
+            "description": "AUT-4049: finalized credit notes of this invoice.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopInvoiceCreditNoteDto"
+            }
           }
         },
         "required": [
@@ -54614,6 +54926,17 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
             }
+          },
+          "billedLineItemIds": {
+            "description": "AUT-4049: lines already on an invoice of an earlier billing round; the next invoice leaves them out.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "billing_round": {
+            "type": "number",
+            "description": "AUT-4049: raised when a full credit note or a supplementary billing reopened the order."
           },
           "loanerBooking": {
             "nullable": true,
@@ -55050,6 +55373,24 @@
             "description": "Staff message added to the cancellation email."
           }
         }
+      },
+      "SupplementaryBillingResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ]
       },
       "CreateWorkshopTaskDto": {
         "type": "object",
@@ -65863,7 +66204,7 @@
           },
           "hasMore": {
             "type": "boolean",
-            "description": "More matches exist; narrow with search."
+            "description": "More fitting packages exist; load them with offset."
           }
         },
         "required": [
@@ -75696,6 +76037,10 @@
           },
           "apply_failure_code": {
             "type": "string"
+          },
+          "undo_open": {
+            "type": "number",
+            "description": "Partially undone imports only: records the last undo run left in place."
           }
         },
         "required": [
@@ -77089,10 +77434,19 @@
           "setSource": {
             "type": "string",
             "enum": [
+              "ASSIGNED",
               "ORDER_LINK",
               "SEASON",
               "ALL_STORED"
             ]
+          },
+          "needsSetChoice": {
+            "type": "boolean",
+            "description": "Several sets fit and none is assigned (or the assigned one left storage): the set is to be clarified."
+          },
+          "setAssignable": {
+            "type": "boolean",
+            "description": "The order accepts an outgoing set assignment (customer job)."
           },
           "prepared": {
             "type": "boolean"
@@ -77112,6 +77466,8 @@
           "season",
           "dotWarning",
           "setSource",
+          "needsSetChoice",
+          "setAssignable",
           "prepared"
         ]
       },
@@ -77509,6 +77865,30 @@
             "minimum": 0,
             "maximum": 9999999
           },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Note of the check-out, e.g. a released safety warning."
+          },
+          "wheels": {
+            "description": "Measurement of the removed set, recorded with its check-in.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateTyreWheelDto"
+            }
+          },
+          "weightClass": {
+            "type": "string",
+            "enum": [
+              "UP_TO_3500_KG",
+              "OVER_3500_KG"
+            ],
+            "description": "Weight class for `wheels`; defaults to UP_TO_3500_KG."
+          },
+          "billStorageFee": {
+            "type": "boolean",
+            "description": "Puts the storage fee for the removed set on workshopOrderId (needs a configured fee)."
+          },
           "incomingId": {
             "type": "string"
           },
@@ -77522,6 +77902,10 @@
                 "$ref": "#/components/schemas/TyreRimType"
               }
             ]
+          },
+          "confirmOtherSet": {
+            "type": "boolean",
+            "description": "Hands out outgoingId although another set is assigned to workshopOrderId."
           }
         },
         "required": [
@@ -77630,6 +78014,10 @@
           },
           "workshopOrderId": {
             "type": "string"
+          },
+          "confirmOtherSet": {
+            "type": "boolean",
+            "description": "Check-out only: hands out this set although another one is assigned to workshopOrderId."
           },
           "employeeId": {
             "type": "string"
