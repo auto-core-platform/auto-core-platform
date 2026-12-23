@@ -34,6 +34,7 @@ import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
 import { AttendanceViewSwitch } from '@/components/hr/AttendanceViewSwitch'
 import { MonthAttendanceSection } from '@/components/hr/MonthAttendanceSection'
+import { MyAttendanceSection } from '@/components/hr/MyAttendanceSection'
 import { TeamAttendanceOverview } from '@/components/hr/TeamAttendanceOverview'
 import { DataTable } from '@/components/data-table/DataTable'
 import { getAttendanceCsvFileName } from './attendance-csv-file-name'
@@ -764,6 +765,16 @@ function TodayTimelineSection({ events, summary, timezone, t }: { events: readon
   )
 }
 
+/** The non-manager view: today's timeline and the own past days (AUT-3021). */
+function OwnAttendance(props: { events: readonly AttendanceEvent[]; summary: HrClockResponse['summary'] | undefined; timezone: string; t: TFunction<'hr'> }) {
+  return (
+    <>
+      <TodayTimelineSection {...props} />
+      <MyAttendanceSection today={getTenantLocalToday(props.events, props.timezone)} timezone={props.timezone} />
+    </>
+  )
+}
+
 type ClockPageContentProps = {
   t: TFunction<'hr'>
   hasOwnClock: boolean
@@ -815,7 +826,7 @@ function ClockPageContent({
 
   return (
     <>
-      {hasOwnClock && !isManager ? <TodayTimelineSection events={todayEvents} summary={todaySummary} timezone={timezone} t={t} /> : null}
+      {hasOwnClock && !isManager ? <OwnAttendance events={todayEvents} summary={todaySummary} timezone={timezone} t={t} /> : null}
 
       {isManager ? (
         <ManagerAttendanceView

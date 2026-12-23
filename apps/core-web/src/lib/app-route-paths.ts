@@ -93,6 +93,7 @@ export const INVENTORY_ITEM_ALIAS_PATH = '/inventory/:itemId' as const
 export const MECHANIC_ROUTE_PATHS = {
   queue: '/mechanic/queue',
   leave: '/mechanic/leave',
+  times: '/mechanic/times',
   taskDetail: '/mechanic/tasks/:taskId',
   root: '/mechanic',
 } as const

@@ -61,6 +61,8 @@ export const hrKeys = {
   attendance: (from: string, to: string, employeeId?: string) =>
     [...hrKeys.all, 'attendance', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
   attendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'attendance-day-totals', from, to] as const,
+  myAttendance: (from: string, to: string) => [...hrKeys.all, 'me-attendance', from, to] as const,
+  myAttendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'me-attendance-day-totals', from, to] as const,
   attendanceSummary: (day: string, employeeId: string) =>
     [...hrKeys.all, 'attendance-summary', day, employeeId] as const,
   employeeClock: (employeeId: string | null) =>
@@ -192,6 +194,28 @@ export function useHrAttendanceDayTotals(from: string, to: string, options: { li
       const params = new URLSearchParams({ from, to })
       const response = await fetchWithAuth(withQuery(`${HR_API}/attendance/day-totals`, params))
       return parseHrResponse<AttendanceDayTotals[]>(response)
+    },
+    refetchInterval: options.live ? RUNNING_REFETCH_MS : false,
+  })
+}
+
+/** Own events (AUT-3021): the server takes the person from the session. */
+export function useHrMyAttendance(from: string, to: string) {
+  return useQuery<AttendanceEvent[], HrApiError>({
+    queryKey: hrKeys.myAttendance(from, to),
+    queryFn: async () => {
+      const params = new URLSearchParams({ from, to })
+      return parseHrResponse<AttendanceEvent[]>(await fetchWithAuth(withQuery(`${HR_API}/me/attendance`, params)))
+    },
+  })
+}
+
+export function useHrMyAttendanceDayTotals(from: string, to: string, options: { live?: boolean } = {}) {
+  return useQuery<AttendanceDayTotals[], HrApiError>({
+    queryKey: hrKeys.myAttendanceDayTotals(from, to),
+    queryFn: async () => {
+      const params = new URLSearchParams({ from, to })
+      return parseHrResponse<AttendanceDayTotals[]>(await fetchWithAuth(withQuery(`${HR_API}/me/attendance/day-totals`, params)))
     },
     refetchInterval: options.live ? RUNNING_REFETCH_MS : false,
   })

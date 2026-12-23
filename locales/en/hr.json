@@ -375,7 +375,15 @@
       },
       "unknownEmployee": "Former employee"
     },
-    "addShift": "Add shift"
+    "addShift": "Add shift",
+    "myTimes": {
+      "title": "My times",
+      "days": "My days",
+      "total": "Month total",
+      "empty": "No times in this month.",
+      "hintLabel": "About my times",
+      "hint": "Read only. The office corrects missing or wrong punches."
+    }
   },
   "punchBar": {
     "clockIn": "Come to work",

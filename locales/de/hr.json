@@ -375,7 +375,15 @@
       },
       "unknownEmployee": "Ehemaliger Mitarbeiter"
     },
-    "addShift": "Schicht nachtragen"
+    "addShift": "Schicht nachtragen",
+    "myTimes": {
+      "title": "Meine Zeiten",
+      "days": "Meine Tage",
+      "total": "Monatssumme",
+      "empty": "Keine Zeiten in diesem Monat.",
+      "hintLabel": "Hinweis zu meinen Zeiten",
+      "hint": "Nur zum Ansehen. Fehlende oder falsche Stempelungen korrigiert das Büro."
+    }
   },
   "punchBar": {
     "clockIn": "Kommen",

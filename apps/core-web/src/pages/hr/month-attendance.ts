@@ -24,6 +24,13 @@ export type MonthEmployeeRow = {
   days: MonthDay[]
 }
 
+/** First and last day of a month (`YYYY-MM`). */
+export function monthRange(month: string) {
+  const [year, monthNumber] = month.split('-').map(Number)
+  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
+  return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, '0')}` }
+}
+
 const byTime = (a: AttendanceEvent, b: AttendanceEvent) =>
   new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime()
 

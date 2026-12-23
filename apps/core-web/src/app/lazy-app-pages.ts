@@ -93,6 +93,7 @@ export const HrEmployeesPage = lazyWithRetry(() => import('@/pages/hr/HrEmployee
 export const HrClockPage = lazyWithRetry(() => import('@/pages/hr/HrClockPage'))
 export const HrLeavePage = lazyWithRetry(() => import('@/pages/hr/HrLeavePage'))
 export const MechanicQueuePage = lazyWithRetry(() => import('@/pages/mechanic/MechanicQueuePage'))
+export const MechanicTimesPage = lazyWithRetry(() => import('@/pages/mechanic/MechanicTimesPage'))
 export const MechanicLeavePage = lazyWithRetry(() => import('@/pages/mechanic/MechanicLeavePage'))
 export const MechanicTaskDetailPage = lazyWithRetry(() => import('@/pages/mechanic/MechanicTaskDetailPage'))
 export const MechanicTyreReportPage = lazyWithRetry(() => import('@/pages/mechanic/MechanicTyreReportPage'))

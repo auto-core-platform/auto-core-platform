@@ -26,6 +26,7 @@ import {
   CreateHrAttendanceDto,
   CreateHrAttendanceShiftDto,
   QueryHrAttendanceDto,
+  QueryMyAttendanceDto,
   QueryHrAttendanceSummaryDto,
   AttendanceDayTotalsDto,
 } from './dto/hr-attendance.dto.js';
@@ -108,6 +109,31 @@ export class HrController {
   @ApiResponse({ status: 201, type: PunchResponseDto })
   async punch(@Body() dto: PunchClockDto): Promise<PunchResponseDto> {
     return this.attendance.punchMe(dto.type, dto.note);
+  }
+
+  @Get('me/attendance')
+  @MechanicAccessible()
+  @ApiOperation({
+    summary: 'Get my own attendance events for a date range (max 31 days)',
+  })
+  @ApiResponse({ status: 200, type: [AttendanceEventResponseDto] })
+  async myAttendance(
+    @Query() query: QueryMyAttendanceDto,
+  ): Promise<AttendanceEventResponseDto[]> {
+    return this.attendance.getMyAttendance(query);
+  }
+
+  @Get('me/attendance/day-totals')
+  @MechanicAccessible()
+  @ApiOperation({
+    summary:
+      'Get my own work, break and doctor totals per local day for a date range (max 31 days)',
+  })
+  @ApiResponse({ status: 200, type: [AttendanceDayTotalsDto] })
+  async myAttendanceDayTotals(
+    @Query() query: QueryMyAttendanceDto,
+  ): Promise<AttendanceDayTotalsDto[]> {
+    return this.attendance.getMyAttendanceDayTotals(query);
   }
 
   @Get('attendance')

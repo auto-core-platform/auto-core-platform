@@ -53,7 +53,10 @@
     "punchTitle": "Zeiterfassung",
     "punchUnavailable": "Zeiterfassung ist nicht verfügbar.",
     "punchLoading": "Zeiterfassung wird geladen …",
-    "tyrePrepare": "Reifen"
+    "tyrePrepare": "Reifen",
+    "punchToday": "Heute {{work}} · Pause {{pause}}",
+    "punchTodaySince": "Heute {{work}} · Pause {{pause}}, seit {{time}}",
+    "myTimes": "Meine Zeiten"
   },
   "install": {
     "installApp": "App installieren",
@@ -342,7 +345,8 @@
     "login": "Anmelden",
     "notFound": "Seite nicht gefunden",
     "tyrePrepare": "Reifen vorbereiten",
-    "mechanicLeave": "Mein Urlaub"
+    "mechanicLeave": "Mein Urlaub",
+    "mechanicTimes": "Meine Zeiten"
   },
   "tenantContextMismatch": {
     "title": "Anderes Autohaus aktiv",

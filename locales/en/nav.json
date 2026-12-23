@@ -53,7 +53,10 @@
     "punchTitle": "Time clock",
     "punchUnavailable": "Time clock is not available.",
     "punchLoading": "Loading time clock …",
-    "tyrePrepare": "Tyres"
+    "tyrePrepare": "Tyres",
+    "punchToday": "Today {{work}} · Break {{pause}}",
+    "punchTodaySince": "Today {{work}} · Break {{pause}}, since {{time}}",
+    "myTimes": "My times"
   },
   "install": {
     "installApp": "Install app",
@@ -342,7 +345,8 @@
     "login": "Sign in",
     "notFound": "Page not found",
     "tyrePrepare": "Prepare tyres",
-    "mechanicLeave": "My leave"
+    "mechanicLeave": "My leave",
+    "mechanicTimes": "My times"
   },
   "tenantContextMismatch": {
     "title": "Different dealership active",
