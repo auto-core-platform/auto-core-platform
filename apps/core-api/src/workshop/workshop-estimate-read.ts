@@ -145,8 +145,10 @@ export async function readWorkshopEstimate(
     ? await overruns.observe(scope.tenantId, approved.id, warning)
     : null;
 
-  const customerSendBlockers = collectEstimateCustomerSendBlockers(
-    collectEstimateSourceLines(order.tasks),
+  const sourceLines = collectEstimateSourceLines(order.tasks);
+  const customerSendBlockers = collectEstimateCustomerSendBlockers(sourceLines);
+  const { total_gross: liveTotalGross } = buildWorkshopEstimateTotals(
+    buildWorkshopEstimateLines(sourceLines, undefined, shopSupplies),
   );
 
   // The same computation as the estimates list, so the order page and the list never disagree (AUT-2719).
@@ -166,6 +168,7 @@ export async function readWorkshopEstimate(
     deviation,
     sendEnabled: isCustomerEstimateSendEnabled(),
     thresholdPct,
+    liveTotalGross,
     customerSendBlockers,
   });
 }

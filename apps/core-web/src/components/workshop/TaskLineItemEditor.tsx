@@ -365,6 +365,7 @@ function LaborLineDetails({ item, readOnly, tw, lineError, updateLaborActualHour
               onCommit={(hours) => updateLaborActualHours(item.id, hours)}
               serverError={lineError.fieldError(item.id, 'actualHours')}
               refusedValue={lineError.refusedValue(item.id, 'actualHours')}
+              onRevert={lineError.dismiss}
             />
           </div>
         )}
@@ -418,6 +419,7 @@ function QtyCell({ item, readOnly, tw, lineError, popped, updateLineItemQuantity
             onCommit={(qty) => qty !== null && updateLineItemQuantity(item.id, qty)}
             serverError={lineError.fieldError(item.id, 'qty')}
             refusedValue={lineError.refusedValue(item.id, 'qty')}
+            onRevert={lineError.dismiss}
           />
         </motion.div>
       )}
@@ -515,6 +517,7 @@ function TaskLineItemRow({
             onCommit={(price) => price !== null && updateLineItemUnitPrice(item.id, price)}
             serverError={lineError.fieldError(item.id, 'unitPrice')}
             refusedValue={lineError.refusedValue(item.id, 'unitPrice')}
+            onRevert={lineError.dismiss}
           />
         )}
       </TableCell>

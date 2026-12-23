@@ -75,8 +75,10 @@ export function useRotateWebhookEndpoint() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...webhookEndpointKeys.all, 'rotate'],
-    mutationFn: (id: string) =>
-      postJson<WebhookEndpointWithSecret>(`/api/webhook-endpoints/${id}/rotate`, i18n.t('settings:webhooks.toast.rotateFailed')),
+    mutationFn: ({ id, invalidatePreviousSecret }: { id: string; invalidatePreviousSecret: boolean }) =>
+      postJson<WebhookEndpointWithSecret>(`/api/webhook-endpoints/${id}/rotate`, i18n.t('settings:webhooks.toast.rotateFailed'), {
+        invalidatePreviousSecret,
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: webhookEndpointKeys.all })
     },
