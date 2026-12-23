@@ -148,7 +148,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
       await expect(sheet.getByRole('heading', { name: 'Zeiterfassung – Lukas Hofer' })).toBeVisible();
       const signOut = sheet.getByRole('button', { name: 'Abmelden' });
       await expect(signOut).toBeInViewport();
-      expect((await signOut.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+      await expect.poll(async () => Math.round((await signOut.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
       await testInfo.attach(`mechanic-punch-sheet-person-de-${viewport.width}`, {
         body: await page.screenshot({ animations: 'disabled' }),
         contentType: 'image/png',
