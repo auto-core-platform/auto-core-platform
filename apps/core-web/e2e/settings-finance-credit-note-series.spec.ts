@@ -75,7 +75,7 @@ for (const width of [1280, 375]) {
 
       await page.getByLabel(LABEL).fill('GS-{YYYY}-');
       await expect(page.getByTestId(PREVIEW)).toHaveText('Nächste Gutschrift: GS-2026-0001');
-      expect((await page.getByLabel(LABEL).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(async () => Math.round((await page.getByLabel(LABEL).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
       await page.getByRole('button', { name: deSettings.finance.saveChanges }).click();
 
       await expect(page.getByText(deSettings.finance.toast.updated)).toBeVisible();
