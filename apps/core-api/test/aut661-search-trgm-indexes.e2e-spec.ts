@@ -111,6 +111,21 @@ describe('AUT-661 pg_trgm and GIN trigram indexes (e2e)', () => {
     if (app) {
       try {
         if (tenant) {
+          // The audited deleteMany of the graph cleanup cannot remove thousands of seeded rows within the 5 s
+          // transaction limit. Nothing references the bulk rows (the anchors are `trgm-*-0-*`), and they were
+          // inserted with raw SQL, so they are removed the same way.
+          for (const [table, prefix] of [
+            ['customers', 'trgm-cust'],
+            ['vehicles', 'trgm-veh'],
+            ['catalog_items', 'trgm-part'],
+          ]) {
+            await prisma.$executeRawUnsafe(
+              `DELETE FROM "${table}" WHERE "tenant_id" = $1 AND "id" LIKE $2 AND "id" NOT LIKE $3`,
+              tenant.tenantId,
+              `${prefix}-%`,
+              `${prefix}-0-%`,
+            );
+          }
           await cleanupTestTenantGraph(prisma, tenant.tenantId);
         }
       } finally {

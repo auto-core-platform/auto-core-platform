@@ -16,6 +16,8 @@ import {
   anonymizeBookingRequests,
   anonymizeImportRows,
 } from './customer-erasure-residue.js';
+import { getLoanerNow } from '../loaner-vehicles/loaner-clock.js';
+import { eraseCustomerLoanerData } from '../loaner-vehicles/loaner-erasure.helpers.js';
 import { asPlainRecord } from './custom-fields.validation.js';
 
 export interface Art15CustomFieldEntry {
@@ -414,7 +416,10 @@ export class CustomFieldsGdprService {
    * vehicles, clearing all custom_fields values so no shadow data survives deletion.
    * Works even when the custom_fields feature flag is OFF.
    */
-  async eraseCustomerPersonalData(customerId: string) {
+  async eraseCustomerPersonalData(
+    customerId: string,
+    options: { confirmOpenReservations?: boolean } = {},
+  ) {
     assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const actorUserId =
@@ -422,7 +427,17 @@ export class CustomFieldsGdprService {
 
     const existing = await this.prisma.customer.findFirst({
       where: { id: customerId, tenant_id: tenantId },
-      select: { id: true, email: true },
+      select: {
+        id: true,
+        email: true,
+        company_name: true,
+        first_name: true,
+        last_name: true,
+        address_street: true,
+        address_zip: true,
+        address_city: true,
+        address_country: true,
+      },
     });
     if (!existing) {
       throw new NotFoundException(`Customer with ID ${customerId} not found`);
@@ -480,6 +495,23 @@ export class CustomFieldsGdprService {
         if (await this.isCustomerErased(tenantId, customerId, tx)) {
           throw new CustomerAlreadyErasedError();
         }
+
+        // Refuses while a loaner is out; keeps the driver data for authority inquiries (AUT-3987).
+        await eraseCustomerLoanerData(tx, {
+          tenantId,
+          customerId,
+          driver: {
+            company_name: existing.company_name,
+            first_name: existing.first_name,
+            last_name: existing.last_name,
+            address_street: existing.address_street,
+            address_zip: existing.address_zip,
+            address_city: existing.address_city,
+            address_country: existing.address_country,
+          },
+          confirmOpenReservations: options.confirmOpenReservations === true,
+          now: getLoanerNow(),
+        });
 
         // Open signature requests end here; a new one for this customer is refused afterwards (AUT-2818).
         await this.signatureRequests.cancelOpenInTx(

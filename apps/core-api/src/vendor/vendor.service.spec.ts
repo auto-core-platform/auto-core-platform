@@ -39,6 +39,7 @@ describe('VendorService', () => {
     },
     auditLog: {
       findMany: jest.fn(),
+      findFirst: jest.fn(),
     },
     tenantMember: {
       findMany: jest.fn().mockResolvedValue([]),
@@ -297,6 +298,13 @@ describe('VendorService', () => {
 
       await expect(
         service.update('v-1', { iban: 'AT611904300234573201' }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      // A wrong guess must not answer with the edit conflict.
+      await expect(
+        service.update('v-1', {
+          iban: 'AT611904300234573201',
+          expected: { iban: 'DE89370400440532013000' },
+        }),
       ).rejects.toBeInstanceOf(ForbiddenException);
       await expect(
         service.create({ ...base, bic: 'BKAUATWW' }),
@@ -1127,6 +1135,70 @@ describe('VendorService', () => {
       const [untouched, cleared] = mockPrisma.vendor.update.mock.calls;
       expect(untouched[0].data.own_customer_number).toBeUndefined();
       expect(cleared[0].data.own_customer_number).toBeNull();
+    });
+  });
+
+  describe('concurrent edits (AUT-3701)', () => {
+    const updatedAt = new Date();
+    const row = {
+      id: 'v-1',
+      iban: 'DE89370400440532013000',
+      skonto_percent: null,
+      updatedAt,
+    };
+    const stale = {
+      iban: 'AT611904300234573201',
+      expected: { iban: 'GB82WEST12345698765432' },
+    };
+
+    it('answers 409 naming the actor of the same tenant and does not write', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(row);
+      mockPrisma.auditLog.findFirst.mockResolvedValue({ actor_user_id: 'u1' });
+      mockPrisma.tenantMember.findMany.mockResolvedValue([
+        { user: { firebaseUid: 'u1', email: 'acc@example.test' } },
+      ]);
+
+      const error = await service
+        .update('v-1', stale)
+        .catch((e: unknown) => e as ConflictException);
+
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'VENDOR_CHANGED_CONFLICT',
+        fields: 'iban',
+        changedBy: 'acc@example.test',
+      });
+      expect(
+        mockPrisma.auditLog.findFirst.mock.calls[0][0].where,
+      ).toMatchObject({ tenant_id: 'tenant-1', entity_id: 'v-1' });
+      expect(mockPrisma.vendor.update).not.toHaveBeenCalled();
+    });
+
+    it('guards the write with the tenant and the row version it checked', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(row);
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await service.update('v-1', { bic: 'BKAUATWW', expected: { bic: null } });
+
+      const arg = mockPrisma.vendor.update.mock.calls[0][0];
+      expect(arg.where).toEqual({
+        id: 'v-1',
+        tenant_id: 'tenant-1',
+        updatedAt,
+      });
+      expect(arg.data.iban).toBeUndefined();
+    });
+
+    it('re-checks against the new row when it changed between read and write', async () => {
+      mockPrisma.vendor.findFirst
+        .mockResolvedValueOnce({ ...row, bic: null })
+        .mockResolvedValueOnce({ ...row, bic: 'GIBAATWW' });
+      mockPrisma.vendor.update.mockRejectedValueOnce({ code: 'P2025' });
+      mockPrisma.auditLog.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.update('v-1', { bic: 'BKAUATWW', expected: { bic: null } }),
+      ).rejects.toThrow(ConflictException);
+      expect(mockPrisma.vendor.update).toHaveBeenCalledTimes(1);
     });
   });
 });

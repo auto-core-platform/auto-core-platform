@@ -35,6 +35,7 @@ import {
 } from '../site/site.authorization.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { FiskalySignAtProvider } from './fiskaly-sign-at.types.js';
 import { FISKALY_SIGN_AT_PROVIDER } from './fiskaly-sign-at.types.js';
@@ -46,6 +47,7 @@ import {
 import {
   resolveSettlementAmount,
   assertSettlementInvoiceSlice,
+  fiscalisationBlocker,
 } from './settlement-snapshot.validation.js';
 import { hashSettlementRecordRequest } from './settlement-request-hash.js';
 import { SETTLEMENT_ERROR_CODES } from './settlement.constants.js';
@@ -87,6 +89,7 @@ export class SettlementService {
     private readonly dashboardRealtime: DashboardRealtimeService,
     @Inject(FISKALY_SIGN_AT_PROVIDER)
     private readonly fiskalyProvider: FiskalySignAtProvider,
+    private readonly permissions: PermissionResolver,
   ) {}
 
   async getSettlement(invoiceId: string) {
@@ -98,7 +101,7 @@ export class SettlementService {
         tenant_id: tenantId,
         id: invoice.legal_entity_id ?? '',
       },
-      select: { rksv_mode: true },
+      select: { rksv_mode: true, country_iso: true },
     });
     const site = await this.prisma.site.findFirst({
       where: { tenant_id: tenantId, id: siteId },
@@ -194,6 +197,10 @@ export class SettlementService {
       invoiceCredit: computeInvoiceCredit(
         computeInvoiceBalance(invoice),
       ).toFixed(2),
+      // AUT-4344: told before anyone types, not only on submit.
+      fiscalisationBlocker: legalEntity
+        ? fiscalisationBlocker(invoice.snapshot, legalEntity)
+        : null,
     };
     if (!bankPayments.length) return settlement;
     return {
@@ -204,7 +211,7 @@ export class SettlementService {
 
   async recordSettlement(invoiceId: string, dto: RecordSettlementDto) {
     const { tenantId, siteId } = await this.resolveScope();
-    await this.assertSettlementAccess(tenantId, siteId);
+    await this.assertSettlementAccess(tenantId, siteId, 'collect');
     const invoice = await this.loadInvoiceForSite(tenantId, siteId, invoiceId);
 
     const legalEntity = await this.prisma.legalEntity.findFirstOrThrow({
@@ -269,7 +276,7 @@ export class SettlementService {
       });
     }
 
-    assertSettlementInvoiceSlice(invoice);
+    assertSettlementInvoiceSlice(invoice, legalEntity);
 
     if (
       legalEntity.rksv_mode === RksvMode.OFF ||
@@ -1061,17 +1068,22 @@ export class SettlementService {
   private async assertSettlementAccess(
     tenantId: string,
     siteId: string,
-    mode: 'read' | 'write' = 'write',
+    mode: 'read' | 'collect' | 'manage' = 'manage',
   ) {
     const user = this.tenantContext.getAuthenticatedUser();
     // Role permissions are enforced by PermissionGuard (operation table) on
-    // the controllers; mutations additionally require a tenant admin role.
+    // the controllers. Collecting needs the member's record permission
+    // (AUT-3326); reconcile and cancel additionally need a tenant admin role.
     const allowed =
-      mode === 'read'
-        ? !!user
-        : !!user && (user.role === 'OWNER' || user.role === 'ADMIN');
+      mode === 'collect'
+        ? (await this.permissions.resolveUser(user))?.permissions.has(
+            'invoice.settlement.record',
+          ) === true
+        : mode === 'read'
+          ? !!user
+          : !!user && (user.role === 'OWNER' || user.role === 'ADMIN');
     if (!allowed) {
-      throw new ForbiddenException('Tenant admin access is required.');
+      throw new ForbiddenException('Settlement access is required.');
     }
     await assertSiteReadAccess(
       this.prisma,

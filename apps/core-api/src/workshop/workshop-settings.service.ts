@@ -12,19 +12,21 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
-import type {
-  LegalEntityCountry,
-  Site,
-  WorkshopOpeningHour,
-} from '@prisma/client';
+import type { Site, WorkshopOpeningHour } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   UpdateWorkshopSettingsDto,
   WorkshopOpeningHourDto,
+  SaveWorkshopSettingsResponseDto,
   WorkshopSettingsResponseDto,
 } from './dto/workshop-settings.dto.js';
+import { findSettingsSite } from '../site/settings-site.js';
+import {
+  unsavedSettings,
+  type SettingsCalendar,
+} from './workshop-unsaved-settings.js';
 import {
   DEFAULT_OPENING_HOURS,
   SLOT_MINUTES,
@@ -32,6 +34,8 @@ import {
   isOpenWindowValid,
   isValidIanaTimeZone,
 } from './workshop-hours.defaults.js';
+import { recalcChangedClosedWeekdays } from './workshop-closed-weekdays.js';
+import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 
 type SiteWithHours = Site & {
   openingHours: WorkshopOpeningHour[];
@@ -41,8 +45,7 @@ type SiteWithHours = Site & {
  * Tenant-singleton WorkshopSettings was replaced by per-site planner fields
  * (ADR-0022 / ruling 20, 56). The GET/PUT /api/workshop/settings routes keep
  * their shape but now read/write the authenticated user's active site. Legacy
- * single-site tenants get exactly one MAIN Site from the backfill migration, so
- * the existing planner/schedule/holiday code keeps working unchanged.
+ * single-site tenants got exactly one Site from the backfill migration.
  */
 @Injectable()
 export class WorkshopSettingsService {
@@ -50,6 +53,7 @@ export class WorkshopSettingsService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly holidayHooks: WorkshopHolidayChangeHooks,
   ) {}
 
   async getSettings(): Promise<WorkshopSettingsResponseDto> {
@@ -59,7 +63,7 @@ export class WorkshopSettingsService {
 
   async updateSettings(
     dto: UpdateWorkshopSettingsDto,
-  ): Promise<WorkshopSettingsResponseDto> {
+  ): Promise<SaveWorkshopSettingsResponseDto> {
     this.assertTenantAdminAccess();
     this.assertValidUpdate(dto);
 
@@ -103,99 +107,37 @@ export class WorkshopSettingsService {
       });
     });
 
-    return this.toResponse(updated);
+    const leaveRecalc = await recalcChangedClosedWeekdays(
+      this.holidayHooks,
+      updated.timezone,
+      existing.openingHours,
+      updated.openingHours,
+    );
+
+    return { ...this.toResponse(updated), leaveRecalc };
   }
 
   /**
-   * Resolves the tenant's MAIN Site (the default backfilled site). Creates a
-   * LegalEntity + MAIN Site lazily when the tenant has none so legacy tenants
-   * that never ran the backfill still work.
+   * Settings of the employee's, else (with `useActiveSite`) the user's, else
+   * the tenant's default site. Never creates a company or site (AUT-4345): a
+   * tenant without a site gets unsaved defaults.
    */
-  async getOrCreateSettings(tenantId: string): Promise<SiteWithHours> {
-    const existing = await this.prisma.site.findFirst({
-      where: { tenant_id: tenantId, code: 'MAIN' },
-      include: { openingHours: { orderBy: { weekday: 'asc' } } },
+  async readSettings(
+    tenantId: string,
+    options: { employeeId?: string; useActiveSite?: boolean } = {},
+  ): Promise<SettingsCalendar> {
+    const site = await findSettingsSite(this.prisma, tenantId, {
+      employeeId: options.employeeId,
+      siteId: options.useActiveSite
+        ? await this.siteContext.findSiteId()
+        : null,
     });
-
-    if (existing) {
-      if (!existing.is_active) {
-        throw new BadRequestException(
-          'The MAIN site is inactive and must be reactivated before workshop settings can be used.',
-        );
-      }
-      if (existing.openingHours.length === 7) {
-        return existing;
-      }
-      return this.ensureSevenOpeningHours(tenantId, existing);
+    if (!site) {
+      return unsavedSettings(this.prisma, tenantId);
     }
-
-    return this.prisma.$transaction(async (tx) => {
-      const tenant = await tx.tenant.findFirst({
-        where: { id: tenantId },
-        select: { name: true },
-      });
-
-      const legalEntity = await tx.legalEntity.create({
-        data: {
-          tenant_id: tenantId,
-          name: tenant?.name ?? 'Default',
-          country_iso: 'AT' satisfies LegalEntityCountry,
-          is_active: true,
-        },
-      });
-
-      const site = await tx.site.create({
-        data: {
-          tenant_id: tenantId,
-          legal_entity_id: legalEntity.id,
-          code: 'MAIN',
-          name: tenant?.name ?? 'Default',
-          timezone: 'Europe/Vienna',
-          slot_minutes: 30,
-          holiday_country_iso: 'AT',
-          is_active: true,
-        },
-      });
-
-      await tx.workshopOpeningHour.createMany({
-        data: DEFAULT_OPENING_HOURS.map((hour) => ({
-          tenant_id: tenantId,
-          site_id: site.id,
-          weekday: hour.weekday,
-          is_closed: hour.isClosed,
-          open_time: hour.openTime,
-          close_time: hour.closeTime,
-        })),
-        skipDuplicates: true,
-      });
-
-      await tx.storageLocation.createMany({
-        data: [
-          {
-            tenant_id: tenantId,
-            site_id: site.id,
-            code: 'TRANSIT',
-            name: 'In Transit',
-            type: 'in_transit',
-            is_system: true,
-          },
-          {
-            tenant_id: tenantId,
-            site_id: site.id,
-            code: 'LOT',
-            name: 'Vehicle Lot',
-            type: 'vehicle_lot',
-            is_system: false,
-          },
-        ],
-        skipDuplicates: true,
-      });
-
-      return tx.site.findFirstOrThrow({
-        where: { id: site.id },
-        include: { openingHours: { orderBy: { weekday: 'asc' } } },
-      });
-    });
+    return site.openingHours.length === 7
+      ? site
+      : this.ensureSevenOpeningHours(tenantId, site);
   }
 
   async getSettingsForSite(

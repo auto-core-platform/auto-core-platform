@@ -38,6 +38,21 @@ const searchFilter = (term: string): Prisma.LaborPackageWhereInput[] => [
   { code: { contains: term, mode: 'insensitive' } },
   { name: { contains: term, mode: 'insensitive' } },
 ];
+/** Every word must match code or name, in any order. */
+const wordFilters = (term: string): Prisma.LaborPackageWhereInput[] =>
+  term
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => ({ OR: searchFilter(word) }));
+/** Keeps the code order, except that the package whose code is the term leads. */
+function exactCodeFirst<T extends { code: string }>(
+  rows: T[],
+  term: string,
+): T[] {
+  const rank = (row: T) =>
+    row.code.toLowerCase() === term.toLowerCase() ? 0 : 1;
+  return [...rows].sort((a, b) => rank(a) - rank(b));
+}
 const trimOrNull = (value: string | null | undefined) =>
   value?.trim() ? value.trim() : null;
 
@@ -81,6 +96,7 @@ export class LaborPackageService {
   async applicable(
     vehicleId: string,
     search?: string,
+    offset = 0,
   ): Promise<ApplicableLaborPackagesResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const vehicle = await this.prisma.vehicle.findFirst({
@@ -95,7 +111,9 @@ export class LaborPackageService {
       tenantId,
       await this.siteContext.getSiteId(),
     );
-    const term = search?.trim();
+    const term = search?.trim() ?? '';
+    // No `take`: model and year are checked below, and the page is cut from the
+    // fitting packages only.
     const packages = await this.prisma.laborPackage.findMany({
       where: {
         tenant_id: tenantId,
@@ -107,13 +125,12 @@ export class LaborPackageService {
             OR: [{ valid_to: null }, { valid_to: { gte: today } }],
           },
         },
-        ...(term ? { AND: [{ OR: searchFilter(term) }] } : {}),
+        AND: wordFilters(term),
       },
       orderBy: { code: 'asc' },
-      take: APPLICABLE_LIMIT + 1,
       include: { versions: true },
     });
-    const items = packages.slice(0, APPLICABLE_LIMIT).flatMap((pkg) => {
+    const fitting = exactCodeFirst(packages, term).flatMap((pkg) => {
       const version = selectPackageVersion(pkg.versions, today, vehicle);
       return version
         ? [
@@ -128,7 +145,11 @@ export class LaborPackageService {
           ]
         : [];
     });
-    return { items, hasMore: packages.length > APPLICABLE_LIMIT };
+    const end = offset + APPLICABLE_LIMIT;
+    return {
+      items: fitting.slice(offset, end),
+      hasMore: fitting.length > end,
+    };
   }
 
   async create(dto: CreateLaborPackageDto): Promise<LaborPackageResponseDto> {

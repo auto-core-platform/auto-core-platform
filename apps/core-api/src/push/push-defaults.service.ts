@@ -7,6 +7,7 @@ import type {
   PushTeamMemberDto,
   UpdatePushRoleDefaultDto,
 } from './dto/push.dto.js';
+import { effectivePushEvents } from './push-effective-events.js';
 import { PUSH_DEFAULT_ROLES, PUSH_USER_EVENT_TYPES } from './push.constants.js';
 
 /**
@@ -85,7 +86,6 @@ export class PushDefaultsService {
       const preference = employee.user_id
         ? preferenceByUser.get(employee.user_id)
         : undefined;
-      const personal = preference?.customized === true;
       return {
         employeeId: employee.id,
         name: employee.name,
@@ -94,13 +94,9 @@ export class PushDefaultsService {
           ? withDevice.has(employee.user_id)
           : false,
         activeEvents: pickUserEvents(
-          personal
-            ? preference.enabled_events
-            : (defaultByRole.get(employee.role) ??
-                preference?.enabled_events ??
-                []),
+          effectivePushEvents(preference, defaultByRole.get(employee.role)),
         ),
-        source: personal ? 'PERSONAL' : 'ROLE_DEFAULT',
+        source: preference?.customized ? 'PERSONAL' : 'ROLE_DEFAULT',
       };
     });
   }

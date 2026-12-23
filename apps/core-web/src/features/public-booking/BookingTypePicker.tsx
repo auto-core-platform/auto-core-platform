@@ -1,19 +1,32 @@
 import { Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
 import { cn } from '@/lib/utils'
 import type { PublicBookingProfile } from '@/api/public-online-booking'
 
 type BookingTypePickerProps = {
   types: PublicBookingProfile['appointmentTypes']
   value: string | null
+  error?: string
   onChange: (typeId: string) => void
 }
 
 /** One selectable card per bookable type (a native radio inside, so keyboard and screen readers work as usual). */
-export function BookingTypePicker({ types, value, onChange }: BookingTypePickerProps) {
+export function BookingTypePicker({ types, value, error, onChange }: BookingTypePickerProps) {
   const { t } = useTranslation('workshop')
   return (
-    <div role='radiogroup' aria-label={t('publicBooking.typeGroup')} className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
+    <div
+      role='radiogroup'
+      aria-label={t('publicBooking.typeGroup')}
+      aria-required='true'
+      className='grid grid-cols-1 gap-2 sm:grid-cols-2'
+      {...fieldInvalidProps('booking-type-error', error)}
+    >
+      {error && (
+        <div className='sm:col-span-2'>
+          <FieldError id='booking-type-error' message={error} />
+        </div>
+      )}
       {types.map((type) => {
         const checked = value === type.id
         return (

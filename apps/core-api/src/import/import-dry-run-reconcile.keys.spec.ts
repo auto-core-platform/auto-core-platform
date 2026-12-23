@@ -102,4 +102,26 @@ describe('computeImportDryRunReconcileUnits (key components)', () => {
 
     expect(units.map((unit) => unit.replan_row_nos)).toEqual([[1, 600]]);
   });
+
+  it('links vendor rows that target one stored vendor across batches', async () => {
+    const prisma = prismaWithRows([
+      {
+        row_no: 1,
+        external_id: 'L1',
+        normalized_json: { target_vendor_id: 'vendor-1' },
+      },
+      {
+        row_no: 600,
+        external_id: 'L2',
+        normalized_json: { email_match: { vendor_id: 'vendor-1' } },
+      },
+    ]);
+    const units = await computeImportDryRunReconcileUnits(prisma as never, {
+      tenantId: 't',
+      jobId: 'j',
+      entityType: ImportEntityType.VENDOR,
+      batchSize: 500,
+    });
+    expect(units.map((unit) => unit.replan_row_nos)).toEqual([[1, 600]]);
+  });
 });

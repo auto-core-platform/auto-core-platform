@@ -183,6 +183,11 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
     const payload = { cost_bearer: 'WARRANTY', payer_customer_id: importerId };
     const anyId = randomUUID();
 
+    // AUT-4047: the cost bearer summary of an order needs invoice.read.
+    await api()
+      .get(`/api/invoices/workshop-orders/${anyId}/cost-bearers`)
+      .set('Authorization', tech)
+      .expect(403);
     await api()
       .get('/api/finance/cost-bearer-payers')
       .set('Authorization', tech)
@@ -326,5 +331,175 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
         .expect(403);
     }
     expect(await prisma.invoice.count({ where: { id: anyId } })).toBe(1);
+  });
+
+  const costBearers = (orderId: string) =>
+    asAdmin(api().get(`/api/invoices/workshop-orders/${orderId}/cost-bearers`));
+
+  it('AUT-4047: shows the amount per cost bearer before the drafts and their status afterwards', async () => {
+    await setFlag(true);
+    for (const cost_bearer of ['WARRANTY', 'GOODWILL']) {
+      await asAdmin(api().put('/api/finance/cost-bearer-payers'))
+        .send({ cost_bearer, payer_customer_id: importerId })
+        .expect(200);
+    }
+    const orderId = await completedOrder([
+      { unitPrice: 100 },
+      { costBearer: 'WARRANTY', unitPrice: 200 },
+      { costBearer: 'GOODWILL', unitPrice: 300 },
+      { costBearer: 'INTERNAL', unitPrice: 100 },
+    ]);
+
+    const before = await costBearers(orderId).expect(200);
+    expect(before.body).toMatchObject({
+      split_invoicing: true,
+      internal_net: '100.00',
+      groups: [
+        { cost_bearer: 'CUSTOMER', total_gross: '120.00' },
+        { cost_bearer: 'WARRANTY', total_gross: '240.00' },
+        { cost_bearer: 'GOODWILL', total_gross: '360.00' },
+      ],
+    });
+    expect(
+      await prisma.invoice.count({ where: { workshop_order_id: orderId } }),
+    ).toBe(0);
+
+    const draft = await createDraft(orderId).expect(201);
+    await asAdmin(api().patch(`/api/invoices/${draft.body.id}/issue`)).expect(
+      200,
+    );
+
+    // The order itself names every invoice with its number and status.
+    const after = await asAdmin(
+      api().get(`/api/workshop/orders/${orderId}`),
+    ).expect(200);
+    const invoices = after.body.invoices as Array<{
+      cost_bearer: string;
+      status: string;
+      draft_number?: string;
+    }>;
+    expect(invoices.map((i) => [i.cost_bearer, i.status]).sort()).toEqual([
+      ['CUSTOMER', 'ISSUED'],
+      ['GOODWILL', 'DRAFT'],
+      ['WARRANTY', 'DRAFT'],
+    ]);
+    expect(invoices.every((i) => Boolean(i.draft_number))).toBe(true);
+    const totals = await costBearers(orderId).expect(200);
+    expect(
+      (totals.body.groups as Array<{ total_gross: string }>).map(
+        (g) => g.total_gross,
+      ),
+    ).toEqual(['120.00', '240.00', '360.00']);
+  });
+
+  it('AUT-4047: a missing payer is reported in the summary instead of failing it', async () => {
+    await setFlag(true);
+    await prisma.costBearerPayer.deleteMany({
+      where: { cost_bearer: 'WARRANTY' },
+    });
+    const orderId = await completedOrder([
+      { costBearer: 'WARRANTY', unitPrice: 50 },
+    ]);
+    const res = await costBearers(orderId).expect(200);
+    expect(res.body.groups).toMatchObject([
+      { cost_bearer: 'WARRANTY', total_gross: '60.00', payer_missing: true },
+    ]);
+  });
+
+  it('AUT-4047: the summary of an unknown order is 404', async () => {
+    await costBearers(randomUUID()).expect(404);
+  });
+
+  /** Invoices one goodwill labor line and issues the customer and the payer invoice. */
+  async function issueGoodwillSplit(
+    qty: number,
+    unitPrice: number,
+    customerSharePct: number,
+  ) {
+    await setFlag(true);
+    await asAdmin(api().put('/api/finance/cost-bearer-payers'))
+      .send({ cost_bearer: 'GOODWILL', payer_customer_id: importerId })
+      .expect(200);
+    const orderId = await completedOrder([{ unitPrice }]);
+    const task = await prisma.workshopTask.findFirstOrThrow({
+      where: { workshop_order_id: orderId },
+      include: { line_items: true },
+    });
+    await prisma.workshopTaskLineItem.update({
+      where: { id: task.line_items[0].id },
+      data: {
+        quantity: qty,
+        cost_bearer: 'GOODWILL',
+        customer_share_pct: customerSharePct,
+      },
+    });
+    const draft = await createDraft(orderId).expect(201);
+    expect(draft.body.invoices).toHaveLength(2);
+    const ids = (draft.body.invoices as Array<{ id: string }>).map((i) => i.id);
+    for (const id of ids) {
+      await asAdmin(api().patch(`/api/invoices/${id}/issue`)).expect(200);
+    }
+    return prisma.invoice.findFirstOrThrow({ where: { id: ids[0] } });
+  }
+
+  /** KPI totals of the days around `around`, so that a run at midnight stays inside. */
+  async function kpiTotals(around: Date) {
+    const day = (offset: number) =>
+      new Date(around.getTime() + offset * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    const site = await prisma.site.findFirstOrThrow({
+      where: { tenant_id: tenantId },
+    });
+    const res = await asAdmin(api().get('/api/reports/workshop-kpis'))
+      .query({
+        siteId: site.id,
+        from: day(-1),
+        to: day(1),
+        groupBy: 'mechanic',
+      })
+      .expect(200);
+    return {
+      hours: Number(res.body.totals.sold_hours),
+      labor: Number(res.body.totals.labor_net_revenue),
+    };
+  }
+
+  it.each([
+    { qty: 2, unitPrice: 100, share: 50 },
+    { qty: 3, unitPrice: 99.99, share: 33 },
+  ])(
+    'AUT-3940: $qty h x $unitPrice with $share % customer share count $qty sold hours at the shop rate',
+    async ({ qty, unitPrice, share }) => {
+      const before = await kpiTotals(new Date());
+
+      const invoice = await issueGoodwillSplit(qty, unitPrice, share);
+      const after = await kpiTotals(invoice.date);
+
+      expect(after.hours - before.hours).toBeCloseTo(qty, 2);
+      expect(after.labor - before.labor).toBeCloseTo(qty * unitPrice, 2);
+    },
+  );
+
+  it('AUT-3940: a full credit on one of the two invoices keeps the order hours', async () => {
+    const before = await kpiTotals(new Date());
+    const invoice = await issueGoodwillSplit(2, 100, 50);
+    const draft = await asAdmin(
+      api().post(`/api/invoices/${invoice.id}/credit-notes`),
+    )
+      .send({
+        date: invoice.date.toISOString().slice(0, 10),
+        reason: 'Goodwill',
+        mode: 'FULL',
+      })
+      .expect(201);
+    await asAdmin(api().post(`/api/credit-notes/${draft.body.id}/finalize`))
+      .send({ expectedVersion: 1, idempotencyKey: randomUUID() })
+      .expect(201);
+
+    const after = await kpiTotals(invoice.date);
+
+    expect(after.hours - before.hours).toBeCloseTo(2, 2);
+    expect(after.labor - before.labor).toBeCloseTo(100, 2);
   });
 });

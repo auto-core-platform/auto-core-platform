@@ -34,8 +34,9 @@ async function mockVendor(page: Page, state: { iban: string | null; bic: string 
     if (route.request().method() === 'PUT') {
       const body = route.request().postDataJSON() as { iban?: string; bic?: string }
       puts.push(body)
-      state.iban = body.iban ? body.iban.replace(/\s+/g, '').toUpperCase() : null
-      state.bic = body.bic ? body.bic.toUpperCase() : null
+      // Only changed fields are sent (AUT-3701).
+      if ('iban' in body) state.iban = body.iban ? body.iban.replace(/\s+/g, '').toUpperCase() : null
+      if ('bic' in body) state.bic = body.bic ? body.bic.toUpperCase() : null
       history.unshift({
         field: 'iban',
         oldValue: null,

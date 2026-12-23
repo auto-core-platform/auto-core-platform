@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstFormIssue, isValidCode } from './booking-validation'
+import { formIssues, isValidCode } from './booking-validation'
 
 const CONTACT = {
   name: 'Erika Muster',
@@ -10,17 +10,22 @@ const CONTACT = {
   message: '',
 }
 
-describe('firstFormIssue', () => {
-  it('reports the first missing field in form order', () => {
-    expect(firstFormIssue(null, null, CONTACT)).toBe('type')
-    expect(firstFormIssue('t', null, CONTACT)).toBe('slot')
-    expect(firstFormIssue('t', 's', { ...CONTACT, name: ' ' })).toBe('name')
-    expect(firstFormIssue('t', 's', { ...CONTACT, email: 'not-an-email' })).toBe('email')
-    expect(firstFormIssue('t', 's', { ...CONTACT, plate: '' })).toBe('plate')
+describe('formIssues', () => {
+  it('reports every failing field at once, in form order', () => {
+    const empty = { ...CONTACT, name: ' ', email: 'not-an-email', plate: '', phone: 'abc' }
+    expect(formIssues(null, null, empty)).toEqual(['type', 'slot', 'name', 'email', 'plate', 'phone'])
   })
 
   it('accepts a complete form without the optional fields', () => {
-    expect(firstFormIssue('t', 's', CONTACT)).toBeNull()
+    expect(formIssues('t', 's', CONTACT)).toEqual([])
+  })
+
+  it.each(['+43 1 234567', '0664/123-45 67', '(01) 234567', '  '])('accepts the phone number "%s"', (phone) => {
+    expect(formIssues('t', 's', { ...CONTACT, phone })).toEqual([])
+  })
+
+  it.each(['abc', '12345', '0664.1234567', '+43 abc 123456'])('rejects the phone number "%s"', (phone) => {
+    expect(formIssues('t', 's', { ...CONTACT, phone })).toEqual(['phone'])
   })
 })
 

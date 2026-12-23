@@ -50,6 +50,24 @@ function computeUndoJobProgress(
   return { phase: 'undo', ...computeUndoProgress(worker) };
 }
 
+/**
+ * Rows an aborted apply wrote; the apply lock starts its totals at zero. Null
+ * for every other job: a failed dry run still carries its planned totals.
+ */
+function writtenCounts(
+  status: ImportJobStatus,
+  options: ImportJobOptionsPublicView,
+  totals: ImportJobTotals,
+): { create: number; update: number } | null {
+  if (
+    status !== ImportJobStatus.FAILED ||
+    readWorkerState(options)?.phase !== 'apply'
+  ) {
+    return null;
+  }
+  return { create: totals.create, update: totals.update };
+}
+
 export function serializeImportJob(
   job: ImportJobView,
   totals: ImportJobTotals,
@@ -76,6 +94,7 @@ export function serializeImportJob(
     mapping: job.mapping_json,
     options: publicOptions,
     totals,
+    written: writtenCounts(job.status, rawOptions, totals),
     progress,
     stalled,
     recovery_hint: stalled
@@ -112,9 +131,8 @@ export function serializeImportJobListItem(
   extras: { createdByName?: string | null; isCurrentSnapshot?: boolean } = {},
 ) {
   const totals = (job.totals_json ?? {}) as Partial<ImportJobTotals>;
-  const options = (job.options_json ?? {}) as ImportJobOptionsWithWorker & {
-    apply_failure_code?: string;
-  };
+  const options = (job.options_json ?? {}) as ImportJobOptionsWithWorker &
+    ImportJobOptionsWithUndo & { apply_failure_code?: string };
   const failureCode =
     job.status === ImportJobStatus.FAILED
       ? options.apply_failure_code
@@ -143,6 +161,9 @@ export function serializeImportJobListItem(
     undoable,
     is_current_snapshot: extras.isCurrentSnapshot ?? false,
     ...(failureCode ? { apply_failure_code: failureCode } : {}),
+    ...(job.status === ImportJobStatus.PARTIALLY_UNDONE && options.undo
+      ? { undo_open: options.undo.blocked }
+      : {}),
   };
 }
 
@@ -196,6 +217,24 @@ function escapeReportCell(value: string): string {
   return /[;,"\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
+/** Fills the `{{name}}` placeholders of a code's text from the stored issue params. */
+function reportMessage(
+  text: string,
+  params: Prisma.JsonValue | undefined,
+  locale: DisplayLanguage,
+): string {
+  if (!params || typeof params !== 'object' || Array.isArray(params)) {
+    return text;
+  }
+  return text.replace(/\{\{(\w+)\}\}/g, (placeholder, name: string) => {
+    const value = params[name];
+    if (typeof value !== 'string') return placeholder;
+    return name === 'quantity' && locale === 'de'
+      ? value.replace('.', ',')
+      : value;
+  });
+}
+
 function reportIssueCells(
   row: ImportErrorReportRow,
   options: ImportErrorReportOptions,
@@ -221,8 +260,10 @@ function reportIssueCells(
   const codes = issues.map((issue) =>
     typeof issue.code === 'string' ? issue.code : '',
   );
-  const messages = codes.map((code) =>
-    typeof copy.codes[code] === 'string' ? copy.codes[code] : copy.unknownError,
+  const messages = codes.map((code, index) =>
+    typeof copy.codes[code] === 'string'
+      ? reportMessage(copy.codes[code], issues[index].params, options.locale)
+      : copy.unknownError,
   );
   return [
     fields.join(' | '),

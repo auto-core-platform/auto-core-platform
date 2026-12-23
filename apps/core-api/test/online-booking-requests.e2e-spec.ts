@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { OnlineBookingRequestService } from '../src/online-booking/online-booking-request.service.js';
 import {
@@ -13,6 +13,10 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { WorkshopPlannerService } from '../src/workshop/workshop-planner.service.js';
 import { zonedWallClockToUtc } from '../src/workshop/workshop-planner.time.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  clearCodeMailCounters,
+  solveAltcha,
+} from './helpers/online-booking-public.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
@@ -74,35 +78,6 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
   let adminToken: string;
 
   const api = (path: string) => `/api/public/online-booking/${slug}${path}`;
-
-  async function solveAltcha(): Promise<string> {
-    const res = await request(app.getHttpServer())
-      .get(api('/altcha-challenge'))
-      .expect(200);
-    const { challenge, salt, signature, maxnumber } = res.body as {
-      challenge: string;
-      salt: string;
-      signature: string;
-      maxnumber: number;
-    };
-    for (let number = 0; number <= maxnumber; number += 1) {
-      if (
-        createHash('sha256').update(`${salt}${number}`).digest('hex') ===
-        challenge
-      ) {
-        return Buffer.from(
-          JSON.stringify({
-            algorithm: 'SHA-256',
-            challenge,
-            number,
-            salt,
-            signature,
-          }),
-        ).toString('base64');
-      }
-    }
-    throw new Error('challenge not solvable');
-  }
 
   function submitBody(altcha: string, email: string, plate: string) {
     return {
@@ -186,6 +161,7 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
       { productionErrorFilter: true },
     );
     basePrisma = app.get(PrismaService);
+    await clearCodeMailCounters(app);
     tenant = await createTestTenant(basePrisma, 'aut1151');
     tenantId = tenant.tenantId;
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
@@ -237,7 +213,7 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
     const slot = slotAt(3, 10);
     expect(await freeSlotStarts(slot, 60)).toContain(slot.getTime());
 
-    const altcha = await solveAltcha();
+    const altcha = await solveAltcha(app, api('/altcha-challenge'));
     const submitted = await request(app.getHttpServer())
       .post(api('/requests'))
       .send(submitBody(altcha, 'one@example.com', 'W 111 AA'))
@@ -351,7 +327,7 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
       await verify(first, slotAt(day, 10)).expect(200);
       const second = await pendingRequest('cap2@example.com', 'W 502 AA');
       const capped = await verify(second, slotAt(day, 13)).expect(409);
-      expect(capped.body.code).toBe('ONLINE_BOOKING_CONTACT_WORKSHOP');
+      expect(capped.body.code).toBe('ONLINE_BOOKING_DAY_FULL');
     } finally {
       await prisma.workshopOnlineBookingSettings.updateMany({
         where: { tenant_id: tenantId, site_id: siteId },
@@ -507,7 +483,7 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
       .expect(400);
     expect(forged.body.code).toBe('ONLINE_BOOKING_CAPTCHA_INVALID');
 
-    const altcha = await solveAltcha();
+    const altcha = await solveAltcha(app, api('/altcha-challenge'));
     await request(app.getHttpServer())
       .post(api('/requests'))
       .send(submitBody(altcha, 'x@example.com', 'W 601 AA'))
@@ -535,7 +511,7 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
   });
 
   it('Flag off or unknown slug is a 404, not a hold', async () => {
-    const altcha = await solveAltcha();
+    const altcha = await solveAltcha(app, api('/altcha-challenge'));
     await request(app.getHttpServer())
       .post('/api/public/online-booking/no-such-slug/requests')
       .send(submitBody(altcha, 'n@example.com', 'W 701 AA'))
@@ -610,5 +586,240 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
     });
     expect(held.bay_id).toBe(rig.id);
     expect(held.bay_id).not.toBe(bayId);
+  });
+
+  describe('AUT-3781: accepted requests count through their order', () => {
+    const staffPost = (path: string, body: object = {}) =>
+      request(app.getHttpServer())
+        .post(path)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(body);
+    const setLimits = (data: {
+      daily_online_cap?: number;
+      online_share_percent?: number;
+    }) =>
+      prisma.workshopOnlineBookingSettings.updateMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+        data,
+      });
+    let serial = 0;
+
+    /** A verified hold for a new person and plate. */
+    async function hold(slot: Date, plate?: string) {
+      serial += 1;
+      const id = await pendingRequest(
+        `aut3781-${serial}@example.com`,
+        plate ?? `W 9${serial} ZZ`,
+      );
+      return { id, res: await verify(id, slot) };
+    }
+
+    async function accept(requestId: string, body: object = {}) {
+      const res = await staffPost(
+        `/api/online-booking/requests/${requestId}/accept`,
+        body,
+      ).expect(200);
+      return (res.body as { orderId: string }).orderId;
+    }
+
+    async function booked(slot: Date): Promise<string> {
+      const { id, res } = await hold(slot);
+      expect(res.status).toBe(200);
+      return accept(id);
+    }
+
+    const cancel = (orderId: string) =>
+      staffPost(`/api/workshop/orders/${orderId}/cancel`).expect(200);
+
+    async function expectFull(slot: Date) {
+      const { res } = await hold(slot);
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('ONLINE_BOOKING_DAY_FULL');
+    }
+
+    async function expectBookable(slot: Date) {
+      const { res } = await hold(slot);
+      expect(res.status).toBe(200);
+    }
+
+    afterEach(async () => {
+      await setLimits({ daily_online_cap: 4, online_share_percent: 50 });
+    });
+
+    it('WHEN four accepted online appointments of a day are cancelled THEN a fifth customer can book that day', async () => {
+      await setLimits({ online_share_percent: 100 });
+      const orders: string[] = [];
+      for (const hour of [9, 10, 11, 14]) {
+        orders.push(await booked(slotAt(17, hour)));
+      }
+      await expectFull(slotAt(17, 15));
+
+      for (const orderId of orders) {
+        await cancel(orderId);
+      }
+
+      await expectBookable(slotAt(17, 15));
+    });
+
+    it('WHEN an accepted appointment is moved THEN it counts on the new day and frees the old one', async () => {
+      await setLimits({ daily_online_cap: 1 });
+      const orderId = await booked(slotAt(18, 10));
+      const moved = slotAt(19, 10);
+
+      await request(app.getHttpServer())
+        .patch(`/api/workshop/orders/${orderId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          scheduledStartAt: moved.toISOString(),
+          scheduledEndAt: new Date(moved.getTime() + 3_600_000).toISOString(),
+        })
+        .expect(200);
+
+      await expectFull(slotAt(19, 14));
+      await expectBookable(slotAt(18, 14));
+    });
+
+    it('WHEN a request is added to an existing order THEN it does not count on the released wish day', async () => {
+      await setLimits({ daily_online_cap: 1 });
+      const customer = await prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Attach',
+          last_name: 'Target',
+          type: 'PRIVATE',
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
+        },
+      });
+      const vehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customer.id,
+          make: 'VW',
+          model: 'Golf',
+          year: 2021,
+          plate: 'W 990 AT',
+          plate_normalized: 'W990AT',
+          vin: `VIN-${randomUUID()}`,
+        },
+      });
+      const existing = slotAt(21, 10);
+      const order = await staffPost('/api/workshop/orders', {
+        customerId: customer.id,
+        vehicleId: vehicle.id,
+        status: 'SCHEDULED',
+        bayId,
+        scheduledStartAt: existing.toISOString(),
+        scheduledEndAt: new Date(existing.getTime() + 3_600_000).toISOString(),
+      }).expect(201);
+      const { id, res } = await hold(slotAt(20, 10), 'W 990 AT');
+      expect(res.status).toBe(200);
+
+      await accept(id, { attachToOrderId: (order.body as { id: string }).id });
+
+      await expectBookable(slotAt(20, 14));
+    });
+
+    it('WHEN the online share of a day is used by an accepted appointment THEN cancelling it frees the minutes', async () => {
+      // 15 % of one bay's opening day holds one 60-minute appointment, not two. An earlier case adds a second bay.
+      await prisma.bay.updateMany({
+        where: { tenant_id: tenantId, id: { not: bayId } },
+        data: { is_active: false },
+      });
+      await setLimits({ online_share_percent: 15 });
+      const orderId = await booked(slotAt(22, 10));
+      await expectFull(slotAt(22, 14));
+
+      await cancel(orderId);
+
+      await expectBookable(slotAt(22, 14));
+    });
+  });
+
+  describe('AUT-3432: full days', () => {
+    const rules = (data: {
+      daily_online_cap?: number;
+      online_share_percent?: number;
+    }) =>
+      prisma.workshopOnlineBookingSettings.updateMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+        data,
+      });
+
+    /** Listed starts of one local day. */
+    async function listedOn(day: Date): Promise<number[]> {
+      const res = await request(app.getHttpServer())
+        .get(api('/slots'))
+        .query({
+          appointmentTypeId: typeId,
+          from: new Date(day.getTime() - 12 * 3_600_000).toISOString(),
+          to: new Date(day.getTime() + 12 * 3_600_000).toISOString(),
+        })
+        .expect(200);
+      const dayOf = (date: Date) =>
+        date.toLocaleDateString('en-CA', { timeZone: TIME_ZONE });
+      return (res.body.slots as { startAt: string }[])
+        .map((slot) => new Date(slot.startAt))
+        .filter((start) => dayOf(start) === dayOf(day))
+        .map((start) => start.getTime());
+    }
+
+    // Holds of the earlier cases stay open; keep the open-hold limit out of the way.
+    const openHolds = (max_open_holds: number) =>
+      prisma.workshopOnlineBookingSettings.updateMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+        data: { max_open_holds },
+      });
+
+    beforeAll(async () => {
+      await openHolds(200);
+    });
+
+    afterAll(async () => {
+      await openHolds(20);
+    });
+
+    afterEach(async () => {
+      await rules({ daily_online_cap: 4, online_share_percent: 50 });
+    });
+
+    it('WHEN the cap is 1 and two customers verify the same day at once THEN one gets the hold, the other DAY_FULL, and the list drops the day', async () => {
+      const day = slotAt(24, 10);
+      await rules({ daily_online_cap: 1 });
+      expect(await listedOn(day)).toContain(day.getTime());
+      const first = await pendingRequest('full1@example.com', 'W 801 AA');
+      const second = await pendingRequest('full2@example.com', 'W 802 AA');
+
+      const answers = await Promise.all([
+        verify(first, day),
+        verify(second, slotAt(24, 13)),
+      ]);
+
+      expect(answers.map((a) => a.status).sort()).toEqual([200, 409]);
+      const lost = answers[0].status === 409 ? first : second;
+      expect(answers.find((a) => a.status === 409)?.body.code).toBe(
+        'ONLINE_BOOKING_DAY_FULL',
+      );
+      expect(await listedOn(day)).toEqual([]);
+      // The request stays open: the same code books another day.
+      await verify(lost, slotAt(25, 10)).expect(200);
+    });
+
+    it('WHEN the online share of a day is used up THEN the list drops the day, like verify', async () => {
+      const day = slotAt(27, 10);
+      const first = await pendingRequest('share1@example.com', 'W 811 AA');
+      await verify(first, day).expect(200);
+      expect(await listedOn(day)).not.toEqual([]);
+
+      // 10 % of the bookable minutes of one or two bays is below two bookings of 60 minutes.
+      await rules({ online_share_percent: 10 });
+
+      expect(await listedOn(day)).toEqual([]);
+      const second = await pendingRequest('share2@example.com', 'W 812 AA');
+      const res = await verify(second, slotAt(27, 13)).expect(409);
+      expect(res.body.code).toBe('ONLINE_BOOKING_DAY_FULL');
+    });
   });
 });

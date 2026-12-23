@@ -17,6 +17,11 @@ export function validateVendorBank(draft: Record<VendorBankField, string>): Vend
   return errors
 }
 
+/** Validates the fields about to be sent; unchanged ones are not judged. */
+export function validateVendorBankChanges(changes: Partial<Record<VendorBankField, string>>): VendorBankErrors {
+  return validateVendorBank({ iban: changes.iban ?? '', bic: changes.bic ?? '' })
+}
+
 /** Maps the API `field_issues` to field errors; unknown fields are ignored. */
 export function vendorBankErrorsFromIssues(issues: ReadonlyArray<{ field: string }>): VendorBankErrors {
   const errors: VendorBankErrors = {}
@@ -48,4 +53,14 @@ export function isConfirmationComplete({ contactName, confirmedOn }: VendorBankC
 /** IBAN in blocks of four for reading; the stored value is compact. */
 export function formatIban(iban: string | null | undefined): string {
   return (iban ?? '').replace(/\s+/g, '').replace(/(.{4})(?=.)/g, '$1 ')
+}
+
+export function toBankDraft(vendor: { iban?: string | null; bic?: string | null }): Record<VendorBankField, string> {
+  return { iban: formatIban(vendor.iban), bic: vendor.bic ?? '' }
+}
+
+/** Compact and upper-case, as the API stores it: spacing alone is not a change. */
+export function toBankPayload(draft: Record<VendorBankField, string>): Record<VendorBankField, string> {
+  const compact = (value: string) => value.replace(/\s+/g, '').toUpperCase()
+  return { iban: compact(draft.iban), bic: compact(draft.bic) }
 }

@@ -1,5 +1,9 @@
 const YEAR_PLACEHOLDER = '{YYYY}'
 const PREFIX_MAX_LENGTH = 20
+/** Mirrors the API limit for the next number. */
+export const MAX_NEXT_INVOICE_NUMBER = 999_999_999
+/** Skipping more numbers than this needs a confirmation. */
+const UNCONFIRMED_SKIP_LIMIT = 100
 const PREFIX_LITERAL_PATTERN = /^[A-Za-z0-9\-_/.]*$/
 
 export type InvoicePrefixIssue = 'empty' | 'invalid'
@@ -19,11 +23,23 @@ export function previewInvoiceNumber(prefix: string, nextNumber: number, now: Da
   return `${resolved}${String(nextNumber).padStart(4, '0')}`
 }
 
+/** Numbers left out when the next number goes from `from` to `to`; null when no confirmation is needed. */
+export function invoiceNumberJump(from: number, to: number): { from: number; to: number; skipped: number } | null {
+  const skipped = to - from
+  return skipped > UNCONFIRMED_SKIP_LIMIT ? { from, to, skipped } : null
+}
+
 export type InvoiceFieldState = {
   prefixIssue: InvoicePrefixIssue | null
   /** Translation key of the client-side prefix problem; only once the user tried to save. */
   prefixErrorKey: 'finance.invoicing.prefixEmpty' | 'finance.invoicing.prefixInvalid' | null
   nextNumberInvalid: boolean
+  /** Translation key of the client-side number problem; only once the user tried to save. */
+  nextNumberErrorKey:
+    | 'finance.invoicing.nextNumberInvalid'
+    | 'finance.invoicing.nextNumberTooHigh'
+    | 'common:inputErrors.integer'
+    | null
   /** Next invoice number as it will be issued; null while an input or the API rejects it. */
   preview: string | null
 }
@@ -35,12 +51,17 @@ export function invoiceFieldState(input: {
   hasNextNumberServerError: boolean
 }): InvoiceFieldState {
   const prefixIssue = invoicePrefixIssue(input.prefix)
-  const nextNumberInvalid = input.nextNumber < 1
+  const tooHigh = input.nextNumber > MAX_NEXT_INVOICE_NUMBER
+  // `!(>= 1)` also catches NaN: the field holds no whole number.
+  const nextNumberInvalid = !(input.nextNumber >= 1) || tooHigh
+  const belowKey = Number.isNaN(input.nextNumber) ? 'common:inputErrors.integer' : 'finance.invoicing.nextNumberInvalid'
+  const numberKey = tooHigh ? 'finance.invoicing.nextNumberTooHigh' : belowKey
   const issueKey = prefixIssue === 'empty' ? 'finance.invoicing.prefixEmpty' : 'finance.invoicing.prefixInvalid'
   return {
     prefixIssue,
     prefixErrorKey: input.showErrors && prefixIssue ? issueKey : null,
     nextNumberInvalid,
+    nextNumberErrorKey: input.showErrors && nextNumberInvalid ? numberKey : null,
     preview:
       prefixIssue || nextNumberInvalid || input.hasNextNumberServerError
         ? null

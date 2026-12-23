@@ -42,6 +42,12 @@ Imports create new rows. They do not merge duplicates by plate or email unless t
   <Accordion title="Parts, vendors and tyre sets">
     **Parts** creates catalog items, **Vendor** creates vendor master data, **Tyre sets** creates stored sets. The wizard does not offer price groups, standard times, opening stock, legacy documents or vehicle notices.
   </Accordion>
+  <Accordion title="Loss rows in price lists and part imports">
+    The dry run marks rows **Below cost** or **No markup** (sales price = cost price); the **Row filter** shows only those. The import applies only after you select **Confirm loss rows**, or **Confirm loss** per row. The dry run also warns about a cost price of 0, an unreadable recommended retail price, an unknown brand, and an EAN in Excel number notation.
+  </Accordion>
+  <Accordion title="Vendors: shared email">
+    The account number and the source's supplier number decide which vendor is updated. If only the email matches and the name or account number differs, the dry run shows the old and new name. Without a choice an **Own supplier** is created; only **Same supplier** updates the existing one. Blank cells and an empty brand list keep the stored values.
+  </Accordion>
   <Accordion title="Customers: inactivity and restriction">
     A dry run can skip a row with **Customer was skipped due to inactivity without open matters.** Imported restricted customers show **Restricted** on the card; **Lift restriction** clears it. See [Customers](/en/workflows/customers).
   </Accordion>

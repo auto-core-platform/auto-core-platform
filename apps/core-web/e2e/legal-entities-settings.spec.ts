@@ -768,6 +768,83 @@ test.describe('Legal entities seller settings', () => {
       });
       expect(problems).toEqual([]);
     });
+
+    const requiredCases = [
+      {
+        title: 'payment term 1414',
+        slug: 'payment-term-out-of-range',
+        label: f.paymentTermsDays,
+        value: '1414',
+        errorId: '#seller-payment-days-error',
+        message: DE_SETTINGS.legalEntities.seller.errors.paymentTermsDaysRange,
+        unsent: 'paymentTermsDays',
+      },
+      {
+        title: 'payment term empty',
+        slug: 'payment-term-empty',
+        label: f.paymentTermsDays,
+        value: '',
+        errorId: '#seller-payment-days-error',
+        message: DE_SETTINGS.legalEntities.seller.errors.paymentTermsDaysRequired,
+        unsent: 'paymentTermsDays',
+      },
+      {
+        title: 'company name empty',
+        slug: 'name-empty',
+        label: f.legalName,
+        value: '',
+        errorId: '#seller-name-error',
+        message: DE_SETTINGS.legalEntities.seller.errors.nameRequired,
+        unsent: 'name',
+      },
+    ];
+
+    for (const scenario of requiredCases) {
+      test(`AUT-3389 WHEN ${scenario.title} THEN the other fields save, the top hint shows and leaving asks`, async ({
+        page,
+      }, testInfo) => {
+        const problems = trackLeaveFlowErrors(page);
+        await mockBranding(page);
+        const patches = await openForm(page, () => ({ status: 200, body: {} }));
+
+        await page.getByLabel(scenario.label).fill(scenario.value);
+        await page.getByLabel(f.city, { exact: true }).fill('Linz');
+
+        await expect.poll(() => patches.at(-1)?.addressCity).toBe('Linz');
+        // AUT-3391: a PATCH names only changed fields; the invalid one is never among them.
+        expect(patches.filter((patch) => scenario.unsent in patch)).toEqual([]);
+        await expect(page.locator(scenario.errorId)).toHaveText(scenario.message);
+        await expect(page.getByLabel(scenario.label)).toHaveAttribute('aria-invalid', 'true');
+        await expect(page.getByLabel(scenario.label)).toHaveValue(scenario.value);
+        const hint = page.getByText(DE_SETTINGS.legalEntities.seller.invalidFieldsNotSaved);
+        await expect(hint).toBeVisible();
+        await hint.scrollIntoViewIfNeeded();
+        await testInfo.attach(`legal-entity-${scenario.slug}-hint-de-1280`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+
+        await sidebarCustomers(page).click();
+        const dialog = page.getByRole('alertdialog');
+        await expect(dialog).toBeVisible();
+        await testInfo.attach(`legal-entity-${scenario.slug}-leave-dialog-de-1280`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+        await dialog.getByRole('button', { name: 'Hier bleiben' }).click();
+        await expect(dialog).toHaveCount(0);
+
+        await page.setViewportSize({ width: 375, height: 812 });
+        // Centre it: scrollIntoViewIfNeeded can leave the message behind the phone's bottom bar.
+        await page.locator(scenario.errorId).evaluate((element) => element.scrollIntoView({ block: 'center' }));
+        await expect(page.locator(scenario.errorId)).toBeInViewport();
+        await testInfo.attach(`legal-entity-${scenario.slug}-field-de-375`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+        expect(problems).toEqual([]);
+      });
+    }
   });
 
   test.describe('AUT-1655 sections in the URL', () => {

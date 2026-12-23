@@ -246,6 +246,41 @@ describe('DataImportUndoDialog', () => {
     expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument()
   })
 
+  it('shows old and new prices and the removal of a new article for a price list', () => {
+    ;(importsApi.useImportUndoPreview as Mock).mockReturnValue({
+      data: {
+        ...mockPreview,
+        counts: { total: 2, toDelete: 1, toRestore: 1, conflicts: 0, blocked: 0 },
+        conflicts: [],
+        blocked: [],
+        restorations: [
+          {
+            ...mockPreview.restorations[0],
+            displayName: 'SKU-1 - Filter',
+            priceChange: { currentCost: 11, currentRetail: 16.5, previousCost: 10, previousRetail: 15 },
+          },
+        ],
+        deletions: [
+          {
+            ...mockPreview.deletions[0],
+            displayName: 'SKU-2 - Neu',
+            priceChange: { currentCost: 5, currentRetail: 8, previousCost: null, previousRetail: null },
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    })
+
+    renderDialog({})
+
+    const section = screen.getByTestId('undo-price-section')
+    expect(section).toHaveTextContent(/EK €\s11,00 → €\s10,00/)
+    expect(section).toHaveTextContent(/VK €\s16,50 → €\s15,00/)
+    expect(section).toHaveTextContent(di.prices.removed)
+  })
+
   it('renders summary counts and sections when preview is loaded', () => {
     ;(importsApi.useImportUndoPreview as Mock).mockReturnValue({
       data: mockPreview,

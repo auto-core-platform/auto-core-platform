@@ -17,6 +17,10 @@ import {
   normalizeVehicleVin,
 } from './vehicle-identity.util.js';
 import {
+  buildExpectedValuesWhere,
+  VEHICLE_FIELD_CONFLICT_CODE,
+} from './vehicle-field-conflict.js';
+import {
   VehiclePersistenceService,
   type ResolveCustomFields,
 } from './vehicle-persistence.service.js';
@@ -112,7 +116,9 @@ export class VehicleWriteService {
     data: Prisma.VehicleUncheckedUpdateManyInput,
     resolveCustomFields?: ResolveCustomFields,
     ownerValidFrom?: string,
+    expectedValues?: UpdateVehicleDto['expected_values'],
   ) {
+    const expectedWhere = buildExpectedValuesWhere(expectedValues, data);
     const updatedCount =
       data.customer_id === undefined
         ? await this.persistence.updateIfIdentityUnchanged(
@@ -121,6 +127,7 @@ export class VehicleWriteService {
             existingVehicle,
             data,
             resolveCustomFields,
+            expectedWhere,
           )
         : await this.persistence.updateIfIdentityUnchangedWithMainContact({
             id,
@@ -131,10 +138,11 @@ export class VehicleWriteService {
             today: viennaIsoDay(new Date()),
             ownerValidFrom,
             resolveCustomFields,
+            expectedWhere,
           });
 
     if (updatedCount === 0) {
-      await this.throwStaleOrMissing(id, tenantId);
+      await this.throwStaleOrMissing(id, tenantId, expectedWhere);
     }
 
     const updatedVehicle = await this.persistence.findVehicleWithCustomer(
@@ -163,10 +171,20 @@ export class VehicleWriteService {
   private async throwStaleOrMissing(
     id: string,
     tenantId: string,
+    expectedWhere?: Prisma.VehicleWhereInput,
   ): Promise<never> {
     const stillExists = await this.persistence.vehicleExists(id, tenantId);
 
     if (stillExists) {
+      if (
+        expectedWhere &&
+        !(await this.persistence.vehicleExists(id, tenantId, expectedWhere))
+      ) {
+        throw new ConflictException({
+          code: VEHICLE_FIELD_CONFLICT_CODE,
+          message: 'The vehicle was changed by someone else in the meantime.',
+        });
+      }
       throw new ConflictException(
         'Vehicle VIN or plate changed while updating; please retry',
       );

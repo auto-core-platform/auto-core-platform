@@ -9,7 +9,7 @@ import deFinance from '../../../../../locales/de/finance.json'
 import { VendorBankCard } from './VendorBankCard'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 const vendor = {
   id: 'vendor-1',
@@ -68,7 +68,7 @@ describe('VendorBankCard (AUT-1828)', () => {
     fireEvent.click(screen.getByRole('button', { name: deFinance.vendors.detail.bank.save }))
 
     await waitFor(() => expect(putBodies).toHaveLength(1))
-    expect(putBodies[0]).toMatchObject({ iban: 'AT61 1904 3002 3457 3201', bic: 'BKAUATWW' })
+    expect(putBodies[0]).toMatchObject({ iban: VALID_IBAN, bic: 'BKAUATWW', expected: { iban: '', bic: '' } })
   })
 
   it('blocks an invalid IBAN at the field with the translated error code and sends nothing', async () => {

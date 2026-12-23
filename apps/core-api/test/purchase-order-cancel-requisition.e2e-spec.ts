@@ -167,7 +167,6 @@ describe('Cancel of a job purchase order (e2e, AUT-3283)', () => {
       .post('/api/parts-requisitions/order')
       .set('Authorization', authorization)
       .send({
-        vehicleMakeBrandId: brandId,
         vendorId,
         items: [{ workshopTaskLineItemId: line.id, quantity: 4, unitCost: 10 }],
       })

@@ -15,9 +15,15 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_ALLOCATION_INVALID',
   'CREDIT_QUANTITY_NOT_POSITIVE',
   'WORKSHOP_ORDER_ALREADY_INVOICED',
+  'WORKSHOP_ORDER_NOTHING_NEW_TO_BILL',
+  'WORKSHOP_ORDER_NOT_INVOICED',
+  // AUT-3909: intake values are changed on the order; the field shows both.
+  'WORKSHOP_ORDER_ODOMETER_LOWER',
+  'WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE',
   'INVOICE_NOT_DRAFT',
   'CREDIT_NOTE_STALE',
   'VENDOR_BRAND_NOT_SUPPORTED',
+  'SHORTAGE_ALREADY_ORDERED',
   'BANK_ALLOCATION_INVALID_AMOUNT',
   'BANK_ALLOCATION_EXCEEDS_BALANCE',
   'BANK_ALLOCATION_EXCEEDS_TRANSFER',
@@ -41,6 +47,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TYRE_FEE_ORDER_REQUIRED',
   'TYRE_FEE_NOT_CONFIGURED',
   'TYRE_FEE_ORDER_NOT_OPEN',
+  'TYRE_FEE_ALREADY_BILLED',
   'TYRE_EVENT_TYPE_UNSUPPORTED',
   'PLANNER_RANGE_INVALID',
   'PLANNER_RANGE_TOO_LARGE',
@@ -87,6 +94,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOM_FIELD_KEY_CONFLICT',
   'CUSTOM_FIELD_LIMIT_EXCEEDED',
   'CUSTOM_FIELD_NOT_FOUND',
+  'CUSTOM_FIELD_NUMBER_INVALID',
   'CUSTOM_FIELD_PURPOSE_REQUIRED',
   'CUSTOM_FIELD_REORDER_INVALID',
   'CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED',
@@ -97,6 +105,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN',
   'ONLINE_BOOKING_CAPTCHA_INVALID',
   'ONLINE_BOOKING_CONTACT_WORKSHOP',
+  'ONLINE_BOOKING_DAY_FULL',
   'ONLINE_BOOKING_CUSTOMER_CANDIDATES',
   'ONLINE_BOOKING_IDEMPOTENCY_CONFLICT',
   'ONLINE_BOOKING_OTP_EXPIRED',
@@ -174,6 +183,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_PICK_STOCK_MISSING',
   'WORKSHOP_PICK_INSUFFICIENT_STOCK',
   'WORKSHOP_ORDER_NOT_CANCELLABLE',
+  'WORKSHOP_CANCEL_NOTICE_UNAVAILABLE',
   'WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED',
   'PARTS_RETURN_LOCATION_UNAVAILABLE',
   'WORKSHOP_PICK_SOURCE_STOCK_UNAVAILABLE',
@@ -208,6 +218,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_VEHICLE_OVERDUE',
   'LOANER_ORDER_CUSTOMER_MISMATCH',
   'LOANER_ORDER_NOT_OPEN',
+  'CUSTOMER_ERASE_LOANER_OUT',
+  'CUSTOMER_ERASE_OPEN_RESERVATIONS',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'PLATFORM_TENANT_SLUG_TAKEN',
   // AUT-1505: the login screen explains a deactivated tenant.
@@ -418,6 +430,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_QTY_EXCEEDS_PENDING',
   'PURCHASE_ORDER_NOT_RECEIVABLE',
   'WEBHOOK_ENDPOINT_REVOKED',
+  'WEBHOOK_SECRET_LIMIT_REACHED',
   'EMPLOYEE_USER_ALREADY_LINKED',
   'EMPLOYEE_NOT_FOUND',
   'EMPLOYEE_HAS_WORKSHOP_ORDERS',
@@ -430,10 +443,16 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TENANT_MEMBER_OWNER_ONLY',
   'TENANT_MEMBER_LAST_ADMIN',
   'TENANT_MEMBER_LAST_OWNER',
+  'SITE_MEMBERSHIP_OWNER_ONLY',
+  'SITE_MEMBERSHIP_OWN_LAST_SITE',
   'WEBHOOKS_NOT_CONFIGURED',
   'WARRANTY_CLAIM_ORDER_NOT_CHECKED_IN',
   'SALES_ORDER_INVOICED_LOCKED',
+  'SALES_ORDER_INVOICED_MEANWHILE',
+  'SALES_ORDER_STALE',
   'WARRANTY_CLAIM_CLOSED',
+  'WARRANTY_CLAIM_IN_USE',
+  'WARRANTY_CLAIM_NOT_DELETABLE',
   'WARRANTY_CLAIM_LOCKED',
   'WARRANTY_CLAIM_INVALID_TRANSITION',
   'WARRANTY_CLAIM_SUBMISSION_INCOMPLETE',
@@ -442,6 +461,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WARRANTY_CLAIM_LINE_CANCELLED',
   'WARRANTY_CLAIM_LINE_ALREADY_CLAIMED',
   'WARRANTY_CLAIM_STATE_CHANGED',
+  'WORKSHOP_BOARD_ASSIGNMENT_CHANGED',
+  'WORKSHOP_BOARD_ASSIGNMENT_REMOVED',
   'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED',
   'WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE',
   'WORKSHOP_BOARD_ORDER_NOT_FOUND',
@@ -579,13 +600,21 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_SALE_REVERSAL_TRADE_IN',
   'VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK',
   'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD',
+  'VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED',
+  'VEHICLE_PURCHASE_REVERSAL_TRADE_IN',
+  'VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD',
+  'VEHICLE_PURCHASE_REVERSAL_IN_PREP',
+  'VEHICLE_PURCHASE_REVERSAL_RESERVED',
   // Selling a reserved vehicle to someone else: the sale page names the reserving customer.
   'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
+  // Someone else reserved or released the vehicle first; the reservation dialog names them.
+  'VEHICLE_RESERVATION_CHANGED',
   // AUT-3573: a buyer blocked for invoicing gets no vehicle invoice.
   'VEHICLE_SALE_CUSTOMER_BLOCKED',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
   'SCHEDULED_ORDER_DECISION_REQUIRED',
+  'SCHEDULED_ORDER_TEXT_CHANGED',
   // Picking a part line found too little free stock at the site; the pick drawer names the missing quantity.
   'PICK_STOCK_SHORTAGE',
   // Site settings form (AUT-1641): shown as a field message / deactivation dialog error.
@@ -655,12 +684,15 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ATTENDANCE_SHIFT_TOO_LONG',
   'CUSTOMER_BILL_TO_SELF',
   'CUSTOMER_EMAIL_IN_USE',
+  'VENDOR_EMAIL_IN_USE',
   'CUSTOMER_EMAIL_TAKEN',
   // AUT-3042: work schedule version date conflicts.
   'HR_WORK_SCHEDULE_VERSION_CONFLICT',
   'HR_WORK_SCHEDULE_VERSION_STARTED',
+  'VEHICLE_FIELD_CONFLICT',
   'VEHICLE_VIN_DUPLICATE',
   'VENDOR_ACCOUNT_NUMBER_TAKEN',
+  'VENDOR_CHANGED_CONFLICT',
   'CUSTOMER_BILL_TO_CHAIN',
   'CUSTOMER_BILL_TO_NOT_FOUND',
   'CUSTOMER_RETENTION_BLOCKS_DELETE',
@@ -673,6 +705,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_APPROVAL_EXPIRED',
   'ESTIMATE_APPROVAL_SUPERSEDED',
   'ESTIMATE_NOT_DECIDABLE',
+  'ESTIMATE_ORDER_CLOSED',
   'ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE',
   'ESTIMATE_APPROVAL_RATE_LIMITED',
   // Advisor estimate send gates (ADR-0025 §6 and §8). The send dialog maps these codes.
@@ -686,6 +719,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog
   // maps these codes too.
   'ESTIMATE_NOT_DRAFT',
+  'ESTIMATE_TOTAL_CHANGED',
   'ESTIMATE_FOLLOW_UP_NOT_SENT',
   'ESTIMATE_FOLLOW_UP_CALL_NOT_ALLOWED',
   'ESTIMATE_NO_CUSTOMER',
@@ -699,6 +733,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SELLER_IDENTITY_INCOMPLETE',
   'WORKSHOP_ORDER_NOT_ESTIMATABLE',
   'WORKSHOP_ESTIMATE_NOT_APPROVED',
+  'WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED',
+  'WORKSHOP_ESTIMATE_LIMIT_NOT_POSSIBLE',
+  'WORKSHOP_ESTIMATE_CONSENT_TIME',
   'ESTIMATE_ROLE_FORBIDDEN',
   // Back-office workshop role gate (task writes, checklist, waiting tasks, completion). UI maps it to the errors:codes copy.
   'WORKSHOP_ROLE_FORBIDDEN',
@@ -1015,6 +1052,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_JOB_NOT_FOUND',
   'IMPORT_JOB_STALE',
   'IMPORT_MAKE_REQUIRED',
+  'IMPORT_MILEAGE_INVALID',
   'IMPORT_MAPPING_PROFILE_EXISTS',
   'IMPORT_NATURAL_KEY_CONFLICT',
   'IMPORT_PART_NAME_REQUIRED',
@@ -1023,6 +1061,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS',
   'IMPORT_POSSIBLE_DUPLICATE',
   'IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE',
+  'IMPORT_PRICE_LOSS_REQUIRES_ACCEPTANCE',
+  'IMPORT_PRICE_BELOW_COST',
+  'IMPORT_PRICE_NO_MARKUP',
+  'IMPORT_ZERO_COST',
+  'IMPORT_RRP_UNREADABLE',
+  'IMPORT_EAN_EXCEL_NOTATION',
   'IMPORT_ROW_LIMIT_EXCEEDED',
   'IMPORT_ROW_STALE',
   'IMPORT_SKU_REQUIRED',
@@ -1079,6 +1123,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TYRE_MEASUREMENT_PARENT_NOT_FOUND',
   'TYRE_MEASUREMENT_VEHICLE_REQUIRED',
   'TYRE_OUTBOUND_ORDER_NOT_BOOKED',
+  'TYRE_OUTBOUND_OTHER_SET_ASSIGNED',
   'TYRE_OUTBOUND_VEHICLE_MISMATCH',
   'TYRE_PREPARATION_CHANGED',
   'TYRE_PREPARE_NO_WORKING_DAY',
@@ -1128,6 +1173,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   IMPORT_ERROR_CODES.DUPLICATE_CODE_IN_FILE,
   IMPORT_ERROR_CODES.LABOR_CODE_CONFLICT,
   IMPORT_ERROR_CODES.LABOR_CODE_OTHER_MAKE,
+  IMPORT_ERROR_CODES.LABOR_FITMENT_OVERLAP,
   // Server-backed saved views (AUT-938 / AUT-942).
   'SAVED_VIEW_LIMIT',
   'SAVED_VIEW_CHANGED',
@@ -1232,6 +1278,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_VIN_INVALID',
   'WORKSHOP_ORDER_CLOSED',
   'WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED',
+  'WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED',
   'WORKSHOP_ORDER_NOT_COMPLETED',
   'WORKSHOP_ORDER_NOT_OPEN',
   'WORKSHOP_TASK_CHANGED',
@@ -1253,8 +1300,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_JOB_EXPIRED',
   'IMPORT_JOB_NOT_UNDOABLE',
   'IMPORT_JOB_PURGED',
+  'IMPORT_JOB_UNDO_FAILED',
   'IMPORT_LABOR_CODE_CONFLICT',
   'IMPORT_LABOR_CODE_OTHER_MAKE',
+  'IMPORT_LABOR_FITMENT_OVERLAP',
   'IMPORT_LABOR_CODE_REQUIRED',
   'IMPORT_LABOR_DESCRIPTION_REQUIRED',
   'IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED',
@@ -1262,6 +1311,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION',
   'IMPORT_OWNER_CONTACT_CONFLICT',
   'IMPORT_PACKAGE_VERSION_OVERLAP',
+  'IMPORT_QUANTITY_NOT_WHOLE',
   'IMPORT_SOURCE_ALREADY_EXISTS',
   'IMPORT_SOURCE_NOT_FOUND',
   'IMPORT_SNAPSHOT_DATE_IN_FUTURE',
@@ -1290,6 +1340,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_NOTICE_NOT_EDITABLE',
   'VEHICLE_NOTICE_NOT_OPEN',
   'VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH',
+  'VEHICLE_NOTICE_CAMPAIGN_DUPLICATE',
   'VEHICLE_NOTICE_DISMISS_WITH_ORDER',
   'VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED',
   'WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE',
@@ -1401,6 +1452,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
+  SHORTAGE_ALREADY_ORDERED: ['alreadyOrdered'],
   ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
   ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH: ['vehicle'],
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
@@ -1443,6 +1495,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
   // AUT-3475: the value the import asks about ("1.200") and its column.
   IMPORT_AMBIGUOUS_NUMBER_FORMAT: ['value', 'column'],
+  // AUT-4305: the opening stock row with a fraction on a piece-counted item.
+  IMPORT_QUANTITY_NOT_WHOLE: ['row', 'sku', 'unit', 'quantity'],
   // AUT-2532: the customer to open when the estimate send is refused for an incomplete address.
   ESTIMATE_CUSTOMER_INCOMPLETE: ['customerId'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
@@ -1454,6 +1508,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   PICKERL_ORDER_AT_OTHER_SITE: ['orderId', 'orderNumber', 'siteName'],
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER: ['customerName'],
+  VEHICLE_RESERVATION_CHANGED: [
+    'customerId',
+    'customerName',
+    'reservedByName',
+    'reservedAt',
+  ],
   // Employee delete conflicts (AUT-1399): name and number of blocking records.
   // isActive lets the client offer "deactivate instead" from the server's current state.
   EMPLOYEE_HAS_WORKSHOP_ORDERS: ['employeeName', 'count', 'isActive'],
@@ -1505,6 +1565,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS: ['startAt', 'endAt'],
   WORKSHOP_BAY_OCCUPIED: ['orderNumber', 'startAt', 'endAt'],
+  // AUT-3747: names the order and who (or which bay) it was assigned to in the meantime.
+  WORKSHOP_BOARD_ASSIGNMENT_CHANGED: ['orderNumber', 'assignee'],
+  WORKSHOP_BOARD_ASSIGNMENT_REMOVED: ['orderNumber'],
   // Existing vehicle (same VIN) found during intake registration.
   VEHICLE_ALREADY_EXISTS: [
     'vehicleId',
@@ -1530,6 +1593,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   VEHICLE_VIN_DUPLICATE: ['existingVehicleId', 'existingVehicleLabel'],
   // Names the vendor of the same tenant that already uses the account number (AUT-1833).
   VENDOR_ACCOUNT_NUMBER_TAKEN: ['existingVendorId', 'existingVendorName'],
+  // Names who changed the vendor and which fields (AUT-3701).
+  VENDOR_CHANGED_CONFLICT: ['changedBy', 'fields'],
   PLATFORM_TENANT_SLUG_TAKEN: ['existingTenantName', 'suggestedSlug'],
   // Highest issued invoice number of the sequence, so the field can name it (AUT-1652).
   INVOICE_NEXT_NUMBER_TOO_LOW: ['highestIssued'],
@@ -1608,6 +1673,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   WORKSHOP_PICK_INSUFFICIENT_STOCK: ['itemNo', 'requested', 'available'],
   // Lets the client open the invoice that already belongs to the sales order.
   SALES_ORDER_HAS_INVOICE: ['invoiceId'],
+  // Name of the person who changed the order since the client loaded it (never an e-mail address).
+  SALES_ORDER_STALE: ['changedBy'],
   // Counts of records that block deleting a vendor (tenant-wide).
   VENDOR_HAS_LINKED_RECORDS: [
     'purchaseOrders',
@@ -1633,12 +1700,16 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // AUT-3220: the tenant the user works in now; the web notice names it.
   TENANT_CONTEXT_MISMATCH: ['activeTenantId'],
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo', 'bookedBy'],
+  WORKSHOP_ORDER_ODOMETER_LOWER: ['lastOdometer'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],
   LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED: ['plannedFrom'],
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED: ['lastOdometer'],
   // Names the customer holding the vehicle that cannot join the loaner fleet.
   LOANER_VEHICLE_CUSTOMER_OWNED: ['ownerName'],
+  // AUT-3987: names the loaner plates the customer still has, and the reservations to be cancelled.
+  CUSTOMER_ERASE_LOANER_OUT: ['plates', 'reservations'],
+  CUSTOMER_ERASE_OPEN_RESERVATIONS: ['reservations'],
   // Names the existing fleet row that already holds the vehicle.
   LOANER_VEHICLE_ALREADY_IN_FLEET: ['displayName'],
   LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
@@ -1666,11 +1737,20 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   BANK_PERIOD_LOCKED: ['lockDay'],
   // AUT-2757: vendor, article brand and article number of the refused purchase-order line.
   VENDOR_BRAND_NOT_SUPPORTED: ['vendorName', 'brandName', 'itemNo'],
+  // AUT-2784: part, job and purchase order number of the first line someone else already ordered.
+  SHORTAGE_ALREADY_ORDERED: ['itemNo', 'workshopOrderNumber', 'orderNumber'],
   // Names the 1-based package position and the code/SKU that matched nothing.
   LABOR_PACKAGE_OPERATION_NOT_FOUND: ['position', 'reference'],
   LABOR_PACKAGE_PART_NOT_FOUND: ['position', 'reference'],
   // Names the unapproved estimate (KVA) that blocks completing or invoicing the order.
   WORKSHOP_ESTIMATE_NOT_APPROVED: ['estimateNumber', 'estimateStatus'],
+  // AUT-3871: the amounts of the dialog that resolves declined or unconfirmed extra work.
+  WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED: [
+    'estimateNumber',
+    'approvedGross',
+    'currentGross',
+    'declined',
+  ],
   // Names the bin and its on-hand quantity so the client can say how much is left.
   STOCK_ADJUST_INSUFFICIENT_ON_HAND: ['locationName', 'available'],
   // Count-mode correction: names the bin and its current on-hand quantity.
@@ -1804,10 +1884,36 @@ function stringOrNullDetailValue(value: unknown): string | null | undefined {
   return undefined;
 }
 
+const ALREADY_ORDERED_KEYS = [
+  'itemNo',
+  'workshopOrderNumber',
+  'purchaseOrderId',
+  'orderNumber',
+] as const;
+
+/** Lines someone else already ordered (AUT-2784): only complete rows with the listed text fields. */
+function sanitizeClientSafeAlreadyOrdered(
+  value: unknown,
+): Array<Record<string, string>> | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const rows = value.filter(isRecord).flatMap((row) => {
+    const picked = ALREADY_ORDERED_KEYS.flatMap((key) =>
+      typeof row[key] === 'string' ? [[key, row[key]] as const] : [],
+    );
+    return picked.length === ALREADY_ORDERED_KEYS.length
+      ? [Object.fromEntries(picked)]
+      : [];
+  });
+  return rows.length > 0 ? rows : undefined;
+}
+
 const STRUCTURED_DETAIL_SANITIZERS: Record<
   string,
   ((value: unknown) => unknown) | undefined
 > = {
+  alreadyOrdered: sanitizeClientSafeAlreadyOrdered,
   field_issues: sanitizeClientSafeFieldIssues,
   missingFields: sanitizeClientSafeFieldKeys,
   candidates: sanitizeClientSafeCustomerCandidates,

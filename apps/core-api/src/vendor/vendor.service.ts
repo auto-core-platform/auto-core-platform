@@ -27,6 +27,13 @@ import {
   normalizeVendorText,
   normalizeVendorVatId,
 } from './vendor-tax-identity.validation.js';
+import {
+  findVendorConflicts,
+  isStaleWrite,
+  vendorChangedConflict,
+  VENDOR_GUARDED_COLUMNS,
+  type VendorGuardedField,
+} from './vendor-concurrency.js';
 
 type VendorAddressInput = {
   addressStreet?: string | null;
@@ -67,9 +74,38 @@ import { VENDOR_BANK_PERMISSION } from './vendor-bank-mask.interceptor.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { callerHoldsPermission } from '../permissions/customer-read-access.js';
 import { forbiddenPermission } from '../permissions/forbidden-permission.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const DUPLICATE_CANDIDATE_LIMIT = 5;
 const HOLDER_LOOKUP_PAGE_SIZE = 100;
+/** Guarded writes that lose the race are re-checked against the new row. */
+const STALE_WRITE_ATTEMPTS = 3;
+
+/** Values the client had loaded for the fields it sends (AUT-3701). */
+type VendorExpectedInput = Partial<
+  Record<Exclude<VendorGuardedField, 'contacts'>, string | null>
+> & { contacts?: VendorContactInput[] };
+
+type VendorCreateInput = {
+  name: string;
+  email?: string | null;
+  accountNumber?: string | null;
+  phone?: string | null;
+  ownCustomerNumber?: string | null;
+  contacts?: VendorContactInput[];
+  iban?: string | null;
+  bic?: string | null;
+  brandIds?: number[];
+  paymentTermDays?: number | null;
+  skontoDays?: number | null;
+  skontoPercent?: number | null;
+  isActive?: boolean;
+} & VendorAddressInput;
+
+type VendorUpdateInput = Partial<VendorCreateInput> & {
+  expected?: VendorExpectedInput;
+  bankConfirmation?: VendorBankConfirmationInput;
+};
 
 export type VendorDuplicateCandidate = {
   id: string;
@@ -98,6 +134,26 @@ function assertValidPaymentTerms(terms: {
       'Skonto days must be shorter than the payment term',
     );
   }
+}
+
+/** The terms as they will be stored: sent values win, the others stay. */
+function paymentTermsAfterUpdate(
+  existing: Vendor,
+  data: {
+    paymentTermDays?: number | null;
+    skontoDays?: number | null;
+    skontoPercent?: number | null;
+  },
+) {
+  const storedPercent =
+    existing.skonto_percent === null ? null : Number(existing.skonto_percent);
+  const after = <T>(sent: T | undefined, stored: T) =>
+    sent === undefined ? stored : sent;
+  return {
+    paymentTermDays: after(data.paymentTermDays, existing.payment_term_days),
+    skontoDays: after(data.skontoDays, existing.skonto_days),
+    skontoPercent: after(data.skontoPercent, storedPercent),
+  };
 }
 
 /** Link types that block deleting a vendor (tenant-wide). */
@@ -175,8 +231,11 @@ export class VendorService {
   ) {}
 
   /** Setting or clearing bank details needs `vendor.bank.manage`; other vendor edits do not (AUT-3702). */
-  private async assertMayManageBank(bank: VendorBankData): Promise<void> {
-    if (Object.keys(bank).length === 0) return;
+  private async assertMayManageBank(bank: {
+    iban?: string | null;
+    bic?: string | null;
+  }): Promise<void> {
+    if (bank.iban === undefined && bank.bic === undefined) return;
     const allowed = await callerHoldsPermission(
       this.tenantContext,
       this.permissions,
@@ -185,23 +244,7 @@ export class VendorService {
     if (!allowed) throw forbiddenPermission();
   }
 
-  async create(
-    data: {
-      name: string;
-      email?: string | null;
-      accountNumber?: string | null;
-      phone?: string | null;
-      ownCustomerNumber?: string | null;
-      contacts?: VendorContactInput[];
-      iban?: string | null;
-      bic?: string | null;
-      brandIds?: number[];
-      paymentTermDays?: number | null;
-      skontoDays?: number | null;
-      skontoPercent?: number | null;
-      isActive?: boolean;
-    } & VendorAddressInput,
-  ): Promise<Vendor> {
+  async create(data: VendorCreateInput): Promise<Vendor> {
     const tenantId = await this.tenantContext.getTenantId();
 
     if (data.brandIds?.length) {
@@ -425,6 +468,7 @@ export class VendorService {
           include: {
             supportedBrands: true,
           },
+          orderBy: withIdTieBreak(params.orderBy),
         }),
         this.prisma.vendor.count({
           where: {
@@ -521,15 +565,14 @@ export class VendorService {
     return { data, meta: buildHistoryMeta(pagination, total) };
   }
 
-  /** Bank columns of an update after the right and the phone confirmation are checked (AUT-3702). */
-  private async checkedBankUpdate(
+  /** Bank columns of an update; an IBAN change needs the phone confirmation (AUT-3702). */
+  private checkedBankUpdate(
     existing: Vendor,
     data: VendorBankData & {
       bankConfirmation?: VendorBankConfirmationInput;
     },
   ) {
     const bank = normalizeVendorBank(data);
-    await this.assertMayManageBank(bank);
     const change = ibanChangeColumns(
       existing.iban,
       bank.iban,
@@ -537,15 +580,11 @@ export class VendorService {
       this.tenantContext.getAuthenticatedUser()?.userId ?? null,
     );
     if (!change) {
-      return {
-        where: { id: existing.id },
-        columns: bank,
-        confirmation: undefined,
-      };
+      return { guard: {}, columns: bank, confirmation: undefined };
     }
     return {
       // An IBAN change applies only to the value it was confirmed against.
-      where: { id: existing.id, iban: existing.iban },
+      guard: { iban: existing.iban },
       columns: {
         ...bank,
         bank_confirmation_id: change.bank_confirmation_id,
@@ -554,24 +593,21 @@ export class VendorService {
     };
   }
 
-  async update(
+  async update(id: string, data: VendorUpdateInput): Promise<Vendor> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.updateOnce(id, data);
+      } catch (error: unknown) {
+        const retry = data.expected !== undefined && isStaleWrite(error);
+        if (!retry || attempt >= STALE_WRITE_ATTEMPTS) throw error;
+      }
+    }
+  }
+
+  /** With `expected`, the write only lands on the row version the conflict check has seen. */
+  private async updateOnce(
     id: string,
-    data: {
-      name?: string;
-      email?: string | null;
-      accountNumber?: string | null;
-      phone?: string | null;
-      ownCustomerNumber?: string | null;
-      contacts?: VendorContactInput[];
-      iban?: string | null;
-      bic?: string | null;
-      bankConfirmation?: VendorBankConfirmationInput;
-      brandIds?: number[];
-      paymentTermDays?: number | null;
-      skontoDays?: number | null;
-      skontoPercent?: number | null;
-      isActive?: boolean;
-    } & VendorAddressInput,
+    data: VendorUpdateInput,
   ): Promise<Vendor> {
     const tenantId = await this.tenantContext.getTenantId();
     const existing = await this.prisma.vendor.findFirst({
@@ -580,6 +616,9 @@ export class VendorService {
     if (!existing) {
       throw new NotFoundException(`Vendor ${id} not found`);
     }
+    // Before the conflict check: its 409 would tell a caller without the right whether a guessed IBAN is stored.
+    await this.assertMayManageBank(data);
+    await this.assertNotChangedMeanwhile(tenantId, existing, data);
 
     const accountNumber = await this.checkedAccountNumberChange(
       tenantId,
@@ -587,22 +626,9 @@ export class VendorService {
       data.accountNumber,
     );
     assertVendorPhones(data, existing);
-    const bankUpdate = await this.checkedBankUpdate(existing, data);
+    const bankUpdate = this.checkedBankUpdate(existing, data);
 
-    assertValidPaymentTerms({
-      paymentTermDays:
-        data.paymentTermDays === undefined
-          ? existing.payment_term_days
-          : data.paymentTermDays,
-      skontoDays:
-        data.skontoDays === undefined ? existing.skonto_days : data.skontoDays,
-      skontoPercent:
-        data.skontoPercent === undefined
-          ? existing.skonto_percent === null
-            ? null
-            : Number(existing.skonto_percent)
-          : data.skontoPercent,
-    });
+    assertValidPaymentTerms(paymentTermsAfterUpdate(existing, data));
 
     const address = toAddressColumns(data);
     assertVendorTaxIdentityAfterUpdate(existing, address);
@@ -622,7 +648,12 @@ export class VendorService {
     }
 
     const args = {
-      where: bankUpdate.where,
+      where: {
+        ...(data.expected
+          ? { id, tenant_id: tenantId, updatedAt: existing.updatedAt }
+          : { id }),
+        ...bankUpdate.guard,
+      },
       data: {
         name: data.name,
         email: data.email,
@@ -656,6 +687,54 @@ export class VendorService {
     });
 
     return vendor;
+  }
+
+  /** 409 when a sent field no longer holds the value the client had loaded. */
+  private async assertNotChangedMeanwhile(
+    tenantId: string,
+    existing: Vendor,
+    data: VendorUpdateInput,
+  ): Promise<void> {
+    if (!data.expected) return;
+    const fields = findVendorConflicts(existing, data, data.expected);
+    if (fields.length === 0) return;
+    const last = await this.prisma.auditLog.findFirst({
+      where: {
+        tenant_id: tenantId,
+        entity_type: 'Vendor',
+        entity_id: existing.id,
+        action: 'UPDATE',
+        OR: fields.map((field) => ({
+          changed_fields: { array_contains: VENDOR_GUARDED_COLUMNS[field] },
+        })),
+      },
+      orderBy: { occurred_at: 'desc' },
+      select: { actor_user_id: true },
+    });
+    const uid = last?.actor_user_id ?? null;
+    const emailByUid = await this.resolveActorEmails(tenantId, [uid]);
+    throw vendorChangedConflict(fields, (uid && emailByUid.get(uid)) || null);
+  }
+
+  /** The log stores only the sign-in uid (AUT-2669): the actor's email is resolved at read time, tenant-scoped. */
+  private async resolveActorEmails(
+    tenantId: string,
+    actorIds: Array<string | null>,
+  ): Promise<Map<string, string>> {
+    const uids = [
+      ...new Set(actorIds.filter((value): value is string => Boolean(value))),
+    ];
+    const members = uids.length
+      ? await this.prisma.tenantMember.findMany({
+          where: { tenant_id: tenantId, user: { firebaseUid: { in: uids } } },
+          select: { user: { select: { firebaseUid: true, email: true } } },
+        })
+      : [];
+    const emailByUid = new Map<string, string>();
+    for (const { user } of members) {
+      if (user.firebaseUid) emailByUid.set(user.firebaseUid, user.email);
+    }
+    return emailByUid;
   }
 
   /** A confirmed IBAN change stores its confirmation in the same transaction. */
@@ -711,24 +790,10 @@ export class VendorService {
         occurred_at: true,
       },
     });
-    // The log stores only the sign-in uid (AUT-2669): the actor's email is resolved at read time, tenant-scoped.
-    const uids = [
-      ...new Set(
-        rows
-          .map((row) => row.actor_user_id)
-          .filter((value): value is string => Boolean(value)),
-      ),
-    ];
-    const members = uids.length
-      ? await this.prisma.tenantMember.findMany({
-          where: { tenant_id: tenantId, user: { firebaseUid: { in: uids } } },
-          select: { user: { select: { firebaseUid: true, email: true } } },
-        })
-      : [];
-    const emailByUid = new Map<string, string>();
-    for (const { user } of members) {
-      if (user.firebaseUid) emailByUid.set(user.firebaseUid, user.email);
-    }
+    const emailByUid = await this.resolveActorEmails(
+      tenantId,
+      rows.map((row) => row.actor_user_id),
+    );
     return toVendorBankChanges(
       rows,
       emailByUid,

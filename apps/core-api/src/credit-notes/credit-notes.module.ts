@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { CommonModule } from '../common/index.js';
+import { DomainEventStoreModule } from '../domain-event-store/domain-event-store.module.js';
 import { DocumentBrandingModule } from '../document-branding/document-branding.module.js';
 import { InvoicePdfRenderer } from '../invoices/invoice-pdf.renderer.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
@@ -17,6 +18,7 @@ import { CreditNotesService } from './credit-notes.service.js';
     PrismaModule,
     CommonModule,
     DocumentBrandingModule,
+    DomainEventStoreModule,
     ScopeContextModule,
   ],
   controllers: [CreditNotesController, InvoiceCreditNotesController],

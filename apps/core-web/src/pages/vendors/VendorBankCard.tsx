@@ -13,11 +13,14 @@ import { reportInvalidDateField } from '@/components/ui/date-field'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { formatDate, formatDateTime } from '@/lib/format/display'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { diffVendorFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
+import { VendorConflictNotice } from './VendorConflictNotice'
 import {
-  formatIban,
   isConfirmationComplete,
   needsIbanConfirmation,
-  validateVendorBank,
+  toBankDraft,
+  toBankPayload,
+  validateVendorBankChanges,
   vendorBankErrorsFromIssues,
   type VendorBankConfirmation,
   type VendorBankErrors,
@@ -25,7 +28,7 @@ import {
 } from './vendor-bank'
 import { VendorBankConfirmationFields } from './VendorBankConfirmationFields'
 
-type Draft = Record<VendorBankField, string>
+const NO_CONFIRMATION: VendorBankConfirmation = { contactName: '', confirmedOn: '' }
 
 function BankHistory({ vendorId }: { vendorId: string }) {
   const { t } = useTranslation('finance')
@@ -66,11 +69,12 @@ function BankHistory({ vendorId }: { vendorId: string }) {
 export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: boolean }) {
   const { t } = useTranslation(['finance', 'errors'])
   const updateVendor = useUpdateVendor()
-  const [draft, setDraft] = useState<Draft>({ iban: formatIban(vendor.iban), bic: vendor.bic ?? '' })
+  const { draft, base, setField: setDraftField, reset, rebase } = useVendorFieldDraft(toBankDraft(vendor))
+  const conflicts = useVendorConflict(vendor.id)
   const [errors, setErrors] = useState<VendorBankErrors>({})
 
-  const [confirmation, setConfirmation] = useState<VendorBankConfirmation>({ contactName: '', confirmedOn: '' })
-  const needsConfirmation = canEdit && needsIbanConfirmation(vendor.iban, draft.iban)
+  const [confirmation, setConfirmation] = useState(NO_CONFIRMATION)
+  const needsConfirmation = canEdit && needsIbanConfirmation(base.iban, draft.iban)
   const blockedReason =
     needsConfirmation && !isConfirmationComplete(confirmation)
       ? t('vendors.detail.bank.confirmMissing', { ns: 'finance' })
@@ -78,26 +82,35 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
 
   const setField = (field: VendorBankField, value: string) => {
     setErrors((previous) => ({ ...previous, [field]: undefined }))
-    setDraft((previous) => ({ ...previous, [field]: value }))
+    setDraftField(field, value)
   }
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     // A half-typed date keeps the previous value: show it at the field instead of sending that.
     if (blockedReason || reportInvalidDateField(event.currentTarget)) return
-    const found = validateVendorBank(draft)
+    const changes = diffVendorFields(toBankPayload(draft), toBankPayload(base))
+    const found = validateVendorBankChanges(changes.data)
     if (Object.keys(found).length > 0) {
       setErrors(found)
       return
     }
+    conflicts.clear()
+    if (changes.isEmpty) {
+      toast.info(t('vendors.detail.conflict.noChanges', { ns: 'finance' }))
+      return
+    }
     try {
-      await updateVendor.mutateAsync({ id: vendor.id, data: {
-        iban: draft.iban,
-        bic: draft.bic,
+      const saved = await updateVendor.mutateAsync({ id: vendor.id, data: {
+        ...changes.data,
+        expected: changes.expected,
         bankConfirmation: needsConfirmation ? confirmation : undefined,
       } })
+      reset(toBankDraft(saved as Vendor))
+      setConfirmation(NO_CONFIRMATION)
       toast.success(t('vendors.detail.bank.saved', { ns: 'finance' }))
     } catch (error: unknown) {
+      if (await conflicts.handle(error, (current) => rebase(toBankDraft(current)))) return
       const issues = vendorBankErrorsFromIssues(normalizeApiError(error)?.violations ?? [])
       if (Object.keys(issues).length > 0) setErrors(issues)
       else toast.error(getPermissionAwareErrorMessage(error, t('vendors.detail.bank.saveFailed', { ns: 'finance' })))
@@ -142,6 +155,17 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
               )}
             </div>
           ))}
+          {conflicts.conflict && (
+            <VendorConflictNotice
+              actor={conflicts.conflict.actor}
+              loadFailed={!conflicts.conflict.current}
+              values={conflicts.conflict.fields.map((field) => ({
+                label: t(`vendors.detail.bank.${field as VendorBankField}`, { ns: 'finance' }),
+                value: conflicts.conflict?.current && toBankDraft(conflicts.conflict.current)[field as VendorBankField],
+              }))}
+              hint={t('vendors.detail.conflict.resaveHint', { ns: 'finance' })}
+            />
+          )}
           {needsConfirmation && <VendorBankConfirmationFields value={confirmation} onChange={setConfirmation} />}
           {canEdit ? (
             <div className='grid gap-1'>

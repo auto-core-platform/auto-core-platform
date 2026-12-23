@@ -57,5 +57,10 @@ describe('labor-operation-import make-scoped dry-run', () => {
     ]) {
       expect(model.findMany.mock.calls[0][0].where.tenant_id).toBe('tenant-a');
     }
+    // Code lookup: only the file's prefixed codes, ignoring case.
+    expect(prisma.laborOperation.findMany.mock.calls[0][0].where).toEqual({
+      tenant_id: 'tenant-a',
+      code: { in: ['EX-A1', 'SM-A1'], mode: 'insensitive' },
+    });
   });
 });

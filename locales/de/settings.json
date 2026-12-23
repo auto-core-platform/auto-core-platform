@@ -150,7 +150,8 @@
       "prefixInvalid": "Max. 20 Zeichen: Buchstaben, Ziffern, - _ / . und {YYYY}.",
       "nextNumberInvalid": "Nächste Nummer muss mindestens 1 sein.",
       "prefixHintLabel": "Hinweis zum Jahresplatzhalter",
-      "prefixPlaceholder": "RE-{YYYY}-"
+      "prefixPlaceholder": "RE-{YYYY}-",
+      "nextNumberTooHigh": "Höchstens 999999999."
     },
     "saveChanges": "Änderungen speichern",
     "toast": {
@@ -210,6 +211,17 @@
         "vehicleMargin": "Fahrzeugverkauf (Marge)",
         "manual": "Manuelle Positionen"
       }
+    },
+    "estimateOverrun": {
+      "title": "Kostenvoranschlag",
+      "label": "Rückfrage ab Mehrkosten",
+      "info": "Brutto über der freigegebenen Summe. Ab diesem Wert braucht es die Zustimmung des Kunden. Neue Arbeiten brauchen sie immer."
+    },
+    "jumpDialog": {
+      "title": "Nummern überspringen?",
+      "skipped": "{{skipped}} Nummern werden übersprungen.",
+      "change": "Nächste Nummer: {{from}} → {{to}}",
+      "confirm": "Überspringen"
     }
   },
   "revenueGroups": {
@@ -233,6 +245,7 @@
       "assign": "Konto zuordnen",
       "updated": "Erlösgruppe gespeichert",
       "updateFailed": "Erlösgruppe konnte nicht gespeichert werden",
+      "defaultSet": "Standard geändert",
       "deactivated": "Erlösgruppe deaktiviert",
       "activated": "Erlösgruppe aktiviert",
       "accountShared": "Gleiches Konto mit anderem Satz: {{names}}"
@@ -250,10 +263,13 @@
       "actions": "Aktionen",
       "editAria": "{{name}} bearbeiten",
       "deactivateAria": "{{name}} deaktivieren",
+      "setDefault": "Als Standard setzen",
+      "setDefaultAria": "{{name}} als Standard setzen",
       "activate": "Aktivieren",
       "inactiveBadge": "Inaktiv",
       "openMapping": "Zuordnung öffnen",
-      "openMappingAria": "Zuordnung öffnen: {{entity}}"
+      "openMappingAria": "Zuordnung öffnen: {{entity}}",
+      "deviatingAt": "{{entity}}: Abweichend, Profil {{account}}"
     },
     "intro": "Erlösgruppen legen USt-Satz und Erlöskonto für Rechnungen fest.",
     "introHint": "Jede neue Gruppe braucht ein Konto im Buchhaltungsprofil jedes Rechtsträgers.",
@@ -269,6 +285,16 @@
       "usage": "{{items}} Artikel und {{rules}} Margenregeln nutzen diese Gruppe. Sie bleiben unverändert, die Gruppe ist aber nicht mehr wählbar.",
       "cancel": "Abbrechen",
       "confirm": "Deaktivieren"
+    },
+    "profileSync": {
+      "apply": "Konto auch im Buchhaltungsprofil ändern: {{names}}",
+      "entity": "{{entity}} (Profil {{account}})",
+      "loading": "Buchhaltungsprofile werden geladen …",
+      "loadFailed": "Profile nicht geladen; sie bleiben unverändert.",
+      "saveFailed": "Gruppe gespeichert, Profil nicht geändert: {{names}}",
+      "blocked": "Buchhaltungsprofil bleibt unverändert.",
+      "blockedHintLabel": "Hinweis zum Buchhaltungsprofil",
+      "blockedHint": "Rechnungen buchen auf das Konto im Buchhaltungsprofil. Bitte einen Admin, es dort zu ändern."
     }
   },
   "brands": {
@@ -1819,6 +1845,7 @@
     "removeDialog": {
       "title": "{{name}} entfernen?",
       "body": "Verliert den Zugriff auf {{site}}.",
+      "selfBody": "Sie entfernen sich selbst. Kein Zugriff mehr auf {{site}}.",
       "role": "Rolle: {{role}}",
       "confirm": "Entfernen"
     }
@@ -1933,7 +1960,14 @@
         "body": "Die Person wird abgemeldet und kann sich nicht mehr anmelden. Zugewiesene Aufgaben bleiben bestehen.",
         "confirm": "Deaktivieren"
       },
-      "sites": "Standorte"
+      "sites": "Standorte",
+      "payments": {
+        "label": "Darf kassieren",
+        "info": "Bar- und Kartenzahlung an zugewiesenen Standorten. Kein Storno, keine Überweisung.",
+        "infoAria": "Info zum Kassieren",
+        "saved": "Kassierrecht gespeichert",
+        "failed": "Kassierrecht nicht gespeichert"
+      }
     },
     "toast": {
       "invited": "Mitglied eingeladen",
@@ -2048,6 +2082,7 @@
       },
       "invalidFieldsNotSaved": "Ungültige Felder werden nicht gespeichert.",
       "errors": {
+        "nameRequired": "Name eingeben.",
         "paymentTermsDaysRequired": "Zahlungsziel (Tage) ist erforderlich.",
         "paymentTermsDaysRange": "Bitte geben Sie eine ganze Zahl zwischen 0 und 365 ein."
       },
@@ -2444,7 +2479,16 @@
       "noSources": "Legen Sie zuerst unter „Quellsysteme“ eine Quelle an.",
       "manageSources": "Quellsysteme verwalten",
       "templateRequired": "Pflichtfelder: {{fields}}",
-      "templateAllowedValues": "Typ (Kunde): PRIVATE oder COMPANY (auch PRIVAT, FIRMA). Land: ISO-Code, z. B. AT.",
+      "templateAllowedValues": "Erlaubte Werte:",
+      "allowedValues": {
+        "CUSTOMER": "Typ: Privat oder Firma. Land: Name oder Code, z. B. Österreich oder AT.",
+        "VEHICLE": "Kilometerstand: z. B. 45.000. Erstzulassung: TT.MM.JJJJ oder MM/JJJJ.",
+        "SUPPLIER_PRICE_LIST": "Beträge: 12,50 oder 1.234,56. Einheit: Stk, l, m, kg, Set.",
+        "LABOR_OPERATION": "AW und Stundensatz: z. B. 8 oder 120,00.",
+        "VENDOR": "Land: Name oder Code, z. B. Österreich oder AT. Marken mit Komma: VW, Audi.",
+        "PART": "Beträge: 12,50, 1.200 oder 1.234,56. Einheit: Stk, l, m, kg, Set. Pfandteil: Ja/Nein.",
+        "TYRE_SET": "Saison: Sommer, Winter, Ganzjahr. Felgentyp: Alu, Stahl, ohne. Lagerstatus: Eingelagert, Ausgegeben. Profiltiefe: z. B. 6,5. DOT: 4 Ziffern (WWJJ)."
+      },
       "templateDateFormat": "Datum: TT.MM.JJJJ oder JJJJ-MM-TT.",
       "templateFieldsInfo": "Vorlagenfelder anzeigen"
     },
@@ -2500,6 +2544,10 @@
       "csvColumn": "CSV-Spalte",
       "required": "Pflicht",
       "mapAria": "Zuordnung für {{field}}",
+      "columnPosition": "{{header}} (Spalte {{position}})",
+      "reused": "Spalte mehrfach verwendet",
+      "skipped_one": "{{count}} Spalte wird nicht übernommen: {{columns}}",
+      "skipped_other": "{{count}} Spalten werden nicht übernommen: {{columns}}",
       "missingRequired": "Pflichtfelder zuordnen: {{fields}}",
       "options": {
         "updateExisting": "Bestehende aktualisieren",
@@ -2542,12 +2590,18 @@
         "inUse": "E-Mail gehört schon zu {{name}}",
         "inUseWithId": "E-Mail gehört schon zu {{name}} ({{id}})",
         "legend": "Kunde in Zeile {{row}}",
+        "legend_vendor": "Lieferant in Zeile {{row}}",
         "own": "Eigener Kunde",
+        "own_vendor": "Eigener Lieferant",
         "same": "Derselbe Kunde",
+        "same_vendor": "Derselbe Lieferant",
         "withoutEmail": "Ohne E-Mail importiert",
+        "withoutEmail_vendor": "Als eigener Lieferant",
         "rename": "Name: {{from}} → {{to}}",
         "sameRenames": "Derselbe Kunde: {{from}} → {{to}}",
-        "sameKeeps": "Derselbe Kunde: {{from}} bleibt, nicht {{to}}"
+        "sameRenames_vendor": "Derselbe Lieferant: {{from}} → {{to}}",
+        "sameKeeps": "Derselbe Kunde: {{from}} bleibt, nicht {{to}}",
+        "sameKeeps_vendor": "Derselbe Lieferant: {{from}} bleibt, nicht {{to}}"
       },
       "title": "4. Testlauf-Bericht",
       "stale": {
@@ -2587,7 +2641,9 @@
         "error": "Fehler",
         "create": "Neu",
         "update": "Aktualisieren",
-        "skip": "Überspringen"
+        "skip": "Überspringen",
+        "belowCost": "VK unter EK",
+        "noMarkup": "Ohne Aufschlag"
       },
       "errorRowsCsv": "Fehlerzeilen CSV",
       "showing": "Angezeigt {{shown}} von {{total}} Zeilen (Seite {{page}} von {{pages}})",
@@ -2612,6 +2668,16 @@
       "purged": {
         "title": "Importdaten bereinigt",
         "description": "Die Zeilen dieses Imports wurden bereits bereinigt. Bitte laden Sie die Datei erneut hoch."
+      },
+      "priceLosses": {
+        "accept_one": "Verlustzeile bestätigen ({{count}})",
+        "accept_other": "Verlustzeilen bestätigen ({{count}})",
+        "acceptedRows": "({{rows}} Zeilen bestätigt)",
+        "acceptRow": "Verlust bestätigen"
+      },
+      "rowState": {
+        "created": "Angelegt",
+        "notCreated": "Nicht angelegt"
       }
     },
     "errorReport": {
@@ -2624,7 +2690,9 @@
       "failed": "Import fehlgeschlagen",
       "failedReasonFallback": "Der Import ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
       "summary": "Status: {{status}}. Neu {{created}}, aktualisiert {{updated}}, übersprungen {{skipped}}, Fehler {{errors}}.",
-      "auditLink": "Audit-Log für diesen Import anzeigen"
+      "auditLink": "Audit-Log für diesen Import anzeigen",
+      "written": "Angelegt: {{created}}, aktualisiert: {{updated}}.",
+      "writtenUndoHint": "Rücknahme im Verlauf."
     },
     "confirm": {
       "title": "Import anwenden?",
@@ -2639,7 +2707,8 @@
       "olderSnapshotHint": "Die Datei ist älter als der aktuelle Stand. Das Anwenden ersetzt ihn.",
       "olderSnapshotAccept": "Ich bestätige das Ersetzen des neueren Stands",
       "olderSnapshotReason": "Bitte das Ersetzen bestätigen",
-      "confirm": "Bestätigen"
+      "confirm": "Bestätigen",
+      "priceLosses": "Verlustzeilen bestätigt: {{confirmed}} von {{total}}"
     },
     "toast": {
       "csvReadFailed": "CSV-Datei konnte nicht gelesen werden",
@@ -2669,6 +2738,7 @@
       "loadFailed": "Importverlauf konnte nicht geladen werden.",
       "notApplied": "Nicht übernommen",
       "currentSnapshot": "Aktueller Stand",
+      "partiallyUndone": "Teilweise rückgängig ({{open}} offen)",
       "anonymousUser": "Unbekannt",
       "rowAria": "Import {{file}}",
       "totals": "Neu {{create}} · Aktualisiert {{update}} · Übersprungen {{skip}} · Fehler {{error}}",
@@ -2762,6 +2832,12 @@
         "partial": "Import teilweise rückgängig gemacht ({{blockedCount}} Datensätze blockiert).",
         "started": "Import wird rückgängig gemacht.",
         "failed": "Import konnte nicht rückgängig gemacht werden."
+      },
+      "prices": {
+        "title": "Preise",
+        "cost": "EK",
+        "retail": "VK",
+        "removed": "Neuer Artikel wird entfernt"
       }
     }
   },
@@ -3265,9 +3341,14 @@
       "description": "„{{name}}“ erhält keine Ereignisse mehr. Das kann nicht rückgängig gemacht werden.",
       "confirm": "Widerrufen"
     },
+    "rotateActiveDialog": {
+      "title": "Altes Secret noch gültig",
+      "description": "„{{name}}“: gültig bis {{until}}. Erneuern beendet es sofort.",
+      "confirm": "Altes Secret jetzt ungültig machen"
+    },
     "rotateDialog": {
       "title": "Secret erneuern?",
-      "description": "Für „{{name}}“ wird ein neues Secret erzeugt.",
+      "description": "Neues Secret für „{{name}}“. Das alte gilt noch 24 Stunden.",
       "confirm": "Erneuern"
     },
     "toast": {

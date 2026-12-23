@@ -137,6 +137,8 @@ type UpdateVendorVariables = { id: string; data: Partial<Vendor> & {
         addressCity?: string
         addressCountry?: string
         vatId?: string
+        /** AUT-3701: the values the sent fields were based on; the server answers 409 if they changed. */
+        expected?: object
     }
 }
 
@@ -185,6 +187,7 @@ export function useUpdateVendor() {
                     addressCity: data.addressCity,
                     addressCountry: data.addressCountry,
                     vatId: data.vatId,
+                    expected: data.expected,
                 }),
             })
             if (!res.ok) await throwApiResponseError(res, 'Failed to update vendor')

@@ -187,6 +187,30 @@ export function isMemberAllowed(
   return !operation.legacy || operation.legacy.includes(access.role);
 }
 
+/** AUT-3326: what an admin grants one sales member on top of the role (cash and card only). */
+const COLLECT_PAYMENT_PERMISSIONS: readonly PermissionId[] = [
+  'invoice.settlement.read',
+  'invoice.settlement.record',
+];
+
+/** The member's effective access: the role, plus the payment grant of a sales member. */
+export function memberAccess(member: {
+  role: LegacyRole;
+  can_collect_payment: boolean;
+}): EffectiveAccess {
+  const access = legacyAccess(member.role);
+  if (member.role !== 'SALES' || !member.can_collect_payment) {
+    return access;
+  }
+  return {
+    role: access.role,
+    permissions: new Set([
+      ...access.permissions,
+      ...COLLECT_PAYMENT_PERMISSIONS,
+    ]),
+  };
+}
+
 export type MemberPrincipal = { userId: string; tenantId: string };
 
 /**
@@ -241,6 +265,7 @@ export class PermissionResolver {
       },
       select: {
         role: true,
+        can_collect_payment: true,
         demo_access_expires_at: true,
         user: { select: { firebaseUid: true } },
       },
@@ -251,7 +276,7 @@ export class PermissionResolver {
       if (
         firebaseUid &&
         isMembershipCurrentlyValid(member) &&
-        legacyAccess(member.role).permissions.has(permission)
+        memberAccess(member).permissions.has(permission)
       ) {
         eligible.add(firebaseUid);
       }
@@ -281,10 +306,14 @@ export class PermissionResolver {
         is_active: true,
         user: { firebaseUid: principal.userId },
       },
-      select: { role: true, demo_access_expires_at: true },
+      select: {
+        role: true,
+        can_collect_payment: true,
+        demo_access_expires_at: true,
+      },
     });
     return member && isMembershipCurrentlyValid(member)
-      ? legacyAccess(member.role)
+      ? memberAccess(member)
       : null;
   }
 }
