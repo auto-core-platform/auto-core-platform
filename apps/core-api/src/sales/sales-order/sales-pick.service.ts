@@ -284,8 +284,9 @@ export class SalesPickService {
   async releaseForReductions(
     tx: Prisma.TransactionClient,
     reductions: SalesOrderLineReduction[],
+    resolved?: SiteScope,
   ): Promise<void> {
-    const scope = await this.getScope();
+    const scope = resolved ?? (await this.getScope());
     await this.releaseLines(
       tx,
       scope,
@@ -300,8 +301,9 @@ export class SalesPickService {
   async releaseForOrder(
     tx: Prisma.TransactionClient,
     orderId: string,
+    resolved?: SiteScope,
   ): Promise<void> {
-    const scope = await this.getScope();
+    const scope = resolved ?? (await this.getScope());
     const lines = await tx.salesOrderItem.findMany({
       where: { sales_order_id: orderId, tenant_id: scope.tenantId },
       select: { id: true },
@@ -311,6 +313,18 @@ export class SalesPickService {
       scope,
       lines.map((line) => ({ id: line.id, keep: new Decimal(0) })),
     );
+  }
+
+  /**
+   * Scope for a caller that releases inside its own transaction: resolved before it opens, because the
+   * site lookup needs a second pool connection, which queued updates of the same order may all hold.
+   * Undefined without an active site; a release then asks again and fails as before.
+   */
+  async findScope(): Promise<SiteScope | undefined> {
+    const siteId = await this.siteContext.resolveSiteId();
+    return siteId
+      ? { tenantId: await this.tenantContext.getTenantId(), siteId }
+      : undefined;
   }
 
   private async getScope(): Promise<SiteScope> {

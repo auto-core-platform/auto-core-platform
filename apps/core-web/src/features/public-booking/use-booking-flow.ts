@@ -4,9 +4,11 @@ import type { PublicBookingHold, PublicBookingProfile } from '@/api/public-onlin
 import { i18n } from '@/lib/i18n'
 import { solveAltcha } from './altcha-solver'
 import { preselectedBookingTypeId } from './booking-type-preselect'
-import { bookingErrorMessage, isSlotTaken } from './booking-errors'
-import { EMPTY_CONTACT, firstFormIssue, isValidCode } from './booking-validation'
+import { bookingErrorMessage, slotConflict, submitFailure, validationErrors } from './booking-errors'
+import type { SlotConflict } from './booking-errors'
+import { EMPTY_CONTACT, formIssues, isValidCode } from './booking-validation'
 import type { ContactValues } from './booking-validation'
+import { useBookingIssues } from './use-booking-issues'
 import { useBookingSlots } from './use-booking-slots'
 import { useCodeStepActions } from './use-code-step-actions'
 
@@ -21,10 +23,11 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
   const [stage, setStage] = useState<BookingStage>('form')
   const [requestId, setRequestId] = useState<string | null>(null)
   const [code, setCode] = useState('')
+  const issues = useBookingIssues()
   const [hold, setHold] = useState<PublicBookingHold | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [slotTaken, setSlotTaken] = useState(false)
+  const [conflict, setConflict] = useState<SlotConflict | null>(null)
   const keyRef = useRef<{ signature: string; key: string } | null>(null)
   const slots = useBookingSlots(slug, profile, typeId, now)
 
@@ -33,6 +36,23 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
   const chooseType = (id: string) => {
     setTypeId(id)
     setSlotStart(null)
+    issues.clear('type')
+  }
+
+  const changeContact = (next: ContactValues) => {
+    issues.clear(...(Object.keys(next) as (keyof ContactValues)[]).filter((key) => next[key] !== contact[key]))
+    setContact(next)
+  }
+
+  const changeCode = (next: string) => {
+    setCode(next)
+    issues.clear('code')
+  }
+
+  /** A message for the whole step; it is brought on screen like a field error. */
+  const fail = (message: string) => {
+    setError(message)
+    issues.show({})
   }
 
   const idempotencyKey = (signature: string): string => {
@@ -41,11 +61,12 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
   }
 
   const submit = async () => {
-    const issue = firstFormIssue(typeId, slotStart, contact)
-    if (issue) return setError(i18n.t(`workshop:publicBooking.validation.${issue}`))
-    if (!typeId) return
-    setBusy(true)
+    const invalid = formIssues(typeId, slotStart, contact)
     setError(null)
+    if (invalid.length > 0) return issues.show(validationErrors(invalid))
+    if (!typeId) return
+    issues.reset()
+    setBusy(true)
     try {
       const altcha = await solveAltcha(await fetchAltchaChallenge(slug))
       if (!altcha) throw new Error('altcha')
@@ -63,17 +84,20 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
       setRequestId(created.requestId)
       setStage('code')
     } catch (caught) {
-      setError(bookingErrorMessage(caught))
+      const failure = submitFailure(caught)
+      setError(failure.general)
+      issues.show(failure.fields)
     } finally {
       setBusy(false)
     }
   }
 
   const verify = async () => {
-    if (!requestId || !slotStart) return setError(i18n.t('workshop:publicBooking.validation.slot'))
-    if (!isValidCode(code)) return setError(i18n.t('workshop:publicBooking.validation.code'))
-    setBusy(true)
     setError(null)
+    if (!requestId || !slotStart) return issues.show(validationErrors(['slot']))
+    if (!isValidCode(code)) return issues.show(validationErrors(['code']))
+    issues.reset()
+    setBusy(true)
     try {
       setHold(
         await verifyBookingRequest(
@@ -85,13 +109,14 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
       )
       setStage('done')
     } catch (caught) {
-      if (isSlotTaken(caught)) {
+      const lost = slotConflict(caught)
+      if (lost) {
         // The code stays valid: offer the next free slots and verify again with the new choice.
-        setSlotTaken(true)
+        setConflict(lost)
         setSlotStart(null)
         setNow(new Date())
       } else {
-        setError(bookingErrorMessage(caught))
+        fail(bookingErrorMessage(caught))
       }
     } finally {
       setBusy(false)
@@ -100,7 +125,8 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
 
   const chooseSlot = (startAt: string) => {
     setSlotStart(startAt)
-    setSlotTaken(false)
+    setConflict(null)
+    issues.clear('slot')
   }
 
   return {
@@ -112,13 +138,15 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
     hold,
     busy,
     error,
-    slotTaken,
+    conflict,
+    fieldErrors: issues.errors,
+    attempt: issues.attempt,
     ...codeActions,
     slots,
     chooseType,
     chooseSlot,
-    setContact,
-    setCode,
+    setContact: changeContact,
+    setCode: changeCode,
     submit,
     verify,
   }

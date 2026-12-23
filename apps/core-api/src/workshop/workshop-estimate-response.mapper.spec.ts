@@ -14,6 +14,7 @@ const base = {
   overrun: null,
   sendEnabled: false,
   thresholdPct: '15.00',
+  liveTotalGross: '192.00',
   customerSendBlockers: [],
 };
 
@@ -37,6 +38,7 @@ describe('toWorkshopEstimateDto deviation (AUT-2719)', () => {
 
   it('has no numbers while no version is approved', () => {
     expect(toWorkshopEstimateDto(base)).toMatchObject({
+      live_total_gross: '192.00',
       current_total_gross: null,
       deviation_pct: null,
       deviates: false,

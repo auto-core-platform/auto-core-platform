@@ -372,6 +372,10 @@ export function TeamSettingsTab() {
               isPending={updateMutation.isPending}
               onRoleChange={(nextRole) => void handleRoleChange(selectedMember, nextRole)}
               onToggleActive={() => void handleToggleActive(selectedMember)}
+              onMemberSaved={(saved) =>
+                // A late answer must not switch the sheet to a member that is no longer open.
+                setSelectedMember((current) => (current?.id === saved.id ? saved : current))
+              }
               onResend={() => void invite.resend(selectedMember)}
               isResending={invite.isResending}
             />

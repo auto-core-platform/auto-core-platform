@@ -5,6 +5,7 @@ import type { Employee } from '@/api/employees'
 import { EmployeeDetailSection } from '@/components/hr/EmployeeDetailSection'
 import { EmployeeLeaveSection } from '@/components/hr/EmployeeLeaveSection'
 import { EmployeeMasterDataSection } from '@/components/hr/EmployeeMasterDataSection'
+import { EmployeeProductivitySection } from '@/components/hr/EmployeeProductivitySection'
 import type { useEmployeeAccounts } from '@/components/hr/employee-account'
 import {
   CLEAN_SECTIONS,
@@ -47,10 +48,23 @@ function useDirtySections(leaveDirty: boolean) {
     [],
   )
   const reportMaster = React.useCallback((dirty: boolean) => report('master', dirty), [report])
+  const reportProductivity = React.useCallback((dirty: boolean) => report('productivity', dirty), [report])
   const reportSchedule = React.useCallback((dirty: boolean) => report('schedule', dirty), [report])
-  const reset = React.useCallback(() => setReported(CLEAN_SECTIONS), [])
-  const dirty: DirtySections = { ...reported, leave: leaveDirty }
-  return { dirty, anyDirty: dirty.master || dirty.schedule || dirty.leave, reportMaster, reportSchedule, reset }
+  const [serviceDateDirty, setServiceDateDirty] = React.useState(false)
+  const reset = React.useCallback(() => {
+    setReported(CLEAN_SECTIONS)
+    setServiceDateDirty(false)
+  }, [])
+  const dirty: DirtySections = { ...reported, leave: leaveDirty || serviceDateDirty }
+  return {
+    dirty,
+    anyDirty: Object.values(dirty).some(Boolean),
+    reportMaster,
+    reportProductivity,
+    reportSchedule,
+    reportServiceDate: setServiceDateDirty,
+    reset,
+  }
 }
 
 function EmployeeEvidenceSection({ employeeId, visible }: { employeeId: string; visible: boolean }) {
@@ -59,6 +73,25 @@ function EmployeeEvidenceSection({ employeeId, visible }: { employeeId: string; 
   return (
     <EmployeeDetailSection id='evidence' title={t('employees.detailSheet.sections.evidence')} dirty={false}>
       <InspectorEvidenceSection employeeId={employeeId} />
+    </EmployeeDetailSection>
+  )
+}
+
+function EmployeeProductivityDetailSection({
+  employeeId,
+  canEdit,
+  dirty,
+  onDirtyChange,
+}: {
+  employeeId: string
+  canEdit: boolean
+  dirty: boolean
+  onDirtyChange: (dirty: boolean) => void
+}) {
+  const { t } = useTranslation('hr')
+  return (
+    <EmployeeDetailSection id='productivity' title={t('employees.detailSheet.sections.productivity')} dirty={dirty} lazy>
+      <EmployeeProductivitySection key={employeeId} employeeId={employeeId} canEdit={canEdit} onDirtyChange={onDirtyChange} />
     </EmployeeDetailSection>
   )
 }
@@ -81,13 +114,11 @@ function EmployeeDetailSections({
   onSaveMaster,
   onSaveLeave,
   dirty,
-  onMasterDirty,
-  onScheduleDirty,
+  report,
 }: SectionProps & {
   employee: Employee
   dirty: DirtySections
-  onMasterDirty: (dirty: boolean) => void
-  onScheduleDirty: (dirty: boolean) => void
+  report: Record<'master' | 'productivity' | 'schedule' | 'serviceDate', (dirty: boolean) => void>
 }) {
   const { t } = useTranslation('hr')
   return (
@@ -106,10 +137,17 @@ function EmployeeDetailSections({
           saving={masterSaving}
           accounts={accounts}
           accountError={accountError}
-          onDirtyChange={onMasterDirty}
+          onDirtyChange={report.master}
           onSave={onSaveMaster}
         />
       </EmployeeDetailSection>
+
+      <EmployeeProductivityDetailSection
+        employeeId={employee.id}
+        canEdit={canEditMaster}
+        dirty={dirty.productivity}
+        onDirtyChange={report.productivity}
+      />
 
       <EmployeeDetailSection
         id='schedule'
@@ -121,7 +159,7 @@ function EmployeeDetailSections({
           employeeId={employee.id}
           canEdit={canEdit}
           defaultEffectiveFrom={employee.hiredOn ?? undefined}
-          onDirtyChange={onScheduleDirty}
+          onDirtyChange={report.schedule}
         />
       </EmployeeDetailSection>
 
@@ -137,6 +175,7 @@ function EmployeeDetailSections({
           onCarryoverChange={onCarryoverChange}
           dirty={dirty.leave}
           onSave={onSaveLeave}
+          onServiceDateDirtyChange={report.serviceDate}
         />
       </EmployeeDetailSection>
 
@@ -148,7 +187,7 @@ function EmployeeDetailSections({
 /** Sections with one save button each; closing with unsaved input asks first. */
 export function EmployeeDetailSheet({ open, onOpenChange, employee, ...sectionProps }: EmployeeDetailSheetProps) {
   const { t } = useTranslation('hr')
-  const { dirty, anyDirty, reportMaster, reportSchedule, reset } = useDirtySections(
+  const { dirty, anyDirty, reportMaster, reportProductivity, reportSchedule, reportServiceDate, reset } = useDirtySections(
     employee && sectionProps.canEdit
       ? isLeaveDraftDirty(sectionProps.allowanceDays, sectionProps.carryoverDays, employee, employee.averageWorkdayMinutes)
       : false,
@@ -182,8 +221,12 @@ export function EmployeeDetailSheet({ open, onOpenChange, employee, ...sectionPr
               {...sectionProps}
               employee={employee}
               dirty={dirty}
-              onMasterDirty={reportMaster}
-              onScheduleDirty={reportSchedule}
+              report={{
+                master: reportMaster,
+                productivity: reportProductivity,
+                schedule: reportSchedule,
+                serviceDate: reportServiceDate,
+              }}
             />
           ) : null}
         </SheetContent>

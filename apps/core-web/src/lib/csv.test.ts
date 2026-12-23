@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { triggerBlobDownload } from '@/lib/download'
-import { cellToText, csvBlob, downloadCsv, escapeCsvField, serializeCsv } from './csv'
+import { cellToText, csvBlob, csvDecimal, downloadCsv, escapeCsvField, serializeCsv } from './csv'
 
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 
@@ -63,6 +63,21 @@ describe('escapeCsvField', () => {
 
   it('still neutralises decimal-point negatives', () => {
     expect(escapeCsvField('-5.00')).toBe("'-5.00")
+  })
+})
+
+describe('csvDecimal', () => {
+  it.each([
+    ['22195.20', '22195,20'],
+    ['-500.00', '-500,00'],
+    ['2.000', '2,000'],
+    [-67.42, '-67,42'],
+    [3, '3'],
+    [null, ''],
+    [undefined, ''],
+  ])('writes %s with a decimal comma', (value, expected) => {
+    expect(csvDecimal(value)).toBe(expected)
+    expect(escapeCsvField(csvDecimal(value))).toBe(expected)
   })
 })
 

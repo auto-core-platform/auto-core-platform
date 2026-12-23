@@ -36,3 +36,23 @@ describe('LineNumberInput price display (AUT-2695)', () => {
     expect(onCommit).toHaveBeenCalledWith(12.5)
   })
 })
+
+describe('LineNumberInput refused save (AUT-3874)', () => {
+  beforeEach(async () => {
+    await changeUiLanguage('de')
+  })
+
+  it('drops the refusal when the saved value is typed again', () => {
+    const onCommit = vi.fn()
+    const onRevert = vi.fn()
+    render(
+      <LineNumberInput kind='price' value={100} ariaLabel='Einzelpreis' onCommit={onCommit} onRevert={onRevert} serverError='Fehler' refusedValue={250} />,
+    )
+    const input = screen.getByLabelText('Einzelpreis')
+    expect(input).toHaveValue('250,00')
+    fireEvent.change(input, { target: { value: '100' } })
+    fireEvent.blur(input)
+    expect(onRevert).toHaveBeenCalledTimes(1)
+    expect(onCommit).not.toHaveBeenCalled()
+  })
+})

@@ -58,9 +58,19 @@ export function canLiftCustomerLegacyRestriction(access: Access | null | undefin
   return can(access, 'customer.update') && can(access, 'invoice.issue')
 }
 
-/** Mirrors list delete access: any signed-in role that can open the customer list. */
+/** Mirrors backend `customer.delete`: the list row, peek and Cmd+K delete (AUT-2826). */
 export function canDeleteCustomerFromList(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+  return can(access, 'customer.delete')
+}
+
+/** Mirrors backend `customer.create`: "new customer" button, empty state, dialog and Cmd+K (AUT-2826). */
+export function canCreateCustomer(access: Access | null | undefined): boolean {
+  return can(access, 'customer.create')
+}
+
+/** Mirrors backend `customer.update`: without it the customer file shows its fields as text (AUT-2826). */
+export function canUpdateCustomer(access: Access | null | undefined): boolean {
+  return can(access, 'customer.update')
 }
 
 /** Mirrors backend `sales.order.create`: reading orders alone offers no "new order" entry (AUT-1615). */
@@ -319,6 +329,11 @@ export function canManageVehicleParties(access: Access | null | undefined): bool
   return can(access, 'vehicle.party.manage')
 }
 
+/** Who may enter a recall or campaign by hand. */
+export function canCreateVehicleCampaign(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.campaign.create')
+}
+
 /** Who may read the consent ledger and the privacy declaration card. */
 export function canReadCustomerConsent(access: Access | null | undefined): boolean {
   return can(access, 'customer.consent.read')
@@ -327,6 +342,11 @@ export function canReadCustomerConsent(access: Access | null | undefined): boole
 /** Same roles as the customer consent ledger. */
 export function canManageCustomerConsent(access: Access | null | undefined): boolean {
   return can(access, 'customer.consent.record')
+}
+
+/** Publishing the privacy declaration templates that hold the consent texts (AUT-2832). */
+export function canManagePrivacyTemplates(access: Access | null | undefined): boolean {
+  return can(access, 'settings.integrations.autosign.manage') && canManageCustomerConsent(access)
 }
 
 /** Creating an employee follows `employee.create`, independent of leave management. */

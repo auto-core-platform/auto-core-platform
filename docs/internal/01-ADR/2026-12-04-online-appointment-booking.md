@@ -138,7 +138,7 @@ PENDING_VERIFICATION ──verify──▶ HELD ──accept──▶ ACCEPTED (
       - Anything else, including an unknown id or an id of another workshop → `410 ONLINE_BOOKING_REQUEST_GONE`, same body.
    3. Code older than 10 minutes (`otp_issued_at`) → `410 ONLINE_BOOKING_OTP_EXPIRED` (the customer may resend). Code hash differs (constant-time compare) → `400 ONLINE_BOOKING_OTP_INVALID`.
    4. Run the booking path (§5). On success the request becomes `HELD` with `bay_id`, `scheduled_start_at`, `scheduled_end_at`, `hold_expires_at = min(now + hold_ttl_hours, slot start)`.
-   5. Slot gone or invalid → `409 ONLINE_BOOKING_SLOT_TAKEN`; the request stays `PENDING_VERIFICATION` and the customer may call verify again with another slot and the same code while attempts and time remain. Per-person, open-hold or daily limit reached (§6.2–6.5) → `409 ONLINE_BOOKING_CONTACT_WORKSHOP`, one generic "please call the workshop" message that does not say which limit hit.
+   5. Slot gone or invalid → `409 ONLINE_BOOKING_SLOT_TAKEN`; the request stays `PENDING_VERIFICATION` and the customer may call verify again with another slot and the same code while attempts and time remain. Open-hold or per-person limit reached (§6.3–6.4) → `409 ONLINE_BOOKING_CONTACT_WORKSHOP`, one generic "please call the workshop" message that does not say which limit hit. Daily cap or online share of the day reached (§6.2, §6.5) → `409 ONLINE_BOOKING_DAY_FULL` (AUT-3432): the slot list already omits full days, so the page sends the customer back to the calendar with every input kept.
 4. **Accept** (staff, §7): `HELD` → `ACCEPTED`, creates the `WorkshopOrder`.
 5. **Reject** (staff): `HELD` → `REJECTED` with a reason (§8); no free text goes to the customer.
 6. **Expiry cron:** Cloud Scheduler job (OIDC, `cron-invoker-oidc.guard`) every 5 minutes sets `EXPIRED` on `PENDING_VERIFICATION` past 15 minutes and on `HELD` past `hold_expires_at`, using guarded `updateMany` (ADR-0011). `HELD` → `EXPIRED` enqueues the rejection email with reason `EXPIRED`; `PENDING_VERIFICATION` → `EXPIRED` sends nothing. Correctness does not depend on the cron: every capacity query treats a hold with `hold_expires_at <= now` as free (§6.1).
@@ -166,7 +166,7 @@ The customer never picks or sees a bay.
 
 ### 6. Capacity rules
 
-Rules 2–5 apply on public verify only (§5). An "online booking" is an unexpired `HELD` request, or a `WorkshopOrder` created from an online request (`WorkshopOrder.online_booking_request_id`, nullable, unique). Accepted bookings are counted **through the order** (its `scheduled_start_at`, any status), so a moved order counts on its new day and a deleted order stops counting.
+Rules 2–5 apply on public verify only (§5). An "online booking" is an unexpired `HELD` request, or a `WorkshopOrder` created from an online request (`WorkshopOrder.online_booking_request_id`, nullable, unique). Accepted bookings are counted **through the order** (its `scheduled_start_at`, any status except `CANCELLED`), so a moved order counts on its new day and a cancelled or deleted order stops counting. A request added to an existing order created none and does not count (AUT-3781).
 
 1. **Verified holds occupy the bay.** `assertBayFree` and `findWorkshopSlots` treat every `WorkshopBookingRequest` with `status = HELD AND hold_expires_at > now` as an occupying window on its bay, for staff bookings and public slots alike. `PENDING_VERIFICATION` requests never occupy. A staff booking that collides with a hold fails with the existing bay-conflict error, and the conflict names the hold as an online request (staff-only text). The planner shows holds as a separate "online request" layer.
 2. **Per-site daily cap:** (online bookings starting on that local day, site timezone) + 1 ≤ `daily_online_cap`.
@@ -180,26 +180,27 @@ Cap and share count only online bookings; staff bookings are affected only by ru
 ### 7. Accept and reject (staff)
 
 - Staff inbox lists `HELD` requests for the active site (ADR-0022). Accept, reject and bulk reject are registry actions `bookingRequest.accept` / `bookingRequest.reject` / `bookingRequest.rejectSelected`, reachable via Cmd+K, gated to roles that may book in the planner. Mutations are `server-confirmed` (capacity is decided by the server).
-- **Accept:** staff links the request to an existing customer and vehicle or creates new ones. The UI may suggest matches by exact email or normalised plate **within the tenant, staff-only**; there is no automatic merge. Staff may change bay or time before accepting; the normal planner guard applies and the confirmation email states the final time. Accept creates a `SCHEDULED` `WorkshopOrder` with `appointment_type_id` and `online_booking_request_id`. That is the only link between the two: one FK on the order side (`onDelete: Restrict`; request rows are anonymised, never deleted once an order exists). Deleting the order removes the link and the order stops counting (§6); the request stays `ACCEPTED`. N1-3a records this in `docs/deletion-policy.md`. `intake_channel` (ADR-0025 §7) does not exist in the schema yet; N1 neither adds nor sets it (open point L6).
+- **Accept:** staff links the request to an existing customer and vehicle or creates new ones. The UI may suggest matches by exact email or normalised plate **within the tenant, staff-only**; there is no automatic merge. Staff may change bay or time before accepting; the normal planner guard applies and the confirmation email states the final time. If the final start differs from the requested one (AUT-3791), the request keeps the requested start (`requested_start_at`), and subject and text name both times; the customer's consent by link is AUT-3869. Accept creates a `SCHEDULED` `WorkshopOrder` with `appointment_type_id` and `online_booking_request_id`. That is the only link between the two: one FK on the order side (`onDelete: Restrict`; request rows are anonymised, never deleted once an order exists). Deleting the order removes the link and the order stops counting (§6); the request stays `ACCEPTED`. N1-3a records this in `docs/deletion-policy.md`. `intake_channel` (ADR-0025 §7) does not exist in the schema yet; N1 neither adds nor sets it (open point L6).
 - **Reject:** fixed reason (§4.5), rejection email.
 - Realtime: see §5. Staff transitions use the normal Prisma extension; public and cron transitions emit explicitly.
 - Deletion: booking requests are not deletable by users; retention (§9.3) anonymises them. N1-3a adds the entity to `docs/deletion-policy.md`.
 
 ### 8. Email (no SMS in v1)
 
-Three transactional templates through `NotificationOutbox` with `message_class = TRANSACTIONAL`, de and en, language from the page language at submit:
+Transactional templates through `NotificationOutbox` with `message_class = TRANSACTIONAL`, de and en, language from the page language at submit:
 
 | Event | When | Content |
 |---|---|---|
 | `ONLINE_BOOKING_OTP` | submit, resend | code, validity, workshop name; nothing else |
 | `ONLINE_BOOKING_ACCEPTED` | accept | date, time, appointment type, workshop address and phone, how to cancel (call or reply), privacy-notice link |
 | `ONLINE_BOOKING_REJECTED` | reject, hold expiry, flag off, site unpublished or deactivated | neutral text per reason, workshop phone, privacy-notice link |
+| `WORKSHOP_APPOINTMENT_CANCELLED` | staff cancel the order before its appointment and keep "email the customer" ticked (AUT-3784); also with the flag off | date, time, appointment type, optional staff message, workshop phone |
 
 Reason enum `WorkshopBookingRequestReason`, one de/en text each: `NO_CAPACITY`, `SERVICE_NOT_OFFERED`, `CONTACT_US`, `OTHER` (staff choose these), `EXPIRED` (hold TTL), `ONLINE_BOOKING_DISABLED` (flag off, site unpublished or deactivated).
 
 No "request received" email: the page confirms receipt after OTP. No advertising, upsell, review requests or tracking pixels in any of them. No calendar attachment in v1.
 
-New API error codes (`ONLINE_BOOKING_SLOT_TAKEN`, `ONLINE_BOOKING_CONTACT_WORKSHOP`, `ONLINE_BOOKING_REQUEST_GONE`, `ONLINE_BOOKING_OTP_INVALID`, `ONLINE_BOOKING_OTP_EXPIRED`, `ONLINE_BOOKING_CAPTCHA_INVALID`, `ONLINE_BOOKING_PRIVACY_NOTICE_REQUIRED`) go into `client-safe-http-error-codes` in the ticket that introduces them.
+New API error codes (`ONLINE_BOOKING_SLOT_TAKEN`, `ONLINE_BOOKING_CONTACT_WORKSHOP`, `ONLINE_BOOKING_DAY_FULL`, `ONLINE_BOOKING_REQUEST_GONE`, `ONLINE_BOOKING_OTP_INVALID`, `ONLINE_BOOKING_OTP_EXPIRED`, `ONLINE_BOOKING_CAPTCHA_INVALID`, `ONLINE_BOOKING_PRIVACY_NOTICE_REQUIRED`) go into `client-safe-http-error-codes` in the ticket that introduces them.
 
 ### 9. Legal points (research, not legal advice; Legal reviews)
 

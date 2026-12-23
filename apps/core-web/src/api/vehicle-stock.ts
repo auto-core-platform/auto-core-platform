@@ -2,6 +2,7 @@ import { cardRequestInit, type CardRequestOptions } from '@/api/card-request-tim
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
+import { refreshReceivables } from '@/api/receivables-refresh'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
@@ -57,6 +58,7 @@ export const vehicleStockKeys = {
   detail: (id: string) => [...vehicleStockKeys.all, 'detail', id] as const,
   purchases: () => [...vehicleStockKeys.all, 'purchases'] as const,
   purchase: (id: string) => [...vehicleStockKeys.purchases(), id] as const,
+  purchaseReversal: (id: string) => [...vehicleStockKeys.purchases(), id, 'reversal'] as const,
   sale: (id: string) => [...vehicleStockKeys.all, 'sales', id] as const,
   saleReversal: (id: string) => [...vehicleStockKeys.all, 'sales', id, 'reversal'] as const,
   stockAgeReport: (filters: VehicleStockAgeReportFilters) =>
@@ -286,6 +288,10 @@ export type VehicleReservationEntry = {
   customer_name: string | null
   previous_customer_name: string | null
   reserved_until: string | null
+  /** Deposit after this step (null once released). */
+  deposit?: string | null
+  /** Deposit the reservation held before this step. */
+  previous_deposit?: string | null
   note: string | null
 }
 
@@ -342,7 +348,8 @@ export type VehiclePurchase = {
   first_registration_date: string | null
   fuel_type: string | null
   power_kw: number | null
-  purchase_price: string | number
+  /** Absent without `vehicle_stock.cost.read` once the purchase is no longer a draft. */
+  purchase_price?: string | number
   location_id: string | null
   vehicle_id: string | null
   customer?: {
@@ -406,6 +413,8 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   cost_basis_preview?: string | number
   margin_vat_preview?: string | number
   amount_due_preview?: string | number
+  /** Deposit from the buyer's reservation; kept on the sale after it was invoiced. */
+  reservation_deposit?: string | number | null
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
   /** Vehicle facts the sale needs; readable with `vehicle_sale.read`, without the stock endpoint. */
   vehicle?: VehicleSaleVehicle | null
@@ -441,11 +450,27 @@ export type CreateVehiclePurchaseInput = {
   location_id?: string
 }
 
-export type PatchVehiclePurchaseInput = Partial<CreateVehiclePurchaseInput>
+/** Optional vehicle details of a purchase; an update clears one by sending `null`. */
+type ClearablePurchaseField =
+  | 'plate'
+  | 'color'
+  | 'mileage'
+  | 'key_number'
+  | 'registration_certificate_no'
+  | 'first_registration_date'
+  | 'fuel_type'
+  | 'power_kw'
+
+export type PatchVehiclePurchaseInput = Partial<Omit<CreateVehiclePurchaseInput, ClearablePurchaseField>> & {
+  [Field in ClearablePurchaseField]?: CreateVehiclePurchaseInput[Field] | null
+}
 
 export type PatchVehicleStockInput = {
   location_id?: string | null
   reserved_for_customer_id?: string | null
+  /** The reservation the screen showed; a write that no longer matches is refused (409). */
+  expected_reserved_for_customer_id?: string | null
+  expected_reserved_at?: string | null
   reserved_until?: string | null
   reservation_note?: string | null
   reservation_deposit?: number | null
@@ -656,11 +681,11 @@ export function useCreateVehiclePurchase() {
   })
 }
 
-export function useUpdateVehiclePurchase(id: string) {
+export function useUpdateVehiclePurchase() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'purchase', 'update'],
-    mutationFn: async (data: PatchVehiclePurchaseInput) => {
+    mutationFn: async ({ id, data }: { id: string; data: PatchVehiclePurchaseInput }) => {
       const response = await fetchWithAuth(`/api/vehicle-purchases/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -712,6 +737,41 @@ export function useDeleteVehiclePurchase() {
       return id
     },
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
+    },
+  })
+}
+
+export type VehiclePurchaseReversalStatus = components['schemas']['VehiclePurchaseReversalStatusDto']
+
+/** Whether a received purchase may be cancelled, and why not (AUT-3576). */
+export function useVehiclePurchaseReversal(purchaseId: string, enabled: boolean) {
+  return useQuery<VehiclePurchaseReversalStatus>({
+    // Below the vehicle-stock root: stock and sale mutations refresh it.
+    queryKey: vehicleStockKeys.purchaseReversal(purchaseId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`/api/vehicle-purchases/${purchaseId}/reversal`)
+      if (!response.ok) await parseError(response, 'Failed to check the purchase cancellation')
+      return response.json() as Promise<VehiclePurchaseReversalStatus>
+    },
+    enabled,
+  })
+}
+
+export function useReverseVehiclePurchase() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'purchase', 'reverse'],
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      const response = await fetchWithAuth(`/api/vehicle-purchases/${id}/reverse`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      })
+      if (!response.ok) await parseError(response, 'Failed to cancel vehicle purchase')
+      return response.json() as Promise<VehiclePurchaseReversalStatus>
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
     },
   })
@@ -800,6 +860,7 @@ export function useReverseVehicleSale() {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
+      refreshReceivables(queryClient)
     },
   })
 }

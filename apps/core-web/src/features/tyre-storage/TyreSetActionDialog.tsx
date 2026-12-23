@@ -34,8 +34,10 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { toast } from 'sonner'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { formatDate } from '@/lib/format'
+import { RimTypeChoice } from './RimTypeChoice'
 import { TyreOutboundWarningNotice, outboundWarningNote } from './TyreOutboundWarningNotice'
 import type { TyreOutboundWarning } from './tyre-outbound-warning'
+import { useOtherSetConfirm } from './use-other-set-confirm'
 
 type ActionKind = 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect'
 
@@ -45,8 +47,8 @@ type Props = {
   tyreSetId: string
   action: ActionKind
   currentLocationId?: string | null
-  /** Umlagern: same rack and same bin as now is no move. */
-  currentBinLabel?: string | null
+  /** The set as stored: its bin for Umlagern, its rim type preselected on Einlagern. */
+  currentSet?: { binLabel?: string | null; rimType?: components['schemas']['TyreRimType'] | null }
   vehicleId?: string | null
   customerId?: string | null
   initialMeasurement?: components['schemas']['TyreMeasurementResponseDto']
@@ -81,6 +83,8 @@ type HotelEventFields = {
   odometerEdited: boolean
   note: string
   workshopOrderId: string
+  /** Picked in this dialog; `''` keeps what the set already has. */
+  rimType: components['schemas']['TyreRimType'] | ''
 }
 
 function withPickedOrder(fields: HotelEventFields, workshopOrderId: string, order?: { odometer?: number | null }): HotelEventFields {
@@ -203,6 +207,21 @@ function ActionEventSection({ fields, onChange, bin, sameBin, requiresLocation, 
   )
 }
 
+/** Only an Einlagern stores a rim type; the other actions ask nothing. */
+function CheckInRimChoice({ action, fields, onChange, storedRimType, disabled }: {
+  action: ActionKind
+  fields: HotelEventFields
+  onChange: (fields: HotelEventFields) => void
+  storedRimType?: components['schemas']['TyreRimType'] | null
+  disabled: boolean
+}) {
+  if (action !== 'check-in') return null
+  return (
+    <RimTypeChoice id="tyre-action-rim" disabled={disabled} value={fields.rimType || storedRimType}
+      onChange={(rimType) => onChange({ ...fields, rimType })} />
+  )
+}
+
 /** Check-in hides the rack the set is leaving; Umlagern keeps it selectable (Fachwechsel im selben Regal). */
 function useStorageLocations(action: ActionKind, currentLocationId?: string | null) {
   const requiresLocation = action === 'check-in' || action === 'move'
@@ -246,6 +265,7 @@ function buildActionBody(action: ActionKind, fields: HotelEventFields, measureme
     odometer: parseOdometer(fields.odometer).value,
     note: fields.note || undefined,
     workshopOrderId: fields.workshopOrderId || undefined,
+    rimType: fields.rimType || undefined,
     ...(measurement ? { wheels: measurement.wheels, weightClass: measurement.weightClass } : {}),
   }
 }
@@ -260,11 +280,13 @@ function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disa
   outboundWarning?: TyreOutboundWarning | null
 }) {
   const { t } = useTranslation(['inventory'])
+  const otherSet = useOtherSetConfirm()
   const save = async (measurement?: components['schemas']['CreateTyreMeasurementDto']) => {
     if (disabled) return
     const fields = { ...eventFields, note: outboundWarningNote(outboundWarning, eventFields.note, t) }
     const body = buildActionBody(action, fields, measurement)
-    await runAction.mutateAsync({ id: tyreSetId, action, body })
+    const booked = await otherSet.runConfirmed((confirmation) => runAction.mutateAsync({ id: tyreSetId, action, body: { ...body, ...confirmation } }))
+    if (!booked) return
     toast.success(t('inventory:tyreStorage.actionDialog.success'))
     onOpenChange(false)
   }
@@ -275,7 +297,7 @@ function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disa
       toast.error(getErrorMessage(error, t('inventory:tyreStorage.actionDialog.failed')))
     }
   }
-  return { save, submit }
+  return { save, submit, confirmDialog: otherSet.dialog }
 }
 
 function useInventoryNamespace() {
@@ -295,7 +317,7 @@ function useActionDialogState(tyreSetId: string, action: ActionKind, currentLoca
   const { requiresLocation, storageLocations, hasAnyRack } = useStorageLocations(action, currentLocationId)
   const runAction = useTyreSetAction()
   const [eventFields, setEventFields] = useState<HotelEventFields>({
-    locationId: '', binLabel: '', odometer: '', odometerEdited: false, note: '', workshopOrderId: '',
+    locationId: '', binLabel: '', odometer: '', odometerEdited: false, note: '', workshopOrderId: '', rimType: '',
   })
   const bin = useBinOccupancyGate({ locationId: requiresLocation ? eventFields.locationId : '', binLabel: eventFields.binLabel, excludeSetId: tyreSetId })
   const [includeMeasurement, setIncludeMeasurement] = useState(false)
@@ -356,7 +378,7 @@ export function TyreSetActionDialog({
   tyreSetId,
   action,
   currentLocationId,
-  currentBinLabel,
+  currentSet,
   vehicleId,
   customerId,
   initialMeasurement,
@@ -369,8 +391,8 @@ export function TyreSetActionDialog({
   useKeyboardInset(open)
 
   const { bin, sameBin, requiresLocation, storageLocations, hasAnyRack, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement } =
-    useActionDialogState(tyreSetId, action, currentLocationId, vehicleId, currentBinLabel)
-  const { save, submit } = useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction, outboundWarning })
+    useActionDialogState(tyreSetId, action, currentLocationId, vehicleId, currentSet?.binLabel)
+  const { save, submit, confirmDialog } = useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction, outboundWarning })
   const binReason = binBlockedReason(bin, t)
   const measurementForm = useTyreMeasurementForm({ onSave: save, initial: initialMeasurement, season, disabled, submitBlockedReason: binReason })
   const { onSubmit: onMeasurementSubmit, ...formProps } = measurementForm.formProps
@@ -392,9 +414,11 @@ export function TyreSetActionDialog({
             pending={runAction.isPending} supportsMeasurement={supportsMeasurement}
             includeMeasurement={includeMeasurement} onIncludeMeasurement={setIncludeMeasurement}
             lastMeasuredAt={lastMeasuredAt} />
+          <CheckInRimChoice action={action} fields={eventFields} onChange={setEventFields} storedRimType={currentSet?.rimType} disabled={runAction.isPending} />
           {tail}
         </form>
       </DialogContent>
+      {confirmDialog}
     </Dialog>
   )
 }

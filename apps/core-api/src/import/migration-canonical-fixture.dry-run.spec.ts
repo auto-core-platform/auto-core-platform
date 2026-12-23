@@ -129,8 +129,9 @@ describe('migration-csv-v1 fixture dry-run totals', () => {
     const context: VendorMatchContext = {
       mappingByExternalId: new Map(),
       vendorByAccountNumber: new Map(),
-      vendorByEmail: new Map(),
+      vendorsByEmail: new Map(),
       vendorById: new Map(),
+      claimedVendorIds: new Set(),
       brandByName: new Map(),
       externalIdSeenInFile: new Map(),
       accountNumberSeenInFile: new Map(),

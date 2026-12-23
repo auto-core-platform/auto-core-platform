@@ -1,4 +1,4 @@
-import { collectFileBillToIds } from './customer-import.dry-run.js';
+import { collectFileBillToIds } from './customer-import.file-bill-to.js';
 import type { ParsedCsv } from './csv-parse.util.js';
 
 const mapping = { external_id: 'id', bill_to_external_id: 'payer' };

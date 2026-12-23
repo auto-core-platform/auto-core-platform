@@ -10,6 +10,7 @@ import { resolveUserLanguage } from '../common/i18n/locale-resolution.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
+import { effectivePushEvents } from './push-effective-events.js';
 import { buildPushMessage } from './push-message.js';
 import {
   PushMessagingGateway,
@@ -151,7 +152,7 @@ export class PushDeliveryService {
     return blocked ? { kind: 'suppressed', reason: blocked } : access;
   }
 
-  /** The user's event choice and quiet hours (not applied to the test push). */
+  /** The user's events (own choice, else role default) and quiet hours (not applied to the test push). */
   private async blockedByPreference(
     row: PushOutboxRow,
     userId: string,
@@ -161,9 +162,12 @@ export class PushDeliveryService {
     const preference = await this.prisma.pushPreference.findFirst({
       where: { tenant_id: row.tenantId, user_id: userId },
     });
-    if (!preference?.enabled_events.includes(row.eventType)) {
+    const enabled = await this.enabledEvents(row.tenantId, userId, preference);
+    if (!enabled.includes(row.eventType)) {
       return 'EVENT_NOT_ENABLED';
     }
+    // Someone who only inherits the role default has no quiet hours of their own.
+    if (!preference) return null;
     const inQuietHours = isInQuietHours(
       now,
       order?.siteTimeZone ?? DEFAULT_TIME_ZONE,
@@ -171,6 +175,35 @@ export class PushDeliveryService {
       preference.quiet_end_min,
     );
     return inQuietHours ? 'QUIET_HOURS' : null;
+  }
+
+  /** What is switched on for the recipient now; the role default is only read without a personal choice. */
+  private async enabledEvents(
+    tenantId: string,
+    userId: string,
+    preference: Parameters<typeof effectivePushEvents>[0],
+  ): Promise<NotificationEventType[]> {
+    const roleDefault = preference?.customized
+      ? null
+      : await this.roleDefaultEvents(tenantId, userId);
+    return effectivePushEvents(preference, roleDefault);
+  }
+
+  /** The tenant default of the recipient's employee role, or null without an employee or a default. */
+  private async roleDefaultEvents(
+    tenantId: string,
+    userId: string,
+  ): Promise<NotificationEventType[] | null> {
+    const employee = await this.prisma.employee.findFirst({
+      where: { tenant_id: tenantId, user_id: userId, is_active: true },
+      select: { role: true },
+    });
+    if (!employee) return null;
+    const roleDefault = await this.prisma.pushRoleDefault.findFirst({
+      where: { tenant_id: tenantId, role: employee.role },
+      select: { enabled_events: true },
+    });
+    return roleDefault?.enabled_events ?? null;
   }
 
   /**

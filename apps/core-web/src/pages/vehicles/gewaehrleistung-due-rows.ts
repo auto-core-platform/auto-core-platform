@@ -52,6 +52,7 @@ export type DueRow = {
   garantieEndsLabel: string
   /** Sort value: end day, then months-only guarantees (`x…`), then none (`z`). */
   garantieSortKey: string
+  stand: VehicleGewaehrleistungDueRow['stand']
   followUp: VehicleGewaehrleistungDueRow['follow_up']
   workOrder: VehicleGewaehrleistungDueRow['work_order']
 }
@@ -116,6 +117,7 @@ export function mapDueRow(row: VehicleGewaehrleistungDueRow, emDash: string, not
     presumptionEnds: row.presumption_ends_on?.slice(0, 10) ?? '',
     presumptionEndsLabel: optionalDueDate(row.presumption_ends_on, emDash),
     ...garantieFields(row),
+    stand: row.stand ?? row.follow_up?.status ?? 'OPEN',
     followUp: row.follow_up ?? null,
     workOrder: row.work_order ?? null,
   }

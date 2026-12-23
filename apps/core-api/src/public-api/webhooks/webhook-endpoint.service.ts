@@ -15,6 +15,7 @@ import { PermissionResolver } from '../../permissions/permission-resolver.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type {
   CreateWebhookEndpointDto,
+  RotateWebhookSecretDto,
   ListWebhookDeliveriesQueryDto,
   ReplayWebhookDeliveriesDto,
   WebhookDeliveryListResponseDto,
@@ -171,9 +172,14 @@ export class WebhookEndpointService {
     return { ...toResponse(row, now), secret };
   }
 
-  /** New secret becomes current; the old one stays valid for a grace period so receivers can switch over. */
+  /**
+   * New secret becomes current; the old one stays valid for a grace period so receivers can switch over.
+   * An endpoint has at most two active secrets: rotating inside the grace period drops the previous one,
+   * which the receiver may still use, so it needs `invalidatePreviousSecret`.
+   */
   async rotate(
     id: string,
+    dto: RotateWebhookSecretDto = {},
     now: Date = new Date(),
   ): Promise<WebhookEndpointWithSecretResponseDto> {
     const { tenantId, actorUserId } =
@@ -181,11 +187,19 @@ export class WebhookEndpointService {
     await this.assertWriteEnabled(tenantId);
     const kek = requireKek();
     const existing = await this.findActive(tenantId, id);
+    if (previousActive(existing, now) && !dto.invalidatePreviousSecret) {
+      throw secretLimitReached();
+    }
 
     const secret = generateWebhookSecret();
     const row = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.webhookEndpoint.update({
-        where: { tenant_id_id: { tenant_id: tenantId, id } },
+      // Compare-and-swap: a parallel rotation must not drop a secret this request never saw.
+      const swapped = await tx.webhookEndpoint.updateMany({
+        where: {
+          id,
+          tenant_id: tenantId,
+          secret_current_envelope: existing.secret_current_envelope,
+        },
         data: {
           secret_current_envelope: encryptSecretEnvelope(
             secret,
@@ -198,6 +212,12 @@ export class WebhookEndpointService {
           ),
           secret_rotated_at: now,
         },
+      });
+      if (swapped.count === 0) {
+        throw secretLimitReached();
+      }
+      const updated = await tx.webhookEndpoint.findFirstOrThrow({
+        where: { id, tenant_id: tenantId },
         include: CREATOR_INCLUDE,
       });
       await this.recordAudit(tx, id, actorUserId, AuditLogAction.UPDATE, {
@@ -518,6 +538,14 @@ export class WebhookEndpointService {
   }
 }
 
+function secretLimitReached(): ConflictException {
+  return new ConflictException({
+    code: 'WEBHOOK_SECRET_LIMIT_REACHED',
+    message:
+      'Two signing secrets are already active. Confirm that the previous secret may stop working now.',
+  });
+}
+
 function requireKek(): Buffer {
   const kek = resolveSecretKek();
   if (!kek) {
@@ -538,6 +566,7 @@ function previousActive(row: WebhookEndpoint, now: Date): boolean {
 }
 
 function toResponse(row: EndpointRow, now: Date): WebhookEndpointResponseDto {
+  const previousSecretActive = !row.revoked_at && previousActive(row, now);
   return {
     id: row.id,
     name: row.name,
@@ -546,7 +575,10 @@ function toResponse(row: EndpointRow, now: Date): WebhookEndpointResponseDto {
     unknownEventTypes: unknownWebhookEventTypes(row.event_types),
     enabled: row.enabled,
     status: row.revoked_at ? 'REVOKED' : 'ACTIVE',
-    previousSecretActive: !row.revoked_at && previousActive(row, now),
+    previousSecretActive,
+    previousSecretExpiresAt: previousSecretActive
+      ? row.previous_secret_expires_at
+      : null,
     createdAt: row.created_at,
     createdByEmail: row.created_by?.email ?? null,
     secretRotatedAt: row.secret_rotated_at,

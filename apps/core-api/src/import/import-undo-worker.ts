@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ImportJobStatus } from '@prisma/client';
+import { UNDO_BLOCKED_REASONS } from './import-undo.types.js';
 import type { ImportJobOptions } from './import.types.js';
 
 /** One committed undo transaction may take this long before Prisma aborts it. */
@@ -99,6 +100,32 @@ export function readUndoOutcome(
   options: ImportJobOptionsWithUndo | null | undefined,
 ): ImportUndoOutcome | null {
   return options?.undo ?? null;
+}
+
+/**
+ * True when the run that just ended changed nothing although writes failed: that must not be
+ * answered with success. Rows blocked by a guard are a refusal, not a failure.
+ */
+export function isFailedUndoRun(
+  before: { options_json?: unknown },
+  after: { options_json?: unknown },
+): boolean {
+  const previous = readUndoOutcome(
+    before.options_json as ImportJobOptionsWithUndo | null,
+  );
+  const outcome = readUndoOutcome(
+    after.options_json as ImportJobOptionsWithUndo | null,
+  );
+  if (!outcome || outcome.undone_at === previous?.undone_at) {
+    return false;
+  }
+  const undoneBefore = (previous?.deleted ?? 0) + (previous?.restored ?? 0);
+  return (
+    outcome.deleted + outcome.restored === undoneBefore &&
+    Object.values(outcome.blocked_reasons).includes(
+      UNDO_BLOCKED_REASONS.ROW_ERROR,
+    )
+  );
 }
 
 export function nextUndoLeaseUntil(nowMs: number): string {

@@ -22,6 +22,7 @@ export class PickerlNextSuggestionDto {
     enum: [
       'TOLERANCE_MONTH_KEPT',
       'ANNUAL_BY_VEHICLE_AGE',
+      'ANNUAL_VEHICLE',
       'INTERVAL_FROM_INSPECTION',
     ],
     enumName: 'PickerlSuggestionReason',
@@ -29,6 +30,7 @@ export class PickerlNextSuggestionDto {
   reason!:
     | 'TOLERANCE_MONTH_KEPT'
     | 'ANNUAL_BY_VEHICLE_AGE'
+    | 'ANNUAL_VEHICLE'
     | 'INTERVAL_FROM_INSPECTION';
 
   @ApiProperty({ example: 1 })

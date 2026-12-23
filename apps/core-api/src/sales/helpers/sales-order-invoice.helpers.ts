@@ -1,0 +1,175 @@
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
+import {
+  loadCatalogRevenueGroups,
+  loadDefaultRevenueGroups,
+  revenueGroupColumns,
+} from '../../finance/default-revenue-groups.helpers.js';
+import { lockInvoiceSource } from '../../invoices/invoice-ownership.resolver.js';
+import { computeStandardInvoiceTotals } from '../../invoices/invoice-snapshot-v2.js';
+import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
+import { DOCUMENT_LINE_ORDER } from './document-line-order.js';
+import { buildInvoiceDueDate } from './invoice-line-items.helpers.js';
+import { ensureSalesOrderInvoiceable } from './invoice-sales-order-transition.helpers.js';
+import { orderIsCancelled } from './sales-order-cancel.helpers.js';
+
+export const SALES_ORDER_INVOICED_MEANWHILE_CODE =
+  'SALES_ORDER_INVOICED_MEANWHILE';
+
+export function orderAlreadyHasInvoice(invoiceId?: string) {
+  return new BadRequestException({
+    code: 'SALES_ORDER_HAS_INVOICE',
+    message: 'Order already has an invoice',
+    ...(invoiceId ? { invoiceId } : {}),
+  });
+}
+
+export function orderHasNoItems() {
+  return new UnprocessableEntityException({
+    code: 'SALES_ORDER_NO_ITEMS',
+    message: 'Order has no items',
+  });
+}
+
+/**
+ * Holds the order row until the transaction ends, so "create invoice" and an
+ * order change run one after the other; every statement after it sees what the
+ * previous holder committed. It leaves `updatedAt`, the order version, as is.
+ * Callers that need the site lock take it first (finalization's lock order).
+ */
+export async function lockSalesOrderRow(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteIds: readonly string[],
+  salesOrderId: string,
+): Promise<void> {
+  await lockInvoiceSource(tx, tenantId, siteIds, {
+    sales_order_id: salesOrderId,
+    workshop_order_id: null,
+    vehicle_sale_id: null,
+  });
+}
+
+/**
+ * For an order change that already holds the row lock: rejects it when an
+ * invoice was created after the request had read the order.
+ */
+export async function assertNotInvoicedMeanwhile(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  salesOrderId: string,
+): Promise<void> {
+  const invoice = await tx.invoice.findFirst({
+    where: { tenant_id: tenantId, sales_order_id: salesOrderId },
+    select: { id: true },
+  });
+  if (invoice) {
+    throw new ConflictException({
+      code: SALES_ORDER_INVOICED_MEANWHILE_CODE,
+      message:
+        'An invoice was created for this sales order while it was being changed.',
+    });
+  }
+}
+
+/** Locks the order, reads it, and writes the draft invoice from exactly that state. */
+export async function createDraftInvoiceFromOrder(
+  tx: Prisma.TransactionClient,
+  params: { tenantId: string; siteId: string; orderId: string },
+) {
+  const { tenantId, siteId, orderId } = params;
+  // The invoice insert needs the site row, so the site is locked before the order.
+  await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+  await lockSalesOrderRow(tx, tenantId, [siteId], orderId);
+
+  const order = await tx.salesOrder.findFirst({
+    where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+    include: {
+      items: { orderBy: [...DOCUMENT_LINE_ORDER] },
+      invoice: { select: { id: true } },
+    },
+  });
+  if (!order) {
+    throw new NotFoundException('Sales order not found');
+  }
+  if (order.invoice) {
+    throw orderAlreadyHasInvoice(order.invoice.id);
+  }
+  if (order.status === SalesOrderStatus.CANCELLED) {
+    throw orderIsCancelled();
+  }
+  if (order.items.length === 0) {
+    throw orderHasNoItems();
+  }
+
+  const site = await tx.site.findFirst({
+    where: { id: siteId, tenant_id: tenantId },
+    select: { id: true, legal_entity_id: true },
+  });
+  if (!site) {
+    throw new NotFoundException('Sales order site not found');
+  }
+
+  await ensureSalesOrderInvoiceable(tx, tenantId, siteId, orderId);
+
+  // The line's revenue group: its catalog group, else the default group for manual lines (AUT-2595).
+  const defaultGroups = await loadDefaultRevenueGroups(tx, tenantId);
+  const catalogGroups = await loadCatalogRevenueGroups(
+    tx,
+    tenantId,
+    order.items.map((item) => item.catalog_item_id),
+  );
+  const items = order.items.map((item, index) => ({
+    tenant_id: tenantId,
+    catalog_item_id: item.catalog_item_id,
+    description: item.description,
+    quantity: item.quantity,
+    unit_price: item.unit_price,
+    tax_rate: item.tax_rate,
+    line_discount_type: item.line_discount_type,
+    line_discount_value: item.line_discount_value,
+    // Invoice lines keep the list value; the discount is carried in the line discount fields.
+    line_total: item.quantity.mul(item.unit_price),
+    ...revenueGroupColumns(
+      (item.catalog_item_id
+        ? catalogGroups.get(item.catalog_item_id)
+        : undefined) ?? defaultGroups.manual,
+    ),
+    position: index, // display order; legacy rows all carry position 0
+  }));
+
+  // Totals use the shared snapshot-parity calculation.
+  const { totalNet, totalTax, totalGross } = computeStandardInvoiceTotals(
+    order.items.map((item) => ({
+      id: item.id,
+      quantity: item.quantity,
+      unitPrice: item.unit_price,
+      taxRate: item.tax_rate,
+      lineDiscountType: item.line_discount_type,
+      lineDiscountValue: item.line_discount_value,
+    })),
+  );
+
+  return tx.invoice.create({
+    data: {
+      tenant_id: tenantId,
+      customer_id: order.customer_id,
+      vehicle_id: order.vehicle_id,
+      sales_order_id: order.id,
+      site_id: site.id,
+      legal_entity_id: site.legal_entity_id,
+      currency: 'EUR',
+      status: InvoiceStatus.DRAFT,
+      due_date: buildInvoiceDueDate(),
+      total_net: totalNet,
+      total_tax: totalTax,
+      total_gross: totalGross,
+      items: { create: items },
+    },
+  });
+}

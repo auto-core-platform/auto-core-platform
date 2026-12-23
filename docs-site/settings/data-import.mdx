@@ -42,6 +42,12 @@ Importe legen neue Zeilen an. Sie führen keine Duplikate per Kennzeichen oder E
   <Accordion title="Teile, Lieferanten und Reifensätze">
     **Teile** legt Katalogartikel an, **Lieferant** die Lieferantenstammdaten, **Reifensätze** eingelagerte Sätze. Weitere Typen (Preisgruppen, Vorgabezeiten, Eröffnungsbestand, Altbelege, Fahrzeughinweise) bietet der Assistent nicht an.
   </Accordion>
+  <Accordion title="Verlustzeilen in Preislisten und Teileimporten">
+    Der Testlauf markiert Zeilen mit **VK unter EK** oder **Ohne Aufschlag** (VK = EK); der **Zeilenfilter** zeigt nur diese. Angewendet wird erst, wenn Sie **Verlustzeilen bestätigen** oder je Zeile **Verlust bestätigen** wählen. Zusätzlich warnt der Testlauf bei EK 0, nicht lesbarer UVP, unbekannter Marke und einer EAN in Excel-Zahlenschreibweise.
+  </Accordion>
+  <Accordion title="Lieferanten: gleiche E-Mail">
+    Kontonummer und Lieferantennummer der Quelle entscheiden, welcher Lieferant aktualisiert wird. Passt nur die E-Mail bei anderem Namen oder anderer Kontonummer, zeigt der Probelauf den bisherigen und den neuen Namen. Ohne Auswahl wird ein **Eigener Lieferant** angelegt; erst **Derselbe Lieferant** aktualisiert den bestehenden. Leere Zellen und eine leere Markenliste behalten die vorhandenen Werte.
+  </Accordion>
   <Accordion title="Kunden: Inaktivität und Einschränkung">
     Ein Probelauf kann eine Zeile mit **Der Kunde wurde wegen Inaktivität ohne offene Vorgänge übersprungen.** auslassen. Importierte eingeschränkte Kunden tragen auf der Karte **Eingeschränkt**; **Einschränkung aufheben** hebt das auf. Siehe [Kunden](/workflows/customers).
   </Accordion>

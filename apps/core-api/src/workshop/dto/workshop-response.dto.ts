@@ -22,6 +22,14 @@ import {
   WorkshopVehicleSummaryDto,
 } from './workshop-order-nested-response.dto.js';
 
+export class WorkshopOrderBookingRequesterDto {
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  phone!: string | null;
+}
+
 export class WorkshopOrderOnlineBookingRequestDto {
   @ApiProperty({ type: String, format: 'date-time' })
   receivedAt!: Date;
@@ -34,6 +42,14 @@ export class WorkshopOrderOnlineBookingRequestDto {
 
   @ApiProperty({ type: String, nullable: true })
   vehicleLabel!: string | null;
+
+  @ApiProperty({
+    type: () => WorkshopOrderBookingRequesterDto,
+    nullable: true,
+    description:
+      'AUT-3778: name and number of the request when either differs from the order customer.',
+  })
+  requester!: WorkshopOrderBookingRequesterDto | null;
 }
 
 export class WorkshopOrderResponseDto extends DryRunMetaDto {
@@ -181,6 +197,21 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'All invoices of the order (AUT-640): one per cost bearer and payer. `invoice` is the deprecated customer invoice.',
   })
   invoices?: WorkshopInvoiceSummaryDto[];
+
+  @ApiProperty({
+    required: false,
+    type: () => [String],
+    description:
+      'AUT-4049: lines already on an invoice of an earlier billing round; the next invoice leaves them out.',
+  })
+  billedLineItemIds?: string[];
+
+  @ApiProperty({
+    required: false,
+    description:
+      'AUT-4049: raised when a full credit note or a supplementary billing reopened the order.',
+  })
+  billing_round?: number;
 
   @ApiProperty({
     required: false,

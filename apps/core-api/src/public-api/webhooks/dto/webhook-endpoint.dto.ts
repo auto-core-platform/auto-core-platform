@@ -8,6 +8,7 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsOptional,
   IsString,
   Length,
@@ -60,6 +61,16 @@ export class CreateWebhookEndpointDto {
   eventTypes?: string[];
 }
 
+export class RotateWebhookSecretDto {
+  @ApiPropertyOptional({
+    description:
+      'Required while the previous secret is still accepted: confirms that it stops working now. Without it the rotation is refused with `WEBHOOK_SECRET_LIMIT_REACHED`.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  invalidatePreviousSecret?: boolean;
+}
+
 export class WebhookEndpointResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -92,6 +103,15 @@ export class WebhookEndpointResponseDto {
       'True while the previous secret is still accepted after a rotation.',
   })
   previousSecretActive!: boolean;
+
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description:
+      'Until when the previous secret is still accepted. Null when only one secret is active.',
+  })
+  previousSecretExpiresAt!: Date | null;
 
   @ApiProperty({ format: 'date-time' })
   createdAt!: Date;
