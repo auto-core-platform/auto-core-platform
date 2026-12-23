@@ -356,6 +356,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
         <CustomerConsentPanel
           customerId={customer.id}
           contactEmail={customer.email}
+          contactPhone={customer.phone}
           existingControllerLegalEntityIds={customer.communication_controller_legal_entity_ids}
         />
       </TabsContent>

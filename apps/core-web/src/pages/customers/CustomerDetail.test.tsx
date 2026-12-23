@@ -94,7 +94,7 @@ vi.mock('@/features/tyre-storage/TyreSetsSummary', () => ({
   TyreSetsSummary: ({ customerId }: { customerId: string }) => <div data-testid='tyre-sets'>{customerId}</div>,
 }))
 vi.mock('./CustomerConsentPanel', () => ({
-  CustomerConsentPanel: (props: { customerId: string; contactEmail: string | null }) => (
+  CustomerConsentPanel: (props: { customerId: string; contactEmail: string | null; contactPhone: string | null }) => (
     <div data-testid='consent-panel'>{JSON.stringify(props)}</div>
   ),
 }))
@@ -939,13 +939,14 @@ describe('CustomerDetail characterization', () => {
   })
 
   describe('consent tab', () => {
-    it('passes the customer id and email to the consent panel', () => {
+    it('passes the customer id, email and phone to the consent panel', () => {
       renderDetail(baseCustomer())
       openTab(deCustomers.consent.tab)
 
       expect(JSON.parse(screen.getByTestId('consent-panel').textContent ?? '')).toEqual({
         customerId: '12345678-aaaa-bbbb',
         contactEmail: 'john.doe@example.com',
+        contactPhone: baseCustomer().phone,
       })
     })
   })
