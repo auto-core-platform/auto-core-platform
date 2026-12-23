@@ -32,14 +32,19 @@ test.describe('AUT-1985: KPI explanations', () => {
     await page.setViewportSize({ width: 375, height: 900 })
     await openMockedKpiReport(page, report)
 
-    await page.getByTestId('kpi-tile-orders-hint').focus()
+    const ordersHint = page.getByTestId('kpi-tile-orders-hint')
+    await ordersHint.focus()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('dialog', { name: /Erklärung: Aufträge/ })).toContainText('fakturierter oder abgeschlossener Aufträge')
     await page.keyboard.press('Escape')
-    await page.getByTestId('kpi-tile-laborNet-hint').focus()
+    // Closing hands the focus back to its icon a moment later; focusing the next icon before that would lose the focus again.
+    await expect(ordersHint).toBeFocused()
+    const laborNetHint = page.getByTestId('kpi-tile-laborNet-hint')
+    await laborNetHint.focus()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('dialog', { name: /Erklärung: Arbeit netto/ })).toContainText('Netto-Arbeitserlös')
     await page.keyboard.press('Escape')
+    await expect(laborNetHint).toBeFocused()
     await page.getByTestId('kpi-tile-utilisation-hint').focus()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('dialog', { name: /Erklärung: Auslastung/ })).toContainText('gestempelte Zeit ÷ verfügbare Zeit')
@@ -81,5 +86,49 @@ test.describe('AUT-1985: KPI explanations', () => {
     await expect(page.getByText(/Umschlag = Verbrauchskosten/)).toBeVisible()
     await page.waitForLoadState('networkidle')
     expect(errors, 'no console, page or API errors').toEqual([])
+  })
+})
+
+/** AUT-3942: the Leistungsgrad hint states how hours of a shared task are split. */
+const splitTexts = [
+  { lang: 'de', dialog: /Erklärung: Kennzahlen/, rule: 'Mehrere an einer Aufgabe: Aufteilung nach gestempelter Zeit, ohne Stempel nach Zuweisung.' },
+  { lang: 'en', dialog: /Explanation: metrics/, rule: 'Several on one task: split by clocked time, without clocked time by assignment.' },
+]
+const splitRow = (id: string, name: string, hours: string, revenue: string) =>
+  kpiRow(id, name, { clocked_hours: hours, sold_hours: hours, labor_net_revenue: revenue, productivity_percent: '100.00' })
+
+test.describe('AUT-3942: hours of a shared task follow clocked time', () => {
+  for (const { lang, dialog, rule } of splitTexts) {
+    test(`WHEN the Leistungsgrad explanation is opened THEN the split rule shows (${lang}, 375)`, async ({ page }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      if (lang === 'en') await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+      await page.setViewportSize({ width: 375, height: 900 })
+      await openMockedKpiReport(page, report)
+
+      await page.getByTestId('kpi-cards-hint').scrollIntoViewIfNeeded()
+      await page.getByTestId('kpi-cards-hint').click()
+      await expect(page.getByRole('dialog', { name: dialog })).toContainText(rule)
+      await page.waitForLoadState('networkidle')
+      expect(errors, 'no console, page or API errors').toEqual([])
+      await testInfo.attach(`aut3942-kpi-split-rule-${lang}-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('WHEN Florian clocked 3 h and Lukas 1 h THEN the rows show 3,00 and 1,00 invoiced hours (1280)', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await openMockedKpiReport(page, {
+      ...report,
+      data: [splitRow('florian', 'Florian', '3.00', '300.00'), splitRow('lukas', 'Lukas', '1.00', '100.00')],
+      totals: kpiRow('total', null, { clocked_hours: '4.00', sold_hours: '4.00', labor_net_revenue: '400.00', productivity_percent: '100.00', fees_net_revenue: '0.00' }),
+    })
+
+    const table = page.getByRole('table').first()
+    await expect(table.getByRole('row', { name: /Florian/ })).toContainText('3,00')
+    await expect(table.getByRole('row', { name: /Lukas/ })).toContainText('1,00')
+    await table.scrollIntoViewIfNeeded()
+    await page.waitForLoadState('networkidle')
+    expect(errors, 'no console, page or API errors').toEqual([])
+    await testInfo.attach('aut3942-kpi-split-rows-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

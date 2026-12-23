@@ -137,6 +137,71 @@ describe('Workshop intake promote (e2e)', () => {
     );
   });
 
+  it('keeps the appointment texts unless sent, and refuses to overwrite a newer one (AUT-3906)', async () => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        make: 'VW',
+        model: 'Polo',
+        year: 2022,
+        vin: `VIN-TEXTS-${Date.now()}`,
+      },
+    });
+    const startAt = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+    const scheduled = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        vehicleId: vehicle.id,
+        status: 'SCHEDULED',
+        bayId,
+        scheduledStartAt: startAt.toISOString(),
+        scheduledEndAt: new Date(startAt.getTime() + 3_600_000).toISOString(),
+        reportedIssue: 'Klappern vorne rechts',
+        notes: 'Kulanz zugesagt',
+      })
+      .expect(201);
+
+    const intake = {
+      customerId,
+      vehicleId: vehicle.id,
+      odometer: 1000,
+      fuelLevel: 50,
+      scheduledOrderId: scheduled.body.id,
+    };
+    const refused = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        ...intake,
+        reportedIssue: 'es klopft',
+        expectedReportedIssue: 'veralteter Text',
+      })
+      .expect(409);
+    expect(refused.body.code).toBe('SCHEDULED_ORDER_TEXT_CHANGED');
+    const unchanged = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: scheduled.body.id, tenant_id: tenantId },
+    });
+    expect(unchanged.status).toBe('SCHEDULED');
+    expect(unchanged.reported_issue).toBe('Klappern vorne rechts');
+
+    const accepted = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        ...intake,
+        reportedIssue: 'Klappern vorne rechts\nes klopft',
+        expectedReportedIssue: 'Klappern vorne rechts',
+      })
+      .expect(201);
+    expect(accepted.body.reported_issue).toBe(
+      'Klappern vorne rechts\nes klopft',
+    );
+    expect(accepted.body.notes).toBe('Kulanz zugesagt');
+  });
+
   it('keeps a scheduled booking SCHEDULED when a task and labor line are added', async () => {
     const [vehicle, bay] = await Promise.all([
       prisma.vehicle.create({
@@ -426,6 +491,44 @@ describe('Workshop intake promote (e2e)', () => {
       expect(intake.body.status).toBe('INTAKE');
       // AUT-2626: "Fahrzeug annehmen" never adds a second order for the taken-over appointment.
       expect(await ordersOf()).toBe(before);
+    });
+
+    it('AUT-3776: plans a second appointment on another day, but not on the same day', async () => {
+      const { vehicle, scheduled } = await scheduleFor(3);
+      const otherBay = await prisma.bay.create({
+        data: {
+          tenant_id: tenantId,
+          name: `Second Appointment Bay ${Date.now()}`,
+          is_active: true,
+          sort_order: 9,
+          site_id: siteId,
+        },
+      });
+      const first = new Date(
+        scheduled.body.scheduledStartAt ?? scheduled.body.scheduled_start_at,
+      );
+      const plan = (start: Date) =>
+        request(app.getHttpServer())
+          .post('/api/workshop/orders')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({
+            customerId,
+            vehicleId: vehicle.id,
+            status: 'SCHEDULED',
+            bayId: otherBay.id,
+            scheduledStartAt: start.toISOString(),
+            scheduledEndAt: new Date(start.getTime() + 60_000).toISOString(),
+            allowPastStart: true,
+          });
+
+      const sameDay = await plan(first).expect(409);
+      expect(sameDay.body).toMatchObject({
+        code: 'VEHICLE_HAS_ACTIVE_ORDER',
+        orderId: scheduled.body.id,
+      });
+      await plan(new Date(first.getTime() + 21 * 24 * 60 * 60 * 1000)).expect(
+        201,
+      );
     });
 
     it('createSeparate creates a new order and keeps the appointment', async () => {

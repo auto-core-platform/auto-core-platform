@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { LegacyDocumentType, MigrationRunStatus, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { hasOverdueInvoice } from '../finance/receivables/receivables-items.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
   sumToMoney,
@@ -279,15 +280,20 @@ export class LegacyOpenItemService {
     return user?.locale ?? DEFAULT_DISPLAY_LANGUAGE;
   }
 
-  /** Whether the customer has overdue legacy items; no amounts, safe for every role with customer access. */
+  /**
+   * Whether the customer has anything overdue, in the legacy snapshot or in ACP invoices; one yes/no for
+   * both and no amounts, safe for every role with customer access.
+   */
   async customerOverdueFlag(customerId: string) {
-    const { where } = await this.scope({
+    const { tenantId, today, where } = await this.scope({
       customerId,
       overdue: true,
       includeSettled: true,
     });
-    const overdueCount = await this.prisma.legacyDocument.count({ where });
-    return { customer_id: customerId, has_overdue: overdueCount > 0 };
+    const hasOverdue =
+      (await this.prisma.legacyDocument.count({ where })) > 0 ||
+      (await hasOverdueInvoice(this.prisma, tenantId, customerId, today));
+    return { customer_id: customerId, has_overdue: hasOverdue };
   }
 
   /** Net open amount of one customer: the signed sum of the current snapshot's remaining amounts. */

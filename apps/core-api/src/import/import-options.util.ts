@@ -48,6 +48,16 @@ export function normalizeImportOptions(
     create_new_catalog_items: options.create_new_catalog_items === true,
     accept_all_price_jumps: options.accept_all_price_jumps === true,
     accepted_row_numbers: rowNumbersOrUndefined(options.accepted_row_numbers),
+    ...(options.accept_all_price_losses === true
+      ? { accept_all_price_losses: true }
+      : {}),
+    ...(rowNumbersOrUndefined(options.accepted_loss_row_numbers)
+      ? {
+          accepted_loss_row_numbers: rowNumbersOrUndefined(
+            options.accepted_loss_row_numbers,
+          ),
+        }
+      : {}),
     price_jump_threshold_percent: finiteNumberOrUndefined(
       options.price_jump_threshold_percent,
     ),

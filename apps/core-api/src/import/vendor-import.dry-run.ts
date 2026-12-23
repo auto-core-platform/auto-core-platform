@@ -1,6 +1,6 @@
 import { ImportEntityType } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import type { ParsedCsv } from './csv-parse.util.js';
+import { rowToRecord, type ParsedCsv } from './csv-parse.util.js';
 import { errorRow } from './canonical-csv-cell.util.js';
 import {
   guardDryRunGroupCap,
@@ -10,11 +10,14 @@ import { planParsedCsvRowsWithBudget } from './import-dry-run-plan-budget.js';
 import type { ImportDryRunInput } from './import-type-handler.js';
 import type { DryRunRowResult } from './import.types.js';
 import {
+  claimNumberedVendors,
   normalizeVendorRow,
   planVendorDryRunRow,
+  vendorAccountKey,
   type VendorMatchContext,
   type VendorSnapshot,
 } from './vendor-import.logic.js';
+import type { VendorEmailHolder } from './vendor-import.email-match.js';
 
 export function indexBrandsForImport(
   brands: Array<{ id: number; name: string; normalized_name: string | null }>,
@@ -46,6 +49,7 @@ async function loadVendorMatchContext(
     prisma.vendor.findMany({
       where: { tenant_id: tenantId },
       include: { supportedBrands: { select: { id: true } } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     }),
     prisma.brand.findMany({
       where: { tenant_id: tenantId },
@@ -54,15 +58,25 @@ async function loadVendorMatchContext(
   ]);
 
   const vendorByAccountNumber = new Map<string, string>();
-  const vendorByEmail = new Map<string, string>();
+  const vendorsByEmail = new Map<string, VendorEmailHolder[]>();
   const vendorById = new Map<string, VendorSnapshot>();
 
   for (const vendor of vendors) {
     if (vendor.account_number) {
-      vendorByAccountNumber.set(vendor.account_number, vendor.id);
+      vendorByAccountNumber.set(
+        vendorAccountKey(vendor.account_number),
+        vendor.id,
+      );
     }
     if (vendor.email) {
-      vendorByEmail.set(vendor.email.trim().toLowerCase(), vendor.id);
+      const key = vendor.email.trim().toLowerCase();
+      const holders = vendorsByEmail.get(key) ?? [];
+      holders.push({
+        id: vendor.id,
+        name: vendor.name,
+        account_number: vendor.account_number,
+      });
+      vendorsByEmail.set(key, holders);
     }
     vendorById.set(vendor.id, {
       name: vendor.name,
@@ -81,8 +95,9 @@ async function loadVendorMatchContext(
       mappings.map((row) => [row.external_id, row.entity_id]),
     ),
     vendorByAccountNumber,
-    vendorByEmail,
+    vendorsByEmail,
     vendorById,
+    claimedVendorIds: new Set(),
     brandByName: indexBrandsForImport(brands),
     externalIdSeenInFile: new Map(),
     accountNumberSeenInFile: new Map(),
@@ -126,6 +141,11 @@ export async function planVendorDryRun(
     prisma,
     input.tenantId,
     input.sourceSystem,
+  );
+  claimNumberedVendors(
+    parsed.rows.map((row) => rowToRecord(parsed.headers, row)),
+    input.mapping,
+    context,
   );
   const oversized = oversizedRowNosFromParsedCsv(
     parsed,

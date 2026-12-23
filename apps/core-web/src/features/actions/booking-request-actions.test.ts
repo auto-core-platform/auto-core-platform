@@ -7,7 +7,7 @@ import { ENTITY_ACTION_IDS, executeEntityAction, findEntityActionById } from './
 
 const t = ((key: string) => key) as unknown as TFunction<'workshop'>
 const actions = createBookingRequestActions(t)
-const record: BookingRequestsActionRecord = { id: 'list', requests: [{ id: 'req-1', label: 'Erika' }] }
+const record: BookingRequestsActionRecord = { id: 'list', requests: [{ id: 'req-1', label: 'Erika', separateAllowed: true }] }
 const empty: BookingRequestsActionRecord = { id: 'list', requests: [] }
 
 describe('booking request registry actions', () => {
@@ -27,10 +27,11 @@ describe('booking request registry actions', () => {
 
   it.each([
     [ENTITY_ACTION_IDS.bookingRequestAccept, 'accept'],
+    [ENTITY_ACTION_IDS.bookingRequestAcceptSeparate, 'acceptSeparate'],
     [ENTITY_ACTION_IDS.bookingRequestReschedule, 'reschedule'],
     [ENTITY_ACTION_IDS.bookingRequestReject, 'reject'],
   ] as const)('%s runs the page handler when on the page', (parentId, handler) => {
-    const page = { accept: vi.fn(), reschedule: vi.fn(), reject: vi.fn(), setRetentionHold: vi.fn() }
+    const page = { accept: vi.fn(), acceptSeparate: vi.fn(), reschedule: vi.fn(), reject: vi.fn(), setRetentionHold: vi.fn() }
     const context = { navigate: vi.fn(), page }
     const child = findEntityActionById(actions, bookingRequestActionId(parentId, 'req-1'), record, context)
     expect(child).not.toBeNull()
@@ -45,7 +46,7 @@ describe('booking request registry actions', () => {
       requests: [],
       decided: [{ id: 'req-2', label: 'Lena', hold: false }, { id: 'req-3', label: 'Max', hold: true }],
     }
-    const page = { accept: vi.fn(), reschedule: vi.fn(), reject: vi.fn(), setRetentionHold: vi.fn() }
+    const page = { accept: vi.fn(), acceptSeparate: vi.fn(), reschedule: vi.fn(), reject: vi.fn(), setRetentionHold: vi.fn() }
     const context = { navigate: vi.fn(), page }
     for (const requestId of ['req-2', 'req-3']) {
       const id = bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestRetentionHold, requestId)
@@ -57,6 +58,12 @@ describe('booking request registry actions', () => {
     const id = bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestRetentionHold, 'req-2')
     executeEntityAction(findEntityActionById(actions, id, decided, palette)!, decided, palette)
     expect(palette.navigate).toHaveBeenCalledWith(`/workshop/booking-requests?tab=done&action=${id}`)
+  })
+
+  it('offers a separate appointment only for requests that allow it (AUT-3776)', () => {
+    const separate = actions.find((action) => action.id === ENTITY_ACTION_IDS.bookingRequestAcceptSeparate)!
+    expect(separate.isEnabled({ id: 'list', requests: [{ id: 'req-2', label: 'Max' }] })).toBe(false)
+    expect(separate.isEnabled(record)).toBe(true)
   })
 
   it('opens the request page with the action id from Cmd+K', () => {

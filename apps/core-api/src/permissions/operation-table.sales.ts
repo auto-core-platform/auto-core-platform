@@ -69,13 +69,20 @@ export const SALES_OPERATIONS: OperationTable = {
     'fiscal_lock',
     'business_state',
   ]),
+  // AUT-3324: ACCOUNTING may render a missing PDF; the content of an issued invoice is frozen.
   'InvoicesController.generatePdf': op(
     'invoice.pdf.generate',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
   'InvoicesController.getPdf': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'InvoicesController.getOrderCostBearers': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
@@ -498,6 +505,16 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'CustomerConsentController.recordEvent': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerConsentController.getConsentTexts': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerConsentController.recordGrants': op(
     'customer.consent.record',
     BACK_OFFICE,
     'tenant',

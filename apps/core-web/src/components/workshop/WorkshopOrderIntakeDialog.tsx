@@ -56,12 +56,14 @@ import { useScheduledOrderDecision } from '@/features/workshop/scheduled-order-c
 import { useOdometerConfirm } from '@/features/workshop/use-odometer-confirm'
 import { IntakeOdometerField } from './IntakeOdometerField'
 import { IntakeConflictAlert } from './IntakeConflictAlert'
+import { useIntakeOrderTexts } from '@/features/workshop/intake-order-texts'
 import { useIntakeDialogPrefill } from './use-intake-dialog-prefill'
 import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
 import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlockOverrideControl'
 import { submitWorkshopIntakeOrder } from './workshop-order-intake-create'
 import { describeIntakeCreateError } from './intake-create-error'
 import { useIntakeCreateError } from './use-intake-create-error'
+import { useSingleFlight } from './use-single-flight'
 import { IntakeCreateErrorAlert } from './IntakeCreateErrorAlert'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
@@ -140,8 +142,6 @@ export function WorkshopOrderIntakeDialog({
   const [newCustomer, setNewCustomer] = useState<NewCustomerForm>(emptyCustomerForm)
   const [odometer, setOdometer] = useState('')
   const [fuelLevel, setFuelLevel] = useState('')
-  const [notes, setNotes] = useState('')
-  const [internalNote, setInternalNote] = useState('')
   const [otherSiteOrder, setOtherSiteOrder] = useState<OtherSitePickerlOrder | null>(null)
   const [customerMatch, setCustomerMatch] = useState<CustomerMatchCandidate | null>(null)
   const { createError, fuelError, clearCreateError, clearFuelError, showCreateError } = useIntakeCreateError()
@@ -150,7 +150,6 @@ export function WorkshopOrderIntakeDialog({
   )
   // The banner shows for any selected vehicle; the task checkboxes only on the existing-vehicle tab.
   const noticeTasks = useIntakeNoticeTasks(selectedVehicle?.id, activeTab === 'existing')
-  const loaner = useIntakeLoaner()
   const ownerAssign = useIntakeOwnerAssign(selectedVehicle, setSelectedVehicle)
   // The callback number is prefilled from the customer the order will belong to (AUT-1962).
   const commitmentCustomerId = pickerlMode
@@ -160,6 +159,8 @@ export function WorkshopOrderIntakeDialog({
   // Only an existing vehicle can have an appointment to take over; the §57a intake needs the same decision (AUT-1955).
   const existingVehicleId = activeTab === 'existing' ? (selectedVehicle?.id ?? '') : ''
   const decision = useScheduledOrderDecision(existingVehicleId, scheduledOrderId)
+  const loaner = useIntakeLoaner(commitments, decision)
+  const texts = useIntakeOrderTexts(decision, existingVehicleId, { pickerlMode, initialVehicleId })
   const odometerConfirm = useOdometerConfirm(odometer, open && !pickerlMode ? existingVehicleId : '')
   const blockOverride = useIntakeOrderBlockOverride({
     activeTab,
@@ -200,8 +201,7 @@ export function WorkshopOrderIntakeDialog({
     setActiveTab('existing')
     setSelectedVehicle(initialVehicleQuery.data)
     setSearch(initialVehicleQuery.data.plate ?? '')
-    setNotes(pickerlMode ? t('orderIntake.pickerlNotesDefault') : '')
-  }, [open, initialVehicleQuery.data, pickerlMode, t])
+  }, [open, initialVehicleQuery.data])
 
   // A new vehicle's VIN already exists: continue with that vehicle on the existing-vehicle tab.
   useEffect(() => {
@@ -230,9 +230,8 @@ export function WorkshopOrderIntakeDialog({
     setNewCustomer(emptyCustomerForm())
     setOdometer('')
     odometerConfirm.reset()
-    setFuelLevel('50')
-    setNotes('')
-    setInternalNote('')
+    setFuelLevel('')
+    texts.reset()
     blockOverride.reset()
     identity.reset()
     noticeTasks.reset()
@@ -281,8 +280,7 @@ export function WorkshopOrderIntakeDialog({
 
   const orderPayload = {
     ...buildIntakeValuesPayload(odometer, fuelLevel, pickerlMode),
-    reportedIssue: notes || undefined,
-    notes: internalNote.trim() || undefined,
+    ...texts.payload,
     ...blockOverride.overridePayload,
   }
 
@@ -290,11 +288,14 @@ export function WorkshopOrderIntakeDialog({
   // Editing the form drops the email-match prompt, so a retry never resends stale values.
   useEffect(() => setCustomerMatch(null), [formSignature])
 
+  const singleFlight = useSingleFlight()
+
   async function handleCreateOrder(
     customerChoice?: CustomerMatchChoice,
     confirmPickerlOtherSite = false,
     checkInLater = checkInLaterRef.current,
   ) {
+    if (singleFlight.isBusy()) return
     checkInLaterRef.current = checkInLater
     setExistingOrderConflict(null)
     setOtherSiteOrder(null)
@@ -307,7 +308,7 @@ export function WorkshopOrderIntakeDialog({
     if (odometerConfirm.confirmIfNeeded()) return
     attemptRef.current += 1
     const attempt = attemptRef.current
-    await submitWorkshopIntakeOrder({
+    await singleFlight.run(() => submitWorkshopIntakeOrder({
       activeTab,
       selectedVehicle,
       selectedCustomer,
@@ -362,7 +363,7 @@ export function WorkshopOrderIntakeDialog({
             }),
           ),
       },
-    })
+    }))
   }
 
   const activeConflict = visibleConflict(existingOrderConflict, {
@@ -456,7 +457,7 @@ export function WorkshopOrderIntakeDialog({
               <RegistrationDocumentIntakeStep
                 odometer={odometer}
                 fuelLevel={fuelLevel}
-                notes={notes}
+                notes={texts.issue.value}
                 onOrderCreated={(orderId) => {
                   handleDialogOpenChange(false)
                   navigate(
@@ -481,15 +482,15 @@ export function WorkshopOrderIntakeDialog({
               />
             }
             fuelLevel={fuelLevel}
-            notes={notes}
-            internalNote={internalNote}
-            onInternalNoteChange={setInternalNote}
+            notes={texts.issue.value}
+            internalNote={texts.note.value}
+            onInternalNoteChange={texts.note.change}
             fuelError={fuelError}
             onFuelLevelChange={(value) => {
               setFuelLevel(value)
               clearFuelError()
             }}
-            onNotesChange={setNotes}
+            onNotesChange={texts.issue.change}
             showIntakeValues={!pickerlMode}
           />
           {pickerlMode ? null : <IntakeCommitmentFields commitments={commitments} />}

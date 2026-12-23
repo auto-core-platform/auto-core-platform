@@ -405,7 +405,7 @@ describe('SettingsPage characterization: finance tab', () => {
 
     expect(lockDateInput()).toHaveValue('31.03.2026')
     expect(screen.getByLabelText(deSettings.finance.invoicing.prefix)).toHaveValue('INV')
-    expect(screen.getByLabelText(deSettings.finance.invoicing.nextNumber)).toHaveValue(42)
+    expect(screen.getByLabelText(deSettings.finance.invoicing.nextNumber)).toHaveValue('42')
   })
 
   it('shows an empty lock date when none is set', () => {
@@ -413,7 +413,7 @@ describe('SettingsPage characterization: finance tab', () => {
 
     expect(lockDateInput()).toHaveValue('')
     expect(screen.getByLabelText(deSettings.finance.invoicing.prefix)).toHaveValue('RE')
-    expect(screen.getByLabelText(deSettings.finance.invoicing.nextNumber)).toHaveValue(1)
+    expect(screen.getByLabelText(deSettings.finance.invoicing.nextNumber)).toHaveValue('1')
   })
 
   it('starts with an empty form while no settings are loaded', () => {
@@ -422,7 +422,7 @@ describe('SettingsPage characterization: finance tab', () => {
 
     expect(lockDateInput()).toHaveValue('')
     expect(screen.getByLabelText(deSettings.finance.invoicing.prefix)).toHaveValue('')
-    expect(screen.getByLabelText(deSettings.finance.invoicing.nextNumber)).toHaveValue(0)
+    expect(screen.getByLabelText(deSettings.finance.invoicing.nextNumber)).toHaveValue('0')
   })
 
   it('renders finance settings fields as read-only and hides the save button for SALES role', () => {

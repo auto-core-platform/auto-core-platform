@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module.js';
 import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtime.module.js';
 import { DomainEventStoreModule } from '../domain-event-store/domain-event-store.module.js';
+import { PublicRateLimitStore } from '../landing-demo-access/public-rate-limit.store.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { WorkshopModule } from '../workshop/workshop.module.js';
 import { OnlineBookingDecisionService } from './online-booking-decision.service.js';
 import { OnlineBookingEnabledGuard } from './online-booking-enabled.guard.js';
+import { OnlineBookingMailBrakes } from './online-booking-mail-brakes.js';
 import { OnlineBookingController } from './online-booking.controller.js';
 import { OnlineBookingService } from './online-booking.service.js';
 import { OnlineBookingPublicController } from './online-booking-public.controller.js';
@@ -44,6 +46,8 @@ import { PublicOnlineBookingService } from './public-online-booking.service.js';
     PublicOnlineBookingLookup,
     PublicOnlineBookingService,
     OnlineBookingRequestService,
+    PublicRateLimitStore,
+    OnlineBookingMailBrakes,
     OnlineBookingDecisionService,
     OnlineBookingRequestExpiryService,
     OnlineBookingNotificationService,

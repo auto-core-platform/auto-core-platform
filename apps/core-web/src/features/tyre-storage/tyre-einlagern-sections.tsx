@@ -16,6 +16,7 @@ import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { cn } from '@/lib/utils'
 import { NoRackHint } from './NoRackHint'
+import { RimTypeChoice } from './RimTypeChoice'
 import { StorageFeeOption, useStorageFeeChoice } from './StorageFeeOption'
 import { TyreBinField } from './TyreBinField'
 import type { BinOccupancyGate } from './use-bin-occupancy-gate'
@@ -188,6 +189,8 @@ type StorageSectionProps = {
   vehicleId?: string | null
   customerId?: string | null
   showErrors: boolean
+  /** Value of a known set: preselected until another one is picked. */
+  storedRimType?: TyreSet['rimType']
   /** Season the set was last billed for: the fee is offered while it differs from the current one. */
   billedPeriod?: string | null
   bin: BinOccupancyGate
@@ -197,12 +200,13 @@ function locationLabel(location: StorageLocation): string {
   return location.name && location.name !== location.code ? `${location.name} · ${location.code}` : location.code
 }
 
-export function StorageSectionFields({ draft, update, hydrate, locations, vehicleId, customerId, showErrors, billedPeriod, bin }: StorageSectionProps) {
+export function StorageSectionFields({ draft, update, hydrate, locations, vehicleId, customerId, showErrors, billedPeriod, bin, storedRimType }: StorageSectionProps) {
   const { t } = useTranslation('inventory')
   const { feeCents } = useStorageFeeChoice(true, draft.workshopOrderId, billedPeriod, draft.billStorageFee)
   const noRack = showErrors && !draft.locationId ? t('tyreStorage.einlagern.errors.rack') : null
   return (
     <>
+      <RimTypeChoice id="einlagern-rim" value={draft.rimType || storedRimType} onChange={(rimType) => update({ rimType })} />
       <Field id="einlagern-rack" label={t('tyreStorage.einlagern.rack')} error={noRack} required>
         <Select value={draft.locationId} onValueChange={(locationId) => update({ locationId })}>
           <SelectTrigger id="einlagern-rack" className="min-h-11" aria-invalid={Boolean(noRack)} aria-required="true">
@@ -272,7 +276,7 @@ export function EinlagernSections(props: SectionsProps) {
       </EinlagernSection>
       <EinlagernSection id="storage" active={step === 'storage'}>
         <StorageSectionFields draft={draft} update={update} hydrate={hydrate} locations={props.locations}
-          vehicleId={vehicleId} customerId={customerId} showErrors={showErrors} billedPeriod={existing?.storageFeePeriod} bin={props.bin} />
+          vehicleId={vehicleId} customerId={customerId} showErrors={showErrors} billedPeriod={existing?.storageFeePeriod} storedRimType={existing?.rimType} bin={props.bin} />
       </EinlagernSection>
     </>
   )

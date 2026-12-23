@@ -69,6 +69,13 @@ export class FinanceSettingsResponseDto {
   @ApiProperty()
   split_invoicing_enabled!: boolean;
 
+  @ApiProperty({
+    type: String,
+    description:
+      'AUT-3871: overrun threshold in gross percent, as a decimal string.',
+  })
+  estimate_overrun_threshold_pct!: string;
+
   @ApiProperty()
   dunning_enabled!: boolean;
 

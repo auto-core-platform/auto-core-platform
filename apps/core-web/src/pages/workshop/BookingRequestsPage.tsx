@@ -112,6 +112,37 @@ function HoldDeadline({ request, now }: { request: BookingRequestItem; now: numb
   )
 }
 
+/**
+ * A live order on the requested day is joined; on other days a second appointment is offered as well (AUT-3776).
+ */
+function RequestDecisions({ request, buttonProps }: { request: BookingRequestItem; buttonProps: ButtonProps }) {
+  const { t } = useTranslation('workshop')
+  const separate = request.openOrder?.separateAllowed === true
+  const button = (parentId: string, label: string, primary = false) => (
+    <RegistryActionByIdButton
+      {...buttonProps}
+      actionId={bookingRequestActionId(parentId, request.id)}
+      variant={primary ? 'default' : 'outline'}
+      className="max-md:min-h-11"
+      label={label}
+    />
+  )
+  return (
+    <div className="flex flex-wrap gap-2">
+      {separate ? button(ENTITY_ACTION_IDS.bookingRequestAcceptSeparate, t('bookingRequests.acceptSeparate'), true) : null}
+      {button(
+        ENTITY_ACTION_IDS.bookingRequestAccept,
+        request.openOrder ? t('bookingRequests.attach') : t('bookingRequests.accept'),
+        !separate,
+      )}
+      {!request.openOrder || separate
+        ? button(ENTITY_ACTION_IDS.bookingRequestReschedule, t('bookingRequests.reschedule'))
+        : null}
+      {button(ENTITY_ACTION_IDS.bookingRequestReject, t('bookingRequests.reject'))}
+    </div>
+  )
+}
+
 function RequestCard({
   request,
   buttonProps,
@@ -122,7 +153,6 @@ function RequestCard({
   now: number
 }) {
   const { t } = useTranslation('workshop')
-  const shared = buttonProps
   const expired = isBookingRequestHoldExpired(request, now)
   return (
     <Card data-testid="booking-request-card" data-expired={expired} className={expired ? 'border-dashed bg-muted' : undefined}>
@@ -161,33 +191,7 @@ function RequestCard({
           {request.message ? <dd className="break-words">{request.message}</dd> : null}
         </dl>
         <OpenOrderNotice order={request.openOrder} />
-        {expired ? null : (
-        <div className="flex flex-wrap gap-2">
-          <RegistryActionByIdButton
-            {...shared}
-            actionId={bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestAccept, request.id)}
-            variant="default"
-            className="max-md:min-h-11"
-            label={request.openOrder ? t('bookingRequests.attach') : t('bookingRequests.accept')}
-          />
-          {request.openOrder ? null : (
-            <RegistryActionByIdButton
-              {...shared}
-              actionId={bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestReschedule, request.id)}
-              variant="outline"
-              className="max-md:min-h-11"
-              label={t('bookingRequests.reschedule')}
-            />
-          )}
-          <RegistryActionByIdButton
-            {...shared}
-            actionId={bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestReject, request.id)}
-            variant="outline"
-            className="max-md:min-h-11"
-            label={t('bookingRequests.reject')}
-          />
-        </div>
-        )}
+        {expired ? null : <RequestDecisions request={request} buttonProps={buttonProps} />}
       </CardContent>
     </Card>
   )
@@ -309,13 +313,18 @@ export default function BookingRequestsPage() {
   const actions = useMemo(() => createBookingRequestActions(t), [t])
   const record: BookingRequestsActionRecord = {
     id: 'booking-requests',
-    requests: items.map((item) => ({ id: item.id, label: bookingRequestLabel(item) })),
+    requests: items.map((item) => ({
+      id: item.id,
+      label: bookingRequestLabel(item),
+      separateAllowed: item.openOrder?.separateAllowed,
+    })),
     decided: retention.decided,
   }
   const runContext: BookingRequestActionContext = {
     navigate,
     page: {
       accept: flow.openAccept,
+      acceptSeparate: flow.openSeparate,
       reschedule: flow.openReschedule,
       reject: openReject,
       setRetentionHold: retention.setRetentionHold,
@@ -378,6 +387,7 @@ export default function BookingRequestsPage() {
         target={acceptTarget}
         label={acceptTarget ? bookingRequestLabel(acceptTarget) : ''}
         reschedule={flow.reschedule}
+        separate={flow.separate}
         slot={flow.slot}
         onSlot={flow.setSlot}
         pending={flow.pending}

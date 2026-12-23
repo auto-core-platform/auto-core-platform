@@ -389,7 +389,15 @@
     "moreDetails": "Weitere Angaben",
     "requiredNote": "* Pflichtfeld",
     "yearRequired": "Baujahr angeben",
-    "co2OutOfRange": "CO₂ als ganze Zahl von 0 bis 600 angeben"
+    "co2OutOfRange": "CO₂ als ganze Zahl von 0 bis 600 angeben",
+    "conflict": {
+      "row": "{{field}}: Ihr Wert „{{mine}}“, gespeichert „{{theirs}}“",
+      "overwrite": "Erneut speichern überschreibt.",
+      "overwriteExceptOwner": "Erneut speichern überschreibt, außer den Halter.",
+      "annual": "Jährlich fällig",
+      "yes": "Ja",
+      "no": "Nein"
+    }
   },
   "pickerlAnnual": {
     "label": "Jährlich fällig (Taxi, Rettung, Lkw/Kastenwagen Klasse N, Bus, Anhänger über 3,5 t)",
@@ -539,6 +547,17 @@
     "dueOn": "Fällig am {{date}}",
     "dueMileage": "Fällig bei {{mileage}}"
   },
+  "campaign": {
+    "add": "Neue Aktion",
+    "type": "Art",
+    "code": "Code",
+    "title": "Titel",
+    "due": "Frist",
+    "dueInvalid": "Frist ungültig",
+    "missing": "Code und Titel eingeben",
+    "saved": "Aktion gespeichert.",
+    "saveFailed": "Aktion konnte nicht gespeichert werden."
+  },
   "notices": {
     "title": "Hinweise",
     "add": "Hinweis anlegen",
@@ -684,6 +703,7 @@
     "resubmission": "Wiedervorlage {{date}}",
     "workOrder": "Auftrag {{number}}",
     "workOrderDated": "Auftrag {{number}} · Termin {{date}}",
+    "appointmentMissing": "Termin fehlt",
     "filterLabel": "Stand",
     "filterAria": "Stand filtern",
     "columns": {
@@ -692,7 +712,8 @@
     "stand": {
       "OPEN": "Offen",
       "IN_PROGRESS": "In Bearbeitung",
-      "DONE": "Erledigt"
+      "DONE": "Erledigt",
+      "BOOKED": "Termin gebucht"
     },
     "filter": {
       "ACTIVE": "Offen und in Bearbeitung",

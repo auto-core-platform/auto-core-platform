@@ -5,6 +5,7 @@ import {
   serializeExportSummary,
 } from './accounting-export-summary.mapper.js';
 import type { AccountingExportListQueryDto } from './dto/accounting-export.dto.js';
+import { withIdTieBreak } from '../../common/utils/stable-order-by.js';
 
 type ExportSite = {
   id: string;
@@ -59,7 +60,7 @@ export async function listAccountingExports(
       ...(query.legalEntityId ? { legal_entity_id: query.legalEntityId } : {}),
     },
     select: ACCOUNTING_EXPORT_SUMMARY_SELECT,
-    orderBy: { createdAt: 'desc' },
+    orderBy: withIdTieBreak({ createdAt: 'desc' }),
   });
 
   const allSiteIds = [

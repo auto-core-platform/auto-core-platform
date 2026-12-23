@@ -63,6 +63,18 @@ export function useHistoryView() {
   return { tab, q, draft, setDraft, setTab, bookingOff }
 }
 
+/** AUT-3791: shown only when staff booked another start than the customer asked for. */
+function RequestedSlotRow({ requestedStartAt }: { requestedStartAt: string | null }) {
+  const { t } = useTranslation('workshop')
+  if (!requestedStartAt) return null
+  return (
+    <div className="flex flex-wrap gap-x-2">
+      <dt className="text-muted-foreground">{t('bookingRequests.slotRequested')}</dt>
+      <dd>{formatDateTime(requestedStartAt)}</dd>
+    </div>
+  )
+}
+
 type ButtonProps = Omit<ComponentProps<typeof RegistryActionByIdButton<BookingRequestsActionRecord, BookingRequestActionContext>>, 'actionId'>
 
 /** The rows a Sperrvermerk can still protect, named as Cmd+K lists them. */
@@ -120,6 +132,7 @@ function HistoryCard({ item, buttonProps }: { item: BookingRequestHistoryItem; b
             <dt className="text-muted-foreground">{t('bookingRequests.type')}</dt>
             <dd>{item.appointmentTypeName}</dd>
           </div>
+          <RequestedSlotRow requestedStartAt={item.requestedStartAt} />
           {item.slotStartAt ? (
             <div className="flex flex-wrap gap-x-2">
               <dt className="text-muted-foreground">

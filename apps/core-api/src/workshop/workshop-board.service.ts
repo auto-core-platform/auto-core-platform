@@ -56,6 +56,10 @@ import {
   WORKSHOP_BOARD_ERROR_CODES,
 } from './workshop-board-handover.helpers.js';
 import {
+  boardInvoiceState,
+  boardPickupWhere,
+} from './workshop-board-pickup.helpers.js';
+import {
   assertBoardStateUnchanged,
   expectedBoardStateWhere,
 } from './workshop-board-expected-state.helpers.js';
@@ -229,7 +233,7 @@ export class WorkshopBoardService {
   /**
    * Orders for one board day: appointments up to the end of that day (today and overdue), everything already on the
    * floor and unplanned orders. Later appointments are left out. `includeDone` (status view) also returns orders
-   * finished on that day, never the history, except completed orders without a live invoice: those come only via `completed` (pickup section).
+   * finished on that day, never the history, except cars still in the yard: those come only via `completed` (pickup section).
    */
   async getBoardActive(date?: string, includeDone = false) {
     const day = date ?? formatLocalDate(new Date(), BOARD_TIME_ZONE);
@@ -255,7 +259,8 @@ export class WorkshopBoardService {
           OR: [
             activeScope,
             {
-              // Pickup-section orders (COMPLETED, no live invoice) are excluded: they come via `completed`.
+              // Pickup-section orders are excluded: they come via `completed`.
+              NOT: boardPickupWhere(),
               OR: [
                 { status: WorkshopOrderStatus.INVOICED },
                 {
@@ -414,6 +419,8 @@ export class WorkshopBoardService {
         stockMap,
       );
 
+      const openOnDay = plannedLaborHoursOnDay(order, week, day);
+
       return {
         id: order.id,
         orderNumber: order.order_number,
@@ -441,7 +448,8 @@ export class WorkshopBoardService {
         partsAffectedLineItemIds,
         estimateState: orderEstimateState(order),
         plannedLaborHours: plannedLaborHoursOf(order.tasks),
-        plannedLaborHoursOnDay: plannedLaborHoursOnDay(order, week, day),
+        plannedLaborHoursOnDay: openOnDay.hours,
+        mechanicHoursOnDay: openOnDay.byMechanic,
         tasks: order.tasks.map((task) => ({
           id: task.id,
           title: task.title,
@@ -480,30 +488,32 @@ export class WorkshopBoardService {
       };
     });
 
-    const completed = await this.getCompletedUninvoiced(tenantId, siteId);
+    const completed = await this.getPickupOrders(tenantId, siteId);
 
     return { data, completed };
   }
 
   /**
-   * Completed orders of the site that have no live invoice yet ("ready for pickup"). Kept apart
+   * Finished orders of the site whose car was not handed over yet ("ready for pickup"). Kept apart
    * from the draggable `data` list: they cannot be assigned. `completedAt` is the last order
    * update, the closest available stamp of the COMPLETED transition. Independent of the board day
    * filter on purpose: it is the current yard status, not a day plan.
    */
-  private async getCompletedUninvoiced(tenantId: string, siteId: string) {
+  private async getPickupOrders(tenantId: string, siteId: string) {
     const orders = await this.prisma.workshopOrder.findMany({
       where: {
         tenant_id: tenantId,
         site_id: siteId,
-        status: WorkshopOrderStatus.COMPLETED,
-        // AUT-2650: handed-over orders leave the pickup section.
-        vehicle_handed_over_at: null,
-        invoices: { none: { status: { not: InvoiceStatus.CANCELLED } } },
+        ...boardPickupWhere(),
       },
       select: {
         id: true,
         order_number: true,
+        status: true,
+        invoices: {
+          where: { tenant_id: tenantId },
+          select: { status: true, fully_credited_at: true },
+        },
         updatedAt: true,
         pickup_promised_at: true,
         customer: {
@@ -542,6 +552,8 @@ export class WorkshopBoardService {
           }
         : null,
       vehicle: order.vehicle,
+      status: order.status,
+      invoiceState: boardInvoiceState(order.invoices),
       completedAt: order.updatedAt,
       pickupPromisedAt: order.pickup_promised_at,
     }));
@@ -589,6 +601,7 @@ export class WorkshopBoardService {
 
     const mechanicChanges =
       dto.mechanicId !== undefined && dto.mechanicId !== order.mechanic_id;
+    let bayNextBookedAt: Date | null = null;
     // The running-work lookup, the update and the event share one transaction, so labor time started in between is not missed and the event commits with the write.
     await this.prisma.$transaction(async (tx) => {
       const stateCheck = {
@@ -612,11 +625,12 @@ export class WorkshopBoardService {
         });
       }
       if (dto.bayId && dto.bayId !== order.bay_id) {
-        await this.scheduleService.assertBayFreeForOrder({
-          tx,
-          orderId: order.id,
-          bayId: dto.bayId,
-        });
+        ({ nextBookedAt: bayNextBookedAt } =
+          await this.scheduleService.assertBayFreeForOrder({
+            tx,
+            orderId: order.id,
+            bayId: dto.bayId,
+          }));
       }
       // Single-row update. Without an expected state it is last-write-wins (per ADR-0013);
       // with one, the condition keeps a concurrent change from being overwritten.
@@ -679,6 +693,8 @@ export class WorkshopBoardService {
       bayId: updated.bay_id,
       stagingLocationId: updated.staging_location_id,
       updatedAt: updated.updatedAt,
+      /** Set when an order without its own appointment got a bay that is booked later today (AUT-3749). */
+      bayNextBookedAt,
     };
   }
 }
