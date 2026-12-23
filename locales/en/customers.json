@@ -229,6 +229,17 @@
       "sales": "Sales",
       "service": "Service"
     },
+    "invoices": {
+      "due": "Due",
+      "open": "Open",
+      "overdue": "Overdue",
+      "onlyOpen": "Open only",
+      "openTotal": "Total open",
+      "overdueTotal": "of which overdue",
+      "noOpen": "No open invoices",
+      "openLoadFailed": "Open amounts not loaded.",
+      "retry": "Reload"
+    },
     "tables": {
       "orderNumber": "Order #",
       "type": "Type",

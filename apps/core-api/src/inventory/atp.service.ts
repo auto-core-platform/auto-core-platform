@@ -123,7 +123,7 @@ export class AtpService {
         AND stock.location_id = location.id
         AND location.tenant_id = ${context.tenantId}
         AND location.site_id = ${context.siteId}
-        AND location.type NOT IN (${LocationType.staging_tote}::"LocationType", ${LocationType.in_transit}::"LocationType")
+        AND location.type NOT IN (${LocationType.staging_tote}::"LocationType", ${LocationType.in_transit}::"LocationType", ${LocationType.blocked}::"LocationType")
         AND stock.quantity_on_hand - stock.quantity_reserved >= ${quantity}
     `;
 
@@ -160,7 +160,7 @@ export class AtpService {
         AND stock.location_id = location.id
         AND location.tenant_id = ${context.tenantId}
         AND location.site_id = ${context.siteId}
-        AND location.type NOT IN (${LocationType.staging_tote}::"LocationType", ${LocationType.in_transit}::"LocationType")
+        AND location.type NOT IN (${LocationType.staging_tote}::"LocationType", ${LocationType.in_transit}::"LocationType", ${LocationType.blocked}::"LocationType")
         AND stock.quantity_reserved >= ${quantity}
     `;
 
@@ -201,7 +201,7 @@ export class AtpService {
         AND stock.location_id = location.id
         AND location.tenant_id = ${params.tenantId}
         AND location.site_id = ${params.siteId}
-        AND location.type NOT IN (${LocationType.staging_tote}::"LocationType", ${LocationType.in_transit}::"LocationType")
+        AND location.type NOT IN (${LocationType.staging_tote}::"LocationType", ${LocationType.in_transit}::"LocationType", ${LocationType.blocked}::"LocationType")
         AND stock.quantity_on_hand - stock.quantity_reserved >= ${quantity}
     `;
 
@@ -411,7 +411,11 @@ export class AtpService {
         tenant_id: context.tenantId,
         site_id: context.siteId,
         type: {
-          notIn: [LocationType.staging_tote, LocationType.in_transit],
+          notIn: [
+            LocationType.staging_tote,
+            LocationType.in_transit,
+            LocationType.blocked,
+          ],
         },
       },
     };

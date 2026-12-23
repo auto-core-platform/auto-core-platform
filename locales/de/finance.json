@@ -162,8 +162,9 @@
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Steuersatz ohne Vorsteuerschlüssel",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Ältere Rechnung mit Umsatzsteuer",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Aufwandskonto Drittland fehlt",
-      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Steuerschlüssel IG/§ 13b fehlt",
-      "ROUNDING_ACCOUNT_MISSING": "Rundungskonto fehlt"
+      "ROUNDING_ACCOUNT_MISSING": "Rundungskonto fehlt",
+      "TRADE_IN_ACCOUNT_MISSING": "Inzahlungnahme-Konto fehlt",
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Steuerschlüssel IG/§ 13b fehlt"
     },
     "documentKind": {
       "INVOICE": "Rechnung",
@@ -192,8 +193,9 @@
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Im Exportprofil Steuercode für den Satz hinterlegen. Sonst manuell buchen.",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Manuell buchen.",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Im Exportprofil das Feld „Aufwandskonto Drittland“ ausfüllen.",
-      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Im Exportprofil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für den Satz ausfüllen.",
-      "ROUNDING_ACCOUNT_MISSING": "Rundungskonto im Exportprofil eintragen (RZL/BMD: auch Steuercode ohne USt)."
+      "ROUNDING_ACCOUNT_MISSING": "Rundungskonto im Exportprofil eintragen (RZL/BMD: auch Steuercode ohne USt).",
+      "TRADE_IN_ACCOUNT_MISSING": "Im Exportprofil das Inzahlungnahme-Konto (marginScheme.tradeInAccount) setzen.",
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Im Exportprofil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für den Satz ausfüllen."
     },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",
@@ -1159,7 +1161,13 @@
           "bic": "BIC"
         },
         "change": "{{field}} geändert am {{date}} von {{actor}}: {{from}} → {{to}}",
-        "unknownActor": "unbekannt"
+        "unknownActor": "unbekannt",
+        "readOnlyHint": "Ändern nur durch Buchhaltung oder Admin",
+        "confirmTitle": "Telefonisch beim Lieferanten bestätigt?",
+        "confirmName": "Gesprochen mit",
+        "confirmDate": "Datum",
+        "confirmMissing": "Name und Datum der Bestätigung fehlen",
+        "confirmedBy": "Telefonisch bestätigt: {{name}}, {{date}}"
       },
       "conflict": {
         "title": "Inzwischen geändert von {{actor}}",
