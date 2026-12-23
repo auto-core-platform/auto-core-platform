@@ -319,6 +319,10 @@
       "public": true,
       "params": []
     },
+    "BANK_STATEMENT_UNSUPPORTED_ENCODING": {
+      "public": true,
+      "params": []
+    },
     "BANK_STATEMENT_UNSUPPORTED_FORMAT": {
       "public": true,
       "params": []
@@ -1913,6 +1917,12 @@
     "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": {
       "public": true,
       "params": []
+    },
+    "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": {
+      "public": true,
+      "params": [
+        "row"
+      ]
     },
     "IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS": {
       "public": true,
@@ -5875,6 +5885,12 @@
     "WORKSHOP_TIMEZONE_INVALID": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_ZERO_RATE_REASON_REQUIRED": {
+      "public": true,
+      "params": [
+        "description"
+      ]
     },
     "ZERO_UNIT_PRICE": {
       "public": false,
