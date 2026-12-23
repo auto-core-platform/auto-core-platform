@@ -203,6 +203,7 @@ export const ENTITY_ACTION_IDS = {
   stockTransferPrintDeliveryNote: 'stockTransfer.printDeliveryNote',
   stockTransferSwitchSite: 'stockTransfer.switchSite',
   legacyOpenItemsExportCsv: 'legacyOpenItems.exportCsv',
+  legacyOpenItemsClose: 'legacyOpenItems.close',
   receivablesExportCsv: 'receivables.exportCsv',
   workshopKpiExportWorkCsv: 'workshopKpi.exportWorkCsv',
   workshopKpiExportStockCsv: 'workshopKpi.exportStockCsv',

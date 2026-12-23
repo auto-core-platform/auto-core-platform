@@ -11,7 +11,7 @@ import { createPartsShortageOrderAction, createPartsShortageReserveAction, creat
 import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelAction, createWorkshopPartLineIssueAction, createWorkshopPartLineReturnStagedAction, createWorkshopPartLineTakeFromStockAction, createWorkshopPartLineUndoIssueAction } from './workshop-part-request-actions'
 import { createAgentProposalBatchActions, createAgentProposalSwitchSiteAction } from './agent-proposal-actions'
 import { createTriageSeenAction } from './agent-supervision-actions'
-import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
+import { createLegacyOpenItemsCloseAction, createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { createAccountingExportReadinessEmptyActions } from './accounting-export-readiness-actions'
 import { createReceivablesExportAction } from './receivables-actions'
 import { createDashboardAddWidgetAction } from './dashboard-actions'
@@ -367,6 +367,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createVendorDetailActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createLegacyDocumentActions(passthroughT as TFunction<'common'>)),
       createLegacyOpenItemsExportAction(passthroughT as TFunction<'finance'>),
+      createLegacyOpenItemsCloseAction(passthroughT as TFunction<'finance'>),
       createReceivablesExportAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createWorkshopKpiExportActions(passthroughT as TFunction<'reports'>)),
       ...createAutosignPageActions(passthroughT as TFunction<'settings'>),

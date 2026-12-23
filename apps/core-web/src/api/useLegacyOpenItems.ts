@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import type { components } from '@/api/generated/openapi'
 import { throwHttpError } from '@/lib/error-utils'
@@ -11,6 +11,8 @@ export type LegacyOpenItem = components['schemas']['LegacyOpenItemResponseDto']
 export type LegacyOpenItemList = components['schemas']['LegacyOpenItemListResponseDto']
 export type LegacyOpenItemOverdueFlag = components['schemas']['LegacyOpenItemOverdueFlagDto']
 export type LegacyOpenItemCustomerSummary = components['schemas']['LegacyOpenItemCustomerSummaryDto']
+
+export type LegacyOpenItemClosureCandidate = components['schemas']['LegacyOpenItemClosureCandidateDto']
 
 export interface LegacyOpenItemFilter {
   overdue?: boolean
@@ -26,6 +28,7 @@ export const legacyOpenItemKeys = {
   list: (filter: LegacyOpenItemFilter, page: number) => [...legacyOpenItemKeys.all, 'list', filter, page] as const,
   overdueFlag: (customerId: string) => [...legacyOpenItemKeys.all, 'overdue-flag', customerId] as const,
   summary: (customerId: string) => [...legacyOpenItemKeys.all, 'summary', customerId] as const,
+  closure: () => [...legacyOpenItemKeys.all, 'closure'] as const,
 }
 
 export function buildLegacyOpenItemQuery(filter: LegacyOpenItemFilter, page?: number): string {
@@ -84,6 +87,46 @@ export function useLegacyOpenItemOverdueFlag(customerId: string, enabled: boolea
       }
       return response.json() as Promise<LegacyOpenItemOverdueFlag>
     },
+  })
+}
+
+/** Legal entities whose legacy stock can be closed. Disabled for roles that may not close it. */
+export function useLegacyOpenItemClosurePreview(enabled: boolean) {
+  return useQuery<components['schemas']['LegacyOpenItemClosurePreviewDto']>({
+    queryKey: legacyOpenItemKeys.closure(),
+    enabled,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}/closure`)
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('finance:legacyOpenItems.close.loadFailed'))
+      }
+      return response.json() as Promise<components['schemas']['LegacyOpenItemClosurePreviewDto']>
+    },
+  })
+}
+
+/** Closes the confirmed stock; every legacy view is reloaded, also after a refusal (the stock changed). */
+export function useCloseLegacyOpenItems() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['legacy-open-items', 'close'],
+    mutationFn: async (candidate: LegacyOpenItemClosureCandidate) => {
+      const body: components['schemas']['CloseLegacyOpenItemsDto'] = {
+        legal_entity_id: candidate.legal_entity_id,
+        expected_count: candidate.count,
+        expected_remaining_amount: candidate.remaining_amount,
+        expected_as_of: candidate.as_of,
+      }
+      const response = await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}/closure`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('finance:legacyOpenItems.close.failed'))
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: legacyOpenItemKeys.all }),
   })
 }
 

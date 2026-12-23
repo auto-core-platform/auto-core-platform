@@ -157,7 +157,7 @@ describe('LegacyOpenItemsPage', () => {
   })
 
   it('shows the overdue part and lets the instalments be expanded', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(
+    vi.mocked(fetchWithAuth).mockImplementation(async () =>
       new Response(JSON.stringify({ ...listPage(1, 1), items: [INSTALMENT_ITEM] })),
     )
     renderPage()
@@ -172,7 +172,7 @@ describe('LegacyOpenItemsPage', () => {
   })
 
   it('shows no instalment controls for an item without instalments', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    vi.mocked(fetchWithAuth).mockImplementation(async () => new Response(JSON.stringify(listPage(1, 1))))
     renderPage()
     await screen.findByTestId('legacy-open-item-row')
     expect(screen.queryByTestId('legacy-open-item-instalments')).not.toBeInTheDocument()
@@ -196,7 +196,7 @@ describe('LegacyOpenItemsPage', () => {
   })
 
   it('narrows the customer filter by typing a name part and filters by the pick', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    vi.mocked(fetchWithAuth).mockImplementation(async () => new Response(JSON.stringify(listPage(1, 1))))
     renderPage()
     await screen.findAllByTestId('legacy-open-item-row')
     fireEvent.click(screen.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter }))
@@ -235,7 +235,7 @@ describe('LegacyOpenItemsPage', () => {
   })
 
   it('shows the empty customer hint when no customer matches', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    vi.mocked(fetchWithAuth).mockImplementation(async () => new Response(JSON.stringify(listPage(1, 1))))
     renderPage()
     await screen.findAllByTestId('legacy-open-item-row')
     fireEvent.click(screen.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter }))
@@ -302,7 +302,7 @@ describe('LegacyOpenItemsPage', () => {
   })
 
   it('prefills the search box and filters on the search of the URL', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    vi.mocked(fetchWithAuth).mockImplementation(async () => new Response(JSON.stringify(listPage(1, 1))))
     renderPage('/finance/legacy-open-items?search=OLD-001')
     await screen.findAllByTestId('legacy-open-item-row')
     expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&search=OLD-001')
@@ -321,7 +321,7 @@ describe('LegacyOpenItemsPage', () => {
   })
 
   it('hides the pager when everything fits on one page', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    vi.mocked(fetchWithAuth).mockImplementation(async () => new Response(JSON.stringify(listPage(1, 1))))
     renderPage()
     await screen.findAllByTestId('legacy-open-item-row')
     expect(screen.queryByTestId('legacy-open-items-page')).not.toBeInTheDocument()
@@ -329,7 +329,7 @@ describe('LegacyOpenItemsPage', () => {
 
   it('refuses a role without access', () => {
     session.role = 'SALES'
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1))))
+    vi.mocked(fetchWithAuth).mockImplementation(async () => new Response(JSON.stringify(listPage(1))))
     renderPage()
     expect(screen.getByText(deFinance.legacyOpenItems.forbidden)).toBeInTheDocument()
   })
