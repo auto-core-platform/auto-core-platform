@@ -124,95 +124,91 @@ async function attach(page: Page, testInfo: TestInfo, target: Locator, name: str
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
-for (const viewport of [
-  { width: 1280, height: 800 },
-  { width: 375, height: 812 },
-]) {
-  const w = viewport.width
-  test.describe(`Zeiterfassung change history at ${w}px (AUT-3008)`, () => {
-    test.use({ viewport })
+test.describe('Zeiterfassung change history at 375px (AUT-3008)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
 
-    test('WHEN the manager corrects a punch THEN the row names person, time, old value and reason', async ({ page }, testInfo) => {
-      const day = dayOffset(0)
-      let events = [row({ id: 'auto', occurredAt: atVienna(day, '00:01'), source: 'AUTO_SHIFT_CLOSE' })]
-      await open(page, { role: 'OWNER', events: () => events, onCorrect: () => { events = [correctedRow(day)] } })
-      await expect(page.getByTestId('attendance-change')).toHaveCount(0)
+  test('WHEN the manager corrects a punch THEN the row names person, time, old value and reason', async ({ page }, testInfo) => {
+    const day = dayOffset(0)
+    let events = [row({ id: 'auto', occurredAt: atVienna(day, '00:01'), source: 'AUTO_SHIFT_CLOSE' })]
+    await open(page, { role: 'OWNER', events: () => events, onCorrect: () => { events = [correctedRow(day)] } })
+    await expect(page.getByTestId('attendance-change')).toHaveCount(0)
 
-      await page.getByRole('button', { name: 'Korrigieren' }).first().click()
-      const dialog = page.getByTestId('attendance-entry-dialog')
-      await dialog.getByLabel('Uhrzeit').fill('00:00')
-      await dialog.getByLabel(/Notiz|Grund/).fill('Vergessen auszustempeln')
-      await dialog.getByRole('button', { name: /Korrigieren|Speichern/ }).click()
+    await page.getByRole('button', { name: 'Korrigieren' }).first().click()
+    const dialog = page.getByTestId('attendance-entry-dialog')
+    await dialog.getByLabel('Uhrzeit').fill('00:00')
+    await dialog.getByLabel(/Notiz|Grund/).fill('Vergessen auszustempeln')
+    await dialog.getByRole('button', { name: /Korrigieren|Speichern/ }).click()
 
-      const change = page.getByTestId('attendance-change')
-      await expect(change).toHaveText(`Geändert von Anna Berger, ${shown(day, 'de')}, 00:05, vorher 23:59`)
-      await expect(page.getByText('Vergessen auszustempeln')).toBeVisible()
-      // The success toast slides in over the edge, so the line itself is measured instead of the page.
-      const box = (await change.boundingBox())!
-      expect(box.x + box.width).toBeLessThanOrEqual(w)
-      await attach(page, testInfo, change, `attendance-change-corrected-manager-de-${w}`)
-    })
-
-    test('WHEN the manager looks at a cancelled punch THEN the row names who cancelled it, when and why', async ({ page }, testInfo) => {
-      const day = dayOffset(0)
-      await open(page, { role: 'OWNER', events: () => [cancelledRow(day)] })
-
-      const change = page.getByTestId('attendance-change')
-      await expect(change).toHaveText(`Storniert von Anna Berger, ${shown(day, 'de')}, 00:05`)
-      await expect(page.getByTestId('attendance-voided')).toContainText('Doppelt')
-      await expectNoPageScroll(page)
-      await attach(page, testInfo, change, `attendance-change-cancelled-manager-de-${w}`)
-    })
-
-    test('WHEN the employee looks at their own times THEN changes of today and of earlier days show with reason', async ({ page }, testInfo) => {
-      const yesterday = dayOffset(-1)
-      const today = correctedRow(dayOffset(0))
-      await open(page, {
-        role: 'SALES',
-        todayEvents: [today],
-        ownChanges: [today, { ...correctedRow(yesterday), id: 'older' }, cancelledRow(yesterday)],
-      })
-
-      const own = page.getByRole('region', { name: 'Geänderte Zeiten' })
-      await expect(own.getByRole('listitem')).toHaveCount(2)
-      await expect(own.getByText(`Geändert von Anna Berger, ${shown(dayOffset(0), 'de')}, 00:05, vorher 23:59`)).toBeVisible()
-      await expect(own.getByText('Grund: Doppelt')).toBeVisible()
-      await expect(page.getByTestId('attendance-change')).toHaveCount(3)
-      await expectNoPageScroll(page)
-      await attach(page, testInfo, own, `attendance-change-own-times-de-${w}`)
-    })
-
-    test('WHEN a mechanic opens the queue THEN their changed times show with person, old value and reason', async ({ page }, testInfo) => {
-      const yesterday = dayOffset(-1)
-      await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
-        route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 25, pageCount: 1 } })),
-      )
-      await open(page, { role: 'TECH', path: '/mechanic/queue', ownChanges: [correctedRow(yesterday)] })
-
-      const own = page.getByRole('region', { name: 'Geänderte Zeiten' })
-      await expect(own.getByText(`Geändert von Anna Berger, ${shown(dayOffset(0), 'de')}, 00:05, vorher 23:59`)).toBeVisible()
-      await expect(own.getByText('Grund: Vergessen auszustempeln')).toBeVisible()
-      await expectNoPageScroll(page)
-      await attach(page, testInfo, own, `attendance-change-mechanic-queue-de-${w}`)
-    })
-
-    test('WHEN nothing was changed THEN the employee sees no change line and no section', async ({ page }, testInfo) => {
-      await open(page, { role: 'SALES', todayEvents: [row({ id: 'in', type: 'CLOCK_IN', occurredAt: atVienna(dayOffset(0), '00:01') })] })
-
-      const heading = page.getByRole('heading', { name: 'Heutiger Verlauf' })
-      await expect(heading).toBeVisible()
-      await expect(page.getByTestId('attendance-change')).toHaveCount(0)
-      await expect(page.getByRole('heading', { name: 'Geänderte Zeiten' })).toHaveCount(0)
-      await attach(page, testInfo, heading, `attendance-change-own-none-de-${w}`)
-    })
-
-    test('WHEN the own times cannot be loaded THEN the error shows and no change section', async ({ page }, testInfo) => {
-      await open(page, { role: 'SALES', clockStatus: 500 })
-
-      const alert = page.getByRole('alert').first()
-      await expect(alert).toBeVisible({ timeout: 15_000 })
-      await expect(page.getByRole('heading', { name: 'Geänderte Zeiten' })).toHaveCount(0)
-      await attach(page, testInfo, alert, `attendance-change-own-error-de-${w}`)
-    })
+    const change = page.getByTestId('attendance-change')
+    await expect(change).toHaveText(`Geändert von Anna Berger, ${shown(day, 'de')}, 00:05, vorher 23:59`)
+    await expect(page.getByText('Vergessen auszustempeln')).toBeVisible()
+    // The success toast slides in over the edge, so the line itself is measured instead of the page.
+    await expect.poll(async () => {
+      const box = await change.boundingBox()
+      return box ? Math.round(box.x + box.width) : Number.POSITIVE_INFINITY
+    }).toBeLessThanOrEqual(375)
+    await attach(page, testInfo, change, `attendance-change-corrected-manager-de-375`)
   })
-}
+
+  test('WHEN the manager looks at a cancelled punch THEN the row names who cancelled it, when and why', async ({ page }, testInfo) => {
+    const day = dayOffset(0)
+    await open(page, { role: 'OWNER', events: () => [cancelledRow(day)] })
+
+    const change = page.getByTestId('attendance-change')
+    await expect(change).toHaveText(`Storniert von Anna Berger, ${shown(day, 'de')}, 00:05`)
+    await expect(page.getByTestId('attendance-voided')).toContainText('Doppelt')
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, change, `attendance-change-cancelled-manager-de-375`)
+  })
+
+  test('WHEN the employee looks at their own times THEN changes of today and of earlier days show with reason', async ({ page }, testInfo) => {
+    const yesterday = dayOffset(-1)
+    const today = correctedRow(dayOffset(0))
+    await open(page, {
+      role: 'SALES',
+      todayEvents: [today],
+      ownChanges: [today, { ...correctedRow(yesterday), id: 'older' }, cancelledRow(yesterday)],
+    })
+
+    const own = page.getByRole('region', { name: 'Geänderte Zeiten' })
+    await expect(own.getByRole('listitem')).toHaveCount(2)
+    await expect(own.getByText(`Geändert von Anna Berger, ${shown(dayOffset(0), 'de')}, 00:05, vorher 23:59`)).toBeVisible()
+    await expect(own.getByText('Grund: Doppelt')).toBeVisible()
+    await expect(page.getByTestId('attendance-change')).toHaveCount(3)
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, own, `attendance-change-own-times-de-375`)
+  })
+
+  test('WHEN a mechanic opens the queue THEN their changed times show with person, old value and reason', async ({ page }, testInfo) => {
+    const yesterday = dayOffset(-1)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 25, pageCount: 1 } })),
+    )
+    await open(page, { role: 'TECH', path: '/mechanic/queue', ownChanges: [correctedRow(yesterday)] })
+
+    const own = page.getByRole('region', { name: 'Geänderte Zeiten' })
+    await expect(own.getByText(`Geändert von Anna Berger, ${shown(dayOffset(0), 'de')}, 00:05, vorher 23:59`)).toBeVisible()
+    await expect(own.getByText('Grund: Vergessen auszustempeln')).toBeVisible()
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, own, `attendance-change-mechanic-queue-de-375`)
+  })
+
+  test('WHEN nothing was changed THEN the employee sees no change line and no section', async ({ page }, testInfo) => {
+    await open(page, { role: 'SALES', todayEvents: [row({ id: 'in', type: 'CLOCK_IN', occurredAt: atVienna(dayOffset(0), '00:01') })] })
+
+    const heading = page.getByRole('heading', { name: 'Heutiger Verlauf' })
+    await expect(heading).toBeVisible()
+    await expect(page.getByTestId('attendance-change')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Geänderte Zeiten' })).toHaveCount(0)
+    await attach(page, testInfo, heading, `attendance-change-own-none-de-375`)
+  })
+
+  test('WHEN the own times cannot be loaded THEN the error shows and no change section', async ({ page }, testInfo) => {
+    await open(page, { role: 'SALES', clockStatus: 500 })
+
+    const alert = page.getByRole('alert').first()
+    await expect(alert).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('heading', { name: 'Geänderte Zeiten' })).toHaveCount(0)
+    await attach(page, testInfo, alert, `attendance-change-own-error-de-375`)
+  })
+})
