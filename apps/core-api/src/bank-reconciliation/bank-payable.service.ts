@@ -28,8 +28,11 @@ import {
   type PayableDebit,
   type PayableInvoice,
 } from './bank-payable-match.js';
-import { compareSuggestions } from './bank-match-score.js';
 import { invoiceDays } from './bank-matching.query.js';
+import {
+  compareRankedSuggestions,
+  type RankedSuggestion,
+} from './bank-suggestion-order.js';
 import { parseSearchAmount } from './bank-transaction-search.js';
 import { normalizeIban } from './camt053.parser.js';
 
@@ -227,7 +230,7 @@ export class BankPayableService {
     if (!this.isPayableDebit(transfer)) return [];
     const secret = readIbanHmacSecret();
     const debit = debitEvidence(transfer);
-    const found: BankSuggestionsDto['data'] = [];
+    const found: RankedSuggestion<BankSuggestionsDto['data'][number]>[] = [];
     await forEachPayablePage(
       db,
       transfer.tenant_id,
@@ -242,24 +245,30 @@ export class BankPayableService {
           const discount =
             match.plan.kind === 'create' ? match.plan.discount : null;
           found.push({
-            invoiceId: invoice.id,
-            invoiceNumber: invoice.number ?? invoice.vendorInvoiceNumber,
-            customerName: invoice.vendorName,
-            ...invoiceDays(row.invoice_date, row.due_date),
-            outstandingAmount: open.toFixed(2),
-            suggestedAmount: match.plan.amount.toFixed(2),
-            remainingInvoiceAmount: Prisma.Decimal.max(
-              open.minus(match.plan.amount).minus(discount ?? 0),
-              0,
-            ).toFixed(2),
-            unallocatedTransferAmount: '0.00',
-            score: match.score,
-            reasons: match.reasons,
+            dueDate: row.due_date,
+            suggestion: {
+              invoiceId: invoice.id,
+              invoiceNumber: invoice.number ?? invoice.vendorInvoiceNumber,
+              customerName: invoice.vendorName,
+              ...invoiceDays(row.invoice_date, row.due_date),
+              outstandingAmount: open.toFixed(2),
+              suggestedAmount: match.plan.amount.toFixed(2),
+              remainingInvoiceAmount: Prisma.Decimal.max(
+                open.minus(match.plan.amount).minus(discount ?? 0),
+                0,
+              ).toFixed(2),
+              unallocatedTransferAmount: '0.00',
+              score: match.score,
+              reasons: match.reasons,
+            },
           });
         }
       },
     );
-    return found.sort(compareSuggestions).slice(0, SUGGESTION_LIMIT);
+    return found
+      .sort(compareRankedSuggestions)
+      .slice(0, SUGGESTION_LIMIT)
+      .map(({ suggestion }) => suggestion);
   }
 
   /** Manual search among the bills a debit could settle. */

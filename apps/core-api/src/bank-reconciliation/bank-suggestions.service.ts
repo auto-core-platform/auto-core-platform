@@ -7,7 +7,7 @@ import {
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { compareSuggestions, scoreBankMatch } from './bank-match-score.js';
+import { scoreBankMatch } from './bank-match-score.js';
 import type { BankSuggestionsDto } from './bank-matching.dto.js';
 import {
   loadBankAccess,
@@ -17,6 +17,7 @@ import {
   outstanding,
   type BankInvoice,
 } from './bank-matching.query.js';
+import { compareRankedSuggestions } from './bank-suggestion-order.js';
 import { loadReferencedInvoices } from './bank-referenced-invoices.js';
 import { isAllocatableCredit } from './bank-outstanding.js';
 import { BankPayableService, isSupplierDebit } from './bank-payable.service.js';
@@ -216,7 +217,7 @@ export class BankSuggestionsService {
       if (!invoices.length) break;
       const page = await this.rankPage(invoices, evidenceScope);
       best = [...best, ...page]
-        .sort(compareSuggestions)
+        .sort(compareRankedSuggestions)
         .slice(0, SUGGESTION_LIMIT);
       afterId =
         invoices.length === CANDIDATE_PAGE_SIZE
@@ -248,7 +249,7 @@ export class BankSuggestionsService {
       tenantId,
       ranked.map(({ customerId }) => customerId),
     );
-    return ranked.map(({ customerId, ...suggestion }) => ({
+    return ranked.map(({ customerId, suggestion }) => ({
       ...suggestion,
       customerName: names.get(customerId) ?? '',
     }));
@@ -267,15 +268,18 @@ export class BankSuggestionsService {
       const applied = Prisma.Decimal.min(available, balance);
       return [
         {
-          invoiceId: invoice.id,
-          invoiceNumber: invoice.invoice_number ?? '',
+          dueDate: invoice.due_date,
           customerId: invoice.customer_id,
-          ...invoiceDays(invoice.date, invoice.due_date),
-          outstandingAmount: balance.toFixed(2),
-          suggestedAmount: applied.toFixed(2),
-          remainingInvoiceAmount: balance.minus(applied).toFixed(2),
-          unallocatedTransferAmount: available.minus(applied).toFixed(2),
-          ...match,
+          suggestion: {
+            invoiceId: invoice.id,
+            invoiceNumber: invoice.invoice_number ?? '',
+            ...invoiceDays(invoice.date, invoice.due_date),
+            outstandingAmount: balance.toFixed(2),
+            suggestedAmount: applied.toFixed(2),
+            remainingInvoiceAmount: balance.minus(applied).toFixed(2),
+            unallocatedTransferAmount: available.minus(applied).toFixed(2),
+            ...match,
+          },
         },
       ];
     });

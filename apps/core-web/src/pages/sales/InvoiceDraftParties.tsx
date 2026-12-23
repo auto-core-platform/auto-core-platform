@@ -6,11 +6,15 @@ import { CustomerBlockBadge } from "@/components/customers/CustomerBlockBadge"
 import { DateField } from "@/components/ui/date-field"
 import { InfoHint } from "@/components/ui/info-hint"
 import { Label } from "@/components/ui/label"
+import type { useInvalidDateFields } from "@/hooks/useInvalidDateFields"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 import { dueBeforeInvoiceDate } from "@/lib/invoice-due-date"
+import type { DRAFT_DATE_FIELDS } from "./invoice-draft-date-fields"
 import { supplyDateRangeError } from "./invoice-draft-supply-dates"
 
 type InvoiceEditor = ReturnType<typeof useInvoiceEditor>
+
+type InvalidDraftDates = ReturnType<typeof useInvalidDateFields<(typeof DRAFT_DATE_FIELDS)[number]>>
 
 const toIso = (date: Date | null) => (date ? format(date, "yyyy-MM-dd") : "")
 const fromIso = (iso: string) => {
@@ -22,7 +26,7 @@ const LABEL_CLASS = "text-muted-foreground uppercase text-xs font-bold tracking-
 const FIELD_CLASS = "flex flex-col items-start gap-2 @2xl:items-end"
 
 /** One optional date input of the draft. */
-function DraftDateField({ id, label, value, onChange, hint, error }: {
+function DraftDateField({ id, label, value, onChange, hint, error, invalid, onInvalidChange }: {
   id: string
   label: string
   value: Date | null
@@ -30,6 +34,9 @@ function DraftDateField({ id, label, value, onChange, hint, error }: {
   /** Explains what an empty field means, behind the info icon. */
   hint?: { label: string; text: string }
   error?: string
+  /** The field holds a text that is no date; it shows its own reason. */
+  invalid?: boolean
+  onInvalidChange?: (invalid: boolean) => void
 }) {
   return (
     <div className={FIELD_CLASS}>
@@ -44,8 +51,9 @@ function DraftDateField({ id, label, value, onChange, hint, error }: {
         className="@2xl:text-right"
         value={toIso(value)}
         onChange={(iso) => onChange(fromIso(iso))}
+        onInvalidChange={onInvalidChange}
       />
-      {error && (
+      {!invalid && error && (
         <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
           {error}
         </p>
@@ -55,7 +63,7 @@ function DraftDateField({ id, label, value, onChange, hint, error }: {
 }
 
 /** The bill-to customer with its address, and the invoice dates. The invoice date is set on issue. */
-export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
+export function InvoiceDraftParties({ editor, dates }: { editor: InvoiceEditor; dates?: InvalidDraftDates }) {
   const { t } = useTranslation("sales")
 
   return (
@@ -84,6 +92,8 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
         </div>
         <DraftDateField
           id="invoice-draft-due-date"
+          invalid={dates?.invalid.dueDate}
+          onInvalidChange={dates?.report.dueDate}
           label={t("invoices.draft.dueDate")}
           value={editor.dueDate}
           onChange={editor.setDueDate}
@@ -92,12 +102,16 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
         />
         <DraftDateField
           id="invoice-draft-supply-date"
+          invalid={dates?.invalid.supplyDate}
+          onInvalidChange={dates?.report.supplyDate}
           label={t("invoices.draft.supplyDate")}
           value={editor.supplyDate}
           onChange={editor.setSupplyDate}
         />
         <DraftDateField
           id="invoice-draft-supply-date-to"
+          invalid={dates?.invalid.supplyDateTo}
+          onInvalidChange={dates?.report.supplyDateTo}
           label={t("invoices.draft.supplyDateTo")}
           value={editor.supplyDateTo}
           onChange={editor.setSupplyDateTo}

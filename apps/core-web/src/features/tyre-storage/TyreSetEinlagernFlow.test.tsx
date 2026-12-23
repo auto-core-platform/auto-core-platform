@@ -189,6 +189,29 @@ describe('TyreSetEinlagernFlow', () => {
     expect(window.localStorage.getItem(LAST_LOCATION_STORAGE_KEY)).toBe('rack-2')
   })
 
+  it('sends nothing while the swap date text is no date, instead of the suggested date (AUT-3256)', async () => {
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    await waitFor(() => expect(screen.getByLabelText(e.label)).toHaveValue('Winter W-1130R'))
+    fillTreads('4,5')
+    await chooseRack(/R2/)
+    const swap = screen.getByLabelText(e.plannedSwapOn)
+
+    fireEvent.change(swap, { target: { value: '31.11.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(swap).toHaveValue('31.11.2026')
+    expect(swap).toHaveFocus()
+
+    fireEvent.change(swap, { target: { value: '02.11.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(mocks.create.mock.calls[0][0].body.plannedSwapOn).toBe('2026-11-02')
+  })
+
   it('takes a wheel photo without a work order and sends its id with the wheel', async () => {
     renderFlow({ customerId: 'cust-1' })
     await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))

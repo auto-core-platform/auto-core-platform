@@ -181,6 +181,36 @@ describe('Bank reconciliation matching (e2e)', () => {
     ]);
   });
 
+  it('orders equally good matches by due date, then invoice number (AUT-2917)', async () => {
+    const amount = 3486.72;
+    const due = async (number: string, daysEarlier: number, id: string) => {
+      const invoice = await fixture.invoice(number, amount, id);
+      await prisma.invoice.update({
+        where: { ...fixture.ownership, id: invoice.id },
+        data: {
+          due_date: new Date(fixture.date.getTime() - daysEarlier * 86_400_000),
+        },
+      });
+      return invoice.id;
+    };
+    // The ids run against the expected order, so sorting by id would fail.
+    const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()]
+      .sort()
+      .reverse();
+    const oldest = await due('RE-TIE-0030', 20, first);
+    const lowerNumber = await due('RE-TIE-0012', 10, second);
+    const higherNumber = await due('RE-TIE-0021', 10, third);
+    const transfer = await fixture.transfer('Danke', amount);
+
+    const response = await listSuggestions(transfer.id).expect(200);
+
+    expect(candidateIds(response.body)).toEqual([
+      oldest,
+      lowerNumber,
+      higherNumber,
+    ]);
+  });
+
   it('uses the transfer remainder for exact matches and confirm audit evidence', async () => {
     const first = await fixture.invoice('RE-REMAINDER-FIRST', 41);
     const exact = await fixture.invoice('RE-REMAINDER-EXACT', 79);
@@ -535,6 +565,8 @@ describe('Bank reconciliation matching (e2e)', () => {
     expect(Object.keys(entry).sort()).toEqual(
       [
         'amount',
+        'bankTransactionId',
+        'bankTransactionStatus',
         'bookingDate',
         'currency',
         'id',
@@ -545,6 +577,11 @@ describe('Bank reconciliation matching (e2e)', () => {
         'status',
       ].sort(),
     );
+    // AUT-2931: the deep link carries an internal id and the status, no payer data.
+    expect(entry).toMatchObject({
+      bankTransactionId: transfer.id,
+      bankTransactionStatus: 'MATCHED',
+    });
     const serialized = JSON.stringify(result.body);
     for (const secret of [
       'Dritte Zahlerin',
@@ -1470,7 +1507,7 @@ describe('Bank reconciliation matching (e2e)', () => {
       ).toEqual(['RE-2026-7011:CANCELLED', 'RE-2026-7012:PAID']);
     });
 
-    it('does not reveal an invoice of a site the admin cannot access', async () => {
+    it('names an invoice of an inaccessible site by number only (AUT-2923)', async () => {
       const hidden = await fixture.invoice('RE-2026-7021', 80);
       const { tenant_id } = fixture.ownership;
       const site = await prisma.site.create({
@@ -1485,9 +1522,18 @@ describe('Bank reconciliation matching (e2e)', () => {
         where: { id: hidden.id },
         data: { site_id: site.id, status: 'PAID' },
       });
-      const transfer = await fixture.transfer('RE-2026-7021');
+      // RE-2026-7029 does not exist: it stays silent, unlike the inaccessible one.
+      const transfer = await fixture.transfer('RE-2026-7021 RE-2026-7029');
       const { body } = await listSuggestions(transfer.id).expect(200);
-      expect(body.referencedInvoices).toEqual([]);
+      expect(body.referencedInvoices).toEqual([
+        {
+          invoiceId: null,
+          invoiceNumber: 'RE-2026-7021',
+          reason: 'NO_SITE_ACCESS',
+          creditNoteNumbers: [],
+        },
+      ]);
+      expect(JSON.stringify(body)).not.toContain(hidden.id);
     });
 
     it('finds a custom number format and ignores the same number in another tenant', async () => {

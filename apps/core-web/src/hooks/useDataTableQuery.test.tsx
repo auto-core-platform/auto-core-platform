@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { SortingState } from '@tanstack/react-table'
-import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { createPath, MemoryRouter, parsePath, Router, useLocation, useNavigate, type Navigator, type To } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDataTableQuery } from './useDataTableQuery'
 
@@ -209,5 +210,58 @@ describe('useDataTableQuery', () => {
 
     expect(screen.getByTestId('sort-field')).toHaveTextContent('date')
     expect(screen.getByTestId('sort-direction')).toHaveTextContent('desc')
+  })
+
+  it('WHEN a filter is chosen before the router has shown the table\'s own URL write THEN the filter stays and reaches the URL', async () => {
+    let showNavigation: () => void = () => undefined
+    /** A router that shows a navigation only on request, like a slow page does. */
+    function SlowRouter({ children }: { children: React.ReactNode }) {
+      const [location, setLocation] = useState('/finance/credit-notes?filter_status=VOID')
+      const go = (to: To) => {
+        showNavigation = () => setLocation(typeof to === 'string' ? to : createPath(to))
+      }
+      const [navigator] = useState<Navigator>(() => ({
+        createHref: (to) => (typeof to === 'string' ? to : createPath(to)),
+        go: () => undefined,
+        push: go,
+        replace: go,
+      }))
+      return (
+        <Router location={parsePath(location)} navigator={navigator}>
+          {children}
+        </Router>
+      )
+    }
+    function StatusHarness() {
+      const { queryParams, setColumnFilters } = useDataTableQuery({
+        debounceMs: URL_DEBOUNCE_MS,
+        initialSorting: [{ id: 'date', desc: true }],
+      })
+      return (
+        <>
+          <span data-testid="filters">{queryParams.filters.map((filter) => filter.value).join(',')}</span>
+          <span data-testid="url-search">{useLocation().search}</span>
+          <button type="button" onClick={() => setColumnFilters([{ id: 'status', value: 'DRAFT' }])}>
+            Draft
+          </button>
+        </>
+      )
+    }
+    render(
+      <SlowRouter>
+        <StatusHarness />
+      </SlowRouter>,
+    )
+    // The table adds its default sort to the URL.
+    await flushUrlDebounce()
+    fireEvent.click(screen.getByRole('button', { name: 'Draft' }))
+    act(() => showNavigation())
+    expect(screen.getByTestId('url-search')).toHaveTextContent('sortField=date&sortDirection=desc&filter_status=VOID')
+    expect(screen.getByTestId('filters')).toHaveTextContent('DRAFT')
+
+    await flushUrlDebounce()
+    act(() => showNavigation())
+    expect(screen.getByTestId('url-search')).toHaveTextContent('filter_status=DRAFT')
+    expect(screen.getByTestId('filters')).toHaveTextContent('DRAFT')
   })
 })

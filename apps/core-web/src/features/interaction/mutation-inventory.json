@@ -688,6 +688,13 @@
       "serverConfirmedReason": "Cancelling a fiscal receipt is a fiscal cancellation. The server confirms it."
     },
     {
+      "operationId": "invoice.settlement.reverse",
+      "owningHook": "useReverseExternalSettlement",
+      "sourceFile": "api/useTransferPayments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A reversal reopens the invoice and writes an audit entry. The server checks role, reason and period lock; the card marks it only after the server confirmed it."
+    },
+    {
       "operationId": "purchase-invoice.create",
       "owningHook": "useCreatePurchaseInvoice",
       "sourceFile": "api/usePurchaseInvoices.ts",
@@ -840,6 +847,13 @@
       "serverConfirmedReason": "Replacing a member's site memberships revokes access scopes and clears an active site on the server, so the checkboxes show the saved selection only after the server confirms."
     },
     {
+      "operationId": "finance.lock-date.advance",
+      "owningHook": "useAdvanceLockDate",
+      "sourceFile": "api/useFinance.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Moving the lock date is irreversible; the server enforces the permission, the tenant and legal-entity scope, and refuses a rewind or a date that is not in the past."
+    },
+    {
       "operationId": "finance.revenue-group.update",
       "owningHook": "useUpdateRevenueGroup",
       "sourceFile": "api/useFinance.ts",
@@ -910,6 +924,13 @@
       "serverConfirmedReason": "Each proposal is re-evaluated against the current policy and applied in its own transaction on the server; the answer lists applied and failed ids with a reason."
     },
     {
+      "operationId": "agentSupervision.markSeen",
+      "owningHook": "useMarkTriageSeen",
+      "sourceFile": "api/agent-supervision-triage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server only accepts a hint the caller can still see and hides it for the whole team; the list reloads with what is open."
+    },
+    {
       "operationId": "onlineBooking.acceptRequest",
       "owningHook": "useAcceptBookingRequest",
       "sourceFile": "api/online-booking.ts",
@@ -922,6 +943,20 @@
       "sourceFile": "api/online-booking.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Rejecting releases the hold only while it is still open; the server returns 409 once the request was decided or expired."
+    },
+    {
+      "operationId": "onlineBooking.approveRetention",
+      "owningHook": "useApproveBookingRetention",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Approving releases an irreversible deletion; the server enforces OWNER/ADMIN and the card leaves only after it confirms."
+    },
+    {
+      "operationId": "onlineBooking.setRetentionHold",
+      "owningHook": "useSetBookingRetentionHold",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A Sperrvermerk protects data from deletion, so it shows only once the server stored it; an anonymised request answers 404."
     },
     {
       "operationId": "onlineBooking.createAppointmentType",
