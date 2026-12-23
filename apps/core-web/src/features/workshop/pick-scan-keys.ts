@@ -2,6 +2,12 @@ import { useRef, type KeyboardEvent, type RefObject } from 'react'
 
 /** A keyboard scanner sends its characters within a few ms; people do not type several keys this close together. */
 const SCAN_MAX_KEY_GAP_MS = 50
+/**
+ * A wireless scanner can stall inside one code. After three characters at scanner speed (nobody types those), a longer gap
+ * still belongs to the code: splitting it there would drop the leading digits and leave them in the quantity field.
+ */
+const SCAN_MAX_STALL_MS = 150
+const SCAN_STALL_MIN_LENGTH = 3
 const SCAN_MIN_LENGTH = 4
 
 export interface ScanBurst<T> {
@@ -11,15 +17,18 @@ export interface ScanBurst<T> {
   start: T
 }
 
+const maxGap = (burst: ScanBurst<unknown>) =>
+  (burst.code.length >= SCAN_STALL_MIN_LENGTH ? SCAN_MAX_STALL_MS : SCAN_MAX_KEY_GAP_MS)
+
 /** Appends a typed character; a pause longer than a scanner's starts a new burst. */
 export function addScanKey<T>(burst: ScanBurst<T> | null, key: string, at: number, start: () => T): ScanBurst<T> {
-  if (burst && at - burst.lastAt <= SCAN_MAX_KEY_GAP_MS) return { ...burst, code: burst.code + key, lastAt: at }
+  if (burst && at - burst.lastAt <= maxGap(burst)) return { ...burst, code: burst.code + key, lastAt: at }
   return { code: key, lastAt: at, start: start() }
 }
 
 /** Whether the Enter at `at` ends a scanner burst rather than manual typing. */
 export function isScanBurst<T>(burst: ScanBurst<T> | null, at: number): burst is ScanBurst<T> {
-  return burst !== null && burst.code.length >= SCAN_MIN_LENGTH && at - burst.lastAt <= SCAN_MAX_KEY_GAP_MS
+  return burst !== null && burst.code.length >= SCAN_MIN_LENGTH && at - burst.lastAt <= maxGap(burst)
 }
 
 type BurstStart = { edits: Record<string, string>; fieldValue: string | null }

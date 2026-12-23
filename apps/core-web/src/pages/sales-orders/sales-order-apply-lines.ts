@@ -68,6 +68,9 @@ export function applySalesOrderLines(
   if (!input || !before) return
   requestAnimationFrame(() => {
     if (!input.isConnected) return
+    // The user went on to another field in the meantime: the cursor stays there.
+    const active = document.activeElement
+    if (active && active !== document.body && active !== input) return
     // Moving a row in the page can drop the focus; taking it back must not select the typed text.
     if (document.activeElement !== input) {
       input.focus()
