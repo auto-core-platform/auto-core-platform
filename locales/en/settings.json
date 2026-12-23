@@ -245,6 +245,7 @@
       "assign": "Assign account",
       "updated": "Revenue group saved",
       "updateFailed": "Revenue group could not be saved",
+      "defaultSet": "Default changed",
       "deactivated": "Revenue group deactivated",
       "activated": "Revenue group activated",
       "accountShared": "Same account, other rate: {{names}}"
@@ -262,6 +263,8 @@
       "actions": "Actions",
       "editAria": "Edit {{name}}",
       "deactivateAria": "Deactivate {{name}}",
+      "setDefault": "Set as default",
+      "setDefaultAria": "Set {{name}} as default",
       "activate": "Activate",
       "inactiveBadge": "Inactive",
       "openMapping": "Open mapping",
@@ -1831,6 +1834,7 @@
     "removeDialog": {
       "title": "Remove {{name}}?",
       "body": "Loses access to {{site}}.",
+      "selfBody": "You are removing yourself. No more access to {{site}}.",
       "role": "Role: {{role}}",
       "confirm": "Remove"
     }

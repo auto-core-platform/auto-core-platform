@@ -103,6 +103,7 @@ export type UpdateRevenueGroupPayload = {
     name?: string
     account_number?: string
     is_active?: boolean
+    is_default?: true
 }
 
 export function useUpdateRevenueGroup() {

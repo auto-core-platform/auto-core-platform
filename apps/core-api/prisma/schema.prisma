@@ -5729,6 +5729,8 @@ enum NotificationEventType {
   WORKSHOP_APPOINTMENT_RESCHEDULED
   /// AUT-2079: advisor confirms a scheduled workshop appointment to the customer.
   WORKSHOP_APPOINTMENT_CONFIRMATION
+  /// AUT-3784: the customer of an online booking is told that the workshop cancelled the appointment.
+  WORKSHOP_APPOINTMENT_CANCELLED
   /// AUT-2054: every part line of a task is staged in the order tote; in-app notice to the assigned mechanic.
   WORKSHOP_PARTS_READY
   /// AUT-2100: season-swap reminder mailed to the customer of a stored tyre set that is due for the swap.
@@ -7906,11 +7908,18 @@ model WorkshopBookingRequest {
   otp_hash            String?                             @db.VarChar(64)
   otp_issued_at       DateTime?
   otp_attempts        Int                                 @default(0)
+  /// Resend calls used, whether or not a mail left (ADR-0041 §4.2).
+  otp_resend_count    Int                                 @default(0)
+  /// The recipient cap held back the first code mail (ADR-0041 §4.1). Never shown to anyone.
+  otp_suppressed      Boolean                             @default(false)
   verified_at         DateTime?
   bay_id              String?
   bay                 Bay?                                @relation(fields: [tenant_id, bay_id], references: [tenant_id, id])
   scheduled_start_at  DateTime?
   scheduled_end_at    DateTime?
+  /// AUT-3791: the start the customer asked for. Set only when staff accepted with another start, which overwrites
+  /// `scheduled_start_at`; null means the requested start was kept.
+  requested_start_at  DateTime?
   /// A hold with hold_expires_at <= now is free whether or not the expiry cron ran (ADR-0041 §6.1).
   hold_expires_at     DateTime?
   /// An unverified request expires 15 minutes after submit.

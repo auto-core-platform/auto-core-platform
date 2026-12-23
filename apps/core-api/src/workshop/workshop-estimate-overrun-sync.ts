@@ -31,6 +31,7 @@ export const ORDER_LINES_SELECT = {
     orderBy: { sequence: 'asc' },
     select: {
       id: true,
+      cost_bearer: true,
       line_items: {
         orderBy: WORKSHOP_LINE_ITEM_ORDER,
         select: {
@@ -43,6 +44,8 @@ export const ORDER_LINES_SELECT = {
           gross_unit_price: true,
           part_execution_status: true,
           package_version_id: true,
+          cost_bearer: true,
+          customer_share_pct: true,
         },
       },
     },
