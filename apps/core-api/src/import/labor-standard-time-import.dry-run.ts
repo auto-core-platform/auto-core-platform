@@ -51,8 +51,7 @@ async function loadContext(
     new Map();
   for (const fitment of fitments) {
     if (fitment.standard_aw !== null) {
-      const list =
-        qualifiersByOperation.get(fitment.labor_operation_id) ?? [];
+      const list = qualifiersByOperation.get(fitment.labor_operation_id) ?? [];
       qualifiersByOperation.set(fitment.labor_operation_id, [...list, fitment]);
     }
     fitmentByKey.set(
