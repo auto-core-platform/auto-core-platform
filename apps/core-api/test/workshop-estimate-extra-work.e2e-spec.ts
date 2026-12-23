@@ -33,6 +33,8 @@ type Line = {
   qty: number;
   unitPrice: number;
   catalogItemId?: string;
+  taxRate?: number;
+  taxReason?: string;
 };
 
 const labor = (itemNo: string, unitPrice: number, qty = 1): Line => ({
@@ -254,6 +256,83 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
         source: 'workshop-estimate-extra-work-resolution',
       },
     });
+
+  /** Booking rules for manual lines at the reduced rates and at 0 %. */
+  async function addReducedRateRules() {
+    const profile = await prisma.legalEntityAccountingProfile.findFirstOrThrow({
+      where: { tenant_id: tenantId },
+    });
+    const rules = profile.mapping_rules as Array<Record<string, unknown>>;
+    await prisma.legalEntityAccountingProfile.update({
+      where: { id: profile.id },
+      data: {
+        mapping_rules: [
+          ...rules,
+          ...['13.00', '10.00', '0.00'].map((taxRate) => ({
+            sourceCategoryKey: 'manual_line',
+            sourceCategoryLabel: 'Manual invoice lines',
+            taxMode: 'STANDARD',
+            taxRate,
+            revenueAccount: '8400',
+            taxTreatment: 'automatic',
+          })),
+        ] as never,
+      },
+    });
+  }
+
+  it('compares an approved order with reduced and 0 % rates at its own rates (AUT-4368)', async () => {
+    await addReducedRateRules();
+    const { orderId, taskId } = await createOrderWithTask({
+      app,
+      prisma,
+      headers: admin(),
+      tenantId,
+      customerId,
+    });
+    const zero = { taxRate: 0, taxReason: 'Durchlaufender Posten' };
+    await replaceLines(orderId, taskId, [
+      { ...labor('A-TEN', 100), taxRate: 10 },
+      { ...labor('B-THIRTEEN', 100), taxRate: 13 },
+      { ...labor('C-ZERO', 500), ...zero },
+    ]);
+    const created = await api()
+      .post(`/api/workshop/orders/${orderId}/estimates`)
+      .set(admin())
+      .expect(201);
+    // 110 + 113 + 500
+    await sendAndDecide(created.body.versions[0].id, 'APPROVED', '723.00');
+
+    await finish(orderId, taskId).expect(200);
+    const draft = await draftInvoice(orderId).expect(201);
+    expect(Number(draft.body.total_gross)).toBeCloseTo(723);
+
+    // Only the rate of the 0 % line goes up: € 823 is over the threshold.
+    const rows = await prisma.workshopTaskLineItem.findMany({
+      where: { workshop_task_id: taskId },
+      orderBy: { item_no: 'asc' },
+    });
+    const lines = (last: Record<string, unknown>) =>
+      rows.map((row, index) => ({
+        ...labor(row.item_no, row.unit_price.toNumber()),
+        id: row.id,
+        taxRate: Number(row.tax_rate),
+        ...(index === 2 ? last : {}),
+      }));
+    await replaceLines(orderId, taskId, lines({ taxRate: 20 }));
+    const refused = await regenerate(draft.body.id as string).expect(409);
+    expect(refused.body).toMatchObject({ code: CODE, currentGross: '823.00' });
+
+    await resolve(orderId, { mode: 'LIMIT_TO_APPROVED' }).expect(201);
+    const restored = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: rows[2].id },
+    });
+    expect(Number(restored.tax_rate)).toBe(0);
+    // The reason was dropped with the rate change and is asked for again.
+    await replaceLines(orderId, taskId, lines(zero));
+    const rebuilt = await regenerate(draft.body.id as string).expect(200);
+    expect(Number(rebuilt.body.total_gross)).toBeCloseTo(723);
+  });
 
   it('stops completion and invoice draft after a declined version, also with a reason', async () => {
     const { orderId, taskId } = await declinedOrder();

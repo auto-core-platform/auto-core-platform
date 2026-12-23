@@ -1827,6 +1827,27 @@ test.describe('Stock Transfer detail history (AUT-1681)', () => {
     })
   }
 
+  test('WHEN a return was announced and accepted as damaged THEN both steps show their own actor (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const returnSteps = [
+      { id: 'return-announced-1', kind: 'RETURN_ANNOUNCED', occurredAt: '2026-12-04T10:00:00.000Z', actorName: 'Ben Maier', reason: null, lines: [line('2.000')] },
+      { id: 'return_blocked-0', kind: 'RETURN_BLOCKED', occurredAt: '2026-12-05T10:00:00.000Z', actorName: 'Anna Huber', reason: null, lines: [line('2.000')] },
+    ]
+    await routeTransferDetail(page, shipped(), { activeSiteId: MAIN_SITE_ID, history: [...events.slice(0, 3), ...returnSteps] })
+
+    const announced = page.getByTestId('transfer-history-RETURN_ANNOUNCED')
+    const blocked = page.getByTestId('transfer-history-RETURN_BLOCKED')
+    await expect(announced).toContainText(copy.steps.RETURN_ANNOUNCED)
+    await expect(announced).toContainText('Ben Maier')
+    await expect(blocked).toContainText(copy.steps.RETURN_BLOCKED)
+    await expect(blocked).toContainText('Anna Huber')
+    await expectNoPageScroll(page)
+    await testInfo.attach('stock-transfer-history-return-steps-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
   test('WHEN the history is empty THEN the empty text is shown at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await routeTransferDetail(page, shipped(), { activeSiteId: MAIN_SITE_ID, history: [] })
@@ -2067,6 +2088,10 @@ test.describe('Stock transfer list filters (AUT-1665)', () => {
       toSiteId: GRZ_SITE_ID,
       toSiteName: 'Graz',
       status,
+      // A shipped transfer is a step for the destination only while goods are still open.
+      ...(status === 'SHIPPED'
+        ? { lines: [{ id: 'line-1', catalogItemId: 'catalog-1', requestedQty: '2.000', approvedQty: '2.000', shippedQty: '2.000', receivedQty: '0.000', returnedQty: '0.000', sourceLocationId: null, destLocationId: null }] }
+        : {}),
     })
   const transfers = [
     row('f1', 'TR-2026-0001', 'REQUESTED'),
@@ -2708,4 +2733,182 @@ test.describe('Stock transfer reject needs a reason (AUT-1683)', () => {
       })
     })
   }
+})
+
+/** AUT-3543: a return travels back to the source site, which accepts it into a bin or blocks it. */
+test.describe('Stock Transfer return acceptance (AUT-3543)', () => {
+  const OTHER_BIN = { id: '5814c62c-3333-4000-8000-000000000003', code: 'QA-BIN-MAIN-02', name: 'Spare Bin', type: 'bin', siteId: MAIN_SITE_ID }
+  const MAIN_SOURCE_BIN = QA_BINS[0]
+
+  function returningTransfer(
+    returnReason: 'NOT_ARRIVED' | 'TRANSPORT_DAMAGE' | 'WRONG_DELIVERY',
+    line: Partial<{ returningQty: string; returnedQty: string; blockedQty: string; wrongItemNote: string }> = {},
+  ) {
+    const transfer = binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '2.000' })
+    return {
+      ...transfer,
+      returnReason,
+      lines: transfer.lines.map((entry) => ({ ...entry, returningQty: '2.000', ...line })),
+    }
+  }
+
+  async function routeAccept(page: Page, response: { status: number; body: unknown }) {
+    const bodies: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/accept-return`), async (route) => {
+      bodies.push(route.request().postDataJSON())
+      await route.fulfill({ status: response.status, contentType: 'application/json', body: JSON.stringify(response.body) })
+    })
+    return bodies
+  }
+
+  const acceptButton = (page: Page) => page.getByRole('button', { name: DE_INVENTORY.actions.acceptReturn, exact: true })
+
+  for (const width of [375, 1280]) {
+    test(`WHEN the source site accepts a return into its bin THEN the chosen bin is sent (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const errors = collectFlowErrors(page)
+      const accepted = returningTransfer('NOT_ARRIVED', { returningQty: '0.000', returnedQty: '2.000' })
+      const bodies = await routeAccept(page, { status: 200, body: accepted })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: [] }))
+      await routeTransferDetail(page, returningTransfer('NOT_ARRIVED'), { locations: [MAIN_SOURCE_BIN, OTHER_BIN], activeSiteId: MAIN_SITE_ID })
+
+      await expect(page.getByText(detailCopy.returningNote.replace('{{qty}}', '2')).first()).toBeVisible()
+      await expectNoPageScroll(page)
+      await acceptButton(page).click()
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog.getByRole('combobox')).toContainText(SOURCE_BIN.code)
+      await testInfo.attach(`stock-transfer-accept-return-restock-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      const confirm = dialog.getByRole('button', { name: detailCopy.acceptDialog.confirm })
+      expect((await confirm.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await confirm.click()
+
+      await expect.poll(() => bodies.length).toBe(1)
+      expect(bodies[0]).toMatchObject({ lines: [{ id: 'line-1', acceptQty: 2, disposition: 'RESTOCK', locationId: SOURCE_BIN_UUID }] })
+      await expect(page.getByText(detailCopy.toast.returnAccepted)).toBeVisible()
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('WHEN the old bin is deactivated THEN another bin must be chosen before confirming (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const bodies = await routeAccept(page, { status: 200, body: returningTransfer('NOT_ARRIVED') })
+    await routeTransferDetail(page, returningTransfer('NOT_ARRIVED'), { locations: [OTHER_BIN], activeSiteId: MAIN_SITE_ID })
+
+    await acceptButton(page).click()
+    const dialog = page.getByRole('alertdialog')
+    const confirm = dialog.getByRole('button', { name: detailCopy.acceptDialog.confirm })
+    await expect(confirm).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(detailCopy.acceptDialog.missing.bin)
+    await testInfo.attach('stock-transfer-accept-return-no-bin-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('combobox').click()
+    await page.getByRole('option', { name: OTHER_BIN.code }).click()
+    await confirm.click()
+    await expect.poll(() => bodies.length).toBe(1)
+    expect(bodies[0]).toMatchObject({ lines: [{ locationId: OTHER_BIN.id }] })
+  })
+
+  test('WHEN damaged goods are accepted THEN they can only be blocked and the line shows it (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const blocked = returningTransfer('TRANSPORT_DAMAGE', { returningQty: '0.000', returnedQty: '2.000', blockedQty: '2.000' })
+    const bodies = await routeAccept(page, { status: 200, body: blocked })
+    await routeTransferDetail(page, returningTransfer('TRANSPORT_DAMAGE'), { locations: [MAIN_SOURCE_BIN], activeSiteId: MAIN_SITE_ID })
+    // The refetch after the mutation returns the blocked state.
+    await acceptButton(page).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByRole('radio')).toHaveCount(0)
+    await expect(dialog.getByText(detailCopy.disposition.BLOCKED)).toBeVisible()
+    await testInfo.attach('stock-transfer-accept-return-damaged-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}`), (route) => route.fulfill({ json: blocked }))
+    await dialog.getByRole('button', { name: detailCopy.acceptDialog.confirm }).click()
+
+    await expect.poll(() => bodies.length).toBe(1)
+    expect(bodies[0]).toMatchObject({ lines: [{ disposition: 'BLOCKED' }] })
+    const note = page.getByText(detailCopy.blockedNote.replace('{{qty}}', '2')).first()
+    await expect(dialog).toBeHidden()
+    // The line list re-renders after the refetch, so the node can be replaced while scrolling.
+    await expect(async () => {
+      await note.evaluate((element) => element.scrollIntoView({ block: 'center' }), undefined, { timeout: 1000 })
+      await expect(note).toBeInViewport({ timeout: 1000 })
+    }).toPass()
+    await testInfo.attach('stock-transfer-blocked-note-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN only one of two parts has arrived THEN the other can be left out (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const oneLine = returningTransfer('NOT_ARRIVED')
+    const twoLines = { ...oneLine, lines: [oneLine.lines[0]!, { ...oneLine.lines[0]!, id: 'line-2', catalogItemId: 'catalog-2' }] }
+    const bodies = await routeAccept(page, { status: 200, body: twoLines })
+    await routeTransferDetail(page, twoLines, { locations: [MAIN_SOURCE_BIN], activeSiteId: MAIN_SITE_ID })
+
+    await acceptButton(page).click()
+    const dialog = page.getByRole('alertdialog')
+    await dialog.getByRole('checkbox', { name: detailCopy.acceptDialog.arrived.replace('{{part}}', 'BRAKE-02') }).uncheck()
+    await expect(dialog.getByTestId('accept-return-line').nth(1).getByRole('textbox')).toHaveCount(0)
+    await testInfo.attach('stock-transfer-accept-return-partial-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: detailCopy.acceptDialog.confirm }).click()
+
+    await expect.poll(() => bodies.length).toBe(1)
+    expect((bodies[0] as { lines: { id: string }[] }).lines.map((sent) => sent.id)).toEqual(['line-1'])
+  })
+
+  test('WHEN accepting fails THEN the German error names the part (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await routeAccept(page, {
+      status: 422,
+      body: { code: 'STOCK_TRANSFER_ACCEPT_EXCEEDS_RETURNING', message: 'x', lineId: 'line-1', sku: 'FILTER-01', outstanding: '1' },
+    })
+    await routeTransferDetail(page, returningTransfer('NOT_ARRIVED'), { locations: [MAIN_SOURCE_BIN], activeSiteId: MAIN_SITE_ID })
+
+    await acceptButton(page).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: detailCopy.acceptDialog.confirm }).click()
+    const error = page.getByRole('alert').filter({ hasText: 'FILTER-01' }).first()
+    await error.scrollIntoViewIfNeeded()
+    await expect(error).toContainText(deErrors.codes.STOCK_TRANSFER_ACCEPT_EXCEEDS_RETURNING.replace('{{sku}}', 'FILTER-01').replace('{{outstanding}}', '1'))
+    await testInfo.attach('stock-transfer-accept-return-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN a return is on its way and the destination site is active THEN the source site is asked to switch (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await routeTransferDetail(page, returningTransfer('WRONG_DELIVERY', { wrongItemNote: 'OX-204' }), { activeSiteId: GRZ_SITE_ID })
+
+    await expect(acceptButton(page)).toHaveCount(0)
+    // Everything is received or on the way back: nothing is left for the destination to do.
+    await expect(page.getByRole('button', { name: DE_INVENTORY.actions.receiveStock, exact: true })).toHaveCount(0)
+    await expect(page.getByText(detailCopy.switchToSourceSiteForReturn.replace('{{site}}', 'Vienna Workshop'))).toBeVisible()
+    const note = page.getByText(detailCopy.wrongItemFound.replace('{{item}}', 'OX-204')).first()
+    await note.scrollIntoViewIfNeeded()
+    await expect(note).toBeVisible()
+    await testInfo.attach('stock-transfer-return-in-transit-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN wrong delivery is returned THEN the delivered part can be recorded (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const bodies: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/return`), async (route) => {
+      bodies.push(route.request().postDataJSON())
+      await route.fulfill({ json: returningTransfer('WRONG_DELIVERY', { wrongItemNote: 'OX-204' }) })
+    })
+    await routeTransferDetail(page, binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '2.000' }), {
+      locations: QA_BINS,
+      activeSiteId: GRZ_SITE_ID,
+    })
+
+    await page.locator('[data-table-row="true"]').getByPlaceholder(detailCopy.returnQtyPlaceholder).fill('2')
+    await page.getByRole('button', { name: DE_INVENTORY.actions.returnUnreceived }).click()
+    const dialog = page.getByRole('alertdialog')
+    await dialog.getByRole('radio', { name: detailCopy.returnReasons.WRONG_DELIVERY }).check()
+    await dialog.getByLabel(detailCopy.returnDialog.wrongItem.replace('{{part}}', 'FILTER-01')).fill('OX-204')
+    await testInfo.attach('stock-transfer-return-wrong-item-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: detailCopy.returnDialog.confirm }).click()
+
+    await expect.poll(() => bodies.length).toBe(1)
+    expect(bodies[0]).toMatchObject({ reason: 'WRONG_DELIVERY', lines: [{ returnQty: 2, wrongItemNote: 'OX-204' }] })
+  })
 })

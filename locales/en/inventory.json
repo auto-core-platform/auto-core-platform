@@ -27,7 +27,8 @@
     "tyreSet": "Tyre set",
     "addSet": "Add set",
     "allSets": "All sets",
-    "dueForSwap": "Due for swap"
+    "dueForSwap": "Due for swap",
+    "acceptReturn": "Accept return"
   },
   "supersession": {
     "supersededBy": "Replaced by {{sku}}",
@@ -741,10 +742,12 @@
       "returnDialog": {
         "reasonRequired": "Choose a reason",
         "title": "Return unreceived stock?",
-        "effect": "The stock counts as back at the source site.",
+        "effect": "The goods stay in transit until the source warehouse accepts them.",
         "hintLabel": "Return info",
         "reasonLegend": "Reason",
-        "confirm": "Return stock"
+        "confirm": "Return stock",
+        "wrongItem": "Delivered instead ({{part}})",
+        "wrongItemPlaceholder": "Part number or text"
       },
       "returnReasons": {
         "TRANSPORT_DAMAGE": "Transport damage",
@@ -764,7 +767,7 @@
         "cancelled": "Transfer cancelled",
         "shipped": "Transfer shipped",
         "received": "Stock received",
-        "returned": "Unreceived stock returned",
+        "returned": "Return reported",
         "actionFailed": "Action failed",
         "switchSiteBeforeShip": "Switch your active site to the source site before shipping",
         "selectSourceBins": "Select a source bin for every approved line before shipping",
@@ -772,7 +775,8 @@
         "enterReceiveQty": "Enter receive quantity and destination bin for at least one line",
         "enterReturnQty": "Enter return quantity for at least one line",
         "qtyInvalid": "Check the quantity",
-        "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals"
+        "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals",
+        "returnAccepted": "Return accepted"
       },
       "availability": {
         "binsLabel": "Available per bin",
@@ -799,6 +803,8 @@
           "CANCELLED": "Cancelled",
           "SHIPPED": "Shipped",
           "RECEIVED": "Received",
+          "RETURN_ANNOUNCED": "Return announced",
+          "RETURN_BLOCKED": "Return accepted: blocked",
           "RETURNED": "Returned to stock"
         },
         "by": "by {{name}}",
@@ -809,7 +815,30 @@
       "partialApproval": "Partial",
       "neededBy": "Needed by",
       "workshopOrder": "Workshop order",
-      "note": "Note"
+      "note": "Note",
+      "switchToSourceSiteForReturn": "Switch the active site to {{site}} to accept the return.",
+      "acceptDialog": {
+        "title": "Has the return arrived?",
+        "hintLabel": "About accepting",
+        "effect": "The goods are available only after acceptance. Blocked goods are never freely available.",
+        "qty": "Quantity * (max. {{max}})",
+        "binLabel": "Storage bin *",
+        "bin": "Bin for {{part}}",
+        "arrived": "{{part}} has arrived",
+        "confirm": "Confirm arrival",
+        "missing": {
+          "qty": "Enter a valid quantity",
+          "none": "Select at least one line",
+          "bin": "Choose a bin"
+        }
+      },
+      "disposition": {
+        "RESTOCK": "Back on the shelf",
+        "BLOCKED": "Damaged, blocked"
+      },
+      "returningNote": "On the way back: {{qty}}",
+      "blockedNote": "Blocked: {{qty}}",
+      "wrongItemFound": "Delivered instead: {{item}}"
     },
     "create": {
       "title": "Request Stock Transfer",
@@ -853,7 +882,8 @@
       "shipFailed": "Failed to ship stock transfer",
       "receiveFailed": "Failed to receive stock transfer",
       "returnFailed": "Failed to return stock transfer",
-      "historyLoadFailed": "Could not load history"
+      "historyLoadFailed": "Could not load history",
+      "acceptReturnFailed": "Could not accept the return"
     },
     "notices": {
       "requested": "New request {{number}} from {{site}}",
@@ -1254,6 +1284,11 @@
       "submit": "Book wheel swap",
       "success": "Wheel swap booked",
       "failed": "Wheel swap failed",
+      "measure": "Measure removed wheels",
+      "unmeasured": "Set is marked as not yet measured",
+      "outgoingRequired": "Choose the set to hand out",
+      "checkPending": "Checking the set …",
+      "checkFailed": "The set could not be checked",
       "unconfirmed": "Not confirmed. Book again: nothing is recorded twice."
     }
   },

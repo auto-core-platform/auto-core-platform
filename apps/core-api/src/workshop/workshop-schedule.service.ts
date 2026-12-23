@@ -222,9 +222,24 @@ function parseBookingWindow(dto: CreateWorkshopOrderDto) {
       'SCHEDULED orders require bayId, scheduledStartAt, and scheduledEndAt',
     );
   }
+  return {
+    bayId: dto.bayId,
+    ...parseAppointmentSlot(
+      dto.scheduledStartAt,
+      dto.scheduledEndAt,
+      dto.allowPastStart,
+    ),
+  };
+}
 
-  const start = parseScheduleInstant(dto.scheduledStartAt);
-  const end = parseScheduleInstant(dto.scheduledEndAt);
+/** Start and end of an appointment: parsable, ordered, plausible and (unless allowed) not in the past. */
+export function parseAppointmentSlot(
+  startRaw: string,
+  endRaw: string,
+  allowPastStart?: boolean,
+): { start: Date; end: Date } {
+  const start = parseScheduleInstant(startRaw);
+  const end = parseScheduleInstant(endRaw);
   // An unparsable value is reported on its own field; only a real end <= start is an order error (AUT-2477).
   for (const [field, value] of [
     ['scheduledStartAt', start],
@@ -246,8 +261,8 @@ function parseBookingWindow(dto: CreateWorkshopOrderDto) {
   }
 
   assertScheduleWindowPlausible(start, end);
-  assertStartNotInPast(start, dto.allowPastStart);
-  return { bayId: dto.bayId, start, end };
+  assertStartNotInPast(start, allowPastStart);
+  return { start, end };
 }
 
 function assertScheduleChangeAllowed(

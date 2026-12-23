@@ -44,7 +44,7 @@ for (const width of [1440, 768, 390]) {
     await expect(card('customer-create').getByTestId('subject-change-first_name-customer-create')).toContainText('Maria')
     await expect(card('vehicle-create').getByTestId('subject-change-owner_customer_id-vehicle-create')).toContainText('Stefan Pichler')
     await expect(card('vehicle-update').getByTestId('subject-link-vehicle-vehicle-update')).toContainText('W 123 AB')
-    await expect(card('vehicle-update').getByTestId('subject-change-mileage_km-vehicle-update')).toContainText('118000 → 120500')
+    await expect(card('vehicle-update').getByTestId('subject-change-mileage_km-vehicle-update')).toContainText('118.000 km → 120.500 km')
     await expect(card('vehicle-notice').getByTestId('subject-fact-title-vehicle-notice')).toContainText('Bremse prüfen')
     await expect(card('booking').getByTestId('subject-fact-when-booking')).toContainText('09:00–11:00')
     await expect(card('booking').getByTestId('subject-fact-bay-booking')).toContainText('Bühne 2')

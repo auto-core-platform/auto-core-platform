@@ -20,6 +20,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { listOriginState } from '@/lib/list-origin'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PayablesDueFilter } from '@/components/finance/payables-due-filter'
+import { PayablesSkontoSortButton } from '@/components/finance/payables-skonto-sort-button'
 import { usePayablesColumns } from './payables-columns'
 import { PayablesSummary } from './PayablesSummary'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-widgets/sources'
@@ -97,9 +98,11 @@ export default function PayablesPage() {
         emptyStateMessage={t('payables.empty')}
         dashboardSource={DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS}
         {...list.tableProps}
+        exportAllRows={list.exportAllRows}
         toolbarFilters={
           <div className='flex flex-wrap items-center gap-2'>
             <PayablesDueFilter active={due} onChange={setDueFilter} />
+            <PayablesSkontoSortButton sorting={tableState.sorting} onChange={tableState.setSorting} />
             <VendorCombobox
               value={purchaseInvoiceVendorFilter(queryParams)}
               clearLabel={t('purchaseBills.list.vendorFilterAll')}
