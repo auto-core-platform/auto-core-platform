@@ -1,3 +1,4 @@
+import type { WidgetAggregate } from '@/features/dashboard-widgets/widget-aggregate'
 import type { DashboardWidget } from '@/features/dashboard-widgets/types'
 
 /** The rows a widget shows, with how they relate to the server's total for the request. */
@@ -12,11 +13,18 @@ export type WidgetData = {
   hasClientFilters: boolean
   /** `filter_*` fields of the widget href its source does not know: the numbers would not match the list. */
   unsupportedFilters: string[]
+  /** Server totals over every match; then there are no rows and nothing is partial. */
+  aggregate?: WidgetAggregate
 }
 
 /** The request returned only one page of a longer result, so anything computed from the rows alone is partial. */
 export function isTruncated({ fetchedCount, total }: Pick<WidgetData, 'fetchedCount' | 'total'>): boolean {
   return total > fetchedCount
+}
+
+/** How many matches a widget's body stands for. */
+export function matchCount(data: Pick<WidgetData, 'rows' | 'aggregate'>): number {
+  return data.aggregate?.count ?? data.rows.length
 }
 
 /**
@@ -32,17 +40,21 @@ export function widgetCount(data: WidgetData): { value: number; isLowerBound: bo
 }
 
 /**
- * Sums and groups are computed from the fetched rows only, so a longer result makes them partial. A count is partial
- * only when the widget's own client-side filters narrowed a truncated page.
+ * Sums and groups are computed from the fetched rows where the server has no totals for them: over a longer result they
+ * would be partial, so the widget shows none (AUT-2850).
  */
-export function isPartialResult(widget: DashboardWidget, data: WidgetData): boolean {
+export function isWithheldResult(widget: DashboardWidget, data: WidgetData): boolean {
   if (!isTruncated(data)) return false
   if (widget.displayType === 'donut') return true
-  if (widget.displayType !== 'metric') return false
-  return (widget.metricCalculation === 'sum' && Boolean(widget.metricField)) || widgetCount(data).isLowerBound
+  return widget.displayType === 'metric' && widget.metricCalculation === 'sum' && Boolean(widget.metricField)
+}
+
+/** A count that the widget's own filters narrowed over a truncated page is only a lower bound, and says so. */
+export function isPartialResult(widget: DashboardWidget, data: WidgetData): boolean {
+  return widget.displayType === 'metric' && !isWithheldResult(widget, data) && widgetCount(data).isLowerBound
 }
 
 /** A metric over a complete empty result is a real zero ("0" or a zero amount), not "no data". */
 export function isZeroMetric(widget: DashboardWidget, data: WidgetData): boolean {
-  return widget.displayType === 'metric' && data.rows.length === 0 && !isTruncated(data)
+  return widget.displayType === 'metric' && matchCount(data) === 0 && !isTruncated(data)
 }
