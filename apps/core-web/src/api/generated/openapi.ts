@@ -1901,6 +1901,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/invoices/aggregate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count, sums and status groups over every match of the invoice list filter (tenant and site scoped) */
+        get: operations["SalesController_aggregate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/workshop-orders/{orderId}/cost-bearers": {
         parameters: {
             query?: never;
@@ -14011,6 +14028,30 @@ export interface components {
             sales_orders: components["schemas"]["BillableOrderDto"][];
             /** @description Capped preview. */
             workshop_orders: components["schemas"]["BillableOrderDto"][];
+        };
+        InvoiceAggregateGroupDto: {
+            count: number;
+            /** @example 105224.16 */
+            total_gross: string;
+            /**
+             * @description Open amount; drafts and cancelled invoices add none.
+             * @example 70.00
+             */
+            outstanding_amount: string;
+            status: components["schemas"]["InvoiceStatus"];
+        };
+        InvoiceAggregateResponseDto: {
+            count: number;
+            /** @example 105224.16 */
+            total_gross: string;
+            /**
+             * @description Open amount; drafts and cancelled invoices add none.
+             * @example 70.00
+             */
+            outstanding_amount: string;
+            groups: components["schemas"]["InvoiceAggregateGroupDto"][];
+            /** @description Echo of the scope context digest (ADR-0038). */
+            scopeContextDigest?: string;
         };
         InvoiceListEntryResponseDto: {
             customer_id: string;
@@ -30201,6 +30242,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    SalesController_aggregate: {
+        parameters: {
+            query?: {
+                search?: string;
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                status?: string;
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceAggregateResponseDto"];
                 };
             };
         };
