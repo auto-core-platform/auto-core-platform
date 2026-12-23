@@ -4,10 +4,11 @@ export declare function planBurnIn(
   weights: Record<string, number>,
   budget?: number,
 ): { selected: string[]; leftOut: string[] }
+export declare function unknownSpecs(value: string | undefined, knownSpecs: readonly string[]): string[]
 export declare function toBurnInSummary(
   results: {
     errors: string[]
     tests: { project: string; file: string; title: string; planned: number; runs: number; failures: number; error: string | null }[]
   },
-  leftOut: readonly string[],
+  plan: { selected: readonly string[]; leftOut: readonly string[] },
 ): string

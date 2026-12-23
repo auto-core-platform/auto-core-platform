@@ -100,6 +100,9 @@ describe(CAPTURE, () => {
     ['a value computed from the captures', `${captured}; await save.click(); expect(posts.map((post) => post.id)).toEqual([1])`],
     ['a page listener', `const urls: string[] = []; page.on('request', (r) => urls.push(r.url())); await save.click(); expect(urls).toContain('/a')`],
     ['a named handler', `const seen = new Set(); const handler = (r) => { seen.add(r) }; page.on('request', handler); await save.click(); expect(seen.size).toBe(1)`],
+    ['a second action after the poll', `${captured}; await save.click(); await expect.poll(() => posts).toHaveLength(1); await save.click(); expect(posts).toHaveLength(2)`],
+    ['a second action after the network wait', `${captured}; const done = page.waitForResponse('/api'); await save.click(); await done; await save.click(); expect(posts).toHaveLength(2)`],
+    ['an attribute of the element just used', `${captured}; await save.click(); await expect(save).toHaveAttribute('aria-pressed', 'true'); expect(posts).toHaveLength(1)`],
     ['a check after a wait that belongs to an earlier action', `${captured}; await expect(dialog).toBeVisible(); await save.click(); expect(posts).toHaveLength(1)`],
   ])('reports %s', async (_name, body) => {
     expect(await rulesFor(inTest(body))).toEqual([CAPTURE])
@@ -120,6 +123,8 @@ describe(CAPTURE, () => {
     ['nothing else sent', `${captured}; await save.click(); expect(posts.every((post) => post.ok)).toBe(true)`],
     ['a visible outcome first', `${captured}; await save.click(); await expect(toast).toBeVisible(); expect(posts).toHaveLength(1)`],
     ['a network wait first', `${captured}; const done = page.waitForResponse('/api'); await save.click(); await done; expect(posts).toHaveLength(1)`],
+    ['a network wait around the action', `${captured}; await Promise.all([page.waitForResponse('/api'), save.click()]); expect(posts).toHaveLength(1)`],
+    ['an attribute of another element first', `${captured}; await save.click(); await expect(toast).toHaveCSS('opacity', '1'); expect(posts).toHaveLength(1)`],
     ['a poll of the same value first', `${captured}; await save.click(); await expect.poll(() => posts.length).toBe(1); expect(posts[0]).toEqual({ a: 1 })`],
     ['a retry block', `${captured}; await save.click(); await expect(async () => { expect(posts).toHaveLength(1) }).toPass()`],
     ['a check inside the handler', `const seen = []; await page.route('/api', (r) => { seen.push(r); expect(seen).toHaveLength(1) })`],

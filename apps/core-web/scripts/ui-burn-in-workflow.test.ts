@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-type Step = { name: string; id?: string; run?: string; 'continue-on-error'?: boolean; env?: Record<string, string> }
+type Step = { name: string; id?: string; run?: string; 'continue-on-error'?: boolean; 'timeout-minutes'?: number; env?: Record<string, string> }
 type Job = { name: string; if?: string; needs?: string[]; steps: Step[]; 'timeout-minutes'?: number; 'continue-on-error'?: boolean }
 type Workflow = { on: Record<string, { paths?: string[] } | null>; permissions: Record<string, string>; jobs: Record<string, Job> }
 
@@ -34,6 +34,11 @@ describe('.github/workflows/ui-burn-in.yaml', () => {
     expect(burnIn['continue-on-error']).toBeUndefined()
   })
 
+  it('rejects unknown spec names only in manual runs', () => {
+    const planStep = workflow.jobs.plan.steps.find((step) => step.id === 'plan')
+    expect(planStep?.env?.BURN_IN_REJECT_UNKNOWN).toBe("${{ github.event_name == 'workflow_dispatch' }}")
+  })
+
   it('has a time limit and read-only permissions', () => {
     expect(burnIn['timeout-minutes']).toBeLessThanOrEqual(25)
     expect(workflow.permissions).toEqual({ contents: 'read' })
@@ -44,4 +49,7 @@ it('build.yaml keeps the flaky pattern lint advisory', () => {
   const step = read('build.yaml').jobs['frontend-unit'].steps.find((candidate) => candidate.env?.E2E_FLAKE_BLOCKING !== undefined)
   expect(step?.name).toMatch(/ \(advisory\)$/)
   expect(step?.env?.E2E_FLAKE_BLOCKING).toBe('false')
+  // A crash or hang of the check must not fail the required job either.
+  expect(step?.['continue-on-error']).toBe(true)
+  expect(step?.['timeout-minutes']).toBeLessThanOrEqual(3)
 })

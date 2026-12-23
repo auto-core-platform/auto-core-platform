@@ -1,8 +1,5 @@
 {
  "e2e-flake/no-one-off-capture": {
-  "apps/core-web/e2e/accounting-export-readiness-accounting-role.spec.ts": {
-   "expect(requests.at(-1)?.searchParams.get('dateFrom')).toBe": 1
-  },
   "apps/core-web/e2e/api-keys-settings.spec.ts": {
    "expect(bodies[0]).toEqual": 1,
    "expect(calls).toContainEqual": 1
@@ -31,12 +28,6 @@
   },
   "apps/core-web/e2e/list-create-edit-again.spec.ts": {
    "expect(posts).toHaveLength": 1
-  },
-  "apps/core-web/e2e/mechanic-pickerl-completion.spec.ts": {
-   "expect(calls.complete).toBe": 1
-  },
-  "apps/core-web/e2e/mechanic-search.spec.ts": {
-   "expect(queries).toContain": 1
   },
   "apps/core-web/e2e/notification-defaults.spec.ts": {
    "expect(state.saves.at(-1)).toEqual": 1
@@ -112,6 +103,9 @@
   },
   "apps/core-web/e2e/agent-supervision-activity.spec.ts": {
    "expect((await order.boundingBox())!.height).toBeGreaterThanOrEqual": 1
+  },
+  "apps/core-web/e2e/agent-supervision-estimate-impact.spec.ts": {
+   "expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual": 1
   },
   "apps/core-web/e2e/agent-supervision-group-compact.spec.ts": {
    "expect((await group(page).boundingBox())!.height).toBeLessThanOrEqual": 1
@@ -474,7 +468,7 @@
    "expect((await loadMore.boundingBox())!.height).toBeGreaterThanOrEqual": 1
   },
   "apps/core-web/e2e/inventory-move-entry-points.spec.ts": {
-   "expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual": 1
+   "expect(Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual": 1
   },
   "apps/core-web/e2e/inventory-move.spec.ts": {
    "expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual": 1
@@ -840,6 +834,7 @@
   },
   "apps/core-web/e2e/purchase-order-shortages.spec.ts": {
    "expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual": 1,
+   "expect((await page.getByRole('radio', { name }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual": 1,
    "expect((await reserve.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual": 1,
    "expect((await target.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual": 1,
    "expect((await transferButton(page).boundingBox())?.height).toBeGreaterThanOrEqual": 1,
@@ -995,6 +990,7 @@
    "expect((await remove.boundingBox())!.height).toBeGreaterThanOrEqual": 1
   },
   "apps/core-web/e2e/tyre-prepare.spec.ts": {
+   "expect((await choose.boundingBox())?.height).toBeGreaterThanOrEqual": 1,
    "expect((await toggle.boundingBox())?.height).toBeGreaterThanOrEqual": 1,
    "expect(heading?.x).toBeGreaterThanOrEqual": 1
   },

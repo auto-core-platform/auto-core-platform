@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import * as playwrightTest from '@playwright/test'
 import * as throttledTest from '../e2e-burn-in/throttled-test'
 import BurnInReporter from '../e2e-burn-in/reporter.mjs'
-import { planBurnIn, toBurnInSummary } from './run-burn-in.mjs'
+import { planBurnIn, toBurnInSummary, unknownSpecs } from './run-burn-in.mjs'
 
 describe('planBurnIn', () => {
   it('takes the shortest specs first and names the ones over the budget', () => {
@@ -27,27 +27,59 @@ describe('planBurnIn', () => {
   })
 })
 
-const passed = { project: 'chromium', file: 'a.spec.ts', title: 'works', planned: 10, runs: 10, failures: 0, error: null }
+const passed = { project: 'chromium', file: 'e2e/a.spec.ts', title: 'works', planned: 10, runs: 10, failures: 0, error: null }
+
+const onlyA = { selected: ['e2e/a.spec.ts'], leftOut: [] }
+
+describe('unknownSpecs', () => {
+  it('finds misspelled names and accepts both path styles', () => {
+    expect(unknownSpecs('e2e/a.spec.ts apps/core-web/e2e/a.spec.ts\ne2e/typo.spec.ts', ['e2e/a.spec.ts'])).toEqual(['e2e/typo.spec.ts'])
+  })
+})
 
 describe('toBurnInSummary', () => {
+  it('reports success only when every planned run passed', () => {
+    expect(toBurnInSummary({ errors: [], tests: [passed] }, onlyA)).toContain('### UI burn-in passed: 1 tests passed every run (advisory)')
+  })
+
   it('lists failing tests with failures out of runs and the first error line', () => {
     const flaky = { ...passed, title: 'a | b', failures: 3, error: 'a.spec.ts:7: \u001b[31mError: too early\u001b[39m\nsecond line' }
-    const summary = toBurnInSummary({ errors: [], tests: [passed, flaky] }, [])
+    const summary = toBurnInSummary({ errors: [], tests: [passed, flaky] }, onlyA)
     expect(summary).toContain('1 of 2 tests are flaky or broken (advisory)')
-    expect(summary).toContain('| a.spec.ts › a \\| b (chromium) | 3/10 | a.spec.ts:7: Error: too early |')
+    expect(summary).toContain('| e2e/a.spec.ts › a \\| b (chromium) | 3/10 | a.spec.ts:7: Error: too early |')
     expect(summary).not.toContain('works')
   })
 
-  it('names left out specs and tests the time limit cut off', () => {
-    const summary = toBurnInSummary({ errors: [], tests: [passed, { ...passed, title: 'other', runs: 4 }] }, ['e2e/heavy.spec.ts'])
-    expect(summary).toContain('- `a.spec.ts`: 14 of 20 test runs')
-    expect(summary).toContain('- `e2e/heavy.spec.ts`')
+  it('is incomplete when the time limit left tests without a run', () => {
+    const notStarted = { ...passed, runs: 0 }
+    const tests = [passed, { ...notStarted, title: 'second' }, { ...notStarted, title: 'third' }]
+    const summary = toBurnInSummary({ errors: ['Timed out waiting 900s for the test suite to run'], tests }, onlyA)
+    expect(summary).toContain('### UI burn-in incomplete: 10 of 30 runs (advisory)')
+    expect(summary).toContain('**Did not finish**\n\n- `e2e/a.spec.ts`: 10 of 30 test runs')
+    expect(summary).not.toContain('passed every run')
+  })
+
+  it('is incomplete when only an error outside of tests occurred', () => {
+    expect(toBurnInSummary({ errors: ['worker crashed'], tests: [passed] }, onlyA)).toContain('incomplete: 10 of 10 runs')
+  })
+
+  it('says so when a failing run is incomplete too', () => {
+    const summary = toBurnInSummary({ errors: [], tests: [{ ...passed, runs: 4, failures: 1, error: 'x' }] }, onlyA)
+    expect(summary).toContain('1 of 1 tests are flaky or broken, incomplete: 4 of 10 runs (advisory)')
+  })
+
+  it('names selected specs without any test run and specs that were left out', () => {
+    const plan = { selected: ['e2e/a.spec.ts', 'e2e/skipped.spec.ts'], leftOut: ['e2e/heavy.spec.ts'] }
+    const summary = toBurnInSummary({ errors: [], tests: [passed] }, plan)
+    expect(summary).toMatch(/No test ran[^\n]*\n\n- `e2e\/skipped\.spec\.ts`\n/)
+    expect(summary).toMatch(/Left out[^\n]*\n\n- `e2e\/heavy\.spec\.ts`\n/)
   })
 
   it('never reports success when nothing ran', () => {
-    const summary = toBurnInSummary({ errors: ['Timed out waiting for the web server'], tests: [] }, [])
+    const summary = toBurnInSummary({ errors: ['Timed out waiting for the web server'], tests: [] }, onlyA)
     expect(summary).toContain('did not run any test')
     expect(summary).toContain('Timed out waiting for the web server')
+    expect(summary).toContain('- `e2e/a.spec.ts`')
   })
 })
 
@@ -71,7 +103,7 @@ describe('BurnInReporter', () => {
     reporter.onEnd()
     expect(JSON.parse(readFileSync(outputFile, 'utf8'))).toEqual({
       errors: [],
-      tests: [{ project: 'chromium', file: 'a.spec.ts', title: 'group › works', planned: 6, runs: 3, failures: 2, error: 'a.spec.ts:7: Error: too early' }],
+      tests: [{ project: 'chromium', file: 'e2e/a.spec.ts', title: 'group › works', planned: 6, runs: 3, failures: 2, error: 'a.spec.ts:7: Error: too early' }],
     })
     rmSync(dir, { recursive: true })
   })
@@ -82,6 +114,6 @@ describe('throttled-test', () => {
     const throttledExports: Record<string, unknown> = { ...throttledTest }
     const replaced = Object.entries(playwrightTest).filter(([name, value]) => throttledExports[name] !== value)
     expect(replaced.map(([name]) => name).filter((name) => name !== 'default')).toEqual(['test'])
-    expect(toBurnInSummary({ errors: [], tests: [passed] }, [])).toContain(`${throttledTest.CPU_SLOWDOWN}x slower CPU`)
+    expect(toBurnInSummary({ errors: [], tests: [passed] }, onlyA)).toContain(`${throttledTest.CPU_SLOWDOWN}x slower CPU`)
   })
 })

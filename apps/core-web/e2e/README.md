@@ -112,7 +112,8 @@ Two guards find flaky tests before they reach the merge queue. Neither blocks a 
 10 times, without retries, on a page with a 3x slower CPU. It does not start when no spec changed, and it does not see a changed
 helper or POM. The job summary lists failing tests (`3/10`) with the first error; the artifact `ui-burn-in-report` has a screenshot and page snapshot of each failure.
 One job runs about 60 s of normal test time (`BUDGET_SECONDS` in `scripts/run-burn-in.mjs`), the shortest specs first. The
-summary names every spec it left out and every spec the time limit cut off.
+summary names every spec that was left out, did not finish or ran no test. Only default time limits are doubled, not limits a
+spec sets itself.
 
 - Fails 10/10: the test is broken, or it does not tolerate a slow page at all.
 - Fails now and then: it acts before the page is ready, or checks something once. Wait for what the user would see, or poll.
@@ -120,7 +121,7 @@ summary names every spec it left out and every spec the time limit cut off.
 - The code of the test is right and only the app is slow: say so in the PR.
 
 Run it in CI for any spec, also for one that was left out:
-`gh workflow run ui-burn-in.yaml --ref <branch> -f specs="e2e/my-feature.spec.ts"`.
+`gh workflow run ui-burn-in.yaml --ref <branch> -f specs="e2e/my-feature.spec.ts"` (fails on an unknown name).
 On your own machine, only for a few tests: `npm run build:e2e && npm run build:pwa`, then
 `npx playwright test --config=playwright.burn-in.config.ts --project=chromium e2e/my-feature.spec.ts`.
 
@@ -130,14 +131,15 @@ On your own machine, only for a few tests: `npm run build:e2e && npm run build:p
 | Rule | Instead write |
 |---|---|
 | `e2e-flake/no-one-off-geometry`: `expect((await x.boundingBox())?.height)` | `await expect.poll(async () => Math.round((await x.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)`, or all checks in `expect(async () => { ... }).toPass()` |
-| `e2e-flake/no-one-off-capture`: `expect(posts).toEqual(...)` right after an action, where a route handler or listener fills `posts` | `await expect.poll(() => posts).toEqual(...)` |
+| `e2e-flake/no-one-off-capture`: `expect(posts).toEqual(...)` right after an action, where a route handler or listener fills `posts` | `await expect.poll(() => posts).toEqual(...)`, again after every further action |
 | `playwright/missing-playwright-await`, `prefer-web-first-assertions`, `no-wait-for-timeout`, `no-networkidle` | `await expect(locator)...` for the state you wait for |
 
 Checks that nothing was sent (`expect(errors).toEqual([])`) are fine. Findings from before the lint are frozen in
 `tools/e2e-flake-baseline.json` by file and source text, so moving code does not matter. For a deliberate exception, or after
 renaming a spec, run `npm run e2e-flake:baseline` and give the reason in the PR; comments that disable the rules are ignored.
+A finding that is merged without a baseline update shows up again on every later PR that touches the same file.
 
-**Make them blocking.** Lint: set `E2E_FLAKE_BLOCKING: 'true'` in `build.yaml`. Burn-in: remove `continue-on-error` in
+**Make them blocking.** Lint: set `E2E_FLAKE_BLOCKING: 'true'` and remove `continue-on-error` in the step in `build.yaml`. Burn-in: remove `continue-on-error` in
 `ui-burn-in.yaml` and `(advisory)` from the job name (the orchestrator ignores failed checks with that suffix).
 
 ---

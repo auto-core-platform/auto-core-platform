@@ -26,6 +26,8 @@ const DEFAULT_SPEC_WEIGHT = 15
 export const BUDGET_SECONDS = 60
 const ERROR_LENGTH = 200
 
+const words = (value) => (value ?? '').split(/\s+/).filter(Boolean)
+
 /**
  * Picks the changed specs that fit the budget, the shortest first, so that one heavy spec does not push out the others.
  * The shortest one always runs; the run's own time limit bounds it.
@@ -43,6 +45,11 @@ export function planBurnIn(changedSpecs, weights, budget = BUDGET_SECONDS) {
   return { selected, leftOut }
 }
 
+/** The requested names that are not UI smoke specs: misspelled, deleted, or visual and perf specs. */
+export function unknownSpecs(value, knownSpecs) {
+  return words(value).filter((name) => parseChangedSpecs(name, knownSpecs).length === 0)
+}
+
 function firstErrorLine(message) {
   return stripVTControlCharacters(message).split('\n')[0].slice(0, ERROR_LENGTH)
 }
@@ -57,27 +64,32 @@ function failureTable(failed) {
   ].join('\n')
 }
 
-function headline(tests, failed) {
-  if (tests.every((test) => test.runs === 0)) return '### UI burn-in did not run any test (advisory)'
-  if (failed.length === 0) return `### UI burn-in: ${tests.length} tests passed every run (advisory)`
-  return `### UI burn-in: ${failed.length} of ${tests.length} tests are flaky or broken (advisory)`
+function headline(tests, failed, errors) {
+  const [runs, planned] = [runsOf(tests), plannedOf(tests)]
+  if (runs === 0) return 'UI burn-in did not run any test'
+  const incomplete = errors.length > 0 || runs < planned ? `incomplete: ${runs} of ${planned} runs` : null
+  if (failed.length === 0) return `UI burn-in ${incomplete ?? `passed: ${tests.length} tests passed every run`}`
+  return `UI burn-in: ${failed.length} of ${tests.length} tests are flaky or broken${incomplete ? `, ${incomplete}` : ''}`
 }
 
 const runsOf = (tests) => tests.reduce((sum, test) => sum + test.runs, 0)
 const plannedOf = (tests) => tests.reduce((sum, test) => sum + test.planned, 0)
 
-/** Markdown for the job summary. Everything that did not run is named. */
-export function toBurnInSummary({ errors, tests }, leftOut) {
+/** Markdown for the job summary. Every planned spec that did not run, or not completely, is named. */
+export function toBurnInSummary({ errors, tests }, { selected, leftOut }) {
   const failed = tests.filter((test) => test.failures > 0).sort((a, b) => b.failures - a.failures)
-  const cutOff = [...Map.groupBy(tests, (test) => test.file)].filter(([, group]) => runsOf(group) < plannedOf(group))
+  const notRun = selected.filter((spec) => tests.every((test) => test.file !== spec))
+  const unfinished = [...Map.groupBy(tests, (test) => test.file)].filter(([, group]) => runsOf(group) < plannedOf(group))
   const list = (items) => items.map((item) => `- ${item}`).join('\n')
   return [
-    headline(tests, failed),
+    `### ${headline(tests, failed, errors)} (advisory)`,
     'Each test of the changed UI specs runs 10 times without retries on a page with a 3x slower CPU.',
     failed.length > 0 && failureTable(failed),
     errors.length > 0 && `**Errors outside of tests**\n\n${list(errors.map((error) => cell(firstErrorLine(error))))}`,
-    cutOff.length > 0 &&
-      `**Stopped by the time limit**\n\n${list(cutOff.map(([file, group]) => `\`${file}\`: ${runsOf(group)} of ${plannedOf(group)} test runs`))}`,
+    unfinished.length > 0 &&
+      `**Did not finish**\n\n${list(unfinished.map(([file, group]) => `\`${file}\`: ${runsOf(group)} of ${plannedOf(group)} test runs`))}`,
+    notRun.length > 0 &&
+      `**No test ran: all skipped, or none belongs to the UI smoke projects**\n\n${list(notRun.map((spec) => `\`${spec}\``))}`,
     leftOut.length > 0 &&
       `**Left out: more changed specs than one job can run**\n\n${list(leftOut.map((spec) => `\`${spec}\``))}\n\n` +
         `Run them with \`gh workflow run ui-burn-in.yaml --ref <branch> -f specs="${leftOut[0]}"\`.`,
@@ -89,13 +101,17 @@ export function toBurnInSummary({ errors, tests }, leftOut) {
 
 function plan(env) {
   const known = discoverUiSmokeSpecs(webRoot).filter((spec) => !spec.startsWith('e2e/perf/'))
+  const unknown = unknownSpecs(env.BURN_IN_CHANGED_SPECS, known)
+  if (env.BURN_IN_REJECT_UNKNOWN === 'true' && (unknown.length > 0 || words(env.BURN_IN_CHANGED_SPECS).length === 0)) {
+    console.log(`::error::Not a UI smoke spec under apps/core-web/e2e: ${unknown.join(', ') || '(no name given)'}`)
+    process.exitCode = 1
+    return
+  }
   const { selected, leftOut } = planBurnIn(parseChangedSpecs(env.BURN_IN_CHANGED_SPECS, known), loadShardWeights())
   const lines = [`specs=${selected.join(' ')}`, `left_out=${leftOut.join(' ')}`]
   console.log(lines.join('\n'))
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `${lines.join('\n')}\n`)
 }
-
-const words = (value) => (value ?? '').split(/\s+/).filter(Boolean)
 
 function readResults() {
   try {
@@ -114,7 +130,7 @@ function run(env) {
   const { status } = spawnSync(process.execPath, [playwrightCli, ...args], { cwd: webRoot, env, stdio: 'inherit' })
   rmSync(listDir, { recursive: true, force: true })
 
-  const summary = toBurnInSummary(readResults(), words(env.BURN_IN_LEFT_OUT))
+  const summary = toBurnInSummary(readResults(), { selected: words(env.BURN_IN_SPECS), leftOut: words(env.BURN_IN_LEFT_OUT) })
   console.log(summary)
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${summary}\n`)
   process.exitCode = status ?? 1

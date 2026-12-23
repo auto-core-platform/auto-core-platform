@@ -15,6 +15,8 @@ const ACTION =
   /^(click|dblclick|tap|fill|clear|type|press|pressSequentially|check|uncheck|setChecked|selectOption|setInputFiles|dragTo|drop|up|blur|dispatchEvent|goto|reload|goBack|goForward|navigate)$/
 /** Web-first matchers that can show the answer of a request. */
 const OUTCOME_MATCHER = /^(toBeVisible|toBeHidden|toBeAttached|toHaveCount|toHaveText|toContainText|toHaveURL|toHaveTitle|toBeInViewport)$/
+/** Matchers that count too, unless they look at the element the user just used: `aria-pressed` changes without a request. */
+const ELEMENT_MATCHER = /^(toHaveAttribute|toHaveCSS)$/
 /** Matchers on a form field: they pass as soon as the user has typed or clicked, whatever the request does. */
 const FIELD_MATCHER = /^(toHaveValues?|toBeFocused|toBeChecked|toBeEditable)$/
 /** Local helpers that wait, by name: expectSaved(page), waitForToast(page). */
@@ -188,6 +190,7 @@ class CaptureIndex {
     const nodes = []
     walk(ast, visitorKeys, (node) => void nodes.push(node))
     this.calls = nodes.filter((node) => node.type === 'CallExpression')
+    this.awaits = nodes.filter((node) => node.type === 'AwaitExpression')
     this.collectHandlers()
     for (const node of nodes) this.collectMutation(node)
     this.links = [...this.argumentLinks(), ...this.returnLinks(nodes)]
@@ -310,10 +313,10 @@ class CaptureIndex {
   }
 
   /** The captured values a subtree reads, as `{ variable, key }`. */
-  readsIn(root, { intoFunctions = false } = {}) {
+  readsIn(root) {
     const reads = []
     walk(root, this.visitorKeys, (node) => {
-      if (!intoFunctions && isFunction(node)) return false
+      if (isFunction(node)) return false
       const keys = node.type === 'Identifier' ? this.captures.get(this.resolved.get(node)) : undefined
       const property = node.parent.type === 'MemberExpression' && node.parent.object === node ? node.parent.property.name : undefined
       const key = keys?.has(property) ? property : SELF
@@ -348,15 +351,18 @@ function webFirstAssertion(call) {
 /**
  * True when something since the last user action can show that the request was answered: a wait, or a web-first check of
  * content. Content of a field whose value or focus the test also checks does not count: that is the field just typed into.
- * `calls` holds the calls of the test, the latest first.
+ * `recent` holds the calls since `action`.
  */
-function showsOutcome(calls, textOf) {
-  const lastAction = calls.findIndex((call) => ACTION.test(calleeName(call) ?? ''))
-  const recent = lastAction === -1 ? calls : calls.slice(0, lastAction)
+function showsOutcome(recent, action, textOf) {
   if (recent.some((call) => isRetryingCall(call) || WAITING_HELPER.test(calleeName(call) ?? ''))) return true
   const assertions = recent.map(webFirstAssertion).filter(Boolean)
   const fields = new Set(assertions.filter(({ matcher }) => FIELD_MATCHER.test(matcher)).map(({ locator }) => textOf(locator)))
-  return assertions.some(({ matcher, locator }) => OUTCOME_MATCHER.test(matcher) && !fields.has(textOf(locator)))
+  const used = action?.callee.type === 'MemberExpression' ? textOf(action.callee.object) : null
+  return assertions.some(({ matcher, locator }) => {
+    const text = textOf(locator)
+    if (fields.has(text)) return false
+    return OUTCOME_MATCHER.test(matcher) || (ELEMENT_MATCHER.test(matcher) && text !== used)
+  })
 }
 
 const isDescribe = (call) => call?.type === 'CallExpression' && calleeName(call) === 'describe'
@@ -380,7 +386,7 @@ const oneOffCapture = {
     messages: {
       oneOff:
         'A route handler or page listener fills `{{name}}` in the background; a plain expect() reads it once and can be too early. ' +
-        'Poll for it: `await expect.poll(() => {{name}}).toEqual(...)`. After one such wait, plain checks of `{{name}}` in the same test are fine.',
+        'Poll for it: `await expect.poll(() => {{name}}).toEqual(...)`. Plain checks are fine after such a wait, until the next user action.',
     },
   },
   create(context) {
@@ -396,17 +402,31 @@ const oneOffCapture = {
         .sort((a, b) => b.range[1] - a.range[1])
     }
 
-    function pollsFor(call, { variable, key }) {
-      if (!isRetryingCall(call)) return false
-      const reads = index.readsIn(call.arguments[0], { intoFunctions: true })
-      return reads.some((read) => read.variable === variable && read.key === key)
+    /** `await page.waitForResponse(...)`, also through Promise.all or a variable: `const done = ...; await done`. */
+    function awaitsNetwork(awaited) {
+      let found = false
+      walk(awaited.argument, sourceCode.visitorKeys, (node) => {
+        if (found || isFunction(node)) return false
+        const init = node.type === 'Identifier' ? index.resolved.get(node)?.defs[0]?.node.init : null
+        const call = node.type === 'CallExpression' ? node : init
+        found = call?.type === 'CallExpression' && NETWORK_WAIT.test(calleeName(call) ?? '')
+        return !found
+      })
+      return found
     }
 
-    /** The test waited for the captured value itself, for the network, or for a visible outcome of the last action. */
-    function isAwaitedBefore(node, read) {
+    /** Since the last user action, the test waited for the captured value, for the network, or for a visible outcome. */
+    function isAwaitedBefore(node) {
       const calls = callsBefore(node)
-      if (calls.some((call) => NETWORK_WAIT.test(calleeName(call) ?? '') || pollsFor(call, read))) return true
-      return showsOutcome(calls, (locator) => sourceCode.getText(locator))
+      const position = calls.findIndex((call) => ACTION.test(calleeName(call) ?? ''))
+      const action = calls[position]
+      const recent = position === -1 ? calls : calls.slice(0, position)
+      if (showsOutcome(recent, action, (locator) => sourceCode.getText(locator))) return true
+      const test = enclosingTest(node)
+      const from = action?.range[1] ?? 0
+      return index.awaits.some(
+        (awaited) => awaited.range[1] > from && awaited.range[1] <= node.range[0] && test && isWithin(awaited, test) && awaitsNetwork(awaited),
+      )
     }
 
     return {
@@ -416,8 +436,8 @@ const oneOffCapture = {
       CallExpression(node) {
         const matcher = oneOffMatcher(node)
         if (!matcher || isNegativeCheck(matcher, node.arguments[0]) || index.handlerAround(node)) return
-        const read = index.readsIn(node.arguments[0]).find((candidate) => !isAwaitedBefore(node, candidate))
-        if (!read) return
+        const [read] = index.readsIn(node.arguments[0])
+        if (!read || isAwaitedBefore(node)) return
         const name = read.key === SELF ? read.variable.name : `${read.variable.name}.${read.key}`
         context.report({ node: node.parent, messageId: 'oneOff', data: { name } })
       },

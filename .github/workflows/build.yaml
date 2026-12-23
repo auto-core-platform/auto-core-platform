@@ -861,8 +861,11 @@ jobs:
         run: npm run lint --workspace=core-web
 
       - name: Report new flaky test patterns in UI specs (advisory)
-        # Warnings and job summary only. The switch: 'true' makes new findings fail this job. See apps/core-web/e2e/README.md.
+        # Warnings and job summary only. To make it blocking, set 'true' and remove continue-on-error, which covers crashes and
+        # hangs of the check itself. See apps/core-web/e2e/README.md.
         if: matrix.shard == 1 && github.event_name == 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 3
         env:
           E2E_FLAKE_BLOCKING: 'false'
           BASE_REF: ${{ github.base_ref }}

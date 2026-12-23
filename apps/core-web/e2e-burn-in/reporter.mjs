@@ -29,13 +29,14 @@ export default class BurnInReporter {
     // test.skip() expects 'skipped'. The time limit also marks tests as skipped, but those were meant to run.
     if (test.expectedStatus === 'skipped') return
     const result = test.results[0]
-    const [, project, , ...titles] = test.titlePath()
-    const file = path.basename(test.location.file)
+    // Playwright gives the file relative to e2e/; the summary compares it with the planned specs.
+    const [, project, fileTitle, ...titles] = test.titlePath()
+    const file = `e2e/${fileTitle}`
     const key = JSON.stringify([project, file, titles])
     const entry = tests.get(key) ?? { project, file, title: titles.join(' › '), planned: 0, runs: 0, failures: 0, error: null }
     tests.set(key, entry)
     entry.planned += 1
-    // Runs cut off by the time limit count as not run.
+    // Interrupted runs count as not run.
     if (!result || ['interrupted', 'skipped'].includes(result.status)) return
     entry.runs += 1
     if (result.status === test.expectedStatus) return
