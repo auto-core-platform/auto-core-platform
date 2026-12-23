@@ -79,6 +79,8 @@ export type ShortageLine = {
 export type RequisitionCandidateLine = {
   id: string;
   workshop_task_id: string;
+  item_no: string;
+  description: string;
   quantity: Prisma.Decimal;
   workshop_task: {
     workshop_order: {

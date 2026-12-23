@@ -125,6 +125,15 @@ export class SettlementResponseDto {
   })
   rksvMode?: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    enum: ['ACP_COUNTRY', 'ACP_VAT_RATE'],
+    nullable: true,
+    description:
+      "Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only.",
+  })
+  fiscalisationBlocker?: string | null;
+
   @ApiPropertyOptional({ example: 'Europe/Vienna' })
   siteTimezone?: string;
 

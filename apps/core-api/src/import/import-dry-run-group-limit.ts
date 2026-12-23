@@ -123,11 +123,26 @@ function trackVehicleExternalGroup(
   }
 }
 
+/** Standard times of one code and model are planned together: they can overlap. */
+function trackLaborStandardTimeGroup(
+  groups: Map<string, number[]>,
+  record: Record<string, string>,
+  mapping: Record<string, string>,
+  rowNo: number,
+) {
+  const code = cell(record, mapping, 'code').trim().toLowerCase();
+  const model = cell(record, mapping, 'model').trim().toLowerCase();
+  if (code && model) {
+    trackKey(groups, `time:${code}|${model}`, rowNo);
+  }
+}
+
 const PARSED_ROW_TRACKERS: Partial<Record<ImportEntityType, ParsedRowTracker>> =
   {
     [ImportEntityType.CUSTOMER]: trackCustomerEmailGroup,
     [ImportEntityType.VEHICLE]: trackVehicleVinGroup,
     [ImportEntityType.LABOR_OPERATION]: trackLaborCodeGroup,
+    [ImportEntityType.LABOR_STANDARD_TIME]: trackLaborStandardTimeGroup,
     [ImportEntityType.SUPPLIER_PRICE_LIST]: trackSupplierArticleGroup,
     [ImportEntityType.PART]: trackPartGroup,
     [ImportEntityType.VEHICLE_PARTY]: trackVehicleExternalGroup,

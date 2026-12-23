@@ -35,7 +35,14 @@
       "AGENT_PROPOSAL_ORDER_INVOICED": "Order already invoiced – add the line as a supplement",
       "AGENT_PROPOSAL_ORDER_CANCELLED": "Order is cancelled – reject the proposal",
       "AGENT_PROPOSAL_ORDER_LOCKED": "Stock prep completed – reject the proposal",
-      "AGENT_PROPOSAL_TARGET_CHANGED": "Task or order is gone – reject the proposal"
+      "AGENT_PROPOSAL_TARGET_CHANGED": "Task or order is gone – reject the proposal",
+      "AGENT_PROPOSAL_CUSTOMER_CHANGED": "Customer data changed – request a new proposal",
+      "AGENT_PROPOSAL_DATA_CHANGED": "Data changed – request a new proposal",
+      "AGENT_PROPOSAL_EMAIL_TAKEN": "Email or VAT ID taken – edit the existing customer",
+      "AGENT_PROPOSAL_VEHICLE_EXISTS": "Vehicle already exists – use the existing one",
+      "AGENT_PROPOSAL_ACTION_UNAVAILABLE": "Action cannot run – do it manually",
+      "AGENT_PROPOSAL_PAYLOAD_INVALID": "Invalid data – enter it manually",
+      "unknown": "Unknown reason – check manually (ref. {{ref}})"
     },
     "orderNumberMissing": "Order No. not set",
     "customer": "Customer",
@@ -188,7 +195,7 @@
   },
   "rejectDialog": {
     "title": "Reject Agent Proposal",
-    "description": "Are you sure you want to reject this proposed action? The agent will not execute this payload.",
+    "description": "The agent will not run this proposal.",
     "reasonLabel": "Reason (optional)",
     "reasonPlaceholder": "e.g. Price too low, customer already notified, manual inspection needed...",
     "cancel": "Cancel",

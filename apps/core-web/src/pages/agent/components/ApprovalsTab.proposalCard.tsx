@@ -28,7 +28,7 @@ import {
   supervisionChangesForProposal,
 } from './ApprovalsTab.customerChangePreview'
 import { isApprovalBlocked, isOtherSiteProposal, isRoleBlockedProposal } from '../proposal-groups'
-import { isReasonBearingStatus, isLockedOrderProposal, useReasonLocalizer } from '../proposal-reason'
+import { isLockedOrderProposal, storedReason, useReasonLocalizer } from '../proposal-reason'
 import { RecordLink, resolveRecordPath } from './ApprovalsTab.recordLink'
 import {
   ProposedLinesTable,
@@ -59,7 +59,7 @@ function resolveTarget(proposal: AgentProposal, payload: Payload) {
   }
 }
 
-const resolveAmountEur = (proposal: AgentProposal, payload: Payload) =>
+export const resolveAmountEur = (proposal: AgentProposal, payload: Payload) =>
   proposal.effective_summary?.amount_eur ??
   (typeof payload.amount_cents === 'number' ? payload.amount_cents / 100 : undefined)
 
@@ -655,7 +655,7 @@ function ReasonNotices({ proposal, failureReason }: { proposal: AgentProposal; f
       </div>
     )
   }
-  const stored = isReasonBearingStatus(proposal) ? localize(proposal.reason_code) : null
+  const stored = storedReason(proposal, t, localize)
   return stored ? (
     <div role="note" className={noticeClassName} data-testid={`proposal-reason-${proposal.id}`}>
       {stored}
