@@ -578,6 +578,12 @@ export const CANONICAL_EN_MESSAGES = {
     'Split invoicing is not enabled. Only the cost bearer customer is possible.',
   SPLIT_INVOICING_USE_APP:
     'The order has lines with a cost bearer other than customer. Create the invoices in the app.',
+  E_INVOICE_PROFILE_INACTIVE:
+    'E-invoice required. The format is not activated.',
+  E_INVOICE_PROFILE_UNSUPPORTED:
+    'E-invoice required. The format is not supported yet.',
+  E_INVOICE_REVIEW_REQUIRED:
+    'Please check the e-invoicing obligation first.',
   INVOICE_BILL_TO_CHANGED:
     'The bill-to customer of the order changed after the draft was created. Create the draft again.',
   INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW:
