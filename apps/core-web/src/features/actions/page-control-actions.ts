@@ -167,6 +167,18 @@ export function createSalesOrderFinishAction(
   )
 }
 
+/** `salesOrder.retrySave`: sends the lines of the order again after a failed save. */
+export function createSalesOrderRetrySaveAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return createFormAction(
+    ENTITY_ACTION_IDS.salesOrderRetrySave,
+    t('orders.detail.retrySave'),
+    RotateCw,
+    (access) => can(access, 'sales.order.update'),
+  )
+}
+
 /** `salesOrder.saveOwnChanges`: saves the merged lines after another person changed the order. */
 export function createSalesOrderSaveOwnChangesAction(
   t: TFunction<'sales'>,
@@ -294,7 +306,7 @@ function createDecisionAction(
   }
 }
 
-/** `agentProposal.approve` and `agentProposal.reject`: children are the pending proposals that can be decided. */
+/** `agentProposal.approve`, `.reject` and `.complete` (manual-only): children are the pending proposals that can be decided. */
 export function createAgentProposalDecisionActions(t: TFunction<'agent'>) {
   return {
     approve: createDecisionAction(
@@ -308,6 +320,12 @@ export function createAgentProposalDecisionActions(t: TFunction<'agent'>) {
       t('approvals.rejectProposalAction'),
       X,
       (access) => can(access, 'agent.proposal.reject'),
+    ),
+    complete: createDecisionAction(
+      ENTITY_ACTION_IDS.agentProposalComplete,
+      t('approvals.completeProposalAction'),
+      CheckCheck,
+      (access) => can(access, 'agent.proposal.apply'),
     ),
   }
 }

@@ -15,6 +15,7 @@ import {
   useApproveAgentProposal,
   useBatchApplyAgentProposals,
   useRejectAgentProposal,
+  useCompleteAgentProposal,
 } from '@/api/agent-proposals'
 import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { accessForRole } from '@/access/test-access'
@@ -45,6 +46,7 @@ vi.mock('@/api/agent-proposals', () => ({
   useAgentProposalsByIds: vi.fn(),
   useApproveAgentProposal: vi.fn(),
   useRejectAgentProposal: vi.fn(),
+  useCompleteAgentProposal: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }))
 
 vi.mock('@/api/agent-supervision-triage', () => ({
@@ -530,19 +532,75 @@ describe('ApprovalsTab characterization', () => {
       expect(c.getByTestId('approve-btn-prop-1')).toBeEnabled()
       expect(c.getByTestId('reject-btn-prop-1')).toHaveTextContent(deAgent.approvals.reject)
       expect(c.getByTestId('reject-btn-prop-1')).toBeEnabled()
-      expect(c.queryByText(deAgent.approvals.doManually)).not.toBeInTheDocument()
+      expect(c.queryByTestId('complete-btn-prop-1')).not.toBeInTheDocument()
       expect(c.queryByText(deAgent.approvals.humanOnlyNotice)).not.toBeInTheDocument()
     })
 
-    it('shows only the manual hint and notice, never approve or reject, for a decided HUMAN_ONLY proposal', () => {
+    it('shows only the manual notice, never approve, reject or mark done, for a decided HUMAN_ONLY proposal', () => {
       renderTab({ proposals: [proposal({ tier: 'HUMAN_ONLY', status: 'APPROVED' })] })
       showAll()
 
       const c = card('prop-1')
-      expect(c.getByText(deAgent.approvals.doManually)).toBeInTheDocument()
+      expect(c.queryByTestId('complete-btn-prop-1')).not.toBeInTheDocument()
       expect(c.getByText(deAgent.approvals.humanOnlyNotice)).toBeInTheDocument()
       expect(c.queryByTestId('approve-btn-prop-1')).not.toBeInTheDocument()
       expect(c.queryByTestId('reject-btn-prop-1')).not.toBeInTheDocument()
+    })
+
+    it('marks a manual-only proposal as done, with a link to its record and no approve button', async () => {
+      const mutateComplete = vi.fn().mockResolvedValue({})
+      vi.mocked(useCompleteAgentProposal).mockReturnValue({
+        mutateAsync: mutateComplete,
+        isPending: false,
+      } as unknown as ReturnType<typeof useCompleteAgentProposal>)
+      renderTab({
+        proposals: [proposal({ tier: 'HUMAN_ONLY', subject_context: { customer: { id: 'cu-1', label: 'Moser Karl' } } })],
+      })
+
+      const c = card('prop-1')
+      const link = c.getByTestId('manual-target-prop-1')
+      expect(link).toHaveAttribute('href', '/customers/cu-1')
+      expect(link).toHaveTextContent(deAgent.approvals.manualTarget.customer)
+      expect(c.queryByTestId('approve-btn-prop-1')).not.toBeInTheDocument()
+      fireEvent.click(c.getByTestId('complete-btn-prop-1'))
+
+      await waitFor(() => expect(mutateComplete).toHaveBeenCalledWith('prop-1'))
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deAgent.approvals.completeSuccess))
+    })
+
+    it('shows an error toast when marking as done is refused', async () => {
+      vi.mocked(useCompleteAgentProposal).mockReturnValue({
+        mutateAsync: vi.fn().mockRejectedValue(new Error('nope')),
+        isPending: false,
+      } as unknown as ReturnType<typeof useCompleteAgentProposal>)
+      renderTab({ proposals: [proposal({ tier: 'HUMAN_ONLY' })] })
+
+      fireEvent.click(card('prop-1').getByTestId('complete-btn-prop-1'))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+
+    it('names who did a manual-only proposal and when in the history', () => {
+      renderTab({
+        proposals: [
+          proposal({
+            tier: 'HUMAN_ONLY',
+            status: 'EXECUTED',
+            decided_by: 'u-1',
+            decided_by_name: 'Sam Supervisor',
+            decided_at: '2026-10-05T09:30:00.000Z',
+          }),
+        ],
+      })
+      showAll()
+
+      expect(card('prop-1').getByTestId('completed-by-prop-1')).toHaveTextContent(
+        `Manuell erledigt von Sam Supervisor am ${formatDateTime('2026-10-05T09:30:00.000Z')}`,
+      )
+      expect(card('prop-1').queryByTestId('decided-by-prop-1')).not.toBeInTheDocument()
+      // Done work must not still ask to be done.
+      expect(card('prop-1').queryByText(deAgent.approvals.humanOnlyNotice)).not.toBeInTheDocument()
     })
 
     it('shows no actions for a decided PROPOSE proposal', () => {
@@ -552,7 +610,7 @@ describe('ApprovalsTab characterization', () => {
       const c = card('prop-1')
       expect(c.queryByTestId('approve-btn-prop-1')).not.toBeInTheDocument()
       expect(c.queryByTestId('reject-btn-prop-1')).not.toBeInTheDocument()
-      expect(c.queryByText(deAgent.approvals.doManually)).not.toBeInTheDocument()
+      expect(c.queryByTestId('complete-btn-prop-1')).not.toBeInTheDocument()
       expect(c.queryByText(deAgent.approvals.humanOnlyNotice)).not.toBeInTheDocument()
     })
 
@@ -1078,6 +1136,98 @@ describe('ApprovalsTab characterization', () => {
         ).not.toBeInTheDocument(),
       )
       expect(mutateReject).not.toHaveBeenCalled()
+    })
+
+    const reasonInput = () => screen.getByLabelText(deAgent.rejectDialog.reasonLabel)
+
+    it.each([
+      ['cancel', () => fireEvent.click(screen.getByRole('button', { name: deAgent.rejectDialog.cancel }))],
+      ['Escape', () => fireEvent.keyDown(reasonInput(), { key: 'Escape' })],
+      [
+        'the close button',
+        () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /schließen|close/i })),
+      ],
+    ])('starts with an empty reason after closing with %s, for the same and another proposal', (_label, close) => {
+      renderTab({ proposals: [proposal(), proposal({ id: 'prop-2' })] })
+
+      for (const next of ['prop-1', 'prop-2']) {
+        fireEvent.click(screen.getByTestId('reject-btn-prop-1'))
+        fireEvent.change(reasonInput(), { target: { value: 'Preis zu niedrig bei Vorschlag A' } })
+        close()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+        fireEvent.click(screen.getByTestId(`reject-btn-${next}`))
+        expect(reasonInput()).toHaveValue('')
+        close()
+      }
+    })
+
+    it('names title, order and amount of the proposal being rejected', () => {
+      renderTab({
+        proposals: [
+          lineProposal(
+            { line_item: { type: 'PART', description: 'Wischerblatt', quantity: 1, unit_price_cents: 990 } },
+            {
+              effective_summary: { target_type: 'WorkshopOrder', target_id: 'order-1', amount_eur: 9.9 },
+              workshop_order_summary: { id: 'order-1', order_number: 'WO-2026-0052' },
+            },
+          ),
+        ],
+      })
+
+      fireEvent.click(screen.getByTestId('reject-btn-line-prop'))
+
+      const subject = screen.getByTestId('reject-proposal-subject')
+      expect(subject).toHaveTextContent('Wischerblatt')
+      expect(subject).toHaveTextContent('WO-2026-0052')
+      expect(subject).toHaveTextContent(formattedCurrencyPattern(9.9))
+      expect(screen.getByRole('dialog')).not.toHaveTextContent('Nutzlast')
+    })
+
+    const noContext = { customer: null, holder: null, vehicle: null, order: null, invoice: null, bay_name: null, customer_current: null }
+
+    it.each([
+      {
+        type: 'an invoice draft',
+        overrides: {
+          action_type: 'invoice.create_draft_from_workshop_order',
+          payload_json: { workshop_order_id: 'order-1' },
+          effective_summary: null,
+          subject_context: { ...noContext, order: { id: 'order-1', label: 'WO-2026-0101' } },
+          preview_json: { preview: { totals: { gross: '200.52' } } },
+        },
+        record: 'WO-2026-0101',
+        amount: 200.52,
+      },
+      {
+        type: 'a customer refund',
+        overrides: {
+          action_type: 'payment.refund_customer',
+          payload_json: { customer_id: 'cust-1', amount_cents: 4500 },
+          effective_summary: null,
+          subject_context: { ...noContext, customer: { id: 'cust-1', label: 'Erika Muster' } },
+        },
+        record: 'Erika Muster',
+        amount: 45,
+      },
+    ])('names record and amount from the subject context for $type', ({ overrides, record, amount }) => {
+      renderTab({ proposals: [proposal(overrides)] })
+
+      fireEvent.click(screen.getByTestId('reject-btn-prop-1'))
+
+      const subject = screen.getByTestId('reject-proposal-subject')
+      expect(subject).toHaveTextContent(record)
+      expect(subject).toHaveTextContent(formattedCurrencyPattern(amount))
+    })
+
+    it('leaves out order and amount when the proposal has neither', () => {
+      renderTab({ proposals: [proposal({ payload_json: {}, effective_summary: null })] })
+
+      fireEvent.click(screen.getByTestId('reject-btn-prop-1'))
+
+      const subject = screen.getByTestId('reject-proposal-subject')
+      expect(subject).not.toHaveTextContent(deAgent.approvals.orderNumber)
+      expect(subject).not.toHaveTextContent(deAgent.approvals.amount)
     })
 
     it('shows the rejecting state and disables the dialog while a rejection is pending', () => {

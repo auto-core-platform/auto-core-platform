@@ -13,6 +13,7 @@ import {
   createRetryCheckInUploadsAction,
   createSalesOrderRemoveLineAction,
   createSalesOrderFinishAction,
+  createSalesOrderRetrySaveAction,
   createWorkOrderCreateAction,
   lineRemoveChildId,
 } from './page-control-actions'
@@ -110,6 +111,14 @@ describe('page control registry actions (AUT-2724)', () => {
     expect(retryCreate.isAllowed(accessForRole('DEMO'))).toBe(false)
     expect(retryUploads.isAllowed(accessForRole('ADMIN'))).toBe(true)
     expect(retryUploads.isAllowed(accessForRole('DEMO'))).toBe(false)
+  })
+
+  it('lets only roles that may update orders retry a failed save', () => {
+    const retry = createSalesOrderRetrySaveAction(t as never)
+
+    expect(retry.id).toBe(ENTITY_ACTION_IDS.salesOrderRetrySave)
+    expect(retry.isAllowed(accessForRole('ADMIN'))).toBe(true)
+    expect(retry.isAllowed(accessForRole('ACCOUNTING'))).toBe(false)
   })
 
   it('gates the odometer confirmation by the check-in edit permission', () => {

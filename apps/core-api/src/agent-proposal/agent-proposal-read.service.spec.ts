@@ -488,6 +488,38 @@ describe('AgentProposalReadService', () => {
   });
 
   describe('search and filters (AUT-1246)', () => {
+    type FindManyArgs = {
+      select?: Record<string, boolean>;
+      where: Record<string, unknown>;
+    };
+    /** Answers the order search's reads by their shape, not by call order. */
+    function mockSearchReads(rows: {
+      text: unknown[];
+      orderBatches: unknown[][];
+      page: unknown[];
+    }) {
+      const batches = [...rows.orderBatches];
+      h.mockPrisma.agentProposal.findMany.mockImplementation(
+        async (args: FindManyArgs) => {
+          if (args.select?.action_type) return []; // subject search scan
+          if (args.select?.payload_json) return batches.shift() ?? [];
+          if (args.select) return rows.text;
+          return rows.page;
+        },
+      );
+    }
+    const findManyCalls = (): FindManyArgs[] =>
+      h.mockPrisma.agentProposal.findMany.mock.calls.map(
+        (call: [FindManyArgs]) => call[0],
+      );
+    const textSearchWhere = () =>
+      findManyCalls().find(
+        ({ select }: FindManyArgs) =>
+          select && !select.payload_json && !select.action_type,
+      )!.where;
+    const pageWhere = () =>
+      findManyCalls().find(({ select }: FindManyArgs) => !select)!.where;
+
     it('resolves the search to tenant- and site-scoped orders and filters proposals by them', async () => {
       h.mockPrisma.workshopOrder.findMany
         .mockResolvedValueOnce([{ id: 'wo-1' }])
@@ -510,7 +542,7 @@ describe('AgentProposalReadService', () => {
           },
         ]),
       );
-      const where = h.mockPrisma.agentProposal.findMany.mock.calls[0][0].where;
+      const where = textSearchWhere();
       expect(where.tenant_id).toBe(tenantId);
       expect(where.OR).toEqual(
         expect.arrayContaining([
@@ -536,19 +568,18 @@ describe('AgentProposalReadService', () => {
         payload_json: { order_id: 'wo-999' },
       });
       const byText = createMockProposal({ id: 'p-text', createdAt: at(3) });
-      h.mockPrisma.agentProposal.findMany
-        .mockResolvedValueOnce([byText])
-        .mockResolvedValueOnce([byText, unrelated, onOldestOrder])
-        .mockResolvedValueOnce([byText, onOldestOrder]);
+      mockSearchReads({
+        text: [byText],
+        orderBatches: [[byText, unrelated, onOldestOrder]],
+        page: [byText, onOldestOrder],
+      });
 
       const result = await h.reads.listProposals({ q: 'Fleet GmbH' });
 
       expect(
         h.mockPrisma.workshopOrder.findMany.mock.calls[0][0],
       ).not.toHaveProperty('take');
-      expect(
-        h.mockPrisma.agentProposal.findMany.mock.calls[2][0].where,
-      ).toEqual({
+      expect(pageWhere()).toEqual({
         tenant_id: tenantId,
         id: { in: ['p-text', 'p-oldest'] },
       });
@@ -571,11 +602,11 @@ describe('AgentProposalReadService', () => {
         row(2000 - n, n === 0 ? 'wo-1' : 'wo-other'),
       );
       const oldest = row(1, 'wo-1');
-      h.mockPrisma.agentProposal.findMany
-        .mockResolvedValueOnce([])
-        .mockResolvedValueOnce(full)
-        .mockResolvedValueOnce([oldest])
-        .mockResolvedValueOnce([oldest]);
+      mockSearchReads({
+        text: [],
+        orderBatches: [full, [oldest]],
+        page: [oldest],
+      });
 
       const result = await h.reads.listProposals({
         q: 'x',
@@ -583,9 +614,10 @@ describe('AgentProposalReadService', () => {
         cursor: encodeProposalCursor(full[0]),
       });
 
-      expect(
-        h.mockPrisma.agentProposal.findMany.mock.calls[3][0].where,
-      ).toEqual({ tenant_id: tenantId, id: { in: ['p-0001'] } });
+      expect(pageWhere()).toEqual({
+        tenant_id: tenantId,
+        id: { in: ['p-0001'] },
+      });
       expect(result.data.map((p) => p.id)).toEqual(['p-0001']);
       expect(result.next_cursor).toBeNull();
     });
@@ -645,7 +677,7 @@ describe('AgentProposalReadService', () => {
       await h.reads.listProposals({ q: 'Bremsbelag' });
 
       expect(h.mockPrisma.workshopOrder.findMany).not.toHaveBeenCalled();
-      const where = h.mockPrisma.agentProposal.findMany.mock.calls[0][0].where;
+      const where = h.mockPrisma.agentProposal.findMany.mock.lastCall[0].where;
       expect(where.tenant_id).toBe(tenantId);
       expect(where.OR).toEqual(
         expect.arrayContaining([

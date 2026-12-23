@@ -1,4 +1,5 @@
 import { AgentProposalStatus, type Prisma } from '@prisma/client';
+import { vehicleSearchConditions } from '../customer/customer-search-where.js';
 import {
   customerNameTermWhere,
   splitSearchTerms,
@@ -29,9 +30,12 @@ export function buildOrderSearchWhere(
 ): Prisma.WorkshopOrderWhereInput[] {
   const contains = { contains: q, mode: 'insensitive' as const };
   const terms = splitSearchTerms(q);
+  const vehicle = vehicleSearchConditions(q);
   return [
     { order_number: contains },
     { vehicle: { plate: contains } },
+    // Plate without regard to spaces and hyphens, and VIN.
+    ...(vehicle.length > 0 ? [{ vehicle: { OR: vehicle } }] : []),
     ...(terms.length > 0
       ? [{ customer: { AND: terms.map(customerNameTermWhere) } }]
       : []),
@@ -54,10 +58,13 @@ export function isProposalOfOrders(
 
 /**
  * Tenant-independent part of the list filter: status, created range and the
- * search in the proposal's own text. Order matches are added by the caller.
+ * search in the proposal's own text. `subjectMatches` are the customer, vehicle
+ * and invoice conditions of `findSubjectSearchWhere`; order matches are added by
+ * the caller.
  */
 export function buildProposalFilterWhere(
   query: QueryAgentProposalsDto,
+  subjectMatches: readonly Prisma.AgentProposalWhereInput[] = [],
 ): Prisma.AgentProposalWhereInput {
   const where: Prisma.AgentProposalWhereInput = {};
   if (query.status) {
@@ -83,6 +90,7 @@ export function buildProposalFilterWhere(
       ...TEXT_PATHS.map((path) => ({
         payload_json: { path, string_contains: query.q },
       })),
+      ...subjectMatches,
     ];
   }
   return where;

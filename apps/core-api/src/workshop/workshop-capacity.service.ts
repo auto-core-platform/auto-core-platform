@@ -19,6 +19,7 @@ import {
   buildUnassignedCells,
   CAPACITY_DAY_COUNT,
   holdToCapacitySource,
+  splitRowsByMechanic,
   toCapacityOrderRows,
 } from './workshop-capacity.helpers.js';
 import { loadCompletionDays } from './workshop-capacity.finished.js';
@@ -164,6 +165,8 @@ export class WorkshopCapacityService {
             orderBy: { createdAt: 'asc' },
             select: {
               title: true,
+              mechanic_id: true,
+              mechanic: { select: { name: true } },
               line_items: {
                 where: {
                   tenant_id: tenantId,
@@ -239,13 +242,15 @@ export class WorkshopCapacityService {
       (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name),
     );
 
+    // Mechanic figures follow the task's mechanic; bays and days stay per order.
+    const mechanicRows = splitRowsByMechanic(orderRows);
     const mechanics = await loadCapacityMechanics(this.prisma, {
       tenantId,
       siteId,
       dates,
       orderMechanicIds: [
         ...new Set(
-          orderRows
+          mechanicRows
             .map((row) => row.mechanicId)
             .filter((id): id is string => id !== null),
         ),
@@ -285,12 +290,12 @@ export class WorkshopCapacityService {
       mechanics: buildCapacityMechanics({
         mechanics,
         days: dayInputs,
-        orders: orderRows,
+        orders: mechanicRows,
         siteId,
       }),
       unassignedMechanic: buildUnassignedCells({
         days: dayInputs,
-        orders: orderRows,
+        orders: mechanicRows,
         by: 'mechanic',
       }),
     };

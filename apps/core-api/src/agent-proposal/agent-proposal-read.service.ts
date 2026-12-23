@@ -45,6 +45,7 @@ import {
   orderSearchSource,
   type ProposalSource,
 } from './agent-proposal-source.js';
+import { findSubjectSearchWhere } from './agent-proposal-subject-search.js';
 import { toAgentProposalResponseDto } from './agent-proposal-response.mapper.js';
 import { loadSubjectContexts } from './agent-proposal-subject-context.js';
 import { toWorkshopOrderSummary } from './agent-proposal-order-summary.js';
@@ -188,14 +189,28 @@ export class AgentProposalReadService {
     tenantId: string,
     query: QueryAgentProposalsDto,
   ): Promise<ProposalSource> {
-    const orderIds = query.q
-      ? await this.findOrderIdsMatching(tenantId, query.q)
-      : [];
+    const [orderIds, subjectMatches] = query.q
+      ? await Promise.all([
+          this.findOrderIdsMatching(tenantId, query.q),
+          findSubjectSearchWhere(
+            this.prisma,
+            tenantId,
+            query.q,
+            buildProposalFilterWhere({ ...query, q: undefined }),
+          ),
+        ])
+      : [[], []];
     return orderIds.length > 0
-      ? orderSearchSource(this.prisma, tenantId, query, orderIds)
+      ? orderSearchSource(
+          this.prisma,
+          tenantId,
+          query,
+          orderIds,
+          subjectMatches,
+        )
       : filterSource(this.prisma, {
           tenant_id: tenantId,
-          ...buildProposalFilterWhere(query),
+          ...buildProposalFilterWhere(query, subjectMatches),
         });
   }
 

@@ -138,6 +138,8 @@ export const CANONICAL_EN_MESSAGES = {
   RESOURCE_NOT_FOUND: "The record was not found.",
   IDEMPOTENCY_KEY_INVALID: "The Idempotency-Key is invalid. Use 1 to 128 printable characters.",
   IDEMPOTENCY_KEY_REUSED: "This Idempotency-Key was already used with different data.",
+  WARRANTY_CLAIM_IN_USE: "The claim is used by a task or invoice. Unassign it first.",
+  WARRANTY_CLAIM_NOT_DELETABLE: "Only a draft never submitted can be deleted.",
   IDEMPOTENCY_KEY_IN_PROGRESS: "The request with this Idempotency-Key is still running. Please wait a moment.",
   RATE_LIMITED: 'Too many requests. Please try again later.',
   TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
@@ -444,6 +446,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The labor operation description is missing. Enter a description for this row.',
   IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED:
     'The fitment make or model is missing. Enter both values.',
+  IMPORT_LABOR_FITMENT_OVERLAP:
+    'The years overlap another standard time for this operation, model and engine. Separate the year ranges.',
   IMPORT_MILEAGE_INVALID:
     'The mileage is implausible. Enter a value from 0 to 5,000,000 km.',
   IMPORT_MAKE_REQUIRED:
@@ -1027,6 +1031,7 @@ export const CANONICAL_EN_MESSAGES = {
   INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
   CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
   SALES_ORDER_STALE: "The order was changed in the meantime. Check the new version.",
+  SHORTAGE_ALREADY_ORDERED: "{{itemNo}} for {{workshopOrderNumber}} is already ordered ({{orderNumber}}). Your order was not created.",
   VENDOR_BRAND_NOT_SUPPORTED: "Vendor {{vendorName}} does not supply brand {{brandName}} (part {{itemNo}}). Choose another vendor.",
   BANK_ALLOCATION_INVALID_AMOUNT: "The amount must be greater than 0.",
   BANK_ALLOCATION_EXCEEDS_BALANCE: "The amount is higher than the open balance of the invoice.",

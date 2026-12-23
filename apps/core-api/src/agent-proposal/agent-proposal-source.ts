@@ -38,7 +38,7 @@ export function filterSource(
 }
 
 /**
- * Text matches plus the proposals on matching orders. The order ids are compared
+ * Text and subject matches plus the proposals on matching orders. The order ids are compared
  * here: one JSON condition per order exceeds the query parameter limit for a
  * large order history, and a cap would silently drop older proposals.
  */
@@ -47,10 +47,14 @@ export async function orderSearchSource(
   tenantId: string,
   query: QueryAgentProposalsDto,
   orderIds: readonly string[],
+  subjectMatches: readonly Prisma.AgentProposalWhereInput[],
 ): Promise<ProposalSource> {
   const matches = new Map<string, ProposalPosition>();
   const textMatches = await prisma.agentProposal.findMany({
-    where: { tenant_id: tenantId, ...buildProposalFilterWhere(query) },
+    where: {
+      tenant_id: tenantId,
+      ...buildProposalFilterWhere(query, subjectMatches),
+    },
     select: POSITION,
   });
   for (const row of textMatches) matches.set(row.id, row);

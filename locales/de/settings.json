@@ -268,7 +268,8 @@
       "activate": "Aktivieren",
       "inactiveBadge": "Inaktiv",
       "openMapping": "Zuordnung öffnen",
-      "openMappingAria": "Zuordnung öffnen: {{entity}}"
+      "openMappingAria": "Zuordnung öffnen: {{entity}}",
+      "deviatingAt": "{{entity}}: Abweichend, Profil {{account}}"
     },
     "intro": "Erlösgruppen legen USt-Satz und Erlöskonto für Rechnungen fest.",
     "introHint": "Jede neue Gruppe braucht ein Konto im Buchhaltungsprofil jedes Rechtsträgers.",
@@ -284,6 +285,16 @@
       "usage": "{{items}} Artikel und {{rules}} Margenregeln nutzen diese Gruppe. Sie bleiben unverändert, die Gruppe ist aber nicht mehr wählbar.",
       "cancel": "Abbrechen",
       "confirm": "Deaktivieren"
+    },
+    "profileSync": {
+      "apply": "Konto auch im Buchhaltungsprofil ändern: {{names}}",
+      "entity": "{{entity}} (Profil {{account}})",
+      "loading": "Buchhaltungsprofile werden geladen …",
+      "loadFailed": "Profile nicht geladen; sie bleiben unverändert.",
+      "saveFailed": "Gruppe gespeichert, Profil nicht geändert: {{names}}",
+      "blocked": "Buchhaltungsprofil bleibt unverändert.",
+      "blockedHintLabel": "Hinweis zum Buchhaltungsprofil",
+      "blockedHint": "Rechnungen buchen auf das Konto im Buchhaltungsprofil. Bitte einen Admin, es dort zu ändern."
     }
   },
   "brands": {
