@@ -529,7 +529,7 @@ for (const viewport of [
 
         const review = page.getByTestId('auto-closed-review')
         const confirm = review.getByRole('button', { name: 'Stimmt so' })
-        expect((await confirm.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+        await expect.poll(async () => (await confirm.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
         await expectNoPageScroll(page)
         await attach(page, testInfo, `attendance-review-confirm-offered-de-${w}`)
         await confirm.click()
