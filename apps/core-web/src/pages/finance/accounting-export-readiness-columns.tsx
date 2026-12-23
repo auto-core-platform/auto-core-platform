@@ -4,8 +4,12 @@ import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { AccountingExportReadinessDocument } from '@/api/useAccountingExportReadiness'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { csvDecimal } from '@/lib/csv'
 import { formatCurrency, formatDateShort } from '@/lib/format'
 import { BlockerActionLink, useWhatToDoTexts } from './accounting-export-readiness-actions'
+
+/** Readiness documents carry no currency of their own; every amount is booked in euros. */
+const GROSS_CURRENCY = 'EUR'
 
 const formatDate = (value: string) => formatDateShort(value, { timeZone: 'UTC' })
 
@@ -95,7 +99,16 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
       },
       {
         id: 'gross',
-        meta: { mobile: 'trailing' },
+        // Excel (de) sums the CSV only as plain numbers, so the amount and its currency are separate cells.
+        meta: {
+          mobile: 'trailing',
+          csv: {
+            parts: [
+              { id: 'gross', header: t('accountingExportReadiness.grossColumn') },
+              { id: 'currency', header: t('legacyOpenItems.csv.currency') },
+            ],
+          },
+        },
         accessorFn: (row) => Number(row.grossTotal ?? 0),
         header: ({ column }) => (
           <DataTableColumnHeader
@@ -107,6 +120,8 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
         cell: ({ row }) => (
           <div className="text-right tabular-nums">
             {row.original.grossTotal === null ? <span className="max-md:hidden">{missing}</span> : formatCurrency(row.original.grossTotal)}
+            <span hidden data-csv-part="gross" data-csv-value={csvDecimal(row.original.grossTotal)} />
+            <span hidden data-csv-part="currency" data-csv-value={row.original.grossTotal === null ? '' : GROSS_CURRENCY} />
           </div>
         ),
       },
