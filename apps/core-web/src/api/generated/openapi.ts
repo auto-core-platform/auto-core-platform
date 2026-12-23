@@ -22226,6 +22226,23 @@ export interface components {
             /** @description Tasks paused because this punch closed the open labor entries. */
             pausedTasks?: components["schemas"]["PausedTaskDto"][];
         };
+        AttendanceShiftSliceDto: {
+            /**
+             * Format: date-time
+             * @description Clock-in, or the start of the day for a shift over midnight
+             */
+            startAt: string;
+            /**
+             * Format: date-time
+             * @description Clock-out, or the end of the day for a shift over midnight; null while running or never closed
+             */
+            endAt: string | null;
+            workMinutes: number;
+            pauseMinutes: number;
+            doctorMinutes: number;
+            /** @description The shift is still open today */
+            running: boolean;
+        };
         AttendanceDayTotalsDto: {
             /** Format: uuid */
             employeeId: string;
@@ -22234,6 +22251,7 @@ export interface components {
              * @example 2026-12-08
              */
             day: string;
+            shifts: components["schemas"]["AttendanceShiftSliceDto"][];
             /** @description Minutes worked on this local day */
             workMinutes: number;
             /** @description Minutes on break on this local day */

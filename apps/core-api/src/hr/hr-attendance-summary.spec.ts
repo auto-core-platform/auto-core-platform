@@ -195,6 +195,7 @@ describe('summarizeAttendanceDays (AUT-2997)', () => {
     expect(result).toEqual([
       {
         day: '2026-12-08',
+        shifts: [expect.objectContaining({ workMinutes: 120 })],
         workMinutes: 120,
         pauseMinutes: 0,
         doctorMinutes: 0,
@@ -202,6 +203,7 @@ describe('summarizeAttendanceDays (AUT-2997)', () => {
       },
       {
         day: '2026-12-09',
+        shifts: [expect.objectContaining({ workMinutes: 330 })],
         workMinutes: 330,
         pauseMinutes: 30,
         doctorMinutes: 0,
@@ -258,5 +260,84 @@ describe('summarizeAttendanceDays (AUT-2997)', () => {
         NOW,
       ),
     ).toEqual([]);
+  });
+});
+
+describe('summarizeAttendanceDays shifts (AUT-3016)', () => {
+  const day = {
+    day: '2026-12-09',
+    start: new Date('2026-12-08T23:00:00Z'),
+    end: new Date('2026-12-09T23:00:00Z'),
+  };
+  const at = (type: (typeof T)[keyof typeof T], iso: string) => ({
+    type,
+    occurredAt: new Date(iso),
+  });
+  const LATER = new Date('2026-12-20T10:00:00Z');
+  const span = (s: { startAt: Date; endAt: Date | null }) =>
+    (s.endAt!.getTime() - s.startAt.getTime()) / 60000;
+
+  it('lists two shifts of one day, each with end - start = work + break + doctor, despite seconds', () => {
+    const [result] = summarizeAttendanceDays(
+      [
+        at(T.CLOCK_IN, '2026-12-09T05:00:40Z'),
+        at(T.PAUSE, '2026-12-09T08:00:20Z'),
+        at(T.CLOCK_IN, '2026-12-09T08:30:10Z'),
+        at(T.CLOCK_OUT, '2026-12-09T12:00:05Z'),
+        at(T.CLOCK_IN, '2026-12-09T13:00:59Z'),
+        at(T.DOCTOR, '2026-12-09T15:00:00Z'),
+        at(T.CLOCK_OUT, '2026-12-09T22:00:00Z'),
+      ],
+      [day],
+      LATER,
+    );
+    expect(result.shifts).toEqual([
+      expect.objectContaining({ workMinutes: 390, pauseMinutes: 30 }),
+      expect.objectContaining({ workMinutes: 120, doctorMinutes: 420 }),
+    ]);
+    for (const s of result.shifts) {
+      expect(span(s)).toBe(s.workMinutes + s.pauseMinutes + s.doctorMinutes);
+    }
+    expect(result.workMinutes).toBe(510);
+  });
+
+  it('marks the open shift of today as running without an end', () => {
+    const [result] = summarizeAttendanceDays(
+      [at(T.CLOCK_IN, '2026-12-09T05:00:00Z')],
+      [day],
+      new Date('2026-12-09T09:00:30Z'),
+    );
+    expect(result.shifts).toEqual([
+      expect.objectContaining({ endAt: null, running: true, workMinutes: 240 }),
+    ]);
+  });
+
+  it('keeps a never closed past shift without end and not running', () => {
+    const [result] = summarizeAttendanceDays(
+      [at(T.CLOCK_IN, '2026-12-09T05:00:00Z')],
+      [day],
+      LATER,
+    );
+    expect(result.shifts).toEqual([
+      expect.objectContaining({ endAt: null, running: false, workMinutes: 0 }),
+    ]);
+  });
+
+  it('cuts a shift over midnight at both day borders', () => {
+    const [result] = summarizeAttendanceDays(
+      [
+        at(T.CLOCK_IN, '2026-12-08T21:00:00Z'),
+        at(T.CLOCK_OUT, '2026-12-10T01:00:00Z'),
+      ],
+      [day],
+      LATER,
+    );
+    expect(result.shifts).toEqual([
+      expect.objectContaining({
+        startAt: day.start,
+        endAt: day.end,
+        workMinutes: 1440,
+      }),
+    ]);
   });
 });

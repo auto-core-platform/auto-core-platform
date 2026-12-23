@@ -360,7 +360,7 @@
     "month": {
       "title": "Monthly report",
       "hintLabel": "Monthly report hint",
-      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to open the day for correction. The CSV export has every day per employee with a total row. Shifts across midnight are counted per calendar day.",
+      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to open the day for correction. The CSV export has every shift per employee with a total row. Shifts across midnight are counted per calendar day. Running days count towards the total only after clocking out.",
       "export": "Export CSV",
       "workDays": "Work days",
       "incompleteDays": "Incomplete",
@@ -371,7 +371,8 @@
         "out": "Out",
         "status": "Status",
         "total": "Total",
-        "incomplete": "Incomplete"
+        "incomplete": "Incomplete",
+        "running": "still running"
       },
       "unknownEmployee": "Former employee"
     },

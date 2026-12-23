@@ -72190,6 +72190,43 @@
           "event"
         ]
       },
+      "AttendanceShiftSliceDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Clock-in, or the start of the day for a shift over midnight"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Clock-out, or the end of the day for a shift over midnight; null while running or never closed"
+          },
+          "workMinutes": {
+            "type": "number"
+          },
+          "pauseMinutes": {
+            "type": "number"
+          },
+          "doctorMinutes": {
+            "type": "number"
+          },
+          "running": {
+            "type": "boolean",
+            "description": "The shift is still open today"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt",
+          "workMinutes",
+          "pauseMinutes",
+          "doctorMinutes",
+          "running"
+        ]
+      },
       "AttendanceDayTotalsDto": {
         "type": "object",
         "properties": {
@@ -72201,6 +72238,12 @@
             "type": "string",
             "format": "date",
             "example": "2026-12-08"
+          },
+          "shifts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceShiftSliceDto"
+            }
           },
           "workMinutes": {
             "type": "number",
@@ -72222,6 +72265,7 @@
         "required": [
           "employeeId",
           "day",
+          "shifts",
           "workMinutes",
           "pauseMinutes",
           "doctorMinutes",

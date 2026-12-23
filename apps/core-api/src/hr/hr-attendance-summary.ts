@@ -65,8 +65,66 @@ export function summarizeAttendanceDay(
 
 export type AttendanceDayWindow = { day: string; start: Date; end: Date };
 
+/** One shift (CLOCK_IN up to CLOCK_OUT, with its breaks) cut to one local day. */
+export type AttendanceShiftSlice = {
+  startAt: Date;
+  /** Null while the shift runs or when a past shift was never closed. */
+  endAt: Date | null;
+  workMinutes: number;
+  pauseMinutes: number;
+  doctorMinutes: number;
+  running: boolean;
+};
+
+const toMinute = (at: Date): Date =>
+  new Date(Math.floor(at.getTime() / 60000) * 60000);
+
+/** Same interval rule as `summarizeAttendanceDay`, grouped per shift. `sorted` and `now` are whole minutes. */
+function sliceShifts(
+  sorted: readonly SummaryEvent[],
+  now: Date,
+  start: Date,
+  end: Date,
+): AttendanceShiftSlice[] {
+  const nowInDay = now >= start && now < end;
+  const shifts: AttendanceShiftSlice[] = [];
+  let current: AttendanceShiftSlice | null = null;
+  sorted.forEach((event, index) => {
+    const bucket = BUCKET_BY_START[event.type];
+    if (!bucket) {
+      if (current) shifts.push(current);
+      current = null;
+      return;
+    }
+    const next = sorted[index + 1];
+    const from = new Date(
+      Math.max(event.occurredAt.getTime(), start.getTime()),
+    );
+    if (from >= end || (next && next.occurredAt <= start)) return;
+    if (!next && !nowInDay && event.occurredAt < start) return;
+    const openEnd = nowInDay ? now : from;
+    const to = new Date(
+      Math.min((next?.occurredAt ?? openEnd).getTime(), end.getTime()),
+    );
+    current ??= {
+      startAt: from,
+      endAt: null,
+      workMinutes: 0,
+      pauseMinutes: 0,
+      doctorMinutes: 0,
+      running: false,
+    };
+    current[`${bucket}Minutes`] += wholeMinutes(to.getTime() - from.getTime());
+    current.endAt = next ? to : null;
+    current.running = !next && nowInDay;
+  });
+  if (current) shifts.push(current);
+  return shifts;
+}
+
 export type AttendanceDayTotals = {
   day: string;
+  shifts: AttendanceShiftSlice[];
   workMinutes: number;
   pauseMinutes: number;
   doctorMinutes: number;
@@ -77,19 +135,21 @@ export type AttendanceDayTotals = {
 /**
  * Day totals of one employee for several local days (AUT-2997): the same rule as `summarizeAttendanceDay`, applied
  * per day over one event list (including carry-in and the first event after the range). Days without any event
- * and without counted minutes are left out.
+ * and without counted minutes are left out. Times count in whole minutes, so the day is the exact sum of its shifts
+ * and every shift satisfies end - start = work + break + doctor (AUT-3016).
  */
 export function summarizeAttendanceDays(
   events: readonly SummaryEvent[],
   days: readonly AttendanceDayWindow[],
   now: Date,
 ): AttendanceDayTotals[] {
-  const sorted = [...events].sort(
-    (a, b) => a.occurredAt.getTime() - b.occurredAt.getTime(),
-  );
+  const sorted = events
+    .map((e) => ({ type: e.type, occurredAt: toMinute(e.occurredAt) }))
+    .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
+  const minuteNow = toMinute(now);
   const out: AttendanceDayTotals[] = [];
   for (const { day, start, end } of days) {
-    const summary = summarizeAttendanceDay(sorted, now, start, end);
+    const summary = summarizeAttendanceDay(sorted, minuteNow, start, end);
     const hasEvent = sorted.some(
       (e) =>
         e.occurredAt.getTime() >= start.getTime() &&
@@ -104,9 +164,11 @@ export function summarizeAttendanceDays(
     const last = lastUntilEnd[lastUntilEnd.length - 1];
     const hasLater = sorted.length > lastUntilEnd.length;
     const nowInDay =
-      now.getTime() >= start.getTime() && now.getTime() < end.getTime();
+      minuteNow.getTime() >= start.getTime() &&
+      minuteNow.getTime() < end.getTime();
     out.push({
       day,
+      shifts: sliceShifts(sorted, minuteNow, start, end),
       workMinutes: summary.workMinutes,
       pauseMinutes: summary.pauseMinutes,
       doctorMinutes: summary.doctorMinutes,
