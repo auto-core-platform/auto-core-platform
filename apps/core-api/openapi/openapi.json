@@ -16361,6 +16361,76 @@
         ]
       }
     },
+    "/api/vehicle-purchases/{id}/reversal": {
+      "get": {
+        "operationId": "VehiclePurchaseController_getReversalStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePurchaseReversalStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/reverse": {
+      "post": {
+        "operationId": "VehiclePurchaseController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseVehiclePurchaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePurchaseReversalStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
     "/api/vehicle-purchases/{id}/cancel": {
       "post": {
         "operationId": "VehiclePurchaseController_cancel",
@@ -59529,6 +59599,56 @@
             "description": "Confirms that year, make and model of the known vehicle are overwritten by the purchase data."
           }
         }
+      },
+      "VehiclePurchaseReversalStatusDto": {
+        "type": "object",
+        "properties": {
+          "purchaseId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "RECEIVED",
+              "CANCELLED"
+            ]
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "blockedCode": {
+            "type": "string",
+            "enum": [
+              "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED",
+              "VEHICLE_PURCHASE_REVERSAL_TRADE_IN",
+              "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD",
+              "VEHICLE_PURCHASE_REVERSAL_IN_PREP",
+              "VEHICLE_PURCHASE_REVERSAL_RESERVED",
+              "FISCAL_PERIOD_LOCKED"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "purchaseId",
+          "status",
+          "eligible",
+          "blockedCode"
+        ]
+      },
+      "ReverseVehiclePurchaseDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the purchase is cancelled."
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "CreateVehicleSaleDto": {
         "type": "object",

@@ -748,10 +748,7 @@ export class VehicleStockQueryService {
         ...toGewaehrleistungReadFields(sale, viennaIsoDay(new Date())),
       })),
       // Only the current stock cycle counts, as at sale finalize (AUT-2946).
-      cost_basis: costBasisOfCurrentCycle(
-        vehicle.ledger_entries,
-        vehicle.stock_received_at,
-      ),
+      cost_basis: costBasisOfCurrentCycle(vehicle.ledger_entries),
     };
   }
 

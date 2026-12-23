@@ -241,6 +241,16 @@ export const CANONICAL_EN_MESSAGES = {
     'No rule is configured for contracts before 01/01/2022.',
   GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER:
     'Shortening the statutory warranty period requires a consumer purchase.',
+  VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED:
+    "Only a received vehicle purchase can be cancelled.",
+  VEHICLE_PURCHASE_REVERSAL_TRADE_IN:
+    "A trade-in purchase belongs to its vehicle sale and is changed there.",
+  VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD:
+    "The vehicle was sold or has left stock. The purchase can no longer be cancelled.",
+  VEHICLE_PURCHASE_REVERSAL_IN_PREP:
+    "Please finish the stock preparation of the vehicle first.",
+  VEHICLE_PURCHASE_REVERSAL_RESERVED:
+    "Please release the reservation of the vehicle first.",
   VEHICLE_SALE_REVERSAL_NOT_INVOICED:
     "Only an invoiced vehicle sale can be taken back.",
   VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED:
