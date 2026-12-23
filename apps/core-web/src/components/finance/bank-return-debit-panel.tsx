@@ -101,7 +101,7 @@ function ReturnDebitActions({
     ? null
     : t(noPayment ? 'bankReconciliation.returnDebit.noPayment' : 'bankReconciliation.returnDebit.pickPayment')
   return (
-    <div className="flex flex-col items-end gap-1 border-t border-border pt-4">
+    <div className="flex flex-col items-end gap-1 border-t border-border pt-4 lg:sticky lg:bottom-0 lg:bg-card lg:pb-4">
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           variant="outline"

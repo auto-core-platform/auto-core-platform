@@ -24,6 +24,7 @@ import {
 import { InfiniteListRefreshNotice } from '@/components/list/InfiniteListRefreshNotice'
 import { DuplicateRecordedTransferDialog } from '@/components/finance/bank-recorded-transfers'
 import { BankDetailSlot } from '@/components/finance/bank-detail-slot'
+import { BankDetailColumn, BankListColumn, BankWorkspace } from '@/components/finance/bank-workspace'
 import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { IgnoredKindFilter } from '@/components/finance/bank-ignored-info'
 import { useBankReconciliationReview } from './useBankReconciliationReview'
@@ -49,7 +50,7 @@ function OpenSummary({ summary }: { summary: BankTransactionSummary | undefined 
   const { t } = useTranslation('finance')
   if (!summary) return null
   return (
-    <p className="mb-4 text-sm font-medium" data-testid="bank-open-summary">
+    <p className="mb-4 text-sm font-medium lg:mb-2" data-testid="bank-open-summary">
       {t('bankReconciliation.openSummary', {
         count: summary.unmatchedCount,
         amount: formatCurrency(Number(summary.unmatchedOpenAmount)),
@@ -114,7 +115,7 @@ export default function BankReconciliationPage() {
   const referencedInvoices = review.suggestionsQuery.data?.referencedInvoices ?? []
 
   return (
-    <div className="space-y-6 pb-20 sm:pb-0">
+    <div className="space-y-6 pb-20 sm:pb-0 lg:space-y-3" data-bank-page>
       <PageHeader
         className="mb-0"
         title={t('bankReconciliation.title')}
@@ -181,7 +182,7 @@ export default function BankReconciliationPage() {
         <StatusTabs summary={review.summary} />
 
         {STATUS_TABS.map((status) => (
-          <TabsContent key={status} value={status} className="mt-6">
+          <TabsContent key={status} value={status} className="mt-6 lg:mt-3">
             {review.statusFilter === status && !review.filterState.periodReversed ? (
               <>
               <TabIntro
@@ -190,8 +191,8 @@ export default function BankReconciliationPage() {
                 ignoredKind={review.ignoredKind}
                 onIgnoredKindChange={review.setIgnoredKind}
               />
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <div className="min-w-0 space-y-3 lg:col-span-5">
+              <BankWorkspace compact={compact}>
+                <BankListColumn selectedId={review.selectedTx?.id ?? null}>
                   <InfiniteListRefreshNotice queryKey={review.transactionsQueryKey} />
                   <TransactionListPane
                     transactions={review.transactions}
@@ -208,9 +209,12 @@ export default function BankReconciliationPage() {
                     onUploadClick={triggerUpload}
                     showAccount={accountIbans.length > 1}
                   />
-                </div>
+                </BankListColumn>
 
-                <div className="min-w-0 lg:col-span-7">
+                <BankDetailColumn
+                  transactionId={review.selectedTx?.id ?? null}
+                  suggestionIndex={review.selectedSuggestionIndex}
+                >
                   <BankDetailSlot
                     compact={compact}
                     open={review.detailOpen}
@@ -246,8 +250,8 @@ export default function BankReconciliationPage() {
                     isUndoing={review.isUndoing}
                   />
                   </BankDetailSlot>
-                </div>
-              </div>
+                </BankDetailColumn>
+              </BankWorkspace>
               </>
             ) : null}
           </TabsContent>
