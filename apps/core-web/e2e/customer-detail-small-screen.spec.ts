@@ -42,9 +42,6 @@ async function mockDetail(page: Page, openOrders = true) {
   });
 }
 
-const shot = async (page: Page, testInfo: import('@playwright/test').TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
-
 for (const viewport of [
   { width: 390, height: 844 },
   { width: 768, height: 1024 },
@@ -67,7 +64,7 @@ for (const viewport of [
       }
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
       await expectNoPageScroll(page);
-      await shot(page, testInfo, `customer-detail-tabs-first-de-${width}`);
+      await testInfo.attach(`customer-detail-tabs-first-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     test('WHEN ?tab=orders is opened THEN the open order is in view', async ({ page }, testInfo) => {
@@ -75,7 +72,7 @@ for (const viewport of [
       await page.goto(`/customers/${CUSTOMER_ID}?tab=orders`);
 
       await expect(page.getByText('WO-2026-0007')).toBeInViewport();
-      await shot(page, testInfo, `customer-detail-tab-orders-in-view-de-${width}`);
+      await testInfo.attach(`customer-detail-tab-orders-in-view-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     test('WHEN ?tab=orders has no open order THEN the empty state is in view', async ({ page }, testInfo) => {
@@ -83,7 +80,7 @@ for (const viewport of [
       await page.goto(`/customers/${CUSTOMER_ID}?tab=orders`);
 
       await expect(page.getByText(DE_CUSTOMERS.detail.tables.noActiveOrders)).toBeInViewport();
-      await shot(page, testInfo, `customer-detail-tab-orders-empty-de-${width}`);
+      await testInfo.attach(`customer-detail-tab-orders-empty-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     test('WHEN the contact card is read THEN phone, e-mail and address show and the rest opens with "Mehr"', async ({ page }, testInfo) => {
@@ -130,6 +127,6 @@ test.describe('Customer detail desktop (AUT-2837) 1440px', () => {
     const tabsBox = (await page.getByRole('tablist').boundingBox())!;
     expect(cardBox.x + cardBox.width).toBeLessThan(tabsBox.x);
     await expectNoPageScroll(page);
-    await shot(page, testInfo, 'customer-detail-desktop-unchanged-de-1440');
+    await testInfo.attach('customer-detail-desktop-unchanged-de-1440', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
