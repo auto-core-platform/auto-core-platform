@@ -191,6 +191,15 @@ function useLatestMutations() {
   return ref
 }
 
+/**
+ * Whether the autosave may send the form. Stable between renders: `triggerAutoSave` changes with it, and the autosave
+ * effect would then send a failed save again after every status change, about once a second. It changes once, when the
+ * new order is stored: lines that were removed while the create was running are sent then.
+ */
+function useShouldSave(isStored: boolean, isHeld?: () => boolean) {
+  return useCallback((snapshot: SalesOrderForm) => !isHeld?.() && canSave(snapshot, isStored), [isHeld, isStored])
+}
+
 /** Debounced draft autosave for the sales order form, plus the "done" navigation. */
 export function useSalesOrderDraft(
   form: UseFormReturn<SalesOrderForm>,
@@ -228,16 +237,9 @@ export function useSalesOrderDraft(
   const saveDraft = useSerializedSave(saveDraftNow)
   const discardOnLeave = useSaveOnLeave(form, existingOrderId, saveDraft)
 
-  // Stable between renders: `triggerAutoSave` changes with it, and the autosave effect would then send a failed save
-  // again after every status change, about once a second. It changes once, when the new order is stored: lines that
-  // were removed while the create was running are sent then.
-  const shouldSave = useCallback(
-    (snapshot: SalesOrderForm) => !isHeld?.() && canSave(snapshot, isStored),
-    [isHeld, isStored],
-  )
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
-    shouldSave,
+    shouldSave: useShouldSave(isStored, isHeld),
     // useSaveOnLeave saves a stored order; a new one is only created or discarded by the user.
     saveOnLeave: false,
   })
