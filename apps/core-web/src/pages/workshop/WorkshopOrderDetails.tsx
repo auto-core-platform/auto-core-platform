@@ -71,7 +71,7 @@ export function WorkshopOrderDetails() {
 
   if (isLoading) return <OrderLoading />;
   if (!order) return <OrderNotFound />;
-  return <WorkshopOrderView order={order} />;
+  return <WorkshopOrderView key={order.id} order={order} />;
 }
 
 /** The vehicle check-in page while the check-in can still be done (Annahme, In Bearbeitung); null otherwise. */

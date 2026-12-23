@@ -5,8 +5,10 @@ import { OrderPickupField } from './OrderPickupField'
 import * as workshopApi from '@/api/workshop'
 import { deWorkshop } from '@/test/de-workshop'
 import type { WorkshopOrder } from '@/api/types'
+import { openOrderConflictView } from '../order-field-conflict-store'
 
 vi.mock('@/api/workshop')
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
   return { useAccess: () => accessForRole('SALES') }
@@ -57,6 +59,7 @@ describe('OrderPickupField (AUT-1962)', () => {
     const mutateAsync = vi.fn().mockRejectedValueOnce(stale).mockResolvedValue({})
     mockUpdate(mutateAsync)
     vi.mocked(workshopApi.fetchLatestWorkshopOrder).mockResolvedValue(order('2026-12-12T13:00:00.000Z'))
+    const leavePage = openOrderConflictView('o1')
     render(<OrderPickupField order={order('2026-12-10T16:00:00.000Z')} canEdit />)
     fireEvent.click(screen.getByTestId('order-pickup-trigger'))
     fireEvent.change(await screen.findByLabelText(op.label), { target: { value: '2026-12-11T09:30' } })
@@ -74,6 +77,23 @@ describe('OrderPickupField (AUT-1962)', () => {
         pickupPromisedAt: '2026-12-11T08:30:00.000Z',
         expectedPickupPromisedAt: '2026-12-12T13:00:00.000Z',
       }),
+    )
+    leavePage()
+  })
+
+  it('says so when the page was left before the 409 arrived (AUT-4018)', async () => {
+    let refuse!: (reason: unknown) => void
+    mockUpdate(vi.fn().mockReturnValue(new Promise((_resolve, reject) => (refuse = reject))))
+    vi.mocked(workshopApi.fetchLatestWorkshopOrder).mockResolvedValue(order('2026-12-12T13:00:00.000Z'))
+    const view = render(<OrderPickupField order={order('2026-12-10T16:00:00.000Z')} canEdit />)
+    fireEvent.click(screen.getByTestId('order-pickup-trigger'))
+    fireEvent.click(await screen.findByRole('button', { name: op.save }))
+    view.unmount()
+
+    refuse(Object.assign(new Error('stale'), { status: 409, data: { code: 'WORKSHOP_ORDER_FIELD_STALE' } }))
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ duration: Infinity })),
     )
   })
 

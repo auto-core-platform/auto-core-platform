@@ -1292,7 +1292,8 @@
     "fieldLabels": {
       "notes": "Interne Notizen",
       "reportedIssue": "Gemeldetes Problem",
-      "priority": "Priorität"
+      "priority": "Priorität",
+      "pickupPromisedAt": "Abholung zugesagt"
     },
     "undoNotes": {
       "action": "Rückgängig"
@@ -1338,7 +1339,10 @@
       "empty": "Leer",
       "keepTheirs": "Meine verwerfen",
       "saveMine": "Meine speichern",
-      "saveBoth": "Beide übernehmen"
+      "saveBoth": "Beide übernehmen",
+      "unsaved": "{{record}}: {{field}} nicht gespeichert",
+      "open": "Öffnen",
+      "saved": "Gespeichert"
     }
   },
   "estimateSend": {

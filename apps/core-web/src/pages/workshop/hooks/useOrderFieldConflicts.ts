@@ -1,29 +1,40 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import { fetchLatestWorkshopOrder } from '@/api/workshop'
+import type { WorkshopOrder } from '@/api/types'
 import { getErrorCode } from '@/lib/error-utils'
 import { ORDER_FIELD_STALE_CODE, readOrderField, type OrderFieldConflict } from '../order-field-conflict'
+import { openOrderConflictView, removeOrderFieldConflict, useStoredOrderFieldConflicts } from '../order-field-conflict-store'
+import { useReportOrderFieldConflict } from './useReportOrderFieldConflict'
 
-/** Refused saves waiting for a decision; every own value is kept until the user chooses (AUT-4018). */
-export function useOrderFieldConflicts(orderId: string) {
-  const [conflicts, setConflicts] = useState<OrderFieldConflict[]>([])
+/** Refused saves of this order; every own value is kept until the user chooses (AUT-4018). */
+export function useOrderFieldConflicts(order: Pick<WorkshopOrder, 'id' | 'order_number'>) {
+  const orderId = order.id
+  const conflicts = useStoredOrderFieldConflicts(orderId)
+  const report = useReportOrderFieldConflict(order)
 
-  /** True when the error was a concurrent change and is handled here; other errors belong to the caller. */
-  const capture = useCallback(
-    async (error: unknown, edit: Omit<OrderFieldConflict, 'theirs'>): Promise<boolean> => {
-      if (getErrorCode(error) !== ORDER_FIELD_STALE_CODE) return false
-      const theirs = readOrderField(await fetchLatestWorkshopOrder(orderId), edit.field)
-      // Already stored as typed (e.g. a repeated request): nothing to decide.
-      if (theirs !== edit.mine) {
-        setConflicts((current) => [...current.filter((conflict) => conflict.field !== edit.field), { ...edit, theirs }])
-      }
-      return true
-    },
+  useEffect(() => openOrderConflictView(orderId), [orderId])
+
+  /**
+   * True when the error was a concurrent change and is kept here. False leaves it to the caller's failure message,
+   * also when the new version cannot be loaded.
+   */
+  const capture = async (error: unknown, edit: Omit<OrderFieldConflict, 'theirs'>): Promise<boolean> => {
+    if (getErrorCode(error) !== ORDER_FIELD_STALE_CODE) return false
+    let theirs: string | null
+    try {
+      theirs = readOrderField(await fetchLatestWorkshopOrder(orderId), edit.field)
+    } catch {
+      return false
+    }
+    // Already stored as typed (e.g. a repeated request): nothing to decide.
+    if (theirs !== edit.mine) report({ ...edit, theirs })
+    return true
+  }
+
+  const close = useCallback(
+    (field: OrderFieldConflict['field']) => removeOrderFieldConflict(orderId, field),
     [orderId],
   )
-
-  const close = useCallback((field: OrderFieldConflict['field']) => {
-    setConflicts((current) => current.filter((conflict) => conflict.field !== field))
-  }, [])
 
   return { conflicts, capture, close }
 }

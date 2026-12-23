@@ -1292,7 +1292,8 @@
     "fieldLabels": {
       "notes": "Internal notes",
       "reportedIssue": "Reported issue",
-      "priority": "Priority"
+      "priority": "Priority",
+      "pickupPromisedAt": "Pickup promised"
     },
     "undoNotes": {
       "action": "Undo"
@@ -1338,7 +1339,10 @@
       "empty": "Empty",
       "keepTheirs": "Discard mine",
       "saveMine": "Save mine",
-      "saveBoth": "Keep both"
+      "saveBoth": "Keep both",
+      "unsaved": "{{record}}: {{field}} not saved",
+      "open": "Open",
+      "saved": "Saved"
     }
   },
   "estimateSend": {

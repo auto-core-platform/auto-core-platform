@@ -6,6 +6,10 @@ import { accessForRole } from '@/access/test-access'
 import * as workshopApi from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
 import { useWorkshopOrderActions } from './useWorkshopOrderActions'
+import { removeOrderFieldConflict } from '../order-field-conflict-store'
+
+const navigate = vi.fn()
+vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }))
 
 vi.mock('@/lib/toast-actions', () => ({ toastSuccessWithUndo: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }))
@@ -23,6 +27,7 @@ describe('useWorkshopOrderActions concurrent change (AUT-4018)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    for (const field of ['notes', 'reportedIssue', 'priority'] as const) removeOrderFieldConflict(order.id, field)
     mutateAsync.mockReset().mockRejectedValueOnce(stale).mockResolvedValue(stored({}))
     vi.mocked(workshopApi.useUpdateWorkshopOrderNotes).mockReturnValue({
       mutateAsync,
@@ -65,7 +70,7 @@ describe('useWorkshopOrderActions concurrent change (AUT-4018)', () => {
   it('sends nothing when the colleague version is kept', async () => {
     const { result } = await refusedSave()
 
-    await act(async () => result.current.resolveConflict(result.current.conflicts[0]!, null))
+    await act(async () => result.current.resolveConflict(result.current.conflicts[0]!, undefined))
 
     expect(mutateAsync).toHaveBeenCalledTimes(1)
     expect(result.current.conflicts).toEqual([])
@@ -100,5 +105,66 @@ describe('useWorkshopOrderActions concurrent change (AUT-4018)', () => {
     expect(result.current.conflicts).toEqual([{ field: 'priority', base: null, mine: 'HIGH', theirs: 'URGENT' }])
     await act(async () => result.current.resolveConflict(result.current.conflicts[0]!, 'HIGH'))
     expect(mutateAsync).toHaveBeenLastCalledWith({ id: 'order-1', priority: 'HIGH', expectedPriority: 'URGENT' })
+  })
+
+  it('says so after the page was left before the 409 arrived, and keeps the own text for the return', async () => {
+    let refuse!: (reason: unknown) => void
+    mutateAsync.mockReset().mockReturnValue(new Promise((_resolve, reject) => (refuse = reject)))
+    const page = renderHook(() => useWorkshopOrderActions(order, false))
+    await act(async () => {
+      await page.result.current.saveReportedIssue('Bremsen Auspuff', 'Bremsen')
+    })
+    page.unmount()
+
+    await act(async () => refuse(stale))
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'orderDetail.conflict.unsaved',
+      expect.objectContaining({ duration: Infinity, action: expect.objectContaining({ label: 'orderDetail.conflict.open' }) }),
+    )
+    const options = vi.mocked(toast.error).mock.calls[0]![1] as unknown as { action: { onClick: () => void } }
+    options.action.onClick()
+    expect(navigate).toHaveBeenCalledWith('/workshop/orders/order-1')
+    const back = renderHook(() => useWorkshopOrderActions(order, false))
+    expect(back.result.current.conflicts).toEqual([expect.objectContaining({ mine: 'Bremsen Auspuff' })])
+  })
+
+  it('keeps the first starting value when a second edit of the field is refused too', async () => {
+    mutateAsync.mockReset().mockRejectedValue(stale)
+    const { result } = renderHook(() => useWorkshopOrderActions(order, false))
+
+    await act(async () => {
+      await result.current.saveReportedIssue('Bremsen Auspuff', 'Bremsen')
+    })
+    await act(async () => {
+      await result.current.saveReportedIssue('Bremsen Auspuff Licht', 'Bremsen Auspuff')
+    })
+
+    expect(result.current.conflicts).toEqual([expect.objectContaining({ base: 'Bremsen', mine: 'Bremsen Auspuff Licht' })])
+  })
+
+  it('shows the priority failure message when the new version cannot be loaded', async () => {
+    vi.mocked(workshopApi.fetchLatestWorkshopOrder).mockRejectedValue(new Error('offline'))
+    const { result } = renderHook(() => useWorkshopOrderActions(order, false))
+
+    await act(async () => {
+      await result.current.savePriority('HIGH')
+    })
+
+    expect(toast.error).toHaveBeenCalledWith('orderDetail.toast.prioritySaveFailed')
+    expect(result.current.conflicts).toEqual([])
+  })
+
+  it('saves or clears a pickup time kept from a closed editor', async () => {
+    const { result } = renderHook(() => useWorkshopOrderActions(order, false))
+    const theirs = '2026-01-02T10:00:00.000Z'
+    mutateAsync.mockReset().mockResolvedValue(stored({}))
+
+    await act(async () =>
+      result.current.resolveConflict({ field: 'pickupPromisedAt', base: null, mine: null, theirs }, null),
+    )
+
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'order-1', pickupPromisedAt: null, expectedPickupPromisedAt: theirs })
+    expect(toast.success).toHaveBeenCalledWith('orderDetail.conflict.saved')
   })
 })

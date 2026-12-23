@@ -31,6 +31,8 @@ vi.mock('@/features/interaction/use-run-workshop-order-notes-undo', () => ({
   useRunWorkshopOrderNotesUndo: vi.fn(),
 }))
 
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,

@@ -18,7 +18,7 @@ export function OrderPickupField({ order, canEdit: openForEdit }: { order: Works
   const mayUpdate = canUpdateWorkshopOrder(useAccess())
   const canEdit = openForEdit && mayUpdate
   const current = order.pickup_promised_at ? String(order.pickup_promised_at) : null
-  const { open, changeOpen, value, setValue, theirs, save, isPending } = usePickupEditor(order.id, current)
+  const { open, changeOpen, value, setValue, theirs, save, isPending } = usePickupEditor(order, current)
 
   const iso = fromLocalDateTimeValue(value, DEFAULT_TIME_ZONE)
 

@@ -22,7 +22,7 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
   const updateOrder = useUpdateWorkshopOrderNotes()
   const access = useAccess()
   const runNotesUndo = useRunWorkshopOrderNotesUndo()
-  const { conflicts, capture, close } = useOrderFieldConflicts(order.id)
+  const { conflicts, capture, close } = useOrderFieldConflicts(order)
   // The value each edit started from; a Retry sends the same one again (AUT-4018).
   const knownValues = useRef<Partial<Record<OrderField, string>>>({})
 
@@ -86,15 +86,30 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
     await sendPriority(next, known)
   }
 
-  const resolveConflict = (conflict: OrderFieldConflict, value: string | null) => {
+  const sendPickup = async (next: string | null, known: string | null) => {
+    try {
+      await updateOrder.mutateAsync({ id: order.id, pickupPromisedAt: next, expectedPickupPromisedAt: known })
+      toast.success(t('orderDetail.conflict.saved'))
+    } catch (error) {
+      const edit = { field: 'pickupPromisedAt' as const, base: known, mine: next }
+      if (!(await capture(error, edit))) toast.error(t('orderHeader.pickup.saveFailed'))
+    }
+  }
+
+  /** `value` is saved over their version; undefined keeps their version. */
+  const resolveConflict = (conflict: OrderFieldConflict, value: string | null | undefined) => {
     close(conflict.field)
-    if (value === null || isLocked) return
+    if (value === undefined || isLocked) return
+    if (conflict.field === 'pickupPromisedAt') {
+      void sendPickup(value, conflict.theirs)
+      return
+    }
     if (conflict.field === 'priority') {
       void sendPriority(value as WorkshopOrder['priority'], conflict.theirs as WorkshopOrder['priority'])
       return
     }
     knownValues.current[conflict.field] = conflict.theirs ?? ''
-    void saveField(conflict.field, value)
+    void saveField(conflict.field, value ?? '')
   }
 
   return { saveNotes, saveReportedIssue, savePriority, runNotesUndo, failures, retry, dismiss, conflicts, resolveConflict }

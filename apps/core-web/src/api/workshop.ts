@@ -680,6 +680,9 @@ type UpdateWorkshopOrderNotesVariables = {
   expectedNotes?: string
   expectedReportedIssue?: string
   expectedPriority?: WorkshopOrder['priority']
+  /** A pickup time chosen in the conflict dialog. */
+  pickupPromisedAt?: string | null
+  expectedPickupPromisedAt?: string | null
 }
 
 // Internal notes and the reported issue are stored verbatim (no shared resource, numbering or price), so unlike the

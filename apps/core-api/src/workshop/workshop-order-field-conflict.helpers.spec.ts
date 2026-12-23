@@ -1,4 +1,3 @@
-import { ConflictException } from '@nestjs/common';
 import {
   assertOrderFieldsNotStale,
   expectedFieldsWhere,
@@ -42,7 +41,10 @@ describe('assertOrderFieldsNotStale', () => {
   it('throws 409 with its own code when the order no longer holds the known value', async () => {
     await expect(
       assertOrderFieldsNotStale(client({ id: 'wo-1' }, null), scope, dto),
-    ).rejects.toThrow(ConflictException);
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'WORKSHOP_ORDER_FIELD_STALE' },
+    });
   });
 
   it.each([

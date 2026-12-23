@@ -177,3 +177,32 @@ test('WHEN a colleague changed the pickup time THEN the own input stays next to 
   expect(stored.pickup_promised_at).toBe('2031-03-04T15:00:00.000Z')
   expect(errors).toEqual([])
 })
+
+test('WHEN the page is left before the refusal arrives THEN a toast leads back to the own text', async ({ page }, testInfo) => {
+  const { stored } = await openOrder(page)
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(AutoCorePage.apiRouteMatcher(PATCH_URL), async (route) => {
+    if (route.request().method() === 'PATCH') await held
+    await route.fallback()
+  })
+  const sent = page.waitForRequest((request) => request.method() === 'PATCH')
+  await editWhileColleagueSaves(page, deWorkshop.taskList.reportedIssueAria, () => (stored.reportedIssue = THEIR_TEXT), MY_TEXT)
+  await sent
+  // A client-side navigation: a reload would drop the pending save.
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/workshop/orders')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await expect(page.getByRole('heading', { name: /WO-2026-4018/ })).toHaveCount(0)
+  release()
+
+  const message = deWorkshop.orderDetail.conflict.unsaved
+    .replace('{{record}}', 'WO-2026-4018')
+    .replace('{{field}}', deWorkshop.orderDetail.fieldLabels.reportedIssue)
+  await expect(page.getByText(message)).toBeVisible()
+  await testInfo.attach('workshop-order-conflict-left-page-toast-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  await page.getByRole('button', { name: deWorkshop.orderDetail.conflict.open, exact: true }).click()
+  await expect(page.getByTestId('order-field-conflict').getByTestId('conflict-mine')).toContainText('Auspuff laut')
+  await testInfo.attach('workshop-order-conflict-left-page-return-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
