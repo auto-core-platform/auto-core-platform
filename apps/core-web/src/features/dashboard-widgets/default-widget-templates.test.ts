@@ -107,6 +107,9 @@ describe('workshop default widget requests', () => {
   it('WHEN a ready widget was stored before AUT-2849 THEN it is read with the pickup link; own names stay', () => {
     const old = '/workshop/orders?filter_statuses=COMPLETED'
     expect(withCurrentTemplateHref({ name: 'workshopReady', href: old }).href).toBe('/workshop/orders?filter_status=pickup')
+    for (const title of ['Fertig zur Abholung', 'Ready for pickup']) {
+      expect(withCurrentTemplateHref({ name: title, href: old }).href).toBe('/workshop/orders?filter_status=pickup')
+    }
     expect(withCurrentTemplateHref({ name: 'Zu verrechnen', href: old }).href).toBe(old)
     expect(withCurrentTemplateHref({ name: 'workshopReady', href: '/workshop/orders' }).href).toBe('/workshop/orders')
   })

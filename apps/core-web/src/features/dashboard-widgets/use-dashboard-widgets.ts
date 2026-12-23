@@ -271,8 +271,10 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
   /** Edits in place on the server: the widget keeps its id, link and slot. */
   const updateWidget = React.useCallback(
     (id: string, changes: DashboardWidgetChanges) => {
-      const original = (queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.data ?? []).find((widget) => widget.id === id)
-      if (!original) return
+      const stored = (queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.data ?? []).find((widget) => widget.id === id)
+      if (!stored) return
+      // A new name must not bring an outdated template link back (AUT-2849).
+      const original = withCurrentTemplateHref(stored)
       const updated = { ...original, ...changes }
       patchList((list) => list.map((widget) => (widget.id === id ? updated : widget)))
       if (!tenantId) return
