@@ -220,7 +220,7 @@ test.describe('Kunde → Einwilligungen: Datenschutzerklärung (AUT-2736)', () =
         }
         await expect(card.getByText(P.reasons.noTemplate.PRIVATE)).toHaveCount(1)
         await expect(card.getByText(P.reasons.noTemplate.PRIVATE)).toBeVisible()
-        await shot(page, card, testInfo, `privacy-no-template-de-${viewport.width}`)
+        await testInfo.attach(`privacy-no-template-de-${viewport.width}`, { body: await card.screenshot(), contentType: 'image/png' })
       })
 
       test('WHEN the business template is missing THEN an admin gets the reason and a link to the settings', async ({ page }, testInfo) => {
@@ -230,7 +230,7 @@ test.describe('Kunde → Einwilligungen: Datenschutzerklärung (AUT-2736)', () =
         await expect(link).toHaveAttribute('href', '/settings/autosign')
         expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44)
         await expect(card.getByText(P.template.askAdmin)).toHaveCount(0)
-        await shot(page, card, testInfo, `privacy-no-business-template-admin-de-${viewport.width}`)
+        await testInfo.attach(`privacy-no-business-template-admin-de-${viewport.width}`, { body: await card.screenshot(), contentType: 'image/png' })
       })
 
       test('WHEN the business template is missing THEN a service advisor reads "Administrator fragen" and gets no link', async ({ page }, testInfo) => {
@@ -240,7 +240,7 @@ test.describe('Kunde → Einwilligungen: Datenschutzerklärung (AUT-2736)', () =
         await expect(card.getByText(P.reasons.noTemplate.COMPANY)).toBeVisible()
         await expect(card.getByText(P.template.askAdmin)).toBeVisible()
         await expect(card.getByRole('link', { name: P.template.setUp })).toHaveCount(0)
-        await shot(page, card, testInfo, `privacy-no-business-template-advisor-de-${viewport.width}`)
+        await testInfo.attach(`privacy-no-business-template-advisor-de-${viewport.width}`, { body: await card.screenshot(), contentType: 'image/png' })
       })
 
       test('WHEN autosign is not used THEN there is no privacy declaration card', async ({ page }, testInfo) => {
@@ -264,7 +264,7 @@ test.describe('Kunde → Einwilligungen: Datenschutzerklärung (AUT-2736)', () =
         const card = page.getByTestId('customer-privacy-card')
         await expect(card.getByText(enCustomers.privacy.reasons.noTemplate.COMPANY)).toBeVisible()
         await expect(card.getByRole('link', { name: enCustomers.privacy.template.setUp })).toBeVisible()
-        await shot(page, card, testInfo, `privacy-no-business-template-en-${viewport.width}`)
+        await testInfo.attach(`privacy-no-business-template-en-${viewport.width}`, { body: await card.screenshot(), contentType: 'image/png' })
       })
 
       test('anti-criteria: the notice is shown as information, nothing is pre-selected', async ({ page }, testInfo) => {
