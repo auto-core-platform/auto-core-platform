@@ -888,7 +888,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const postMutation = usePostPurchaseInvoice()
   const deleteLineMutation = useDeletePurchaseInvoiceLine()
 
-  const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave } =
+  const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave, invalidDates } =
     usePurchaseBillAutosave({
       enabled: isEdit,
       save: (snapshot) =>
@@ -989,6 +989,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     setDocumentTotal,
     documentFile,
     setDocumentFile,
+    invalidDates,
     totalDifference,
     receiptFilter,
     setReceiptFilter,

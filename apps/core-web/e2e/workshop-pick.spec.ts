@@ -6,6 +6,7 @@ import { deErrorCode } from './helpers/de-errors';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { mockSettingsBootstrap } from './helpers/settings-bootstrap';
 import { collectFlowErrors, trackFlowErrors } from './helpers/flow-errors';
+import { scanWithKeyboard } from './utils/keyboard-scanner';
 
 const PICK = DE_WORKSHOP.pick;
 import {
@@ -331,7 +332,7 @@ for (const viewport of [
       await expect(page.getByRole('heading', { name: PICK.queue.title, exact: true })).toBeVisible();
       await expect(page.getByText('Auftragszeile wählen, um die Kommissionierung zu öffnen')).toHaveCount(0);
       await expect(page.getByPlaceholder(PICK.queue.searchPlaceholder)).toBeVisible();
-      await expect(page.getByRole('link', { name: PICK.queue.orderShortages })).toBeVisible();
+      await expect(page.getByRole('main').getByRole('link', { name: PICK.queue.orderShortages })).toBeVisible();
       await expect(page.getByRole('link', { name: PICK.queue.manageContainers })).toBeVisible();
       await testInfo.attach(`aut-2629-pick-list-de-${viewport.width}`, {
         body: await page.screenshot(),
@@ -489,7 +490,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       await page.goto('/workshop/pick-list');
 
       const requests = page.getByRole('link', { name: 'Anforderungen (1)' });
-      const shortages = page.getByRole('link', { name: PICK.queue.orderShortages });
+      const shortages = page.getByRole('main').getByRole('link', { name: PICK.queue.orderShortages });
       const containers = page.getByRole('link', { name: PICK.queue.manageContainers });
       await expect(requests).toBeVisible();
       await expect(shortages).toBeVisible();
@@ -1629,8 +1630,6 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         await dialog.getByRole('combobox').click();
         await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
         await expectScanFieldFocused(page);
-        // The drawer refocuses the scan field once more shortly after the tote choice; let that pass before typing.
-        await page.waitForTimeout(200);
         return {
           dialog,
           requestBodies,
@@ -1671,8 +1670,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         const { dialog, requestBodies, filter, pads } = await openWithTote(page);
 
         await typeQuantity(page, filter, '1');
-        await page.keyboard.type('WB-1034-BOS', { delay: 2 });
-        await page.keyboard.press('Enter');
+        await scanWithKeyboard(page, 'WB-1034-BOS');
 
         await expect(dialog.getByTestId('pick-scan-feedback')).toHaveText('WB-1034-BOS: 1 von 1');
         await expect(filter).toHaveValue('1');
@@ -1706,8 +1704,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         const { dialog, requestBodies, filter, pads } = await openWithTote(page);
 
         await typeQuantity(page, filter, '1');
-        await page.keyboard.type('4006381333931', { delay: 2 });
-        await page.keyboard.press('Enter');
+        await scanWithKeyboard(page, '4006381333931');
 
         await expect(dialog.getByTestId('pick-scan-feedback')).toHaveText('4006381333931: nicht benötigt, nichts gebucht');
         await expect(filter).toHaveValue('1');

@@ -6,6 +6,7 @@ import type {
   WorkshopCapacityDayDto,
   WorkshopCapacityHoursSource,
   WorkshopCapacityOccupancyKind,
+  WorkshopCapacityOpenOrdersDto,
   WorkshopCapacityOrderDto,
   WorkshopCapacityOrderStatus,
   WorkshopCapacityTotalsDto,
@@ -20,11 +21,14 @@ import { breakMinutes, type EffectiveHours } from './workshop-planner.hours.js';
 import {
   addIsoDays,
   formatLocalDate,
+  isoMondayOnOrBefore,
   parseHhMm,
-  parseLocalDate,
-  zonedWallClockToUtc,
 } from './workshop-planner.time.js';
-import { breakWindow } from './workshop-planner.window.js';
+import {
+  occupiedHours,
+  openSegments,
+  type TimeWindow,
+} from './workshop-planner.window.js';
 
 export const CAPACITY_DAY_COUNT = 7;
 
@@ -58,6 +62,10 @@ export type CapacityOrderRow = {
   scheduledStartAt: Date | null;
   /** Site-local day of the planned start when the order was carried over to today. */
   carriedOverFrom: string | null;
+  /** When the order stands on its bay that day (see `withBayOccupancy`). */
+  occupiedWindows?: TimeWindow[];
+  /** Labor hours of that day beyond the standing time. */
+  excessLaborHours?: Prisma.Decimal;
   /** Tasks with their LABOR positions, to split the row per mechanic (`splitRowsByMechanic`). */
   tasks?: CapacitySourceOrder['tasks'];
 };
@@ -278,7 +286,7 @@ export function buildCapacityBays(input: {
     sortOrder: bay.sortOrder,
     isActive: bay.isActive,
     days: input.days.map(({ date }) => {
-      const cell = buildCapacityCell({
+      const cell = buildBayCell({
         date,
         // A deactivated bay has no bookable capacity: it only keeps its orders visible.
         capacity: bay.isActive ? (capacityByDate.get(date) ?? ZERO) : ZERO,
@@ -286,7 +294,9 @@ export function buildCapacityBays(input: {
           compareOrders,
         ),
       });
-      return bay.isActive ? cell : { ...cell, isOverbooked: false };
+      return bay.isActive
+        ? cell
+        : { ...cell, isOverbooked: false, overloadHours: 0 };
     }),
   }));
 }
@@ -317,6 +327,7 @@ export function buildUnassignedCells(input: {
         .sort(compareOrders),
     }),
     isOverbooked: false,
+    overloadHours: 0,
   }));
 }
 
@@ -324,19 +335,53 @@ export function sumHours(orders: CapacityOrderRow[]): Prisma.Decimal {
   return orders.reduce((sum, order) => sum.plus(order.plannedLaborHours), ZERO);
 }
 
-export function buildCapacityCell(input: {
+type CapacityCellInput = {
   date: string;
   capacity: Prisma.Decimal;
   orders: CapacityOrderRow[];
-}): WorkshopCapacityCellDto {
+};
+
+/** A cell counted in labor hours (mechanics and the unassigned rows). */
+export function buildCapacityCell(
+  input: CapacityCellInput,
+): WorkshopCapacityCellDto {
   const booked = sumHours(input.orders);
+  return cellFigures(input, booked, booked.minus(input.capacity));
+}
+
+/**
+ * A bay cell counts standing time, not labor hours (AUT-3824). It is overloaded
+ * when the labor hours do not fit the appointment time or the opening hours.
+ */
+function buildBayCell(input: CapacityCellInput): WorkshopCapacityCellDto {
+  const occupied = occupiedHours(
+    input.orders.flatMap((order) => order.occupiedWindows ?? []),
+  );
+  const excess = input.orders.reduce(
+    (sum, order) => sum.plus(order.excessLaborHours ?? ZERO),
+    ZERO,
+  );
+  const overload = Prisma.Decimal.max(
+    excess,
+    sumHours(input.orders).minus(input.capacity),
+  );
+  return cellFigures(input, occupied, overload);
+}
+
+function cellFigures(
+  input: CapacityCellInput,
+  booked: Prisma.Decimal,
+  overload: Prisma.Decimal,
+): WorkshopCapacityCellDto {
   const remaining = input.capacity.minus(booked);
+  const overloadHours = Math.max(0, roundHours(overload));
   return {
     date: input.date,
     capacityHours: roundHours(input.capacity),
     bookedHours: roundHours(booked),
     freeHours: roundHours(remaining.isNegative() ? ZERO : remaining),
-    isOverbooked: booked.greaterThan(input.capacity),
+    isOverbooked: overloadHours > 0,
+    overloadHours,
     orders: input.orders.map(toOrderDto),
   };
 }
@@ -436,6 +481,104 @@ export function toCapacityOrderRows(
       carriedOverFrom,
       tasks: order.tasks,
     }));
+}
+
+/** A scheduled order is open only once overdue; finished orders and holds never are. */
+function isOpenCar(
+  order: CapacitySourceOrder,
+  lastDate: string,
+  today: string,
+): boolean {
+  if (order.onlineHold || isFinishedCapacityStatus(order.status)) return false;
+  return order.status !== 'SCHEDULED' || lastDate < today;
+}
+
+/**
+ * AUT-3826: a car that is still open when the coming week is planned. On the floor
+ * (INTAKE, IN_PROGRESS) or overdue, and without a row in that week's grid, so
+ * nothing is counted twice. A planned end on a closed day or outside the opening
+ * hours gives no row. Finished orders and online holds are no open cars.
+ */
+function toOpenOrderRow(
+  order: CapacitySourceOrder,
+  week: CapacityWindow,
+  countedOn: string,
+): CapacityOrderRow | null {
+  const scheduled = order.scheduled_start_at;
+  const startDate = scheduled
+    ? formatLocalDate(scheduled, week.timezone)
+    : week.today;
+  const dates = occupiedDates(startDate, order, week);
+  if (!isOpenCar(order, dates[dates.length - 1], week.today)) return null;
+  if (toCapacityOrderRows(order, week).length > 0) return null;
+  const { total, source } = plannedHoursOf(order, dates, week);
+  return {
+    orderId: order.id,
+    orderNumber: order.order_number,
+    status: order.status as WorkshopCapacityOrderStatus,
+    occupancyKind: occupancyKindOf(order),
+    bayId: order.bay_id ?? null,
+    mechanicId: order.mechanic_id ?? null,
+    localDate: countedOn,
+    plate: order.vehicle.plate,
+    ...orderLabels(order),
+    plannedLaborHours: total,
+    plannedHoursSource: source,
+    dayIndex: 1,
+    dayCount: 1,
+    scheduledStartAt: scheduled,
+    carriedOverFrom: scheduled ? startDate : null,
+  };
+}
+
+/**
+ * AUT-3826: the "still open from this week" line of the week after the current one
+ * (null for every other week or without such orders). On Saturday and Sunday their
+ * hours also count on the first open day of that week (`countedRows`).
+ */
+export function buildOpenFromThisWeek(
+  orders: CapacitySourceOrder[],
+  week: CapacityWindow,
+): {
+  countedRows: CapacityOrderRow[];
+  openFromThisWeek: WorkshopCapacityOpenOrdersDto | null;
+} {
+  const nextMonday = comingMonday(week.today);
+  const none = { countedRows: [], openFromThisWeek: null };
+  if (week.dates[0] !== nextMonday) return none;
+  const isWeekend = week.today >= addIsoDays(nextMonday, -2);
+  const firstOpenDay = week.dates.find((date) =>
+    openWindowHours(week.hoursFor(date)).greaterThan(ZERO),
+  );
+  const countedOn = isWeekend ? (firstOpenDay ?? null) : null;
+  const rows = orders
+    .map((order) => toOpenOrderRow(order, week, countedOn ?? week.today))
+    .filter((row) => row !== null)
+    .sort(compareOrders);
+  if (rows.length === 0) return none;
+  return {
+    countedRows: countedOn ? rows : [],
+    openFromThisWeek: {
+      totalHours: roundHours(sumHours(rows)),
+      countedOnDate: countedOn,
+      orders: rows.map(toOrderDto),
+    },
+  };
+}
+
+function comingMonday(today: string): string {
+  return addIsoDays(isoMondayOnOrBefore(today), 7);
+}
+
+/**
+ * Earlier starts are only needed when the week shows today (carried over to it)
+ * or is the coming week (AUT-3826: still-open line); others keep the lower bound.
+ */
+export function needsEarlierStarts(
+  dates: readonly string[],
+  today: string,
+): boolean {
+  return dates.includes(today) || dates[0] === comingMonday(today);
 }
 
 /**
@@ -545,9 +688,9 @@ function taskTitlesOf(tasks: { title?: string }[]): string[] {
 }
 
 /** Local dates from start to end (inclusive); a single day without a later end. */
-function occupiedDates(
+export function occupiedDates(
   startDate: string,
-  order: CapacitySourceOrder,
+  order: Pick<CapacitySourceOrder, 'scheduled_start_at' | 'scheduled_end_at'>,
   week: CapacityWindow,
 ): string[] {
   const start = order.scheduled_start_at;
@@ -629,52 +772,13 @@ function clippedWindowHours(
   end: Date,
   week: CapacityWindow,
 ): Prisma.Decimal {
-  const hours = week.hoursFor(date);
-  if (hours.isClosed || !hours.openTime || !hours.closeTime) {
-    return ZERO;
-  }
-  const { year, month, day } = parseLocalDate(date);
-  const open = parseHhMm(hours.openTime);
-  const close = parseHhMm(hours.closeTime);
-  const openAt = zonedWallClockToUtc(
-    week.timezone,
-    year,
-    month,
-    day,
-    open.hour,
-    open.minute,
-  ).getTime();
-  const closeAt = zonedWallClockToUtc(
-    week.timezone,
-    year,
-    month,
-    day,
-    close.hour,
-    close.minute,
-  ).getTime();
-  const overlap =
-    Math.min(end.getTime(), closeAt) - Math.max(start.getTime(), openAt);
-  const pause = breakOverlapMs(hours, date, start, end, week.timezone);
-  return new Prisma.Decimal(Math.max(0, overlap - pause)).div(3_600_000);
-}
-
-/** Milliseconds of [start, end) that fall into the day's break. */
-function breakOverlapMs(
-  hours: EffectiveHours,
-  date: string,
-  start: Date,
-  end: Date,
-  timeZone: string,
-): number {
-  const pause = breakWindow(timeZone, date, hours);
-  if (!pause) {
-    return 0;
-  }
-  return Math.max(
+  const span = { start, end };
+  const segments = openSegments(week.timezone, date, week.hoursFor(date), span);
+  const covered = segments.reduce(
+    (sum, part) => sum + part.end.getTime() - part.start.getTime(),
     0,
-    Math.min(end.getTime(), pause.end.getTime()) -
-      Math.max(start.getTime(), pause.start.getTime()),
   );
+  return new Prisma.Decimal(covered).div(3_600_000);
 }
 
 /**

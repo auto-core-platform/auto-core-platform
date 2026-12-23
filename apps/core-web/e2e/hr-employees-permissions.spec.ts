@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_SETTINGS } from './helpers/de-settings'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { isTableRow } from './utils/list-row'
 
 /**
  * AUT-1390: employee table follows employee.read/create/update/delete, the route closes without employee.read.
@@ -48,7 +49,7 @@ async function openAs(page: Page, role: 'ADMIN' | 'SALES' | 'DEMO' | 'ACCOUNTING
 // Desktop: right-click a plain cell; phone list: the row actions dropdown.
 async function openRowMenu(page: Page, name: string) {
   const row = page.getByRole('row').filter({ hasText: name })
-  if (await row.count()) {
+  if (await isTableRow(page, name)) {
     await row.getByRole('cell').last().click({ button: 'right' })
     return
   }

@@ -27,7 +27,7 @@ const SETS: Record<string, ReturnType<typeof tyreSet>> = {
   [SUMMER_ID]: tyreSet(SUMMER_ID, 'TS-000001', 'SUMMER', 5.5, [], 20),
 }
 
-async function mockSet(page: Page, id: string) {
+async function mockSet(page: Page, id: string, { otherSetAssigned = false } = {}) {
   const writes: unknown[] = []
   await page.addInitScript(() => {
     localStorage.setItem('e2e-active-role', 'ADMIN')
@@ -38,7 +38,9 @@ async function mockSet(page: Page, id: string) {
     const method = route.request().method()
     const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
     if (path === `/api/tyre-sets/${id}/check-out` && method === 'POST') {
-      writes.push(route.request().postDataJSON())
+      const body = route.request().postDataJSON() as { confirmOtherSet?: boolean }
+      writes.push(body)
+      if (otherSetAssigned && !body.confirmOtherSet) return json({ statusCode: 409, code: 'TYRE_OUTBOUND_OTHER_SET_ASSIGNED' }, 409)
       return json({ ...SETS[id], status: 'CHECKED_OUT' })
     }
     if (path === `/api/tyre-sets/${id}`) return json(SETS[id])
@@ -90,4 +92,33 @@ test.describe('AUT-2313 Warnung beim Auslagern', () => {
     expect(JSON.stringify(writes[0])).not.toContain('Warnung')
     expect(flowErrors).toEqual([])
   })
+})
+
+test.describe('AUT-4162 Anderen als den zugeordneten Satz ausgeben', () => {
+  const otherSet = deInventory.tyreStorage.otherSet
+
+  for (const width of [1280, 375]) {
+    test(`WHEN another set is assigned THEN check-out asks, cancel books nothing and yes confirms (de, ${width})`, async ({ page }, testInfo) => {
+      const writes = await mockSet(page, SUMMER_ID, { otherSetAssigned: true })
+      await page.setViewportSize({ width, height: 900 })
+      await openCheckOut(page, SUMMER_ID)
+      const confirm = page.getByRole('button', { name: deCommon.actions.confirm })
+      const question = page.getByRole('alertdialog', { name: otherSet.title })
+      await confirm.click()
+      await expect(question).toContainText(otherSet.body)
+      await testInfo.attach(`aut-4162-checkout-other-set-question-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await question.getByRole('button', { name: deCommon.actions.cancel }).click()
+      await expect(question).toHaveCount(0)
+      await expect(confirm).toBeEnabled()
+      expect(writes).toHaveLength(1)
+      await testInfo.attach(`aut-4162-checkout-other-set-cancelled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await confirm.click()
+      await question.getByRole('button', { name: otherSet.confirm }).click()
+      await expect(page.getByText(deInventory.tyreStorage.actionDialog.success)).toBeVisible()
+      expect(writes.at(-1)).toMatchObject({ confirmOtherSet: true })
+      await testInfo.attach(`aut-4162-checkout-other-set-booked-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
 })

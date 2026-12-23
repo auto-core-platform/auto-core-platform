@@ -1,6 +1,6 @@
-import { ArrowRightLeft, PackageCheck } from 'lucide-react'
+import { ArrowRightLeft, PackageCheck, ShoppingCart } from 'lucide-react'
 
-import { canCreatePartsReservation, canCreateStockTransfer } from './action-role-predicates'
+import { canCreatePartsReservation, canCreatePurchaseOrder, canCreateStockTransfer } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { sanitizeActionIdSegment } from './work-order-row-actions'
 
@@ -55,6 +55,33 @@ export function createPartsShortageTransferAction(
       label: entry.label,
       icon: ArrowRightLeft,
       run: (_record, context) => context.transfer(entry.key),
+    })),
+    run: () => {},
+  }
+}
+
+type PartsShortageOrderState = { label: string; entries: readonly { key: string; label: string }[] }
+
+export function partsShortageOrderActionId(key: string): string {
+  return `${ENTITY_ACTION_IDS.partsShortageOrder}.${sanitizeActionIdSegment(key)}`
+}
+
+/** "Bestellen" / "Entwurf ergänzen": pick a card of the queue whose order is ready to submit (AUT-2781). */
+export function createPartsShortageOrderAction(
+  state: PartsShortageOrderState,
+): EntityActionDefinition<Record<string, never>, { order: (key: string) => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.partsShortageOrder,
+    kind: 'run',
+    label: state.label,
+    icon: ShoppingCart,
+    isAllowed: canCreatePurchaseOrder,
+    isEnabled: () => state.entries.length > 0,
+    children: state.entries.map((entry) => ({
+      id: partsShortageOrderActionId(entry.key),
+      label: entry.label,
+      icon: ShoppingCart,
+      run: (_record, context) => context.order(entry.key),
     })),
     run: () => {},
   }

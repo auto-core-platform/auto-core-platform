@@ -167,6 +167,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrdersController.startSupplementaryBilling': op(
+    'workshop.order.invoice',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrderTasksController.createTask': op(
     'workshop.task.create',
     BACK_OFFICE_DEMO,

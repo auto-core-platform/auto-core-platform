@@ -51,6 +51,14 @@ describe('getActiveOrders (vehicle detail)', () => {
     expect(formatDate(rows[0].date)).toBe('01.12.2026')
   })
 
+  it('leaves a cancelled sales order out (AUT-3360)', () => {
+    const rows = getActiveOrders(
+      vehicleWith([], [salesOrder({ id: 'so-open' }), salesOrder({ id: 'so-gone', status: 'CANCELLED' })]),
+    )
+
+    expect(rows.map((row) => row.id)).toEqual(['so-open'])
+  })
+
   it('falls back to the creation date when the workshop order has no appointment', () => {
     const rows = getActiveOrders(vehicleWith([workshopOrder({ scheduled_start_at: null })]))
 

@@ -9,6 +9,7 @@ import {
   IsUUID,
   Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import {
@@ -92,6 +93,16 @@ export class ReceivablesFilterQueryDto {
   @IsOptional()
   @IsIn(['PRIVATE', 'COMPANY'])
   customerType?: 'PRIVATE' | 'COMPANY';
+
+  @ApiPropertyOptional({
+    maxLength: 200,
+    example: '1.889,28',
+    description: 'Invoice number, customer name or exact outstanding amount.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  search?: string;
 }
 
 class ReceivablesPagedQueryDto extends ReceivablesFilterQueryDto {

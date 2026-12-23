@@ -131,9 +131,8 @@ export function serializeImportJobListItem(
   extras: { createdByName?: string | null; isCurrentSnapshot?: boolean } = {},
 ) {
   const totals = (job.totals_json ?? {}) as Partial<ImportJobTotals>;
-  const options = (job.options_json ?? {}) as ImportJobOptionsWithWorker & {
-    apply_failure_code?: string;
-  };
+  const options = (job.options_json ?? {}) as ImportJobOptionsWithWorker &
+    ImportJobOptionsWithUndo & { apply_failure_code?: string };
   const failureCode =
     job.status === ImportJobStatus.FAILED
       ? options.apply_failure_code
@@ -162,6 +161,9 @@ export function serializeImportJobListItem(
     undoable,
     is_current_snapshot: extras.isCurrentSnapshot ?? false,
     ...(failureCode ? { apply_failure_code: failureCode } : {}),
+    ...(job.status === ImportJobStatus.PARTIALLY_UNDONE && options.undo
+      ? { undo_open: options.undo.blocked }
+      : {}),
   };
 }
 

@@ -10,15 +10,15 @@ import type { WidgetRemoval } from './use-widget-removal'
 export function WidgetRemoveButton({
   removal,
   widgetId,
-  displayName,
   className,
 }: {
   removal: WidgetRemoval
   widgetId: string
-  displayName: string
   className?: string
 }) {
   const { t } = useTranslation('common')
+  // The same label as in Cmd+K, so same-named widgets stay apart.
+  const name = removal.record.lines.find((line) => line.key === widgetId)?.label ?? ''
   return (
     <RegistryActionByIdButton
       definitions={removal.definitions}
@@ -32,7 +32,7 @@ export function WidgetRemoveButton({
       icon={X}
       iconClassName="mr-0"
       className={className}
-      aria-label={t('dashboard.removeWidgetAria', { name: displayName })}
+      aria-label={t('dashboard.removeWidgetAria', { name })}
     />
   )
 }
