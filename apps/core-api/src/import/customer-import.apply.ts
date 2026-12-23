@@ -25,6 +25,10 @@ import {
   mergeCustomFieldValuesForUpdate,
   pickIncomingCustomFields,
 } from './import-custom-fields.util.js';
+import {
+  planBlockUpdate,
+  type CustomerTermsFields,
+} from './customer-import.terms.js';
 import type { ImportJobOptions } from './import.types.js';
 
 export type CustomerApplyContext = {
@@ -46,6 +50,14 @@ type CustomerSnapshotFields = {
   address_zip: string | null;
   address_city: string | null;
   address_country: string | null;
+  salutation: string | null;
+  title: string | null;
+  title_suffix: string | null;
+  letter_salutation: string | null;
+  block_level: string;
+  block_reason: string | null;
+  payment_terms_days: number | null;
+  payment_terms_text: string | null;
 };
 
 function buildCustomerUpdateData(
@@ -67,6 +79,12 @@ function buildCustomerUpdateData(
       ['address_zip', payload.address_zip],
       ['address_city', payload.address_city],
       ['address_country', payload.address_country],
+      ['salutation', payload.salutation],
+      ['title', payload.title],
+      ['title_suffix', payload.title_suffix],
+      ['letter_salutation', payload.letter_salutation],
+      ['payment_terms_days', payload.payment_terms_days],
+      ['payment_terms_text', payload.payment_terms_text],
     ],
     options,
   );
@@ -74,6 +92,7 @@ function buildCustomerUpdateData(
   if (confirmationAfterEmailWrite(existing.email, data) === false) {
     data.contact_email_ok = false;
   }
+  Object.assign(data, planBlockUpdate(existing, payload, options));
   return withPhoneDigits(data);
 }
 
@@ -131,6 +150,23 @@ async function planPriceGroupUpdate(
   };
 }
 
+/** Salutation, block and payment terms of a new customer; absent cells keep the column defaults. */
+function pickCreateTerms(
+  payload: Record<string, unknown>,
+): CustomerTermsFields {
+  const terms = payload as CustomerTermsFields;
+  return {
+    salutation: terms.salutation,
+    title: terms.title,
+    title_suffix: terms.title_suffix,
+    letter_salutation: terms.letter_salutation,
+    block_level: terms.block_level,
+    block_reason: terms.block_reason,
+    payment_terms_days: terms.payment_terms_days,
+    payment_terms_text: terms.payment_terms_text,
+  };
+}
+
 async function createCustomer(
   tx: Prisma.TransactionClient,
   ctx: CustomerApplyContext,
@@ -165,6 +201,7 @@ async function createCustomer(
       address_zip: payload.address_zip as string | null,
       address_city: payload.address_city as string | null,
       address_country: (payload.address_country as string | null) ?? 'AT',
+      ...pickCreateTerms(payload),
       ...(hasCustomFields
         ? { custom_fields: customFields as Prisma.InputJsonValue }
         : {}),

@@ -1619,6 +1619,12 @@
       "public": true,
       "params": []
     },
+    "IMPORT_COLUMN_NOT_IMPORTED": {
+      "public": true,
+      "params": [
+        "columns"
+      ]
+    },
     "IMPORT_CONSENT_COLUMN_IGNORED": {
       "public": true,
       "params": []
@@ -1628,6 +1634,10 @@
       "params": []
     },
     "IMPORT_CUSTOMER_ANONYMIZED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_BLOCK_KEPT": {
       "public": true,
       "params": []
     },

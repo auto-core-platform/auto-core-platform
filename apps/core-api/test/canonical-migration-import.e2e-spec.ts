@@ -227,9 +227,21 @@ describe('Canonical migration CSV import (e2e)', () => {
       .get(`/imports/${job.body.id}/rows`)
       .set('Authorization', authHeader)
       .expect(200);
+    const warnings: { code: string; params?: { columns: string } }[][] =
+      rows.body.data.map((row: { warnings?: unknown[] }) => row.warnings ?? []);
+    // AUT-4313: inventory_role is filled on every row and not imported.
     expect(
-      rows.body.data.filter(
-        (row: { warnings?: unknown[] }) => (row.warnings?.length ?? 0) > 0,
+      warnings.map((list) =>
+        list.find((w) => w.code === 'IMPORT_COLUMN_NOT_IMPORTED'),
+      ),
+    ).toEqual(
+      Array(6).fill(
+        expect.objectContaining({ params: { columns: 'inventory_role' } }),
+      ),
+    );
+    expect(
+      warnings.filter((list) =>
+        list.some((w) => w.code !== 'IMPORT_COLUMN_NOT_IMPORTED'),
       ),
     ).toHaveLength(1);
   });

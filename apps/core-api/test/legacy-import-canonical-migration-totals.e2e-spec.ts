@@ -59,7 +59,8 @@ describe('legacy-import.e2e-spec.ts canonical migration totals', () => {
       },
       vehicles: {
         totals: { rows: 6, create: 3, error: 3, skip: 0, update: 0 },
-        warningRows: 1,
+        // AUT-4313: every vehicle row also names the unread inventory_role column.
+        warningRows: 6,
       },
     });
   });

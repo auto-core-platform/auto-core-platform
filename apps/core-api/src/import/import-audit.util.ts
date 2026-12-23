@@ -47,6 +47,14 @@ export function pickCustomerAuditSnapshot(customer: {
   address_zip: string | null;
   address_city: string | null;
   address_country: string | null;
+  salutation: string | null;
+  title: string | null;
+  title_suffix: string | null;
+  letter_salutation: string | null;
+  block_level: string;
+  block_reason: string | null;
+  payment_terms_days: number | null;
+  payment_terms_text: string | null;
 }): Record<string, unknown> {
   return {
     type: customer.type,
@@ -60,6 +68,14 @@ export function pickCustomerAuditSnapshot(customer: {
     address_zip: customer.address_zip,
     address_city: customer.address_city,
     address_country: customer.address_country,
+    salutation: customer.salutation,
+    title: customer.title,
+    title_suffix: customer.title_suffix,
+    letter_salutation: customer.letter_salutation,
+    block_level: customer.block_level,
+    block_reason: customer.block_reason,
+    payment_terms_days: customer.payment_terms_days,
+    payment_terms_text: customer.payment_terms_text,
   };
 }
 

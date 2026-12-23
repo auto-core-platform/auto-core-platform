@@ -1,3 +1,4 @@
+import type { CustomerTermsFields } from './customer-import.terms.js';
 import type { ImportEntityType, ImportRowAction } from '@prisma/client';
 
 export type ImportJobOptions = {
@@ -86,9 +87,11 @@ export type ImportRowIssue = {
   code: string;
   message: string;
   field?: string;
+  /** Values for the translated text of the code. */
+  params?: Record<string, string>;
 };
 
-export type NormalizedCustomerRow = {
+export type NormalizedCustomerRow = CustomerTermsFields & {
   external_id: string;
   type: 'PRIVATE' | 'COMPANY';
   company_name: string | null;

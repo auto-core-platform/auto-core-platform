@@ -153,7 +153,7 @@ async function installImportMocks(
       action: string
       entity_id: string | null
       errors: Array<{ code: string; message: string }>
-      warnings: Array<{ code: string; message: string }>
+      warnings: Array<{ code: string; message: string; field?: string; params?: Record<string, string> }>
       normalized?: Record<string, unknown> | null
     }>
     onApply?: () => void
@@ -362,6 +362,47 @@ test.describe('Data import settings wizard', () => {
     })
     await expect(page.getByText(/Status: APPLIED/)).toBeVisible()
     expect(getApplyCount()).toBe(1)
+  })
+
+  test('AUT-4313: the dry run names filled columns that are not imported and a kept block (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await installSettingsShellMocks(page)
+    await installImportMocks(page, {
+      job: createMockImportJob({ totals: { rows: 1, create: 0, update: 1, skip: 0, error: 0 } }),
+      rows: [
+        {
+          row_no: 1,
+          external_id: '100',
+          action: 'UPDATE',
+          entity_id: 'customer-1',
+          errors: [],
+          warnings: [
+            { code: 'IMPORT_CUSTOMER_BLOCK_KEPT', field: 'block_level', message: 'Block kept' },
+            { code: 'IMPORT_COLUMN_NOT_IMPORTED', params: { columns: 'Fax' }, message: 'Not imported' },
+          ],
+        },
+      ],
+    })
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'customers.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Kunden-Nr;Nachname;Fax\n100;Demo;1\n', 'utf8'),
+    })
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+
+    const kept = page.getByText(deErrors.codes.IMPORT_CUSTOMER_BLOCK_KEPT)
+    await expect(kept).toContainText(deEnums.importField.customer.block_level)
+    await expect(kept).toContainText(deErrors.codes.IMPORT_COLUMN_NOT_IMPORTED.replace('{{columns}}', 'Fax'))
+    await kept.scrollIntoViewIfNeeded()
+    await testInfo.attach('import-dry-run-column-not-imported-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('AUT-3476: a shared email shows both names and merges only on "Derselbe Kunde" (375px)', async ({ page }, testInfo) => {

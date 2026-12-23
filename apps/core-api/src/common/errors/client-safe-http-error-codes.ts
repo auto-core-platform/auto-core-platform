@@ -1006,6 +1006,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_DRY_RUN_IN_PROGRESS',
   'IMPORT_ARTICLE_NOT_FOUND',
   'IMPORT_CONSENT_COLUMN_IGNORED',
+  'IMPORT_COLUMN_NOT_IMPORTED',
+  'IMPORT_CUSTOMER_BLOCK_KEPT',
   'IMPORT_CORE_PART_PENDING_TAX_REVIEW',
   'IMPORT_CUSTOMER_ANONYMIZED',
   'IMPORT_CUSTOMER_GDPR_INACTIVE',
@@ -1464,6 +1466,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
   // AUT-3475: the value the import asks about ("1.200") and its column.
   IMPORT_AMBIGUOUS_NUMBER_FORMAT: ['value', 'column'],
+  // AUT-4313: the filled CSV columns an import does not read.
+  IMPORT_COLUMN_NOT_IMPORTED: ['columns'],
   // AUT-2532: the customer to open when the estimate send is refused for an incomplete address.
   ESTIMATE_CUSTOMER_INCOMPLETE: ['customerId'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
