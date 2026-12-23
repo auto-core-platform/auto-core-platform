@@ -78,6 +78,31 @@ describe('Customer 403/404 error codes (e2e)', () => {
     },
   );
 
+  it('refuses TECH confirming a customer e-mail with 403 and keeps it unconfirmed (AUT-2834)', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/api/customers')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        first_name: 'Petra',
+        last_name: 'Pendler',
+        email: `petra-${tenantId}@example.com`,
+      })
+      .expect(201);
+    const id = created.body.id as string;
+
+    const res = await request(app.getHttpServer())
+      .patch(`/api/customers/${id}`)
+      .set('Authorization', `Bearer ${techToken}`)
+      .send({ contact_email_ok: true });
+
+    expect(res.status).toBe(403);
+    const stored = await prisma.customer.findFirst({
+      where: { id },
+      select: { contact_email_ok: true },
+    });
+    expect(stored?.contact_email_ok).toBe(false);
+  });
+
   it('answers an unknown bay with 404 BAY_NOT_FOUND and no requested value', async () => {
     const unknownId = '00000000-0000-4000-8000-000000000998';
     const res = await request(app.getHttpServer())
