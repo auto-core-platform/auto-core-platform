@@ -132,7 +132,12 @@ export class AgentProposalReadService {
     const [matchedOrderIds, subjectMatches] = query.q
       ? await Promise.all([
           this.findOrderIdsMatching(tenantId, query.q),
-          findSubjectSearchWhere(this.prisma, tenantId, query.q),
+          findSubjectSearchWhere(
+            this.prisma,
+            tenantId,
+            query.q,
+            buildProposalFilterWhere({ ...query, q: undefined }, []),
+          ),
         ])
       : [[], []];
 

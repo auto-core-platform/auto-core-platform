@@ -69,7 +69,33 @@ describe('Agent proposal history search (e2e)', () => {
         plate_normalized: 'W11111B',
       },
     });
+    // More than 50 customers of one name; only the last one has a proposal.
+    await prisma.customer.createMany({
+      data: Array.from({ length: 60 }, (_, index) => ({
+        tenant_id: tenant.tenantId,
+        first_name: `Nr${index}`,
+        last_name: 'Huber',
+      })),
+    });
+    const huber = await prisma.customer.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        first_name: 'Hanna',
+        last_name: 'Huber',
+      },
+    });
     ids = {
+      commonName: await seed(tenant.tenantId, 'customer.update', {
+        action: 'customer.update',
+        customer_id: huber.id,
+        changes: { phone: '+43 1 999' },
+      }),
+      registration: await seed(tenant.tenantId, 'registration_intake.apply', {
+        intake_id: randomUUID(),
+        vin: 'WVWZZZ1KZAW000001',
+        plate: 'L 777 RI',
+        holder: { first_name: 'Rosa', last_name: 'Zulassung' },
+      }),
       customerCreate: await seed(tenant.tenantId, 'customer.create', {
         action: 'customer.create',
         fields: { first_name: 'Greta', last_name: 'Grabner' },
@@ -147,6 +173,17 @@ describe('Agent proposal history search (e2e)', () => {
     );
     expect(await search('W-11111-B')).toEqual(expected('vehicleUpdate'));
   });
+
+  it('finds the one proposal among many customers of the same name', async () => {
+    expect(await search('Huber')).toEqual(expected('commonName'));
+  });
+
+  it.each(['Zulassung', 'L777RI', 'WVWZZZ1KZAW000001'])(
+    'finds a new registration-document customer and vehicle by %s',
+    async (q) => {
+      expect(await search(q)).toEqual(expected('registration'));
+    },
+  );
 
   it('returns nothing for a text that no record carries', async () => {
     expect(await search('gibtesnicht')).toEqual([]);
