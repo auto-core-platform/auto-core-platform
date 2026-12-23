@@ -3562,6 +3562,7 @@ describe('WorkshopKpiReportsService.getReport split by clocked time (AUT-3942)',
     { id: 'florian', name: 'Florian', is_active: true },
     { id: 'lukas', name: 'Lukas', is_active: true },
     { id: 'stefan', name: 'Stefan', is_active: true },
+    { id: 'anna', name: 'Anna', is_active: true, role: 'APPRENTICE' as const },
   ];
   const clocked = (employeeId: string, hours: number) => ({
     employee_id: employeeId,
@@ -3666,7 +3667,12 @@ describe('WorkshopKpiReportsService.getReport split by clocked time (AUT-3942)',
     });
   });
 
-  it('WHEN only a non-mechanic clocked THEN the assignment applies', async () => {
+  it('WHEN only an apprentice clocked THEN hours follow the clocked time, not the assignee (AUT-3943)', async () => {
+    const result = await rows(billedTask([clocked('anna', 2)]));
+    expect(result).toEqual({ anna: ['4.00', '400.00', '200.00'] });
+  });
+
+  it('WHEN a clocked entry has no employee of the report THEN the assignment applies', async () => {
     const result = await rows(billedTask([clocked('office', 2)]));
     expect(result).toEqual({ lukas: ['4.00', '400.00', null] });
   });
