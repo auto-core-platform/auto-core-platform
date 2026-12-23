@@ -272,6 +272,101 @@ describe('Labor packages (e2e)', () => {
     });
   });
 
+  describe('applicable packages for a vehicle (AUT-4356)', () => {
+    let vehicleId: string;
+
+    /** Brand-less packages with one version valid since last month, limited to one model. */
+    const seed = async (codes: string[], fitModel: string, name = 'Paket') => {
+      await prisma.laborPackage.createMany({
+        data: codes.map((code) => ({ tenant_id: tenantId, code, name })),
+      });
+      const rows = await prisma.laborPackage.findMany({
+        where: { tenant_id: tenantId, code: { in: codes } },
+        select: { id: true },
+      });
+      await prisma.laborPackageVersion.createMany({
+        data: rows.map((row) => ({
+          tenant_id: tenantId,
+          package_id: row.id,
+          version: 1,
+          valid_from: new Date(`${isoDay(-30)}T00:00:00.000Z`),
+          fit_make: 'Skoda',
+          fit_model: fitModel,
+        })),
+      });
+    };
+    const numbered = (prefix: string, count: number) =>
+      Array.from({ length: count }, (_, i) => `${prefix}-${1000 + i}-${ts}`);
+    const applicable = async (query: Record<string, string | number> = {}) => {
+      const res = await request(app.getHttpServer())
+        .get('/api/labor/packages/applicable')
+        .query({ vehicleId, ...query })
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      return {
+        codes: (res.body.items as { code: string }[]).map((p) => p.code),
+        hasMore: res.body.hasMore as boolean,
+      };
+    };
+
+    beforeAll(async () => {
+      vehicleId = (
+        await prisma.vehicle.create({
+          data: {
+            tenant_id: tenantId,
+            vin: `${PREFIX}FIT-${ts}`,
+            make: 'Skoda',
+            model: 'Kodiaq',
+            year: 2021,
+          },
+        })
+      ).id;
+    });
+
+    it('finds the one fitting package behind 101 packages of another model', async () => {
+      const foreign = numbered('000-OTHER', 101);
+      await seed(foreign, 'Fabia');
+      await seed([`zzz-FIT-${ts}`], 'Kodiaq');
+
+      const result = await applicable();
+
+      expect(result.codes).toContain(`zzz-FIT-${ts}`);
+      expect(result.codes.filter((code) => foreign.includes(code))).toEqual([]);
+      expect(result.hasMore).toBe(false);
+    });
+
+    it('returns an empty list without hasMore when nothing fits the search', async () => {
+      expect(await applicable({ search: '000-OTHER' })).toEqual({
+        codes: [],
+        hasMore: false,
+      });
+    });
+
+    it('loads the fitting packages beyond the first 100', async () => {
+      const codes = numbered('MANY', 101);
+      await seed(codes, 'Kodiaq');
+
+      const first = await applicable({ search: 'MANY' });
+      const second = await applicable({ search: 'MANY', offset: 100 });
+
+      expect(first).toEqual({ codes: codes.slice(0, 100), hasMore: true });
+      expect(second).toEqual({ codes: codes.slice(100), hasMore: false });
+    });
+
+    it('matches several words in any order and puts the exact code first', async () => {
+      const exact = `WRD-${ts}`;
+      await seed([`AAA-${exact}`], 'Kodiaq', 'Bremsen Service vorne');
+      await seed([exact], 'Kodiaq', 'Bremsen hinten');
+
+      expect((await applicable({ search: 'vorne bremsen' })).codes).toEqual([
+        `AAA-${exact}`,
+      ]);
+      expect((await applicable({ search: exact.toLowerCase() })).codes).toEqual(
+        [exact, `AAA-${exact}`],
+      );
+    });
+  });
+
   describe('adding a package to a task', () => {
     const addPackageLines = (
       authorization: string,
