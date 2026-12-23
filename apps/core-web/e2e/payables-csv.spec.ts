@@ -6,6 +6,7 @@ import { formatLocalDateInZone } from '../src/lib/format/timezone'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
+import { mockPurchaseInvoiceSummary } from './utils/purchase-invoice-summary-mock'
 import { trackErrors } from './utils/track-errors'
 
 /** AUT-2771: the CSV of /finance/payables and /purchase-bills holds plain dates and numbers Excel (de) can sum. */
@@ -36,10 +37,7 @@ const ROWS = [OVERDUE, LATER]
 
 async function mockPage(page: Page) {
   await mockCursorList(page, { path: '/api/purchase-invoices', rows: ROWS })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/summary'), (route) => {
-    const bucket = { count: 0, amount: '0.00' }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ open: bucket, overdue: bucket, due_soon: bucket }) })
-  })
+  await mockPurchaseInvoiceSummary(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
