@@ -342,7 +342,6 @@ export function useTyreMeasurementForm(props: Props) {
   const form = useForm<TyreMeasurementValues>({ defaultValues: defaults })
   const { fields, append, remove } = useFieldArray({ control: form.control, name: 'wheels' })
   const { uploading, capturePhoto } = usePhotoCapture(form, onPhoto)
-  useDropRemovedPhotos(form, props.removedMediaIds)
   const pending = hasPendingPhoto(form, pendingMediaIds)
   const saving = form.formState.isSubmitting
 
@@ -364,6 +363,7 @@ export function useTyreMeasurementForm(props: Props) {
 }
 
 export function TyreMeasurementForm({ header, children, ...props }: Props & { header?: ReactNode; children?: ReactNode }) {
-  const { formProps, body, footer } = useTyreMeasurementForm(props)
+  const { formProps, body, footer, form } = useTyreMeasurementForm(props)
+  useDropRemovedPhotos(form, props.removedMediaIds)
   return <form {...formProps}>{header}{children}{body}{footer}</form>
 }
