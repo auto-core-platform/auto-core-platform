@@ -40,7 +40,7 @@ Pull requests do not run the whole UI suite. The `Frontend UI Smoke` job in `.gi
 | Trigger | Mode | Tests | Shards |
 |---|---|---|---|
 | `pull_request` | `pr` | tests tagged `@golden-*` or `@smoke`, plus every UI spec the PR adds or changes (whole file) | 2, plus 1 per 600 s of changed spec weight (max. 6) |
-| merge queue, push to `main`, `workflow_dispatch` | `full` | every UI spec | 6 |
+| merge queue, push to `main`, `workflow_dispatch` | `full` | every UI spec | 10 |
 | nightly, `workflow_dispatch`, PR label `run-full-e2e` (`.github/workflows/ui-e2e-full.yaml`) | `full` | every UI spec | 6 |
 
 The merge queue is the required full gate: nothing reaches `main` without the whole suite. Add the label
@@ -163,8 +163,9 @@ Checks that nothing was sent (`expect(errors).toEqual([])`) are fine. Findings f
 renaming a spec, run `npm run e2e-flake:baseline` and give the reason in the PR; comments that disable the rules are ignored.
 Older findings in a file you change do not count against you.
 
-**3. Daily report** (`.github/workflows/flaky-report.yaml`, issue with the label `flaky-tests`). Ranks the tests that failed and then
-passed on the same commit in merge queue and full UI runs of the last 7 days, with the trend and example runs. The workflow
+**3. Daily report** (`.github/workflows/flaky-report.yaml`, issue with the label `flaky-tests`). Ranks the UI tests and the Vitest
+unit tests (marked `unit`, CI retries them once, `scripts/vitest-flaky-reporter.ts`) that failed and then passed on the same
+commit in merge queue and full UI runs of the last 7 days, with the trend and example runs. The workflow
 rewrites the issue every day and closes it when nothing is flaky; put notes in a comment. When too little could be read, the
 workflow run fails and the issue stays as it is. Start with the top rows, and check
 "First error": `expect(errors).toEqual([])` usually means a request without a mock. Read-only on your own machine:

@@ -1,15 +1,15 @@
 /**
- * Flaky UI test report: reads Playwright's list output from the CI job logs, decides per run which tests were flaky, and
- * renders the ranking. No I/O here, see flaky-report.mjs.
+ * Flaky frontend test report: reads Playwright's list output and the lines of apps/core-web/scripts/vitest-flaky-reporter.ts
+ * from the CI job logs, decides per run which tests were flaky, and renders the ranking. No I/O here, see flaky-report.mjs.
  *
- * Flaky means: failed and then passed on the same commit, on Playwright's own retry, on the rerun in run-ui-smoke.sh, or in a
+ * Flaky means: failed and then passed on the same commit, on the retry of Playwright or Vitest, on the rerun in run-ui-smoke.sh, or in a
  * re-run of the job. A test that failed every time belongs to the change under test and is not ranked.
  */
 import { stripVTControlCharacters } from 'node:util'
 
 export const ISSUE_MARKER = '<!-- flaky-ui-test-report -->'
 export const ISSUE_LABEL = 'flaky-tests'
-export const ISSUE_TITLE = 'Flaky UI tests (updated daily)'
+export const ISSUE_TITLE = 'Flaky UI and unit tests (updated daily)'
 const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_ROWS = 40
 const MAX_BODY = 60_000
@@ -29,6 +29,11 @@ const COUNT = /^ {2}(\d+) (passed|failed|flaky|skipped|interrupted|did not run|e
 const PASSED_TEST = /^ +✓ +\d+ \[([\w-]+)\] › (\S+?):\d+:\d+ › (.+?)(?: \(retry #\d+\))? \([\d.]+m?s\)$/
 const LISTED_TEST = /^ {4}\[([\w-]+)\] › (\S+?):\d+:\d+ › (.+)$/
 const FAILURE_HEADER = /^ {2}\d+\) \[([\w-]+)\] › (\S+?):\d+:\d+ › (.+)$/
+
+/** Written by apps/core-web/scripts/vitest-flaky-reporter.ts. */
+const UNIT_LINE = /^vitest-flaky-report: (\{.*\})$/
+/** Takes the place of the Playwright project in the key of a unit test. */
+const UNIT_PROJECT = 'unit'
 
 /** Without the line number: it moves with every change of the spec. */
 const testKey = ([, project, file, title]) => JSON.stringify([project, file, title.replace(/ ─+$/, '').trim().toWellFormed()])
@@ -104,14 +109,48 @@ export function judgeShard(attempts) {
   return outcomes
 }
 
-/** `shards`: shard number -> logs of that job, oldest first. Null when no shard finished a Playwright run. */
-export function judgeRun(shards) {
+function parseUnitLine(line) {
+  const json = UNIT_LINE.exec(line)?.[1]
+  if (!json) return null
+  try {
+    return JSON.parse(json)
+  } catch {
+    return null
+  }
+}
+
+/** The finished Vitest runs in one job log, in the form of parseJobLog. */
+export function parseUnitJobLog(log) {
+  const attempts = []
+  let attempt = newAttempt()
+  for (const raw of log.split(/\r?\n/)) {
+    const entry = parseUnitLine(stripVTControlCharacters(raw.replace(TIMESTAMP, '')))
+    if (entry?.finished) {
+      const failed = new Set(attempt.failed)
+      // Vitest does not list the passed tests. A shard always runs the same files, so every other test of it passed.
+      attempts.push({ ...attempt, passed: { has: (key) => !failed.has(key) }, finished: true })
+      attempt = newAttempt()
+    } else if (entry && ['flaky', 'failed'].includes(entry.outcome)) {
+      const key = JSON.stringify([UNIT_PROJECT, String(entry.file), String(entry.title)])
+      attempt[entry.outcome].push(key)
+      attempt.errors[key] = String(entry.error)
+    }
+  }
+  return attempts
+}
+
+/**
+ * `shards` and `unitShards`: shard number -> logs of that UI or unit test job, oldest first. Null when no shard finished a run.
+ */
+export function judgeRun(shards, unitShards = {}) {
   const tests = []
   let finishedShards = 0
-  for (const [shard, logs] of Object.entries(shards)) {
-    const attempts = logs.flatMap(parseJobLog)
-    if (attempts.length > 0) finishedShards += 1
-    for (const [key, { outcome, error }] of Object.entries(judgeShard(attempts))) tests.push({ key, outcome, error, shard })
+  for (const [jobs, parse] of [[shards, parseJobLog], [unitShards, parseUnitJobLog]]) {
+    for (const [shard, logs] of Object.entries(jobs)) {
+      const attempts = logs.flatMap(parse)
+      if (attempts.length > 0) finishedShards += 1
+      for (const [key, { outcome, error }] of Object.entries(judgeShard(attempts))) tests.push({ key, outcome, error, shard })
+    }
   }
   // V8 keeps the whole log in memory for every substring of it. The copy lets go of about 12 MB per run.
   return finishedShards > 0 ? JSON.parse(JSON.stringify({ shards: finishedShards, tests })) : null
@@ -219,7 +258,7 @@ function row(entry, report, repoUrl) {
 export function findPublishBlocker(report, { tried, failed, stopped }) {
   if (stopped) return 'GitHub refused further requests, so the downloads stopped early'
   if (failed > TOLERATED_FAILURES && failed * 2 > tried) return `${failed} of ${tried} log downloads failed`
-  if (report.current < MIN_RUNS_TO_PUBLISH) return `only ${report.current} runs with UI tests were evaluated`
+  if (report.current < MIN_RUNS_TO_PUBLISH) return `only ${report.current} runs with frontend tests were evaluated`
   if (report.ranking.length === 0 && report.checked < report.listed * MIN_SHARE_TO_CLOSE) {
     return `nothing is flaky so far, but only ${report.checked} of ${report.listed} runs were checked`
   }
@@ -233,7 +272,7 @@ export function toReport(report, { now, days, historyDays, repoUrl }) {
   const head = [
     ISSUE_MARKER,
     '_Written by `.github/workflows/flaky-report.yaml`. Every run replaces this text, so put notes in a comment._',
-    `**${ranking.length} flaky tests** in ${current} runs with UI tests${period}. ${runsWithFlake} of these runs had at least one.`,
+    `**${ranking.length} flaky tests** in ${current} runs with frontend tests${period}. ${runsWithFlake} of these runs had at least one.`,
     `Checked ${checked} of the ${listed} finished merge queue and full UI runs of the last ${days} days, as of ${minute(new Date(now).toISOString())} UTC.` +
       (checked < listed ? ' The newest come first; the others follow on the next days, because the number of downloads per day is limited.' : ''),
     'Flaky: failed, then passed on a retry on the same commit. Tests that failed every time are only shown as "failed for good". ' +
