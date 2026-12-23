@@ -32,12 +32,20 @@ const VIRTUAL_COLUMNS: Record<string, string[]> = {
   ],
 };
 
+/** Flags stored inside a JSON column that a writer records by name (AUT-4333: advertising block). */
+const JSON_FLAG_FIELDS: Record<string, string[]> = {
+  Customer: ['mail_stop', 'privacy_objection'],
+};
+
 const scalarFields = (model: string): string[] => {
   const virtual = VIRTUAL_COLUMNS[model];
   if (virtual) return virtual;
   const entry = Prisma.dmmf.datamodel.models.find((m) => m.name === model);
   if (!entry) throw new Error(`Unknown model ${model}`);
-  return entry.fields.filter((f) => f.kind !== 'object').map((f) => f.name);
+  const columns = entry.fields
+    .filter((f) => f.kind !== 'object')
+    .map((f) => f.name);
+  return [...columns, ...(JSON_FLAG_FIELDS[model] ?? [])];
 };
 
 describe('audit field policy (AUT-2667)', () => {

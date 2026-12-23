@@ -17,6 +17,8 @@ const access = vi.hoisted(() => ({ role: null as 'OWNER' | null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(access.role) }))
 vi.mock('@/api/sites')
 vi.mock('@/api/customer-privacy-declarations')
+vi.mock('@/api/customer-advertising-block', () => ({ useAdvertisingBlock: () => ({ data: undefined }) }))
+vi.mock('./advertising-block/use-block-reminder', () => ({ useBlockReminder: () => vi.fn() }))
 
 const LE_1 = { id: 'site-1', code: 'S1', name: 'Site 1', legalEntityId: 'le-1', legalEntityName: 'Autohaus Nord GmbH' }
 const LE_2 = { id: 'site-2', code: 'S2', name: 'Site 2', legalEntityId: 'le-2', legalEntityName: 'Autohaus Süd GmbH' }

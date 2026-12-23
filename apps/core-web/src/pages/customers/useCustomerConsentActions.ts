@@ -15,7 +15,12 @@ function failureMessage(error: unknown, fallback: string) {
 }
 
 /** Grant and revoke dialogs of the consent panel: their form state and the recorded events. */
-export function useCustomerConsentActions(customerId: string, contactEmail: string | null | undefined, preferences: Preferences) {
+export function useCustomerConsentActions(
+  customerId: string,
+  contactEmail: string | null | undefined,
+  preferences: Preferences,
+  onGranted?: () => void,
+) {
   const { t, i18n } = useTranslation('customers')
   const recordEvent = useRecordCommunicationEvent(customerId)
   const [grantOpen, setGrantOpen] = useState(false)
@@ -47,6 +52,7 @@ export function useCustomerConsentActions(customerId: string, contactEmail: stri
       toast.success(t('consent.saved'))
       setGrantOpen(false)
       setTextSnapshot('')
+      onGranted?.()
     } catch (error: unknown) {
       toast.error(failureMessage(error, t('consent.failed')))
     }

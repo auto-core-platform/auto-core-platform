@@ -262,7 +262,9 @@ describe('ImportService customer import (characterization)', () => {
       expect(first.normalized_json).toMatchObject({ email: 'familie@x.at' });
       expect(second).toMatchObject({
         action: ImportRowAction.CREATE,
-        warnings_json: [expect.objectContaining({ code: 'CUSTOMER_EMAIL_IN_USE' })],
+        warnings_json: [
+          expect.objectContaining({ code: 'CUSTOMER_EMAIL_IN_USE' }),
+        ],
         normalized_json: expect.objectContaining({
           email: null,
           email_match: {
@@ -1108,6 +1110,10 @@ describe('customer import GDPR apply & incadea option default (AUT-632)', () => 
         custom_fields: {
           privacy_objection: true,
           mail_stop: true,
+          mail_stop_origin: 'IMPORT',
+          mail_stop_at: expect.any(String),
+          privacy_objection_origin: 'IMPORT',
+          privacy_objection_at: expect.any(String),
         },
       }),
     });

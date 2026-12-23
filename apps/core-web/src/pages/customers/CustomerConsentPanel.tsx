@@ -3,7 +3,9 @@ import { useRecordActionNavigation } from '@/features/actions/use-record-action-
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { useAccess } from '@/access/use-access'
-import { canManageCustomerConsent } from '@/features/actions/action-role-predicates'
+import { canManageCustomerConsent, canReadCustomerConsent } from '@/features/actions/action-role-predicates'
+import { useAdvertisingBlock } from '@/api/customer-advertising-block'
+import { useBlockReminder } from './advertising-block/use-block-reminder'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useLocation } from 'react-router-dom'
 import { useEffect, useState, type ComponentProps } from 'react'
@@ -95,6 +97,7 @@ function ConsentRecordButtons({
   const access = useAccess()
   const actionNavigation = useRecordActionNavigation()
   const revokeReason = canRevoke ? null : t('consent.revokeNoneGranted')
+  const block = useAdvertisingBlock(customerId, canReadCustomerConsent(access))
   return (
     <div className='flex flex-col items-end gap-1'>
       <div className='flex flex-wrap gap-2 justify-end'>
@@ -114,6 +117,13 @@ function ConsentRecordButtons({
           access={access}
           disabled={disabled || !canRevoke}
           aria-describedby={disabledReasonDescribedBy('consent-revoke-reason', revokeReason)}
+        />
+        <RegistryActionButton
+          variant='secondary'
+          action={actions.setAdvertisingBlock}
+          record={{ id: customerId, advertisingBlocked: block.data?.mail_stop?.active }}
+          runContext={actionNavigation}
+          access={access}
         />
       </div>
       <DisabledReason id={GRANT_REASON_ID} reason={grantBlockedReason} />
@@ -205,7 +215,7 @@ export function CustomerConsentPanel({
     isPending,
     submitGrant,
     submitRevoke,
-  } = useCustomerConsentActions(customerId, contactEmail, preferences)
+  } = useCustomerConsentActions(customerId, contactEmail, preferences, useBlockReminder(customerId))
 
   const ready = namespaceReady && sitesResolved && !prefsLoading
   const grantBlockedReason = useGrantBlockedReason(customerId, contactEmail)

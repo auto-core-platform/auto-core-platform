@@ -80,6 +80,15 @@ export class FindAllCustomersQueryDto {
   @IsOptional()
   @IsIn(['true'])
   privacy_stale?: 'true';
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'Only customers with an advertising block or a privacy objection.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  advertising_blocked?: 'true';
 }
 
 export class CustomersCappedCountQueryDto {
@@ -112,4 +121,13 @@ export class CustomersCappedCountQueryDto {
   @IsOptional()
   @IsIn(['true'])
   privacy_stale?: 'true';
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'Only customers with an advertising block or a privacy objection.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  advertising_blocked?: 'true';
 }

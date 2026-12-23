@@ -327,6 +327,11 @@ export function canManageCustomerConsent(access: Access | null | undefined): boo
   return can(access, 'customer.consent.record')
 }
 
+/** Lifting an Art. 21 objection is for owner and admin only. */
+export function canLiftCustomerPrivacyObjection(access: Access | null | undefined): boolean {
+  return can(access, 'customer.privacy_objection.lift')
+}
+
 /** Creating an employee follows `employee.create`, independent of leave management. */
 export function canCreateEmployee(access: Access | null | undefined): boolean {
   return can(access, 'employee.create')

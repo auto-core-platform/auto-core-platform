@@ -12,7 +12,7 @@ import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-picker
 import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canCreateVehicle, canCreateVehicleCampaign, canEditVehicle, canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent } from './action-role-predicates'
+import { canCreateVehicle, canCreateVehicleCampaign, canEditVehicle, canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent, canLiftCustomerPrivacyObjection } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, buildActionDialogHref } from './use-action-dialog-param'
 
@@ -44,6 +44,8 @@ export function openRecordActionDialog(
 type RecordTarget = { id: string }
 /** Customer records may carry the email: without one no email consent can be recorded (AUT-2816). */
 type CustomerEmailTarget = RecordTarget & { email?: string | null }
+/** The page knows whether the block is set; records without the field (Cmd+K) are not judged. */
+type CustomerBlockTarget = RecordTarget & { advertisingBlocked?: boolean }
 type RecordAction = EntityActionDefinition<RecordTarget, RecordActionNavigation>
 
 function dialogAction(
@@ -145,6 +147,12 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
       unavailableReason: (record: CustomerEmailTarget) => (lacksEmail(record) ? t('consent.noEmail') : undefined),
     } as EntityActionDefinition<CustomerEmailTarget, RecordActionNavigation>,
     revoke: dialogAction(ids.customerRevokeConsent, t('consent.recordRevoke'), customerPath, canManageCustomerConsent, undefined, 'consent'),
+    setAdvertisingBlock: {
+      ...dialogAction(ids.customerSetAdvertisingBlock, t('advertisingBlock.set'), customerPath, canManageCustomerConsent),
+      isEnabled: (record: CustomerBlockTarget) => !record.advertisingBlocked,
+    } as EntityActionDefinition<CustomerBlockTarget, RecordActionNavigation>,
+    removeAdvertisingBlock: dialogAction(ids.customerRemoveAdvertisingBlock, t('advertisingBlock.mail_stop.remove'), customerPath, canManageCustomerConsent),
+    liftPrivacyObjection: dialogAction(ids.customerLiftPrivacyObjection, t('advertisingBlock.privacy_objection.remove'), customerPath, canLiftCustomerPrivacyObjection),
   }
 }
 

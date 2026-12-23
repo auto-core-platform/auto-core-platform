@@ -51,6 +51,7 @@ export type PermissionId =
   | 'customer.note.manage'
   | 'customer.note.read'
   | 'customer.privacy.signature.request'
+  | 'customer.privacy_objection.lift'
   | 'customer.read'
   | 'customer.update'
   | 'decision_shadow_log.read'
