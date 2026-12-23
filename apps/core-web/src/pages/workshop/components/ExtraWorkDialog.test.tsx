@@ -9,7 +9,7 @@ import ExtraWorkDialog from './ExtraWorkDialog'
 const mockResolve = vi.fn()
 const mockRetry = vi.fn()
 type IssuedQuery = { data?: WorkshopExtraWorkIssued; isLoading: boolean; isError: boolean; refetch: () => void }
-const noIssuedParts: IssuedQuery = { data: { split_invoicing_enabled: true, issued_lines: [] }, isLoading: false, isError: false, refetch: mockRetry }
+const noIssuedParts: IssuedQuery = { data: { split_invoicing_enabled: true, goodwill_payer_configured: true, issued_lines: [] }, isLoading: false, isError: false, refetch: mockRetry }
 let issuedQuery = noIssuedParts
 
 vi.mock('@/api/workshop-extra-work', () => ({
@@ -36,8 +36,8 @@ const issuedPart = (overrides: Partial<WorkshopExtraWorkIssued['issued_lines'][n
   ...overrides,
 })
 
-const withIssued = (issued_lines: WorkshopExtraWorkIssued['issued_lines'], split_invoicing_enabled = true) => {
-  issuedQuery = { ...noIssuedParts, data: { split_invoicing_enabled, issued_lines } }
+const withIssued = (issued_lines: WorkshopExtraWorkIssued['issued_lines'], split_invoicing_enabled = true, goodwill_payer_configured = true) => {
+  issuedQuery = { ...noIssuedParts, data: { split_invoicing_enabled, goodwill_payer_configured, issued_lines } }
 }
 
 const confirmButton = () => screen.getByRole('button', { name: 'Übernehmen' })
@@ -116,6 +116,16 @@ describe('ExtraWorkDialog (AUT-3871)', () => {
     })
   })
 
+  it('does not offer goodwill without a payer for it (AUT-4400)', () => {
+    withIssued([issuedPart()], true, false)
+    renderDialog()
+
+    const goodwill = screen.getByRole('radio', { name: 'Kulanz' })
+    expect(goodwill).toBeDisabled()
+    expect(goodwill).toHaveAccessibleDescription('Kulanz: kein Empfänger hinterlegt')
+    expect(screen.getByRole('radio', { name: 'Intern' })).toBeEnabled()
+  })
+
   it('names taking the issue back, with a link to the line (AUT-4400)', () => {
     withIssued([issuedPart()])
     const onClose = vi.fn()
@@ -137,7 +147,7 @@ describe('ExtraWorkDialog (AUT-3871)', () => {
     expect(confirmButton()).toBeDisabled()
     expect(confirmButton()).toHaveAccessibleDescription('Erst die Entnahme zurücknehmen')
     expect(screen.queryByRole('radio', { name: 'Intern' })).toBeNull()
-    expect(screen.queryByText('Kulanz/Intern: getrennte Abrechnung ist aus') === null).toBe(split)
+    expect(screen.queryByText('Kulanz/Intern: „Geteilte Rechnungen“ ist aus') === null).toBe(split)
   })
 
   it('keeps the consent way open while an issued part blocks limiting (AUT-4400)', () => {

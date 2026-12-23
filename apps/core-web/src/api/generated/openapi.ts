@@ -18736,6 +18736,8 @@ export interface components {
         WorkshopExtraWorkIssuedDto: {
             /** @description Goodwill and internal can only be chosen with split invoicing. */
             split_invoicing_enabled: boolean;
+            /** @description Goodwill is invoiced to a payer: false when none is set for the vehicle brand. */
+            goodwill_payer_configured: boolean;
             issued_lines: components["schemas"]["WorkshopExtraWorkIssuedLineDto"][];
         };
         ResolveWorkshopExtraWorkDto: {

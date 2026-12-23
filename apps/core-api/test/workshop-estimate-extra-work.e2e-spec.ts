@@ -666,6 +666,7 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
       const issued = await issuedOf(orderId).expect(200);
       expect(issued.body).toEqual({
         split_invoicing_enabled: true,
+        goodwill_payer_configured: false,
         issued_lines: [
           {
             line_id: lineId,
@@ -711,21 +712,86 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
     });
   });
 
-  it('moves an issued extra part to goodwill and finishes the order without a consent (AUT-4400)', async () => {
+  /** A company as the goodwill payer of every brand, for the length of `run`. */
+  async function withGoodwillPayer(run: (payerId: string) => Promise<void>) {
+    const payer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        company_name: 'Importeur Muster GmbH',
+        first_name: 'Muster',
+        last_name: 'Importeur',
+        email: `payer-${randomUUID()}@example.com`,
+        type: 'COMPANY',
+        address_street: 'Werkstraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
+      },
+    });
+    await api()
+      .put('/api/finance/cost-bearer-payers')
+      .set(admin())
+      .send({ cost_bearer: 'GOODWILL', payer_customer_id: payer.id })
+      .expect(200);
+    try {
+      await run(payer.id);
+    } finally {
+      await prisma.costBearerPayer.deleteMany({
+        where: { tenant_id: tenantId },
+      });
+    }
+  }
+
+  it('moves an issued extra part to goodwill and invoices the customer the approved amount (AUT-4400)', async () => {
     await withSplitInvoicing(async () => {
-      const { orderId, taskId, lineId } = await issuedExtraPart();
+      await withGoodwillPayer(async (payerId) => {
+        const { orderId, taskId, lineId } = await issuedExtraPart();
+        expect((await issuedOf(orderId).expect(200)).body).toMatchObject({
+          goodwill_payer_configured: true,
+        });
 
-      const resolved = await resolve(orderId, moveBody('GOODWILL')).expect(201);
+        const resolved = await resolve(orderId, moveBody('GOODWILL')).expect(
+          201,
+        );
 
-      expect(resolved.body.total_gross).toBe('323.88');
+        expect(resolved.body.total_gross).toBe('323.88');
+        const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+          where: { id: lineId },
+        });
+        expect(line.cost_bearer).toBe('GOODWILL');
+        await finish(orderId, taskId).expect(200);
+        await draftInvoice(orderId).expect(201);
+        const invoices = await prisma.invoice.findMany({
+          where: { workshop_order_id: orderId },
+          select: { cost_bearer: true, customer_id: true, total_gross: true },
+        });
+        const totalOf = (bearer: string) =>
+          invoices
+            .find((invoice) => invoice.cost_bearer === bearer)
+            ?.total_gross.toFixed(2);
+        expect(totalOf('CUSTOMER')).toBe('323.88');
+        expect(totalOf('GOODWILL')).toBe('240.00');
+        expect(invoices).toContainEqual(
+          expect.objectContaining({ customer_id: payerId }),
+        );
+      });
+    });
+  });
+
+  it('refuses goodwill without a payer and changes nothing (AUT-4400)', async () => {
+    await withSplitInvoicing(async () => {
+      const { orderId, lineId } = await issuedExtraPart();
+      expect((await issuedOf(orderId).expect(200)).body).toMatchObject({
+        goodwill_payer_configured: false,
+      });
+
+      const refused = await resolve(orderId, moveBody('GOODWILL')).expect(409);
+
+      expect(refused.body.code).toBe('COST_BEARER_PAYER_MISSING');
       const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
         where: { id: lineId },
       });
-      expect(line.cost_bearer).toBe('GOODWILL');
-      expect((await protocolOf(orderId)).after).toMatchObject({
-        mode: 'LIMIT_TO_APPROVED',
-      });
-      await finish(orderId, taskId).expect(200);
+      expect(line.cost_bearer).toBeNull();
     });
   });
 

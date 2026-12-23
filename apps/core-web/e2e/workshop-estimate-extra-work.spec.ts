@@ -115,7 +115,7 @@ async function mockGate(page: Page, status: 'IN_PROGRESS' | 'COMPLETED', options
   await page.route(AutoCorePage.apiRouteMatcher(`${ORDER_API}/extra-work-resolution`), async (route) => {
     if (route.request().method() === 'GET') {
       const line = { line_id: ISSUED_LINE.id, task_id: 'TASK-1', description: ISSUED_LINE.description, movable: true }
-      await route.fulfill(json({ split_invoicing_enabled: true, issued_lines: options.issuedPart ? [line] : [] }))
+      await route.fulfill(json({ split_invoicing_enabled: true, goodwill_payer_configured: true, issued_lines: options.issuedPart ? [line] : [] }))
       return
     }
     if (options.failResolution) {

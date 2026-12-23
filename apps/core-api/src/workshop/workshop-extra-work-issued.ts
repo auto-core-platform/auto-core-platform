@@ -1,4 +1,6 @@
+import { ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
+import { resolveCostBearerPayer } from '../invoices/invoice-split.helpers.js';
 import type { WorkshopExtraWorkIssuedLineDto } from './dto/resolve-workshop-extra-work.dto.js';
 import type { ExtraWorkState } from './workshop-estimate-extra-work.js';
 import { planTask } from './workshop-extra-work-limit.js';
@@ -55,7 +57,40 @@ export async function findIssuedBlockers(
 }
 
 /**
- * AUT-4400: the workshop carries the issued extra parts. Only the cost bearer changes; quantity, reservations and
+ * AUT-4400: goodwill is invoiced to a configured payer, and without one no draft of the order can be created. Throws
+ * the code the draft would throw.
+ */
+export async function assertGoodwillPayer(
+  { tx, tenantId }: Scope,
+  orderId: string,
+): Promise<void> {
+  const order = await tx.workshopOrder.findFirst({
+    where: { id: orderId, tenant_id: tenantId },
+    select: { vehicle: { select: { make_brand_id: true } } },
+  });
+  await resolveCostBearerPayer(
+    tx,
+    tenantId,
+    CostBearer.GOODWILL,
+    order?.vehicle?.make_brand_id ?? null,
+  );
+}
+
+export async function hasGoodwillPayer(
+  scope: Scope,
+  orderId: string,
+): Promise<boolean> {
+  try {
+    await assertGoodwillPayer(scope, orderId);
+    return true;
+  } catch (error) {
+    if (error instanceof ConflictException) return false;
+    throw error;
+  }
+}
+
+/**
+ * AUT-4400: issued extra parts move off the customer. Only the cost bearer changes; quantity, reservations and
  * stock bookings stay. Returns the descriptions of the moved lines.
  */
 export async function moveIssuedExtraLines(

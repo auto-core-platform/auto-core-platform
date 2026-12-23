@@ -60335,6 +60335,10 @@
             "type": "boolean",
             "description": "Goodwill and internal can only be chosen with split invoicing."
           },
+          "goodwill_payer_configured": {
+            "type": "boolean",
+            "description": "Goodwill is invoiced to a payer: false when none is set for the vehicle brand."
+          },
           "issued_lines": {
             "type": "array",
             "items": {
@@ -60344,6 +60348,7 @@
         },
         "required": [
           "split_invoicing_enabled",
+          "goodwill_payer_configured",
           "issued_lines"
         ]
       },

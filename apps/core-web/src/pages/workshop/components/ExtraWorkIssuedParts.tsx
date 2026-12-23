@@ -41,7 +41,7 @@ function IssuedLines({ orderId, issued, onLeave }: { orderId: string; issued: Wo
   )
 }
 
-function MoveFields({ choice, onChange }: Pick<Props, 'choice' | 'onChange'>) {
+function MoveFields({ choice, onChange, goodwillOpen }: Pick<Props, 'choice' | 'onChange'> & { goodwillOpen: boolean }) {
   const { t } = useTranslation(['workshop', 'enums'])
   return (
     <>
@@ -50,11 +50,22 @@ function MoveFields({ choice, onChange }: Pick<Props, 'choice' | 'onChange'>) {
         <div className="grid grid-cols-2 gap-2">
           {BEARERS.map((bearer) => (
             <label key={bearer} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-2">
-              <input type="radio" name="extra-work-bearer" className="h-4 w-4 shrink-0" checked={choice.bearer === bearer} onChange={() => onChange({ bearer })} />
+              <input
+                type="radio"
+                name="extra-work-bearer"
+                className="h-4 w-4 shrink-0"
+                checked={choice.bearer === bearer}
+                disabled={bearer === 'GOODWILL' && !goodwillOpen}
+                aria-describedby={bearer === 'GOODWILL' && !goodwillOpen ? 'extra-work-no-payer' : undefined}
+                onChange={() => onChange({ bearer })}
+              />
               <span>{t(`enums:costBearer.${bearer}`)}</span>
             </label>
           ))}
         </div>
+        {goodwillOpen ? null : (
+          <p id="extra-work-no-payer" className="text-muted-foreground">{t('workshop:extraWork.issued.noGoodwillPayer')}</p>
+        )}
       </fieldset>
       <div className="space-y-1">
         <Label htmlFor="extra-work-reason-text" className={REQUIRED_LABEL_CLASS}>{t('workshop:extraWork.issued.reason')}</Label>
@@ -86,7 +97,7 @@ export function ExtraWorkIssuedParts({ orderId, issued, failed, onRetry, choice,
       </div>
       <IssuedLines orderId={orderId} issued={issued} onLeave={onLeave} />
       {issued.split_invoicing_enabled ? null : <p className="text-muted-foreground">{t('extraWork.issued.splitOff')}</p>}
-      {canMoveIssued(issued) ? <MoveFields choice={choice} onChange={onChange} /> : null}
+      {canMoveIssued(issued) ? <MoveFields choice={choice} onChange={onChange} goodwillOpen={issued.goodwill_payer_configured} /> : null}
     </section>
   )
 }

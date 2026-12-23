@@ -127,6 +127,12 @@ export class WorkshopExtraWorkIssuedDto {
   })
   split_invoicing_enabled!: boolean;
 
+  @ApiProperty({
+    description:
+      'Goodwill is invoiced to a payer: false when none is set for the vehicle brand.',
+  })
+  goodwill_payer_configured!: boolean;
+
   @ApiProperty({ type: [WorkshopExtraWorkIssuedLineDto] })
   issued_lines!: WorkshopExtraWorkIssuedLineDto[];
 }

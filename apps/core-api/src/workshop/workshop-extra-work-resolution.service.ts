@@ -32,7 +32,9 @@ import {
   limitOrderToApproved,
 } from './workshop-extra-work-limit.js';
 import {
+  assertGoodwillPayer,
   findIssuedBlockers,
+  hasGoodwillPayer,
   moveIssuedExtraLines,
 } from './workshop-extra-work-issued.js';
 import { assertSplitInvoicingAllowedFor } from './workshop-cost-bearer.helpers.js';
@@ -105,16 +107,22 @@ export class WorkshopExtraWorkResolutionService {
       tenantContext: this.tenantContext,
       siteContext: this.siteContext,
     });
-    return this.prisma.$transaction(async (tx) => ({
-      split_invoicing_enabled: await isSplitInvoicingEnabled(
+    return this.prisma.$transaction(async (tx) => {
+      const lineScope = {
         tx,
-        scope.tenantId,
-      ),
-      issued_lines: await findIssuedBlockers(
-        { tx, tenantId: scope.tenantId, siteId: scope.siteId },
-        await this.loadOpenState(tx, scope, orderId),
-      ),
-    }));
+        tenantId: scope.tenantId,
+        siteId: scope.siteId,
+      };
+      const state = await this.loadOpenState(tx, scope, orderId);
+      return {
+        split_invoicing_enabled: await isSplitInvoicingEnabled(
+          tx,
+          scope.tenantId,
+        ),
+        goodwill_payer_configured: await hasGoodwillPayer(lineScope, orderId),
+        issued_lines: await findIssuedBlockers(lineScope, state),
+      };
+    });
   }
 
   async resolve(
@@ -163,8 +171,16 @@ export class WorkshopExtraWorkResolutionService {
         await assertSplitInvoicingAllowedFor(tx, scope.tenantId, [
           dto.issued_lines_bearer,
         ]);
+        const lineScope = {
+          tx,
+          tenantId: scope.tenantId,
+          siteId: scope.siteId,
+        };
+        if (dto.issued_lines_bearer === 'GOODWILL') {
+          await assertGoodwillPayer(lineScope, orderId);
+        }
         moved = await moveIssuedExtraLines(
-          { tx, tenantId: scope.tenantId, siteId: scope.siteId },
+          lineScope,
           before,
           dto.issued_lines_bearer,
         );
