@@ -27,6 +27,31 @@ export function useProposalDecisionDefinitions() {
   }, [t])
 }
 
+const isPending = (proposal: AgentProposal) => proposal.status === 'PENDING'
+const isCompletable = (proposal: AgentProposal) => isPending(proposal) && proposal.tier === 'HUMAN_ONLY'
+const canSubmitAgain = (proposal: AgentProposal) => isResubmittable(proposal) && !isApprovalBlocked(proposal)
+
+/** Publishes one decision to Cmd+K, with one child per listed proposal it is eligible for. */
+function usePublishDecision(
+  definitions: ReturnType<typeof useProposalDecisionDefinitions>['approveList'],
+  proposals: readonly AgentProposal[],
+  eligible: (proposal: AgentProposal) => boolean,
+  onDecide: (proposal: AgentProposal) => void,
+) {
+  const { t } = useTranslation('agent')
+  const access = useActionAccess()
+  const record = useMemo(
+    () => ({ id: 'approvals', proposals: proposalPaletteItems(t, proposals.filter(eligible)) }),
+    [proposals, eligible, t],
+  )
+  const run = useStableRun((key: string) => {
+    const proposal = proposals.find((candidate) => candidate.id === key)
+    if (proposal) onDecide(proposal)
+  })
+  const context = useMemo(() => ({ decide: run }), [run])
+  usePublishPageActions(definitions, record, context, access)
+}
+
 /**
  * Cmd+K entries to approve, reject or mark done, with one child per proposal the member can decide on the
  * open list, and to submit an expired proposal again.
@@ -38,54 +63,9 @@ export function useProposalDecisionPalette(
   onComplete: (proposal: AgentProposal) => void,
   onResubmit: (proposal: AgentProposal) => void,
 ) {
-  const { t } = useTranslation('agent')
-  const access = useActionAccess()
   const { approveList, rejectList, completeList, resubmitList } = useProposalDecisionDefinitions()
-  const approveRecord = useMemo(
-    () => ({ id: 'approvals', proposals: proposalPaletteItems(t, proposals.filter(isBatchApprovable)) }),
-    [proposals, t],
-  )
-  const rejectRecord = useMemo(
-    () => ({
-      id: 'approvals',
-      proposals: proposalPaletteItems(t, proposals.filter((proposal) => proposal.status === 'PENDING')),
-    }),
-    [proposals, t],
-  )
-  const resubmitRecord = useMemo(
-    () => ({
-      id: 'approvals',
-      proposals: proposalPaletteItems(
-        t,
-        proposals.filter((proposal) => isResubmittable(proposal) && !isApprovalBlocked(proposal)),
-      ),
-    }),
-    [proposals, t],
-  )
-  const completeRecord = useMemo(
-    () => ({
-      id: 'approvals',
-      proposals: proposalPaletteItems(
-        t,
-        proposals.filter((proposal) => proposal.status === 'PENDING' && proposal.tier === 'HUMAN_ONLY'),
-      ),
-    }),
-    [proposals, t],
-  )
-  const decide = (run: (proposal: AgentProposal) => void) => (key: string) => {
-    const proposal = proposals.find((candidate) => candidate.id === key)
-    if (proposal) run(proposal)
-  }
-  const approve = useStableRun(decide(onApprove))
-  const reject = useStableRun(decide(onReject))
-  const complete = useStableRun(decide(onComplete))
-  const approveContext = useMemo(() => ({ decide: approve }), [approve])
-  const rejectContext = useMemo(() => ({ decide: reject }), [reject])
-  const resubmit = useStableRun(decide(onResubmit))
-  const resubmitContext = useMemo(() => ({ decide: resubmit }), [resubmit])
-  usePublishPageActions(resubmitList, resubmitRecord, resubmitContext, access)
-  const completeContext = useMemo(() => ({ decide: complete }), [complete])
-  usePublishPageActions(approveList, approveRecord, approveContext, access)
-  usePublishPageActions(rejectList, rejectRecord, rejectContext, access)
-  usePublishPageActions(completeList, completeRecord, completeContext, access)
+  usePublishDecision(resubmitList, proposals, canSubmitAgain, onResubmit)
+  usePublishDecision(approveList, proposals, isBatchApprovable, onApprove)
+  usePublishDecision(rejectList, proposals, isPending, onReject)
+  usePublishDecision(completeList, proposals, isCompletable, onComplete)
 }
