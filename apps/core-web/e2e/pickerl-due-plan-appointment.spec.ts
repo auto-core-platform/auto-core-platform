@@ -93,6 +93,8 @@ async function setup(
     route.fulfill({ status: 201, json: { id: 'log-1', phone_consent_allowed: true } }),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+    // The planner sheet looks up the vehicle's open orders (GET): there are none here.
+    if (route.request().method() === 'GET') return route.fulfill({ json: createMockListResponse([], 0) })
     if (route.request().method() !== 'POST') return route.fallback()
     state.createBodies.push(route.request().postDataJSON() as Record<string, unknown>)
     if (options.createStatus) {
