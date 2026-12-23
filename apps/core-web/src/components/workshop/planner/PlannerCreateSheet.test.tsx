@@ -27,8 +27,6 @@ function renderSheet(prefill: PlannerCreatePrefill, baysLoading = false) {
           timezone="Europe/Vienna"
           openings={[]}
           holidays={[]}
-          bookings={[]}
-          employeesAway={[]}
         />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -37,6 +35,7 @@ function renderSheet(prefill: PlannerCreatePrefill, baysLoading = false) {
 
 describe('PlannerCreateSheet bay of another site (AUT-3823)', () => {
   beforeEach(() => {
+    vi.mocked(workshopApi.useWorkshopPlannerRanges).mockImplementation((_ranges, combine) => combine([]))
     vi.mocked(workshopApi.useWorkshopResources).mockReturnValue({
       data: { mechanics: [], bays: [] },
     } as unknown as ReturnType<typeof workshopApi.useWorkshopResources>)

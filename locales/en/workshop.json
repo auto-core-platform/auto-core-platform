@@ -798,7 +798,8 @@
         "noCustomer": "Customer missing",
         "bay": "Choose a bay",
         "window": "End must be after the start",
-        "collision": "Bay is taken: choose another time"
+        "collision": "Bay is taken: choose another time",
+        "checking": "Check still running"
       },
       "toastVehicleNotFound": "Vehicle not found. Please search.",
       "toastSelectVehicle": "Select a vehicle linked to a customer.",
@@ -828,7 +829,13 @@
       "durationMinutes": "{{minutes}} min",
       "unknownBayTitle": "Bay not available",
       "unknownBayDescription": "Not at {{site}}. Choose another or switch site.",
-      "unknownBayDescriptionNoSite": "Not at this site. Choose another bay."
+      "unknownBayDescriptionNoSite": "Not at this site. Choose another bay.",
+      "slotCheck": {
+        "loading": "Checking absences and occupancy …",
+        "error": "Occupancy not checked.",
+        "tooLong": "Period too long: occupancy not checked.",
+        "retry": "Check again"
+      }
     },
     "tyre": {
       "urgent": "Urgent",

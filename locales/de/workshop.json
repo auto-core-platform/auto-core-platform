@@ -798,7 +798,8 @@
         "noCustomer": "Kunde fehlt",
         "bay": "Arbeitsplatz wählen",
         "window": "Ende muss nach dem Beginn liegen",
-        "collision": "Arbeitsplatz belegt: anderen Zeitraum wählen"
+        "collision": "Arbeitsplatz belegt: anderen Zeitraum wählen",
+        "checking": "Prüfung läuft noch"
       },
       "toastVehicleNotFound": "Fahrzeug nicht gefunden. Bitte suchen.",
       "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
@@ -828,7 +829,13 @@
       "durationMinutes": "{{minutes}} min",
       "unknownBayTitle": "Arbeitsplatz nicht verfügbar",
       "unknownBayDescription": "Nicht an {{site}}. Anderen wählen oder Standort wechseln.",
-      "unknownBayDescriptionNoSite": "Nicht an diesem Standort. Anderen Arbeitsplatz wählen."
+      "unknownBayDescriptionNoSite": "Nicht an diesem Standort. Anderen Arbeitsplatz wählen.",
+      "slotCheck": {
+        "loading": "Abwesenheit und Belegung werden geprüft …",
+        "error": "Belegung nicht geprüft.",
+        "tooLong": "Zeitraum zu lang: Belegung nicht geprüft.",
+        "retry": "Erneut prüfen"
+      }
     },
     "tyre": {
       "urgent": "Dringend",
