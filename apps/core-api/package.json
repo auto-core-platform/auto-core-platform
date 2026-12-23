@@ -161,6 +161,7 @@
     "extensionsToTreatAsEsm": [
       ".ts"
     ],
+    "globalSetup": "<rootDir>/test/typst-global-setup.mjs",
     "setupFilesAfterEnv": [
       "<rootDir>/test/jest-esm-setup.ts"
     ],
