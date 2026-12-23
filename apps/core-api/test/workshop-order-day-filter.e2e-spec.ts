@@ -18,6 +18,16 @@ const ORDERS = '/api/workshop/orders';
 const COUNT = '/api/workshop/orders/capped-count';
 const OPEN = 'SCHEDULED,INTAKE,IN_PROGRESS';
 
+// One fixture clock: today's date as the site day. Tongatapu is UTC+13 all year (no DST).
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+const SITE_DAY = new Date().toISOString().slice(0, 10);
+const SITE_DAY_START = Date.parse(SITE_DAY) - 13 * HOUR_MS;
+/** An instant relative to the start of the site day. */
+const at = (offsetMs: number) => new Date(SITE_DAY_START + offsetMs);
+const dayFromSiteDay = (offset: number) =>
+  new Date(Date.parse(SITE_DAY) + offset * DAY_MS).toISOString().slice(0, 10);
+
 // AUT-2872: a walk-in without appointment belongs to the day it was taken in, in the site time zone.
 describe('Workshop orders of one day (AUT-2872 e2e)', () => {
   let app: INestApplication;
@@ -33,8 +43,8 @@ describe('Workshop orders of one day (AUT-2872 e2e)', () => {
     siteId: string,
     orders: {
       order_number: string;
-      createdAt: string;
-      scheduled_start_at?: string;
+      createdAt: Date;
+      scheduled_start_at?: Date;
       status?: 'SCHEDULED' | 'INTAKE';
     }[],
   ) {
@@ -66,10 +76,10 @@ describe('Workshop orders of one day (AUT-2872 e2e)', () => {
     other = await createTestTenant(basePrisma, 'wo-day-other');
     prisma = createTenantAwarePrisma(basePrisma, tenant.tenantId);
     const siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
-    // UTC+13 on these days: the site day 2026-01-15 runs from 14.01. 11:00 UTC to 15.01. 11:00 UTC.
+    // The site day starts at 11:00 UTC of the day before and ends at 11:00 UTC.
     const main = await prisma.site.update({
       where: { id: siteId },
-      data: { timezone: 'Pacific/Auckland' },
+      data: { timezone: 'Pacific/Tongatapu' },
     });
     const branch = await prisma.site.create({
       data: {
@@ -83,35 +93,35 @@ describe('Workshop orders of one day (AUT-2872 e2e)', () => {
       },
     });
     await seed(tenant, siteId, [
-      { order_number: 'WALKIN-FIRST', createdAt: '2026-01-14T11:00:00.000Z' },
-      { order_number: 'WALKIN-LAST', createdAt: '2026-01-15T10:59:59.999Z' },
-      { order_number: 'WALKIN-BEFORE', createdAt: '2026-01-14T10:59:59.999Z' },
-      { order_number: 'WALKIN-AFTER', createdAt: '2026-01-15T11:00:00.000Z' },
+      { order_number: 'WALKIN-FIRST', createdAt: at(0) },
+      { order_number: 'WALKIN-LAST', createdAt: at(DAY_MS - 1) },
+      { order_number: 'WALKIN-BEFORE', createdAt: at(-1) },
+      { order_number: 'WALKIN-AFTER', createdAt: at(DAY_MS) },
       {
         order_number: 'PLANNED',
-        createdAt: '2026-01-02T08:00:00.000Z',
-        scheduled_start_at: '2026-01-14T20:00:00.000Z',
+        createdAt: at(-12 * DAY_MS),
+        scheduled_start_at: at(9 * HOUR_MS),
         status: 'SCHEDULED',
       },
       {
         order_number: 'PLANNED-LATER',
-        createdAt: '2026-01-14T20:00:00.000Z',
-        scheduled_start_at: '2026-01-20T08:00:00.000Z',
+        createdAt: at(9 * HOUR_MS),
+        scheduled_start_at: at(5 * DAY_MS),
       },
       {
         order_number: 'UNDATED-BOOKING',
-        createdAt: '2026-01-14T20:00:00.000Z',
+        createdAt: at(9 * HOUR_MS),
         status: 'SCHEDULED',
       },
     ]);
     await seed(tenant, branch.id, [
-      { order_number: 'OTHER-SITE', createdAt: '2026-01-14T20:00:00.000Z' },
+      { order_number: 'OTHER-SITE', createdAt: at(9 * HOUR_MS) },
     ]);
     const otherPrisma = createTenantAwarePrisma(basePrisma, other.tenantId);
     await seed(
       other,
       await resolveTestMainSiteId(otherPrisma, other.tenantId),
-      [{ order_number: 'OTHER-TENANT', createdAt: '2026-01-14T20:00:00.000Z' }],
+      [{ order_number: 'OTHER-TENANT', createdAt: at(9 * HOUR_MS) }],
     );
     bearer = `Bearer ${createTestAuthToken(app.get(AuthService), tenant, {
       auth_time: 1_700_000_000,
@@ -146,7 +156,7 @@ describe('Workshop orders of one day (AUT-2872 e2e)', () => {
 
   it('offset list, cursor list and count hold the appointments and walk-ins of the site day', async () => {
     const expected = ['PLANNED', 'WALKIN-FIRST', 'WALKIN-LAST'];
-    const query = { workshopDay: '2026-01-15' };
+    const query = { workshopDay: SITE_DAY };
 
     const offset = await get(ORDERS, query).expect(200);
     expect(numbers(offset.body)).toEqual(expected);
@@ -163,15 +173,17 @@ describe('Workshop orders of one day (AUT-2872 e2e)', () => {
   });
 
   it('a day without orders is empty', async () => {
-    const response = await get(ORDERS, { workshopDay: '2026-02-01' }).expect(
-      200,
-    );
+    const response = await get(ORDERS, {
+      workshopDay: dayFromSiteDay(30),
+    }).expect(200);
     expect(response.body.data).toEqual([]);
     expect(response.body.meta.total).toBe(0);
   });
 
   it('rejects a malformed or impossible day', async () => {
     await get(ORDERS, { workshopDay: 'today' }).expect(400);
-    await get(ORDERS, { workshopDay: '2026-02-30' }).expect(400);
+    await get(ORDERS, { workshopDay: `${SITE_DAY.slice(0, 4)}-02-30` }).expect(
+      400,
+    );
   });
 });

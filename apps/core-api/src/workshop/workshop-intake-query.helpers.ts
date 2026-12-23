@@ -571,13 +571,15 @@ export async function executeFindAllWorkshopOrders(
   );
   const [data, total] = await Promise.all([
     prisma.workshopOrder.findMany({
-      where,
+      where: { ...where, tenant_id: tenantId, site_id: siteId },
       include: ORDER_LIST_INCLUDE,
       skip,
       take: pageSize,
       orderBy,
     }),
-    prisma.workshopOrder.count({ where }),
+    prisma.workshopOrder.count({
+      where: { ...where, tenant_id: tenantId, site_id: siteId },
+    }),
   ]);
 
   return {
