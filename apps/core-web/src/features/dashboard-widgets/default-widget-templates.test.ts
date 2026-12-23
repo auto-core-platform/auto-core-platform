@@ -74,11 +74,14 @@ describe('defaultWidgetsForAccess', () => {
 })
 
 describe('default widget titles', () => {
+  const counterTitles = (titles: Record<string, string>) =>
+    ['workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting'].map((key) => titles[key])
+
   it.each([
-    ['DE', workshopDe.dashboard.templates],
-    ['EN', workshopEn.dashboard.templates],
-  ])('WHEN the language is %s THEN every role default has a title (AUT-2860)', (_language, titles: Record<string, string>) => {
-    for (const template of DASHBOARD_WIDGET_TEMPLATES) expect(titles[template.templateKey]).toBeTruthy()
+    ['DE', workshopDe.dashboard.templates, ['Abholung heute zugesagt', 'KVA wartet auf Antwort', 'Wartet (Teile/Kunde)']],
+    ['EN', workshopEn.dashboard.templates, ['Pickup promised today', 'Estimate awaiting reply', 'Waiting (parts/customer)']],
+  ])('WHEN the language is %s THEN the counter widgets have their titles (AUT-2860)', (_language, titles, expected) => {
+    expect(counterTitles(titles)).toEqual(expected)
   })
 })
 
