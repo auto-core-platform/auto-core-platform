@@ -15,6 +15,7 @@ import {
   useApproveAgentProposal,
   useBatchApplyAgentProposals,
   useRejectAgentProposal,
+  useCompleteAgentProposal,
 } from '@/api/agent-proposals'
 import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { accessForRole } from '@/access/test-access'
@@ -45,6 +46,7 @@ vi.mock('@/api/agent-proposals', () => ({
   useAgentProposalsByIds: vi.fn(),
   useApproveAgentProposal: vi.fn(),
   useRejectAgentProposal: vi.fn(),
+  useCompleteAgentProposal: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }))
 
 vi.mock('@/api/agent-supervision-triage', () => ({
@@ -530,19 +532,75 @@ describe('ApprovalsTab characterization', () => {
       expect(c.getByTestId('approve-btn-prop-1')).toBeEnabled()
       expect(c.getByTestId('reject-btn-prop-1')).toHaveTextContent(deAgent.approvals.reject)
       expect(c.getByTestId('reject-btn-prop-1')).toBeEnabled()
-      expect(c.queryByText(deAgent.approvals.doManually)).not.toBeInTheDocument()
+      expect(c.queryByTestId('complete-btn-prop-1')).not.toBeInTheDocument()
       expect(c.queryByText(deAgent.approvals.humanOnlyNotice)).not.toBeInTheDocument()
     })
 
-    it('shows only the manual hint and notice, never approve or reject, for a decided HUMAN_ONLY proposal', () => {
+    it('shows only the manual notice, never approve, reject or mark done, for a decided HUMAN_ONLY proposal', () => {
       renderTab({ proposals: [proposal({ tier: 'HUMAN_ONLY', status: 'APPROVED' })] })
       showAll()
 
       const c = card('prop-1')
-      expect(c.getByText(deAgent.approvals.doManually)).toBeInTheDocument()
+      expect(c.queryByTestId('complete-btn-prop-1')).not.toBeInTheDocument()
       expect(c.getByText(deAgent.approvals.humanOnlyNotice)).toBeInTheDocument()
       expect(c.queryByTestId('approve-btn-prop-1')).not.toBeInTheDocument()
       expect(c.queryByTestId('reject-btn-prop-1')).not.toBeInTheDocument()
+    })
+
+    it('marks a manual-only proposal as done, with a link to its record and no approve button', async () => {
+      const mutateComplete = vi.fn().mockResolvedValue({})
+      vi.mocked(useCompleteAgentProposal).mockReturnValue({
+        mutateAsync: mutateComplete,
+        isPending: false,
+      } as unknown as ReturnType<typeof useCompleteAgentProposal>)
+      renderTab({
+        proposals: [proposal({ tier: 'HUMAN_ONLY', subject_context: { customer: { id: 'cu-1', label: 'Moser Karl' } } })],
+      })
+
+      const c = card('prop-1')
+      const link = c.getByTestId('manual-target-prop-1')
+      expect(link).toHaveAttribute('href', '/customers/cu-1')
+      expect(link).toHaveTextContent(deAgent.approvals.manualTarget.customer)
+      expect(c.queryByTestId('approve-btn-prop-1')).not.toBeInTheDocument()
+      fireEvent.click(c.getByTestId('complete-btn-prop-1'))
+
+      await waitFor(() => expect(mutateComplete).toHaveBeenCalledWith('prop-1'))
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deAgent.approvals.completeSuccess))
+    })
+
+    it('shows an error toast when marking as done is refused', async () => {
+      vi.mocked(useCompleteAgentProposal).mockReturnValue({
+        mutateAsync: vi.fn().mockRejectedValue(new Error('nope')),
+        isPending: false,
+      } as unknown as ReturnType<typeof useCompleteAgentProposal>)
+      renderTab({ proposals: [proposal({ tier: 'HUMAN_ONLY' })] })
+
+      fireEvent.click(card('prop-1').getByTestId('complete-btn-prop-1'))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+
+    it('names who did a manual-only proposal and when in the history', () => {
+      renderTab({
+        proposals: [
+          proposal({
+            tier: 'HUMAN_ONLY',
+            status: 'EXECUTED',
+            decided_by: 'u-1',
+            decided_by_name: 'Sam Supervisor',
+            decided_at: '2026-10-05T09:30:00.000Z',
+          }),
+        ],
+      })
+      showAll()
+
+      expect(card('prop-1').getByTestId('completed-by-prop-1')).toHaveTextContent(
+        `Manuell erledigt von Sam Supervisor am ${formatDateTime('2026-10-05T09:30:00.000Z')}`,
+      )
+      expect(card('prop-1').queryByTestId('decided-by-prop-1')).not.toBeInTheDocument()
+      // Done work must not still ask to be done.
+      expect(card('prop-1').queryByText(deAgent.approvals.humanOnlyNotice)).not.toBeInTheDocument()
     })
 
     it('shows no actions for a decided PROPOSE proposal', () => {
@@ -552,7 +610,7 @@ describe('ApprovalsTab characterization', () => {
       const c = card('prop-1')
       expect(c.queryByTestId('approve-btn-prop-1')).not.toBeInTheDocument()
       expect(c.queryByTestId('reject-btn-prop-1')).not.toBeInTheDocument()
-      expect(c.queryByText(deAgent.approvals.doManually)).not.toBeInTheDocument()
+      expect(c.queryByTestId('complete-btn-prop-1')).not.toBeInTheDocument()
       expect(c.queryByText(deAgent.approvals.humanOnlyNotice)).not.toBeInTheDocument()
     })
 
