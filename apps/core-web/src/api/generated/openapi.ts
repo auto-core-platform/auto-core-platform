@@ -16656,28 +16656,28 @@ export interface components {
             /** @description The mechanic's own request text kept after linking a catalog article. */
             requestedText?: string | null;
             qty: number;
-            /** @description Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty. */
+            /** @description Quantity already staged or consumed (order detail and pick list); open to pick = qty - pickedQty. */
             pickedQty?: number;
-            /** @description Quantity currently staged in the job tote (order detail only). */
+            /** @description Quantity currently staged in the job tote (order detail and pick list). */
             stagedQty?: number;
-            /** @description Quantity already consumed/issued from the job tote (order detail only). */
+            /** @description Quantity already consumed/issued from the job tote (order detail and pick list). */
             consumedQty?: number;
-            /** @description Storage bin to return staged parts to: origin bin, else default bin (order detail only). */
+            /** @description Storage bin to return staged parts to: origin bin, else default bin (order detail and pick list). */
             returnLocationId?: string | null;
-            /** @description Display label of the return storage bin (order detail only). */
+            /** @description Display label of the return storage bin (order detail and pick list). */
             returnLocationLabel?: string | null;
-            /** @description Quantity still on order for this line, only when above zero (order detail only). */
+            /** @description Quantity still on order for this line, only when above zero (order detail and pick list). */
             onOrderQty?: number;
-            /** @description EAN of the linked catalog item (order detail only); used to match scanner input. */
+            /** @description EAN of the linked catalog item (order detail and pick list); used to match scanner input. */
             ean?: string | null;
             unitPrice: number;
             grossUnitPrice?: number | null;
             catalogItemId?: string | null;
-            /** @description Unit of the catalog item (order detail only); decides whether fractional quantities can be picked. */
+            /** @description Unit of the catalog item (order detail and pick list); decides whether fractional quantities can be picked. */
             unit?: string;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
-            /** @description Part lines (order detail only): true while this line keeps its task from being completed. Same rule as the server gate. */
+            /** @description Part lines (order detail and pick list): true while this line keeps its task from being completed. Same rule as the server gate. */
             blocksCompletion?: boolean;
             laborOperationId?: string | null;
             standardAw?: number | null;
@@ -23559,7 +23559,12 @@ export interface components {
             /** Format: uuid */
             tyreSetId: string;
             /** @enum {string} */
-            reason: "NO_EMAIL" | "NO_CONSENT" | "NOT_AVAILABLE" | "SELLER_INCOMPLETE";
+            reason: "NO_EMAIL" | "NO_CONSENT" | "NOT_AVAILABLE" | "SELLER_INCOMPLETE" | "CUSTOMER_BLOCKED" | "HAS_APPOINTMENT" | "RECENTLY_REMINDED";
+            /**
+             * Format: date-time
+             * @description The appointment (HAS_APPOINTMENT) or the last reminder (RECENTLY_REMINDED).
+             */
+            date?: string;
         };
         TyreSwapReminderSampleDto: {
             subject: string;
@@ -23567,12 +23572,16 @@ export interface components {
         };
         TyreSwapReminderPreviewResponseDto: {
             sendableIds: string[];
+            /** @description One mail per customer of the sendable sets. */
+            mailCount: number;
             skipped: components["schemas"]["TyreSwapReminderSkippedDto"][];
-            /** @description The message of the first sendable set; null when none is. */
+            /** @description The first message to be sent; null when none is. */
             sample: components["schemas"]["TyreSwapReminderSampleDto"] | null;
         };
         TyreSwapReminderSendResponseDto: {
             sentIds: string[];
+            /** @description Mails written by this request. */
+            sentCount: number;
             skipped: components["schemas"]["TyreSwapReminderSkippedDto"][];
         };
         TyrePrepareItemDto: {
@@ -32560,6 +32569,8 @@ export interface operations {
                 estimateStates?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
+                /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks. */
+                matchExactNumber?: "true";
                 /** @description Page number */
                 page?: number;
                 /** @description Number of items per page */
@@ -32640,6 +32651,8 @@ export interface operations {
                 customerId?: string;
                 /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
                 estimateStates?: string;
+                /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks. */
+                matchExactNumber?: "true";
                 /** @description Only orders scheduled before this instant (ISO 8601). */
                 scheduledBefore?: string;
                 /** @description Only orders scheduled at or after this instant (ISO 8601). */

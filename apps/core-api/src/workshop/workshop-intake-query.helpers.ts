@@ -127,6 +127,29 @@ export const ORDER_WITH_INVOICE_RELATIONS = {
   },
 } satisfies Prisma.WorkshopOrderInclude;
 
+/** Non-cancelled reservations of a part line; they yield `pickedQty`, `stagedQty` and `blocksCompletion`. */
+export function buildLineReservationsInclude(tenantId: string) {
+  return {
+    where: {
+      tenant_id: tenantId,
+      status: { not: PartsReservationStatus.CANCELLED },
+    },
+    select: {
+      workshop_task_line_item_id: true,
+      status: true,
+      quantity: true,
+      quantity_staged: true,
+      quantity_consumed: true,
+      quantity_returned: true,
+      quantity_received: true,
+      purchase_order_item_id: true,
+      detached_at: true,
+      location_id: true,
+      location: { select: { id: true, name: true, code: true } },
+    },
+  } satisfies Prisma.WorkshopTaskLineItem$parts_reservationsArgs;
+}
+
 /** AUT-2041: order detail include with the tenant-scoped staged/consumed reservations of each line. */
 export function buildOrderDetailInclude(tenantId: string) {
   return {
@@ -138,25 +161,7 @@ export function buildOrderDetailInclude(tenantId: string) {
           orderBy: WORKSHOP_LINE_ITEM_ORDER,
           include: {
             catalog_item: { select: { unit: true, ean: true } },
-            parts_reservations: {
-              where: {
-                tenant_id: tenantId,
-                status: { not: PartsReservationStatus.CANCELLED },
-              },
-              select: {
-                workshop_task_line_item_id: true,
-                status: true,
-                quantity: true,
-                quantity_staged: true,
-                quantity_consumed: true,
-                quantity_returned: true,
-                quantity_received: true,
-                purchase_order_item_id: true,
-                detached_at: true,
-                location_id: true,
-                location: { select: { id: true, name: true, code: true } },
-              },
-            },
+            parts_reservations: buildLineReservationsInclude(tenantId),
           },
         },
       },
@@ -188,6 +193,8 @@ export interface FindAllWorkshopOrdersParams {
   estimateStates?: string;
   /** AUT-2034: `true` keeps orders with a task waiting for parts or the customer. */
   waitingTasks?: string;
+  /** AUT-4021: `true` lets an exact order number in `search` pass the status, schedule, KVA and waiting filters. */
+  matchExactNumber?: string;
 }
 
 const WAITING_TASK_STATUSES: WorkshopTaskStatus[] = [
@@ -351,6 +358,7 @@ export function buildWorkshopOrderListWhere(
     | 'scheduledBefore'
     | 'estimateStates'
     | 'waitingTasks'
+    | 'matchExactNumber'
   >,
 ): Prisma.WorkshopOrderWhereInput {
   const estimateStates = parseEstimateStates(params.estimateStates);
@@ -360,11 +368,14 @@ export function buildWorkshopOrderListWhere(
   const hasLiveFilter = Boolean(params.customerId || params.vehicleId);
   const requested = parseStatuses(params.statuses);
   const statuses = requested.length > 0 ? requested : LIVE_ORDER_STATUSES;
-  return {
-    ...buildWorkshopOrderFindAllWhere(tenantId, siteId, params.search),
-    site_id: siteId,
+  const owner = {
     ...(params.customerId ? { customer_id: params.customerId } : {}),
     ...(params.vehicleId ? { vehicle_id: params.vehicleId } : {}),
+  };
+  const filtered: Prisma.WorkshopOrderWhereInput = {
+    ...buildWorkshopOrderFindAllWhere(tenantId, siteId, params.search),
+    site_id: siteId,
+    ...owner,
     ...(hasLiveFilter || requested.length > 0
       ? { status: { in: statuses } }
       : {}),
@@ -380,6 +391,19 @@ export function buildWorkshopOrderListWhere(
           },
         }
       : {}),
+  };
+  const exactNumber =
+    params.matchExactNumber === 'true' ? params.search?.trim() : undefined;
+  if (!exactNumber) return filtered;
+  return {
+    tenant_id: tenantId,
+    site_id: siteId,
+    ...owner,
+    OR: [
+      filtered,
+      // `in` rather than `equals`: an insensitive `equals` reads `%` and `_` as wildcards.
+      { order_number: { in: [exactNumber], mode: 'insensitive' } },
+    ],
   };
 }
 
