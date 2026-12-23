@@ -4,15 +4,19 @@ import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 import type { MockReadinessOptions } from './utils/accounting-export-readiness-mocks';
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' };
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' };
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
 
 const texts = deFinance.accountingExportReadiness;
 const URL_PATH = '/finance/accounting-export-readiness';
 const CLOSE_NOVEMBER = 'November 2026 abschließen';
 const LOCK_ROUTE = AutoCorePage.apiRouteMatcher('/api/finance/settings/lock-date');
 
-/** Opens the page on 15 December 2026; the lock-date PATCH answers with `status` and moves the mocked lock. */
-async function openPage(page: Page, { status = 200, ...extra }: Partial<MockReadinessOptions> & { status?: number } = {}) {
-  await page.clock.setFixedTime(new Date('2026-12-15T12:00:00.000Z'));
+/** Opens the page on `now` (default 15 December 2026); the lock-date PATCH answers with `status` and moves the mocked lock. */
+async function openPage(
+  page: Page,
+  { status = 200, now = '2026-12-15T12:00:00.000Z', ...extra }: Partial<MockReadinessOptions> & { status?: number; now?: string } = {},
+) {
+  await page.clock.setFixedTime(new Date(now));
   const patches: Array<{ entity: string | null; body: unknown }> = [];
   const response: Record<string, unknown> = { periodClosed: false, lockDate: '2026-10-31T00:00:00.000Z' };
   const errors = await mockAccountingReadinessPage(page, undefined, { response, ...extra });
@@ -40,7 +44,7 @@ async function openPage(page: Page, { status = 200, ...extra }: Partial<MockRead
 const lockRegion = (page: Page) => page.getByRole('region', { name: texts.summaryRegion });
 
 async function attach(page: Page, name: string) {
-  await test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' });
+  await test.info().attach(name, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
 }
 
 for (const viewport of [
@@ -77,12 +81,16 @@ for (const viewport of [
 }
 
 test('AUT-2891: WHEN the server refuses the lock date THEN the reason shows and the month stays open', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const { patches } = await openPage(page, { status: 422 });
   const close = lockRegion(page).getByRole('button', { name: CLOSE_NOVEMBER });
   await close.click();
   await page.getByRole('button', { name: texts.closeMonth.confirmButton }).click();
 
-  await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible();
+  const toast = page.locator('[data-sonner-toast][data-type="error"]');
+  await expect(toast).toContainText(deErrors.codes.FISCAL_LOCK_DATE_CANNOT_REWIND);
+  await expect(toast).toHaveAttribute('data-mounted', 'true');
+  await expect(toast).toHaveCSS('opacity', '1');
   await expect(close).toBeEnabled();
   await expect(lockRegion(page).getByText(texts.lockNotLocked)).toBeVisible();
   expect(patches).toHaveLength(1);
@@ -115,12 +123,14 @@ test('AUT-2891: WHEN ACCOUNTING reads "Was tun?" for a profile reason THEN owner
   await attach(page, 'what-to-do-profile-owner-hint-de-375');
 });
 
-test('AUT-2891: WHEN the UI is English THEN the card offers "Close November 2026"', async ({ page }) => {
-  await openPage(page, { session: { role: 'ACCOUNTING', locale: 'en' } });
-  const close = page.getByRole('button', { name: 'Close November 2026' });
+test('AUT-2891: WHEN the UI is English THEN the card offers "Close December 2026"', async ({ page }) => {
+  // December is spelled differently in German, so a German month name cannot pass.
+  await openPage(page, { now: '2027-01-15T12:00:00.000Z', session: { role: 'ACCOUNTING', locale: 'en' } });
+  const close = page.getByRole('button', { name: 'Close December 2026' });
   await expect(close).toBeVisible();
   await close.click();
-  await expect(page.getByRole('alertdialog').getByRole('button', { name: enFinance.accountingExportReadiness.closeMonth.confirmButton })).toBeVisible();
+  const dialog = page.getByRole('alertdialog', { name: 'Close December 2026' });
+  await expect(dialog.getByRole('button', { name: enFinance.accountingExportReadiness.closeMonth.confirmButton })).toBeVisible();
   await attach(page, 'close-month-confirm-en-desktop');
 });
 

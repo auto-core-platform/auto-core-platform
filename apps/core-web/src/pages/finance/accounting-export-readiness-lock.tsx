@@ -10,7 +10,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
-import { formatIsoDateOnlyLocalized, formatMonthYear } from '@/lib/format/display'
+import { formatIsoDateOnlyLocalized, formatIsoDatePartsLocalized } from '@/lib/format/display'
 import { previousMonthEnd } from '../settings-finance-lock-date'
 
 type Lock = { legalEntityId: string; lockDate?: string | null }
@@ -21,7 +21,7 @@ function CloseMonthButton({ legalEntityId, lockDate }: Lock) {
   const access = useAccess()
   const { mutate, isPending } = useAdvanceLockDate(legalEntityId)
   const monthEnd = previousMonthEnd()
-  const month = formatMonthYear(new Date(`${monthEnd}T12:00:00Z`), 'UTC')
+  const month = formatIsoDatePartsLocalized(monthEnd, i18n.language, { month: 'long', year: 'numeric' })
   const lockDateLabel = formatIsoDateOnlyLocalized(monthEnd, i18n.language)
 
   const action = useMemo(() => createAccountingExportCloseMonthAction(t), [t])

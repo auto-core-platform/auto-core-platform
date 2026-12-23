@@ -1,12 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsDateString } from 'class-validator';
+import { IsDateString, Matches } from 'class-validator';
 
 export class AdvanceLockDateDto {
   @ApiProperty({
     description:
       'New lock date (yyyy-MM-dd): before today and not before the stored one.',
   })
-  @IsDateString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
   lock_date!: string;
 }
 

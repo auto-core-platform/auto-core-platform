@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import * as client from '@/api/client'
+import { i18n } from '@/lib/i18n'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
@@ -77,6 +78,17 @@ describe('ReadinessLockActions (AUT-2891)', () => {
   ])('WHEN the lock date is %s THEN close-month is offered: %s', (lockDate, offered) => {
     renderActions(lockDate)
     expect(Boolean(closeButton())).toBe(offered)
+  })
+
+  it('WHEN the UI is English THEN the month name is English too', async () => {
+    vi.setSystemTime(new Date('2027-01-15T12:00:00.000Z'))
+    await i18n.changeLanguage('en')
+    try {
+      renderActions()
+      expect(screen.getByRole('button', { name: /December 2026/ })).toBeInTheDocument()
+    } finally {
+      await i18n.changeLanguage('de')
+    }
   })
 
   it('WHEN ACCOUNTING confirms THEN only the lock date of this entity is patched and the month is reported closed', async () => {
