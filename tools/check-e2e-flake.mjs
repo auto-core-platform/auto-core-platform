@@ -12,7 +12,7 @@ import { ESLint } from 'eslint'
 import config from '../apps/core-web/eslint-e2e-flake.config.js'
 import { parseCliArgs } from './parse-cli-options.mjs'
 import { guardrailRepoRoot } from './guardrail-repo-root.mjs'
-import { WEB_ROOT, browserTestGrowth, newFindings, parseNameStatus, toAnnotation, toFindings, toGrowthNotice, toSummary, toTotals } from './e2e-flake-lib.mjs'
+import { SOURCE_FILE, WEB_ROOT, browserTestGrowth, newFindings, parseNameStatus, parsingError, toAnnotation, toFindings, toGrowthNotice, toSummary, toTotals } from './e2e-flake-lib.mjs'
 
 const USAGE = `Usage: node tools/check-e2e-flake.mjs [options]
 
@@ -34,7 +34,7 @@ function changesSince(base) {
   // Specs share much setup code (unrelated ones up to 72 %), so git must not pair a deleted spec with a new one too easily.
   const diff = git('diff', '--name-status', '--find-renames=85%', '-l0', '-z', `${mergeBase}..HEAD`, '--', `${WEB_ROOT}/e2e`)
   return parseNameStatus(diff)
-    .filter(({ before, after }) => (after ?? before).endsWith('.ts'))
+    .filter(({ before, after }) => SOURCE_FILE.test(after ?? before))
     .map(({ before, after }) => ({
       before,
       after,
@@ -48,11 +48,18 @@ const toRepoPath = (file) => path.relative(repoRoot, file).replaceAll('\\', '/')
 
 async function lintSources(files) {
   const linter = createLinter()
-  const findings = []
+  const results = []
   for (const [file, source] of files) {
-    if (file) findings.push(...toFindings(await linter.lintText(source, { filePath: path.join(repoRoot, file) }), toRepoPath))
+    if (file) results.push(...(await linter.lintText(source, { filePath: path.join(repoRoot, file) })))
   }
-  return findings
+  return results
+}
+
+/** A file that was broken at the merge base has no known findings there, so that a pull request can repair or delete it. */
+function readableAtBase(result) {
+  if (!parsingError(result)) return true
+  console.log(`::warning::${toRepoPath(result.filePath)} could not be parsed at the merge base. All its findings count as new.`)
+  return false
 }
 
 const addToJobSummary = (text) => {
@@ -87,8 +94,10 @@ async function printTotals() {
 async function check(base) {
   const changes = changesSince(base)
   reportGrowth(changes)
-  const atBase = await lintSources(changes.map(({ before, sourceBefore }) => [before, sourceBefore]))
-  const findings = newFindings(await lintSources(changes.map(({ after, source }) => [after, source])), atBase, changes)
+  const resultsAtBase = await lintSources(changes.map(({ before, sourceBefore }) => [before, sourceBefore]))
+  const atBase = toFindings(resultsAtBase.filter(readableAtBase), toRepoPath)
+  const atHead = toFindings(await lintSources(changes.map(({ after, source }) => [after, source])), toRepoPath)
+  const findings = newFindings(atHead, atBase, changes)
   if (findings.length === 0) {
     console.log('No new flaky test patterns.')
     return 0

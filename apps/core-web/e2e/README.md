@@ -160,7 +160,7 @@ sheet is open: call `page.waitForURL(...)` before the click, not `toHaveURL` aft
 
 Checks that nothing was sent (`expect(errors).toEqual([])`) are fine. The check
 compares the PR with its merge base by source text, so older findings do not count against you, also when you move code, rename a
-spec or split it. There is no list of accepted findings and comments that disable the rules are ignored: the number can only fall.
+spec or split it. If you change the flagged line itself, fix it. There is no list of accepted findings and comments that disable the rules are ignored: the number can only fall.
 If a rule is wrong about your code, improve the rule. `npm run e2e-flake:check` without `--base` prints what is left per rule.
 
 The same step prints a notice with the number of new spec files and browser tests in the PR. It never fails; the rule behind it is

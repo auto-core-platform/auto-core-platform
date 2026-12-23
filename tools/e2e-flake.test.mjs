@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { browserTestGrowth, countTests, newFindings, parseNameStatus, snippetOf, toAnnotation, toFindings, toGrowthNotice, toSummary, toTotals } from './e2e-flake-lib.mjs'
 
-const finding = (line, snippet = 'expect(posts).toEqual', file = 'a.spec.ts') => ({ file, line, rule: 'r', message: 'Poll for it.', snippet })
+const finding = (line, snippet = 'expect(posts).toEqual', file = 'a.spec.ts') => ({ file, line, rule: 'r', message: 'Poll for it.', snippet, text: snippet })
 
 describe('findings a change adds', () => {
   const atBase = [finding(3), finding(9), finding(5, 'expect(box.x).toBe')]
@@ -65,6 +65,11 @@ describe('notice about new browser tests', () => {
       { after: 'utils/helper.ts', source: two },
     ]
     assert.deepEqual(browserTestGrowth(changes), { files: 1, tests: 1 })
+  })
+
+  it('counts every kind of file that Playwright runs', () => {
+    const names = ['a.spec.tsx', 'a.spec.mts', 'a.spec.js', 'a.test.ts']
+    assert.equal(browserTestGrowth(names.map((after) => ({ after, source: two }))).files, names.length)
   })
 
   it('stays silent when a change adds no browser test', () => {
@@ -159,6 +164,39 @@ describe('the check in a git repository', () => {
     write('two.spec.ts', spec('two', WAIT))
     const split = run()
     assert.equal(split.status, 0, split.output)
+  })
+
+  it('accepts a finding that is only wrapped differently', () => {
+    write('old.spec.ts', spec('one', '  await page.waitForTimeout(\n    500\n  )\n') + spec('two', WAIT))
+    const { status, output } = run()
+    assert.equal(status, 0, output)
+  })
+
+  it('checks specs with other extensions', () => {
+    for (const name of ['new.spec.tsx', 'new.spec.mts', 'new.spec.js']) write(name, spec('three', WAIT))
+    const { status, output } = run()
+    assert.equal(status, 1)
+    assert.equal(output.match(/::error file=/g)?.length, 3, output)
+  })
+
+  it('lets a change repair or delete a spec that was broken at the merge base, but not break one', () => {
+    const base = git('rev-parse', 'HEAD').trim()
+    try {
+      write('broken.spec.ts', "test('broken', async ( => {\n")
+      const breaking = run()
+      assert.equal(breaking.status, 2, breaking.output)
+      git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+      write('broken.spec.ts', spec('broken', ''))
+      const repaired = run()
+      assert.equal(repaired.status, 0, repaired.output)
+      assert.match(repaired.output, /::warning::apps\/core-web\/e2e\/broken\.spec\.ts could not be parsed at the merge base/)
+      git('reset', '-q', '--hard', 'origin/main')
+      remove('broken.spec.ts')
+      const deleted = run()
+      assert.equal(deleted.status, 0, deleted.output)
+    } finally {
+      git('update-ref', 'refs/remotes/origin/main', base)
+    }
   })
 
   it('fails when a split adds a finding', () => {

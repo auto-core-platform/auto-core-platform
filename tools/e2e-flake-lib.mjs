@@ -8,6 +8,10 @@
 export const WEB_ROOT = 'apps/core-web'
 const SNIPPET_LENGTH = 120
 
+/** The extensions of Playwright's default `testMatch`. */
+export const SOURCE_FILE = /\.[cm]?[jt]sx?$/
+const SPEC_FILE = /\.(?:spec|test)\.[cm]?[jt]sx?$/
+
 /**
  * Rules with one finding per file, for example "this spec imports the wrong thing". All these findings have the same text, so
  * a deleted old spec would pay for a new one. For these rules only a file that git sees as renamed keeps its finding.
@@ -17,19 +21,27 @@ export const PER_FILE_RULES = new Set(['e2e-flake/strict-test-import'])
 const BROWSER_TEST_RULE =
   'Playwright is for flows across pages and for what only a real browser can show; everything else is a vitest component test (agents.md, "Browser test or component test").'
 
-/** The reported source text on one line, without whitespace differences. */
-export function snippetOf(source, message) {
+function reportedSource(source, message) {
   const lines = source.split('\n').slice(message.line - 1, message.endLine ?? message.line)
   lines[lines.length - 1] = lines.at(-1).slice(0, message.endColumn === undefined ? undefined : message.endColumn - 1)
   lines[0] = lines[0].slice(message.column - 1)
-  return lines.join(' ').replace(/\s+/g, ' ').trim().slice(0, SNIPPET_LENGTH)
+  return lines.join('\n')
 }
+
+/** The reported source text on one line, for the report. */
+export const snippetOf = (source, message) => reportedSource(source, message).replace(/\s+/g, ' ').trim().slice(0, SNIPPET_LENGTH)
+
+/** The same without any whitespace, for the comparison: a line wrapped differently is not a new finding. */
+const textOf = (source, message) => reportedSource(source, message).replace(/\s+/g, '').slice(0, SNIPPET_LENGTH)
+
+/** The first parsing error of an ESLint result. */
+export const parsingError = ({ messages }) => messages.find((message) => message.fatal)
 
 /** Flattens ESLint results. A file that cannot be parsed is an error of the run, not a finding. */
 export function toFindings(results, relativePath) {
   return results.flatMap((result) => {
     const file = relativePath(result.filePath)
-    const fatal = result.messages.find((message) => message.fatal)
+    const fatal = parsingError(result)
     if (fatal) throw new Error(`${file}:${fatal.line}: ${fatal.message}`)
     // Messages without a rule are ESLint's notes about ignored disable comments.
     return result.messages
@@ -40,6 +52,7 @@ export function toFindings(results, relativePath) {
         rule: message.ruleId,
         message: message.message,
         snippet: snippetOf(result.source, message),
+        text: textOf(result.source, message),
       }))
   })
 }
@@ -57,8 +70,8 @@ export function parseNameStatus(output) {
   return changes
 }
 
-const inFile = ({ rule, file, snippet }) => JSON.stringify([rule, file, snippet])
-const anywhere = ({ rule, snippet }) => JSON.stringify([rule, snippet])
+const inFile = ({ rule, file, text }) => JSON.stringify([rule, file, text])
+const anywhere = ({ rule, text }) => JSON.stringify([rule, text])
 
 /** The findings that have no partner in `others`. With equal keys, the later ones are left over. */
 function without(findings, others, keyOf) {
@@ -88,7 +101,7 @@ export const countTests = (source) => source.match(/^[ \t]*test\(/gm)?.length ??
 
 /** New spec files and additional tests. Takes the changed files with their sources; a renamed file is not new. */
 export function browserTestGrowth(changes) {
-  const specs = changes.filter(({ before, after }) => (after ?? before).endsWith('.spec.ts'))
+  const specs = changes.filter(({ before, after }) => SPEC_FILE.test(after ?? before))
   return {
     files: specs.filter(({ before }) => !before).length,
     tests: specs.reduce((sum, { sourceBefore = '', source = '' }) => sum + countTests(source) - countTests(sourceBefore), 0),

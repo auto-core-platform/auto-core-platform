@@ -9,7 +9,8 @@ import { e2eFlakeRules } from './eslint-e2e-flake-rules.js'
  */
 export default defineConfig([
   {
-    files: ['e2e/**/*.ts'],
+    // Every extension that Playwright runs.
+    files: ['e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
     languageOptions: { parser: tseslint.parser },
     // No exceptions by comment: fix the test, or improve the rule here.
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'off' },

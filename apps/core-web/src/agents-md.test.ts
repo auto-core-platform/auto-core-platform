@@ -38,9 +38,8 @@ describe('agents.md rule for new browser tests', () => {
   const section = (agentsMd.split('## Browser test or component test')[1] ?? '').split('\n## ')[0]
 
   it('sends single-control logic to component tests and new cases to existing specs', () => {
-    expect(section).toMatch(/Playwright .* only for a flow across pages/)
-    expect(section).toMatch(/Input checks.*permissions of single controls.*vitest component test/)
-    expect(section).toMatch(/First extend the existing spec of the same page/)
+    expect(section).toMatch(/Playwright .* only for a flow across pages.*First extend the existing spec of the page/)
+    expect(section).toMatch(/vitest component test.*input checks.*permissions of single controls/)
   })
 
   it('stays short, because every agent session loads it', () => {

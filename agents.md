@@ -11,11 +11,10 @@ Work in this repository. Implement only the requested change.
 
 ## Browser test or component test
 
-- Playwright (`apps/core-web/e2e`) only for a flow across pages, or for something only a real browser can show: layout, scrolling, focus, drag and drop, file or camera input, offline, reload.
-- Input checks, number and date formats, error and empty texts, DE/EN texts, permissions of single controls and state logic: vitest component test next to the component, with one case per variant. Do not repeat these cases in Playwright.
-- First extend the existing spec of the same page (search `apps/core-web/e2e` for its route). Add a spec file only when no spec covers the page or flow.
-- One width per test. Use a second width only when the layout itself is the subject; do not loop a whole spec over widths or languages.
-- A screenshot for the review is no reason for a new spec or an extra test: attach it in a test that already reaches the state.
+- Playwright (`apps/core-web/e2e`) only for a flow across pages, for layout (overflow, position, viewport), or for something only a real browser shows (focus, drag, scroll, service worker, file download). First extend the existing spec of the page; one test may cover several scenarios.
+- Everything else is a vitest component test, and needs no screenshot: input checks, formats, error, empty and disabled states, texts and languages, permissions of single controls, state logic, a flow inside one page or dialog with a mocked API, a new field, button or column. Do not repeat these cases in Playwright.
+- New screen (a new page, dialog, drawer or tab, or a visible redesign of one): one screenshot of its normal state, in an existing spec where one fits.
+- Every Playwright test you add or change attaches one named screenshot of its THEN state. One locale and one width per test: 375, unless the scenario is about another width.
 - New specs follow "Writing a new spec" and "Flaky test guards" in `apps/core-web/e2e/README.md`.
 
 ## E2E screenshots
