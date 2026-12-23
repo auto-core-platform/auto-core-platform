@@ -846,6 +846,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_PREFIX_IN_USE',
   'INVOICE_NEXT_NUMBER_TOO_LOW',
   'INVOICE_NUMBER_ALREADY_USED',
+  // Credit note number series (AUT-2948).
+  'CREDIT_NOTE_PREFIX_INVALID',
+  'CREDIT_NOTE_PREFIX_IN_USE',
+  'CREDIT_NOTE_NUMBER_ALREADY_USED',
+  'INVOICE_PREFIX_USED_BY_CREDIT_NOTES',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
@@ -1635,6 +1640,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   INVOICE_NEXT_NUMBER_TOO_LOW: ['highestIssued'],
   // Taken number, next free one and the legal entity whose series is meant (AUT-3468).
   INVOICE_NUMBER_ALREADY_USED: [
+    'takenNumber',
+    'nextFreeNumber',
+    'legalEntityId',
+  ],
+  // Same three fields for a credit note series (AUT-2948).
+  CREDIT_NOTE_NUMBER_ALREADY_USED: [
     'takenNumber',
     'nextFreeNumber',
     'legalEntityId',
