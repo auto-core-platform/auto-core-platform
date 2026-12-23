@@ -130,33 +130,43 @@ for (const width of [375, 1280]) {
 test.describe('Verbindlichkeiten phone card tap (AUT-2770)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
-  const openList = async (page: Page) => {
-    await mockPage(page)
+  /** One bill per test with its own number, so every "bill opened" screenshot names the bill that was tapped. */
+  const openList = async (page: Page, key: string) => {
+    const bill = { ...SKONTO, id: `pay-${key}`, vendor_invoice_number: `ER-${key.toUpperCase()}` }
+    await mockPage(page, [bill])
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${bill.id}`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bill) }),
+    )
     await new AutoCorePage(page, t.title).navigate('/finance/payables')
-    const card = rowLocator(page, 390).filter({ hasText: 'ER-SKONTO' })
-    await expect(card).toBeVisible()
-    return card
+    const card = rowLocator(page, 390)
+    await expect(card).toContainText(bill.vendor_invoice_number)
+    return { card, bill }
+  }
+
+  const expectBillOpen = async (page: Page, bill: { id: string; vendor_invoice_number: string }) => {
+    await expect(page).toHaveURL(new RegExp(`/purchase-bills/${bill.id}$`))
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(bill.vendor_invoice_number)
   }
 
   for (const percent of [15, 50, 85]) {
     test(`a tap at ${percent}% of the card height opens the bill`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
-      const card = await openList(page)
+      const { card, bill } = await openList(page, `tap-${percent}`)
       const box = (await card.boundingBox())!
       await page.touchscreen.tap(box.x + box.width / 2, box.y + (box.height * percent) / 100)
-      await expect(page).toHaveURL(/\/purchase-bills\/pay-skonto$/)
+      await expectBillOpen(page, bill)
       expect(errors).toEqual([])
       await attach(testInfo, `payables-card-tap-${percent}-de-390`, page)
     })
   }
 
   test('a tap on the bill number opens the bill, never the vendor', async ({ page }, testInfo) => {
-    const card = await openList(page)
+    const { card, bill } = await openList(page, 'tap-number')
     await attach(testInfo, 'payables-card-vendor-text-de-390', page)
-    const number = (await card.getByText('ER-SKONTO').boundingBox())!
+    const number = (await card.getByText(bill.vendor_invoice_number).boundingBox())!
     // The upper edge of the number is where the vendor link used to reach down to.
     await page.touchscreen.tap(number.x + number.width / 2, number.y + 2)
-    await expect(page).toHaveURL(/\/purchase-bills\/pay-skonto$/)
+    await expectBillOpen(page, bill)
     await attach(testInfo, 'payables-card-tap-number-de-390', page)
   })
 })
