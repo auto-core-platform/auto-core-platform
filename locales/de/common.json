@@ -128,8 +128,8 @@
   "dashboard": {
     "revenue": {
       "title": "Umsatz diesen Monat (netto)",
-      "hintLabel": "Hinweis zum Umsatz",
-      "hint": "Ausgestellte Rechnungen aller Ihrer Standorte, Gutschriften abgezogen. Vergleich mit den gleichen Tagen des Vormonats.",
+      "infoLabel": "Info zur Berechnung",
+      "info": "Ausgestellte Rechnungen aller Ihrer Standorte, Gutschriften abgezogen. Vergleich mit den gleichen Tagen des Vormonats.",
       "previous": "Vormonat {{value}}",
       "labor": "Arbeit",
       "parts": "Teile",

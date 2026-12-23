@@ -54,7 +54,7 @@ export function RevenueDashboardCard() {
     <ManagementCard
       testId="dashboard-revenue"
       title={t('dashboard.revenue.title')}
-      hint={<InfoHint label={t('dashboard.revenue.hintLabel')}>{t('dashboard.revenue.hint')}</InfoHint>}
+      hint={<InfoHint label={t('dashboard.revenue.infoLabel')}>{t('dashboard.revenue.info')}</InfoHint>}
       isError={revenue.isError}
       onRetry={() => void revenue.refetch()}
     >

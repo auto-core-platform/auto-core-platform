@@ -128,8 +128,8 @@
   "dashboard": {
     "revenue": {
       "title": "Revenue this month (net)",
-      "hintLabel": "About this revenue",
-      "hint": "Issued invoices of all your sites, credit notes deducted. Compared with the same days of the previous month.",
+      "infoLabel": "About these figures",
+      "info": "Issued invoices of all your sites, credit notes deducted. Compared with the same days of the previous month.",
       "previous": "Last month {{value}}",
       "labor": "Labor",
       "parts": "Parts",
