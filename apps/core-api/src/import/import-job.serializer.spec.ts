@@ -178,3 +178,31 @@ describe('serializeImportJob written counts (AUT-3479)', () => {
     expect(failedIn('dry_run').written).toBeNull();
   });
 });
+
+describe('buildImportErrorReportCsv params (AUT-4305)', () => {
+  const row = {
+    row_no: 3,
+    source_cells: ['4.5'],
+    errors_json: [
+      {
+        code: 'IMPORT_QUANTITY_NOT_WHOLE',
+        field: 'quantity',
+        params: { row: '3', sku: 'OIL-5W30', unit: 'Stk', quantity: '4.5' },
+      },
+    ],
+  };
+
+  it.each([
+    ['de', 'Zeile 3, SKU OIL-5W30: Menge 4,5 ist keine ganze Zahl'],
+    ['en', 'Row 3, SKU OIL-5W30: quantity 4.5 is not a whole number'],
+  ] as const)('fills row, SKU, unit and quantity in %s', (locale, text) => {
+    const csv = buildImportErrorReportCsv([row], {
+      headers: ['quantity'],
+      mapping: { quantity: 'quantity' },
+      locale,
+    });
+    expect(csv).toContain(text);
+    expect(csv).toContain('Stk');
+    expect(csv).not.toContain('{{');
+  });
+});
