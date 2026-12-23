@@ -122,3 +122,12 @@ An open debit can leave Offen without booking a bill payment: `ignore` accepts a
 - Only EUR balances. Interim balances (`SubTp` `INTM`) are ignored. A file that holds only some pages of a paginated statement has no difference check.
 - A break is computed when reading, in one query per page, the same way for header and history: opening balance against the closing balance of the import of the same account that ends latest before it starts. There is no break when another import already covers the days before the start. The closing balance of an import ending on the start day is accepted too, but never reported as a break: it can be part of the same statement. A later upload of the missing statement clears it.
 - Files without balances, and imports from before this change, are not checked.
+
+## Amendment (2026-12-23) — Signed amounts and manual transfers in the reconciliation CSV
+
+[AUT-2930](https://linear.app/auto-core-platform/issue/AUT-2930): the column Betrag must add up to the active payments. This changes the CSV format of AUT-2597; batches exported earlier stay byte for byte as they were.
+
+- **Reversals are negative.** A `Storno` line carries the amount with a minus sign (`-1658,88`, no apostrophe).
+- **Manual transfers.** A transfer recorded by hand on the invoice (AUT-2640) is exported in the same file with Art `Manuell`; Bankreferenz and Rest der Überweisung are empty, Verwendungszweck is its reference, Buchungsdatum its value date. Its reversal is a `Storno` line if it was exported before; reversed before the first export, both are omitted. Transfers recorded before this change are part of the next batch.
+- **Exactly once.** A manual transfer exported as `Manuell` and later linked to a statement line is not exported again. It can still be unlinked; an exported `Zuordnung` cannot.
+- **Unchanged.** One batch per legal entity, every query bound to `tenant_id` and legal entity. Credit refunds and credit offsets are not part of this file.
