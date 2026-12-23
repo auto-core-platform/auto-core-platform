@@ -12592,6 +12592,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/supplementary-billing": {
+      "post": {
+        "operationId": "WorkshopController_startSupplementaryBilling",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplementaryBillingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reopen an invoiced order to bill new lines on an additional invoice (AUT-4049)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/tasks": {
       "post": {
         "operationId": "WorkshopController_createTask",
@@ -54424,6 +54455,21 @@
           "requester"
         ]
       },
+      "WorkshopInvoiceCreditNoteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "credit_number": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
       "WorkshopInvoiceSummaryDto": {
         "type": "object",
         "properties": {
@@ -54456,6 +54502,19 @@
               "GOODWILL",
               "INTERNAL"
             ]
+          },
+          "fully_credited_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "AUT-4049: set when credit notes cover the whole invoice; the order can then be billed again."
+          },
+          "creditNotes": {
+            "description": "AUT-4049: finalized credit notes of this invoice.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopInvoiceCreditNoteDto"
+            }
           }
         },
         "required": [
@@ -54837,6 +54896,17 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
             }
+          },
+          "billedLineItemIds": {
+            "description": "AUT-4049: lines already on an invoice of an earlier billing round; the next invoice leaves them out.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "billing_round": {
+            "type": "number",
+            "description": "AUT-4049: raised when a full credit note or a supplementary billing reopened the order."
           },
           "loanerBooking": {
             "nullable": true,
@@ -55273,6 +55343,24 @@
             "description": "Staff message added to the cancellation email."
           }
         }
+      },
+      "SupplementaryBillingResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ]
       },
       "CreateWorkshopTaskDto": {
         "type": "object",

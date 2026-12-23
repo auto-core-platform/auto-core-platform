@@ -42,6 +42,27 @@ describe('buildCostBearerGroups', () => {
     expect(group.payer_missing).toBe(false);
   });
 
+  it('does not count a fully credited invoice or one an earlier billing round issued', () => {
+    const [group] = buildCostBearerGroups(
+      [planned(CostBearer.CUSTOMER, 100)],
+      [
+        { ...invoice(InvoiceStatus.ISSUED, 50), fully_credited_at: new Date() },
+        { ...invoice(InvoiceStatus.ISSUED, 60), billing_round: 0 },
+      ],
+      1,
+    );
+    expect(group.total_gross).toBe('120.00');
+  });
+
+  it('keeps an open draft of an earlier billing round in the amount', () => {
+    const [group] = buildCostBearerGroups(
+      [],
+      [{ ...invoice(InvoiceStatus.DRAFT, 120), billing_round: 0 }],
+      1,
+    );
+    expect(group.total_gross).toBe('120.00');
+  });
+
   it('is empty for an order without lines and invoices', () => {
     expect(buildCostBearerGroups([], [])).toEqual([]);
   });
