@@ -130,7 +130,7 @@ describe('Open workshop order import (e2e)', () => {
         line.part_execution_status,
       ]),
     ).toEqual([
-      ['LABOR', 'TM-1000', '1.000', '100.00', '10.00', null],
+      ['LABOR', 'TM-1000', '1.000', '100.00', '1.00', null],
       ['PART', 'FIL-1', '4.000', '10.00', null, 'PENDING_PICK'],
       ['FEE', 'FEE', '1.000', '25.00', null, null],
     ]);

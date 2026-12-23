@@ -1,8 +1,4 @@
 import type { Prisma } from '@prisma/client';
-import {
-  loadTenantAwMinutes,
-  resolveAwMinutes,
-} from '../labor/labor-aw-hours.js';
 import { ApplyRowStaleError } from './import-apply.errors.js';
 import { loadImportedTasks } from './open-workshop-order-import.parents.js';
 import {
@@ -34,8 +30,6 @@ export type OrderLineContext = {
     { id: string; code: string; internal_cost: Prisma.Decimal | null }
   >;
   parts: Map<string, { id: string; sku: string }>;
-  /** Minutes per work unit of the vehicle's make. */
-  awMinutes: number;
 };
 
 const present = (values: Array<string | null>): string[] => [
@@ -81,7 +75,7 @@ export async function loadOrderLineContext(
   // site-scope-exempt: a tenant admin's import file may hold orders of every site (AUT-631)
   const order = await tx.workshopOrder.findFirst({
     where: { tenant_id: tenantId, id: orderId },
-    select: { id: true, site_id: true, vehicle_id: true },
+    select: { id: true, site_id: true },
   });
   if (!order?.site_id) throw new ApplyRowStaleError();
   return {
@@ -113,12 +107,6 @@ export async function loadOrderLineContext(
         },
         select: { id: true, sku: true },
       }),
-    ),
-    awMinutes: await resolveAwMinutes(
-      tx,
-      tenantId,
-      order.vehicle_id,
-      await loadTenantAwMinutes(tx, tenantId),
     ),
   };
 }

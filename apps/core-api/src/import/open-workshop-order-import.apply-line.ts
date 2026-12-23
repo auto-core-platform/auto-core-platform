@@ -36,14 +36,11 @@ export type LineWrite = {
   line: Prisma.WorkshopTaskLineItemCreateManyInput | null;
 };
 
-/** The file gives hours; ACP also keeps the work units of the vehicle's make. */
+/** The file gives hours, and `standard_aw` of a workshop line holds hours too (AUT-1917), not work units. */
 function laborData(payload: OpenOrderLinePayload, context: OrderLineContext) {
   const base = {
     type: WorkshopLineItemType.LABOR,
-    standard_aw: new Prisma.Decimal(payload.quantity)
-      .times(60)
-      .div(context.awMinutes)
-      .toDecimalPlaces(2),
+    standard_aw: new Prisma.Decimal(payload.quantity).toDecimalPlaces(2),
   };
   if (!payload.labor_operation_id) {
     return { ...base, item_no: payload.labor_operation_external_id ?? '' };
