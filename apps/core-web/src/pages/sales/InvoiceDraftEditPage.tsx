@@ -177,7 +177,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
   })
   const finalizeParam = useFinalizeParamOpen({
     isEditable: draft.view === "editable",
-    isValid: editor.isValid,
+    isValid: autosave.isValid,
     salesOrderBlocksFinalize: record.salesOrderBlocksFinalize,
     isFinalizeBusy: finalize.isFinalizeBusy,
     canOpenDetail: canIssueInvoice(access),
@@ -195,15 +195,15 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
         saveStatus={autosave.saveStatus}
         salesOrderStatus={record.salesOrderStatus}
         salesOrderBlocksFinalize={record.salesOrderBlocksFinalize}
-        isValid={editor.isValid}
-        blockReason={invoiceFinalizeBlockReason(editor, t)}
+        isValid={autosave.isValid}
+        blockReason={invoiceFinalizeBlockReason({ ...editor, hasInvalidDate: autosave.invalidDates.hasInvalid }, t)}
         isFinalizeBusy={finalize.isFinalizeBusy}
         onFinalize={() => finalizeParam.onOpenChange(true)}
         onBeforeDiscard={autosave.clearPendingSave}
       />
 
       <DraftEditorFrame readOnly={readOnly}>
-        <InvoiceDraftParties editor={editor} />
+        <InvoiceDraftParties editor={editor} dates={autosave.invalidDates} />
 
         <InvoiceLineItemsTable
           items={editor.items}

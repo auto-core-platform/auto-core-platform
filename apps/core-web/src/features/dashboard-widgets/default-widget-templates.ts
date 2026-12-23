@@ -11,12 +11,15 @@ export type DashboardWidgetTemplate = Pick<
   permission: PermissionId
   /**
    * Marks the role the widget is for: a member who only reads the source (accounting reads workshop orders) does not
-   * get it. Set for the workshop day widgets (who work orders) and the finance widgets (who follow receivables).
+   * get it. Set for the workshop day widgets (who work orders), the finance widgets (who follow receivables) and open
+   * supplier bills (who pay them).
    */
   rolePermission?: PermissionId
 }
 
 const OPEN_ORDER_STATUSES = 'SCHEDULED,INTAKE,IN_PROGRESS'
+/** A finished or invoiced car can still be waiting for its owner; the pickup filter drops handed over cars. */
+const NOT_CANCELLED_STATUSES = `${OPEN_ORDER_STATUSES},COMPLETED,INVOICED`
 const READY_HREF = '/workshop/orders?filter_status=pickup'
 
 /** Role defaults in display order. A role gets exactly the templates whose read permission it holds. */
@@ -26,7 +29,7 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     permission: 'workshop.order.read',
     rolePermission: 'workshop.order.update',
     sourceKey: 'workshop-orders',
-    href: `/workshop/orders?filter_statuses=${OPEN_ORDER_STATUSES}&filter_scheduled_from=today&filter_scheduled_before=tomorrow`,
+    href: '/workshop/orders?filter_status=today',
     displayType: 'metric',
     metricCalculation: 'count',
   },
@@ -36,6 +39,33 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     rolePermission: 'workshop.order.update',
     sourceKey: 'workshop-orders',
     href: READY_HREF,
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
+  {
+    templateKey: 'workshopPickupToday',
+    permission: 'workshop.order.read',
+    rolePermission: 'workshop.order.update',
+    sourceKey: 'workshop-orders',
+    href: `/workshop/orders?filter_statuses=${NOT_CANCELLED_STATUSES}&filter_pickup_from=today&filter_pickup_before=tomorrow`,
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
+  {
+    templateKey: 'workshopEstimatePending',
+    permission: 'workshop.order.read',
+    rolePermission: 'workshop.order.update',
+    sourceKey: 'workshop-orders',
+    href: `/workshop/orders?filter_statuses=${OPEN_ORDER_STATUSES}&filter_estimate_state=PENDING`,
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
+  {
+    templateKey: 'workshopWaiting',
+    permission: 'workshop.order.read',
+    rolePermission: 'workshop.order.update',
+    sourceKey: 'workshop-orders',
+    href: '/workshop/orders?filter_status=waiting',
     displayType: 'metric',
     metricCalculation: 'count',
   },
@@ -76,6 +106,8 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
   {
     templateKey: 'purchaseBillsOpen',
     permission: 'purchase.invoice.read',
+    // Paying supplier bills is accounting work: not for the service advisor's counter view.
+    rolePermission: 'purchase.invoice.pay',
     sourceKey: 'purchase-bills',
     href: '/purchase-bills?filter_status=POSTED',
     displayType: 'list',

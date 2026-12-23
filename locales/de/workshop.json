@@ -1109,7 +1109,19 @@
       "emptyOpenElsewhere_other": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
       "emptyViewElsewhere_one": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
       "emptyViewElsewhere_other": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
-      "showAll": "Alle anzeigen"
+      "showAll": "Alle anzeigen",
+      "filterMarks": {
+        "remove": "{{label}} – Filter entfernen",
+        "status": "Status: {{value}}",
+        "scheduledFrom": "Geplant ab: {{value}}",
+        "scheduledBefore": "Geplant vor: {{value}}",
+        "today": "heute",
+        "tomorrow": "morgen",
+        "estimate": "KVA: {{value}}",
+        "customer": "Ein Kunde",
+        "vehicle": "Ein Fahrzeug",
+        "other": "Filter: {{value}}"
+      }
     },
     "peek": {
       "mechanic": "Mechaniker",
@@ -1788,6 +1800,8 @@
       "acceptedEmpty": "Noch nichts angenommen.",
       "loading": "Termine laden…",
       "loadError": "Termine konnten nicht geladen werden.",
+      "truncated": "Nicht alle Termine ohne Bühne passen in diese Liste.",
+      "allOrders": "Alle Aufträge",
       "state": {
         "expected": "Erwartet",
         "overdue": "Überfällig",
@@ -2455,6 +2469,12 @@
     "efficiency": "Effizienz {{ratio}}x",
     "quantityAria": "Menge für Position {{name}}",
     "unitPriceAria": "Einzelpreis für Position {{name}}",
+    "vatLabel": "USt",
+    "vatAria": "USt-Satz für Position {{name}}",
+    "vatReason": "Grund für 0 % *",
+    "vatReasonAria": "Grund für 0 % bei Position {{name}}",
+    "vatReasonVatGroup": "Nicht steuerbarer Innenumsatz (umsatzsteuerliche Organschaft)",
+    "vatReasonPassThrough": "Durchlaufender Posten, ohne Umsatzsteuer",
     "deleteLineAria": "Position {{name}} entfernen",
     "newQtyAria": "Menge der neuen Position",
     "notAddedYet": "Noch nicht hinzugefügt: „+ Hinzufügen“ klicken",
@@ -3598,6 +3618,9 @@
     "templates": {
       "workshopToday": "Heute geplant",
       "workshopReady": "Fertig zur Abholung",
+      "workshopPickupToday": "Abholung heute zugesagt",
+      "workshopEstimatePending": "KVA wartet auf Antwort",
+      "workshopWaiting": "Wartet (Teile/Kunde)",
       "workshopOverdue": "Überfällig",
       "workshopByStatus": "Aufträge nach Status",
       "invoicesOverdue": "Überfällige Rechnungen",

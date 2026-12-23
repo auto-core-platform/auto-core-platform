@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { isTableRow } from './utils/list-row'
 
 /**
  * AUT-3043: deactivating an employee with a linked login offers (pre-selected) locking the login,
@@ -92,7 +93,7 @@ async function setupMocks(
 async function openRowMenu(page: Page, name: string) {
   await expect(page.getByText(name).first()).toBeVisible()
   const row = page.getByRole('row').filter({ hasText: name })
-  if (await row.count()) {
+  if (await isTableRow(page, name)) {
     await row.first().getByRole('cell').last().click({ button: 'right' })
     return
   }

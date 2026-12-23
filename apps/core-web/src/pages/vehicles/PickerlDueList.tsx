@@ -1,4 +1,5 @@
 import type { ColumnFiltersState } from '@tanstack/react-table'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import type { Access } from '@/access/access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createPickerlExportAction } from '@/features/actions/customer-vehicle-page-actions'
@@ -314,6 +315,7 @@ export default function PickerlDueList() {
       <PageHeader
         className="mb-0"
         title={t('pickerlDue.title')}
+        description={<ListSiteScopeNote />}
         actions={<PickerlExportButton queryParams={queryParams} access={access} />}
       />
 

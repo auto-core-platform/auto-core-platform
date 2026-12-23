@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { useMySites } from '@/api/sites'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -227,6 +228,7 @@ export default function InvoiceListPage() {
       <div className={PAGE_HEADER_ROW}>
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('invoices.list.title')}</h1>
+          <ListSiteScopeNote />
         </div>
         <NewInvoiceEntry access={access} submit={pending.submit} draft={pending.draft} onDraftConsumed={pending.clearDraft} />
       </div>

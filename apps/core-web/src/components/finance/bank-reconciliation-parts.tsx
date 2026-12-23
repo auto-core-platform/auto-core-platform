@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, EyeOff, Landmark, Loader2, Undo2 } from 'lucide-react'
 import {
@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
@@ -706,6 +707,7 @@ function IgnoreButton({
 function DetailActionFooter({
   canIgnore,
   canConfirm,
+  tiedCount,
   isConfirming,
   isIgnoring,
   onConfirm,
@@ -713,36 +715,43 @@ function DetailActionFooter({
 }: {
   canIgnore: boolean
   canConfirm: boolean
+  tiedCount: number
   isConfirming: boolean
   isIgnoring: boolean
   onConfirm: () => void
   onIgnore: () => void
 }) {
   const { t } = useTranslation('finance')
+  const reasonId = useId()
+  const reason = tiedCount > 0 ? t('bankReconciliation.tiedSuggestions', { count: tiedCount }) : null
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4 max-lg:sticky max-lg:bottom-0 max-lg:bg-card max-lg:pb-4 max-sm:scroll-mb-24 [@media(pointer:fine)]:justify-between">
       <ShortcutHints canIgnore={canIgnore} />
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         {canIgnore ? (
           <IgnoreButton isIgnoring={isIgnoring} disabled={isIgnoring || isConfirming} onIgnore={onIgnore} />
         ) : null}
-        <Button
-          className="max-sm:min-h-11"
-          data-action-id={ENTITY_ACTION_IDS.bankTransactionConfirm}
-          disabled={!canConfirm || isConfirming || isIgnoring}
-          onClick={onConfirm}
-        >
-          {isConfirming ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Check className="mr-2 h-4 w-4" aria-hidden="true" />
-          )}
-          {isConfirming
-            ? t('bankReconciliation.actions.confirming')
-            : t('bankReconciliation.actions.confirm')}
-        </Button>
+        <div className="flex flex-col items-end gap-1">
+          <Button
+            className="max-sm:min-h-11"
+            data-action-id={ENTITY_ACTION_IDS.bankTransactionConfirm}
+            disabled={!canConfirm || isConfirming || isIgnoring}
+            aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+            onClick={onConfirm}
+          >
+            {isConfirming ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+            )}
+            {isConfirming
+              ? t('bankReconciliation.actions.confirming')
+              : t('bankReconciliation.actions.confirm')}
+          </Button>
+          <DisabledReason id={reasonId} reason={reason} />
+        </div>
       </div>
     </div>
   )
@@ -936,6 +945,8 @@ type DetailPaneProps = {
   availableAmount: string
   manual: BankManualMatch
   canConfirm: boolean
+  /** Equally good top suggestions while none is picked, else 0. */
+  tiedCount: number
   onConfirm: () => void
   onIgnore: () => void
   onRequestUndo: () => void
@@ -960,6 +971,7 @@ function OpenTransactionPanel({
   availableAmount,
   manual,
   canConfirm,
+  tiedCount,
   onConfirm,
   onIgnore,
   isConfirming,
@@ -987,7 +999,7 @@ function OpenTransactionPanel({
         isLoading={isLoadingSuggestions}
         isError={isSuggestionsError}
         onRetry={onRetrySuggestions}
-        selectedIndex={manual.pick ? -1 : selectedSuggestionIndex}
+        selectedIndex={selectedSuggestionIndex}
         onSelect={onSelectSuggestion}
         checks={checks}
         availableAmount={availableAmount}
@@ -997,6 +1009,7 @@ function OpenTransactionPanel({
       <DetailActionFooter
         canIgnore={canIgnore}
         canConfirm={canConfirm}
+        tiedCount={tiedCount}
         isConfirming={isConfirming}
         isIgnoring={isIgnoring}
         onConfirm={onConfirm}

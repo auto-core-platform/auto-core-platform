@@ -22,6 +22,8 @@ vi.mock("@/api/sites", () => ({
   useSetActiveSite: () => ({ mutateAsync: mockSetActiveSite, isPending: false }),
 }));
 vi.mock("@/api/vehicles");
+// AUT-2866: the site scope note is covered by SiteScopeNote.test.tsx.
+vi.mock("@/features/site-scope/SiteScopeNote", () => ({ SiteScopeNote: () => null, ListSiteScopeNote: () => null }))
 vi.mock("@/access/use-access", () => ({ useAccess: () => accessForRole("SALES") }));
 vi.mock("@/lib/download", () => ({ triggerBlobDownload: vi.fn() }));
 vi.mock("@/api/client", () => ({ fetchWithAuth: vi.fn() }));

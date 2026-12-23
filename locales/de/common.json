@@ -125,6 +125,10 @@
       "countUnavailable": "Anzahl nicht verfügbar"
     }
   },
+  "siteScope": {
+    "all": "Alle Standorte",
+    "mine": "Meine Standorte"
+  },
   "dashboard": {
     "title": "Dashboard",
     "description": "Ihre Übersicht aus Listen mit Filtern.",
@@ -188,6 +192,8 @@
     "cardLoadFailed": "Konnte nicht geladen werden",
     "retry": "Erneut versuchen",
     "noWidgetData": "Keine Daten für dieses Widget.",
+    "partialSumWithheld": "Keine Summe: nur {{count}} von {{total}} geladen",
+    "partialChartWithheld": "Kein Diagramm: nur {{count}} von {{total}} geladen",
     "noWidgetDataPartial": "Keine Treffer in den ersten {{count}} von {{total}} Einträgen.",
     "noPreviewData": "Keine Vorschaudaten",
     "summedValue": "Summenwert",
@@ -521,6 +527,7 @@
     "placeholder": "TT.MM.JJJJ",
     "openCalendar": "Kalender öffnen",
     "invalid": "Bitte ein gültiges Datum im Format TT.MM.JJJJ eingeben.",
+    "nonexistent": "Datum gibt es nicht",
     "outOfRange": "Das Datum liegt außerhalb des erlaubten Bereichs.",
     "previousDay": "Vortag",
     "nextDay": "Folgetag",
