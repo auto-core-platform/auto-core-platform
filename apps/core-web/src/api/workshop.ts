@@ -1267,7 +1267,7 @@ export function useAssignBoard() {
       return response.json()
     },
     onSuccess: (
-      updated: Partial<BoardOrder> & { id?: string; stagingLocationId?: string | null; updatedAt?: string },
+      updated: Partial<BoardOrder> & { id?: string; stagingLocationId?: string | null; updatedAt?: string; bayNextBookedAt?: string | null },
     ) => {
       if (!updated?.id) return
       queryClient.setQueryData<WorkshopOrder>(workshopKeys.detail(updated.id), (current) => {
