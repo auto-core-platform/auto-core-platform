@@ -1156,7 +1156,7 @@ describe('VehicleService', () => {
         },
         skip: 10,
         take: 10,
-        orderBy: { make: 'asc' },
+        orderBy: [{ make: 'asc' }, { id: 'asc' }],
       });
     });
   });
