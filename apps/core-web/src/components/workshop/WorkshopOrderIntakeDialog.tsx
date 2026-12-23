@@ -46,6 +46,7 @@ import {
 } from './QuickRegisterCustomerMatch'
 import { createOrderWithNoticeTasks, useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
 import { useIntakeOwnerAssign } from './use-intake-owner-assign'
+import { isPlannedIntake, offersCheckIn, plannedOrderPayload } from '@/features/workshop/intake-planned'
 import { IntakeCustomerCompletion } from './IntakeCustomerCompletion'
 import { useIntakeCustomerIdentity } from './use-intake-customer-identity'
 import { IntakeCommitmentFields, useIntakeCommitments } from './IntakeCommitmentFields'
@@ -161,6 +162,9 @@ export function WorkshopOrderIntakeDialog({
   const existingVehicleId = activeTab === 'existing' ? (selectedVehicle?.id ?? '') : ''
   const decision = useScheduledOrderDecision(existingVehicleId, scheduledOrderId)
   const loaner = useIntakeLoaner(commitments, decision)
+  // AUT-2836: with a future appointment the car is not here yet: planned order, no km or fuel, no check-in.
+  const planned = isPlannedIntake({ appointment: commitments.appointment, tab: activeTab, takesOver: decision.takesOver, pickerlMode })
+  const checkInOffered = offersCheckIn(offerCheckIn, planned)
   const odometerConfirm = useOdometerConfirm(odometer, open && !pickerlMode ? existingVehicleId : '')
   const blockOverride = useIntakeOrderBlockOverride({
     activeTab,
@@ -257,7 +261,7 @@ export function WorkshopOrderIntakeDialog({
   const checkInLaterRef = useRef(false)
 
   function openCreatedOrder(orderId: string, message: string, orderNumber?: string) {
-    const later = offerCheckIn && checkInLaterRef.current
+    const later = checkInOffered && checkInLaterRef.current
     const orderPath = `/workshop/orders/${orderId}`
     if (later && orderNumber) {
       toast.success(t('orderIntake.successCheckInLater', { orderNumber }), {
@@ -272,7 +276,7 @@ export function WorkshopOrderIntakeDialog({
       return
     }
     if (later) return
-    navigate(offerCheckIn ? APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', orderId) : orderPath)
+    navigate(checkInOffered ? APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', orderId) : orderPath)
   }
 
   function handleOpenExistingOrder(orderId: string) {
@@ -282,6 +286,7 @@ export function WorkshopOrderIntakeDialog({
 
   const orderPayload = {
     ...buildIntakeValuesPayload(odometer, fuelLevel, pickerlMode),
+    ...plannedOrderPayload(planned),
     reportedIssue: notes || undefined,
     notes: internalNote.trim() || undefined,
     ...blockOverride.overridePayload,
@@ -385,6 +390,7 @@ export function WorkshopOrderIntakeDialog({
     odometer,
     fuelLevel,
     pickerlMode,
+    planned,
     customerIncomplete: identity.incomplete,
   }
   const canSubmit = canSubmitOrder(submitInput)
@@ -482,6 +488,7 @@ export function WorkshopOrderIntakeDialog({
                 last={odometerConfirm.last}
                 warning={odometerConfirm.warning}
                 confirmed={odometerConfirm.confirmed}
+                required={!planned}
               />
             }
             fuelLevel={fuelLevel}
@@ -495,6 +502,7 @@ export function WorkshopOrderIntakeDialog({
             }}
             onNotesChange={setNotes}
             showIntakeValues={!pickerlMode}
+            valuesRequired={!planned}
           />
           {pickerlMode ? null : <IntakeCommitmentFields commitments={commitments} />}
 
@@ -534,7 +542,7 @@ export function WorkshopOrderIntakeDialog({
         </DialogBody>
 
         <IntakeDialogFooter
-          offerCheckIn={offerCheckIn}
+          offerCheckIn={checkInOffered}
           pending={pending}
           submitDisabled={submitDisabled}
           submitReason={submitReason}

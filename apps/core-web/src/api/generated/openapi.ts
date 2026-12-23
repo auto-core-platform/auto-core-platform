@@ -16161,7 +16161,8 @@ export interface components {
             plate?: string;
             make: string;
             model: string;
-            year: number;
+            /** @description Omitted when unknown (e.g. booked on the phone). */
+            year?: number;
             customerId?: string;
             createNewCustomer?: boolean;
             firstName?: string;
@@ -20557,7 +20558,8 @@ export interface components {
             pickerl_annual?: boolean;
             make: string;
             model: string;
-            year: number;
+            /** @description Omitted when unknown (e.g. booked on the phone). */
+            year?: number;
             engine_code?: string | null;
             vin?: string | null;
             plate?: string | null;
