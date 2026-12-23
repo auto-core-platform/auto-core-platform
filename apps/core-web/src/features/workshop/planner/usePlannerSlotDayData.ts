@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import type { UseQueryResult } from '@tanstack/react-query'
-import { useWorkshopPlannerRanges, type PlannerGridResponse } from '@/api/workshop'
+import { useQueries, type UseQueryResult } from '@tanstack/react-query'
+import { fetchWorkshopPlanner, workshopKeys, type PlannerGridResponse } from '@/api/workshop'
 import { addLocalDays, formatLocalDate, localDateRangeToUtc } from './planner-time'
 
 /** The planner endpoint takes at most 8 × 24 h; 7 local days stay below that over a clock change. */
@@ -41,6 +41,13 @@ function combineSlotDays(results: UseQueryResult<PlannerGridResponse>[]) {
 /** Bookings and absences of the dates chosen in the create sheet, loaded for those dates (AUT-4119). */
 export function usePlannerSlotDayData(startAt: string, endAt: string, timezone: string) {
   const ranges = useMemo(() => plannerSlotRanges(startAt, endAt, timezone), [startAt, endAt, timezone])
-  const data = useWorkshopPlannerRanges(ranges ?? [], combineSlotDays)
+  // Same cache keys as the planner view, so planner invalidations reach these queries too.
+  const data = useQueries({
+    queries: (ranges ?? []).map(({ from, to }) => ({
+      queryKey: workshopKeys.planner(from, to),
+      queryFn: () => fetchWorkshopPlanner(from, to),
+    })),
+    combine: combineSlotDays,
+  })
   return ranges ? data : { ...data, status: 'tooLong' as const }
 }

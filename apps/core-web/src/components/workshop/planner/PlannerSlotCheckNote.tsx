@@ -15,7 +15,7 @@ export function PlannerSlotCheckNote({ status, onRetry }: { status: PlannerSlotC
     )
   }
   return (
-    <Alert data-testid="planner-slot-unchecked" className="border-warning/30 bg-warning/10 text-warning">
+    <Alert data-testid="planner-slot-unchecked">
       <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
         {t(`planner.createSheet.slotCheck.${status}`)}
         {status === 'error' && (

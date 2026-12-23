@@ -167,7 +167,6 @@ describe('WorkshopPlannerPage', () => {
     })
 
     ;(workshopApi.useWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ data: undefined })
-    vi.mocked(workshopApi.useWorkshopPlannerRanges).mockImplementation((_ranges, combine) => combine([]))
     ;(workshopApi.useWorkshopResources as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       data: { mechanics: [], bays: mockPlanner.bays },
     })

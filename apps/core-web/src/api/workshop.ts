@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient, useQueries, type UseQueryResult } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { parseHttpError, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { can, isMechanicProfile } from '@/access/access'
@@ -327,25 +327,6 @@ export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
     queryKey: workshopKeys.planner(from, to, bayId),
     queryFn: () => fetchWorkshopPlanner(from, to, bayId),
     enabled: Boolean(from && to),
-  })
-}
-
-type PlannerRangeParams = { from: string; to: string }
-
-/**
- * The planner of several ranges at once (the create sheet checks the chosen dates, not the visible view). Same cache
- * keys as `useWorkshopPlanner`, so planner invalidations reach them too.
- */
-export function useWorkshopPlannerRanges<TResult>(
-  ranges: PlannerRangeParams[],
-  combine: (results: UseQueryResult<PlannerGridResponse>[]) => TResult,
-): TResult {
-  return useQueries({
-    queries: ranges.map(({ from, to }) => ({
-      queryKey: workshopKeys.planner(from, to),
-      queryFn: () => fetchWorkshopPlanner(from, to),
-    })),
-    combine,
   })
 }
 
