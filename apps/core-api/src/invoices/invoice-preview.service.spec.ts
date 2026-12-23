@@ -50,6 +50,7 @@ const seller = {
   shop_supplies_base: 'BOTH' as const,
   shop_supplies_cap_net: null,
   shop_supplies_revenue_group: null,
+  loaner_driver_retention_months: null,
   rksv_mode: RksvMode.OFF,
   createdAt: new Date(),
   updatedAt: new Date(),

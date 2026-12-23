@@ -212,6 +212,11 @@
         "manual": "Manuelle Positionen"
       }
     },
+    "estimateOverrun": {
+      "title": "Kostenvoranschlag",
+      "label": "Rückfrage ab Mehrkosten",
+      "info": "Brutto über der freigegebenen Summe. Ab diesem Wert braucht es die Zustimmung des Kunden. Neue Arbeiten brauchen sie immer."
+    },
     "jumpDialog": {
       "title": "Nummern überspringen?",
       "skipped": "{{skipped}} Nummern werden übersprungen.",
