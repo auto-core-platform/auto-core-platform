@@ -66,6 +66,7 @@ function setup(input: {
       }),
     },
     employeeWorkSchedule: {
+      findFirst: jest.fn().mockResolvedValue(null),
       findMany: jest.fn(
         ({ where }: { where: { effective_from?: { gt?: Date } } }) =>
           Promise.resolve(

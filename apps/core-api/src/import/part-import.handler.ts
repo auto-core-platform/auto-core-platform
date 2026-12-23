@@ -9,10 +9,12 @@ import { toImportApplyRow } from './import-job.store.js';
 import type { SerializedImportJob } from './import-job.serializer.js';
 import type {
   ImportApplyInput,
+  ImportApplyPreparation,
   ImportApplyRow,
   ImportDryRunInput,
 } from './import-type-handler.js';
-import type { DryRunRowResult } from './import.types.js';
+import { assertPriceLossesAccepted } from './import-price-check.js';
+import type { DryRunRowResult, ImportJobOptions } from './import.types.js';
 import {
   applyPartImportRow,
   resolvePartSupersessions,
@@ -23,6 +25,15 @@ import { RowByRowImportHandler } from './row-by-row-import.handler.js';
 /** Parts master-data imports into CatalogItem + optional VendorArticle (canonical parts.csv). */
 export class PartImportHandler extends RowByRowImportHandler {
   readonly entityType = ImportEntityType.PART;
+
+  /** Parts priced at or below cost need a confirmation before anything is written. */
+  override prepareApply(input?: {
+    rows: ImportApplyRow[];
+    applyOptions?: ImportJobOptions;
+  }): Promise<ImportApplyPreparation> {
+    assertPriceLossesAccepted(input?.rows ?? [], input?.applyOptions);
+    return super.prepareApply();
+  }
 
   planDryRun(
     input: ImportDryRunInput,

@@ -41,7 +41,7 @@ describe('supplier-price-list-import.logic', () => {
         brand: 'Brembo',
         cost_price: 1234.5,
         rrp: 1500,
-        unit: 'Stk',
+        unit: 'pcs',
       });
     });
 
@@ -645,6 +645,104 @@ describe('supplier-price-list-import.logic', () => {
           }),
         ]),
       );
+    });
+  });
+
+  describe('AUT-3488: warnings for loss prices and unreadable values', () => {
+    const context = (
+      item?: SupplierPriceListCatalogItem,
+      marginRules: MarginRuleItem[] = [],
+    ): SupplierPriceListMatchContext => ({
+      catalogItemByEan: new Map(),
+      catalogItemByVendorArticleNo: new Map(),
+      catalogItemBySku: new Map(item ? [[item.sku, item]] : []),
+      brandByName: new Map([['bosch', { id: 1, name: 'Bosch' }]]),
+      marginRules,
+    });
+
+    const plan = (
+      cells: Record<string, string>,
+      matchContext: SupplierPriceListMatchContext = context(),
+    ) => {
+      const normalized = normalizeSupplierPriceListRow(
+        {
+          'Lieferanten-Artikelnummer': 'ART-1',
+          Beschreibung: 'Teil',
+          Einkaufspreis: '12,50',
+          ...cells,
+        },
+        mapping,
+      );
+      const result = planSupplierPriceListDryRunRow(
+        1,
+        normalized.row,
+        matchContext,
+        { create_new_catalog_items: true },
+        normalized.warnings,
+      );
+      return {
+        codes: result.warnings.map((warning) => warning.code),
+        check: result.normalized?.price_check,
+      };
+    };
+
+    const stored: SupplierPriceListCatalogItem = {
+      id: 'item-1',
+      sku: 'ART-1',
+      name: 'Teil',
+      cost_price: 12.5,
+      retail_price: 12.5,
+    };
+
+    it('flags a new part without rule and UVP as VK = EK', () => {
+      expect(plan({})).toEqual({
+        codes: [IMPORT_ERROR_CODES.PRICE_NO_MARKUP],
+        check: 'NO_MARKUP',
+      });
+    });
+
+    it('flags a kept sales price below the new cost', () => {
+      const result = plan({ Einkaufspreis: '20,00' }, context(stored));
+      expect(result.check).toBe('BELOW_COST');
+      expect(result.codes).toContain(IMPORT_ERROR_CODES.PRICE_BELOW_COST);
+    });
+
+    it('flags a UVP rule whose UVP is below cost', () => {
+      const rules = [{ priority: 1, use_supplier_rrp: true }];
+      expect(
+        plan({ Einkaufspreis: '400', UVP: '350' }, context(undefined, rules)),
+      ).toEqual({
+        codes: [IMPORT_ERROR_CODES.PRICE_BELOW_COST],
+        check: 'BELOW_COST',
+      });
+    });
+
+    it('warns about a cost price that rounds to 0', () => {
+      expect(plan({ Einkaufspreis: '0,004' }).codes).toEqual([
+        IMPORT_ERROR_CODES.ZERO_COST,
+        IMPORT_ERROR_CODES.PRICE_NO_MARKUP,
+      ]);
+    });
+
+    it('warns about an unreadable UVP, unknown brand and Excel EAN', () => {
+      expect(
+        plan({ UVP: 'abc', Marke: 'Boschh', EAN: '4,00612E+12' }).codes,
+      ).toEqual([
+        IMPORT_ERROR_CODES.EAN_EXCEL_NOTATION,
+        IMPORT_ERROR_CODES.RRP_UNREADABLE,
+        IMPORT_ERROR_CODES.UNKNOWN_BRAND,
+        IMPORT_ERROR_CODES.PRICE_NO_MARKUP,
+      ]);
+    });
+
+    it('stays silent for a clean row with a markup', () => {
+      expect(
+        plan({ UVP: '19,90', Marke: 'Bosch', EAN: '4006381333931' }),
+      ).toEqual({ codes: [], check: null });
+    });
+
+    it('asks nothing for a row that writes no price', () => {
+      expect(plan({}, context(stored))).toEqual({ codes: [], check: null });
     });
   });
 });

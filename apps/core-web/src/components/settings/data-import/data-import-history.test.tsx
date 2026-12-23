@@ -162,6 +162,20 @@ describe('DataImportHistoryView', () => {
     expect(screen.getAllByText(di.history.currentSnapshot)).toHaveLength(2)
   })
 
+  it('WHEN an import is partially undone THEN the history says how many records are open (DE/EN)', async () => {
+    renderHistory('ADMIN', {
+      data: {
+        data: [{ ...jobs[1], status: 'PARTIALLY_UNDONE', undo_open: 2 }],
+        meta: { total: 1, page: 1, limit: 20 },
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    expect(await screen.findByText('Teilweise rückgängig (2 offen)')).toBeInTheDocument()
+    expect(enSettings.dataImport.history.partiallyUndone).toBe('Partially undone ({{open}} open)')
+  })
+
   it('WHEN an import run by a known user is listed THEN the user column shows that user name', async () => {
     renderHistory()
 

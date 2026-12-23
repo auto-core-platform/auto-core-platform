@@ -82,6 +82,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'InvoicesController.getOrderCostBearers': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'InvoicesController.getPreview': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -499,6 +505,16 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'CustomerConsentController.recordEvent': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerConsentController.getConsentTexts': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerConsentController.recordGrants': op(
     'customer.consent.record',
     BACK_OFFICE,
     'tenant',

@@ -5,6 +5,7 @@ import { useSwapTyreSets, useTyreSetsByVehicle, type TyreSet } from '@/api/tyre-
 import { useLocations } from '@/api/locations'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatOdometer } from './odometer-input'
+import { isOtherSetRefusal, useOtherSetConfirm } from './use-other-set-confirm'
 import { readLastLocationId, newIdempotencyKey, seasonLabelKey, suggestLabel, writeLastLocationId } from './tyre-einlagern-model'
 import {
   buildSwapBody,
@@ -34,6 +35,7 @@ function initialDraft(order: SwapOrder): SwapDraft {
     label: '',
     locationId: '',
     binLabel: '',
+    rimType: '',
     odometer: order.odometer ? formatOdometer(String(order.odometer)) : '',
   }
 }
@@ -63,6 +65,7 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   const [draft, setDraft] = useState(() => initialDraft(order))
   const [labelEdited, setLabelEdited] = useState(false)
   const swap = useSwapTyreSets()
+  const otherSet = useOtherSetConfirm()
   const idempotencyKey = useRef(newIdempotencyKey())
   const patch = (p: Partial<SwapDraft>) => setDraft((current) => ({ ...current, ...p }))
   usePrefill(sets, draft, patch)
@@ -79,7 +82,9 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   const submit = async () => {
     if (pending || !isSwapValid(draft)) return
     try {
-      await swap.mutateAsync({ body: buildSwapBody(draft, ctx), idempotencyKey: idempotencyKey.current })
+      const booked = await otherSet.runConfirmed((confirmation) =>
+        swap.mutateAsync({ body: { ...buildSwapBody(draft, ctx), ...confirmation }, idempotencyKey: idempotencyKey.current }))
+      if (!booked) return
       writeLastLocationId(draft.locationId)
       toast.success(t('tyreStorage.swap.success'))
       onClose()
@@ -89,7 +94,10 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   }
 
   return {
-    draft, patch, sets, racks, pending, unconfirmed: swap.isError, submit,
+    draft, patch, sets, racks, pending, submit,
+    // Asking about another assigned set is no lost answer: nothing was booked.
+    unconfirmed: swap.isError && !isOtherSetRefusal(swap.error),
+    confirmDialog: otherSet.dialog,
     valid: isSwapValid(draft),
     editLabel: (label: string) => { setLabelEdited(true); patch({ label }) },
   }
