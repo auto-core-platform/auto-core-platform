@@ -59,7 +59,9 @@ test.describe('Customer page tyre card by role (AUT-2233)', () => {
     await expect(page.getByRole('heading', { name: deInventory.tyreStorage.summary.title })).toHaveCount(0)
     expect(tyreRequests).toEqual([])
     expect(errors).toEqual([])
-    await expect(page.getByRole('button', { name: /UID hinzufügen/ }).first()).toBeVisible()
+    // AUT-2826: ACCOUNTING reads the file only, so an empty UID is a dash and no "add" button.
+    await expect(page.getByRole('button', { name: /UID hinzufügen/ })).toHaveCount(0)
+    await expect(page.getByTestId('customer-payment-terms-readonly')).toBeVisible()
     await testInfo.attach('customer-tyre-card-accounting-hidden-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 

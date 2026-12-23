@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PartsShortage } from '@/api/types'
-import { articleBrandIds, blockingShortages, canReserveFromStock, groupShortagesByMake, isCoveredByStock, isCoveredByTransfer, isOrderable, parseUnitCost, carriesAllBrands, lastUsedVendor, suggestedCost, transferNeededBy } from './shortage-groups'
+import { articleBrandIds, blockingShortages, canReserveFromStock, groupShortagesByMake, groupShortagesByVendor, isCoveredByStock, isCoveredByTransfer, isOrderable, parseUnitCost, carriesAllBrands, lastUsedVendor, suggestedCost, suggestVendors, transferNeededBy, vendorPool } from './shortage-groups'
 
 const shortage = (overrides: Partial<PartsShortage>): PartsShortage => ({
   workshopOrderId: 'wo-1',
@@ -32,6 +32,7 @@ const shortage = (overrides: Partial<PartsShortage>): PartsShortage => ({
   vendorCosts: [],
   vendorHistory: [],
   brandHasVendor: true,
+  suggestedVendorIds: [],
   ...overrides,
 })
 
@@ -145,5 +146,54 @@ describe('vendor preselection and price (AUT-2782)', () => {
     expect(suggestedCost(line, 'a')).toBe('11.9')
     expect(suggestedCost(line, 'b')).toBe('12')
     expect(suggestedCost(shortage({}), 'a')).toBe('')
+  })
+})
+
+describe('vendor proposal (AUT-2781)', () => {
+  const vendor = (id: string, brandIds: number[]) => ({ id, name: id, brandIds })
+  const line = (id: string, overrides: Partial<PartsShortage> = {}) => shortage({ workshopTaskLineItemId: id, ...overrides })
+
+  it('takes the first known candidate that carries the brand', () => {
+    const vendors = [vendor('wrong', [2]), vendor('right', [1])]
+    const proposals = suggestVendors([line('a', { catalogItemBrandId: 1, suggestedVendorIds: ['gone', 'wrong', 'right'] })], vendors)
+    expect(proposals.get('a')).toBe('right')
+  })
+
+  it('proposes the vendor last ordered from before the other fitting ones (AUT-2782)', () => {
+    const history = [{ vendorId: 'z', vendorName: 'z', brandIds: [1], lastOrderedAt: '2030-01-01T00:00:00.000Z' }]
+    const proposals = suggestVendors([line('x', { catalogItemBrandId: 1, vendorHistory: history })], [vendor('a', [1]), vendor('z', [1])])
+    expect(proposals.get('x')).toBe('z')
+  })
+
+  it('bundles branded parts on the vendor that carries most of them', () => {
+    const vendors = [vendor('a-only', [1]), vendor('both', [1, 2])]
+    const proposals = suggestVendors([line('x', { catalogItemBrandId: 1 }), line('y', { catalogItemBrandId: 2 })], vendors)
+    expect([proposals.get('x'), proposals.get('y')]).toEqual(['both', 'both'])
+  })
+
+  it('adds a part without brand to the vendor with most lines and never picks one of several at random', () => {
+    const vendors = [vendor('a', []), vendor('b', [1])]
+    const withBranded = suggestVendors([line('x', { catalogItemBrandId: 1 }), line('free')], vendors)
+    expect(withBranded.get('free')).toBe('b')
+    expect(suggestVendors([line('free')], vendors).has('free')).toBe(false)
+    expect(suggestVendors([line('free')], [vendor('a', [])]).get('free')).toBe('a')
+  })
+
+  it('proposes nothing for a brand no vendor carries or a line without article', () => {
+    const vendors = [vendor('a', [1])]
+    const proposals = suggestVendors([line('x', { catalogItemBrandId: 9 }), line('y', { catalogItemId: null })], vendors)
+    expect(proposals.size).toBe(0)
+  })
+
+  it('knows every vendor once, also those only an order history or a search named (AUT-2782)', () => {
+    const history = [line('a', { vendorHistory: [{ vendorId: 'h', vendorName: 'h', brandIds: [1], lastOrderedAt: '2030-01-01T00:00:00.000Z' }] })]
+    const pool = vendorPool([vendor('p', [1])], history, [vendor('p', [1]), vendor('s', [1])])
+    expect(pool.map((entry) => entry.id).sort()).toEqual(['h', 'p', 's'])
+  })
+
+  it('puts lines of different makes of one vendor into one group, the unassigned ones last', () => {
+    const lines = [line('none'), line('vw'), line('audi', { vehicleMake: 'Audi', vehicleMakeBrandId: 9 })]
+    const groups = groupShortagesByVendor(lines, (item) => (item.workshopTaskLineItemId === 'none' ? null : 'v-1'))
+    expect(groups.map((group) => [group.vendorId, group.shortages.length])).toEqual([['v-1', 2], [null, 1]])
   })
 })

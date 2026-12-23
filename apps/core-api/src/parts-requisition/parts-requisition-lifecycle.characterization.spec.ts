@@ -172,6 +172,7 @@ describe('parts-requisition-lifecycle characterization', () => {
         vendorArticle: { findMany: jest.fn().mockResolvedValue([]) },
         site: { findMany: jest.fn().mockResolvedValue([]) },
         stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+        vendorArticle: { findMany: jest.fn().mockResolvedValue([]) },
       } as any;
       const atpService = { sumAtp: jest.fn() } as any;
 

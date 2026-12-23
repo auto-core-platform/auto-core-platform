@@ -97,6 +97,9 @@ function buildTransactionClient() {
     stockTransferLine: {
       findMany: jest.fn().mockResolvedValue([]),
     },
+    vendorArticle: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
   };
 }
 
@@ -876,7 +879,7 @@ describe('PartsRequisitionService', () => {
 
     it('lists open, not job-bound order quantities with their order, scoped to tenant and site', async () => {
       tx.workshopTaskLineItem.findMany.mockResolvedValue(shortageLine('2.000'));
-      tx.purchaseOrderItem.findMany.mockResolvedValue([
+      tx.purchaseOrderItem.findMany.mockResolvedValueOnce([
         {
           catalog_item_id: 'catalog-1',
           quantity: new Prisma.Decimal('10'),
@@ -915,6 +918,46 @@ describe('PartsRequisitionService', () => {
       );
     });
 
+    it('proposes the vendor last ordered from at the site before the article listings (AUT-2781)', async () => {
+      tx.workshopTaskLineItem.findMany.mockResolvedValue(shortageLine('2.000'));
+      tx.purchaseOrderItem.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            catalog_item_id: 'catalog-1',
+            purchase_order: { vendor_id: 'vendor-last' },
+          },
+        ]);
+      tx.vendorArticle.findMany.mockResolvedValue([
+        { catalog_item_id: 'catalog-1', vendor_id: 'vendor-listed' },
+        { catalog_item_id: 'catalog-1', vendor_id: 'vendor-last' },
+      ]);
+
+      const result = await service.getShortages({});
+
+      expect(result.data[0]?.suggestedVendorIds).toEqual([
+        'vendor-last',
+        'vendor-listed',
+      ]);
+      expect(tx.purchaseOrderItem.findMany).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: tenantId,
+            purchase_order: expect.objectContaining({
+              tenant_id: tenantId,
+              site_id: siteId,
+            }),
+          }),
+        }),
+      );
+      expect(tx.vendorArticle.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: tenantId }),
+        }),
+      );
+    });
+
     function orderLine(itemId: string, vendor: string, createdAt: Date) {
       return {
         catalog_item_id: itemId,
@@ -922,10 +965,10 @@ describe('PartsRequisitionService', () => {
       };
     }
 
-    /** Coverage reads the same delegate; only the history selects the vendor. */
+    /** Coverage reads the same delegate; only the history selects the order date. */
     const isHistoryQuery = (args: {
-      select?: { purchase_order?: { select?: { vendor_id?: boolean } } };
-    }) => args.select?.purchase_order?.select?.vendor_id === true;
+      select?: { purchase_order?: { select?: { createdAt?: boolean } } };
+    }) => args.select?.purchase_order?.select?.createdAt === true;
 
     function mockOrderHistory(rows: unknown[]) {
       tx.purchaseOrderItem.findMany.mockImplementation((args) =>
@@ -966,7 +1009,8 @@ describe('PartsRequisitionService', () => {
           }),
         }),
       );
-      expect(tx.vendorArticle.findMany).toHaveBeenCalledTimes(1);
+      // Prices and the article listings of the vendor proposal, each in one query.
+      expect(tx.vendorArticle.findMany).toHaveBeenCalledTimes(2);
     });
 
     it('adds the last price per vendor and the order history of active vendors, scoped to the tenant (AUT-2782)', async () => {
@@ -1285,7 +1329,8 @@ describe('PartsRequisitionService', () => {
         ],
       });
       tx.partsReservation.findMany
-        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]) // already-ordered check across makes
+        .mockResolvedValueOnce([]) // sheet creation
         .mockResolvedValueOnce([
           {
             id: 'reservation-1',
@@ -1304,7 +1349,6 @@ describe('PartsRequisitionService', () => {
 
       await expect(
         service.orderShortages({
-          vehicleMakeBrandId: 1,
           vendorId,
           items: [
             { workshopTaskLineItemId: lineId, quantity: 1, unitCost: 10 },
@@ -1321,7 +1365,6 @@ describe('PartsRequisitionService', () => {
     it('rejects the same workshop line twice before touching the database', async () => {
       expect(() =>
         service.orderShortages({
-          vehicleMakeBrandId: 1,
           vendorId,
           items: [
             { workshopTaskLineItemId: lineId, quantity: 1, unitCost: 10 },

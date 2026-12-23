@@ -32,6 +32,7 @@ import {
   resolveImportUndoBaseline,
   writtenRowsFilter,
 } from './import-undo.helpers.js';
+import { importVehicleOwners } from './import-undo-vehicle-owner.js';
 import {
   SUPPLIER_PRICE_LIST_ENTITY_TYPE,
   noUndoableRowsReason,
@@ -443,6 +444,7 @@ export class ImportUndoPreviewService {
         .map((row) => row.entity_id)
         .filter((id): id is string => Boolean(id)),
       effectiveAppliedAt,
+      { importOwners: importVehicleOwners(rows) },
     );
     for (const row of rows) {
       counts.total++;

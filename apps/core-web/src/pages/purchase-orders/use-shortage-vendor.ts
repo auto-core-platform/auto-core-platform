@@ -1,11 +1,10 @@
-import { useState } from 'react'
 import type { PartsShortage, Vendor } from '@/api/types'
 import { useVendors } from '@/api/vendors'
 import { articleBrandIds, carriesAllBrands, lastUsedVendor, type VendorChoice } from './shortage-groups'
 
 const PAGE_SIZE = 20
 
-function toChoice(vendor: Vendor): VendorChoice {
+export function toChoice(vendor: Vendor): VendorChoice {
   return { id: vendor.id, name: vendor.name, brandIds: (vendor.supportedBrands ?? []).map((brand) => brand.id) }
 }
 
@@ -24,14 +23,13 @@ export function useFittingVendors(brandIds: number[], search: string) {
 }
 
 /**
- * The vendor of one group: the user's choice while it fits, else the one last used for the parts,
- * else the only fitting one (AUT-2782).
+ * The vendor of one card: the requested one (the queue's proposal or the user's choice) while it fits,
+ * else the one last used for the parts, else the only fitting one (AUT-2782).
  */
-export function useShortageVendor(selected: PartsShortage[]) {
+export function useShortageVendor(selected: PartsShortage[], requested: VendorChoice | null, choose: (vendor: VendorChoice) => void) {
   const brandIds = articleBrandIds(selected)
-  const [chosen, choose] = useState<VendorChoice | null>(null)
   const fitting = useFittingVendors(brandIds, '')
-  const kept = chosen && carriesAllBrands(chosen.brandIds, brandIds) ? chosen : null
+  const kept = requested && carriesAllBrands(requested.brandIds, brandIds) ? requested : null
   const only = fitting.current && fitting.total === 1 ? fitting.matches[0] : null
   return {
     brandIds,
