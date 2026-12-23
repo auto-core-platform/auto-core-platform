@@ -134,6 +134,18 @@ On your own machine, only for a few tests: `npm run build:e2e && npm run build:p
 | `e2e-flake/no-one-off-capture`: `expect(posts).toEqual(...)` right after an action, where a route handler or listener fills `posts` | `await expect.poll(() => posts).toEqual(...)`, again after every further action |
 | `playwright/missing-playwright-await`, `prefer-web-first-assertions`, `no-wait-for-timeout`, `no-networkidle` | `await expect(locator)...` for the state you wait for |
 
+Helpers in `e2e/utils` for the usual causes:
+
+| Situation | Helper |
+|---|---|
+| Touch target height | `expectMinHeight(locator, 44)` |
+| Compare positions of several elements | `settledBoxes(page, { a, b })` |
+| Scroll to an element that a late response can replace | `revealSettled(locator)` |
+| Click, reload or `goto` away while an error tracker listens (cancelled requests count as failed) | `const requestsSettled = trackRequests(page)` at the start, `await requestsSettled()` before leaving |
+
+A row under the mouse loads its detail in advance: mock `/api/<list>/<id>` too. `?action=create` leaves the URL as soon as the
+sheet is open: call `page.waitForURL(...)` before the click, not `toHaveURL` after it.
+
 Checks that nothing was sent (`expect(errors).toEqual([])`) are fine. Findings from before the lint are frozen in
 `tools/e2e-flake-baseline.json` by file and source text, so moving code does not matter. For a deliberate exception, or after
 renaming a spec, run `npm run e2e-flake:baseline` and give the reason in the PR; comments that disable the rules are ignored.

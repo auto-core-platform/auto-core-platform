@@ -81,7 +81,9 @@ async function installPerfObservers(page: Page) {
       fcpMs: null as number | null,
       lcpMs: null as number | null,
       sawPageLoaderAfterShell: false,
+      rowsShownAtMs: null as number | null,
     }
+    performance.setResourceTimingBufferSize(2_000)
     ;(window as unknown as { __aut1025Perf?: typeof perfState }).__aut1025Perf = perfState
 
     try {
@@ -111,8 +113,13 @@ async function installPerfObservers(page: Page) {
       if (text.includes('Auto Core wird geladen') || text.includes('ACP')) {
         perfState.sawPageLoaderAfterShell = true
       }
+      // The purchase order list replaced its skeleton with the rows.
+      const table = main.querySelector('table')
+      if (perfState.rowsShownAtMs === null && table && table.getAttribute('aria-busy') !== 'true' && table.textContent?.includes('PO-9')) {
+        perfState.rowsShownAtMs = performance.now()
+      }
     })
-    observer.observe(document.documentElement, { childList: true, subtree: true })
+    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] })
   })
 }
 
@@ -120,22 +127,29 @@ async function readPerfMetrics(page: Page) {
   return page.evaluate(() => {
     const perfState = (
       window as unknown as {
-        __aut1025Perf?: { fcpMs: number | null; lcpMs: number | null; sawPageLoaderAfterShell: boolean }
+        __aut1025Perf?: { fcpMs: number | null; lcpMs: number | null; sawPageLoaderAfterShell: boolean; rowsShownAtMs: number | null }
       }
     ).__aut1025Perf
     const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+    const rowsShownAtMs = perfState?.rowsShownAtMs ?? null
+    const answeredAtMs = (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+      .filter((entry) => new URL(entry.name).pathname === '/api/purchase-orders')
+      .map((entry) => entry.responseEnd)
+      .filter((end) => end > 0 && rowsShownAtMs !== null && end <= rowsShownAtMs)
     return {
       fcpMs: perfState?.fcpMs ?? null,
       lcpMs: perfState?.lcpMs ?? null,
       domInteractiveMs: nav ? Math.round(nav.domInteractive) : null,
       sawPageLoaderAfterShell: perfState?.sawPageLoaderAfterShell ?? false,
+      // Both times come from the page: the retry steps of `expect` (up to 1 s apart) are not part of it.
+      responseToPaintMs:
+        rowsShownAtMs !== null && answeredAtMs.length > 0 ? Math.round(rowsShownAtMs - Math.max(...answeredAtMs)) : undefined,
     }
   })
 }
 
 async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RTT_MS) {
   let workshopResourcesRequests = 0
-  let poResponseAtMs: number | null = null
 
   await page.route('**/api/**', async (route) => {
     const url = route.request().url()
@@ -214,7 +228,6 @@ async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RT
         contentType: 'application/json',
         body: JSON.stringify(createMockListResponse([SAMPLE_PURCHASE_ORDER])),
       })
-      poResponseAtMs = Date.now()
       return
     }
     if (path === '/api/tyre-sets/due-for-swap') {
@@ -273,7 +286,6 @@ async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RT
 
   return {
     getWorkshopResourcesRequests: () => workshopResourcesRequests,
-    getPoResponseAtMs: () => poResponseAtMs,
   }
 }
 
@@ -292,7 +304,6 @@ async function measureRoute(
   await waitReady(page)
   const readyMs = Date.now() - startMs
   const perf = await readPerfMetrics(page)
-  const poResponseAtMs = tracker.getPoResponseAtMs()
 
   const entry: RouteTimingResult = {
     route,
@@ -301,7 +312,7 @@ async function measureRoute(
     lcpMs: perf.lcpMs,
     domInteractiveMs: perf.domInteractiveMs,
     workshopResourcesRequests: tracker.getWorkshopResourcesRequests(),
-    ...(poResponseAtMs !== null ? { responseToPaintMs: Date.now() - poResponseAtMs } : {}),
+    ...(perf.responseToPaintMs !== undefined ? { responseToPaintMs: perf.responseToPaintMs } : {}),
     ...(route === '/workshop/tyre-storage' ? { sawPageLoaderAfterShell: perf.sawPageLoaderAfterShell } : {}),
   }
 

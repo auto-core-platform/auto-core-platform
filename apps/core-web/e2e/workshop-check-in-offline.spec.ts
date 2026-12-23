@@ -58,6 +58,7 @@ test.describe('AUT-558: check-in offline draft', () => {
     })
 
     let serverReachable = false
+    let failedSends = 0
     const patches: unknown[] = []
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), async (route) => {
       const method = route.request().method()
@@ -67,6 +68,7 @@ test.describe('AUT-558: check-in offline draft', () => {
       }
       if (method === 'PATCH') {
         if (!serverReachable) {
+          failedSends += 1
           await route.abort('failed')
           return
         }
@@ -93,12 +95,19 @@ test.describe('AUT-558: check-in offline draft', () => {
 
     const odometer = page.locator('#check-in-odometer')
     await odometer.fill('120500')
-    await page.waitForTimeout(500)
+    const savedOnDevice = async () => {
+      await expect.poll(() => failedSends).toBeGreaterThan(0)
+      await expect(page.getByTestId('check-in-save-indicator')).toHaveText(deWorkshop.checkIn.save.savedLocally)
+    }
+    await savedOnDevice()
 
+    failedSends = 0
     await page.reload()
     await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
     await expect(odometer).toHaveValue('120.500')
 
+    // The restored draft is sent once right away. A reconnect during that send starts no second one.
+    await savedOnDevice()
     serverReachable = true
     await context.setOffline(true)
     await context.setOffline(false)

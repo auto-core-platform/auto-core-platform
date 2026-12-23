@@ -5,6 +5,7 @@ import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockGewaehrleistungDueRow } from './utils/gewaehrleistung-due-rows'
+import { settledBoxes } from './utils/settled-boxes'
 import { addLocalDays, formatLocalDateInZone, zonedWallClockToUtc } from '../src/lib/format/timezone'
 
 /**
@@ -278,7 +279,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
       const add = page.getByRole('button', { name: workshopDe.dashboard.addWidget })
       await expect(add).toBeVisible()
-      expect((await add.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expectTouchTarget(add)
       await add.scrollIntoViewIfNeeded()
       await attach(page, testInfo, `dashboard-emptied-stays-empty-de-${width}`)
       expect(defaultsCalls).toHaveLength(0)
@@ -311,7 +312,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
       const add = page.getByRole('button', { name: workshopDe.dashboard.addWidget })
       await add.scrollIntoViewIfNeeded()
-      expect((await add.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expectTouchTarget(add)
       await attach(page, testInfo, 'dashboard-empty-state-de-desktop')
 
       await add.click()
@@ -608,8 +609,7 @@ test.describe('AUT-2855: adding a widget from the picker is visible', () => {
       await expect(addedToast(page)).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
       await expect(addedToast(page)).toHaveCSS('opacity', '1')
       // `toBeInViewport` ignores overlays: the toast must not lie on any part of the new card.
-      const toastBox = (await addedToast(page).boundingBox())!
-      const cardBox = (await customerCards(page).boundingBox())!
+      const { toast: toastBox, card: cardBox } = await settledBoxes(page, { toast: addedToast(page), card: customerCards(page) })
       const apart =
         toastBox.y + toastBox.height <= cardBox.y || cardBox.y + cardBox.height <= toastBox.y ||
         toastBox.x + toastBox.width <= cardBox.x || cardBox.x + cardBox.width <= toastBox.x
@@ -639,7 +639,7 @@ test.describe('AUT-2855: adding a widget from the picker is visible', () => {
       const choice = customerChoice(page)
       await expect(choice.getByText(DE_COMMON.dashboard.widgetDuplicateHint)).toBeVisible()
       await choice.getByRole('link').scrollIntoViewIfNeeded()
-      expect((await choice.getByRole('link').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expectTouchTarget(choice.getByRole('link'))
       await attach(page, testInfo, `aut-2855-picker-duplicate-hint-de-${width}`)
 
       // The link of the hint shows the widget that is already there.
