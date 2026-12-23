@@ -11,7 +11,7 @@ export type CustomerMergeFieldGroup = keyof CustomerMergeFieldSources
 
 export function useCustomerMergePreview(sourceId: string, targetId: string | undefined) {
   return useQuery<CustomerMergePreview>({
-    queryKey: [...customerKeys.detail(sourceId), 'merge-preview', targetId],
+    queryKey: customerKeys.mergePreview(sourceId, targetId),
     enabled: !!targetId,
     staleTime: 0,
     queryFn: async () => {

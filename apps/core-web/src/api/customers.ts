@@ -32,6 +32,8 @@ export const customerKeys = {
         [...customerKeys.cappedCounts(), filters] as const,
     detail: (id: string) => [...customerKeys.all, 'detail', id] as const,
     notes: (id: string) => [...customerKeys.detail(id), 'notes'] as const,
+    mergePreview: (id: string, targetId: string | undefined) =>
+        [...customerKeys.detail(id), 'merge-preview', targetId] as const,
     activity: (id: string, types?: readonly string[]) =>
         [...customerKeys.detail(id), 'activity', ...(types && types.length > 0 ? [types.join(',')] : [])] as const,
 }
