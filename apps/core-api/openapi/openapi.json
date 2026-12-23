@@ -52852,6 +52852,33 @@
           "days"
         ]
       },
+      "WorkshopCapacityOpenOrdersDto": {
+        "type": "object",
+        "properties": {
+          "totalHours": {
+            "type": "number",
+            "example": 5.4,
+            "description": "Planned hours of these orders."
+          },
+          "countedOnDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "On Saturday and Sunday: the first open day whose day and week totals include these hours. Null otherwise."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityOrderDto"
+            }
+          }
+        },
+        "required": [
+          "totalHours",
+          "countedOnDate",
+          "orders"
+        ]
+      },
       "WorkshopCapacityWeekDto": {
         "type": "object",
         "properties": {
@@ -52902,6 +52929,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityCellDto"
             }
+          },
+          "openFromThisWeek": {
+            "nullable": true,
+            "description": "Only for the week after the current one: cars still on the floor or overdue that have no planned day in it.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCapacityOpenOrdersDto"
+              }
+            ]
           }
         },
         "required": [

@@ -106,7 +106,8 @@ npm run test:visual:update   # rewrite the baselines (only on purpose, see below
 
 ## Flaky test guards (advisory)
 
-Two guards find flaky tests before they reach the merge queue. Neither blocks a PR.
+Two guards find flaky tests before they reach the merge queue, and a daily report ranks the ones that got through. None of them
+blocks a PR.
 
 **1. Burn-in** (`.github/workflows/ui-burn-in.yaml`, check `UI Burn-in (advisory)`). Runs every UI spec the PR adds or changes
 10 times, without retries, on a page with a 3x slower CPU. It does not start when no spec changed, and it does not see a changed
@@ -119,6 +120,16 @@ spec sets itself.
 - Fails now and then: it acts before the page is ready, or checks something once. Wait for what the user would see, or poll.
   Do not add sleeps, retries or longer timeouts.
 - The code of the test is right and only the app is slow: say so in the PR.
+
+**API requests without a mock.** The summary also lists, per test, every `/api/` request that no mock answered. No backend runs in
+the UI tests, so the proxy answers 502, and a test that ends with `expect(errors).toEqual([])` passes or fails depending on when
+that arrives. This was the largest cause of flaky tests. The list is right even if all runs passed.
+
+- A request of the page under test: mock it in the spec, before `page.goto`. Do not filter the 502 out of `errors`.
+- A GET that the app shell (sidebar, header) sends on every page: add its empty answer to `E2E_SHELL_API_DEFAULTS` in
+  `vite-plugins/e2e-shell-api-defaults.ts`. Nothing that belongs to one page, because the default would hide a missing mock there.
+- An error the test needs: `route.fulfill({ status: 502 })`. Mocked answers are never listed.
+- Not recorded: contexts from `browser.newContext()`, and requests the browser cancels before the answer (navigation, closed page).
 
 Run it in CI for any spec, also for one that was left out:
 `gh workflow run ui-burn-in.yaml --ref <branch> -f specs="e2e/my-feature.spec.ts"` (fails on an unknown name).
@@ -150,6 +161,13 @@ Checks that nothing was sent (`expect(errors).toEqual([])`) are fine. Findings f
 `tools/e2e-flake-baseline.json` by file and source text, so moving code does not matter. For a deliberate exception, or after
 renaming a spec, run `npm run e2e-flake:baseline` and give the reason in the PR; comments that disable the rules are ignored.
 A finding that is merged without a baseline update shows up again on every later PR that touches the same file.
+
+**3. Daily report** (`.github/workflows/flaky-report.yaml`, issue with the label `flaky-tests`). Ranks the tests that failed and then
+passed on the same commit in merge queue and full UI runs of the last 7 days, with the trend and example runs. The workflow
+rewrites the issue every day and closes it when nothing is flaky; put notes in a comment. When too little could be read, the
+workflow run fails and the issue stays as it is. Start with the top rows, and check
+"First error": `expect(errors).toEqual([])` usually means a request without a mock. Read-only on your own machine:
+`GITHUB_TOKEN=$(gh auth token) node tools/flaky-report.mjs --state /tmp/flaky-report.json --max-runs 50`.
 
 **Make them blocking.** Lint: set `E2E_FLAKE_BLOCKING: 'true'` and remove `continue-on-error` in the step in `build.yaml`. Burn-in: remove `continue-on-error` in
 `ui-burn-in.yaml` and `(advisory)` from the job name (the orchestrator ignores failed checks with that suffix).
