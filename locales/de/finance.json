@@ -1455,7 +1455,7 @@
       "title": "Abgleich-Export",
       "exportHeading": "Exporte",
       "exportHintLabel": "Hinweis zum Abgleich-Export",
-      "exportHint": "Jeder Export enthält alle neuen Zuordnungen und Rücknahmen seit dem letzten Export dieses Rechtsträgers. Ein Eintrag wird genau einmal exportiert. Alte Dateien bleiben unverändert abrufbar.",
+      "exportHint": "Jeder Export enthält alle neuen Zuordnungen, von Hand erfassten Überweisungen (Art „Manuell“) und Rücknahmen (Betrag mit Minus) seit dem letzten Export dieses Rechtsträgers. Ein Eintrag wird genau einmal exportiert. Alte Dateien bleiben unverändert abrufbar.",
       "account": "Konto {{iban}}",
       "export": "Abgleich exportieren",
       "exported": "Export {{number}} erstellt",

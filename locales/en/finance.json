@@ -1455,7 +1455,7 @@
       "title": "Reconciliation export",
       "exportHeading": "Exports",
       "exportHintLabel": "About the reconciliation export",
-      "exportHint": "Each export contains all new allocations and reversals since the last export of this legal entity. An entry is exported exactly once. Earlier files stay available unchanged.",
+      "exportHint": "Each export contains all new allocations, manually recorded transfers (type “Manuell”) and reversals (negative amount) since the last export of this legal entity. An entry is exported exactly once. Earlier files stay available unchanged.",
       "account": "Account {{iban}}",
       "export": "Export reconciliation",
       "exported": "Export {{number}} created",
