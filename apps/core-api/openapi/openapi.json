@@ -33107,6 +33107,29 @@
         ]
       }
     },
+    "/api/agent-supervision/summary": {
+      "get": {
+        "description": "Number of open inbox entries and how many proposals expire today, for the menu badge and dashboard.",
+        "operationId": "AgentSupervisionController_getSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSupervisionTriageSummaryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open supervision entries of the active site",
+        "tags": [
+          "Agent Supervision"
+        ]
+      }
+    },
     "/api/decision-shadow-logs": {
       "get": {
         "description": "Returns cursor-paginated, read-only Jev/decision-adapter shadow rows for the authenticated tenant. Suggestions are never applied.",
@@ -81127,6 +81150,23 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "AgentSupervisionTriageSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Open inbox entries of the active site."
+          },
+          "expires_today_count": {
+            "type": "number",
+            "description": "Pending proposals among them that expire today (Europe/Vienna)."
+          }
+        },
+        "required": [
+          "count",
+          "expires_today_count"
         ]
       },
       "DecisionShadowSuggestionDto": {

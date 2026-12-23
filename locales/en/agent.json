@@ -3,6 +3,13 @@
     "description": "Agent supervision active: proposed agent actions require supervisor approval before execution. “Human Only” actions must be performed manually.",
     "infoAria": "Show supervision mode note"
   },
+  "summary": {
+    "waiting_one": "{{count}} entry awaits a decision",
+    "waiting_other": "{{count}} entries await a decision",
+    "none": "No open entries",
+    "expiresToday_one": "{{count}} expires today",
+    "expiresToday_other": "{{count}} expire today"
+  },
   "header": {
     "title": "Agent Supervision"
   },

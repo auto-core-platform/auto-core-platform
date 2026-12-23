@@ -10392,6 +10392,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent-supervision/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open supervision entries of the active site
+         * @description Number of open inbox entries and how many proposals expire today, for the menu badge and dashboard.
+         */
+        get: operations["AgentSupervisionController_getSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decision-shadow-logs": {
         parameters: {
             query?: never;
@@ -25199,6 +25219,12 @@ export interface components {
         AgentSupervisionTriageListResponseDto: {
             data: components["schemas"]["AgentSupervisionTriageItemDto"][];
             next_cursor?: string | null;
+        };
+        AgentSupervisionTriageSummaryResponseDto: {
+            /** @description Open inbox entries of the active site. */
+            count: number;
+            /** @description Pending proposals among them that expire today (Europe/Vienna). */
+            expires_today_count: number;
         };
         DecisionShadowSuggestionDto: {
             /** @description Choice suggested by the shadow provider. Never applied. */
@@ -45572,6 +45598,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentSupervisionTriageListResponseDto"];
+                };
+            };
+        };
+    };
+    AgentSupervisionController_getSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSupervisionTriageSummaryResponseDto"];
                 };
             };
         };
