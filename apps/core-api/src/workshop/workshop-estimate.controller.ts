@@ -262,6 +262,7 @@ export class WorkshopEstimateController {
     return this.estimates.sendVersion(versionId, {
       notifyCustomerByEmail: body?.notifyCustomerByEmail === true,
       signature: body?.signature,
+      expectedTotalGross: body?.expectedTotalGross,
     });
   }
 

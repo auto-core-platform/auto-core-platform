@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { RevenueGroupRowActions } from './RevenueGroupRowActions'
+import { toast } from 'sonner'
+import { RevenueGroupRowActions, SetDefaultRevenueGroupButton } from './RevenueGroupRowActions'
 import type { RevenueGroup } from '@/api/types'
 import deSettings from '../../../../locales/de/settings.json'
 
@@ -81,5 +82,41 @@ describe('RevenueGroupRowActions (AUT-2169)', () => {
     render(<RevenueGroupRowActions group={group({ is_active: false })} />)
     fireEvent.click(screen.getByRole('button', { name: rg.table.activate }))
     await waitFor(() => expect(update).toHaveBeenCalledWith({ id: 2, is_active: true }))
+  })
+})
+
+describe('SetDefaultRevenueGroupButton (AUT-3465)', () => {
+  afterEach(() => {
+    cleanup()
+    update.mockReset()
+    vi.mocked(toast.success).mockReset()
+    vi.mocked(toast.error).mockReset()
+    access.role = 'ADMIN'
+  })
+  const button = () => screen.queryByRole('button', { name: label(rg.table.setDefaultAria) })
+
+  it('sets the group as default', async () => {
+    update.mockResolvedValue({})
+    render(<SetDefaultRevenueGroupButton group={group()} />)
+    fireEvent.click(button()!)
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(rg.toast.defaultSet))
+    expect(update).toHaveBeenCalledWith({ id: 2, is_default: true })
+  })
+
+  it('reports a failed switch', async () => {
+    update.mockRejectedValue(Object.assign(new Error('x'), { status: 409 }))
+    render(<SetDefaultRevenueGroupButton group={group()} />)
+    fireEvent.click(button()!)
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('shows only the fallback for an inactive group or without the update right (TECH)', () => {
+    const { rerender } = render(<SetDefaultRevenueGroupButton group={group({ is_active: false })} fallback="-" />)
+    expect(button()).not.toBeInTheDocument()
+    access.role = 'TECH'
+    rerender(<SetDefaultRevenueGroupButton group={group()} fallback="-" />)
+    expect(button()).not.toBeInTheDocument()
+    expect(screen.getByText('-')).toBeInTheDocument()
   })
 })
