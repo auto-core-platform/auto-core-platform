@@ -541,6 +541,59 @@ describe('Customer merge (AUT-2821, e2e)', () => {
     expect(kept.body).toMatchObject({ id: source.id, email: source.email });
   });
 
+  it('refuses when both have an open privacy signature request', async () => {
+    const source = await createCustomer();
+    const target = await createCustomer();
+    const template = await prisma.privacyDeclarationTemplate.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        legal_entity_id: controllerId,
+        customer_type: 'COMPANY',
+      },
+    });
+    const version = await prisma.privacyDeclarationTemplateVersion.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        template_id: template.id,
+        version_number: 1,
+        notice_text_version: '1',
+        consent_text_version: '1',
+        pdf_file_name: 'dse.pdf',
+        pdf_size_bytes: 4,
+        pdf_sha256: 'a'.repeat(64),
+        pdf_bytes: Buffer.from('%PDF'),
+      },
+    });
+    const connection = await prisma.autosignConnection.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        legal_entity_id: controllerId,
+        base_url: 'https://autosign.example.com',
+        api_user_id: 'acp',
+        api_key_envelope: 'envelope:test',
+      },
+    });
+    for (const [index, customer] of [source, target].entries()) {
+      await prisma.signatureRequest.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: siteId,
+          legal_entity_id: controllerId,
+          connection_id: connection.id,
+          kind: 'CUSTOMER_PRIVACY_DECLARATION',
+          privacy_template_version_id: version.id,
+          customer_id: customer.id,
+          channel: 'TABLET',
+          external_folder_id: `merge-folder-${index}`,
+          document_sha256: 'a'.repeat(64),
+        },
+      });
+    }
+    const res = await merge(source.id, target.id).expect(409);
+    expect(res.body.code).toBe('CUSTOMER_MERGE_OPEN_SIGNATURE');
+    await getCustomer(source.id).expect(200);
+  });
+
   it('refuses an erased customer', async () => {
     const source = await createCustomer();
     const target = await createCustomer();
