@@ -78,6 +78,7 @@ export const workshopKeys = {
     [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
   order: (id: string) => workshopKeys.detail(id),
   cancelPreview: (id: string) => [...workshopKeys.order(id), 'cancel-preview'] as const,
+  intakeChanges: (id: string) => [...workshopKeys.order(id), 'intake-changes'] as const,
   taskLineItemsSave: () => [...workshopKeys.all, 'task-line-items'] as const,
   search: (query: string) => [...workshopKeys.all, 'search', query] as const,
   planner: (from?: string, to?: string, bayId?: string) =>
@@ -150,6 +151,8 @@ export function useUpdateWorkshopTaskChecklist() {
 
 export type WorkshopSettingsResponse =
   components['schemas']['WorkshopSettingsResponseDto']
+export type SaveWorkshopSettingsResponse =
+  components['schemas']['SaveWorkshopSettingsResponseDto']
 export type UpdateWorkshopSettingsPayload =
   components['schemas']['UpdateWorkshopSettingsDto']
 export type WorkshopHoliday = components['schemas']['WorkshopHolidayDto']
@@ -199,11 +202,13 @@ export function useUpdateWorkshopSettings() {
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update workshop settings')
       }
-      return response.json() as Promise<WorkshopSettingsResponse>
+      return response.json() as Promise<SaveWorkshopSettingsResponse>
     },
     onSuccess: (settings) => {
       queryClient.setQueryData(workshopKeys.settings(), settings)
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      // A changed rest day re-charges vacation, so HR leave data is stale as well.
+      queryClient.invalidateQueries({ queryKey: workshopKeys.hrLeaveAll() })
     },
   })
 }
@@ -272,12 +277,9 @@ export function useUpdateWorkshopHoliday() {
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update holiday')
       }
-      return response.json() as Promise<WorkshopHoliday>
+      return response.json() as Promise<CreateWorkshopHolidayResponse>
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workshopKeys.holidaysAll() })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
-    },
+    onSuccess: invalidateHolidayData(queryClient),
   })
 }
 
@@ -645,6 +647,7 @@ export const useUpdateWorkshopOrder = () => {
       scheduledEndAt,
       billToCustomerId,
       pickupPromisedAt,
+      ...intakeValues
     }: {
       id: string
       notes?: string
@@ -657,6 +660,12 @@ export const useUpdateWorkshopOrder = () => {
       scheduledEndAt?: string
       /** The payer; null clears it. Refused once the order is invoiced. */
       billToCustomerId?: string | null
+      /** Values taken at intake (AUT-3909); null removes the phone number or the approval limit. */
+      callbackPhone?: string | null
+      approvalLimitCents?: number | null
+      odometer?: number
+      fuelLevel?: number
+      confirmLowerOdometer?: boolean
     }) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`, {
         method: 'PATCH',
@@ -670,6 +679,7 @@ export const useUpdateWorkshopOrder = () => {
           scheduledEndAt,
           billToCustomerId,
           pickupPromisedAt,
+          ...intakeValues,
         }),
       })
       if (!response.ok) {
@@ -682,6 +692,9 @@ export const useUpdateWorkshopOrder = () => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
+      // The intake history lives under the detail key, and a corrected odometer is the new last known one.
+      queryClient.invalidateQueries({ queryKey: workshopKeys.intakeChanges(order.id) })
+      if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
     },
   })
 }

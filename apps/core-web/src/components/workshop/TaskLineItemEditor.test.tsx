@@ -485,7 +485,7 @@ describe('TaskLineItemEditor labor metadata', () => {
         'cus-1',
         '2027-01-15',
       )
-      expect(screen.getByPlaceholderText(tle.qtyPlaceholder)).toHaveValue('0.75')
+      expect(screen.getByPlaceholderText(tle.qtyPlaceholder)).toHaveValue('0,75')
 
       fireEvent.click(screen.getByRole('button', { name: tle.add }))
 
@@ -498,6 +498,24 @@ describe('TaskLineItemEditor labor metadata', () => {
           laborOperationId: 'labor-eng-001',
         }),
       ])
+    })
+
+    it('prefills three decimals with a comma so they are not read as thousands (AUT-4052)', async () => {
+      ;(laborApi.fetchResolvedLaborOperation as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+        standardAw: 11.25,
+        standardHours: 1.125,
+        hourlyRate: 80,
+        timeSource: 'FITMENT',
+        rateSource: 'PRICE_GROUP',
+      })
+
+      const onLineItemsChange = await stageOperation()
+      expect(await screen.findByText(tle.resolvedHint.both)).toBeInTheDocument()
+      expect(screen.getByPlaceholderText(tle.qtyPlaceholder)).toHaveValue('1,125')
+
+      fireEvent.click(screen.getByRole('button', { name: tle.add }))
+
+      expect(onLineItemsChange).toHaveBeenCalledWith([expect.objectContaining({ qty: 1.125 })])
     })
 
     it('does not add the line on Enter while the resolver is still pending', async () => {

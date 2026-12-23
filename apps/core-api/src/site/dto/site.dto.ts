@@ -517,6 +517,23 @@ export class MeSiteDto {
   legalEntityName?: string;
 }
 
+/** AUT-3224: why the caller has no site, and whom to ask. */
+export class MeSiteSetupDto {
+  @ApiProperty({ description: 'The tenant has at least one active site.' })
+  hasSite!: boolean;
+
+  @ApiProperty({
+    description: 'The tenant has at least one active legal entity.',
+  })
+  hasLegalEntity!: boolean;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Names of the tenant owners, else admins (at most two).',
+  })
+  contacts!: string[];
+}
+
 export class ActiveSiteResponseDto {
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   activeSiteId!: string | null;

@@ -203,8 +203,9 @@ export function useUpdateMechanicTaskChecklist() {
 }
 
 
-export function useMechanicQueue() {
+export function useMechanicQueue(options?: { enabled?: boolean }) {
   return useQuery<MechanicQueueResponse>({
+    enabled: options?.enabled ?? true,
     queryKey: mechanicQueueKeys.queue(),
     queryFn: async () => {
       const response = await fetchWithAuth("/api/mechanic/queue");

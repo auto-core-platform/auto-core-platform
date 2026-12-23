@@ -1229,6 +1229,24 @@
     },
     "callbackPhone": "Call back at",
     "approvalLimit": "Approval limit without call",
+    "intakeValues": {
+      "edit": "Change",
+      "add": "Add",
+      "save": "Save",
+      "saveAnyway": "Save anyway",
+      "clear": "Remove",
+      "saveFailed": "Saving failed",
+      "invalid": "Invalid value",
+      "lower": "Below the last reading ({{reading}})",
+      "history": {
+        "title": "Change history",
+        "empty": "No changes yet",
+        "loading": "Loading …",
+        "loadFailed": "History not loaded",
+        "retry": "Reload",
+        "unknown": "Unknown"
+      }
+    },
     "times": {
       "edit": "Change time",
       "invalid": "End must be after start",
@@ -1867,6 +1885,7 @@
         "ESTIMATE_REACTION_MISMATCH": "The customer reaction does not match the selected decision.",
         "ESTIMATE_AMOUNT_MISMATCH": "The amount does not match the estimate total.",
         "ESTIMATE_DECISION_TIME_INVALID": "Decision time must be after send and not in the future.",
+        "ESTIMATE_ORDER_CLOSED": "The order is cancelled or invoiced. No decision is possible any more.",
         "ESTIMATE_DECISION_CONFLICT": "The estimate changed just now. Reload and try again.",
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action.",
         "ESTIMATE_NOTE_REQUIRED": "Please add a note.",
@@ -2016,6 +2035,7 @@
     "emptyAction": "Add loaner vehicle",
     "empty": "No loaner vehicles yet.",
     "searchPlaceholder": "Search loaner vehicles…",
+    "resetSearch": "Reset search",
     "rowAria": "Loaner vehicle {{name}}",
     "handOverBlockedPreparation": "Being prepared. Hand-over after “Available again”.",
     "returnNotice": {
@@ -2567,8 +2587,11 @@
       "loading": "Loading loaners…",
       "loadError": "Could not load loaners",
       "empty": "No loaners available",
-      "listAria": "Loaners today",
-      "today": "Today",
+      "listAria": "Loaner cars",
+      "from": "From",
+      "to": "Until",
+      "fromTime": "From time",
+      "toTime": "Until time",
       "free": "Free",
       "occupied": "Booked",
       "pickHint": "Pick a free loaner, otherwise none is booked.",
@@ -2782,7 +2805,7 @@
     "odometer": "Odometer",
     "fuel": "Fuel",
     "licenceChecked": "Driver licence checked",
-    "damageNotes": "Damage / notes",
+    "damageNotes": "Notes",
     "signatureHandover": "Customer signature (handover)",
     "signatureReturn": "Customer signature (return)",
     "bookingNotes": "Booking notes",
@@ -2798,9 +2821,21 @@
     "termsFuel": "Return with the fuel level at handover; missing fuel is charged.",
     "termsDamage": "Report new damage at return; it is borne by the customer as per contract.",
     "signatureDatePlace": "Date, place",
-    "licenceCheckedBy": "Yes, checked by {{name}}"
+    "licenceCheckedBy": "Yes, checked by {{name}}",
+    "knownDamages": "Known damage",
+    "noKnownDamages": "No known damage",
+    "newAtReturn": "New at return",
+    "noNewDamages": "No new damage",
+    "photos": "Damage photos",
+    "photoLoading": "Loading photo …"
   },
   "checkIn": {
+    "odometer": {
+      "lastUnavailable": "Last reading unavailable",
+      "confirm": "Confirm reading",
+      "confirmPalette": "Confirm odometer",
+      "nextBlocked": "Check the odometer"
+    },
     "flowLabel": "Vehicle check-in",
     "pageTitle": "Check-in {{orderNumber}}",
     "pageTitleFallback": "Vehicle check-in",
@@ -3008,6 +3043,7 @@
       "429": "Too many requests. Please try again later.",
       "codes": {
         "ESTIMATE_APPROVAL_EXPIRED": "This estimate has expired. Please contact the workshop.",
+        "ESTIMATE_ORDER_CLOSED": "This estimate is no longer valid. Please contact the workshop.",
         "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email."
       }
     },
@@ -3165,6 +3201,7 @@
     "loanerNoShowKeep": "Keep booking",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Accept booking request",
+    "bookingRequestAcceptSeparate": "Accept booking request as separate appointment",
     "bookingRequestReschedule": "Accept booking request with another time",
     "bookingRequestReject": "Reject booking request",
     "bookingRequestOption": "{{request}}",
@@ -3380,6 +3417,7 @@
     "existingOrder": "Open order {{orderNumber}}",
     "existingOrderOn": "Open order {{orderNumber}} on {{date}}",
     "attach": "Add to order",
+    "acceptSeparate": "Accept as separate appointment",
     "attachReleased": "Order keeps {{orderSlot}}, requested {{wishSlot}} is released.",
     "attachReleasedNoSlot": "Requested {{wishSlot}} is released.",
     "slotRequested": "Requested slot",
@@ -3586,6 +3624,7 @@
     }
   },
   "handover": {
+    "nextStep": "Next step",
     "action": "Hand over vehicle",
     "done": "Handed over {{when}}",
     "invoiceOpen": "Invoice open",

@@ -1,11 +1,13 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SalesOrderDetail from './SalesOrderDetail'
 import { isSalesOrderEditable, toItemsPayload } from './SalesOrderLinesEditor'
 import * as salesOrdersApi from '@/api/sales-orders'
+import deSales from '../../../../../locales/de/sales.json'
 import { accessForRole } from '@/access/test-access'
+import { DOCUMENT_AUTOSAVE_DEBOUNCE_MS } from '@/hooks/useDebouncedAutoSave'
 import type { SalesOrder } from '@/api/types'
 
 let role: 'ADMIN' | 'ACCOUNTING' = 'ADMIN'
@@ -96,5 +98,44 @@ describe('SalesOrderDetail line editor (AUT-1620)', () => {
     renderDetail(order)
     expect(document.getElementById('line-0-quantity')).toBeNull()
     expect(screen.getByText('Bremsscheibe')).toBeInTheDocument()
+  })
+})
+
+describe('SalesOrderDetail clearing a just typed discount (AUT-3353)', () => {
+  beforeEach(() => {
+    role = 'ADMIN'
+    vi.clearAllMocks()
+  })
+  afterEach(cleanup)
+
+  const discountInput = () =>
+    screen.getByRole('textbox', { name: deSales.orders.create.discountValueAria.replace('{{index}}', '1') })
+  const createInvoiceButton = () => document.querySelector('[data-action-id="salesOrder.createInvoice"]')
+  const wait = { timeout: 3000 }
+
+  it('saves the cleared field without discount fields in the same session', async () => {
+    const update = renderDetail(order)
+
+    fireEvent.change(discountInput(), { target: { value: '10' } })
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1), wait)
+    // Let the save that the first response schedules run out, so only the clearing itself can send the second one.
+    await new Promise((resolve) => setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 250))
+
+    fireEvent.change(discountInput(), { target: { value: '' } })
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2), wait)
+    const [line] = update.mock.calls[1][0].data.items
+    expect(line).not.toHaveProperty('line_discount_type')
+    expect(line).not.toHaveProperty('line_discount_value')
+  })
+
+  it('allows the invoice again after an invalid value was cleared', async () => {
+    const update = renderDetail(order)
+
+    fireEvent.change(discountInput(), { target: { value: '150' } })
+    await waitFor(() => expect(createInvoiceButton()).toBeDisabled(), wait)
+
+    fireEvent.change(discountInput(), { target: { value: '' } })
+    await waitFor(() => expect(createInvoiceButton()).toBeEnabled(), wait)
+    expect(update).not.toHaveBeenCalled()
   })
 })

@@ -14,6 +14,22 @@ export type DataImportResultStepProps = {
   auditLogHref: string
 }
 
+/** What an aborted apply already wrote, and the undo hint when the history offers it. */
+function DataImportWrittenCounts({ job }: { job: ImportJob }) {
+  const { t } = useTranslation('settings')
+  const written = job.written
+  if (!written || written.create + written.update === 0) return null
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="import-failed-written">
+      {t('dataImport.result.written', {
+        created: formatNumber(written.create),
+        updated: formatNumber(written.update),
+      })}
+      {job.undoable ? ` ${t('dataImport.result.writtenUndoHint')}` : null}
+    </p>
+  )
+}
+
 /** Wizard step 5: summary of the applied import with a link to the audit log. */
 export function DataImportResultStep(props: DataImportResultStepProps) {
   const { t } = useTranslation(['settings', 'common'])
@@ -32,15 +48,18 @@ export function DataImportResultStep(props: DataImportResultStepProps) {
         {title}
       </h2>
       {failed ? (
-        <Alert variant="destructive">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertDescription>
-            {translateImportJobFailure(
-              props.job,
-              t('dataImport.result.failedReasonFallback'),
-            )}
-          </AlertDescription>
-        </Alert>
+        <>
+          <Alert variant="destructive">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>
+              {translateImportJobFailure(
+                props.job,
+                t('dataImport.result.failedReasonFallback'),
+              )}
+            </AlertDescription>
+          </Alert>
+          <DataImportWrittenCounts job={props.job} />
+        </>
       ) : (
         <>
           <p className="text-sm text-muted-foreground">

@@ -15,6 +15,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_ALLOCATION_INVALID',
   'CREDIT_QUANTITY_NOT_POSITIVE',
   'WORKSHOP_ORDER_ALREADY_INVOICED',
+  // AUT-3909: intake values are changed on the order; the field shows both.
+  'WORKSHOP_ORDER_ODOMETER_LOWER',
+  'WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE',
   'INVOICE_NOT_DRAFT',
   'CREDIT_NOTE_STALE',
   'VENDOR_BRAND_NOT_SUPPORTED',
@@ -586,8 +589,15 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_SALE_REVERSAL_TRADE_IN',
   'VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK',
   'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD',
+  'VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED',
+  'VEHICLE_PURCHASE_REVERSAL_TRADE_IN',
+  'VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD',
+  'VEHICLE_PURCHASE_REVERSAL_IN_PREP',
+  'VEHICLE_PURCHASE_REVERSAL_RESERVED',
   // Selling a reserved vehicle to someone else: the sale page names the reserving customer.
   'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
+  // Someone else reserved or released the vehicle first; the reservation dialog names them.
+  'VEHICLE_RESERVATION_CHANGED',
   // AUT-3573: a buyer blocked for invoicing gets no vehicle invoice.
   'VEHICLE_SALE_CUSTOMER_BLOCKED',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
@@ -683,6 +693,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_APPROVAL_EXPIRED',
   'ESTIMATE_APPROVAL_SUPERSEDED',
   'ESTIMATE_NOT_DECIDABLE',
+  'ESTIMATE_ORDER_CLOSED',
   'ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE',
   'ESTIMATE_APPROVAL_RATE_LIMITED',
   // Advisor estimate send gates (ADR-0025 §6 and §8). The send dialog maps these codes.
@@ -1026,6 +1037,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_JOB_NOT_FOUND',
   'IMPORT_JOB_STALE',
   'IMPORT_MAKE_REQUIRED',
+  'IMPORT_MILEAGE_INVALID',
   'IMPORT_MAPPING_PROFILE_EXISTS',
   'IMPORT_NATURAL_KEY_CONFLICT',
   'IMPORT_PART_NAME_REQUIRED',
@@ -1467,6 +1479,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   PICKERL_ORDER_AT_OTHER_SITE: ['orderId', 'orderNumber', 'siteName'],
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER: ['customerName'],
+  VEHICLE_RESERVATION_CHANGED: [
+    'customerId',
+    'customerName',
+    'reservedByName',
+    'reservedAt',
+  ],
   // Employee delete conflicts (AUT-1399): name and number of blocking records.
   // isActive lets the client offer "deactivate instead" from the server's current state.
   EMPLOYEE_HAS_WORKSHOP_ORDERS: ['employeeName', 'count', 'isActive'],
@@ -1653,6 +1671,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // AUT-3220: the tenant the user works in now; the web notice names it.
   TENANT_CONTEXT_MISMATCH: ['activeTenantId'],
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo', 'bookedBy'],
+  WORKSHOP_ORDER_ODOMETER_LOWER: ['lastOdometer'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],
   LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED: ['plannedFrom'],
