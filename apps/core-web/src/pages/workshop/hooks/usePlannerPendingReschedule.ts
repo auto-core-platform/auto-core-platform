@@ -1,10 +1,16 @@
 import * as React from 'react'
-import { storedWindow } from '@/components/workshop/planner/planner-extend'
 import { toast } from 'sonner'
 import type { TFunction } from 'i18next'
 import { useUpdateWorkshopOrder, type PlannerBooking } from '@/api/workshop'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
+import { storedWindow } from '@/components/workshop/planner/planner-extend'
+import {
+  expectedSlotPayload,
+  scheduleChangedMessage,
+  seenSlot,
+  type SeenSlot,
+} from '@/features/workshop/planner/planner-schedule-changed'
 import { formatDateLabel, formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 
 type RescheduleContext = {
@@ -35,24 +41,28 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
   const [pendingMoves, setPendingMoves] = React.useState<ReadonlySet<string>>(new Set())
 
   const patchSlot = React.useCallback(
-    (orderId: string, slot: Slot) =>
+    (orderId: string, slot: Slot, seen: SeenSlot | undefined) =>
       // mutateAsync, not mutate's callbacks: those only fire for the latest call of a hook instance.
       updateOrder.mutateAsync({
         id: orderId,
         bayId: slot.bayId,
         scheduledStartAt: slot.startIso,
         scheduledEndAt: slot.endIso,
+        ...expectedSlotPayload(seen),
       }),
     [updateOrder],
   )
 
   const undoReschedule = React.useCallback(
-    (orderId: string, previous: Slot) => {
+    (orderId: string, previous: Slot, moved: Slot) => {
       setPendingMoves((current) => new Set(current).add(orderId))
-      patchSlot(orderId, previous)
+      patchSlot(orderId, previous, moved)
         .then(() => toast.success(t('planner.page.rescheduleUndone')))
         .catch((error: unknown) => {
-          toast.error(getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')))
+          toast.error(
+            scheduleChangedMessage(error, t, (slot) => slotLabel(slot, context)) ??
+              getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')),
+          )
         })
         .finally(() => {
           setPendingMoves((current) => {
@@ -62,11 +72,19 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
           })
         })
     },
-    [patchSlot, t],
+    [patchSlot, t, context],
   )
 
   const performReschedule = React.useCallback(
-    (orderId: string, bayId: string, startIso: string, durationMs: number, onMoved?: () => void): Promise<boolean> => {
+    (
+      orderId: string,
+      bayId: string,
+      startIso: string,
+      durationMs: number,
+      onMoved?: () => void,
+      /** What the user saw when they started the change, if a dialog came in between (AUT-4121). */
+      seen?: SeenSlot,
+    ): Promise<boolean> => {
       if (pendingMoves.has(orderId)) return Promise.resolve(false)
       const start = new Date(startIso)
       const next: Slot = {
@@ -81,7 +99,7 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
       const orderNumber = before?.orderNumber
       setPendingMoves((current) => new Set(current).add(orderId))
 
-      return patchSlot(orderId, next)
+      return patchSlot(orderId, next, seen ?? (before && seenSlot(before)))
         .then(() => {
           const target = slotLabel(next, context)
           toast.success(
@@ -89,7 +107,7 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
               ? t('planner.page.rescheduled', { orderNumber, target })
               : t('planner.page.rescheduledNoNumber', { target }),
             previous
-              ? { action: { label: t('planner.page.undo'), onClick: () => undoReschedule(orderId, previous) } }
+              ? { action: { label: t('planner.page.undo'), onClick: () => undoReschedule(orderId, previous, next) } }
               : undefined,
           )
         })
@@ -99,7 +117,8 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
         })
         .catch((error: unknown) => {
           toast.error(
-            bayOccupiedMessage(error, t, context.plannerTimezone) ??
+            scheduleChangedMessage(error, t, (slot) => slotLabel(slot, context)) ??
+              bayOccupiedMessage(error, t, context.plannerTimezone) ??
               getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')),
           )
           return false

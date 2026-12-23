@@ -14,6 +14,7 @@ import { formatDateLabel } from '@/features/workshop/planner/planner-time'
 import { createPlannerDragAnnouncements } from '@/features/workshop/planner/planner-drag-announcements'
 import { plannerKeyboardCoordinates } from '@/features/workshop/planner/planner-keyboard-dnd'
 import { usePlannerDragTarget } from './usePlannerDragTarget'
+import { seenSlot, type SeenSlot } from '@/features/workshop/planner/planner-schedule-changed'
 import { useDndSensors } from '@/hooks/useDndSensors'
 import type { components } from '@/api/generated/openapi'
 
@@ -28,6 +29,8 @@ export type PendingOutsideHoursDrop = {
   hours: OutsideHoursInfo
   /** Mechanic question still to ask after the outside-hours question is confirmed. */
   conflict?: PlannerMoveMechanicConflict
+  /** The appointment at drop time; the planner may refresh while the question is open (AUT-4121). */
+  seen?: SeenSlot
 }
 
 export function usePlannerDragAndDrop(params: {
@@ -38,7 +41,13 @@ export function usePlannerDragAndDrop(params: {
   plannerTimezone: string
   t: TFunction<'workshop'>
   bays?: Array<{ id: string; name: string }>
-  performReschedule: (orderId: string, bayId: string, startIso: string, durationMs: number) => Promise<boolean>
+  performReschedule: (
+    orderId: string,
+    bayId: string,
+    startIso: string,
+    durationMs: number,
+    seen?: SeenSlot,
+  ) => Promise<boolean>
 }) {
   const [activeBookingId, setActiveBookingId] = React.useState<string | null>(null)
   const [moveConflict, setMoveConflict] = React.useState<PlannerMoveMechanicConflict | null>(null)
@@ -67,8 +76,10 @@ export function usePlannerDragAndDrop(params: {
       if (!over) return
 
       const orderId = String(active.data?.current?.orderId ?? active.id)
+      const booking = params.bookings.find((row) => row.orderId === orderId)
+      const seen = booking && seenSlot(booking)
       const outcome = planPlannerDrop({
-        booking: params.bookings.find((row) => row.orderId === orderId),
+        booking,
         overId: String(over.id),
         openings: params.openings,
         holidays: params.holidays,
@@ -83,9 +94,9 @@ export function usePlannerDragAndDrop(params: {
           }),
         )
       } else if (outcome.kind === 'outsideHours') {
-        setPendingOutsideHours(outcome.pending)
+        setPendingOutsideHours({ ...outcome.pending, seen })
       } else if (outcome.kind === 'conflict') {
-        setMoveConflict(outcome.conflict)
+        setMoveConflict({ ...outcome.conflict, seen })
       } else if (outcome.kind === 'move') {
         const { request } = outcome
         void params.performReschedule(request.orderId, request.bayId, request.startIso, request.durationMs)
@@ -111,10 +122,10 @@ export function usePlannerDragAndDrop(params: {
 
   const confirmOutsideHours = React.useCallback(() => {
     if (!pendingOutsideHours) return
-    const { request, conflict } = pendingOutsideHours
+    const { request, conflict, seen } = pendingOutsideHours
     setPendingOutsideHours(null)
-    if (conflict) setMoveConflict(conflict)
-    else void params.performReschedule(request.orderId, request.bayId, request.startIso, request.durationMs)
+    if (conflict) setMoveConflict({ ...conflict, seen })
+    else void params.performReschedule(request.orderId, request.bayId, request.startIso, request.durationMs, seen)
   }, [params, pendingOutsideHours])
 
   const cancelOutsideHours = React.useCallback(() => setPendingOutsideHours(null), [])

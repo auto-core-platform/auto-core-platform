@@ -5,6 +5,7 @@ import {
   rescheduleNoticeTarget,
   type RescheduleNoticeTarget,
 } from '@/components/workshop/planner/planner-reschedule-notice'
+import type { SeenSlot } from '@/features/workshop/planner/planner-schedule-changed'
 
 type PerformReschedule = (
   orderId: string,
@@ -12,6 +13,7 @@ type PerformReschedule = (
   startIso: string,
   durationMs: number,
   onMoved?: () => void,
+  seen?: SeenSlot,
 ) => Promise<boolean>
 
 /**
@@ -23,7 +25,7 @@ export function usePlannerRescheduleNotice(bookings: PlannerBooking[], performRe
   const close = React.useCallback(() => setTarget(null), [])
 
   const performRescheduleWithNotice = React.useCallback(
-    (orderId: string, bayId: string, startIso: string, durationMs: number) => {
+    (orderId: string, bayId: string, startIso: string, durationMs: number, seen?: SeenSlot) => {
       const booking = bookings.find((entry) => entry.orderId === orderId)
       const offerNotice = booking !== undefined && movesCustomerAppointment(booking, startIso)
       return performReschedule(
@@ -32,6 +34,7 @@ export function usePlannerRescheduleNotice(bookings: PlannerBooking[], performRe
         startIso,
         durationMs,
         offerNotice ? () => setTarget(rescheduleNoticeTarget(booking)) : undefined,
+        seen,
       )
     },
     [bookings, performReschedule],

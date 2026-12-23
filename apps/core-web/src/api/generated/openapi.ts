@@ -16684,6 +16684,15 @@ export interface components {
             scheduledEndAt?: string;
             /**
              * Format: uuid
+             * @description Bay the caller saw before a move; the move answers 409 when it changed.
+             */
+            expectedBayId?: string;
+            /** @description Start the caller saw before a move; null when it saw none. */
+            expectedScheduledStartAt?: string | null;
+            /** @description End the caller saw before a move; null when it saw none. */
+            expectedScheduledEndAt?: string | null;
+            /**
+             * Format: uuid
              * @description Payer; null clears it. Rejected once the order is invoiced.
              */
             billToCustomerId?: string | null;

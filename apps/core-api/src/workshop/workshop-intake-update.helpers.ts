@@ -27,6 +27,10 @@ import {
   findRunningBoardWork,
 } from './workshop-board-handover.helpers.js';
 import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
+import {
+  assertScheduleUnchanged,
+  expectedScheduleWhere,
+} from './workshop-schedule-expected.helpers.js';
 
 export type PositionPlanIntakeHooks = {
   fulfillDeferredReservationsOnIntake(
@@ -148,6 +152,8 @@ export async function executeRescheduleOrder(
     dto,
   } = params;
   return prisma.$transaction(async (tx) => {
+    const seen = { tenantId, siteId, orderId: id, expected: dto };
+    await assertScheduleUnchanged(tx, seen);
     const scheduleData = await scheduleService.rescheduleOrder(
       id,
       {
@@ -163,7 +169,12 @@ export async function executeRescheduleOrder(
     );
 
     const updateResult = await tx.workshopOrder.updateMany({
-      where: { id, tenant_id: tenantId, site_id: siteId },
+      where: {
+        id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        ...expectedScheduleWhere(dto),
+      },
       data: buildWorkshopOrderScheduleUpdateData(
         dto,
         scheduleData,
@@ -171,6 +182,7 @@ export async function executeRescheduleOrder(
       ),
     });
     if (updateResult.count === 0) {
+      await assertScheduleUnchanged(tx, seen);
       throw new NotFoundException(`Workshop order ${id} not found`);
     }
 

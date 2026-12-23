@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { parseHttpError, throwHttpError } from '@/lib/error-utils'
+import { getErrorCode, parseHttpError, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { can, isMechanicProfile } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -604,6 +604,13 @@ export const useCreateWorkshopOrder = () => {
   })
 }
 
+/** Someone else changed the appointment: show the current one at once (AUT-4121). */
+function refreshAfterScheduleConflict(queryClient: QueryClient, error: unknown) {
+  if (getErrorCode(error) !== 'WORKSHOP_SCHEDULE_CHANGED') return
+  queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+  return queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+}
+
 export const useUpdateWorkshopOrder = () => {
   const queryClient = useQueryClient()
   return useMutation({
@@ -618,8 +625,15 @@ export const useUpdateWorkshopOrder = () => {
       scheduledEndAt,
       billToCustomerId,
       pickupPromisedAt,
+      expectedBayId,
+      expectedScheduledStartAt,
+      expectedScheduledEndAt,
     }: {
       id: string
+      /** The appointment the caller saw (AUT-4121); the move answers 409 when it changed. */
+      expectedBayId?: string
+      expectedScheduledStartAt?: string | null
+      expectedScheduledEndAt?: string | null
       notes?: string
       reportedIssue?: string
       /** Pickup promised to the customer (ISO); null clears it. */
@@ -643,6 +657,9 @@ export const useUpdateWorkshopOrder = () => {
           scheduledEndAt,
           billToCustomerId,
           pickupPromisedAt,
+          expectedBayId,
+          expectedScheduledStartAt,
+          expectedScheduledEndAt,
         }),
       })
       if (!response.ok) {
@@ -653,9 +670,11 @@ export const useUpdateWorkshopOrder = () => {
     },
     onSuccess: (order) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
+      // Awaited: the planner sends the appointment it shows with the next move (AUT-4121).
+      return queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
     },
+    onError: (error) => refreshAfterScheduleConflict(queryClient, error),
   })
 }
 

@@ -82,4 +82,34 @@ describe.each([
     expect(result.current.pendingOutsideHours !== null).toBe(outside)
     expect(performReschedule).toHaveBeenCalledTimes(outside ? 0 : 1)
   })
+
+  it('AUT-4121: a confirmed question sends the appointment seen at drop time', () => {
+    if (!outside) return
+    const performReschedule = vi.fn().mockResolvedValue(true)
+    const atDrop = booking('2026-12-02T08:00:00.000Z', new Date(new Date('2026-12-02T08:00:00.000Z').getTime() + hours * 3_600_000).toISOString())
+    const changed = { ...atDrop, scheduledStartAt: '2026-12-03T08:00:00.000Z' }
+    const { result, rerender } = renderHook(
+      (current) =>
+        usePlannerDragAndDrop({
+          bookings: [current],
+          openings,
+          holidays: [],
+          employeesAway: [],
+          plannerTimezone: TZ,
+          t,
+          performReschedule,
+        }),
+      { initialProps: atDrop },
+    )
+    act(() => {
+      result.current.handleDragEnd({
+        active: { id: 'order-1', data: { current: {} } },
+        over: { id: `planner-slot-bay-1__${start}` },
+      } as unknown as DragEndEvent)
+    })
+    rerender(changed)
+    act(() => result.current.confirmOutsideHours())
+
+    expect(performReschedule.mock.calls[0]?.[4]).toMatchObject({ startIso: atDrop.scheduledStartAt })
+  })
 })
