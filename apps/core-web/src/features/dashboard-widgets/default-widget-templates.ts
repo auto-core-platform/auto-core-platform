@@ -33,7 +33,7 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     permission: 'workshop.order.read',
     rolePermission: 'workshop.order.update',
     sourceKey: 'workshop-orders',
-    href: '/workshop/orders?filter_statuses=COMPLETED',
+    href: '/workshop/orders?filter_status=pickup',
     displayType: 'metric',
     metricCalculation: 'count',
   },
@@ -87,6 +87,18 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     metricCalculation: 'count',
   },
 ]
+
+/** The link of `workshopReady` widgets stored before AUT-2849: it also counted cars already handed over. */
+const LEGACY_READY_HREF = '/workshop/orders?filter_statuses=COMPLETED'
+
+/**
+ * Role defaults are stored with their link, so an old stored one is read with today's. The server keeps the template
+ * key as `name`; a link the member saved under an own name stays as it is.
+ */
+export function withCurrentTemplateHref<T extends Pick<DashboardWidget, 'name' | 'href'>>(widget: T): T {
+  if (widget.name !== 'workshopReady' || widget.href !== LEGACY_READY_HREF) return widget
+  return { ...widget, href: '/workshop/orders?filter_status=pickup' }
+}
 
 /** The widgets put in on a member's first visit: the templates their permissions allow. */
 export function defaultWidgetsForAccess(access: Access): Omit<DashboardWidget, 'id' | 'createdAt'>[] {

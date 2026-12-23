@@ -10,7 +10,7 @@ import {
 import type { components } from '@/api/generated/openapi'
 import { generateId } from '@/lib/id'
 import { i18n } from '@/lib/i18n'
-import { defaultsRejectedKey } from '@/features/dashboard-widgets/default-widget-templates'
+import { defaultsRejectedKey, withCurrentTemplateHref } from '@/features/dashboard-widgets/default-widget-templates'
 import { DashboardWidgetsScopeContext } from '@/features/dashboard-widgets/dashboard-widgets-scope'
 import type { DashboardWidget } from '@/features/dashboard-widgets/types'
 
@@ -336,7 +336,7 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
     })
   }, [loaded, tenantId, userKey, storageKey, queryClient, queryKey])
 
-  const widgets = React.useMemo(() => query.data?.data ?? [], [query.data])
+  const widgets = React.useMemo(() => (query.data?.data ?? []).map(withCurrentTemplateHref), [query.data])
   const defaultsOffered = tenantId ? query.data?.defaultsOffered : undefined
   const reload = React.useCallback(() => void query.refetch(), [query])
 

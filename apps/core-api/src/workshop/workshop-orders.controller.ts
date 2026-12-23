@@ -120,6 +120,7 @@ export class WorkshopOrdersController {
       scheduledBefore: query.scheduledBefore,
       estimateStates: query.estimateStates,
       waitingTasks: query.waitingTasks,
+      readyForPickup: query.readyForPickup,
       matchExactNumber: query.matchExactNumber,
     });
   }
