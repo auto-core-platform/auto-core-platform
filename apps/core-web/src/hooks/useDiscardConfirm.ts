@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState, type FocusEvent } from 'react'
+import type { FieldValues, UseFormReturn } from 'react-hook-form'
 
-type Options = {
+import { isSameInput } from '@/lib/changed-input'
+
+type Options<T extends FieldValues> = {
     isOpen: boolean
-    /** Read when a close is asked for: whether closing would lose input. */
-    hasChanges: () => boolean
+    /** Compared with its default values when a close is asked for. */
+    form: Pick<UseFormReturn<T>, 'getValues' | 'formState'>
+    /** Input the dialog keeps outside the form, read at the same moment: what it holds now and what it started with. */
+    extras?: () => readonly [current: unknown, initial: unknown]
     onOpenChange: (open: boolean) => void
 }
 
@@ -11,7 +16,7 @@ type Options = {
  * Asks before a form dialog is closed with changed input. Route Escape, a click outside, the close button and
  * "Cancel" through `requestOpenChange`; a close after a successful save calls `onOpenChange` directly.
  */
-export function useDiscardConfirm({ isOpen, hasChanges, onOpenChange }: Options) {
+export function useDiscardConfirm<T extends FieldValues>({ isOpen, form, extras, onOpenChange }: Options<T>) {
     const [asking, setAsking] = useState(false)
     /** Where the focus goes back to when the user keeps editing. */
     const lastFocused = useRef<HTMLElement | null>(null)
@@ -20,6 +25,11 @@ export function useDiscardConfirm({ isOpen, hasChanges, onOpenChange }: Options)
     useEffect(() => {
         if (!isOpen) setAsking(false)
     }, [isOpen])
+
+    const hasChanges = () => {
+        const [current, initial] = extras?.() ?? []
+        return !isSameInput([form.getValues(), current], [form.formState.defaultValues, initial])
+    }
 
     const requestOpenChange = (next: boolean) => {
         if (next || !hasChanges()) return onOpenChange(next)

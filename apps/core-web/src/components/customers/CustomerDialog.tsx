@@ -5,12 +5,9 @@ import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import {
-    Dialog,
-    DialogContent,
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
 } from '@/components/ui/dialog'
 import {
     Form,
@@ -42,9 +39,7 @@ import { CustomerPriceGroupField } from './CustomerPriceGroupField'
 import { useCustomerDialogSubmit } from './use-customer-dialog-submit'
 import { CreateCustomFieldsSection } from '@/components/custom-fields/CreateCustomFieldsSection'
 import { CustomerDialogActions } from './CustomerDialogActions'
-import { DiscardChangesDialog } from '@/components/ui/discard-changes-dialog'
-import { useDiscardConfirm } from '@/hooks/useDiscardConfirm'
-import { isSameInput } from '@/lib/changed-input'
+import { DiscardGuardDialog } from '@/components/ui/discard-changes-dialog'
 
 interface CustomerDialogProps {
     customer?: Customer
@@ -113,16 +108,12 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
 
     const handleOpenChange = (newOpen: boolean) => {
         setOpen(newOpen)
-        if (!newOpen) reset()
         onOpenChange?.(newOpen)
-        if (!newOpen) form.reset()
+        if (!newOpen) {
+            reset()
+            form.reset()
+        }
     }
-
-    const discard = useDiscardConfirm({
-        isOpen,
-        hasChanges: () => !isSameInput(form.getValues(), form.formState.defaultValues),
-        onOpenChange: handleOpenChange,
-    })
 
     const role = useAuthSession().data?.activeRole
     const canEditBlock = canEditCustomerBlock(role)
@@ -134,17 +125,18 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     const personNameLabelClass = requiredLabelClass(personNameRequired)
 
     return (
-        <Dialog open={isOpen} onOpenChange={discard.requestOpenChange}>
-            {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-            <DialogContent
-                fullScreenOnPhone
-                className="sm:max-w-[600px]"
-                onFocusCapture={discard.onFocusCapture}
-                onOpenAutoFocus={(event) => {
-                    event.preventDefault()
-                    form.setFocus(form.getValues('type') === 'COMPANY' ? 'company_name' : 'first_name')
-                }}
-            >
+        <DiscardGuardDialog
+            isOpen={isOpen}
+            onOpenChange={handleOpenChange}
+            form={form}
+            trigger={trigger}
+            fullScreenOnPhone
+            className="sm:max-w-[600px]"
+            onOpenAutoFocus={(event) => {
+                event.preventDefault()
+                form.setFocus(form.getValues('type') === 'COMPANY' ? 'company_name' : 'first_name')
+            }}
+        >
                 <DialogHeader>
                     <DialogTitle>{isEdit ? t('dialog.editTitle') : t('dialog.addTitle')}</DialogTitle>
                 </DialogHeader>
@@ -316,14 +308,11 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             withOpen={!!withOpen}
                             isPending={isPending}
                             blocked={missing.length > 0}
-                            onCancel={() => discard.requestOpenChange(false)}
                             onCreateOnly={form.handleSubmit(onSubmit)}
                         />
                     </div>
                     <CustomerBlockedReason reason={blockedReason} />
                 </DialogFooter>
-            </DialogContent>
-            <DiscardChangesDialog {...discard.confirmProps} />
-        </Dialog>
+        </DiscardGuardDialog>
     )
 }

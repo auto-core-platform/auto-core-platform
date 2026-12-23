@@ -3,12 +3,10 @@ import type { ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import {
-    Dialog,
-    DialogContent,
+    DialogClose,
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
 } from '@/components/ui/dialog'
 import {
     Form,
@@ -47,9 +45,7 @@ import { VehiclePlateField } from './VehiclePlateField'
 import { PickerlAnnualField } from './PickerlAnnualField'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { VehiclePlateConflictNotice } from './VehiclePlateConflictNotice'
-import { DiscardChangesDialog } from '@/components/ui/discard-changes-dialog'
-import { useDiscardConfirm } from '@/hooks/useDiscardConfirm'
-import { isSameInput } from '@/lib/changed-input'
+import { DiscardGuardDialog } from '@/components/ui/discard-changes-dialog'
 
 interface VehicleDialogProps {
     vehicle?: Vehicle & { customer?: Customer | null }
@@ -100,7 +96,7 @@ function VinConflict({ refusal, currentVin }: { refusal: VinRefusal | null; curr
 
 const customerOrNone = (customer?: Customer): Customer | null => customer ?? null
 
-/** Owner and extra values a fresh opening starts with; they live outside the form. */
+/** Owner and extra values the form starts with for `vehicle`; they live outside the form. */
 const initialExtras = (vehicle: VehicleDialogProps['vehicle'], fixedCustomer: Customer | null) => ({
     owner: vehicle ? customerOrNone(vehicle.customer ?? undefined) : fixedCustomer,
     regulatory: regulatoryFromVehicle(vehicle),
@@ -155,8 +151,6 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     }
 
     const isOpen = controlledOpen ?? open
-    /** What a change is measured against; refilled together with the form, never while open. */
-    const extrasRef = useRef(initialExtras(vehicle, resetCustomer))
     /** AUT-3634: the vehicle the form was filled from, which a save is compared against. */
     const baseRef = useRef(vehicle)
     const { submit, vinRefusal, conflict, isPending } = useVehicleDialogSubmit({
@@ -191,9 +185,9 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     const applyInitial = useCallback(() => {
         baseRef.current = vehicle
         form.reset(vehicle ? formValuesFromVehicle(vehicle) : DEFAULT_VEHICLE)
-        extrasRef.current = initialExtras(vehicle, resetCustomer)
-        setSelectedCustomer(extrasRef.current.owner)
-        setRegulatoryValues(extrasRef.current.regulatory)
+        const initial = initialExtras(vehicle, resetCustomer)
+        setSelectedCustomer(initial.owner)
+        setRegulatoryValues(initial.regulatory)
     }, [vehicle, resetCustomer, form])
 
     // Never while open: a refetch of the vehicle would discard what is being typed.
@@ -210,16 +204,6 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         applyInitial()
     }
 
-    const discard = useDiscardConfirm({
-        isOpen,
-        hasChanges: () =>
-            !isSameInput(
-                { form: form.getValues(), owner: selectedCustomer?.id, regulatory: regulatoryValues },
-                { form: form.formState.defaultValues, owner: extrasRef.current.owner?.id, regulatory: extrasRef.current.regulatory },
-            ),
-        onOpenChange: handleOpenChange,
-    })
-
     const { plateConflict, guardedSubmit, openConflicting, confirmAnyway } = useVehiclePlateGuard({
         form,
         vehicle,
@@ -229,9 +213,15 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     })
 
     return (
-        <Dialog open={isOpen} onOpenChange={discard.requestOpenChange}>
-            {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-            <DialogContent fullScreenOnPhone className="sm:max-w-[600px]" onFocusCapture={discard.onFocusCapture}>
+        <DiscardGuardDialog
+            isOpen={isOpen}
+            onOpenChange={handleOpenChange}
+            form={form}
+            extras={() => [{ owner: selectedCustomer, regulatory: regulatoryValues }, initialExtras(baseRef.current, resetCustomer)]}
+            trigger={trigger}
+            fullScreenOnPhone
+            className="sm:max-w-[600px]"
+        >
                 <DialogHeader>
                     <DialogTitle>{isEdit ? t('vehicles:dialog.editTitle') : t('vehicles:dialog.addTitle')}</DialogTitle>
                 </DialogHeader>
@@ -369,9 +359,11 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                 <DialogFooter className="flex-col gap-2 sm:flex-col sm:space-x-0">
                     <VehicleFieldConflictNotice conflict={conflict} />
                     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                        <Button type="button" variant="outline" onClick={() => discard.requestOpenChange(false)}>
-                            {t('common:actions.cancel')}
-                        </Button>
+                        <DialogClose asChild>
+                            <Button type="button" variant="outline">
+                                {t('common:actions.cancel')}
+                            </Button>
+                        </DialogClose>
                         <Button
                             type="submit"
                             form="vehicle-dialog-form"
@@ -383,8 +375,6 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                     </div>
                     <DisabledReason id={SAVE_REASON_ID} reason={savingReason} className="sm:text-right" />
                 </DialogFooter>
-            </DialogContent>
-            <DiscardChangesDialog {...discard.confirmProps} />
-        </Dialog>
+        </DiscardGuardDialog>
     )
 }

@@ -1,3 +1,5 @@
+import type { ComponentProps, ReactNode } from 'react'
+import type { FieldValues } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -9,6 +11,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
+import { useDiscardConfirm } from '@/hooks/useDiscardConfirm'
 
 type Props = {
     open: boolean
@@ -18,7 +22,7 @@ type Props = {
 }
 
 /** "Discard input?" on top of a form dialog; Escape keeps editing. */
-export function DiscardChangesDialog({ open, onKeep, onDiscard, onCloseAutoFocus }: Props) {
+function DiscardChangesDialog({ open, onKeep, onDiscard, onCloseAutoFocus }: Props) {
     const { t } = useTranslation('common')
     return (
         <AlertDialog open={open} onOpenChange={(next) => { if (!next) onKeep() }}>
@@ -32,5 +36,25 @@ export function DiscardChangesDialog({ open, onKeep, onDiscard, onCloseAutoFocus
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
+    )
+}
+
+type GuardProps<T extends FieldValues> = Parameters<typeof useDiscardConfirm<T>>[0] &
+    ComponentProps<typeof DialogContent> & { trigger?: ReactNode }
+
+/**
+ * A form dialog that asks before changed input is lost. Every close by the user goes through the question: Escape,
+ * a click outside, the close button and a `DialogClose` "Cancel". The caller's own `onOpenChange(false)` does not.
+ */
+export function DiscardGuardDialog<T extends FieldValues>({ isOpen, form, extras, onOpenChange, trigger, children, ...contentProps }: GuardProps<T>) {
+    const discard = useDiscardConfirm({ isOpen, form, extras, onOpenChange })
+    return (
+        <Dialog open={isOpen} onOpenChange={discard.requestOpenChange}>
+            {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+            <DialogContent {...contentProps} onFocusCapture={discard.onFocusCapture}>
+                {children}
+            </DialogContent>
+            <DiscardChangesDialog {...discard.confirmProps} />
+        </Dialog>
     )
 }
