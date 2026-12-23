@@ -27,7 +27,7 @@ import { cn, formatCurrency } from '@/lib/utils'
 import { formatInvoiceNumber } from '@/lib/format'
 import { isDraftStale } from './draft-stale'
 import { CheckoutShopSuppliesRow } from './CheckoutShopSupplies'
-import type { CheckoutShopSupplies } from './checkout-billing'
+import type { CheckoutBilling } from './checkout-billing'
 import type { Invoice } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { sanitizeActionIdSegment } from '@/features/actions/work-order-row-actions'
@@ -54,12 +54,7 @@ export interface CheckoutSummaryProps {
   groupedCheckoutTasks: GroupedCheckoutTask[]
   expandedTaskGroups: Record<string, boolean>
   taskDiscountOverrides: Record<string, string>
-  checkoutSubtotal: number
-  checkoutDiscountTotal: number
-  checkoutNetTotal: number
-  checkoutTaxTotal: number
-  checkoutGrossTotal: number
-  shopSupplies?: CheckoutShopSupplies | null
+  totals: CheckoutBilling
   onToggleGroup: (taskId: string) => void
   onTaskDiscountValueChange: (taskId: string, value: string) => void
   onLineDiscountTypeChange: (rowKey: string, value: string) => void
@@ -271,12 +266,7 @@ export function CheckoutSummary({
   groupedCheckoutTasks,
   expandedTaskGroups,
   taskDiscountOverrides,
-  checkoutSubtotal,
-  checkoutDiscountTotal,
-  checkoutNetTotal,
-  checkoutTaxTotal,
-  checkoutGrossTotal,
-  shopSupplies,
+  totals,
   onToggleGroup,
   onTaskDiscountValueChange,
   onLineDiscountTypeChange,
@@ -465,7 +455,7 @@ export function CheckoutSummary({
                   </Fragment>
                 )
               })}
-              <CheckoutShopSuppliesRow shopSupplies={shopSupplies} />
+              <CheckoutShopSuppliesRow shopSupplies={totals.shopSupplies} />
             </TableBody>
           </Table>
         </div>
@@ -474,23 +464,23 @@ export function CheckoutSummary({
           <div className='w-full max-w-md rounded-xl border bg-muted/20 p-4 space-y-2'>
             <div className='flex items-center justify-between text-sm'>
               <span className='text-muted-foreground'>{t('checkoutSummary.subtotal')}</span>
-              <span>{formatCurrency(checkoutSubtotal)}</span>
+              <span>{formatCurrency(totals.subtotal)}</span>
             </div>
             <div className='flex items-center justify-between text-sm'>
               <span className='text-muted-foreground'>{t('checkoutSummary.totalDiscounts')}</span>
-              <span>-{formatCurrency(checkoutDiscountTotal)}</span>
+              <span>-{formatCurrency(totals.discountTotal)}</span>
             </div>
             <div className='flex items-center justify-between text-sm'>
               <span className='text-muted-foreground'>{t('checkoutSummary.net')}</span>
-              <span>{formatCurrency(checkoutNetTotal)}</span>
+              <span>{formatCurrency(totals.net)}</span>
             </div>
             <div className='flex items-center justify-between text-sm'>
               <span className='text-muted-foreground'>{t('checkoutSummary.vat')}</span>
-              <span>{formatCurrency(checkoutTaxTotal)}</span>
+              <span>{formatCurrency(totals.tax)}</span>
             </div>
             <div className='border-t pt-2 mt-2 flex items-center justify-between text-sm font-semibold'>
               <span>{t('checkoutSummary.total')}</span>
-              <span>{formatCurrency(checkoutGrossTotal)}</span>
+              <span>{formatCurrency(totals.gross)}</span>
             </div>
           </div>
         </div>

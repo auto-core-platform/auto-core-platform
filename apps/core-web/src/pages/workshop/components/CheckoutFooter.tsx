@@ -47,10 +47,10 @@ function footerTotalLines(
   summaryProps: FooterSummaryProps,
   fixedTotals: CheckoutFixedTotals | null | undefined,
 ): { net: DocumentTotalLine; vat: DocumentTotalLine[]; gross: DocumentTotalLine } {
-  const netTotal = fixedTotals?.net ?? summaryProps.checkoutNetTotal
-  const taxTotal = fixedTotals?.tax ?? summaryProps.checkoutTaxTotal
-  const grossTotal = fixedTotals?.gross ?? summaryProps.checkoutGrossTotal
-  const vatBuckets = fixedTotals ? fixedTotals.vat : checkoutVatBuckets(summaryProps.groupedCheckoutTasks, taxTotal, summaryProps.shopSupplies)
+  const netTotal = fixedTotals?.net ?? summaryProps.totals.net
+  const taxTotal = fixedTotals?.tax ?? summaryProps.totals.tax
+  const grossTotal = fixedTotals?.gross ?? summaryProps.totals.gross
+  const vatBuckets = fixedTotals ? fixedTotals.vat : checkoutVatBuckets(summaryProps.groupedCheckoutTasks, taxTotal, summaryProps.totals.shopSupplies)
   const vat: DocumentTotalLine[] = vatBuckets
     ? vatBuckets.map((bucket) => ({
         id: String(bucket.rate),

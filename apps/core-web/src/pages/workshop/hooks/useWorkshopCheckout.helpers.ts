@@ -229,7 +229,6 @@ export function buildWorkshopCheckoutChrome(params: {
   isCheckoutOpen: boolean
   activeInvoiceId: string | null | undefined
   fetchedInvoice: Invoice | null | undefined
-  checkoutGrossTotal: number
   primaryCheckoutActionLabel: string
   handlers: ReturnType<typeof createWorkshopCheckoutEventHandlers>
   isInvoiceLoading: boolean
@@ -242,11 +241,7 @@ export function buildWorkshopCheckoutChrome(params: {
   groupedCheckoutTasks: GroupedCheckoutTask[]
   expandedTaskGroups: Record<string, boolean>
   taskDiscountOverrides: Record<string, string>
-  checkoutSubtotal: number
-  checkoutDiscountTotal: number
-  checkoutNetTotal: number
-  checkoutTaxTotal: number
-  shopSupplies?: CheckoutFooterProps['shopSupplies']
+  totals: CheckoutFooterProps['totals']
   shopSuppliesError?: boolean
   onRetryShopSupplies?: () => void
   customerBlockLevel?: string | null
@@ -272,12 +267,7 @@ export function buildWorkshopCheckoutChrome(params: {
     groupedCheckoutTasks: params.groupedCheckoutTasks,
     expandedTaskGroups: params.expandedTaskGroups,
     taskDiscountOverrides: params.taskDiscountOverrides,
-    checkoutSubtotal: params.checkoutSubtotal,
-    checkoutDiscountTotal: params.checkoutDiscountTotal,
-    checkoutNetTotal: params.checkoutNetTotal,
-    checkoutTaxTotal: params.checkoutTaxTotal,
-    checkoutGrossTotal: params.checkoutGrossTotal,
-    shopSupplies: params.shopSupplies,
+    totals: params.totals,
     shopSuppliesError: params.shopSuppliesError,
     onRetryShopSupplies: params.onRetryShopSupplies,
     onToggleGroup: params.handlers.handleToggleGroup,
