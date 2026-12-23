@@ -418,6 +418,16 @@ async function claimRecovery(
   return count === 1;
 }
 
+/** Creates the import row, or claims the stored one on a re-upload; null when another upload was first. */
+async function storeImport(
+  tx: Prisma.TransactionClient,
+  existing: BankStatementImport | null,
+  record: Prisma.BankStatementImportUncheckedCreateInput,
+): Promise<BankStatementImport | null> {
+  if (!existing) return tx.bankStatementImport.create({ data: record });
+  return (await claimRecovery(tx, existing, record)) ? existing : null;
+}
+
 function existingImportResult(
   existing: BankStatementImport,
   pendingCount: number,
@@ -552,56 +562,18 @@ export class BankReconciliationService {
         pendingCount,
         bookingPeriod,
       });
-      if (
-        existingImport &&
-        !(await claimRecovery(tx, existingImport, record))
-      ) {
-        return existingImportResult(existingImport, pendingCount);
+      const storedImport = await storeImport(tx, existingImport, record);
+      if (!storedImport) {
+        return existingImportResult(existingImport!, pendingCount);
       }
-      const storedImport =
-        existingImport ??
-        (await tx.bankStatementImport.create({ data: record }));
 
-      // AUT-2914: a debit with a suggestion from the open bills joins the open list; the rest stays skipped.
-      const suggestedDebits = await this.payables.debitsWithSuggestion(
-        tx,
+      await this.insertTransactions(tx, newEntries, {
         tenantId,
-        newEntries.map((entry) =>
-          entry.isCredit || entry.isReturnDebit || entry.currency !== 'EUR'
-            ? null
-            : {
-                amount: new Prisma.Decimal(entry.amount),
-                bookingDate: new Date(`${entry.bookingDate}T00:00:00.000Z`),
-                referenceText: entry.referenceText,
-                counterpartyName: entry.remitterName,
-                ibanFingerprint: entry.remitterIban
-                  ? computeIbanFingerprint(
-                      tenantId,
-                      entry.remitterIban,
-                      ibanHmacSecret,
-                    )
-                  : null,
-              },
-        ),
-      );
-
-      if (newEntries.length > 0) {
-        await tx.bankTransaction.createMany({
-          data: newEntries.map((entry, index) => ({
-            ...toBankTransactionRow(entry, {
-              tenantId,
-              legalEntityId,
-              importId: storedImport.id,
-              receivingIban,
-              ibanHmacSecret,
-            }),
-            // AUT-2914: a debit with a suggestion from the open bills joins the open list.
-            ...(suggestedDebits.has(index)
-              ? { status: BankTransactionStatus.UNMATCHED }
-              : {}),
-          })),
-        });
-      }
+        legalEntityId,
+        importId: storedImport.id,
+        receivingIban,
+        ibanHmacSecret,
+      });
 
       return {
         importId: storedImport.id,
@@ -622,6 +594,48 @@ export class BankReconciliationService {
         deduplicated: false,
       };
     });
+  }
+
+  private async insertTransactions(
+    tx: Prisma.TransactionClient,
+    newEntries: ParsedCamt053Entry[],
+    scope: Parameters<typeof toBankTransactionRow>[1],
+  ): Promise<void> {
+    const { tenantId, ibanHmacSecret } = scope;
+    // AUT-2914: a debit with a suggestion from the open bills joins the open list; the rest stays skipped.
+    const suggestedDebits = await this.payables.debitsWithSuggestion(
+      tx,
+      tenantId,
+      newEntries.map((entry) =>
+        entry.isCredit || entry.isReturnDebit || entry.currency !== 'EUR'
+          ? null
+          : {
+              amount: new Prisma.Decimal(entry.amount),
+              bookingDate: new Date(`${entry.bookingDate}T00:00:00.000Z`),
+              referenceText: entry.referenceText,
+              counterpartyName: entry.remitterName,
+              ibanFingerprint: entry.remitterIban
+                ? computeIbanFingerprint(
+                    tenantId,
+                    entry.remitterIban,
+                    ibanHmacSecret,
+                  )
+                : null,
+            },
+      ),
+    );
+
+    if (newEntries.length > 0) {
+      await tx.bankTransaction.createMany({
+        data: newEntries.map((entry, index) => ({
+          ...toBankTransactionRow(entry, scope),
+          // AUT-2914: a debit with a suggestion from the open bills joins the open list.
+          ...(suggestedDebits.has(index)
+            ? { status: BankTransactionStatus.UNMATCHED }
+            : {}),
+        })),
+      });
+    }
   }
 
   async listTransactions(query: ListBankTransactionsQueryDto) {
