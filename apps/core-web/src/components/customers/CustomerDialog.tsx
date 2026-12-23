@@ -42,6 +42,9 @@ import { CustomerPriceGroupField } from './CustomerPriceGroupField'
 import { useCustomerDialogSubmit } from './use-customer-dialog-submit'
 import { CreateCustomFieldsSection } from '@/components/custom-fields/CreateCustomFieldsSection'
 import { CustomerDialogActions } from './CustomerDialogActions'
+import { DiscardChangesDialog } from '@/components/ui/discard-changes-dialog'
+import { useDiscardConfirm } from '@/hooks/useDiscardConfirm'
+import { isSameInput } from '@/lib/changed-input'
 
 interface CustomerDialogProps {
     customer?: Customer
@@ -112,10 +115,14 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
         setOpen(newOpen)
         if (!newOpen) reset()
         onOpenChange?.(newOpen)
-        if (!newOpen && !isEdit) {
-            form.reset()
-        }
+        if (!newOpen) form.reset()
     }
+
+    const discard = useDiscardConfirm({
+        isOpen,
+        hasChanges: () => !isSameInput(form.getValues(), form.formState.defaultValues),
+        onOpenChange: handleOpenChange,
+    })
 
     const role = useAuthSession().data?.activeRole
     const canEditBlock = canEditCustomerBlock(role)
@@ -127,11 +134,12 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     const personNameLabelClass = requiredLabelClass(personNameRequired)
 
     return (
-        <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+        <Dialog open={isOpen} onOpenChange={discard.requestOpenChange}>
             {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
             <DialogContent
                 fullScreenOnPhone
                 className="sm:max-w-[600px]"
+                onFocusCapture={discard.onFocusCapture}
                 onOpenAutoFocus={(event) => {
                     event.preventDefault()
                     form.setFocus(form.getValues('type') === 'COMPANY' ? 'company_name' : 'first_name')
@@ -308,13 +316,14 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             withOpen={!!withOpen}
                             isPending={isPending}
                             blocked={missing.length > 0}
-                            onCancel={() => handleOpenChange(false)}
+                            onCancel={() => discard.requestOpenChange(false)}
                             onCreateOnly={form.handleSubmit(onSubmit)}
                         />
                     </div>
                     <CustomerBlockedReason reason={blockedReason} />
                 </DialogFooter>
             </DialogContent>
+            <DiscardChangesDialog {...discard.confirmProps} />
         </Dialog>
     )
 }
