@@ -86,13 +86,78 @@ export function buildUpdatePayload(
   }
 }
 
+/** Marker links to photos the server does not have yet are left out; the same object when there are none. */
+export function withoutMedia(snapshot: CheckInDraftSnapshot, mediaIds: string[]): CheckInDraftSnapshot {
+  const missing = new Set(mediaIds)
+  if (!snapshot.damage_markers.some((marker) => marker.media_ids?.some((id) => missing.has(id)))) return snapshot
+  return {
+    ...snapshot,
+    damage_markers: snapshot.damage_markers.map((marker) => ({
+      ...marker,
+      media_ids: (marker.media_ids ?? []).filter((id) => !missing.has(id)),
+    })),
+  }
+}
+
 export function hasVehicleValues(snapshot: CheckInDraftSnapshot): boolean {
   return snapshot.odometer !== null && snapshot.fuel_level !== null
+}
+
+/** The server stores markers as JSONB, which does not keep their key order. */
+function comparable(snapshot: CheckInDraftSnapshot): string {
+  return JSON.stringify({
+    ...snapshot,
+    damage_markers: snapshot.damage_markers.map(({ id, zone_id, type, note, media_ids }) => ({
+      id,
+      zone_id,
+      type,
+      note: note ?? '',
+      media_ids: media_ids ?? [],
+    })),
+  })
 }
 
 export function snapshotsEqual(
   left: CheckInDraftSnapshot,
   right: CheckInDraftSnapshot,
 ): boolean {
-  return JSON.stringify(left) === JSON.stringify(right)
+  return comparable(left) === comparable(right)
+}
+
+export type CheckInVehicleValues = Pick<CheckInDraftSnapshot, 'odometer' | 'fuel_level'>
+
+export function vehicleValuesOf(snapshot: CheckInVehicleValues): CheckInVehicleValues {
+  return { odometer: snapshot.odometer, fuel_level: snapshot.fuel_level }
+}
+
+/**
+ * Compares a newer server record with the open draft (AUT-3909: km and fuel can be corrected on the order).
+ * `taken` holds the values the server changed that the draft may adopt. `conflict` is set when the user has
+ * changed the same field to something else.
+ */
+export function reconcileVehicleValues({
+  server,
+  seen,
+  draft,
+  inFlight,
+  unanswered = [],
+}: {
+  server: CheckInVehicleValues
+  /** What the server held when the draft last agreed with it. */
+  seen: CheckInVehicleValues
+  draft: CheckInVehicleValues
+  /** The snapshot currently being saved: finding it on the server is our own write. */
+  inFlight: CheckInVehicleValues | null
+  /** Snapshots sent without an answer: the server may hold any of them (AUT-3901). */
+  unanswered?: CheckInVehicleValues[]
+}): { taken: Partial<CheckInVehicleValues>; conflict: boolean } {
+  const taken: Partial<CheckInVehicleValues> = {}
+  let conflict = false
+  for (const field of ['odometer', 'fuel_level'] as const) {
+    const value = server[field]
+    if (value === seen[field] || [inFlight, ...unanswered].some((own) => own?.[field] === value)) continue
+    if (draft[field] === seen[field] || draft[field] === value) taken[field] = value
+    else conflict = true
+  }
+  return { taken, conflict }
 }

@@ -6,9 +6,11 @@ import type { CheckInOfflineSaveStatus } from './useCheckInOffline'
 type Props = {
   status: DocumentSaveStatus
   offlineStatus?: CheckInOfflineSaveStatus
+  /** An input is not saveable yet, so no "saved" may show. */
+  held?: boolean
 }
 
-export function CheckInSaveIndicator({ status, offlineStatus }: Props) {
+export function CheckInSaveIndicator({ status, offlineStatus, held }: Props) {
   const { t } = useTranslation('workshop')
 
   const effectiveStatus =
@@ -18,7 +20,7 @@ export function CheckInSaveIndicator({ status, offlineStatus }: Props) {
         ? 'savedLocally'
         : status
 
-  if (effectiveStatus === 'idle') {
+  if (effectiveStatus === 'idle' || (held && effectiveStatus !== 'error')) {
     return null
   }
 

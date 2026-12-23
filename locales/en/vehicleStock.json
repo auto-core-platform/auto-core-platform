@@ -180,6 +180,29 @@
     "receivedSuccess": "Vehicle received into stock",
     "yearRequired": "Enter the year",
     "missingHint": "Required to save: {{fields}}",
+    "reversal": {
+      "action": "Cancel purchase",
+      "title": "Cancel purchase?",
+      "reason": "Reason",
+      "reasonMissing": "Enter a reason",
+      "keep": "Keep",
+      "confirm": "Cancel purchase",
+      "confirmCorrect": "Cancel & correct",
+      "hintLabel": "What cancelling does",
+      "consequences": "Counter-books and takes the car out of stock; the licence plate is cleared. Booked external and workshop costs, equipment and the listing are not carried over to a new purchase.",
+      "done": "Purchase cancelled",
+      "failed": "Cancellation failed",
+      "draftFailed": "Cancelled, but no new draft was created",
+      "draftIncomplete": "Data incomplete, correction not possible",
+      "statusFailed": "Status not loaded. Reload the page.",
+      "blocked": {
+        "tradeIn": "Trade-in: change it on the vehicle sale",
+        "sold": "Vehicle sold or no longer in stock",
+        "inPrep": "Finish the preparation first",
+        "reserved": "Release the reservation first",
+        "periodLocked": "The period is locked"
+      }
+    },
     "leave": {
       "title": "Leave this page?",
       "body": "Your input is not saved and will be lost.",
@@ -213,8 +236,13 @@
       "title": "Known vehicle will be overwritten",
       "change": "{{current}} → {{incoming}}",
       "confirm": "Overwrite and receive",
-      "cancel": "Cancel"
-    }
+      "cancel": "Cancel",
+      "owner": "Owner on file: {{owner}}, seller: {{seller}}",
+      "plateKept": "Plate {{plate}} is kept",
+      "openOrders": "Open orders",
+      "confirmTradeIn": "Take over anyway"
+    },
+    "checkHint": "Please check: {{fields}}"
   },
   "seller": {
     "label": "Salesperson",
@@ -236,6 +264,10 @@
     "unsupportedRole": {
       "title": "Sale not possible",
       "body": "New and demo vehicles (standard taxation) cannot be sold yet. Only used vehicles can be sold."
+    },
+    "deposit": {
+      "rest": "Remaining {{amount}}",
+      "notOnInvoice": "Not on the invoice: collect only the remainder."
     },
     "buyerBlocked": "Customer blocked",
     "buyerBlockedReason": "Customer blocked: {{reason}}",
@@ -336,7 +368,8 @@
       "irreversible": "The invoice cannot be changed afterwards.",
       "confirmLabel": "Confirm and issue",
       "openNotice": "Warning: {{label}} “{{title}}” open."
-    }
+    },
+    "priceUnclear": "Check the sale price."
   },
   "reports": {
     "title": "Vehicle reports",
@@ -428,7 +461,7 @@
       "location": "Parking spot"
     },
     "marginTable": {
-      "invoiceDate": "Invoice date",
+      "invoiceDate": "Document date",
       "saleNumber": "Sale number",
       "buyer": "Buyer",
       "seller": "Salesperson",
@@ -462,7 +495,7 @@
       "location": "Parking spot"
     },
     "csvMargin": {
-      "invoiceDate": "Invoice date",
+      "invoiceDate": "Document date",
       "saleNumber": "Sale number",
       "make": "Make",
       "model": "Model",
@@ -474,7 +507,8 @@
       "grossMarginEur": "Gross margin (EUR)",
       "grossMarginPercent": "Gross margin (%)",
       "daysToSell": "Days to sell",
-      "marginTaxation": "Taxation"
+      "marginTaxation": "Taxation",
+      "creditNote": "Credit note"
     },
     "site": "Site",
     "siteAll": "All my sites",
@@ -487,7 +521,8 @@
     "sortLabel": "Sort",
     "sortDefault": "Default order",
     "sortHighest": "{{column}}: highest first",
-    "sortLowest": "{{column}}: lowest first"
+    "sortLowest": "{{column}}: lowest first",
+    "creditNoteRow": "Credit note {{credit}} for {{invoice}}"
   },
   "listing": {
     "title": "Edit listing",
@@ -662,6 +697,13 @@
     "by": "(by {{name}})",
     "untilShort": "until {{date}}",
     "depositLine": "Deposit {{amount}}",
+    "previousDeposit": "before {{amount}}",
+    "conflict": {
+      "taken": "Meanwhile reserved for {{name}}.",
+      "takenBy": "Meanwhile reserved for {{name}} (by {{seller}}).",
+      "released": "Reservation was released meanwhile.",
+      "continue": "Continue"
+    },
     "history": "History",
     "events": {
       "RESERVED": "Reserved for {{name}}",
@@ -709,5 +751,10 @@
       "done": "done",
       "failed": "failed"
     }
+  },
+  "numberField": {
+    "amount": "Unclear amount, e.g. 12,500.00",
+    "integer": "Whole number, e.g. 125,000",
+    "year": "Four-digit year, e.g. 2019"
   }
 }

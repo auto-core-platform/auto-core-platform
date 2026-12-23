@@ -85,12 +85,28 @@ describe('Vendor bank details permissions (AUT-1828 e2e)', () => {
     await history(bearers.TECH).expect(403);
   });
 
-  it('refuses ACCOUNTING to create or delete a vendor with 403', async () => {
+  it('lets ACCOUNTING check for duplicates and create a vendor (AUT-3257)', async () => {
     await request(app.getHttpServer())
+      .get('/api/vendors/duplicates?name=Vermieter')
+      .set('Authorization', bearers.ACCOUNTING)
+      .expect(200);
+    const created = await request(app.getHttpServer())
       .post('/api/vendors')
       .set('Authorization', bearers.ACCOUNTING)
+      .send({ name: 'Vermieter' })
+      .expect(201);
+    expect(created.body.name).toBe('Vermieter');
+  });
+
+  it('refuses TECH to create a vendor with 403 (AUT-3257)', async () => {
+    await request(app.getHttpServer())
+      .post('/api/vendors')
+      .set('Authorization', bearers.TECH)
       .send({ name: 'Nope' })
       .expect(403);
+  });
+
+  it('refuses ACCOUNTING to delete a vendor with 403', async () => {
     await request(app.getHttpServer())
       .delete(`/api/vendors/${vendorId}`)
       .set('Authorization', bearers.ACCOUNTING)

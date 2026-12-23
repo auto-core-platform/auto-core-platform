@@ -30,7 +30,10 @@ import {
   type AuditAnchorState,
 } from './audit-anchor.service.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
-import { findErasedCustomerIds } from './audit-erased-customers.js';
+import {
+  findErasedCustomerIds,
+  withLoanerBookingReadPolicy,
+} from './audit-erased-customers.js';
 import { resolveAuditEntityLabels } from './audit-entity-label.resolver.js';
 
 const SEARCH_RESOLVE_LIMIT = 50;
@@ -133,7 +136,7 @@ export class AuditService {
       records,
     );
     const response = AuditQueryBuilder.buildPaginatedResponse(
-      records,
+      records.map(withLoanerBookingReadPolicy),
       total,
       pagination,
       deleted,

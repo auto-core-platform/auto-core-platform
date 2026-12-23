@@ -12,6 +12,7 @@ import {
   JOB_RESERVATION_SELECT,
   withJobReservations,
 } from './purchase-order-job-reservation.mapper.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 export function buildLegacyPurchaseOrderWhere(
   tenantId: string,
@@ -135,6 +136,7 @@ export async function executeFindAllPurchaseOrders(
         ...params,
         where: scopedWhere,
         include: { vendor: true, items: PURCHASE_ORDER_ITEMS_ORDERED },
+        orderBy: withIdTieBreak(params.orderBy),
       }),
       prisma.purchaseOrder.count({
         where: scopedWhere,
@@ -186,7 +188,8 @@ export async function executeFindAllPurchaseOrdersByTotal(
     .sort(
       (a, b) =>
         sign * a.total.comparedTo(b.total) ||
-        a.order.order_number.localeCompare(b.order.order_number),
+        a.order.order_number.localeCompare(b.order.order_number) ||
+        a.order.id.localeCompare(b.order.id),
     )
     .map(({ order }) => order.id);
   const pageIds = sortedIds.slice(skip, skip + take);

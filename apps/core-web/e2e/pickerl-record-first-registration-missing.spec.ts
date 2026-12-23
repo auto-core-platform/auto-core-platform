@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse } from './utils/mock-factories'
 import { collectPickerlBrowserErrors } from './utils/pickerl-browser-errors'
+import { clickPickerlRowAction } from './helpers/pickerl-card-action'
 
 /** AUT-2360: vehicle without Erstzulassung gets no silent "today + 2 years" default, but a hint with a way to fix it. */
 async function mockPickerl(
@@ -53,7 +54,7 @@ for (const viewport of [
     const browserErrors = collectPickerlBrowserErrors(page)
     await mockPickerl(page, null)
     await page.goto('/vehicles/pickerl-due')
-    await page.getByRole('button', { name: 'Neue Plakette eintragen' }).first().click()
+    await clickPickerlRowAction(page, 'Neue Plakette eintragen')
     const dialog = page.getByRole('dialog')
 
     await expect(dialog.getByTestId('pickerl-first-registration-missing')).toContainText('Erstzulassung fehlt')
@@ -83,7 +84,7 @@ test('WHEN the vehicle has a first registration THEN suggestion and reason are s
     annual_from_age_years: null,
   })
   await page.goto('/vehicles/pickerl-due')
-  await page.getByRole('button', { name: 'Neue Plakette eintragen' }).first().click()
+  await clickPickerlRowAction(page, 'Neue Plakette eintragen')
   const dialog = page.getByRole('dialog')
 
   await expect(dialog.getByTestId('pickerl-suggestion-reason')).toContainText('Monat bleibt 08')

@@ -11,11 +11,32 @@ import { purchaseInvoiceKeys, usePurchaseInvoices } from './usePurchaseInvoices'
 /** Cursor sorts of the incoming bill list (ADR-0035 §3): scalar columns of the row. Status and total stay offset. */
 const CURSOR_SORT_FIELDS = new Set(['due_date', 'invoice_date', 'vendor_invoice_number'])
 
+/** Table column id to the offset list's `sortBy`; a dotted accessor key becomes a column id with `_`. */
+const OFFSET_SORT_FIELDS = new Map([
+  ['vendor_invoice_number', 'vendor_invoice_number'],
+  ['vendor_name', 'vendor.name'],
+  ['invoice_date', 'invoice_date'],
+  ['due_date', 'due_date'],
+  ['total_amount', 'total_amount'],
+  ['status', 'status'],
+])
+
 const NO_BILLS: PurchaseInvoice[] = []
 
-/** Cursor mode is only the default order or a scalar column sort; any other sort keeps offset pages. */
+/**
+ * Cursor mode is only the default order or a scalar column sort; any other sort keeps offset pages, and so does
+ * the date order of "pay this week" (next pay date, AUT-2768).
+ */
 export function isPurchaseInvoiceCursorEligible(query: DataTableQueryParams): boolean {
+  const byDate = query.sortField === undefined || query.sortField === 'due_date'
+  if (byDate && purchaseInvoiceDueFilter(query) === 'pay_week') return false
   return query.sortField === undefined || CURSOR_SORT_FIELDS.has(query.sortField)
+}
+
+/** An unknown sort from a hand-edited URL is left out, so the list keeps the default order instead of failing. */
+function purchaseInvoiceOffsetSort(query: DataTableQueryParams): { sortBy?: string; order?: 'asc' | 'desc' } {
+  const sortBy = OFFSET_SORT_FIELDS.get(query.sortField ?? '')
+  return sortBy ? { sortBy, order: query.sortDirection } : {}
 }
 
 function purchaseInvoiceFilters(query: DataTableQueryParams): {
@@ -77,7 +98,7 @@ export function usePurchaseInvoiceListState(query: DataTableQueryParams) {
   const offset = useOffsetLatchPage(episodeKey, offsetLatched, query.page)
   const scope = useOffsetScopeGate(purchaseInvoiceKeys.lists())
   const offsetList = usePurchaseInvoices(
-    { page: offset.page, pageSize: query.pageSize, ...purchaseInvoiceFilters(query) },
+    { page: offset.page, pageSize: query.pageSize, ...purchaseInvoiceFilters(query), ...purchaseInvoiceOffsetSort(query) },
     {
       enabled: !infiniteMode && scope.enabled,
       offsetEpisodeKey: episodeKey,

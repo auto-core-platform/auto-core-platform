@@ -106,7 +106,7 @@ function pickAllowedParams(
 const NUMBER_PARAMS = ['minOdometer']
 
 /** Numeric limits: whole numbers stay plain ("max. 99999"), decimals follow the UI language ("99.999,99" / "99,999.99"). */
-const LIMIT_PARAMS = ['min', 'max', 'maxMiB']
+const LIMIT_PARAMS = ['min', 'max', 'maxMiB', 'quantity']
 
 function formatNumericParams(params: Record<string, string>): Record<string, string> {
   for (const key of NUMBER_PARAMS) {

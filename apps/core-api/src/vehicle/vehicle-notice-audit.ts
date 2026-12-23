@@ -5,6 +5,7 @@ import {
   type VehicleNotice,
 } from '@prisma/client';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
+import { dateToDay } from './vehicle-party-date.util.js';
 
 /** The audit snapshot of a notice: only fields a user can see or change. */
 export function noticeAuditSnapshot(row: VehicleNotice) {
@@ -15,6 +16,7 @@ export function noticeAuditSnapshot(row: VehicleNotice) {
     body: row.body,
     status: row.status,
     external_ref: row.external_ref,
+    due_date: dateToDay(row.due_date),
     resolved_at: row.resolved_at?.toISOString() ?? null,
     resolved_workshop_order_id: row.resolved_workshop_order_id,
     resolution_reason: row.resolution_reason,

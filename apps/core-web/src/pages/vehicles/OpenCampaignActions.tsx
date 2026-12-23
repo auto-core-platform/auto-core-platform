@@ -91,7 +91,7 @@ export function CampaignRowActions({ row, state }: { row: OpenCampaignRow; state
     onResolve: (_n: VehicleNotice, s: Status) => state.startResolve(row, s),
   }
   return (
-    <div className='mt-2 flex flex-wrap gap-2'>
+    <>
       <Button
         size='sm'
         variant='outline'
@@ -110,7 +110,7 @@ export function CampaignRowActions({ row, state }: { row: OpenCampaignRow; state
       >
         {t('notices.dismiss')}
       </Button>
-    </div>
+    </>
   )
 }
 

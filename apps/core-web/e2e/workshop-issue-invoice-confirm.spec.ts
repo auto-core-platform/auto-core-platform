@@ -5,6 +5,7 @@ import { createMockWorkshopOrder } from './utils/mock-factories'
 import { checkoutTask } from './utils/checkout-abrechnung'
 import { trackErrors } from './utils/track-errors'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enCommon from '../../../locales/en/common.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
@@ -37,6 +38,19 @@ interface CheckoutMockOptions {
   /** Receives the body of each discount PATCH; the answer takes `discountDelayMs`. */
   discountRequests?: unknown[]
   discountDelayMs?: number
+}
+
+/** Like the server, the mock keeps the line discounts it was sent. */
+function storeDiscounts(
+  items: Array<{ id: string }>,
+  body: { lineItems: Array<{ id: string; discountType: string | null; discountValue: number | null }> },
+) {
+  for (const update of body.lineItems) {
+    Object.assign(items.find((item) => item.id === update.id) ?? {}, {
+      line_discount_type: update.discountType,
+      line_discount_value: update.discountValue,
+    })
+  }
 }
 
 async function mockOrderAndInvoice(
@@ -81,6 +95,7 @@ async function mockOrderAndInvoice(
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/discounts`), async (route) => {
     options.discountRequests?.push(route.request().postDataJSON())
+    storeDiscounts(draft.items, route.request().postDataJSON())
     if (options.discountDelayMs) await new Promise((resolve) => setTimeout(resolve, options.discountDelayMs))
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) })
   })
@@ -210,6 +225,34 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
       await expect.poll(() => issueRequests).toEqual(['PATCH', 'PATCH'])
       await expect(page.getByRole('alertdialog')).toHaveCount(0)
       expect(errors().filter((e) => !/422/.test(e))).toEqual([])
+    })
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-3468 DE ${width}px: a taken invoice number stays in the dialog with a link to the number series`, async ({ page }, testInfo) => {
+      const issueRequests: string[] = []
+      await page.setViewportSize({ width, height: 812 })
+      await mockOrderAndInvoice(page, issueRequests)
+      await failIssueOnce(page, issueRequests, 409, {
+        statusCode: 409,
+        code: 'INVOICE_NUMBER_ALREADY_USED',
+        message: 'Invoice number RE-2026-0001 is already used. Free from 79.',
+        takenNumber: 'RE-2026-0001',
+        nextFreeNumber: '79',
+        legalEntityId: 'le-1',
+      })
+      const { dialog, copy } = await openIssueDialog(page, 'de')
+
+      await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
+      const alert = dialog.getByTestId('issue-confirm-number-taken')
+      await expect(alert).toContainText('RE-2026-0001 ist schon vergeben. Frei ab 79.')
+      await expect(alert.getByRole('link', { name: deCommon.invoiceNumber.openSettings })).toHaveAttribute(
+        'href',
+        '/settings/finance?legalEntityId=le-1',
+      )
+      expect(await pageOverflow(page)).toBe(0)
+      if (width === 375) expect(await controlsShorterThan44(dialog), 'dialog controls under 44px').toEqual([])
+      await testInfo.attach(`workshop-issue-number-taken-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 

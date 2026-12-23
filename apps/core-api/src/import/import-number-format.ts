@@ -5,15 +5,16 @@ import {
   ImportEntityType,
 } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import type { ParsedCsv } from './csv-parse.util.js';
+import { importColumnKeys, type ParsedCsv } from './csv-parse.util.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import { extractCustomFieldMappings } from './import-custom-fields.util.js';
 import type { ImportJobOptions } from './import.types.js';
 import { parseGermanNumber } from './number-parse.util.js';
 
-/** The columns of each import type that are read with `parseGermanNumber`. */
+/** The number columns of each import type, read as German numbers. */
 const NUMBER_FIELDS: Partial<Record<ImportEntityType, readonly string[]>> = {
   SUPPLIER_PRICE_LIST: ['cost_price', 'rrp'],
+  PART: ['cost_price', 'retail_price', 'core_charge_net'],
   LABOR_OPERATION: ['standard_aw', 'hourly_rate', 'internal_cost'],
   LABOR_STANDARD_TIME: ['standard_aw'],
   LABOR_PRICE_GROUP: ['hourly_rate'],
@@ -50,10 +51,15 @@ function numberColumns(
   fields: readonly string[],
   mapping: Record<string, string>,
   headers: string[],
+  columnOffset = 0,
 ): NumberColumn[] {
+  // A repeated heading is mapped by its position, so look the column up by that name too.
+  const columnKeys = importColumnKeys(headers, columnOffset);
   return fields.flatMap((field) => {
     const header = mapping[field] || field;
-    const index = headers.indexOf(header);
+    const index = headers.includes(header)
+      ? headers.indexOf(header)
+      : columnKeys.indexOf(header);
     return index < 0 ? [] : [{ field, header, index }];
   });
 }
@@ -127,6 +133,8 @@ export async function resolveImportNumberFormat(params: {
   entityType: ImportEntityType;
   mapping: Record<string, string>;
   headers: string[];
+  /** Set when `headers` and `rows` lack the leading columns of the file. */
+  columnOffset?: number;
   rows: Iterable<string[]> | AsyncIterable<string[]>;
   options: ImportJobOptions;
 }): Promise<void> {
@@ -140,6 +148,7 @@ export async function resolveImportNumberFormat(params: {
     fields,
     params.mapping,
     params.headers,
+    params.columnOffset,
   ).map((column) => ({
     ...column,
     decimalComma: false,

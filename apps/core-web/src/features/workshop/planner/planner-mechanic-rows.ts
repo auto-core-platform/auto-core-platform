@@ -20,8 +20,8 @@ export function buildMechanicRows(mechanics: MechanicLike[], bookings: PlannerBo
   const rows = new Map<string, PlannerMechanicRow>()
   for (const mechanic of mechanics) rows.set(mechanic.id, { id: mechanic.id, name: mechanic.name })
   for (const booking of bookings) {
-    if (booking.mechanicId && !rows.has(booking.mechanicId)) {
-      rows.set(booking.mechanicId, { id: booking.mechanicId, name: booking.mechanicName ?? null })
+    for (const { mechanicId, mechanicName } of [booking, ...(booking.mechanicShares ?? [])]) {
+      if (mechanicId && !rows.has(mechanicId)) rows.set(mechanicId, { id: mechanicId, name: mechanicName ?? null })
     }
   }
   return [...rows.values()]
@@ -42,13 +42,19 @@ export function isMechanicAwayOn(mechanicId: string, date: string, employeesAway
   return mechanicAwayDayPartOn(mechanicId, date, employeesAway) !== null
 }
 
-/** Hours of the real bookings in [fromMs, toMs); floor occupancy has an invented time window and is not counted. */
-export function plannedHours(bookings: PlannerBooking[], fromMs: number, toMs: number): number {
+/** The part of a booking's hours that belongs to a row: the task mechanic's share, else all to the order mechanic. */
+function rowShare(booking: PlannerBooking, rowId: string): number {
+  if (!booking.mechanicShares) return (booking.mechanicId ?? NO_MECHANIC_ROW_ID) === rowId ? 1 : 0
+  return booking.mechanicShares.find((entry) => (entry.mechanicId ?? NO_MECHANIC_ROW_ID) === rowId)?.share ?? 0
+}
+
+/** A row's hours of the real bookings in [fromMs, toMs); floor occupancy has an invented time window and is not counted. */
+export function plannedHours(bookings: PlannerBooking[], rowId: string, fromMs: number, toMs: number): number {
   const ms = bookings.reduce((sum, booking) => {
     if (booking.occupancyKind !== 'BOOKING') return sum
     const start = Math.max(Date.parse(booking.scheduledStartAt), fromMs)
     const end = Math.min(Date.parse(booking.scheduledEndAt), toMs)
-    return sum + Math.max(0, end - start)
+    return sum + Math.max(0, end - start) * rowShare(booking, rowId)
   }, 0)
   return Math.round((ms / 3_600_000) * 10) / 10
 }

@@ -1,4 +1,5 @@
 import type { LoanerBooking } from '@/api/loaner-vehicles'
+import { parseLoanerKm } from './loaner-km'
 
 /** Booking handed to the return dialog: callers that only know the id (order detail) omit the hand-over values. */
 export type LoanerReturnTarget = Pick<LoanerBooking, 'id'> & Partial<LoanerBooking>
@@ -25,7 +26,7 @@ export function computeLoanerReturnDiff(input: {
   fuel: string
   damageNotes: string
 }): LoanerReturnDiff {
-  const odometer = toNumber(input.odometer)
+  const odometer = parseLoanerKm(input.odometer)
   const fuel = toNumber(input.fuel)
   const drivenKm = odometer != null && input.odometerOut != null && odometer >= input.odometerOut ? odometer - input.odometerOut : null
   const fuelLessBy = fuel != null && input.fuelOut != null && fuel < input.fuelOut ? input.fuelOut - fuel : null
