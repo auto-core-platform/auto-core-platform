@@ -309,6 +309,7 @@ function OrderDialogs({
           onReturnLocationChange={cancel.setReturnLocation}
           isLoadingPreview={cancel.isLoadingPreview}
           previewError={cancel.previewError}
+          customerNotice={cancel.customerNotice}
           onClose={cancel.close}
           onConfirm={() => void cancel.confirm()}
         />
