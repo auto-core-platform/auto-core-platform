@@ -47995,6 +47995,18 @@
           "invoice_prefix": {
             "type": "string"
           },
+          "credit_note_prefix": {
+            "type": "string",
+            "description": "Absent without legal entity."
+          },
+          "next_credit_note_number": {
+            "type": "number",
+            "description": "Next credit note number of a prefix with {YYYY}."
+          },
+          "next_credit_note_number_without_year": {
+            "type": "number",
+            "description": "Next credit note number of a prefix without {YYYY}."
+          },
           "next_sales_order_number": {
             "type": "number"
           },
@@ -48093,6 +48105,10 @@
           },
           "invoice_prefix": {
             "type": "string"
+          },
+          "credit_note_prefix": {
+            "type": "string",
+            "description": "AUT-2948: credit note number prefix of the legal entity."
           },
           "bank_reconciliation_enabled": {
             "type": "boolean"
