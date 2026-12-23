@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { TFunction } from 'i18next'
 
 import type { AttendanceDaySummary as AttendanceDaySummaryData } from '@/api/hr'
+import { Button } from '@/components/ui/button'
 import { formatTimeInZone } from '@/lib/format'
 
 const TICK_MS = 30_000
@@ -36,9 +37,11 @@ type AttendanceDaySummaryProps = {
   summary: AttendanceDaySummaryData | undefined
   timezone: string
   t: TFunction<'hr'>
+  /** Set where the viewer may add entries: the missing-break hint then leads to the break dialog (AUT-3006). */
+  onAddBreak?: () => void
 }
 
-export function AttendanceDaySummary({ summary, timezone, t }: AttendanceDaySummaryProps) {
+export function AttendanceDaySummary({ summary, timezone, t, onAddBreak }: AttendanceDaySummaryProps) {
   const runningSince = summary?.runningSince ?? null
   const now = useNow(runningSince !== null)
 
@@ -69,9 +72,16 @@ export function AttendanceDaySummary({ summary, timezone, t }: AttendanceDaySumm
         </p>
       ) : null}
       {summary.breakMissing ? (
-        <p className='text-sm font-medium text-destructive' role='status' data-testid='summary-break-missing'>
-          {t('clock.summary.breakMissing')}
-        </p>
+        <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+          <p className='text-sm font-medium text-destructive' role='status' data-testid='summary-break-missing'>
+            {t('clock.summary.breakMissing')}
+          </p>
+          {onAddBreak ? (
+            <Button type='button' variant='outline' size='sm' className='min-h-11' data-testid='summary-add-break' onClick={onAddBreak}>
+              {t('clock.summary.addBreak')}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   )

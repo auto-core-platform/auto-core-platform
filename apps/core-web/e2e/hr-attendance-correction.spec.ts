@@ -88,6 +88,25 @@ async function mockHr(page: Page, events: Row[], handlers: { onPunch?: (body: Re
   })
 }
 
+/** 07:20 to 16:20 without a break: 9:00 h work. */
+const shiftRows = (day: string): Row[] => [
+  row({ id: 'in', type: 'CLOCK_IN', occurredAt: atVienna(day, '07:20') }),
+  row({ id: 'out', type: 'CLOCK_OUT', occurredAt: atVienna(day, '16:20') }),
+]
+
+/** Totals before and after the break exists, as the API reports them. */
+async function mockShiftTotals(page: Page, events: Row[]) {
+  await page.route(/\/api\/hr\/attendance\/summary/, (route) => {
+    const withBreak = events.some((event) => event.type === 'PAUSE')
+    return route.fulfill(json({ workMinutes: withBreak ? 510 : 540, pauseMinutes: withBreak ? 30 : 0, doctorMinutes: 0, runningSince: null, breakMissing: !withBreak }))
+  })
+}
+
+async function openClockOn(page: Page, day: string) {
+  await new AutoCorePage(page, '').navigate(`/hr/clock?day=${day}`)
+  await expect(page.getByRole('heading', { name: 'Team-Anwesenheit' })).toBeVisible()
+}
+
 async function openClock(page: Page) {
   await new AutoCorePage(page, '').navigate('/hr/clock')
   await expect(page.getByRole('heading', { name: 'Team-Anwesenheit' })).toBeVisible()
@@ -175,6 +194,107 @@ for (const viewport of [
       expect(problems).toEqual([])
     })
 
+    test('AUT-3006 WHEN the manager follows the missing-break hint and enters 12:00 to 12:30 once THEN one request saves both and the day shows 8:30 h work and 0:30 h break', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const day = isoOffset(-1)
+      const events = shiftRows(day)
+      const sent: unknown[] = []
+      await mockHr(page, events)
+      await mockShiftTotals(page, events)
+      await page.route(/\/api\/hr\/attendance\/break/, (route) => {
+        const body = route.request().postDataJSON() as { startAt: string; endAt: string; note: string }
+        sent.push(body)
+        events.push(
+          row({ id: 'pause', type: 'PAUSE', source: 'MANAGER', occurredAt: body.startAt, note: body.note }),
+          row({ id: 'back', type: 'CLOCK_IN', source: 'MANAGER', occurredAt: body.endAt, note: body.note }),
+        )
+        return route.fulfill(json({ state: 'CLOCKED_OUT', event: events[events.length - 1] }, 201))
+      })
+      await openClockOn(page, day)
+      await expect(page.getByTestId('summary-work')).toContainText('9:00 h')
+      await expect(page.getByTestId('summary-pause')).toContainText('0:00 h')
+      await page.getByTestId('summary-add-break').scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `attendance-break-hint-de-${w}`)
+
+      await page.getByTestId('summary-add-break').click()
+      const dialog = page.getByTestId('attendance-entry-dialog')
+      await expect(dialog.getByLabel('Art')).toHaveValue('PAUSE')
+      await dialog.getByLabel('Von').fill('12:00')
+      await dialog.getByLabel('Bis').fill('12:30')
+      await dialog.getByLabel('Notiz').fill('Mittag vergessen')
+      if (w === 375) await expectNoPageScroll(page)
+      await attach(page, testInfo, `attendance-break-dialog-de-${w}`)
+      await dialog.getByRole('button', { name: 'Nachtragen' }).click()
+
+      await expect(dialog).toBeHidden()
+      expect(sent).toEqual([{ employeeId: EMPLOYEE_ID, startAt: atVienna(day, '12:00'), endAt: atVienna(day, '12:30'), note: 'Mittag vergessen' }])
+      await expect(page.getByTestId('summary-work')).toContainText('8:30 h')
+      await expect(page.getByTestId('summary-pause')).toContainText('0:30 h')
+      await expect(page.getByTestId('summary-break-missing')).toHaveCount(0)
+      await page.getByTestId('summary-work').scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `attendance-break-totals-after-de-${w}`)
+      expect(problems).toEqual([])
+    })
+
+    test('AUT-3006 WHEN the break does not fit THEN the dialog stays with the German error and the totals are unchanged', async ({ page }, testInfo) => {
+      const day = isoOffset(-1)
+      const events = shiftRows(day)
+      await mockHr(page, events)
+      await mockShiftTotals(page, events)
+      await page.route(/\/api\/hr\/attendance\/break/, (route) =>
+        route.fulfill(json({ statusCode: 409, code: 'ATTENDANCE_SEQUENCE_INVALID', message: 'x', conflictingType: 'CLOCK_OUT', conflictingAt: '01.01. 16:20' }, 409)),
+      )
+      await openClockOn(page, day)
+
+      await page.getByTestId('summary-add-break').click()
+      const dialog = page.getByTestId('attendance-entry-dialog')
+      await dialog.getByLabel('Von').fill('16:00')
+      await dialog.getByLabel('Bis').fill('17:00')
+      await dialog.getByLabel('Notiz').fill('Mittag')
+      await dialog.getByRole('button', { name: 'Nachtragen' }).click()
+
+      await expect(dialog.getByRole('alert')).toContainText('16:20')
+      await attach(page, testInfo, `attendance-break-conflict-de-${w}`)
+      await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+      await expect(page.getByTestId('summary-work')).toContainText('9:00 h')
+      await expect(page.getByTestId('summary-pause')).toContainText('0:00 h')
+    })
+
+    test('AUT-3006 WHEN the manager adds a shift with a break THEN one request carries the break', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const day = isoOffset(-1)
+      const sent: unknown[] = []
+      await mockHr(page, [])
+      await page.route(/\/api\/hr\/attendance\/shift/, (route) => {
+        sent.push(route.request().postDataJSON())
+        return route.fulfill(json({ state: 'CLOCKED_OUT', event: row({ id: 'out', type: 'CLOCK_OUT', occurredAt: atVienna(day, '16:20') }) }, 201))
+      })
+      await openClockOn(page, day)
+
+      await page.getByTestId('attendance-add-shift').click()
+      const dialog = page.getByTestId('attendance-entry-dialog')
+      await dialog.getByLabel('Kommen').fill('07:20')
+      await dialog.getByLabel('Gehen').fill('16:20')
+      await dialog.getByLabel('Pause von').fill('12:00')
+      await dialog.getByLabel('Pause bis').fill('12:30')
+      await dialog.getByLabel('Notiz').fill('Schicht vergessen')
+      if (w === 375) await expectNoPageScroll(page)
+      await attach(page, testInfo, `attendance-shift-break-dialog-de-${w}`)
+      await dialog.getByRole('button', { name: 'Nachtragen' }).click()
+
+      await expect(dialog).toBeHidden()
+      expect(sent).toEqual([
+        {
+          employeeId: EMPLOYEE_ID,
+          clockInAt: atVienna(day, '07:20'),
+          clockOutAt: atVienna(day, '16:20'),
+          note: 'Schicht vergessen',
+          breaks: [{ startAt: atVienna(day, '12:00'), endAt: atVienna(day, '12:30') }],
+        },
+      ])
+      expect(problems).toEqual([])
+    })
+
     test('AUT-2398 WHEN the manager adds, corrects and cancels an entry THEN dialogs name the employee, show the original entry and the toast names person, type and time', async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
       const yesterday = isoOffset(-1)
@@ -189,10 +309,12 @@ for (const viewport of [
       await attach(page, testInfo, `attendance-add-dialog-names-employee-de-${w}`)
       await dialog.getByLabel('Art').selectOption('PAUSE')
       await dialog.getByLabel('Datum').fill(yesterday)
-      await dialog.getByLabel('Uhrzeit').fill('12:00')
+      await dialog.getByLabel('Von').fill('12:00')
+      await dialog.getByLabel('Bis').fill('12:30')
       await dialog.getByLabel('Notiz').fill('vergessen')
+      await page.route(/\/api\/hr\/attendance\/break/, (route) => route.fulfill(json({ state: 'CLOCKED_IN', event: events[0] }, 201)))
       await dialog.getByRole('button', { name: 'Nachtragen' }).click()
-      await expect(page.getByText(`Werkstattleiter: Pause 12:00 am ${dayMonth} nachgetragen`)).toBeVisible()
+      await expect(page.getByText(`Werkstattleiter: Pause 12:00–12:30 am ${dayMonth} nachgetragen`)).toBeVisible()
       await attach(page, testInfo, `attendance-add-toast-names-employee-de-${w}`)
 
       await page.getByRole('button', { name: 'Korrigieren' }).first().click()

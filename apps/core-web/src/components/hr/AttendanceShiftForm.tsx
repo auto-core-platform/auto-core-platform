@@ -12,20 +12,33 @@ import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
 import { isOccurredAtInFuture, todayInZone, toOccurredAt } from './attendance-entry-form'
 
-type Draft = { date: string; from: string; to: string; reason: string }
+type Draft = { date: string; from: string; to: string; breakFrom: string; breakTo: string; reason: string }
+
+/** The optional break (AUT-3006): both times or none, inside the shift. */
+function breakBlocker({ from, to, breakFrom, breakTo }: Draft): 'breakPair' | 'breakRange' | null {
+  if (!breakFrom && !breakTo) return null
+  if (!breakFrom || !breakTo) return 'breakPair'
+  return breakFrom > from && breakTo > breakFrom && breakTo < to ? null : 'breakRange'
+}
 
 /** Why the submit button is disabled, as a message key; null when the draft can be sent. */
-export function shiftBlocker(draft: Draft, timezone: string): 'fillAll' | 'order' | 'future' | null {
+export function shiftBlocker(draft: Draft, timezone: string): 'fillAll' | 'order' | 'breakPair' | 'breakRange' | 'future' | null {
   if (!draft.date || !draft.from || !draft.to || !draft.reason.trim()) return 'fillAll'
   if (draft.to <= draft.from) return 'order'
-  return isOccurredAtInFuture(timezone, draft.date, draft.to) ? 'future' : null
+  return breakBlocker(draft) ?? (isOccurredAtInFuture(timezone, draft.date, draft.to) ? 'future' : null)
+}
+
+function shiftBreaks(draft: Draft, timezone: string): { startAt: string; endAt: string }[] | undefined {
+  const startAt = toOccurredAt(timezone, draft.date, draft.breakFrom)
+  const endAt = toOccurredAt(timezone, draft.date, draft.breakTo)
+  return startAt && endAt ? [{ startAt, endAt }] : undefined
 }
 
 /** Adds a whole shift (Kommen and Gehen) in one step, also into a gap before later shifts (AUT-2399). */
 export function AttendanceShiftForm({ employeeId, day, timezone, onClose }: { employeeId: string; day: string; timezone: string; onClose: () => void }) {
   const { t } = useTranslation('hr')
   const shift = useCreateAttendanceShift()
-  const [draft, setDraft] = useState<Draft>({ date: day, from: '', to: '', reason: '' })
+  const [draft, setDraft] = useState<Draft>({ date: day, from: '', to: '', breakFrom: '', breakTo: '', reason: '' })
   const [error, setError] = useState<string | null>(null)
   const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }))
   const blocker = shiftBlocker(draft, timezone)
@@ -37,7 +50,7 @@ export function AttendanceShiftForm({ employeeId, day, timezone, onClose }: { em
     if (blocker || !clockInAt || !clockOutAt) return
     setError(null)
     shift.mutate(
-      { employeeId, clockInAt, clockOutAt, note: draft.reason.trim() },
+      { employeeId, clockInAt, clockOutAt, note: draft.reason.trim(), breaks: shiftBreaks(draft, timezone) },
       {
         onSuccess: () => {
           toast.success(t('clock.entry.shift.success'))
@@ -65,6 +78,14 @@ export function AttendanceShiftForm({ employeeId, day, timezone, onClose }: { em
         <div className='space-y-1'>
           <label htmlFor='shift-to' className='text-sm font-medium'>{t('clock.entry.shift.to')}</label>
           <Input id='shift-to' type='time' className='min-h-11' value={draft.to} onChange={(event) => patch({ to: event.target.value })} />
+        </div>
+        <div className='space-y-1'>
+          <label htmlFor='shift-break-from' className='text-sm font-medium'>{t('clock.entry.shift.breakFrom')}</label>
+          <Input id='shift-break-from' type='time' className='min-h-11' value={draft.breakFrom} onChange={(event) => patch({ breakFrom: event.target.value })} />
+        </div>
+        <div className='space-y-1'>
+          <label htmlFor='shift-break-to' className='text-sm font-medium'>{t('clock.entry.shift.breakTo')}</label>
+          <Input id='shift-break-to' type='time' className='min-h-11' value={draft.breakTo} onChange={(event) => patch({ breakTo: event.target.value })} />
         </div>
       </div>
       <div className='space-y-1'>

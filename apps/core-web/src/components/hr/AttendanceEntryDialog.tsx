@@ -7,6 +7,7 @@ import {
   type PunchResponse,
   useCancelAttendanceEvent,
   useCorrectAttendanceEvent,
+  useCreateAttendanceBreak,
   usePunchEmployeeClock,
 } from '@/api/hr'
 import type { components } from '@/api/generated/openapi'
@@ -27,7 +28,7 @@ import { entryDialogTitle, entrySuccessMessage, originalEntryLine } from './atte
 import { withPausedTasksMessage } from './usePunchConfirmation'
 import { AttendanceShiftForm } from './AttendanceShiftForm'
 import { EntryNotices, useEntryNotices } from './AttendanceEntryExtras'
-import { type EntryBlockReason, entryBlockReason, expectedNextType, isDraftComplete, isOccurredAtInFuture, todayInZone, toLocalParts, toOccurredAt, type AttendanceEntryDraft } from './attendance-entry-form'
+import { type EntryBlockReason, breakEndDate, entryBlockReason, expectedNextType, isBreakEntry, isOccurredAtInFuture, todayInZone, toLocalParts, toOccurredAt, type AttendanceEntryDraft } from './attendance-entry-form'
 
 type AttendanceEventType = components['schemas']['AttendanceEventType']
 
@@ -41,7 +42,7 @@ function AutoCloseLaborNote({ target, time }: { target: EntryFormTarget; time: s
 const EVENT_TYPES: readonly AttendanceEventType[] = ['CLOCK_IN', 'PAUSE', 'DOCTOR', 'CLOCK_OUT']
 
 export type AttendanceEntryTarget =
-  | { mode: 'add'; employeeId: string; day: string }
+  | { mode: 'add'; employeeId: string; day: string; type?: AttendanceEventType }
   | { mode: 'correct'; event: AttendanceEvent }
   | { mode: 'cancel'; event: AttendanceEvent; partner?: AttendanceEvent | null }
   | { mode: 'shift'; employeeId: string; day: string }
@@ -60,9 +61,9 @@ type AttendanceEntryDialogProps = {
 }
 
 function initialDraft(target: EntryFormTarget, timezone: string, dayEvents: readonly AttendanceEvent[]): AttendanceEntryDraft {
-  if (target.mode === 'add') return { type: expectedNextType(dayEvents, target.employeeId), date: target.day, time: '', reason: '' }
+  if (target.mode === 'add') return { type: target.type ?? expectedNextType(dayEvents, target.employeeId), date: target.day, time: '', endTime: '', reason: '' }
   const { date, time } = toLocalParts(target.event.occurredAt, timezone)
-  return { type: target.event.type, date, time, reason: '' }
+  return { type: target.event.type, date, time, endTime: '', reason: '' }
 }
 
 /**
@@ -83,19 +84,34 @@ export function AttendanceEntryDialog({ target, timezone, dayEvents = [], employ
   )
 }
 
+type TimeInputProps = { id: string; label: string; value: string; inFuture: boolean; onChange: (time: string) => void }
+
+function TimeInput({ id, label, value, inFuture, onChange }: TimeInputProps) {
+  const { t } = useTranslation('hr')
+  const errorId = `${id}-error`
+  return (
+    <div className='space-y-1'>
+      <label htmlFor={id} className={`text-sm font-medium ${REQUIRED_LABEL_CLASS}`}>{label}</label>
+      <Input id={id} type='time' className='min-h-11' aria-required='true' value={value} aria-invalid={inFuture || undefined} aria-describedby={inFuture ? errorId : undefined} onChange={(event) => onChange(event.target.value)} />
+      {inFuture ? <p id={errorId} role='alert' className='text-sm text-destructive'>{t('clock.entry.timeInFuture')}</p> : null}
+    </div>
+  )
+}
+
 type TimeFieldsProps = {
   draft: AttendanceEntryDraft
+  isBreak: boolean
   timezone: string
   timeInFuture: boolean
   dateInFuture: boolean
   patch: (next: Partial<AttendanceEntryDraft>) => void
 }
 
-function TimeFields({ draft, timezone, timeInFuture, dateInFuture, patch }: TimeFieldsProps) {
+function TimeFields({ draft, isBreak, timezone, timeInFuture, dateInFuture, patch }: TimeFieldsProps) {
   const { t } = useTranslation('hr')
   return (
-    <div className='grid gap-3 sm:grid-cols-3'>
-      <div className='space-y-1 sm:col-span-3'>
+    <div className={`grid gap-3 ${isBreak ? 'grid-cols-2' : 'sm:grid-cols-3'}`}>
+      <div className={`space-y-1 ${isBreak ? 'col-span-2' : 'sm:col-span-3'}`}>
         <label htmlFor='entry-type' className='text-sm font-medium'>{t('clock.entry.type')}</label>
         <select
           id='entry-type'
@@ -108,30 +124,47 @@ function TimeFields({ draft, timezone, timeInFuture, dateInFuture, patch }: Time
           ))}
         </select>
       </div>
-      <div className='space-y-1 sm:col-span-2'>
+      <div className={`space-y-1 ${isBreak ? 'col-span-2' : 'sm:col-span-2'}`}>
         <label htmlFor='entry-date' className='text-sm font-medium'>{t('clock.entry.date')}</label>
         <DateField id='entry-date' className='min-h-11' value={draft.date} maxDate={todayInZone(timezone)} aria-invalid={dateInFuture || undefined} aria-describedby={dateInFuture ? 'entry-date-error' : undefined} onChange={(date) => patch({ date })} />
         {dateInFuture ? <p id='entry-date-error' role='alert' className='text-sm text-destructive'>{t('clock.entry.dateInFuture')}</p> : null}
       </div>
-      <div className='space-y-1'>
-        <label htmlFor='entry-time' className={`text-sm font-medium ${REQUIRED_LABEL_CLASS}`}>{t('clock.entry.time')}</label>
-        <Input id='entry-time' type='time' className='min-h-11' value={draft.time} aria-invalid={timeInFuture || undefined} aria-describedby={timeInFuture ? 'entry-time-error' : undefined} onChange={(event) => patch({ time: event.target.value })} />
-        {timeInFuture ? <p id='entry-time-error' role='alert' className='text-sm text-destructive'>{t('clock.entry.timeInFuture')}</p> : null}
-      </div>
+      {isBreak ? (
+        <>
+          <TimeInput id='entry-time' label={t('clock.entry.from')} value={draft.time} inFuture={false} onChange={(time) => patch({ time })} />
+          <TimeInput id='entry-end-time' label={t('clock.entry.to')} value={draft.endTime} inFuture={timeInFuture} onChange={(endTime) => patch({ endTime })} />
+        </>
+      ) : (
+        <TimeInput id='entry-time' label={t('clock.entry.time')} value={draft.time} inFuture={timeInFuture} onChange={(time) => patch({ time })} />
+      )}
     </div>
   )
+}
+
+/** The instants to send and whether the latest of them lies in the future. */
+function entryInstants(timezone: string, draft: AttendanceEntryDraft, isBreak: boolean) {
+  const endDate = isBreak ? (breakEndDate(draft.date, draft.time, draft.endTime) ?? draft.date) : draft.date
+  const endTime = isBreak && draft.endTime ? draft.endTime : draft.time
+  return {
+    occurredAt: toOccurredAt(timezone, draft.date, draft.time) ?? undefined,
+    endAt: isBreak ? (toOccurredAt(timezone, endDate, draft.endTime) ?? undefined) : undefined,
+    inFuture: isOccurredAtInFuture(timezone, endDate, endTime),
+  }
 }
 
 type EntryMutations = {
   punch: ReturnType<typeof usePunchEmployeeClock>
   correct: ReturnType<typeof useCorrectAttendanceEvent>
   cancel: ReturnType<typeof useCancelAttendanceEvent>
+  addBreak: ReturnType<typeof useCreateAttendanceBreak>
 }
-type EntryValues = { type: AttendanceEventType; occurredAt: string | undefined; reason: string; withPartner: boolean; partnerEventId?: string }
+type EntryValues = { type: AttendanceEventType; occurredAt: string | undefined; endAt: string | undefined; reason: string; withPartner: boolean; partnerEventId?: string }
 type EntryOptions = { onSuccess: (response: PunchResponse) => void; onError: (failure: unknown) => void }
 
 function dispatchEntry(m: EntryMutations, target: EntryFormTarget, v: EntryValues, options: EntryOptions) {
-  if (target.mode === 'add') {
+  if (target.mode === 'add' && v.occurredAt && v.endAt) {
+    m.addBreak.mutate({ employeeId: target.employeeId, startAt: v.occurredAt, endAt: v.endAt, note: v.reason }, options)
+  } else if (target.mode === 'add') {
     m.punch.mutate({ employeeId: target.employeeId, type: v.type, occurredAt: v.occurredAt, note: v.reason }, options)
   } else if (target.mode === 'correct') {
     m.correct.mutate({ eventId: target.event.id, payload: { type: v.type, occurredAt: v.occurredAt, reason: v.reason } }, options)
@@ -159,8 +192,8 @@ function EntryFooter({ mode, pending, block, onClose }: { mode: EntryFormTarget[
 }
 
 /** The entry a success toast reports: the cancelled original, or the new values. */
-function successEntry(target: EntryFormTarget, type: string, occurredAt: string | undefined) {
-  return target.mode === 'cancel' ? { type: target.event.type, occurredAt: target.event.occurredAt } : { type, occurredAt }
+function successEntry(target: EntryFormTarget, type: string, occurredAt: string | undefined, endAt: string | undefined) {
+  return target.mode === 'cancel' ? { type: target.event.type, occurredAt: target.event.occurredAt } : { type, occurredAt, endAt }
 }
 
 /** The original entry above a correction or cancellation (AUT-2398). */
@@ -177,27 +210,32 @@ function EntryForm({ target, timezone, dayEvents, employeeName, onRetarget, onCl
   const punch = usePunchEmployeeClock()
   const correct = useCorrectAttendanceEvent()
   const cancel = useCancelAttendanceEvent()
-  const pending = punch.isPending || correct.isPending || cancel.isPending
+  const addBreak = useCreateAttendanceBreak()
+  const pending = [punch, correct, cancel, addBreak].some((mutation) => mutation.isPending)
   const withTime = target.mode !== 'cancel'
+  const isBreak = isBreakEntry(target.mode, draft.type)
+  const instants = entryInstants(timezone, draft, isBreak)
   const dateInFuture = withTime && draft.date > todayInZone(timezone)
-  const timeInFuture = withTime && !dateInFuture && isOccurredAtInFuture(timezone, draft.date, draft.time)
+  const timeInFuture = withTime && !dateInFuture && instants.inFuture
+  const block = entryBlockReason(draft, withTime, timeInFuture || dateInFuture, isBreak)
   const patch = (next: Partial<AttendanceEntryDraft>) => setDraft((current) => ({ ...current, ...next }))
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
-    const occurredAt = withTime ? (toOccurredAt(timezone, draft.date, draft.time) ?? undefined) : undefined
-    if (!isDraftComplete(draft, withTime) || (withTime && !occurredAt) || timeInFuture || dateInFuture) return
+    const occurredAt = withTime ? instants.occurredAt : undefined
+    const endAt = instants.endAt
+    if (block || (withTime && !occurredAt) || (isBreak && !endAt)) return
     const options = {
       onSuccess: (response: PunchResponse) => {
         // AUT-3000: a cancel or correction may end running order time; the message names the paused task like a punch
-        toast.success(withPausedTasksMessage(t, entrySuccessMessage(t, target.mode, employeeName, successEntry(target, draft.type, occurredAt), timezone, i18n.language), response.pausedTasks))
+        toast.success(withPausedTasksMessage(t, entrySuccessMessage(t, target.mode, employeeName, successEntry(target, draft.type, occurredAt, endAt), timezone, i18n.language), response.pausedTasks))
         onClose()
       },
       onError: notices.fail,
     }
     const reason = draft.reason.trim()
     notices.clear()
-    dispatchEntry({ punch, correct, cancel }, target, { type: draft.type as AttendanceEventType, occurredAt, reason, withPartner: notices.withPartner, partnerEventId: target.mode === 'cancel' ? target.partner?.id : undefined }, options)
+    dispatchEntry({ punch, correct, cancel, addBreak }, target, { type: draft.type as AttendanceEventType, occurredAt, endAt, reason, withPartner: notices.withPartner, partnerEventId: target.mode === 'cancel' ? target.partner?.id : undefined }, options)
   }
 
   return (
@@ -207,7 +245,7 @@ function EntryForm({ target, timezone, dayEvents, employeeName, onRetarget, onCl
         <OriginalEntry target={target} timezone={timezone} />
       </DialogHeader>
 
-      {withTime ? <TimeFields draft={draft} timezone={timezone} timeInFuture={timeInFuture} dateInFuture={dateInFuture} patch={patch} /> : null}
+      {withTime ? <TimeFields draft={draft} isBreak={isBreak} timezone={timezone} timeInFuture={timeInFuture} dateInFuture={dateInFuture} patch={patch} /> : null}
 
       <div className='space-y-1'>
         <label htmlFor='entry-reason' className={`text-sm font-medium ${REQUIRED_LABEL_CLASS}`}>
@@ -220,7 +258,7 @@ function EntryForm({ target, timezone, dayEvents, employeeName, onRetarget, onCl
 
       <EntryNotices {...notices.noticeProps} timezone={timezone} onRetarget={onRetarget} />
 
-      <EntryFooter mode={target.mode} pending={pending} block={entryBlockReason(draft, withTime, timeInFuture || dateInFuture)} onClose={onClose} />
+      <EntryFooter mode={target.mode} pending={pending} block={block} onClose={onClose} />
     </form>
   )
 }

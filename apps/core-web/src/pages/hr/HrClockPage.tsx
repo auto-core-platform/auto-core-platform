@@ -180,11 +180,11 @@ function EventNote({ row, t }: { row: AttendanceTableRow; t: TFunction<'hr'> }) 
   )
 }
 
-function SelectedDaySummary({ day, employeeId, timezone, t }: { day: string; employeeId: string; timezone: string; t: TFunction<'hr'> }) {
+function SelectedDaySummary({ day, employeeId, timezone, t, onAction }: { day: string; employeeId: string; timezone: string; t: TFunction<'hr'>; onAction: (target: AttendanceEntryTarget) => void }) {
   const { data, error } = useHrAttendanceSummary(day, employeeId)
   return (
     <>
-      <AttendanceDaySummary summary={data} timezone={timezone} t={t} />
+      <AttendanceDaySummary summary={data} timezone={timezone} t={t} onAddBreak={() => onAction({ mode: 'add', employeeId, day, type: 'PAUSE' })} />
       {error ? (
         <p className='text-sm text-muted-foreground' data-testid='summary-unavailable'>{t('clock.summary.unavailable')}</p>
       ) : null}
@@ -421,7 +421,7 @@ function ManagerAttendanceSection({
         <DayStepper id='attendance-day' value={selectedDay} today={today} onChange={setSelectedDay} />
       </div>
 
-      <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} />
+      <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} onAction={setEntryTarget} />
 
       {attendanceError ? (
         <Alert variant='destructive'>

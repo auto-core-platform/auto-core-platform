@@ -398,13 +398,14 @@ export function usePunchEmployeeClock() {
   })
 }
 
-export function useCreateAttendanceShift() {
+/** Manager entries written as several events at once; also refetch on failure, the day may have changed. */
+function useAttendanceBatchMutation<TPayload>(path: 'break' | 'shift') {
   const queryClient = useQueryClient()
 
-  return useMutation<PunchResponse, HrApiError, CreateAttendanceShiftPayload>({
-    mutationKey: ['hr', 'attendance-shift'],
+  return useMutation<PunchResponse, HrApiError, TPayload>({
+    mutationKey: ['hr', `attendance-${path}`],
     mutationFn: async (payload) => {
-      const response = await fetchWithAuth(`${HR_API}/attendance/shift`, {
+      const response = await fetchWithAuth(`${HR_API}/attendance/${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -414,6 +415,14 @@ export function useCreateAttendanceShift() {
     onSuccess: () => invalidateHrQueries(queryClient),
     onError: () => invalidateHrQueries(queryClient),
   })
+}
+
+export function useCreateAttendanceBreak() {
+  return useAttendanceBatchMutation<components['schemas']['CreateHrAttendanceBreakDto']>('break')
+}
+
+export function useCreateAttendanceShift() {
+  return useAttendanceBatchMutation<CreateAttendanceShiftPayload>('shift')
 }
 
 function useAttendanceEventMutation<TPayload>(action: 'cancel' | 'correct') {
