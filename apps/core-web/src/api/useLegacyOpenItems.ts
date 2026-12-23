@@ -46,8 +46,7 @@ export function buildLegacyOpenItemQuery(filter: LegacyOpenItemFilter, page?: nu
   return params.toString()
 }
 
-async function getLegacyOpenItemJson<T>(path: string): Promise<T> {
-  const response = await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}${path}`)
+async function readLegacyOpenItemJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
     await throwHttpError(response, i18n.t('finance:legacyOpenItems.loadFailed'))
   }
@@ -59,7 +58,8 @@ export function useLegacyOpenItems(filter: LegacyOpenItemFilter, page: number, e
     queryKey: legacyOpenItemKeys.list(filter, page),
     enabled,
     placeholderData: keepPreviousData,
-    queryFn: () => getLegacyOpenItemJson(`?${buildLegacyOpenItemQuery(filter, page)}`),
+    queryFn: async () =>
+      readLegacyOpenItemJson(await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}?${buildLegacyOpenItemQuery(filter, page)}`)),
   })
 }
 
@@ -69,7 +69,10 @@ export function useLegacyOpenItemCustomers(filter: LegacyOpenItemFilter, page: n
     queryKey: legacyOpenItemKeys.customers(filter, page),
     enabled,
     placeholderData: keepPreviousData,
-    queryFn: () => getLegacyOpenItemJson(`/customers?${buildLegacyOpenItemQuery(filter, page)}`),
+    queryFn: async () =>
+      readLegacyOpenItemJson(
+        await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}/customers?${buildLegacyOpenItemQuery(filter, page)}`),
+      ),
   })
 }
 
@@ -85,7 +88,10 @@ export function useLegacyOpenItemCustomerOptions(
   return useQuery<LegacyOpenItemCustomerOptions>({
     queryKey: legacyOpenItemKeys.customerOptions(queryString),
     enabled,
-    queryFn: () => getLegacyOpenItemJson(`/customer-options${queryString ? `?${queryString}` : ''}`),
+    queryFn: async () => {
+      const suffix = queryString ? `?${queryString}` : ''
+      return readLegacyOpenItemJson(await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}/customer-options${suffix}`))
+    },
   })
 }
 

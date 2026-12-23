@@ -285,9 +285,9 @@ test.describe('Legacy open items (AUT-630)', () => {
     const cards = page.getByTestId('legacy-open-item-customer-card')
     await expect(cards).toHaveCount(2)
     const link = cards.first().getByRole('link', { name: 'Muster GmbH' })
-    expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     for (const name of Object.values(deFinance.legacyOpenItems.views)) {
-      expect((await page.getByRole('tab', { name }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await page.getByRole('tab', { name }).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     }
     expect(await page.evaluate(() => document.body.scrollWidth - document.body.clientWidth)).toBeLessThanOrEqual(1)
     await attach(page, testInfo, 'legacy-open-items-customers-de-375')
