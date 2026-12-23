@@ -98,6 +98,14 @@ function isRefused(sync: CheckInDraftSync, snapshot: CheckInDraftSnapshot): bool
   return sync.refused !== null && snapshotsEqual(sync.refused, snapshot)
 }
 
+/** One error per refused draft, however often a photo upload tries it again. */
+function isRepeatedRefusal(sync: CheckInDraftSync, error: unknown): boolean {
+  if (!isRefusedForGood(error) || !sync.refused) return false
+  const repeated = sync.refusalShown !== null && snapshotsEqual(sync.refusalShown, sync.refused)
+  sync.refusalShown = sync.refused
+  return repeated
+}
+
 function isOfflineQuotaError(error: unknown): boolean {
   return (error as { code?: string } | null)?.code === 'CHECK_IN_OFFLINE_QUOTA' || isQuotaExceededError(error)
 }
@@ -120,9 +128,10 @@ function useResendUnsentDraft({
   }, [draft])
 
   const sendUnsent = useCallback(() => {
-    if (syncRef.current.unsent && latestDraftRef.current) {
-      void triggerAutoSave(latestDraftRef.current, { immediate: true })
-    }
+    const latest = latestDraftRef.current
+    // A refused draft stays failed: triggering it again would only drop the warning before the tab closes.
+    if (!syncRef.current.unsent || !latest || isRefused(syncRef.current, latest)) return
+    void triggerAutoSave(latest, { immediate: true })
   }, [triggerAutoSave, syncRef])
   // A tick must not abort a save that is still running.
   useOnBackOnline(() => {
@@ -198,6 +207,7 @@ export function useCheckInDraftAutosave({
       const sync = syncRef.current
       acknowledgeSave(sync, sent, result)
       sync.refused = null
+      sync.refusalShown = null
       if (superseded) {
         sync.unsent = { baseRevision: sync.revision }
         return
@@ -276,6 +286,7 @@ export function useCheckInDraftAutosave({
         toast.error(t('checkIn.offline.quotaExceeded'))
         return
       }
+      if (isRepeatedRefusal(syncRef.current, error)) return
       const message = describeWorkshopCheckInError(error)
       toast.error(message)
       const code = resolveWorkshopCheckInErrorCode(error)
@@ -387,7 +398,7 @@ export function useCheckInDraftAutosave({
     if (!draft || readOnly) {
       return sync.revision
     }
-    await triggerAutoSave(draft, { immediate: true })
+    if (!isRefused(sync, draft)) await triggerAutoSave(draft, { immediate: true })
     // Undefined: the server does not hold this draft yet.
     return isStored(sync, draft) ? turn.revision(sync.revision) : undefined
   }, [draft, readOnly, triggerAutoSave, turn])
@@ -398,6 +409,7 @@ export function useCheckInDraftAutosave({
     takeRecord(sync, snapshot, revision)
     sync.unsent = null
     sync.refused = null
+    sync.refusalShown = null
     sync.unanswered.current = []
     draftRef.current = snapshot
     setDraft(snapshot)

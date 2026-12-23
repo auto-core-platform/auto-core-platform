@@ -22,6 +22,8 @@ export type CheckInDraftSync = {
   unanswered: { current: UnansweredDraft[] }
   /** The draft the server refused for good. It is not sent again until it changes. */
   refused: CheckInDraftSnapshot | null
+  /** The refused draft whose error the user has seen. */
+  refusalShown: CheckInDraftSnapshot | null
   /** The newer revision whose conflict was already reported. */
   reportedRevision: number | null
   /** Counts how often server values went into the draft: a save started before that must not be repeated. */
@@ -39,6 +41,7 @@ export function createDraftSync(): CheckInDraftSync {
     inFlight: null,
     unanswered: { current: [] },
     refused: null,
+    refusalShown: null,
     reportedRevision: null,
     merges: 0,
     hydrateFromServer: false,

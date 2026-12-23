@@ -566,6 +566,46 @@ describe('useCheckInDraftAutosave: the revision belongs to the record the draft 
     expect(await flush()).toBeUndefined()
   })
 
+  /** The browser asks before the tab closes. */
+  const warnsOnClose = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+
+  it('keeps the warning before closing the tab for as long as the draft is refused', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { result, flush } = await openDraft()
+      mutateAsync.mockRejectedValue(http(400))
+      act(() => result.current.patchDraft({ items_left: 'zu lang' }))
+      await act(() => vi.advanceTimersByTimeAsync(1_000))
+      expect(warnsOnClose()).toBe(true)
+
+      await act(() => vi.advanceTimersByTimeAsync(25_000))
+      expect(warnsOnClose()).toBe(true)
+      // Changing the step flushes the draft.
+      expect(await flush()).toBeUndefined()
+      expect(warnsOnClose()).toBe(true)
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('tries a refused draft again after each photo, but shows its error only once', async () => {
+    const { result, flush } = await openDraft()
+    mutateAsync.mockRejectedValue(http(400))
+    act(() => result.current.patchDraft({ items_left: 'zu lang' }))
+    await flush()
+    for (let photo = 1; photo <= 4; photo += 1) {
+      await act(async () => result.current.sendUnsent())
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1 + photo))
+    }
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(warnsOnClose()).toBe(true)
+
+    act(() => result.current.patchDraft({ items_left: 'auch zu lang' }))
+    await flush()
+    expect(toast.error).toHaveBeenCalledTimes(2)
+  })
+
   it('sends a refused draft once and shows one error, until the user changes it', async () => {
     // Before the hook starts its retry timer.
     vi.useFakeTimers({ shouldAdvanceTime: true })
