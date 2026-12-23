@@ -53,6 +53,14 @@ export class HrIdentityService {
     return employee;
   }
 
+  /** Who may read the month report of the whole team (hr.attendance.report.read). */
+  assertAttendanceReportReader(): void {
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    if (role !== 'OWNER' && role !== 'ADMIN' && role !== 'ACCOUNTING') {
+      throw new ForbiddenException('Attendance report access is required.');
+    }
+  }
+
   assertOwnerAdmin(): void {
     const role = this.tenantContext.getAuthenticatedUser()?.role;
     if (role !== 'OWNER' && role !== 'ADMIN') {

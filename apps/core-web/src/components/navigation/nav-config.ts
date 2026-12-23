@@ -66,6 +66,8 @@ export type NavItem = {
   icon: LucideIcon
   isVisible: (context: NavAccessContext) => boolean
   isActive: (pathname: string, search: string) => boolean
+  /** Another target for members who cannot open `to`. */
+  resolveTo?: (context: NavAccessContext) => string
 }
 
 export type NavGroup = {
@@ -468,7 +470,9 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.hr',
         to: APP_ROUTE_PATHS.hrEmployees,
         icon: Users,
-        isVisible: (context) => hasPermission(context, 'employee.read'),
+        isVisible: (context) => hasPermission(context, 'employee.read') || hasPermission(context, 'hr.attendance.report.read'),
+        // Without the employee list (ACCOUNTING), the module opens on the month report (AUT-3018).
+        resolveTo: (context) => (hasPermission(context, 'employee.read') ? APP_ROUTE_PATHS.hrEmployees : `${APP_ROUTE_PATHS.hrClock}?view=month`),
         isActive: prefixMatch('/hr'),
       },
       {
@@ -498,6 +502,11 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 /** The groups with at least one entry the user may see, in display order. Empty groups are dropped. */
 export function getVisibleNavGroups(context: NavAccessContext, groups: readonly NavGroup[] = NAV_GROUPS): NavGroup[] {
   return groups
-    .map((group) => ({ ...group, items: group.items.filter((item) => item.isVisible(context)) }))
+    .map((group) => ({
+      ...group,
+      items: group.items
+        .filter((item) => item.isVisible(context))
+        .map((item) => (item.resolveTo ? { ...item, to: item.resolveTo(context) } : item)),
+    }))
     .filter((group) => group.items.length > 0)
 }

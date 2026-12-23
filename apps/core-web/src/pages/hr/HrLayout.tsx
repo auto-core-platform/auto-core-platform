@@ -1,6 +1,8 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { cn } from '@/lib/utils'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -16,6 +18,9 @@ const hrTabKeys = [
 export default function HrLayout() {
   const { t } = useTranslation('hr')
   const { status, retry } = useLazyNamespaceBundleReady(['hr'])
+  const access = useAccess()
+  // No tab that only leads to "no access" (ACCOUNTING has no employee list, AUT-3018).
+  const tabs = hrTabKeys.filter((tab) => tab.to !== 'employees' || can(access, 'employee.read'))
 
   if (status === 'loading') {
     return <PageLoader />
@@ -29,7 +34,7 @@ export default function HrLayout() {
       <PageHeader className='mb-0' title={t('layout.title')} />
 
       <nav aria-label={t('layout.sectionsAria')} className='flex gap-1 border-b border-border'>
-        {hrTabKeys.map((tab) => (
+        {tabs.map((tab) => (
           <NavLink
             key={tab.to}
             to={tab.to}

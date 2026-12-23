@@ -222,6 +222,11 @@ const DEFINITIONS = [
   ],
   ['hr.attendance.read', 'Anwesenheit ansehen', 'View attendance'],
   [
+    'hr.attendance.report.read',
+    'Monatsauswertung ansehen',
+    'View attendance report',
+  ],
+  [
     'hr.availability.read',
     'Personalverfügbarkeit ansehen',
     'View staff availability',

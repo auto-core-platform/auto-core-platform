@@ -469,7 +469,10 @@ None. Attendance, schedules, and leave are not invoices and do not touch `lock_d
 |------|-----------|---------------|-----------|----------------|-----------|------------|--------------|
 | OWNER / ADMIN | Full | Read/write | Yes (if linked) | Full | Yes | Full | Yes |
 | SALES | Roster write; HR fields read-only | Read only | Yes | No | Yes | Read | No |
+| ACCOUNTING | No | No | Read only | Month report and CSV, read only | Own bookings | No | No |
 | TECH | No (mechanic shell) | No | Yes | No | API only | No | No |
+
+Decision 2026-12-20 (AUT-3018): ACCOUNTING reads the team month report and its CSV for payroll (`hr.attendance.report.read`: `GET /api/hr/attendance`, `/attendance/day-totals`, `/attendance/report-context`). Punching, correcting and the other team attendance reads stay OWNER/ADMIN.
 
 ---
 

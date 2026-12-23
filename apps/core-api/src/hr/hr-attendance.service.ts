@@ -27,6 +27,7 @@ import {
   QueryHrAttendanceDto,
   QueryHrAttendanceSummaryDto,
   AttendanceDayTotalsDto,
+  AttendanceReportContextDto,
 } from './dto/hr-attendance.dto.js';
 import {
   AttendanceDaySummaryDto,
@@ -419,6 +420,28 @@ export class HrAttendanceService {
     return this.getClockForEmployee(employee.id, tenantId, timezone);
   }
 
+  /** What the month report needs besides the events: tenant time zone and employee names, nothing else of the roster. */
+  async getAttendanceReportContext(): Promise<AttendanceReportContextDto> {
+    this.identity.assertAttendanceReportReader();
+    const tenantId = await this.tenantContext.getTenantId();
+    const [timezone, employees] = await Promise.all([
+      loadAttendanceTimezone(this.prisma, tenantId),
+      this.prisma.employee.findMany({
+        where: { tenant_id: tenantId },
+        orderBy: { name: 'asc' },
+        select: { id: true, name: true, is_active: true },
+      }),
+    ]);
+    return {
+      timezone,
+      employees: employees.map(({ id, name, is_active }) => ({
+        id,
+        name,
+        isActive: is_active,
+      })),
+    };
+  }
+
   async getAttendanceSummary(
     query: QueryHrAttendanceSummaryDto,
   ): Promise<AttendanceDaySummaryDto> {
@@ -482,7 +505,7 @@ export class HrAttendanceService {
   async getAttendanceDayTotals(
     query: QueryHrAttendanceDto,
   ): Promise<AttendanceDayTotalsDto[]> {
-    this.identity.assertOwnerAdmin();
+    this.identity.assertAttendanceReportReader();
     const tenantId = await this.tenantContext.getTenantId();
     const timezone = await loadAttendanceTimezone(
       this.prisma,
@@ -582,7 +605,7 @@ export class HrAttendanceService {
   async getAttendance(
     query: QueryHrAttendanceDto,
   ): Promise<AttendanceEventResponseDto[]> {
-    this.identity.assertOwnerAdmin();
+    this.identity.assertAttendanceReportReader();
     const tenantId = await this.tenantContext.getTenantId();
     const timezone = await loadAttendanceTimezone(
       this.prisma,

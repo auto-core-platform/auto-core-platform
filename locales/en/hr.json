@@ -361,6 +361,7 @@
       "title": "Monthly report",
       "hintLabel": "Monthly report hint",
       "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to open the day for correction. The CSV export has every day per employee with a total row. Shifts across midnight are counted per calendar day.",
+      "infoReadOnly": "Incomplete days (no clock-out or closed automatically) are marked in red. The CSV export lists every day per employee with a total row. Night shifts over midnight are counted per calendar day.",
       "export": "Export CSV",
       "workDays": "Work days",
       "incompleteDays": "Incomplete",

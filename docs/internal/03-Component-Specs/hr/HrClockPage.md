@@ -95,6 +95,8 @@ Icons: `lucide-react` only (`LogIn`, `Pause`, `Stethoscope`, `LogOut`).
 
 Empty state if `/api/hr/me` is 403: Card "No employee record linked" + link to HR Employees / Settings Team.
 
+ACCOUNTING (`hr.attendance.report.read` without `hr.attendance.read`): the page is `AttendanceReportView`, only the month report and CSV. No punch bar, no day view, names are plain text; names and time zone come from `GET /api/hr/attendance/report-context`. The HR sidebar entry opens `/hr/clock?view=month`, and the Employees tab is hidden without `employee.read`.
+
 ## HrLeavePage
 
 - **Top-right:** remaining chip `Remaining: {n} min` with an optional approximate day value + `+ Leave`.

@@ -50,6 +50,7 @@ describe('HrAttendanceService', () => {
   let identity: {
     resolveMe: jest.Mock;
     assertOwnerAdmin: jest.Mock;
+    assertAttendanceReportReader: jest.Mock;
   };
   let tenantContext: {
     getTenantId: jest.Mock;
@@ -100,6 +101,7 @@ describe('HrAttendanceService', () => {
         annual_leave_minutes: 12875,
       }),
       assertOwnerAdmin: jest.fn(),
+      assertAttendanceReportReader: jest.fn(),
     };
     tenantContext = {
       getTenantId: jest.fn().mockResolvedValue('tenant-1'),
@@ -1355,8 +1357,8 @@ describe('HrAttendanceService', () => {
       expect(prisma.attendanceEvent.findMany).not.toHaveBeenCalled();
     });
 
-    it('is manager-only', async () => {
-      identity.assertOwnerAdmin.mockImplementation(() => {
+    it('is limited to report readers', async () => {
+      identity.assertAttendanceReportReader.mockImplementation(() => {
         throw new ForbiddenException();
       });
       await expect(
@@ -1684,7 +1686,7 @@ describe('HrAttendanceService', () => {
         employeeId: 'emp-1',
       });
 
-      expect(identity.assertOwnerAdmin).toHaveBeenCalled();
+      expect(identity.assertAttendanceReportReader).toHaveBeenCalled();
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('evt-1');
     });

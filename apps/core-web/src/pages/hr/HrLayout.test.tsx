@@ -13,7 +13,7 @@ import HrLayout from './HrLayout'
 
 registerGermanUiForTests()
 
-const access = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'TECH' }))
+const access = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'TECH' | 'ACCOUNTING' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(access.role) }))
 
 afterEach(cleanup)
@@ -54,6 +54,16 @@ describe('HrLayout', () => {
     expect(screen.getByRole('link', { name: deHr.layout.tabs.employees })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: deHr.layout.tabs.clock })).not.toHaveAttribute('aria-current', 'page')
     expect(screen.getByText('Employees route content')).toBeInTheDocument()
+  })
+
+  it('AUT-3018: hides the employee tab from ACCOUNTING', () => {
+    access.role = 'ACCOUNTING'
+    renderHrRoutes('/hr/clock')
+
+    expect(screen.queryByRole('link', { name: deHr.layout.tabs.employees })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: deHr.layout.tabs.clock })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: deHr.layout.tabs.leave })).toBeInTheDocument()
+    access.role = 'ADMIN'
   })
 
   it('redirects the HR index to employees', () => {

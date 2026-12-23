@@ -70,6 +70,8 @@ const CAMPAIGNS = '/vehicles/open-campaigns'
 const KPI = '/workshop/reports/kpis'
 const ESTIMATES = '/workshop/estimates'
 const HR = '/hr/employees'
+/** AUT-3018: without `employee.read` the HR entry opens the month report. */
+const HR_REPORT = '/hr/clock?view=month'
 const CREDIT_NOTES = '/finance/credit-notes'
 /** Follows the accounting_export.* permissions of the export tab; same roles as the readiness page. */
 const EXPORT_SETTINGS = '/settings/finance?subtab=accounting-export'
@@ -145,8 +147,8 @@ const ROLE_CASES: RoleCase[] = [
   { name: 'SALES, agent flag off', role: 'SALES', platformRole: null, agentFlag: false, gated: [TYRE_STORAGE, PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, PAYABLES] },
   { name: 'DEMO, agent flag on', role: 'DEMO', platformRole: null, agentFlag: true, gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, HR, PAYABLES] },
   { name: 'DEMO, agent flag off', role: 'DEMO', platformRole: null, agentFlag: false, gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, HR, PAYABLES] },
-  { name: 'ACCOUNTING, agent flag on', role: 'ACCOUNTING', platformRole: null, agentFlag: true, gated: [PURCHASE_BILLS, INVENTORY_COUNTS, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS] },
-  { name: 'ACCOUNTING, agent flag off', role: 'ACCOUNTING', platformRole: null, agentFlag: false, gated: [PURCHASE_BILLS, INVENTORY_COUNTS, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS] },
+  { name: 'ACCOUNTING, agent flag on', role: 'ACCOUNTING', platformRole: null, agentFlag: true, gated: [PURCHASE_BILLS, INVENTORY_COUNTS, HR_REPORT, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS] },
+  { name: 'ACCOUNTING, agent flag off', role: 'ACCOUNTING', platformRole: null, agentFlag: false, gated: [PURCHASE_BILLS, INVENTORY_COUNTS, HR_REPORT, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS] },
   { name: 'TECH, agent flag on', role: 'TECH', platformRole: null, agentFlag: true, gated: [] },
   { name: 'TECH, agent flag off', role: 'TECH', platformRole: null, agentFlag: false, gated: [] },
   {

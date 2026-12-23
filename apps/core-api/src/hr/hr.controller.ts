@@ -28,6 +28,7 @@ import {
   QueryHrAttendanceDto,
   QueryHrAttendanceSummaryDto,
   AttendanceDayTotalsDto,
+  AttendanceReportContextDto,
 } from './dto/hr-attendance.dto.js';
 import {
   AttendanceDaySummaryDto,
@@ -113,7 +114,7 @@ export class HrController {
   @Get('attendance')
   @ApiOperation({
     summary:
-      'Get team attendance event log for date range (OWNER/ADMIN only, max 31 days)',
+      'Get team attendance event log for date range (OWNER/ADMIN/ACCOUNTING, max 31 days)',
   })
   @ApiResponse({ status: 200, type: [AttendanceEventResponseDto] })
   async getAttendance(
@@ -125,13 +126,23 @@ export class HrController {
   @Get('attendance/day-totals')
   @ApiOperation({
     summary:
-      'Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN only, max 31 days)',
+      'Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN/ACCOUNTING, max 31 days)',
   })
   @ApiResponse({ status: 200, type: [AttendanceDayTotalsDto] })
   async attendanceDayTotals(
     @Query() query: QueryHrAttendanceDto,
   ): Promise<AttendanceDayTotalsDto[]> {
     return this.attendance.getAttendanceDayTotals(query);
+  }
+
+  @Get('attendance/report-context')
+  @ApiOperation({
+    summary:
+      'Get the tenant time zone and employee names of the month report (OWNER/ADMIN/ACCOUNTING)',
+  })
+  @ApiResponse({ status: 200, type: AttendanceReportContextDto })
+  async attendanceReportContext(): Promise<AttendanceReportContextDto> {
+    return this.attendance.getAttendanceReportContext();
   }
 
   @Get('attendance/summary')

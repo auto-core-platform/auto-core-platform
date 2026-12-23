@@ -4,7 +4,6 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 
-import { useEmployees } from '@/api/employees'
 import { useHrAttendance, useHrAttendanceDayTotals } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -30,8 +29,12 @@ import { useSearchParamValue } from '@/pages/hr/clock-url-state'
 type MonthAttendanceSectionProps = {
   today: string
   timezone: string
+  /** Active employees: each gets a row, also without entries. */
   employeeNames: ReadonlyMap<string, string>
-  onOpenDay: (employeeId: string, day: string) => void
+  /** Everyone, former employees included, to name their rows. */
+  knownNames: ReadonlyMap<string, string>
+  /** Jumps to the day view of one person; left out for readers without a day view, whose names are plain text. */
+  onOpenDay?: (employeeId: string, day: string) => void
 }
 
 function monthRange(month: string) {
@@ -67,6 +70,19 @@ function MonthSwitcher({ month, currentMonth, onChange }: { month: string; curre
   )
 }
 
+function EmployeeName({ row, onOpenDay, firstDayOf }: {
+  row: MonthEmployeeRow
+  onOpenDay: MonthAttendanceSectionProps['onOpenDay']
+  firstDayOf: (row: MonthEmployeeRow) => string
+}) {
+  if (!onOpenDay) return <span>{row.name}</span>
+  return (
+    <Button type='button' variant='link' className='h-auto min-h-11 p-0' onClick={() => onOpenDay(row.employeeId, firstDayOf(row))}>
+      {row.name}
+    </Button>
+  )
+}
+
 function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionProps['onOpenDay'], firstDayOf: (row: MonthEmployeeRow) => string) {
   return useMemo<ColumnDef<MonthEmployeeRow>[]>(() => {
     const minutes = (key: 'workMinutes' | 'pauseMinutes' | 'doctorMinutes', label: string, mobile?: 'subtitle' | 'details'): ColumnDef<MonthEmployeeRow> => ({
@@ -88,11 +104,7 @@ function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionPr
         accessorKey: 'name',
         meta: { label: t('clock.columns.employee'), mobile: 'title' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.employee')} />,
-        cell: ({ row }) => (
-          <Button type='button' variant='link' className='h-auto min-h-11 p-0' onClick={() => onOpenDay(row.original.employeeId, firstDayOf(row.original))}>
-            {row.original.name}
-          </Button>
-        ),
+        cell: ({ row }) => <EmployeeName row={row.original} onOpenDay={onOpenDay} firstDayOf={firstDayOf} />,
       },
       minutes('workMinutes', t('clock.summary.work'), 'subtitle'),
       minutes('pauseMinutes', t('clock.summary.pause'), 'details'),
@@ -131,7 +143,7 @@ function useMonthData(from: string, to: string) {
 }
 
 /** Month overview for payroll: one row per employee with work, break and doctor totals and incomplete days; CSV has every day. */
-export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenDay }: MonthAttendanceSectionProps) {
+export function MonthAttendanceSection({ today, timezone, employeeNames, knownNames, onOpenDay }: MonthAttendanceSectionProps) {
   const { t } = useTranslation('hr')
   const currentMonth = today.slice(0, 7)
   const [monthParam, setMonth] = useSearchParamValue('month')
@@ -140,8 +152,6 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
   const { events, totals, isLoading, error } = useMonthData(from, to)
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
 
-  const { data: allEmployees } = useEmployees({ includeInactive: true, fetchAll: true })
-  const knownNames = useMemo(() => new Map((allEmployees?.data ?? []).map((employee) => [employee.id, employee.name])), [allEmployees])
   const unknownName = t('clock.month.unknownEmployee')
 
   const rows = useMemo(
@@ -172,7 +182,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
         <div>
           <div className='flex items-center gap-2'>
             <h2 id='month-attendance-heading' className='text-lg font-semibold'>{t('clock.month.title')}</h2>
-            <InfoHint label={t('clock.month.hintLabel')}>{t('clock.month.info')}</InfoHint>
+            <InfoHint label={t('clock.month.hintLabel')}>{onOpenDay ? t('clock.month.info') : t('clock.month.infoReadOnly')}</InfoHint>
           </div>
         </div>
         <div className='flex flex-col gap-3 lg:items-end'>

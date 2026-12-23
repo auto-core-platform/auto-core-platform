@@ -25064,7 +25064,7 @@
             }
           }
         },
-        "summary": "Get team attendance event log for date range (OWNER/ADMIN only, max 31 days)",
+        "summary": "Get team attendance event log for date range (OWNER/ADMIN/ACCOUNTING, max 31 days)",
         "tags": [
           "HR"
         ]
@@ -25149,7 +25149,29 @@
             }
           }
         },
-        "summary": "Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN only, max 31 days)",
+        "summary": "Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN/ACCOUNTING, max 31 days)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/report-context": {
+      "get": {
+        "operationId": "HrController_attendanceReportContext",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceReportContextDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get the tenant time zone and employee names of the month report (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "HR"
         ]
@@ -72226,6 +72248,46 @@
           "pauseMinutes",
           "doctorMinutes",
           "incomplete"
+        ]
+      },
+      "AttendanceReportEmployeeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isActive"
+        ]
+      },
+      "AttendanceReportContextDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "example": "Europe/Vienna",
+            "description": "Tenant time zone of the report days"
+          },
+          "employees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceReportEmployeeDto"
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "employees"
         ]
       },
       "CreateHrAttendanceDto": {

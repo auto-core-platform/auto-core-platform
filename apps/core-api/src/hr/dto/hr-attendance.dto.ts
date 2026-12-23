@@ -174,3 +174,25 @@ export class AttendanceDayTotalsDto {
   })
   incomplete!: boolean;
 }
+
+export class AttendanceReportEmployeeDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty()
+  isActive!: boolean;
+}
+
+export class AttendanceReportContextDto {
+  @ApiProperty({
+    example: 'Europe/Vienna',
+    description: 'Tenant time zone of the report days',
+  })
+  timezone!: string;
+
+  @ApiProperty({ type: [AttendanceReportEmployeeDto] })
+  employees!: AttendanceReportEmployeeDto[];
+}
