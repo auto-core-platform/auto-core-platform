@@ -157,6 +157,22 @@ describe('classifyImportApplyError', () => {
     }
   });
 
+  it('keeps one coded 400 to its row and an uncoded 400 fatal (AUT-4305)', () => {
+    const coded = coerceWriteRowToDomainError(
+      new BadRequestException({
+        code: 'STOCK_QUANTITY_NOT_WHOLE',
+        message: 'whole numbers only',
+      }),
+    );
+    expect(classifyImportApplyError(coded)).toBe('row');
+    expect(toRowApplyError(coded).code).toBe('STOCK_QUANTITY_NOT_WHOLE');
+    expect(
+      classifyImportApplyError(
+        coerceWriteRowToDomainError(new BadRequestException('plain text')),
+      ),
+    ).toBe('fatal');
+  });
+
   it('classifies lease loss and fatal errors', () => {
     expect(classifyImportApplyError(new ImportWorkerLeaseLostError())).toBe(
       'lease_lost',

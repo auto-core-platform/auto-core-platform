@@ -1,6 +1,7 @@
 import request from 'supertest';
 import {
   createVehicleStockSuite,
+  creditInvoiceInFull,
   disposeVehicleStockSuite,
   vin,
 } from './helpers/vehicle-stock-suite.js';
@@ -44,30 +45,6 @@ describe('Vehicle sale reversal after a full credit note (e2e)', () => {
     };
   }
 
-  async function fullCredit(invoiceId: string) {
-    const committed = await suite.prisma.invoice.findFirstOrThrow({
-      where: { id: invoiceId },
-      select: { date: true },
-    });
-    const credit = await request(http())
-      .post(`/api/invoices/${invoiceId}/credit-notes`)
-      .set('Authorization', auth())
-      .send({
-        date: committed.date.toISOString().slice(0, 10),
-        reason: 'Rücktritt',
-        mode: 'FULL',
-      })
-      .expect(201);
-    await request(http())
-      .post(`/api/credit-notes/${credit.body.id}/finalize`)
-      .set('Authorization', auth())
-      .send({
-        expectedVersion: 1,
-        idempotencyKey: `aut-2946-${invoiceId}`,
-      })
-      .expect(201);
-  }
-
   let vehicleId = '';
   let first = { saleId: '', invoiceId: '' };
   const snapshot = async () =>
@@ -102,7 +79,7 @@ describe('Vehicle sale reversal after a full credit note (e2e)', () => {
   });
 
   it('takes the vehicle back into stock at the original cost basis after a full credit', async () => {
-    await fullCredit(first.invoiceId);
+    await creditInvoiceInFull(suite, first.invoiceId);
     const offered = await request(http())
       .get(`/api/vehicle-sales/${first.saleId}/reversal`)
       .set('Authorization', auth())

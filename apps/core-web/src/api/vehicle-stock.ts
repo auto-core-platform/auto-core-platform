@@ -2,6 +2,7 @@ import { cardRequestInit, type CardRequestOptions } from '@/api/card-request-tim
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
+import { refreshReceivables } from '@/api/receivables-refresh'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
@@ -57,6 +58,7 @@ export const vehicleStockKeys = {
   detail: (id: string) => [...vehicleStockKeys.all, 'detail', id] as const,
   purchases: () => [...vehicleStockKeys.all, 'purchases'] as const,
   purchase: (id: string) => [...vehicleStockKeys.purchases(), id] as const,
+  purchaseReversal: (id: string) => [...vehicleStockKeys.purchases(), id, 'reversal'] as const,
   sale: (id: string) => [...vehicleStockKeys.all, 'sales', id] as const,
   saleReversal: (id: string) => [...vehicleStockKeys.all, 'sales', id, 'reversal'] as const,
   stockAgeReport: (filters: VehicleStockAgeReportFilters) =>
@@ -677,11 +679,11 @@ export function useCreateVehiclePurchase() {
   })
 }
 
-export function useUpdateVehiclePurchase(id: string) {
+export function useUpdateVehiclePurchase() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'purchase', 'update'],
-    mutationFn: async (data: PatchVehiclePurchaseInput) => {
+    mutationFn: async ({ id, data }: { id: string; data: PatchVehiclePurchaseInput }) => {
       const response = await fetchWithAuth(`/api/vehicle-purchases/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -733,6 +735,41 @@ export function useDeleteVehiclePurchase() {
       return id
     },
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
+    },
+  })
+}
+
+export type VehiclePurchaseReversalStatus = components['schemas']['VehiclePurchaseReversalStatusDto']
+
+/** Whether a received purchase may be cancelled, and why not (AUT-3576). */
+export function useVehiclePurchaseReversal(purchaseId: string, enabled: boolean) {
+  return useQuery<VehiclePurchaseReversalStatus>({
+    // Below the vehicle-stock root: stock and sale mutations refresh it.
+    queryKey: vehicleStockKeys.purchaseReversal(purchaseId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`/api/vehicle-purchases/${purchaseId}/reversal`)
+      if (!response.ok) await parseError(response, 'Failed to check the purchase cancellation')
+      return response.json() as Promise<VehiclePurchaseReversalStatus>
+    },
+    enabled,
+  })
+}
+
+export function useReverseVehiclePurchase() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'purchase', 'reverse'],
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      const response = await fetchWithAuth(`/api/vehicle-purchases/${id}/reverse`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      })
+      if (!response.ok) await parseError(response, 'Failed to cancel vehicle purchase')
+      return response.json() as Promise<VehiclePurchaseReversalStatus>
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
     },
   })
@@ -821,6 +858,7 @@ export function useReverseVehicleSale() {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
+      refreshReceivables(queryClient)
     },
   })
 }

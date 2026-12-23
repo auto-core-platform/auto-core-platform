@@ -534,14 +534,14 @@ describe('TyreSetDetailPage', () => {
 describe('TyreSetDetailPage label QR (AUT-1136)', () => {
   it('prints the QR and the 8-character code only with the flag on', () => {
     state.qrEnabled = true
-    const { container, unmount } = renderPage()
-    expect(container.querySelector('.tyre-set-print-tag svg[data-qr-url]')).not.toBeNull()
+    const { unmount } = renderPage()
+    expect(document.querySelector('.tyre-set-print-tag svg[data-qr-url]')).not.toBeNull()
     expect(screen.getAllByTestId('tyre-label-code')[0]).toHaveTextContent('SET1')
     unmount()
 
     state.qrEnabled = false
-    const off = renderPage()
-    expect(off.container.querySelector('.tyre-set-print-tag svg')).toBeNull()
+    renderPage()
+    expect(document.querySelector('.tyre-set-print-tag svg')).toBeNull()
     expect(screen.queryByTestId('tyre-label-code')).not.toBeInTheDocument()
   })
 })

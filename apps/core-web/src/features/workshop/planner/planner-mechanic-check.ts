@@ -1,7 +1,7 @@
 import type { components } from '@/api/generated/openapi'
 import type { PlannerBooking } from '@/api/workshop'
 import { leaveWindowOnDate } from './planner-away'
-import { addLocalDays, formatLocalDate, localDateRangeToUtc } from './planner-time'
+import { addLocalDays, eachLocalDateInRange, formatLocalDate, localDateRangeToUtc } from './planner-time'
 import { findOverlappingBooking } from './usePlannerScheduledOrder'
 
 type PlannerEmployeeAway = components['schemas']['PlannerEmployeeAwayDto']
@@ -30,6 +30,24 @@ export function findMechanicAway(
       return startMs < win.end && endMs > win.start
     }) ?? null
   )
+}
+
+/** First absence of the mechanic that overlaps the window on any of its local days; an open end checks the start day. */
+export function findMechanicAwayInWindow(
+  employeesAway: PlannerEmployeeAway[],
+  mechanicId: string | null | undefined,
+  window: { startAt: string; endAt: string; timezone: string },
+): PlannerEmployeeAway | null {
+  const { startAt, endAt, timezone } = window
+  const own = employeesAway.filter((away) => away.employeeId === mechanicId)
+  if (!startAt || own.length === 0) return null
+  const first = formatLocalDate(new Date(startAt), timezone)
+  const last = endAt && new Date(endAt) > new Date(startAt) ? formatLocalDate(new Date(new Date(endAt).getTime() - 1), timezone) : first
+  for (const date of eachLocalDateInRange(first, addLocalDays(last, 1))) {
+    const away = findMechanicAway(own, mechanicId, date, window)
+    if (away) return away
+  }
+  return null
 }
 
 /** Order number of another booking of the mechanic that overlaps the window, shared by the create sheet and drag & drop. */

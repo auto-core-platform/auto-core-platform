@@ -2,6 +2,7 @@ import { accessForRole } from '@/access/test-access'
 import * as React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
 import type { MeSite } from '@/api/sites'
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
   useAuthSession: vi.fn(),
   useMySites: vi.fn(),
+  useSiteSetup: vi.fn(),
 }))
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
@@ -32,6 +34,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
 vi.mock('@/api/sites', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/sites')>()),
   useMySites: () => mocks.useMySites(),
+  useSiteSetup: () => mocks.useSiteSetup(),
   useSetActiveSite: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }))
 vi.mock('@/features/realtime/RealtimeDashboardSyncProvider', () => ({
@@ -54,18 +57,20 @@ function WorkOrderList({ onRequest }: { onRequest: () => void }) {
 
 function renderGate(activeSiteId: string | null, onRequest = vi.fn(), onPickSite = vi.fn()) {
   return render(
-    <ActiveSiteGateProvider
-      activeSiteId={activeSiteId}
-      sites={SITES}
-      sitesLoading={false}
-      sitesFailed={false}
-      onPickSite={onPickSite}
-      onRetrySites={vi.fn()}
-    >
-      <ActiveSiteOutlet>
-        <WorkOrderList onRequest={onRequest} />
-      </ActiveSiteOutlet>
-    </ActiveSiteGateProvider>,
+    <MemoryRouter>
+      <ActiveSiteGateProvider
+        activeSiteId={activeSiteId}
+        sites={SITES}
+        sitesLoading={false}
+        sitesFailed={false}
+        onPickSite={onPickSite}
+        onRetrySites={vi.fn()}
+      >
+        <ActiveSiteOutlet>
+          <WorkOrderList onRequest={onRequest} />
+        </ActiveSiteOutlet>
+      </ActiveSiteGateProvider>
+    </MemoryRouter>,
   )
 }
 
@@ -120,11 +125,13 @@ describe('ActiveSiteGate (AUT-979)', () => {
 
   it('keeps a site-optional page after a 422 ACTIVE_SITE_REQUIRED (AUT-3393)', async () => {
     render(
-      <ActiveSiteGateProvider activeSiteId={null} sites={[]} sitesLoading={false} sitesFailed={false} onPickSite={vi.fn()} onRetrySites={vi.fn()}>
-        <ActiveSiteOutlet siteOptional>
-          <WorkOrderList onRequest={vi.fn()} />
-        </ActiveSiteOutlet>
-      </ActiveSiteGateProvider>,
+      <MemoryRouter initialEntries={['/settings/team']}>
+        <ActiveSiteGateProvider activeSiteId={null} sites={[]} sitesLoading={false} sitesFailed={false} onPickSite={vi.fn()} onRetrySites={vi.fn()}>
+          <ActiveSiteOutlet siteOptional>
+            <WorkOrderList onRequest={vi.fn()} />
+          </ActiveSiteOutlet>
+        </ActiveSiteGateProvider>
+      </MemoryRouter>,
     )
 
     await answerActiveSiteRequired({ code: 'ACTIVE_SITE_REQUIRED' })
@@ -161,6 +168,73 @@ describe('ActiveSiteGate (AUT-979)', () => {
     expect(screen.queryByRole('heading', { name: 'Standort wählen' })).not.toBeInTheDocument()
   })
 
+  // AUT-3224: the pages that set a tenant up stay, every other page is never mounted.
+  it.each([
+    ['/settings', true],
+    ['/settings/sites', true],
+    ['/settings/legal-entities/le-1/bank', true],
+    ['/settings/brands', true],
+    ['/settings/bays', false],
+    ['/settings/hours', false],
+    ['/settings/locations', false],
+    ['/settings/online-booking', false],
+    ['/settings/audit-logs', false],
+    ['/hr/leave', false],
+    ['/hr/employees', true],
+    ['/platform/tenants', true],
+    ['/settings-export', false],
+    ['/dashboard', false],
+  ])('without any site, %s keeps the page: %s', (path, keepsPage) => {
+    mocks.useSiteSetup.mockReturnValue({ data: undefined, isError: false, refetch: vi.fn() })
+    const onRequest = vi.fn()
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <ActiveSiteGateProvider
+          activeSiteId={null}
+          sites={[]}
+          sitesLoading={false}
+          sitesFailed={false}
+          onPickSite={vi.fn()}
+          onRetrySites={vi.fn()}
+        >
+          <ActiveSiteOutlet>
+            <WorkOrderList onRequest={onRequest} />
+          </ActiveSiteOutlet>
+        </ActiveSiteGateProvider>
+      </MemoryRouter>,
+    )
+
+    expect(onRequest).toHaveBeenCalledTimes(keepsPage ? 1 : 0)
+  })
+
+  // AUT-3224: an unforeseen 422 ends on the same entry, but never takes the pages that create the first site.
+  it.each([
+    ['/settings/brands', false],
+    ['/settings/sites', true],
+  ])('after a 422 without any site, %s keeps the page: %s', async (path, keepsPage) => {
+    mocks.useSiteSetup.mockReturnValue({ data: undefined, isError: false, refetch: vi.fn() })
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <ActiveSiteGateProvider
+          activeSiteId={null}
+          sites={[]}
+          sitesLoading={false}
+          sitesFailed={false}
+          onPickSite={vi.fn()}
+          onRetrySites={vi.fn()}
+        >
+          <ActiveSiteOutlet>
+            <WorkOrderList onRequest={vi.fn()} />
+          </ActiveSiteOutlet>
+        </ActiveSiteGateProvider>
+      </MemoryRouter>,
+    )
+
+    await answerActiveSiteRequired({ code: 'ACTIVE_SITE_REQUIRED', error: 'Unprocessable Entity' })
+
+    await waitFor(() => expect(screen.queryByTestId('wo-list-skeleton') !== null).toBe(keepsPage))
+  })
+
   describe('in the app shell', () => {
     beforeEach(() => {
       mocks.useAuth.mockReturnValue({
@@ -179,6 +253,11 @@ describe('ActiveSiteGate (AUT-979)', () => {
         },
       })
       mocks.useMySites.mockReturnValue({ data: [], isLoading: false, isError: false, refetch: vi.fn() })
+      mocks.useSiteSetup.mockReturnValue({
+        data: { hasSite: true, hasLegalEntity: true, contacts: [] },
+        isError: false,
+        refetch: vi.fn(),
+      })
     })
 
     // Review finding: the picker replaced the whole shell, so a user without sites lost sign-out and tenant switch.

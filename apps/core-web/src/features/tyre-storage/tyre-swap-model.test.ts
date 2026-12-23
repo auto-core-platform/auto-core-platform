@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TyreSet } from '@/api/tyre-storage'
 import {
-  buildCheckInBody,
-  buildCheckOutBody,
-  buildCreateBody,
+  buildSwapBody,
   isSwapValid,
   NEW_SET,
   oppositeSeason,
@@ -52,20 +50,18 @@ describe('tyre swap model', () => {
     expect(isSwapValid({ ...draft, incomingId: 'x', season: '', label: '' })).toBe(true)
   })
 
-  it('links all three bodies to the order and sends the odometer once as a number', () => {
-    expect(buildCheckOutBody(draft, ctx)).toEqual({ workshopOrderId: 'wo', odometer: 88000 })
-    expect(buildCheckInBody(draft, ctx)).toEqual({ workshopOrderId: 'wo', odometer: 88000, locationId: 'rack', binLabel: 'A3' })
-    expect(buildCreateBody(draft, ctx)).toEqual({
-      workshopOrderId: 'wo', odometer: 88000, locationId: 'rack', binLabel: 'A3',
-      customerId: 'c', vehicleId: 'v', label: 'Sommer W-1', season: 'SUMMER', tyreCount: 4,
+  it('sends both steps in one body with the odometer as a number and either a new or a known set', () => {
+    const shared = { workshopOrderId: 'wo', outgoingId: 'out', odometer: 88000, locationId: 'rack', binLabel: 'A3' }
+    expect(buildSwapBody(draft, ctx)).toEqual({
+      ...shared,
+      newSet: { customerId: 'c', vehicleId: 'v', label: 'Sommer W-1', season: 'SUMMER', tyreCount: 4 },
     })
+    expect(buildSwapBody({ ...draft, incomingId: 'in' }, ctx)).toEqual({ ...shared, incomingId: 'in' })
   })
 
-  it('sends a picked rim type with the incoming set and nothing without a pick', () => {
-    expect(buildCheckInBody({ ...draft, rimType: 'STEEL' }, ctx).rimType).toBe('STEEL')
-    expect(buildCreateBody({ ...draft, rimType: 'ALLOY' }, ctx).rimType).toBe('ALLOY')
-    expect(buildCheckInBody(draft, ctx).rimType).toBeUndefined()
-    expect(buildCreateBody(draft, ctx).rimType).toBeUndefined()
-    expect(buildCheckOutBody({ ...draft, rimType: 'ALLOY' }, ctx)).not.toHaveProperty('rimType')
+  it('sends a picked rim type with the swap and nothing without a pick', () => {
+    expect(buildSwapBody({ ...draft, rimType: 'STEEL', incomingId: 'in' }, ctx).rimType).toBe('STEEL')
+    expect(buildSwapBody({ ...draft, rimType: 'ALLOY' }, ctx).rimType).toBe('ALLOY')
+    expect(buildSwapBody(draft, ctx).rimType).toBeUndefined()
   })
 })

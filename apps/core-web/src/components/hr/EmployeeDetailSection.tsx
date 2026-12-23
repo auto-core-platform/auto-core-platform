@@ -9,6 +9,8 @@ type EmployeeDetailSectionProps = {
   title: string
   dirty: boolean
   defaultOpen?: boolean
+  /** Mount the content only on first opening, so it loads nothing before. */
+  lazy?: boolean
   children: React.ReactNode
 }
 
@@ -18,10 +20,12 @@ export function EmployeeDetailSection({
   title,
   dirty,
   defaultOpen = false,
+  lazy = false,
   children,
 }: EmployeeDetailSectionProps) {
   const { t } = useTranslation('hr')
   const [open, setOpen] = React.useState(defaultOpen)
+  const [opened, setOpened] = React.useState(defaultOpen)
   const panelId = `employee-section-${id}`
 
   return (
@@ -31,7 +35,10 @@ export function EmployeeDetailSection({
           type='button'
           aria-expanded={open}
           aria-controls={panelId}
-          onClick={() => setOpen((current) => !current)}
+          onClick={() => {
+            setOpen((current) => !current)
+            setOpened(true)
+          }}
           className='flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-4 text-left text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
         >
           <span className='flex flex-wrap items-center gap-2'>
@@ -49,7 +56,7 @@ export function EmployeeDetailSection({
         </button>
       </h3>
       <div id={panelId} hidden={!open} className='space-y-4 border-t border-border p-4'>
-        {children}
+        {lazy && !opened ? null : children}
       </div>
     </section>
   )

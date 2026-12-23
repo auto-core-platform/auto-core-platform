@@ -36,29 +36,35 @@ async function loadContext(
         source_system: sourceSystem,
       },
     });
-  const [own, ops, parts, packages, items] = await Promise.all([
+  const [own, ops, parts, packages, versions, items] = await Promise.all([
     mappingsOf(ImportEntityType.LABOR_PACKAGE),
     mappingsOf(ImportEntityType.LABOR_OPERATION),
     mappingsOf(ImportEntityType.PART),
-    prisma.laborPackage.findMany({
-      where: { tenant_id: tenantId },
-      include: { versions: true },
-    }),
+    prisma.laborPackage.findMany({ where: { tenant_id: tenantId } }),
+    // Not as a relation of the packages: that binds every package id to one query (P2029).
+    prisma.laborPackageVersion.findMany({ where: { tenant_id: tenantId } }),
     prisma.laborPackageItem.findMany({ where: { tenant_id: tenantId } }),
   ]);
   const versionByKey = new Map<string, string>();
   const versionById = new Map<string, Record<string, unknown>>();
   const windowsByCode = new Map<string, PackageWindow[]>();
+  const versionsByPackageId = new Map<string, typeof versions>();
+  for (const version of versions) {
+    const list = versionsByPackageId.get(version.package_id) ?? [];
+    list.push(version);
+    versionsByPackageId.set(version.package_id, list);
+  }
   for (const pkg of packages) {
+    const packageVersions = versionsByPackageId.get(pkg.id) ?? [];
     windowsByCode.set(
       pkg.code.toLowerCase(),
-      pkg.versions.map((v) => ({
+      packageVersions.map((v) => ({
         version: v.version,
         valid_from: day(v.valid_from),
         valid_to: v.valid_to ? day(v.valid_to) : null,
       })),
     );
-    for (const v of pkg.versions) {
+    for (const v of packageVersions) {
       versionByKey.set(versionKey(pkg.code, v.version), v.id);
       versionById.set(v.id, {
         name: pkg.name,

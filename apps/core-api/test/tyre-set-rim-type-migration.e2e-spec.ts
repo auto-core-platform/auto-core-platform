@@ -14,7 +14,7 @@ import { createTyreSetOwner } from './tyre-set-owner-fixture.js';
 
 const MIGRATION_PATH = resolve(
   process.cwd(),
-  'prisma/migrations/20261223110000_aut4164_tyre_rim_type_optional/migration.sql',
+  'prisma/migrations/20261224100000_aut4164_tyre_rim_type_optional/migration.sql',
 );
 const updateStatement = readFileSync(MIGRATION_PATH, 'utf8').match(
   /UPDATE\s+"tyre_sets"[\s\S]+?;/,
