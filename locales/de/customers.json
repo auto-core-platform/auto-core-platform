@@ -302,6 +302,7 @@
     },
     "legacyOpenItems": "Vorsystem offen: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} überfällig)",
+    "legacyOpenItemsOldest": "Ältester Stand: {{date}}",
     "legacyOpenItemsDetail_one": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOpenItemsDetailMixed_one": "{{count}} Posten, davon {{overdue}} überfällig, ältester Stand {{date}}",

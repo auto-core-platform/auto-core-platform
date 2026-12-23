@@ -302,6 +302,7 @@
     },
     "legacyOpenItems": "Legacy open items: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} overdue)",
+    "legacyOpenItemsOldest": "Oldest as of {{date}}",
     "legacyOpenItemsDetail_one": "{{count}} item, {{overdue}} overdue, as of {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} items, {{overdue}} overdue, as of {{date}}",
     "legacyOpenItemsDetailMixed_one": "{{count}} item, {{overdue}} overdue, oldest as of {{date}}",

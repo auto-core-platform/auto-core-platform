@@ -809,6 +809,13 @@ test.describe('Legacy open items with two legal entities (AUT-2971)', () => {
     const badge = page.getByTestId('legacy-open-items-badge')
     await expect(badge).toHaveAttribute('title', detail)
     await expect(page.getByTestId('legacy-open-items-badge-detail')).toHaveText(detail)
+    const oldest = page.getByTestId('legacy-open-items-badge-oldest')
+    await expect(oldest).toHaveText('Ältester Stand: 29. Nov. 2026')
+    await expect(oldest).toBeVisible()
     await attach(page, testInfo, 'legacy-open-items-badge-oldest-date-de-1280')
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(oldest).toBeInViewport({ ratio: 1 })
+    expect((await oldest.boundingBox())?.height ?? 0).toBeLessThan(24)
   })
 })

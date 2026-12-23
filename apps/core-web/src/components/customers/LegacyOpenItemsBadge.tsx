@@ -22,7 +22,7 @@ export function LegacyOpenItemsBadge({ customerId }: { customerId: string }) {
     ? t('detail.legacyOpenItemsDetailMixed', values)
     : t('detail.legacyOpenItemsDetail', values)
   const amount = t('detail.legacyOpenItems', { amount: formatCurrency(net_open_amount, currency) })
-  return (
+  const badge = (
     <Link
       to={`/finance/legacy-open-items?customerId=${encodeURIComponent(customerId)}`}
       title={detail}
@@ -37,5 +37,15 @@ export function LegacyOpenItemsBadge({ customerId }: { customerId: string }) {
         {detail}
       </span>
     </Link>
+  )
+  if (!mixed_as_of) return badge
+  // Touch users see neither title nor screen reader text, so the oldest date gets its own line.
+  return (
+    <span className='inline-flex max-w-full flex-col items-start gap-1'>
+      {badge}
+      <span className='whitespace-nowrap text-xs' data-testid='legacy-open-items-badge-oldest'>
+        {t('detail.legacyOpenItemsOldest', { date: values.date })}
+      </span>
+    </span>
   )
 }
