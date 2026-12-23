@@ -1282,6 +1282,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION',
   'IMPORT_OWNER_CONTACT_CONFLICT',
   'IMPORT_PACKAGE_VERSION_OVERLAP',
+  'IMPORT_QUANTITY_NOT_WHOLE',
   'IMPORT_SOURCE_ALREADY_EXISTS',
   'IMPORT_SOURCE_NOT_FOUND',
   'IMPORT_SNAPSHOT_DATE_IN_FUTURE',
@@ -1464,6 +1465,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
   // AUT-3475: the value the import asks about ("1.200") and its column.
   IMPORT_AMBIGUOUS_NUMBER_FORMAT: ['value', 'column'],
+  // AUT-4305: the opening stock row with a fraction on a piece-counted item.
+  IMPORT_QUANTITY_NOT_WHOLE: ['row', 'sku', 'unit', 'quantity'],
   // AUT-2532: the customer to open when the estimate send is refused for an incomplete address.
   ESTIMATE_CUSTOMER_INCOMPLETE: ['customerId'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],

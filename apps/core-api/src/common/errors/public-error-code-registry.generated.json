@@ -1893,6 +1893,15 @@
       "public": true,
       "params": []
     },
+    "IMPORT_QUANTITY_NOT_WHOLE": {
+      "public": true,
+      "params": [
+        "row",
+        "sku",
+        "unit",
+        "quantity"
+      ]
+    },
     "IMPORT_ROW_LIMIT_EXCEEDED": {
       "public": true,
       "params": []

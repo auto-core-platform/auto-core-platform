@@ -460,6 +460,7 @@
     "IMPORT_PART_NAME_TOO_LONG": "The name is too long (max. 200 characters). Please shorten it in this row.",
     "IMPORT_POSSIBLE_DUPLICATE": "A record with this name may already exist. Check for duplicates.",
     "IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE": "The price change needs approval. Check the affected rows and approve the new prices.",
+    "IMPORT_QUANTITY_NOT_WHOLE": "Row {{row}}, SKU {{sku}}: quantity {{quantity}} is not a whole number, unit {{unit}} is counted in pieces.",
     "IMPORT_ROW_LIMIT_EXCEEDED": "The file contains too many rows. Split it into smaller files.",
     "IMPORT_ROW_STALE": "The data for this row has changed. Run the dry-run again.",
     "IMPORT_SKU_REQUIRED": "The item number is missing. Enter an item number for this row.",

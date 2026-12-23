@@ -460,6 +460,7 @@
     "IMPORT_PART_NAME_TOO_LONG": "Die Bezeichnung ist zu lang (max. 200 Zeichen). Bitte kürzen Sie sie in dieser Zeile.",
     "IMPORT_POSSIBLE_DUPLICATE": "Ein Datensatz mit diesem Namen ist möglicherweise bereits vorhanden. Bitte prüfen Sie mögliche Duplikate.",
     "IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE": "Die Preisänderung muss bestätigt werden. Bitte prüfen Sie die betroffenen Zeilen und bestätigen Sie die neuen Preise.",
+    "IMPORT_QUANTITY_NOT_WHOLE": "Zeile {{row}}, SKU {{sku}}: Menge {{quantity}} ist keine ganze Zahl, Einheit {{unit}} wird in Stück geführt.",
     "IMPORT_ROW_LIMIT_EXCEEDED": "Die Datei enthält zu viele Zeilen. Bitte teilen Sie sie in kleinere Dateien auf.",
     "IMPORT_ROW_STALE": "Die Daten dieser Zeile haben sich geändert. Bitte führen Sie den Testlauf erneut aus.",
     "IMPORT_SKU_REQUIRED": "Die Artikelnummer fehlt. Bitte ergänzen Sie sie in dieser Zeile.",
