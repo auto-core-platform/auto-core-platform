@@ -225,6 +225,16 @@ const entityInvalidationMap: Record<
     dashboardSourceKeys: [],
     domainQueryKeys: [SITE_ROOT, workshopKeys.all],
   },
+  // Sent for every change of available hours (absence, schedule, employee, holiday, opening hours, bay; AUT-3829).
+  WORKSHOP_CAPACITY: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [
+      [...workshopKeys.all, "capacity"],
+      [...workshopKeys.all, "free-slots"],
+      // The "no holidays for this year" hint on the capacity page reads the holiday list.
+      workshopKeys.holidaysAll(),
+    ],
+  },
 };
 
 const emptyInvalidationTarget: EntityInvalidationTarget = {
