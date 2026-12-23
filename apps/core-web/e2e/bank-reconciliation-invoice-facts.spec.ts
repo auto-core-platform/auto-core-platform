@@ -114,17 +114,17 @@ test.describe('Bank reconciliation invoice facts (AUT-2918)', () => {
       await page.getByRole('option', { name: /Johanna Huber/ }).click()
       const link = page.getByRole('link', { name: labels.facts.openInNewTab.replace('{{number}}', 'RE-2026-0029') })
       await expect(link).toBeVisible()
-      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-      expect(await noOverflow(page)).toBe(true)
+      await expect.poll(async () => (await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(() => noOverflow(page)).toBe(true)
       await page.locator('[data-suggestion-card="0"]').scrollIntoViewIfNeeded()
       await attach(page, testInfo, `bank-invoice-facts-cards-${language}-390`)
 
       await page.getByRole('searchbox', { name: labels.manual.searchLabel }).fill('Moser')
       const row = page.getByRole('button', { name: /RE-2026-0004/ })
       await row.scrollIntoViewIfNeeded()
-      expect(await noOverflow(page)).toBe(true)
+      await expect.poll(() => noOverflow(page)).toBe(true)
       for (const card of await page.locator('[data-suggestion-card]').all()) {
-        expect(await card.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+        await expect.poll(() => card.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
       }
       await attach(page, testInfo, `bank-invoice-facts-search-${language}-390`)
       expect(problems).toEqual([])
