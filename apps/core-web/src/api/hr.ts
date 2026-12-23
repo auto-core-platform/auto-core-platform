@@ -143,8 +143,9 @@ export function useHrMe() {
   })
 }
 
-export function useHrMeClock() {
+export function useHrMeClock(options?: { refetchOnMount: 'always' }) {
   return useQuery<HrClockResponse, HrApiError>({
+    ...options,
     queryKey: hrKeys.clock(),
     queryFn: async () => {
       const response = await fetchWithAuth(`${HR_API}/me/clock`)

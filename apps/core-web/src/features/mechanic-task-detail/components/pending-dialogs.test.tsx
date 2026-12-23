@@ -7,6 +7,9 @@ import { ClockInStartDialog } from './ClockInStartDialog'
 import { PauseTaskDialog } from './PauseTaskDialog'
 import { SwitchTaskDialog } from './SwitchTaskDialog'
 
+// The clock-in sheet reads the attendance (AUT-3004).
+vi.mock('@/api/hr', () => ({ useHrMeClock: () => ({ data: undefined, isFetchedAfterMount: true }) }))
+
 type Props = { pending: boolean; savingNotes: boolean; onOpenChange: (open: boolean) => void }
 
 const dialogs: [string, (props: Props) => ReactElement][] = [

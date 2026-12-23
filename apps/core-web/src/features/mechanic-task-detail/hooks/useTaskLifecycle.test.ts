@@ -221,6 +221,65 @@ describe('useTaskLifecycle', () => {
     })
   })
 
+  describe('clock-in refused on a vacation day (AUT-3004)', () => {
+    const onLeave = Object.assign(new Error('x'), {
+      response: { status: 409, data: { code: 'ATTENDANCE_ON_LEAVE_DAY' } },
+    })
+    const conflict = Object.assign(new Error('x'), { response: { status: 409, data: {} } })
+
+    const switchFromSheet = async () => {
+      const hook = setupHook(runningTask)
+      act(() => {
+        hook.result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
+      await act(async () => {
+        await hook.result.current.handleSwitchConfirm()
+      })
+      await act(async () => {
+        await hook.result.current.handleClockInStart()
+      })
+      return hook
+    }
+
+    it('keeps the sheet open and reloads attendance so the reason shows', async () => {
+      mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired).mockRejectedValueOnce(onLeave)
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handleStart()
+      })
+      invalidate.mockClear()
+      await act(async () => {
+        await result.current.handleClockInStart()
+      })
+
+      expect(result.current.clockInStartOpen).toBe(true)
+      expect(toast.error).toHaveBeenCalledTimes(1)
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['hr'] })
+    })
+
+    it('does not retry a refused switch as a plain start', async () => {
+      mockSwitchMutateAsync.mockRejectedValueOnce(attendanceRequired).mockRejectedValueOnce(onLeave)
+
+      await switchFromSheet()
+
+      expect(mockStartMutateAsync).not.toHaveBeenCalled()
+      expect(toast.error).not.toHaveBeenCalledWith(lifecycleToast.taskAlreadyInProgress)
+      expect(toast.error).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not report "already in progress" when the retry-as-start is refused', async () => {
+      mockSwitchMutateAsync.mockRejectedValueOnce(attendanceRequired).mockRejectedValueOnce(conflict)
+      mockStartMutateAsync.mockRejectedValueOnce(onLeave)
+
+      await switchFromSheet()
+
+      expect(toast.error).not.toHaveBeenCalledWith(lifecycleToast.taskAlreadyInProgress)
+      expect(toast.error).toHaveBeenCalledTimes(1)
+    })
+  })
+
   describe('handlePauseConfirm', () => {
     it('cancels pending saves, pauses task, closes dialog, and displays toast', async () => {
       mockPauseMutateAsync.mockResolvedValueOnce({})

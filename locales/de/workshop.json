@@ -567,7 +567,8 @@
       "clockInStart": {
         "title": "Nicht eingestempelt",
         "message": "Mit „Kommen“ jetzt einstempeln und die Aufgabe starten.",
-        "confirm": "Kommen und starten"
+        "confirm": "Kommen und starten",
+        "onLeave": "Urlaub gebucht. Bitte im Büro melden."
       },
       "complete": {
         "title": "Aufgabe abschließen?",
