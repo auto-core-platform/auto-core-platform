@@ -21,6 +21,7 @@ import {
   type CustomerActivityItem,
   type CustomerActivityType,
 } from '@/api/customers'
+import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { InfiniteListRefreshNotice } from '@/components/list/InfiniteListRefreshNotice'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { statusClassMap } from '@/components/status/status-class-map'
@@ -286,6 +287,37 @@ function ActivityTimelineBody({
   )
 }
 
+/** Below `lg` the contact card and notes follow this list (AUT-2837), so loading on scroll would keep pushing them away. */
+const CONTENT_FOLLOWS_LIST_BELOW = 1024
+
+/** Loads the next page when the end of the list scrolls into view; below `lg` only the "load more" button does. */
+function useAutoLoadMore({
+  hasNextPage,
+  isFetchingNextPage,
+  fetchNextPage,
+}: {
+  hasNextPage: boolean | undefined
+  isFetchingNextPage: boolean
+  fetchNextPage: () => unknown
+}) {
+  const contentFollows = useIsBelowWidth(CONTENT_FOLLOWS_LIST_BELOW)
+  const sentinelRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const node = sentinelRef.current
+    if (contentFollows || !node || !hasNextPage || isFetchingNextPage || typeof IntersectionObserver === 'undefined') {
+      return
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting) {
+        void fetchNextPage()
+      }
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [contentFollows, fetchNextPage, hasNextPage, isFetchingNextPage])
+  return sentinelRef
+}
+
 export function CustomerActivityTimeline({ customerId }: { customerId: string }) {
   const { t } = useTranslation('customers')
   const access = useAccess()
@@ -304,20 +336,7 @@ export function CustomerActivityTimeline({ customerId }: { customerId: string })
     fetchNextPage,
   } = useCustomerActivity(customerId, selectedTypes)
 
-  const sentinelRef = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    const node = sentinelRef.current
-    if (!node || !hasNextPage || isFetchingNextPage || typeof IntersectionObserver === 'undefined') {
-      return
-    }
-    const observer = new IntersectionObserver((entries) => {
-      if (entries[0]?.isIntersecting) {
-        void fetchNextPage()
-      }
-    })
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage])
+  const sentinelRef = useAutoLoadMore({ hasNextPage, isFetchingNextPage, fetchNextPage })
 
   const updateTypes = (nextTypes: CustomerActivityType[]) => {
     const next = new URLSearchParams(searchParams)

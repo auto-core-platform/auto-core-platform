@@ -114,6 +114,12 @@
     "liftRestrictionConfirm": "Altbestand-Einschränkung für diesen Kunden aufheben?",
     "liftRestrictionSuccess": "Einschränkung aufgehoben",
     "liftRestrictionFailed": "Einschränkung konnte nicht aufgehoben werden",
+    "emailConfirmation": {
+      "confirmed": "E-Mail bestätigt",
+      "confirm": "E-Mail bestätigen",
+      "confirmNew": "Neue Adresse bestätigt?",
+      "unconfirmed": "E-Mail nicht bestätigt"
+    },
     "updated": "Kunde aktualisiert",
     "updateFailed": "Kunde konnte nicht aktualisiert werden",
     "addVehicle": "Neues Fahrzeug",
@@ -142,6 +148,8 @@
       "save": "Adresse speichern",
       "cancel": "Abbrechen"
     },
+    "contactMore": "Mehr",
+    "contactLess": "Weniger",
     "contactInformation": "Kontaktdaten",
     "neededForOrders": "Für Aufträge nötig",
     "addressIncomplete": "Unvollständig",
