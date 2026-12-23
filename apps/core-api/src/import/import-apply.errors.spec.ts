@@ -165,6 +165,15 @@ describe('classifyImportApplyError', () => {
     expect(classifyImportApplyError(new Error('boom'))).toBe('fatal');
   });
 
+  it('treats a value outside the column range as a row error with its own code', () => {
+    const outOfRange = new Prisma.PrismaClientKnownRequestError('range', {
+      code: 'P2020',
+      clientVersion: '7.0.0',
+    });
+    expect(classifyImportApplyError(outOfRange)).toBe('row');
+    expect(toRowApplyError(outOfRange).code).toBe('NUMERIC_VALUE_OUT_OF_RANGE');
+  });
+
   it('maps domain errors through toRowApplyError', () => {
     const domain = new ImportRowDomainError(
       VEHICLE_PARTY_RULE_CODES.OVERLAP,

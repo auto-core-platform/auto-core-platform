@@ -10,6 +10,7 @@ import { SettingsSectionHeading } from "@/components/settings/SettingsSectionHea
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { IntegerInput } from "@/components/ui/integer-input"
 import { DateField } from '@/components/ui/date-field'
 import { InfoHint } from "@/components/ui/info-hint"
 import { Label } from "@/components/ui/label"
@@ -30,10 +31,10 @@ import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-se
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
+import { readInteger } from '@/lib/euro-input'
 import { INVOICE_NUMBER_ALREADY_USED_CODE } from '@/lib/invoice-number-taken'
 import { FinanceLegalEntityPicker } from './settings-finance-legal-entity-picker'
 import {
-    MAX_NEXT_INVOICE_NUMBER,
     financeSavePayload,
     invoiceFieldState,
     invoiceNumberJump,
@@ -78,7 +79,7 @@ export function useFinanceSettingsForm(initialLegalEntityId?: string) {
     const [formState, setFormState] = React.useState({
         lock_date: "",
         invoice_prefix: "",
-        next_invoice_number: 0
+        next_invoice_number: "0"
     })
     const [isAlertOpen, setIsAlertOpen] = React.useState(false)
     const [numberJump, setNumberJump] = React.useState<ReturnType<typeof invoiceNumberJump>>(null)
@@ -86,9 +87,12 @@ export function useFinanceSettingsForm(initialLegalEntityId?: string) {
     const serverErrors = useInvoiceServerErrors(t('finance.toast.updateFailed'))
     const { nextNumberServerError, prefixServerError, reset: resetServerErrors } = serverErrors
 
+    // The field keeps the typed text, so unreadable input also survives a tab switch.
+    const nextNumber = readInteger(formState.next_invoice_number)
+
     const fields = invoiceFieldState({
         prefix: formState.invoice_prefix,
-        nextNumber: formState.next_invoice_number,
+        nextNumber,
         showErrors: showInvoiceErrors,
         hasNextNumberServerError: nextNumberServerError !== null,
     })
@@ -105,7 +109,7 @@ export function useFinanceSettingsForm(initialLegalEntityId?: string) {
             setFormState({
                 lock_date: settings.lock_date ? format(new Date(settings.lock_date), 'yyyy-MM-dd') : "",
                 invoice_prefix: settings.invoice_prefix,
-                next_invoice_number: settings.next_invoice_number
+                next_invoice_number: String(settings.next_invoice_number)
             })
         }
     }, [settings, resetServerErrors])
@@ -113,7 +117,7 @@ export function useFinanceSettingsForm(initialLegalEntityId?: string) {
     // A stored lock date that is already today or later (set before the API rule) stays valid while unchanged.
     const lockDateNotPast = formState.lock_date !== initialLockDate && isLockDateNotPast(formState.lock_date)
 
-    const pendingJump = invoiceNumberJump(settings?.next_invoice_number ?? 0, formState.next_invoice_number)
+    const pendingJump = invoiceNumberJump(settings?.next_invoice_number ?? 0, nextNumber)
 
     const handleSaveRequest = (e: React.FormEvent) => {
         e.preventDefault()
@@ -140,7 +144,7 @@ export function useFinanceSettingsForm(initialLegalEntityId?: string) {
 
     const handleSave = async () => {
         try {
-            const payload: Partial<FinanceSettings> = financeSavePayload(formState, {
+            const payload: Partial<FinanceSettings> = financeSavePayload({ ...formState, next_invoice_number: nextNumber }, {
                 invoice_prefix: settings?.invoice_prefix ?? "",
                 next_invoice_number: settings?.next_invoice_number ?? 0,
                 lock_date: initialLockDate,
@@ -268,19 +272,16 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                             <div className="flex min-h-5 items-center">
                                 <Label htmlFor="next_number">{t('finance.invoicing.nextNumber')}</Label>
                             </div>
-                            <Input
+                            <IntegerInput
                                 id="next_number"
-                                type="number"
-                                min={1}
-                                max={MAX_NEXT_INVOICE_NUMBER}
                                 className="min-h-11"
                                 value={formState.next_invoice_number}
                                 disabled={!canEdit}
                                 aria-invalid={form.nextNumberError ? true : undefined}
                                 aria-describedby="next_number-error"
-                                onChange={e => {
-                                    form.clearNextNumberError()
-                                    setFormState(prev => ({ ...prev, next_invoice_number: parseInt(e.target.value) || 0 }))
+                                onValueChange={(nextNumber, edited) => {
+                                    if (edited) form.clearNextNumberError()
+                                    setFormState(prev => ({ ...prev, next_invoice_number: nextNumber }))
                                 }}
                             />
                             {form.nextNumberError ? (
