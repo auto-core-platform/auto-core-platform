@@ -4,6 +4,7 @@ import { consentKeys } from '@/api/customer-consent'
 import { customerKeys } from '@/api/customers'
 import type { SignatureOptions } from '@/api/estimate-signature'
 import type { components } from '@/api/generated/openapi'
+import { i18n } from '@/lib/i18n'
 import { throwHttpError } from '@/lib/error-utils'
 
 export type PrivacyControllerState = components['schemas']['PrivacyDeclarationControllerStateDto']
@@ -36,7 +37,7 @@ export async function fetchPrivacyDocument(customerId: string, document: Privacy
       ? `template-pdf?controller_legal_entity_id=${encodeURIComponent(document.controllerId)}`
       : `receipts/${encodeURIComponent(document.receiptId)}/document`
   const response = await fetchWithAuth(`${customerApi(customerId)}/${path}`)
-  if (!response.ok) await throwHttpError(response, 'Dokument konnte nicht geladen werden.')
+  if (!response.ok) await throwHttpError(response, i18n.t('customers:privacy.errors.generic'))
   return response.blob()
 }
 

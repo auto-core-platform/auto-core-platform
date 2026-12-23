@@ -67,6 +67,7 @@ export class RecordPaperDeclarationDto {
 
   @ApiProperty({ format: 'date', description: 'The day of the signature.' })
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @MaxLength(10)
   signedOn!: string;
 
   @ApiPropertyOptional({
@@ -81,6 +82,7 @@ export class RecordPaperDeclarationDto {
   @IsArray()
   @ArrayMaxSize(40)
   @IsString({ each: true })
+  @MaxLength(60, { each: true })
   granted?: string[];
 }
 

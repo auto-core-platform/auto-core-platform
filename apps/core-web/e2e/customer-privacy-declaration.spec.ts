@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer } from './utils/mock-factories'
 import { json, mockConsentPage, shot } from './utils/consent-page-mock'
@@ -251,6 +251,13 @@ test.describe('Kunde → Einwilligungen: Datenschutzerklärung (AUT-2736)', () =
   }
 })
 
+/** Scrolls the evidence into view, then attaches the viewport as a named screenshot. */
+async function paperShot(page: Page, locator: ReturnType<Page['locator']>, testInfo: TestInfo, name: string) {
+  await locator.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await expect(locator).toBeInViewport()
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
 test.describe('Kunde → Einwilligungen: Unterschrift auf Papier (AUT-2833)', () => {
   const paperRoute = new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations/paper`)
 
@@ -294,8 +301,8 @@ test.describe('Kunde → Einwilligungen: Unterschrift auf Papier (AUT-2833)', ()
         await expect(detail.getByRole('button', { name: P.actions.paperProof })).toBeVisible()
         await expect(card.getByRole('button', { name: P.actions.signedPdf })).toHaveCount(0)
         await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
-        await shot(page, card, testInfo, `privacy-paper-signed-de-${viewport.width}`)
-        await shot(page, detail, testInfo, `privacy-paper-history-de-${viewport.width}`)
+        await paperShot(page, card, testInfo, `privacy-paper-signed-de-${viewport.width}`)
+        await paperShot(page, detail, testInfo, `privacy-paper-history-de-${viewport.width}`)
       })
 
       test('WHEN there is no autosign connection THEN "Vorlage drucken" opens the published PDF', async ({ page }, testInfo) => {
@@ -307,7 +314,7 @@ test.describe('Kunde → Einwilligungen: Unterschrift auf Papier (AUT-2833)', ()
         })
 
         await expect(card.getByRole('button', { name: P.actions.paper })).toBeEnabled()
-        await shot(page, card, testInfo, `privacy-paper-no-connection-de-${viewport.width}`)
+        await paperShot(page, card, testInfo, `privacy-paper-no-connection-de-${viewport.width}`)
         await card.getByRole('button', { name: P.actions.printTemplate }).click()
         await expect.poll(() => requested.length).toBe(1)
         expect(requested[0]).toContain(`controller_legal_entity_id=${LE_ID}`)
@@ -329,11 +336,12 @@ test.describe('Kunde → Einwilligungen: Unterschrift auf Papier (AUT-2833)', ()
         await testInfo.attach(`privacy-paper-refused-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       })
 
-      test('WHEN no version was ever published THEN no paper action is offered', async ({ page }) => {
+      test('WHEN no version was ever published THEN no paper action is offered', async ({ page }, testInfo) => {
         const card = await openConsent(page, newState({ currentVersion: null }), viewport)
         await expect(card.getByRole('button', { name: P.actions.tablet })).toBeVisible()
         await expect(card.getByRole('button', { name: P.actions.paper })).toHaveCount(0)
         await expect(card.getByRole('button', { name: P.actions.printTemplate })).toHaveCount(0)
+        await paperShot(page, card, testInfo, `privacy-paper-unpublished-de-${viewport.width}`)
       })
     })
   }
