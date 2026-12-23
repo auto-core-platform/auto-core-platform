@@ -101,7 +101,7 @@ describe('PartsShortageQueue', () => {
   let reserveMutate: ReturnType<typeof vi.fn>
 
   const setShortages = (value: { data?: PartsShortage[]; isLoading?: boolean; error?: Error | null }) =>
-    asMock(requisitionApi.usePartsShortages).mockReturnValue({ isLoading: false, error: null, ...value })
+    asMock(requisitionApi.usePartsShortages).mockReturnValue({ isLoading: false, error: null, isLoadingError: Boolean(value.error) && !value.data, ...value })
 
   const renderPage = () =>
     render(
