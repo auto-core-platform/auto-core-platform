@@ -21,6 +21,7 @@ const ESTIMATE_NOT_APPROVED = 'WORKSHOP_ESTIMATE_NOT_APPROVED'
 const EXTRA_WORK_UNCONFIRMED = 'WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED'
 export const MECHANIC_ATTENDANCE_REQUIRED = 'MECHANIC_ATTENDANCE_REQUIRED'
 const LABOR_ENTRY_ALREADY_OPEN = 'LABOR_ENTRY_ALREADY_OPEN'
+const ATTENDANCE_ON_LEAVE_DAY = 'ATTENDANCE_ON_LEAVE_DAY'
 /** A retry cannot succeed with these: the completion dialog closes so the hint shows. */
 const COMPLETE_DEAD_ENDS: ReadonlySet<string> = new Set([
   'MECHANIC_TASK_PARTS_OPEN',
@@ -194,7 +195,7 @@ async function retrySwitchAsStart({
       onAttendanceRequired()
       return
     }
-    if (getErrorStatus(startError) === 409) {
+    if (getErrorStatus(startError) === 409 && getErrorCode(startError) !== ATTENDANCE_ON_LEAVE_DAY) {
       toast.error(
         i18n.t('mechanic.taskDetail.lifecycle.toast.taskAlreadyInProgress', { ns: 'workshop' }),
       )
@@ -254,7 +255,8 @@ export async function executeTaskSwitch({
       onAttendanceRequired()
       return
     }
-    if (getErrorStatus(error) === 409) {
+    // AUT-3004: a refused clock-in is not "another task runs": show the server's reason instead of retrying.
+    if (getErrorStatus(error) === 409 && getErrorCode(error) !== ATTENDANCE_ON_LEAVE_DAY) {
       await retrySwitchAsStart({
         taskId,
         startTask,
@@ -360,11 +362,11 @@ export function useTaskLifecycle({
         setSwitchRetrying,
         clockIn: true,
         onSuccess: () => {
-          reloadAttendance()
           setClockInStartOpen(false)
           setSwitchDialogOpen(false)
         },
       })
+      reloadAttendance()
       return
     }
     await executeTaskStart({
@@ -372,15 +374,14 @@ export function useTaskLifecycle({
       startTask,
       refetch,
       clockIn: true,
-      onStarted: () => {
-        reloadAttendance()
-        setClockInStartOpen(false)
-      },
+      onStarted: () => setClockInStartOpen(false),
       onOtherTaskRunning: () => {
         setClockInStartOpen(false)
         openSwitchDialog()
       },
     })
+    // Also after a refusal: leave booked in the meantime then shows in the open sheet (AUT-3004).
+    reloadAttendance()
   }
 
   const handleSwitchConfirm = async () => {

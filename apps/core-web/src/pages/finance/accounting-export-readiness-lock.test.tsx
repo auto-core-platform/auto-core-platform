@@ -47,7 +47,7 @@ describe('ReadinessLockActions (AUT-2891)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW, shouldAdvanceTime: true })
     accessState.role = 'ACCOUNTING'
-    vi.mocked(client.fetchWithAuth).mockResolvedValue(new Response('{}', { status: 200 }))
+    vi.mocked(client.fetchWithAuth).mockImplementation(async () => new Response('{}', { status: 200 }))
   })
 
   afterEach(() => {
@@ -95,7 +95,7 @@ describe('ReadinessLockActions (AUT-2891)', () => {
     renderActions('2026-10-31T00:00:00.000Z')
 
     fireEvent.click(closeButton()!)
-    expect(client.fetchWithAuth).not.toHaveBeenCalled()
+    expect(client.fetchWithAuth).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: 'PATCH' }))
     fireEvent.click(await screen.findByRole('button', { name: texts.closeMonth.confirmButton }))
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('November 2026 ist abgeschlossen'))
@@ -103,6 +103,25 @@ describe('ReadinessLockActions (AUT-2891)', () => {
       '/api/finance/settings/lock-date?legal_entity_id=le-1',
       expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ lock_date: '2026-11-30' }) }),
     )
+  })
+
+  it('WHEN drafts are dated in the newly locked days THEN the confirm names them and a link closes it (AUT-2894)', async () => {
+    vi.mocked(client.fetchWithAuth).mockResolvedValue(
+      new Response(JSON.stringify({ purchaseInvoices: 1, creditNotes: 0 }), { status: 200 }),
+    )
+    renderActions('2026-10-31T00:00:00.000Z')
+
+    fireEvent.click(closeButton()!)
+    const link = await screen.findByRole('link', {
+      name: texts.drafts.purchaseInvoices.replace('{{count}}', '1'),
+    })
+
+    expect(client.fetchWithAuth).toHaveBeenCalledWith(
+      '/api/finance/accounting-export-readiness/drafts?legalEntityId=le-1&dateTo=2026-11-30&dateFrom=2026-11-01',
+    )
+    expect(screen.getByRole('button', { name: texts.closeMonth.confirmButton })).toBeEnabled()
+    fireEvent.click(link)
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
   it('WHEN the server refuses THEN an error is shown and nothing is reported closed', async () => {
