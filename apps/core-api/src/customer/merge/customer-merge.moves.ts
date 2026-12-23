@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { CUSTOMER_CREATE_IDEMPOTENCY_SCOPE } from '../customer-create-idempotency.service.js';
+import { mergeEInvoiceRequirements } from './customer-merge.e-invoice.js';
 import type { CustomerMergePair } from './customer-merge.types.js';
 
 /**
@@ -16,6 +17,7 @@ export const CUSTOMER_MERGE_REFERENCE_MODELS = [
   'CustomerMerge',
   'CustomerNote',
   'CustomerPrivacyNoticeReceipt',
+  'EInvoiceRecipientRequirement',
   'Invoice',
   'LegacyDocument',
   'LoanerBooking',
@@ -118,6 +120,7 @@ export async function moveCustomerRecords(
     data: { applied_customer_id: targetId },
   });
   await mergeDunningBlock(tx, pair);
+  await mergeEInvoiceRequirements(tx, pair);
 
   await tx.customer.updateMany({
     where: {
