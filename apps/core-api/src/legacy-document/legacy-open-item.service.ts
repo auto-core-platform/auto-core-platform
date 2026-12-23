@@ -18,6 +18,19 @@ import {
   legacyOpenItemsCsvHeader,
 } from './legacy-open-item-csv.js';
 import {
+  legacyOpenItemAging,
+  legacyOpenItemOverdueWhere,
+  type LegacyOpenItemAgeBucket,
+} from './legacy-open-item-aging.js';
+import {
+  DEFAULT_ORDER_BY,
+  remainingOrderBy,
+  SORT_KEY_SELECT,
+  sortedOpenItemIds,
+  type LegacyOpenItemSortDirection,
+  type LegacyOpenItemSortField,
+} from './legacy-open-item-sort.js';
+import {
   DEFAULT_DISPLAY_LANGUAGE,
   type DisplayLanguage,
 } from '../common/i18n/display-language.js';
@@ -28,37 +41,18 @@ export type LegacyOpenItemFilter = {
   includeSettled?: boolean;
   customerId?: string;
   search?: string;
+  /** Only overdue items of one age group. */
+  bucket?: LegacyOpenItemAgeBucket;
+  sort?: LegacyOpenItemSortField;
+  direction?: LegacyOpenItemSortDirection;
 };
 export type LegacyOpenItemPage = { page: number; pageSize: number };
 
 const EXPORT_CHUNK = 1000;
 
-/** Same order for the list and the CSV export (NULLS LAST for due_date on PostgreSQL ascending). */
-const LIST_ORDER_BY: Prisma.LegacyDocumentOrderByWithRelationInput[] = [
-  { due_date: 'asc' },
-  { doc_no: 'asc' },
-  { id: 'asc' },
-];
-
 const CUSTOMER_SELECT = {
   select: { id: true, company_name: true, first_name: true, last_name: true },
 } as const;
-
-/** Receivable whose earliest open instalment, else its due date, lies before today. */
-function overdueWhere(today: string): Prisma.LegacyDocumentWhereInput {
-  const before = { lt: new Date(`${today}T00:00:00.000Z`) };
-  return {
-    remaining_amount: { gt: new Prisma.Decimal(0) },
-    AND: [
-      {
-        OR: [
-          { instalment_due_date: before },
-          { instalment_due_date: null, due_date: before },
-        ],
-      },
-    ],
-  };
-}
 
 function customerLabel(
   customer: {
@@ -138,7 +132,9 @@ export class LegacyOpenItemService {
       ...(filter.includeSettled
         ? {}
         : { remaining_amount: { not: new Prisma.Decimal(0) } }),
-      ...(filter.overdue ? overdueWhere(today) : {}),
+      ...(filter.overdue || filter.bucket
+        ? legacyOpenItemOverdueWhere(today, filter.bucket)
+        : {}),
     };
   }
 
@@ -149,6 +145,39 @@ export class LegacyOpenItemService {
       tenantId,
       today,
       where: this.currentWhere(tenantId, filter, today),
+    };
+  }
+
+  /** Reads slices of the filtered snapshot in the chosen order; list and CSV export share it. */
+  private async pageReader(
+    where: Prisma.LegacyDocumentWhereInput,
+    { sort, direction = 'asc' }: LegacyOpenItemFilter,
+  ) {
+    const include = { customer: CUSTOMER_SELECT };
+    if (!sort || sort === 'remaining') {
+      const orderBy = sort ? remainingOrderBy(direction) : DEFAULT_ORDER_BY;
+      return (skip: number, take: number) =>
+        this.prisma.legacyDocument.findMany({
+          where,
+          orderBy,
+          skip,
+          take,
+          include,
+        });
+    }
+    const keys = await this.prisma.legacyDocument.findMany({
+      where,
+      select: SORT_KEY_SELECT,
+    });
+    const ids = sortedOpenItemIds(keys, sort, direction);
+    return async (skip: number, take: number) => {
+      const wanted = ids.slice(skip, skip + take);
+      const rows = await this.prisma.legacyDocument.findMany({
+        where: { ...where, id: { in: wanted } },
+        include,
+      });
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      return wanted.flatMap((id) => byId.get(id) ?? []);
     };
   }
 
@@ -201,23 +230,34 @@ export class LegacyOpenItemService {
   async list(filter: LegacyOpenItemFilter, paging: LegacyOpenItemPage) {
     const { tenantId, today, where } = await this.scope(filter);
     const all = this.currentWhere(tenantId, { includeSettled: true }, today);
-    const [rows, total, sum, byCustomer, options, asOf] = await Promise.all([
-      this.prisma.legacyDocument.findMany({
-        where,
-        orderBy: LIST_ORDER_BY,
-        skip: (paging.page - 1) * paging.pageSize,
-        take: paging.pageSize,
-        include: { customer: CUSTOMER_SELECT },
-      }),
-      this.prisma.legacyDocument.count({ where }),
-      this.prisma.legacyDocument.aggregate({
-        where,
-        _sum: { remaining_amount: true },
-      }),
-      this.groupByCustomer(where),
-      this.groupByCustomer(all),
-      this.snapshotAsOf(all),
-    ]);
+    const read = await this.pageReader(where, filter);
+    const unaged = this.currentWhere(
+      tenantId,
+      { customerId: filter.customerId, search: filter.search },
+      today,
+    );
+    const [rows, total, sum, byCustomer, options, asOf, aging] =
+      await Promise.all([
+        read((paging.page - 1) * paging.pageSize, paging.pageSize),
+        this.prisma.legacyDocument.count({ where }),
+        this.prisma.legacyDocument.aggregate({
+          where,
+          _sum: { remaining_amount: true },
+        }),
+        this.groupByCustomer(where),
+        this.groupByCustomer(all),
+        this.snapshotAsOf(all),
+        legacyOpenItemAging(
+          (groupWhere) =>
+            this.prisma.legacyDocument.aggregate({
+              where: groupWhere,
+              _sum: { remaining_amount: true },
+              _count: { _all: true },
+            }),
+          unaged,
+          today,
+        ),
+      ]);
     const customers: LegacyOpenItemCustomerOption[] = options.flatMap(
       (option) =>
         option.customer_id
@@ -240,6 +280,7 @@ export class LegacyOpenItemService {
         by_customer: byCustomer,
       },
       customers,
+      aging,
     };
   }
 
@@ -253,14 +294,9 @@ export class LegacyOpenItemService {
       locale ?? (await this.exportLocale()),
     );
     yield legacyOpenItemsCsvHeader(labels);
+    const read = await this.pageReader(where, filter);
     for (let offset = 0; ; offset += EXPORT_CHUNK) {
-      const rows = await this.prisma.legacyDocument.findMany({
-        where,
-        orderBy: LIST_ORDER_BY,
-        skip: offset,
-        take: EXPORT_CHUNK,
-        include: { customer: CUSTOMER_SELECT },
-      });
+      const rows = await read(offset, EXPORT_CHUNK);
       for (const row of rows) {
         yield legacyOpenItemCsvLine(toLegacyOpenItemView(row, today), labels);
       }

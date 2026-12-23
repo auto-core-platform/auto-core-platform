@@ -3,6 +3,7 @@ import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import type { components } from '@/api/generated/openapi'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
+import type { LegacyOpenItemAgeBucket, LegacyOpenItemSort, LegacyOpenItemSortField } from '@/lib/legacy-open-items-view'
 import { fetchWithAuth } from './client'
 
 const LEGACY_OPEN_ITEMS_API = '/api/finance/legacy-open-items'
@@ -17,6 +18,9 @@ export interface LegacyOpenItemFilter {
   includeSettled?: boolean
   customerId?: string
   search?: string
+  bucket?: LegacyOpenItemAgeBucket
+  sort?: LegacyOpenItemSortField
+  direction?: LegacyOpenItemSort['direction']
 }
 
 export const LEGACY_OPEN_ITEMS_PAGE_SIZE = 50
@@ -38,6 +42,9 @@ export function buildLegacyOpenItemQuery(filter: LegacyOpenItemFilter, page?: nu
   if (filter.includeSettled) params.set('includeSettled', 'true')
   if (filter.customerId) params.set('customerId', filter.customerId)
   if (filter.search) params.set('search', filter.search)
+  if (filter.bucket) params.set('bucket', filter.bucket)
+  if (filter.sort) params.set('sort', filter.sort)
+  if (filter.direction) params.set('direction', filter.direction)
   return params.toString()
 }
 
