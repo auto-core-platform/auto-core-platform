@@ -48,7 +48,8 @@ export function usePurchaseBillCreateDraftAction(form: PurchaseBillFormModel) {
   const { t } = useTranslation('finance')
   const access = useActionAccess()
   const createDraft = useMemo(() => createPurchaseBillFormActions(t).createDraft, [t])
-  const record = useMemo(() => ({ id: 'new', enabled: !form.isCreating }), [form.isCreating])
+  const enabled = !form.isCreating && !form.invalidDates.hasInvalid
+  const record = useMemo(() => ({ id: 'new', enabled }), [enabled])
   const run = useStableRun(() => void form.handleCreateDraft())
   const context = useMemo(() => ({ run }), [run])
   const definitions = useMemo(() => (form.isEdit ? NO_DEFINITIONS : [createDraft]), [form.isEdit, createDraft])

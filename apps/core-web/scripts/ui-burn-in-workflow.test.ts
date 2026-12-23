@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-type Step = { name: string; id?: string; run?: string; 'continue-on-error'?: boolean; 'timeout-minutes'?: number; env?: Record<string, string> }
+type Step = { name: string; id?: string; if?: string; run?: string; 'continue-on-error'?: boolean; 'timeout-minutes'?: number; env?: Record<string, string> }
 type Job = { name: string; if?: string; needs?: string[]; steps: Step[]; 'timeout-minutes'?: number; 'continue-on-error'?: boolean }
 type Workflow = { on: Record<string, { paths?: string[] } | null>; permissions: Record<string, string>; jobs: Record<string, Job> }
 
@@ -45,11 +45,11 @@ describe('.github/workflows/ui-burn-in.yaml', () => {
   })
 })
 
-it('build.yaml keeps the flaky pattern lint advisory', () => {
+it('build.yaml fails a pull request that adds flaky test patterns', () => {
   const step = read('build.yaml').jobs['frontend-unit'].steps.find((candidate) => candidate.env?.E2E_FLAKE_BLOCKING !== undefined)
-  expect(step?.name).toMatch(/ \(advisory\)$/)
-  expect(step?.env?.E2E_FLAKE_BLOCKING).toBe('false')
-  // A crash or hang of the check must not fail the required job either.
-  expect(step?.['continue-on-error']).toBe(true)
+  expect(step?.env?.E2E_FLAKE_BLOCKING).toBe('true')
+  expect(step?.['continue-on-error']).toBeUndefined()
+  // Only there: a finding must not throw a pull request out of the merge queue.
+  expect(step?.if).toContain("github.event_name == 'pull_request'")
   expect(step?.['timeout-minutes']).toBeLessThanOrEqual(3)
 })

@@ -104,9 +104,10 @@ npm run test:visual:update   # rewrite the baselines (only on purpose, see below
 
 ---
 
-## Flaky test guards (advisory)
+## Flaky test guards
 
-Two guards find flaky tests before they reach the merge queue. Neither blocks a PR.
+Two guards find flaky tests before they reach the merge queue, and a daily report ranks the ones that got through. Only
+the lint blocks a PR.
 
 **1. Burn-in** (`.github/workflows/ui-burn-in.yaml`, check `UI Burn-in (advisory)`). Runs every UI spec the PR adds or changes
 10 times, without retries, on a page with a 3x slower CPU. It does not start when no spec changed, and it does not see a changed
@@ -120,13 +121,23 @@ spec sets itself.
   Do not add sleeps, retries or longer timeouts.
 - The code of the test is right and only the app is slow: say so in the PR.
 
+**API requests without a mock.** The summary also lists, per test, every `/api/` request that no mock answered. No backend runs in
+the UI tests, so the proxy answers 502, and a test that ends with `expect(errors).toEqual([])` passes or fails depending on when
+that arrives. This was the largest cause of flaky tests. The list is right even if all runs passed.
+
+- A request of the page under test: mock it in the spec, before `page.goto`. Do not filter the 502 out of `errors`.
+- A GET that the app shell (sidebar, header) sends on every page: add its empty answer to `E2E_SHELL_API_DEFAULTS` in
+  `vite-plugins/e2e-shell-api-defaults.ts`. Nothing that belongs to one page, because the default would hide a missing mock there.
+- An error the test needs: `route.fulfill({ status: 502 })`. Mocked answers are never listed.
+- Not recorded: contexts from `browser.newContext()`, and requests the browser cancels before the answer (navigation, closed page).
+
 Run it in CI for any spec, also for one that was left out:
 `gh workflow run ui-burn-in.yaml --ref <branch> -f specs="e2e/my-feature.spec.ts"` (fails on an unknown name).
 On your own machine, only for a few tests: `npm run build:e2e && npm run build:pwa`, then
 `npx playwright test --config=playwright.burn-in.config.ts --project=chromium e2e/my-feature.spec.ts`.
 
-**2. Lint for one-off checks** (step `Report new flaky test patterns` in `build.yaml`, shown as warnings in the PR). Run it with
-`npm run e2e-flake:check` in the repo root. Rules (`eslint-e2e-flake.config.js`):
+**2. Lint for one-off checks** (step `Check for new flaky test patterns in UI specs` in `build.yaml`). **It blocks the PR** when
+the PR adds a finding. Run it with `npm run e2e-flake:check -- --base main` in the repo root after committing. Rules (`eslint-e2e-flake.config.js`):
 
 | Rule | Instead write |
 |---|---|
@@ -134,12 +145,32 @@ On your own machine, only for a few tests: `npm run build:e2e && npm run build:p
 | `e2e-flake/no-one-off-capture`: `expect(posts).toEqual(...)` right after an action, where a route handler or listener fills `posts` | `await expect.poll(() => posts).toEqual(...)`, again after every further action |
 | `playwright/missing-playwright-await`, `prefer-web-first-assertions`, `no-wait-for-timeout`, `no-networkidle` | `await expect(locator)...` for the state you wait for |
 
+Helpers in `e2e/utils` for the usual causes:
+
+| Situation | Helper |
+|---|---|
+| Touch target height | `expect.poll(heightOf(locator)).toBeGreaterThanOrEqual(44)` |
+| Compare positions of several elements | `settledBoxes(page, { a, b })` |
+| Scroll to an element that a late response can replace | `revealSettled(locator)` |
+| Click, reload or `goto` away while an error tracker listens (cancelled requests count as failed) | `const requestsSettled = trackRequests(page)` at the start, `await requestsSettled()` before leaving |
+| A limit on the page's own computing time | `toBeLessThan(1_000 * CPU_SLOWDOWN)` from `cpu-slowdown.ts`: exact in normal runs, 3x in the burn-in |
+
+A row under the mouse loads its detail in advance: mock `/api/<list>/<id>` too. `?action=create` leaves the URL as soon as the
+sheet is open: call `page.waitForURL(...)` before the click, not `toHaveURL` after it.
+
 Checks that nothing was sent (`expect(errors).toEqual([])`) are fine. Findings from before the lint are frozen in
 `tools/e2e-flake-baseline.json` by file and source text, so moving code does not matter. For a deliberate exception, or after
 renaming a spec, run `npm run e2e-flake:baseline` and give the reason in the PR; comments that disable the rules are ignored.
-A finding that is merged without a baseline update shows up again on every later PR that touches the same file.
+Older findings in a file you change do not count against you.
 
-**Make them blocking.** Lint: set `E2E_FLAKE_BLOCKING: 'true'` and remove `continue-on-error` in the step in `build.yaml`. Burn-in: remove `continue-on-error` in
+**3. Daily report** (`.github/workflows/flaky-report.yaml`, issue with the label `flaky-tests`). Ranks the tests that failed and then
+passed on the same commit in merge queue and full UI runs of the last 7 days, with the trend and example runs. The workflow
+rewrites the issue every day and closes it when nothing is flaky; put notes in a comment. When too little could be read, the
+workflow run fails and the issue stays as it is. Start with the top rows, and check
+"First error": `expect(errors).toEqual([])` usually means a request without a mock. Read-only on your own machine:
+`GITHUB_TOKEN=$(gh auth token) node tools/flaky-report.mjs --state /tmp/flaky-report.json --max-runs 50`.
+
+**Make the burn-in blocking too.** Remove `continue-on-error` in
 `ui-burn-in.yaml` and `(advisory)` from the job name (the orchestrator ignores failed checks with that suffix).
 
 ---
@@ -224,6 +255,7 @@ When you add a new list page, your E2E test MUST:
 - [ ] Call `corePage.verifyHeaderConsistency(pageTitle)` to enforce header layout.
 - [ ] Call `corePage.openRowDetails(seedText)` to verify row interaction.
 - [ ] New background request in the app shell (sidebar, header)? Add its empty answer to `vite-plugins/e2e-shell-api-defaults.ts`, or unrelated specs fail with 502 in the merge queue.
+      The list of sites and the saved views are already answered (empty). Mock them only when the test needs entries or an error.
 - [ ] Use `createMockListResponse()` to wrap mock items.
 - [ ] Add a factory to `mock-factories.ts` if the entity doesn't have one yet.
 - [ ] Add a row to the `modules` array in `core-workflows.spec.ts`.

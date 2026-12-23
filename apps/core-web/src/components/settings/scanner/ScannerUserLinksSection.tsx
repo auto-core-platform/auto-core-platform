@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import {
   useAddScannerUserLink,
   useRemoveScannerUserLink,
+  useSetScannerEntryBlocked,
   type ScannerIntegration,
   type ScannerOptions,
 } from '@/api/scanner-integrations'
@@ -14,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
+import { ScannerEntryActions } from './ScannerEntryActions'
 
 type ScannerUserLinksSectionProps = { integration: ScannerIntegration; options: ScannerOptions | undefined }
 
@@ -22,6 +24,7 @@ export function ScannerUserLinksSection({ integration, options }: ScannerUserLin
   const { t } = useTranslation('settings')
   const add = useAddScannerUserLink()
   const remove = useRemoveScannerUserLink()
+  const setBlocked = useSetScannerEntryBlocked()
   const [scannerUserId, setScannerUserId] = React.useState('')
   const [userId, setUserId] = React.useState('')
   const [error, setError] = React.useState<string | null>(null)
@@ -43,9 +46,9 @@ export function ScannerUserLinksSection({ integration, options }: ScannerUserLin
     }
   }
 
-  const removeLink = async (linkId: string) => {
+  const run = async (action: () => Promise<unknown>) => {
     try {
-      await remove.mutateAsync({ id: integration.id, linkId })
+      await action()
     } catch (mutationError) {
       toast.error(getErrorMessage(mutationError, t('scanner.toast.actionFailed')))
     }
@@ -60,9 +63,12 @@ export function ScannerUserLinksSection({ integration, options }: ScannerUserLin
             <span className='min-w-0 break-all'>
               <code className='font-mono text-xs'>{link.scannerUserId}</code> → {link.userEmail}
             </span>
-            <Button variant='outline' size='sm' className='min-h-11' onClick={() => void removeLink(link.id)}>
-              {t('scanner.actions.remove')}
-            </Button>
+            <ScannerEntryActions
+              entry={link}
+              revoked={revoked}
+              onRemove={() => void run(() => remove.mutateAsync({ id: integration.id, linkId: link.id }))}
+              onSetBlocked={(blocked) => void run(() => setBlocked.mutateAsync({ id: integration.id, kind: 'user-links', entryId: link.id, blocked }))}
+            />
           </li>
         ))}
       </ul>

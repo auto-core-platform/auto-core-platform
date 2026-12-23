@@ -209,6 +209,13 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  // AUT-3319: admins only; a sales member's payment grant (AUT-3326) collects but never reverses.
+  'SettlementController.reverseExternalSettlement': op(
+    'fiscal_receipt.cancel',
+    ADMINS,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'SettlementController.recordTransferPayment': op(
     'invoice.transfer.record',
     ADMINS_ACCOUNTING,
@@ -265,6 +272,13 @@ export const SALES_OPERATIONS: OperationTable = {
   'FinanceController.updateSettings': op(
     'finance.settings.update',
     ADMINS,
+    'tenant',
+    ['fiscal_lock'],
+  ),
+  // AUT-2891: forward only; every other finance setting stays with `finance.settings.update`.
+  'FinanceController.advanceLockDate': op(
+    'finance.lock_date.advance',
+    ADMINS_ACCOUNTING,
     'tenant',
     ['fiscal_lock'],
   ),
@@ -545,6 +559,21 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'CustomerPrivacyDeclarationController.list': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerPrivacyDeclarationController.recordPaper': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerPrivacyDeclarationController.templatePdf': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerPrivacyDeclarationController.paperDocument': op(
     'customer.consent.read',
     BACK_OFFICE,
     'tenant',

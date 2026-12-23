@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { kpiComparisonRanges } from '@/components/workshop/workshop-kpi-ranges'
 import type { WorkshopKpiReport, WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
 import { compareRange, deltaValue, KpiDelta, previousRowFor } from './workshop-kpi-compare'
 
@@ -16,6 +17,16 @@ describe('compareRange', () => {
     expect(compareRange('previous', '2026-01-01', '2026-03-31')).toEqual({ from: '2025-10-01', to: '2025-12-31' })
     expect(compareRange('previous', '2026-11-02', '2026-11-30')).toEqual({ from: '2026-10-04', to: '2026-11-01' })
     expect(compareRange('previous', '2026-12-01', '2026-12-07')).toEqual({ from: '2026-11-24', to: '2026-11-30' })
+  })
+  it('takes the same days one month earlier, like the dashboard card', () => {
+    expect(compareRange('month', '2026-12-01', '2026-12-18')).toEqual({ from: '2026-11-01', to: '2026-11-18' })
+    expect(compareRange('month', '2026-01-01', '2026-01-05')).toEqual({ from: '2025-12-01', to: '2025-12-05' })
+    expect(compareRange('month', '2026-03-01', '2026-03-30')).toEqual({ from: '2026-02-01', to: '2026-02-28' })
+    expect(compareRange('month', '2026-11-01', '2026-11-30')).toEqual({ from: '2026-10-01', to: '2026-10-31' })
+    for (const day of [1, 2, 19, 31]) {
+      const card = kpiComparisonRanges(new Date(2026, 2, day))
+      expect(compareRange('month', card.current.from, card.current.to)).toEqual(card.previous)
+    }
   })
   it('shifts by one year, clamping 29.02.', () => {
     expect(compareRange('year', '2028-02-01', '2028-02-29')).toEqual({ from: '2027-02-01', to: '2027-02-28' })

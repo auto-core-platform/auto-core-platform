@@ -64,7 +64,13 @@ describe('FinanceModule (e2e)', () => {
 
     const systemPrisma = app.get(SystemPrismaService);
     await runWithTenantContext(tenantId, async () => {
-      for (const role of ['OWNER', 'SALES', 'TECH', 'DEMO'] as const) {
+      for (const role of [
+        'OWNER',
+        'SALES',
+        'TECH',
+        'DEMO',
+        'ACCOUNTING',
+      ] as const) {
         const firebaseUid = `fin-${role.toLowerCase()}-${tenantId}`;
         const email = `fin-${role.toLowerCase()}-${tenantId}@test.com`;
         const user = await systemPrisma.user.create({
@@ -509,6 +515,128 @@ describe('FinanceModule (e2e)', () => {
     ).toBe(true);
   });
 
+  describe('PATCH /finance/settings/lock-date (AUT-2891)', () => {
+    const advance = (role: TenantMemberRole, lockDate: string | null) =>
+      request(app.getHttpServer())
+        .patch('/finance/settings/lock-date')
+        .set('Authorization', roleHeaders[role]!)
+        .send({ lock_date: lockDate });
+
+    const storedLockDates = async () =>
+      (
+        await prisma.legalEntityFinanceSettings.findMany({
+          where: { tenant_id: tenantId },
+        })
+      ).map((row) => row.lock_date?.toISOString().slice(0, 10) ?? null);
+
+    afterAll(async () => {
+      await seedTenantLockDate(prisma, tenantId, null);
+    });
+
+    it('lets ACCOUNTING move the lock date forward and writes a history entry', async () => {
+      await seedTenantLockDate(prisma, tenantId, new Date('2025-09-30'));
+
+      const response = await advance('ACCOUNTING', '2025-10-31').expect(200);
+
+      expect(response.body.lock_date).toBe('2025-10-31');
+      expect(await storedLockDates()).toContain('2025-10-31');
+      const auditEntry = await prisma.auditLog.findFirst({
+        where: {
+          tenant_id: tenantId,
+          entity_type: 'FinanceSettings',
+          action: 'UPDATE',
+          actor_role: 'ACCOUNTING',
+        },
+        orderBy: { occurred_at: 'desc' },
+      });
+      expect(auditEntry?.after).toMatchObject({
+        lock_date: '2025-10-31T00:00:00.000Z',
+      });
+    });
+
+    it('writes the history entry for a second legal entity and leaves the first one alone', async () => {
+      await seedTenantLockDate(prisma, tenantId, new Date('2025-09-30'));
+      const second = await prisma.legalEntity.create({
+        data: {
+          tenant_id: tenantId,
+          name: `Lock Second ${Date.now()}`,
+          country_iso: 'AT',
+        },
+      });
+
+      const response = await request(app.getHttpServer())
+        .patch(`/finance/settings/lock-date?legal_entity_id=${second.id}`)
+        .set('Authorization', roleHeaders.ACCOUNTING!)
+        .send({ lock_date: '2025-10-31' })
+        .expect(200);
+
+      expect(response.body.legal_entity_id).toBe(second.id);
+      const rows = await prisma.legalEntityFinanceSettings.findMany({
+        where: { tenant_id: tenantId },
+      });
+      for (const row of rows.filter((r) => r.legal_entity_id !== second.id)) {
+        expect(row.lock_date?.toISOString()).not.toBe(
+          '2025-10-31T00:00:00.000Z',
+        );
+      }
+      const settingsId = rows.find((r) => r.legal_entity_id === second.id)!.id;
+      expect(
+        await prisma.auditLog.count({
+          where: {
+            tenant_id: tenantId,
+            entity_type: 'FinanceSettings',
+            entity_id: settingsId,
+            actor_role: 'ACCOUNTING',
+          },
+        }),
+      ).toBe(1);
+      await prisma.legalEntityFinanceSettings.deleteMany({
+        where: { tenant_id: tenantId, legal_entity_id: second.id },
+      });
+      await prisma.legalEntity.delete({ where: { id: second.id } });
+    });
+
+    it('refuses ACCOUNTING a rewind with 422 and every other finance setting with 403', async () => {
+      await seedTenantLockDate(prisma, tenantId, new Date('2025-10-31'));
+
+      const rewind = await advance('ACCOUNTING', '2025-09-30').expect(422);
+      expect(rewind.body.code).toBe('FISCAL_LOCK_DATE_CANNOT_REWIND');
+      await advance('ACCOUNTING', null).expect(400);
+      for (const payload of [
+        { lock_date: '2025-11-30' },
+        { next_invoice_number: 9000 },
+        { invoice_prefix: 'X-{YYYY}-' },
+      ]) {
+        await request(app.getHttpServer())
+          .patch('/finance/settings')
+          .set('Authorization', roleHeaders.ACCOUNTING!)
+          .send(payload)
+          .expect(403);
+      }
+      await request(app.getHttpServer())
+        .patch('/finance/settings/lock-date')
+        .set('Authorization', roleHeaders.ACCOUNTING!)
+        .send({ lock_date: '2025-11-30', next_invoice_number: 9000 })
+        .expect(400);
+      expect(new Set(await storedLockDates())).toEqual(new Set(['2025-10-31']));
+    });
+
+    it.each(['SALES', 'TECH', 'DEMO'] as const)(
+      'refuses %s with 403',
+      async (role) => {
+        await seedTenantLockDate(prisma, tenantId, null);
+        await advance(role, '2025-10-31').expect(403);
+        expect(new Set(await storedLockDates())).toEqual(new Set([null]));
+      },
+    );
+
+    it('lets OWNER and ADMIN use it too', async () => {
+      await seedTenantLockDate(prisma, tenantId, null);
+      await advance('OWNER', '2025-09-30').expect(200);
+      await advance('ADMIN', '2025-10-31').expect(200);
+    });
+  });
+
   describe('GET /finance/analytics/revenue-by-group (AUT-2595)', () => {
     it('is removed: the old chart endpoint answers 404', async () => {
       await request(app.getHttpServer())
@@ -702,6 +830,16 @@ describe('FinanceModule (e2e)', () => {
           vin: `WVWZZZ1KZPW${Date.now().toString().slice(-6)}`,
           stock_status: 'IN_STOCK',
           inventory_role: 'USED',
+        },
+      });
+      // A sale needs the recorded purchase price for its margin VAT (AUT-3568).
+      await prisma.vehicleLedgerEntry.create({
+        data: {
+          tenant_id: tenantId,
+          vehicle_id: vehicle.id,
+          entry_type: 'PURCHASE',
+          amount: 10000,
+          posting_date: new Date(),
         },
       });
 

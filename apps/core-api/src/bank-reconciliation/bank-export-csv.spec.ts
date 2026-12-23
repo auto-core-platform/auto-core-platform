@@ -2,6 +2,7 @@ import {
   BANK_EXPORT_COLUMNS,
   bankExportFileName,
   buildBankExportCsv,
+  exportedAsManual,
   type BankExportLine,
 } from './bank-export-csv.js';
 
@@ -41,11 +42,36 @@ describe('buildBankExportCsv', () => {
         allocationId: 'pay-1:R',
         reversesAllocationId: 'pay-1',
         reversesBatchId: 'batch-1',
+        amount: '-161.40',
       },
     ]);
     expect(csv).toContain(
-      'Storno;RE-2026-0001;Muster GmbH;161,40;EUR;Rechnung 0001;REF-1;47,40;14.12.2026 11:50;13.12.2026;batch-2;pay-1:R;pay-1;batch-1',
+      'Storno;RE-2026-0001;Muster GmbH;-161,40;EUR;Rechnung 0001;REF-1;47,40;14.12.2026 11:50;13.12.2026;batch-2;pay-1:R;pay-1;batch-1',
     );
+  });
+
+  it('still neutralizes text that only starts like a negative number', () => {
+    const csv = buildBankExportCsv('b', [
+      { ...allocation, referenceText: '-1,00+SUM(A1)' },
+    ]);
+    expect(csv).toContain(";'-1,00+SUM(A1);");
+  });
+
+  it('finds a payment exported as "Manuell", not one exported with a statement line or reversed', () => {
+    const csv = buildBankExportCsv('b', [
+      allocation,
+      { ...allocation, entryType: 'MANUAL', allocationId: 'pay-2' },
+      {
+        ...allocation,
+        entryType: 'REVERSAL',
+        allocationId: 'pay-3:R',
+        reversesAllocationId: 'pay-3',
+        reversesBatchId: 'b0',
+      },
+    ]);
+    expect(exportedAsManual(csv, 'pay-2')).toBe(true);
+    expect(exportedAsManual(csv, 'pay-1')).toBe(false);
+    expect(exportedAsManual(csv, 'pay-3')).toBe(false);
   });
 
   it('neutralizes formulas and quotes delimiters in free text', () => {

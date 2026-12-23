@@ -3416,6 +3416,22 @@
       "public": true,
       "params": []
     },
+    "PRIVACY_PAPER_ALREADY_RECORDED": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_PAPER_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_PAPER_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_PAPER_UNKNOWN_CONSENT": {
+      "public": true,
+      "params": []
+    },
     "PRIVACY_RECIPIENT_EMAIL_REQUIRED": {
       "public": true,
       "params": []
@@ -4091,6 +4107,14 @@
       "public": true,
       "params": []
     },
+    "SCANNER_ENTRY_IN_USE": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_INSTALLATION_BLOCKED": {
+      "public": true,
+      "params": []
+    },
     "SCANNER_INSTALLATION_UNKNOWN": {
       "public": true,
       "params": []
@@ -4116,6 +4140,10 @@
       "params": []
     },
     "SCANNER_STORAGE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_USER_BLOCKED": {
       "public": true,
       "params": []
     },
@@ -4184,6 +4212,10 @@
       "params": []
     },
     "SETTLEMENT_NOT_IN_SLICE": {
+      "public": true,
+      "params": []
+    },
+    "SETTLEMENT_NOT_REVERSIBLE": {
       "public": true,
       "params": []
     },
@@ -5083,6 +5115,14 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PHOTO_BUSY": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PHOTO_HEIC_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PHOTO_TOO_LARGE": {
       "public": true,
       "params": []
@@ -5092,6 +5132,10 @@
       "params": []
     },
     "VEHICLE_PHOTO_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PHOTO_UNREADABLE": {
       "public": true,
       "params": []
     },
@@ -5188,6 +5232,10 @@
       "params": []
     },
     "VEHICLE_SALE_PRICE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_PURCHASE_PRICE_MISSING": {
       "public": true,
       "params": []
     },

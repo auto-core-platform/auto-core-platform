@@ -105,8 +105,9 @@ describe('VehicleCampaignCreate', () => {
 
   it.each([
     ['a day that does not exist', ['31.02.2027']],
-    ['an incomplete day', ['31.03.20']],
-    ['a valid day edited to an invalid one', ['31.03.2027', '31.03.20']],
+    // Two-digit years are completed on blur (AUT-3256), so three digits are what stays incomplete.
+    ['an incomplete day', ['31.03.202']],
+    ['a valid day edited to an invalid one', ['31.03.2027', '31.03.202']],
   ])('keeps the text and sends nothing for %s', (_case, texts) => {
     setup('OWNER', '/vehicles/v-1?action=vehicle.campaignAdd')
     fillRequired()

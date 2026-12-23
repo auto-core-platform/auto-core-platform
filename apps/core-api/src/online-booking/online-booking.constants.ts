@@ -106,6 +106,19 @@ export const ONLINE_BOOKING_REQUEST_EXPIRY_JOB =
 export const ONLINE_BOOKING_REQUEST_EXPIRY_BATCH = 200;
 export const ONLINE_BOOKING_REQUEST_REALTIME_TYPE = 'WORKSHOP_BOOKING_REQUEST';
 
+/**
+ * AUT-3782, ADR-0041 §9.3: the only place the retention periods are set. The daily job and the privacy notice on the
+ * booking page both read it.
+ */
+export const ONLINE_BOOKING_RETENTION = {
+  /** A request whose e-mail was never confirmed is deleted this many days after it expired. */
+  unverifiedDays: 7,
+  /** A decided or expired request is anonymised this many days after the decision. */
+  decidedDays: 90,
+} as const;
+export const ONLINE_BOOKING_RETENTION_JOB = 'online-booking-request-retention';
+export const ONLINE_BOOKING_RETENTION_BATCH = 200;
+
 export const ONLINE_BOOKING_REQUEST_GONE_CODE = 'ONLINE_BOOKING_REQUEST_GONE';
 export const ONLINE_BOOKING_OTP_INVALID_CODE = 'ONLINE_BOOKING_OTP_INVALID';
 export const ONLINE_BOOKING_OTP_EXPIRED_CODE = 'ONLINE_BOOKING_OTP_EXPIRED';
