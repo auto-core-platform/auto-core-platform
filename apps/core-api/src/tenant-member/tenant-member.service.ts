@@ -36,6 +36,7 @@ import {
   assignInviteSites,
   replaceMemberSites,
 } from './tenant-member.sites.js';
+import { assertSiteRemovalAllowed } from '../site/site-removal.guard.js';
 import { mapTenantMember } from './tenant-member.mapper.js';
 import {
   invitationRoleLabel,
@@ -471,6 +472,13 @@ export class TenantMemberService {
         tenantId,
         userId,
         siteIds: dto.siteIds,
+        beforeRemove: (removedSiteIds) =>
+          assertSiteRemovalAllowed(tx, {
+            tenantId,
+            userId,
+            caller: this.getCaller(),
+            removedSiteIds,
+          }),
       });
       if (outcome.changed) {
         await advanceScopeEpoch(tx, { kind: 'member', tenantId, userId });
