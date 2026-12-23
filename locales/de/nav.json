@@ -109,7 +109,8 @@
   },
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",
-    "margin": "Rohertrag-Bericht öffnen"
+    "margin": "Rohertrag-Bericht öffnen",
+    "timeClockMonth": "Monatsauswertung"
   },
   "navKeywords": {
     "partsDemand": "Fehlteile Fehlmenge",
@@ -118,7 +119,9 @@
     "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode",
     "vehicleStockReports": "Standzeit Standtage Langsteher Rohertrag Marge Bestandswert Fahrzeugbestand",
     "vehicleStockReportAge": "Standzeit Standtage Langsteher Bestandswert Bericht",
-    "vehicleStockReportMargin": "Rohertrag Marge Gewinn Bericht"
+    "vehicleStockReportMargin": "Rohertrag Marge Gewinn Bericht",
+    "timeClock": "Stempeluhr stempeln Anwesenheit Kommen Gehen Pause time clock attendance punch",
+    "timeClockMonth": "Lohn Lohnverrechnung Monatsauswertung payroll monthly attendance"
   },
   "search": {
     "label": "Suche",
