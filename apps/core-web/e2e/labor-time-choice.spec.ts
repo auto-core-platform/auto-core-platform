@@ -159,7 +159,7 @@ for (const viewport of [
           timeSource: sure.timeSource,
         });
         await page.getByRole('option', { name: /BRK-001/ }).click();
-        await expect(page.getByPlaceholder(tle.qtyPlaceholder)).toHaveValue(String(sure.hours));
+        await expect(page.getByPlaceholder(tle.qtyPlaceholder)).toHaveValue(String(sure.hours).replace('.', ','));
         await expect(page.getByTestId('labor-time-choice')).toHaveCount(0);
         await page.getByRole('button', { name: tle.add }).click();
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { fetchResolvedLaborOperation, useLaborOperation } from "@/api/labor";
 import {
   applyResolvedLabor,
+  laborQtyText,
   type LaborResolveContext,
   type ResolvableLaborDraft,
 } from "./labor-resolution";
@@ -49,8 +50,8 @@ function useStagedLaborResolution<T extends ResolvableDraft>(
     });
     if (!resolved || stagedIdRef.current !== operation.id) return;
     setQty((qty) =>
-      qty === String(operation.standardHours ?? "")
-        ? String(resolved.standardHours ?? "")
+      qty === laborQtyText(operation.standardHours)
+        ? laborQtyText(resolved.standardHours)
         : qty,
     );
   };

@@ -1,4 +1,10 @@
 import type { ResolvedLaborOperation } from '@/api/labor'
+import { formatLineNumberText } from './line-number-input'
+
+/** Quantity field text of a labor time; empty while there is no sure time. */
+export function laborQtyText(hours: number | null): string {
+  return hours === null ? '' : formatLineNumberText(hours)
+}
 
 /** The order's vehicle and customer, which decide the fitment time and price-group rate. */
 export interface LaborResolveContext {

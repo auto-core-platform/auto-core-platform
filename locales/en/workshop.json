@@ -1229,6 +1229,24 @@
     },
     "callbackPhone": "Call back at",
     "approvalLimit": "Approval limit without call",
+    "intakeValues": {
+      "edit": "Change",
+      "add": "Add",
+      "save": "Save",
+      "saveAnyway": "Save anyway",
+      "clear": "Remove",
+      "saveFailed": "Saving failed",
+      "invalid": "Invalid value",
+      "lower": "Below the last reading ({{reading}})",
+      "history": {
+        "title": "Change history",
+        "empty": "No changes yet",
+        "loading": "Loading …",
+        "loadFailed": "History not loaded",
+        "retry": "Reload",
+        "unknown": "Unknown"
+      }
+    },
     "times": {
       "edit": "Change time",
       "invalid": "End must be after start",
@@ -1867,6 +1885,7 @@
         "ESTIMATE_REACTION_MISMATCH": "The customer reaction does not match the selected decision.",
         "ESTIMATE_AMOUNT_MISMATCH": "The amount does not match the estimate total.",
         "ESTIMATE_DECISION_TIME_INVALID": "Decision time must be after send and not in the future.",
+        "ESTIMATE_ORDER_CLOSED": "The order is cancelled or invoiced. No decision is possible any more.",
         "ESTIMATE_DECISION_CONFLICT": "The estimate changed just now. Reload and try again.",
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action.",
         "ESTIMATE_NOTE_REQUIRED": "Please add a note.",
@@ -2584,8 +2603,11 @@
       "loading": "Loading loaners…",
       "loadError": "Could not load loaners",
       "empty": "No loaners available",
-      "listAria": "Loaners today",
-      "today": "Today",
+      "listAria": "Loaner cars",
+      "from": "From",
+      "to": "Until",
+      "fromTime": "From time",
+      "toTime": "Until time",
       "free": "Free",
       "occupied": "Booked",
       "pickHint": "Pick a free loaner, otherwise none is booked.",
@@ -3037,6 +3059,7 @@
       "429": "Too many requests. Please try again later.",
       "codes": {
         "ESTIMATE_APPROVAL_EXPIRED": "This estimate has expired. Please contact the workshop.",
+        "ESTIMATE_ORDER_CLOSED": "This estimate is no longer valid. Please contact the workshop.",
         "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email."
       }
     },

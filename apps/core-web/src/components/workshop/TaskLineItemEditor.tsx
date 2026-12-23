@@ -11,6 +11,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import {
   chosenLaborTime,
   isStagedLaborLoading,
+  laborQtyText,
   laborStandardHours,
   needsLaborTimeChoice,
   stagedLaborTime,
@@ -675,7 +676,7 @@ export function TaskLineItemEditor({
     void resolveStagedLabor(operation)
     setSearchQuery(`${operation.code} · ${operation.description}`)
     setDebouncedSearchQuery('')
-    resetQty(String(operation.standardHours ?? ''))
+    resetQty(laborQtyText(operation.standardHours))
     requestAnimationFrame(() => {
       qtyInputRef.current?.focus()
       qtyInputRef.current?.select()
@@ -684,7 +685,7 @@ export function TaskLineItemEditor({
 
   function chooseLaborTime(candidate: LaborTimeCandidate) {
     setStagedLineItem((draft) => (draft ? { ...draft, ...chosenLaborTime(candidate) } : draft))
-    resetQty(String(candidate.standardHours))
+    resetQty(laborQtyText(candidate.standardHours))
   }
 
   function stagePart(part: CatalogPartSearchItem) {
