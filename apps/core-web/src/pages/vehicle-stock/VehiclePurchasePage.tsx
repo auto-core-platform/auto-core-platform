@@ -43,6 +43,7 @@ import {
 import { PurchaseLeaveDialog, usePurchaseLeaveGuard } from './use-purchase-leave-guard'
 import { usePurchaseRequiredState } from './use-purchase-required-state'
 import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAction'
+import { PurchaseReversalPanel } from './PurchaseReversalPanel'
 import { PurchaseVinField, usePurchaseVinInStock } from './PurchaseVinField'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
 import { usePurchaseAutosave } from './usePurchaseAutosave'
@@ -101,6 +102,19 @@ function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
 }
 
 type ExistingVehiclePurchase = NonNullable<ReturnType<typeof useVehiclePurchase>['data']>
+
+/** The form payload plus what the form does not edit, so a correction starts from the same data. */
+function correctionDraft(
+  payload: CreateVehiclePurchaseInput | null,
+  existing: ExistingVehiclePurchase | undefined,
+): CreateVehiclePurchaseInput | null {
+  if (!payload) return null
+  return {
+    ...payload,
+    engine_code: existing?.engine_code ?? undefined,
+    location_id: existing?.location_id ?? undefined,
+  }
+}
 
 function buildPurchaseFormFromExisting(existing: ExistingVehiclePurchase): PurchaseForm {
   return {
@@ -268,6 +282,8 @@ export default function VehiclePurchasePage() {
       />
 
       <PurchaseMissingHint hint={missingHint} />
+
+      <PurchaseReversalPanel purchaseId={purchaseId} purchase={existing} draft={correctionDraft(payload, existing)} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <label className="space-y-1 text-sm">

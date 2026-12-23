@@ -295,6 +295,7 @@
       "discountLine": "Rabatt {{value}}",
       "subtotal": "Zwischensumme",
       "discountTotal": "Rabatt gesamt",
+      "createInvoiceBlocked": "Kundensperre: Ausstellen wird abgelehnt",
       "conflict": {
         "title": "Auftrag wurde geändert",
         "titleBy": "Auftrag wurde von {{name}} geändert",
@@ -392,6 +393,11 @@
       "net": "Netto",
       "tax": "USt. {{rate}} %",
       "gross": "Brutto"
+    },
+    "block": {
+      "noNewOrder": "Vollsperre: kein neuer Auftrag",
+      "invoiceRefused": "Rechnung kann nicht ausgestellt werden",
+      "overrideNeeded": "Erst Sperre übersteuern und Grund angeben"
     }
   },
   "invoiceEditor": {

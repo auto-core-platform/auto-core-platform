@@ -72,7 +72,7 @@
         "clocked": "Auf Aufträge gestempelte Zeit (Stempeluhr), nicht Termin- oder Buchhaltungsbuchung.",
         "sold": "Auf Rechnungen fakturierte Arbeitsstunden (Verkaufszeit).",
         "utilisation": "Auslastung = gestempelte Zeit ÷ verfügbare Zeit. Nur Zeit produktiver Personen.",
-        "productivity": "Leistungsgrad = fakturierte Stunden ÷ gestempelte Zeit, ab 1 h gestempelt.",
+        "productivity": "Leistungsgrad = fakturierte Stunden ÷ gestempelte Zeit, ab 1 h gestempelt. Mehrere an einer Aufgabe: Aufteilung nach gestempelter Zeit, ohne Stempel nach Zuweisung.",
         "laborNet": "Netto-Arbeitserlös aus Rechnungen im Zeitraum.",
         "orders": "Anzahl fakturierter oder abgeschlossener Aufträge im Zeitraum.",
         "avgNetPerOrder": "Nettoerlös (Arbeit + Teile + Gebühren) ÷ abgeschlossene Aufträge.",

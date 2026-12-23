@@ -3464,6 +3464,8 @@ model VehiclePurchase {
   purchase_price              Decimal                        @db.Decimal(12, 2)
   location_id                 String?
   received_at                 DateTime?
+  // Vehicle.customer_id that the stock intake cleared; the cancellation gives it back (AUT-3576).
+  previous_owner_customer_id  String?
   ledger_entries              VehicleLedgerEntry[]
   trade_in_sales              VehicleSale[]                  @relation("VehicleSaleTradeIn")
   equipmentSelections         VehicleEquipmentSelection[]

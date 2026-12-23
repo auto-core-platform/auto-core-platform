@@ -21,12 +21,19 @@ const row = (over: Record<string, unknown> = {}) => ({
 
 function setup() {
   const prisma = {
+    $transaction: jest.fn(),
     revenueGroup: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       findMany: jest.fn().mockResolvedValue([row()]),
-      findFirst: jest.fn().mockResolvedValue({ id: 7, is_default: false }),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ id: 7, is_default: false, is_active: true }),
       update: jest.fn().mockResolvedValue(row({ account_number: '4010' })),
     },
   };
+  prisma.$transaction.mockImplementation(
+    (work: (tx: typeof prisma) => Promise<unknown>) => work(prisma),
+  );
   const tenantContext = {
     getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
   } as unknown as TenantContextService;
@@ -93,6 +100,32 @@ describe('FinanceService revenue groups (AUT-2169)', () => {
     await expect(
       service.updateRevenueGroup(7, { is_active: false }),
     ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.revenueGroup.update).not.toHaveBeenCalled();
+  });
+
+  it('AUT-3465: makes an active group the only default of the tenant', async () => {
+    const { service, prisma } = setup();
+    await service.updateRevenueGroup(7, { is_default: true });
+    expect(prisma.revenueGroup.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: TENANT_ID, is_default: true },
+      data: { is_default: false },
+    });
+    expect(prisma.revenueGroup.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { is_default: true } }),
+    );
+  });
+
+  it('AUT-3465: refuses an inactive group as default', async () => {
+    const { service, prisma } = setup();
+    prisma.revenueGroup.findFirst.mockResolvedValue({
+      id: 7,
+      is_default: false,
+      is_active: false,
+    });
+    await expect(
+      service.updateRevenueGroup(7, { is_default: true }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.revenueGroup.updateMany).not.toHaveBeenCalled();
     expect(prisma.revenueGroup.update).not.toHaveBeenCalled();
   });
 

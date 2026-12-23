@@ -117,6 +117,7 @@ export default function WorkshopBoard() {
     resourcesData,
     orders,
     canAssign,
+    urlState.partsWaiting,
   )
 
   const accessibility = React.useMemo(

@@ -15,6 +15,8 @@ import { teardownTestApp } from './test-lifecycle.js';
 
 const MECHANICS_PATH = '/api/reports/workshop-kpis/mechanics';
 
+type KpiFigures = { labor_net_revenue: string; sold_hours: string };
+
 describe('Workshop KPI reports (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -263,6 +265,130 @@ describe('Workshop KPI reports (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(400);
   });
+  // AUT-3939: credit_notes.date is a calendar date, so the range is compared by calendar day, not by UTC instants.
+  // Fixed closed years in which the last day and the next day are in different ISO weeks (Sunday, Monday).
+  // In a shared week a wrongly counted credit note lands in an existing row, so totals and rows would match.
+  const day = (year: number, monthDay: string) => `${year}-${monthDay}`;
+
+  describe.each([
+    { season: 'winter time', code: 'CN-W', first: day(2025, '11-01'), invoiced: day(2025, '11-10'), last: day(2025, '11-30'), next: day(2025, '12-01'), until: day(2025, '12-20') },
+    { season: 'summer time', code: 'CN-S', first: day(2024, '06-01'), invoiced: day(2024, '06-10'), last: day(2024, '06-30'), next: day(2024, '07-01'), until: day(2024, '07-20') },
+  ])('credit note dates at the range boundaries (Vienna $season)', ({ code, first, invoiced, last, next, until }) => {
+    let siteId: string;
+
+    beforeAll(async () => {
+      siteId = await runWithTenantContext(tenantId, () => seedCreditedMonth(code, invoiced, last, next));
+    });
+
+    async function kpis(from: string, to: string, groupBy = 'month', path = '/api/reports/workshop-kpis') {
+      const response = await request(app.getHttpServer())
+        .get(path)
+        .query({ siteId, from, to, groupBy })
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200);
+      return response.body as { data: KpiFigures[]; totals: KpiFigures };
+    }
+
+    it('counts a credit note of the last day in its month only, and one of the first day in the next', async () => {
+      // Two invoices of 500 / 5 h; 500 / 5 h credited on the last day, 200 / 2 h on the first day after it.
+      expect((await kpis(first, last)).totals).toMatchObject({ labor_net_revenue: '500.00', sold_hours: '5.00' });
+      expect((await kpis(next, until)).totals).toMatchObject({ labor_net_revenue: '-200.00', sold_hours: '-2.00' });
+    });
+
+    it('includes exactly the credit note of the day for a one-day range', async () => {
+      expect((await kpis(last, last)).totals).toMatchObject({ labor_net_revenue: '-500.00', sold_hours: '-5.00' });
+      expect((await kpis(next, next)).totals).toMatchObject({ labor_net_revenue: '-200.00', sold_hours: '-2.00' });
+    });
+
+    it.each(['mechanic', 'week', 'month'])('keeps the total equal to the sum of the rows when grouped by %s', async (groupBy) => {
+      for (const [from, to] of [[first, last], [next, until]]) {
+        const { data, totals } = await kpis(from, to, groupBy, groupBy === 'mechanic' ? MECHANICS_PATH : undefined);
+        expect(data.length).toBeGreaterThan(0);
+        for (const field of ['labor_net_revenue', 'sold_hours'] as const) {
+          const rowSum = data.reduce((sum, row) => sum + Number(row[field]), 0);
+          expect(rowSum.toFixed(2)).toBe(totals[field]);
+        }
+      }
+    });
+
+    it('returns the same figures for the dashboard card request as for the report page', async () => {
+      // Card: default route grouped by mechanic. Report page with mechanic detail: the mechanics route.
+      const card = await kpis(first, last, 'mechanic');
+      const page = await kpis(first, last, 'mechanic', MECHANICS_PATH);
+
+      expect(card.totals).toMatchObject({ labor_net_revenue: '500.00', sold_hours: '5.00' });
+      expect(card.totals).toEqual(page.totals);
+    });
+  });
+
+  it('shows a credit note dated today in the report for today (Vienna)', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date());
+    const tomorrow = new Date(Date.parse(`${today}T12:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10);
+    const siteId = await runWithTenantContext(tenantId, () => seedCreditedMonth('CN-T', today, today, tomorrow));
+
+    const response = await request(app.getHttpServer())
+      .get('/api/reports/workshop-kpis')
+      .query({ siteId, from: today, to: today, groupBy: 'month' })
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+
+    // Two invoices of 500 / 5 h today, one of them credited today; the credit of tomorrow is outside.
+    expect(response.body.totals).toMatchObject({ labor_net_revenue: '500.00', sold_hours: '5.00' });
+  });
+
+  /** Two issued 500 / 5 h invoices on `invoiced`, credited in full on `lastDay` and with 200 / 2 h on `nextDay`. */
+  async function seedCreditedMonth(code: string, invoiced: string, lastDay: string, nextDay: string): Promise<string> {
+    const { id: legalEntityId } = await prisma.legalEntity.findFirstOrThrow({ where: { tenant_id: tenantId }, select: { id: true } });
+    const site = await prisma.site.create({
+      data: {
+        tenant_id: tenantId, legal_entity_id: legalEntityId, code, name: code,
+        timezone: 'Europe/Vienna', slot_minutes: 30, holiday_country_iso: 'AT', is_active: true,
+      },
+    });
+    const owner = await prisma.user.findUniqueOrThrow({ where: { email: `kpi-owner-${tenantId}@test.local` }, select: { id: true } });
+    await prisma.siteMembership.create({ data: { tenant_id: tenantId, user_id: owner.id, site_id: site.id, is_active: true } });
+    const ownership = { tenant_id: tenantId, site_id: site.id };
+    const mechanic = await prisma.employee.create({ data: { tenant_id: tenantId, name: `Mechanic ${code}`, role: 'MECHANIC' } });
+    const customer = await prisma.customer.create({ data: { tenant_id: tenantId, first_name: 'Max', last_name: 'Muster' } });
+    const vehicle = await prisma.vehicle.create({ data: { tenant_id: tenantId, make: 'VW', model: 'Golf', year: 2020 } });
+
+    for (const [index, credit] of [{ date: lastDay, hours: 5 }, { date: nextDay, hours: 2 }].entries()) {
+      const order = await prisma.workshopOrder.create({
+        data: { ...ownership, order_number: `${code}-${index}`, vehicle_id: vehicle.id, customer_id: customer.id, mechanic_id: mechanic.id },
+      });
+      const task = await prisma.workshopTask.create({ data: { tenant_id: tenantId, workshop_order_id: order.id, title: 'Service' } });
+      const workLine = await prisma.workshopTaskLineItem.create({
+        data: { tenant_id: tenantId, workshop_task_id: task.id, type: 'LABOR', item_no: 'SERVICE', description: 'Service', quantity: 5, unit_price: 100 },
+      });
+      const invoiceDate = new Date(`${invoiced}T12:00:00.000Z`);
+      const invoice = await prisma.invoice.create({
+        data: {
+          ...ownership, legal_entity_id: legalEntityId, customer_id: customer.id, workshop_order_id: order.id,
+          invoice_number: `RE-${code}-${index}`, status: 'ISSUED', date: invoiceDate, due_date: invoiceDate,
+          total_net: 500, total_tax: 100, total_gross: 600,
+        },
+      });
+      const item = await prisma.invoiceItem.create({
+        data: {
+          tenant_id: tenantId, invoice_id: invoice.id, workshop_task_line_item_id: workLine.id,
+          description: 'Service', quantity: 5, unit_price: 100, tax_rate: 20, line_total: 500,
+        },
+      });
+      const net = credit.hours * 100;
+      const creditNote = await prisma.creditNote.create({
+        data: {
+          ...ownership, legal_entity_id: legalEntityId, original_invoice_id: invoice.id, status: 'FINALIZED',
+          date: new Date(`${credit.date}T00:00:00.000Z`), reason: 'AUT-3939',
+          total_net: net, total_tax: net / 5, total_gross: net * 1.2,
+        },
+      });
+      await prisma.creditNoteItem.create({
+        data: { tenant_id: tenantId, credit_note_id: creditNote.id, original_invoice_item_id: item.id, quantity: credit.hours, snapshot: { net } },
+      });
+    }
+    return site.id;
+  }
+
   describe('KPI targets (AUT-1979)', () => {
     const targets = (token: string, siteId = tenantSiteId) =>
       request(app.getHttpServer())

@@ -1254,6 +1254,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_TOTAL_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_TOTAL_TOO_LARGE": {
       "public": true,
       "params": []
@@ -1842,6 +1846,10 @@
       "params": []
     },
     "IMPORT_MATCHED_BY_PLATE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_MILEAGE_INVALID": {
       "public": true,
       "params": []
     },
@@ -4961,6 +4969,26 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PURCHASE_REVERSAL_IN_PREP": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_RESERVED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_TRADE_IN": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": {
       "public": true,
       "params": [
@@ -4994,6 +5022,15 @@
       "public": true,
       "params": [
         "maxYear"
+      ]
+    },
+    "VEHICLE_RESERVATION_CHANGED": {
+      "public": true,
+      "params": [
+        "customerId",
+        "customerName",
+        "reservedByName",
+        "reservedAt"
       ]
     },
     "VEHICLE_SALE_CUSTOMER_BLOCKED": {
@@ -5177,6 +5214,10 @@
       "params": []
     },
     "WEBHOOK_EVENT_TYPE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOK_SECRET_LIMIT_REACHED": {
       "public": true,
       "params": []
     },

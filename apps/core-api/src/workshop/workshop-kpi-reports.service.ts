@@ -50,6 +50,11 @@ import {
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
+import {
+  orderWeights,
+  splitByWeights,
+  splitTaskHours,
+} from './workshop-kpi-labor-allocation.js';
 import { lastClockedDatesByEmployee } from './workshop-kpi-target-dates.js';
 import { loadThroughput } from './workshop-kpi-throughput.js';
 import { loadUnbilledWork } from './workshop-kpi-unbilled.js';
@@ -235,12 +240,12 @@ function withAttendanceAccess(
       };
 }
 
-/** All clocked time counts; only time of productive days counts towards utilisation. */
 /** Attendance is counted on productive days only: without any, the figures are empty, not zero. */
 function tracksAttendance(entry: MetricAccumulator): boolean {
   return entry.state?.productive_percent !== 0 || entry.attendedMinutes > 0;
 }
 
+/** All clocked time counts; only time of productive days counts towards utilisation. */
 function addHours(
   target: MetricAccumulator,
   hours: Prisma.Decimal,
@@ -274,6 +279,10 @@ function workshopOrderSelect(tenantId: string) {
         where: { tenant_id: tenantId },
         select: {
           mechanic_id: true,
+          labor_entries: {
+            where: { tenant_id: tenantId, ended_at: { not: null } },
+            select: { employee_id: true, started_at: true, ended_at: true },
+          },
           line_items: {
             where: { tenant_id: tenantId },
             select: {
@@ -628,21 +637,25 @@ function laborHoursByMechanic(
 ): Map<string, Prisma.Decimal> {
   const laborByMechanic = new Map<string, Prisma.Decimal>();
   for (const task of order.tasks) {
-    const assignedMechanic = task.mechanic_id ?? order.mechanic_id;
-    if (!assignedMechanic || !buckets.mechanics.has(assignedMechanic)) continue;
-    buckets.reportMechanicIds.add(assignedMechanic);
     const taskHours = task.line_items
       .filter((line) => line.type === WorkshopLineItemType.LABOR)
       .reduce(
         (total, line) => total.plus(line.quantity),
         new Prisma.Decimal(0),
       );
-    laborByMechanic.set(
-      assignedMechanic,
-      (laborByMechanic.get(assignedMechanic) ?? new Prisma.Decimal(0)).plus(
-        taskHours,
-      ),
+    const shares = splitTaskHours(
+      taskHours,
+      task.labor_entries,
+      task.mechanic_id ?? order.mechanic_id,
+      (employeeId) => buckets.mechanics.has(employeeId),
     );
+    for (const [employeeId, hours] of shares) {
+      buckets.reportMechanicIds.add(employeeId);
+      laborByMechanic.set(
+        employeeId,
+        (laborByMechanic.get(employeeId) ?? new Prisma.Decimal(0)).plus(hours),
+      );
+    }
   }
   return laborByMechanic;
 }
@@ -661,7 +674,7 @@ function addInvoiceAmounts(
   target.closedOrders += orderDelta;
 }
 
-/** Shares an invoice by labor hours; without labor hours revenue is split evenly and no hours are sold. */
+/** Shares an invoice by labor hours; without labor hours revenue follows clocked time and no hours are sold. */
 function addInvoiceToMechanics(
   buckets: ReportBuckets,
   order: ReportOrder,
@@ -671,7 +684,13 @@ function addInvoiceToMechanics(
   totalNet: Prisma.Decimal,
   orderDelta = 1,
 ): void {
-  const allocations = [...laborByMechanic.entries()];
+  const { weights: unsorted, hasHours } = orderWeights(
+    laborByMechanic,
+    order.tasks.flatMap((task) => task.labor_entries),
+    (employeeId) => buckets.mechanics.has(employeeId),
+  );
+  // Stable order, so the invoice and its credit note give the same mechanic the leftover cent.
+  const allocations = unsorted.sort(([a], [b]) => a.localeCompare(b));
   if (allocations.length === 0) {
     addInvoiceAmounts(
       unassignedFor(buckets, period),
@@ -684,30 +703,28 @@ function addInvoiceToMechanics(
     }
     return;
   }
-  const assignedLaborHours = allocations.reduce(
-    (total, [, hours]) => total.plus(hours),
-    new Prisma.Decimal(0),
-  );
-  for (const [employeeId, laborHours] of allocations) {
+  const weights = allocations.map(([, weight]) => weight);
+  const split = (amount: Prisma.Decimal) => splitByWeights(amount, weights);
+  const soldHours = split(hasHours ? amounts.soldHours : new Prisma.Decimal(0));
+  const laborRevenue = split(amounts.laborRevenue);
+  const partsRevenue = split(amounts.partsRevenue);
+  const feesRevenue = split(amounts.feesRevenue);
+  const revenue = split(decimal(totalNet));
+  allocations.forEach(([employeeId], index) => {
     const accumulator = bucketFor(buckets, employeeId, period);
-    if (!accumulator) continue;
-    const mechanicShare = assignedLaborHours.isZero()
-      ? new Prisma.Decimal(1).dividedBy(allocations.length)
-      : laborHours.dividedBy(assignedLaborHours);
+    if (!accumulator) return;
     addInvoiceAmounts(
       accumulator,
       {
-        soldHours: amounts.soldHours.mul(
-          assignedLaborHours.isZero() ? new Prisma.Decimal(0) : mechanicShare,
-        ),
-        laborRevenue: amounts.laborRevenue.mul(mechanicShare),
-        partsRevenue: amounts.partsRevenue.mul(mechanicShare),
-        feesRevenue: amounts.feesRevenue.mul(mechanicShare),
+        soldHours: soldHours[index],
+        laborRevenue: laborRevenue[index],
+        partsRevenue: partsRevenue[index],
+        feesRevenue: feesRevenue[index],
       },
-      decimal(totalNet).mul(mechanicShare),
+      revenue[index],
       orderDelta,
     );
-  }
+  });
 }
 
 function addAmountsToTotals(
@@ -1226,7 +1243,11 @@ export class WorkshopKpiReportsService {
           tenant_id: tenantId,
           site_id: query.siteId,
           status: CreditNoteStatus.FINALIZED,
-          date: { gte: rangeStart, lt: rangeEnd },
+          // Calendar date (@db.Date): compare with the queried days, not with site-local instants.
+          date: {
+            gte: dateOnly(query.from),
+            lt: dateOnly(this.nextDate(query.to)),
+          },
           original_invoice: {
             is: {
               tenant_id: tenantId,
