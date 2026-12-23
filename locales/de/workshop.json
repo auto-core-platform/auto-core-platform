@@ -3744,7 +3744,10 @@
       "loadFailed": "Zieltag konnte nicht geprüft werden",
       "checking": "Zieltag wird geprüft …",
       "closed": "Werkstatt an diesem Tag geschlossen",
-      "bayOccupied": "Arbeitsplatz belegt durch {{orderNumber}}"
-    }
+      "bayOccupied": "Arbeitsplatz belegt durch {{orderNumber}}",
+      "selectBay": "Arbeitsplatz wählen",
+      "bayHeld": "Arbeitsplatz durch Online-Anfrage reserviert"
+    },
+    "inactiveBay": "{{name}} (deaktiviert)"
   }
 }

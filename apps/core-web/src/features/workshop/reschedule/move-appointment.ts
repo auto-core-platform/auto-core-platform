@@ -95,6 +95,10 @@ export function isMoveStartPast(target: MoveAppointmentTarget, window: MoveWindo
 export type MoveDayCheck = {
   /** The workshop is closed on the start day: the server refuses the move. */
   closed: boolean
+  /** The chosen bay is not an active bay (deactivated): the server refuses the move. */
+  bayUnavailable: boolean
+  /** A verified online booking request holds the bay: the server refuses the move. */
+  bayHeld: boolean
   /** Order number that already holds the bay: the server refuses the move. */
   bayOrderNumber: string | null
   /** Opening hours of the start day when the window lies outside them: may be moved anyway. */
@@ -111,13 +115,20 @@ export function checkMoveDay(
   window: MoveWindow,
   timezone: string,
 ): MoveDayCheck {
-  const { bookings, openings, holidays, employeesAway } = planner
+  const { bays, bookings, openings, holidays, employeesAway, onlineRequests } = planner
   const date = formatLocalDate(new Date(window.startAt), timezone)
   const closed = getEffectiveHours(date, openings, holidays).isClosed
   const outside = outsideOpeningHours(new Date(window.startAt), new Date(window.endAt), openings, holidays, timezone)
   const slot = { ...window, ignoreOrderId: orderId }
   return {
     closed,
+    bayUnavailable: !bays.some((bay) => bay.id === fields.bayId && bay.isActive),
+    bayHeld: onlineRequests.some(
+      (request) =>
+        request.bayId === fields.bayId &&
+        Date.parse(request.start) < Date.parse(window.endAt) &&
+        Date.parse(request.end) > Date.parse(window.startAt),
+    ),
     bayOrderNumber: findOverlappingBooking(bookings, slot, (booking) => booking.bayId === fields.bayId),
     outsideHours: !closed && outside ? `${outside.openTime}–${outside.closeTime}` : null,
     mechanicAway: localDays(window, timezone).some(

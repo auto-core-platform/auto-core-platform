@@ -17,7 +17,7 @@ import {
 import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
 import { formatDateLabel } from '@/features/workshop/planner/planner-time'
 import { formatTimeInZone } from '@/lib/format'
-import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { getErrorMessage } from '@/lib/error-utils'
 
 type ReasonInput = {
   target: MoveAppointmentTarget
@@ -36,6 +36,8 @@ function blockedReason({ target, fields, window, invalidInput, check, loadFailed
   if (loadFailed) return { key: 'moveAppointment.reason.loadFailed' } as const
   if (!check) return { key: 'moveAppointment.reason.checking' } as const
   if (check.closed) return { key: 'moveAppointment.reason.closed' } as const
+  if (check.bayUnavailable) return { key: 'moveAppointment.reason.selectBay' } as const
+  if (check.bayHeld) return { key: 'moveAppointment.reason.bayHeld' } as const
   if (check.bayOrderNumber) {
     return { key: 'moveAppointment.reason.bayOccupied', orderNumber: check.bayOrderNumber } as const
   }
@@ -59,6 +61,9 @@ export function useMoveAppointment(input: {
   const window = moveWindow(fields, timezone)
   const range = moveDayRange(window, timezone)
   const planner = useWorkshopPlanner(range.from, range.to)
+  // The booked day always lists the booked bay, also a deactivated one: its name stays known on other days.
+  const bookedRange = moveDayRange(moveWindow(moveFieldsFrom(target, timezone), timezone), timezone)
+  const bookedBay = useWorkshopPlanner(bookedRange.from, bookedRange.to).data?.bays.find((bay) => bay.id === target.bayId)
   const check = planner.data && window ? checkMoveDay(planner.data, target.orderId, fields, window, timezone) : null
   const reason = blockedReason({
     target,
@@ -89,7 +94,7 @@ export function useMoveAppointment(input: {
     } catch (failure: unknown) {
       setError(
         bayOccupiedMessage(failure, t, timezone) ??
-          getPermissionAwareErrorMessage(failure, t('planner.page.rescheduleFailed')),
+          getErrorMessage(failure, t('planner.page.rescheduleFailed')),
       )
       return
     }
@@ -104,6 +109,7 @@ export function useMoveAppointment(input: {
     setDateInvalid,
     setTimeInvalid,
     planner,
+    bookedBay,
     check,
     reason: reason ? t(reason.key, { ...reason }) : null,
     error,

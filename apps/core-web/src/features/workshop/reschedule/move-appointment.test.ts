@@ -29,7 +29,9 @@ const booked = moveFieldsFrom(target, TZ)
 const moved = { ...booked, date: '2027-02-02' }
 const planner = (overrides: Partial<PlannerGridResponse> = {}) =>
   ({
+    bays: [{ id: 'bay-1', name: 'Bay 1', isActive: true }],
     bookings: [],
+    onlineRequests: [],
     employeesAway: [],
     holidays: [],
     openings: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, isClosed: false, openTime: '08:00', closeTime: '16:00' })),
@@ -62,7 +64,7 @@ describe('move appointment', () => {
 
   it('passes a free open day', () => {
     const result = check(planner())
-    expect(result).toEqual({ closed: false, bayOrderNumber: null, outsideHours: null, mechanicAway: false, mechanicOrderNumber: null })
+    expect(result).toEqual({ closed: false, bayUnavailable: false, bayHeld: false, bayOrderNumber: null, outsideHours: null, mechanicAway: false, mechanicOrderNumber: null })
     expect(hasMoveWarning(result)).toBe(false)
   })
 
@@ -75,6 +77,20 @@ describe('move appointment', () => {
       scheduledEndAt: '2027-02-02T09:00:00.000Z',
     })
     expect(check(planner({ bookings: [own, other] })).bayOrderNumber).toBe(other.orderNumber)
+  })
+
+  it('reports a bay held by an online request, only for the chosen bay and time', () => {
+    const hold = (bayId: string, start: string, end: string) =>
+      planner({ onlineRequests: [{ requestId: 'r', bayId, customerName: 'Max', start, end }] })
+    expect(check(hold('bay-1', '2027-02-02T08:00:00.000Z', '2027-02-02T09:00:00.000Z')).bayHeld).toBe(true)
+    expect(check(hold('bay-2', '2027-02-02T08:00:00.000Z', '2027-02-02T09:00:00.000Z')).bayHeld).toBe(false)
+    expect(check(hold('bay-1', '2027-02-02T08:30:00.000Z', '2027-02-02T09:00:00.000Z')).bayHeld).toBe(false)
+  })
+
+  it('reports a deactivated or missing bay as unavailable', () => {
+    expect(check(planner({ bays: [] })).bayUnavailable).toBe(true)
+    const retired = [{ id: 'bay-1', name: 'Bay 1', isActive: false }] as PlannerGridResponse['bays']
+    expect(check(planner({ bays: retired })).bayUnavailable).toBe(true)
   })
 
   it('warns for a window outside opening hours and an absent mechanic on any of its days', () => {

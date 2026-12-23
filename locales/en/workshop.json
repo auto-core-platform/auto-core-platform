@@ -3744,7 +3744,10 @@
       "loadFailed": "Could not check the target day",
       "checking": "Checking target day …",
       "closed": "Workshop closed on this day",
-      "bayOccupied": "Bay taken by {{orderNumber}}"
-    }
+      "bayOccupied": "Bay taken by {{orderNumber}}",
+      "selectBay": "Select a bay",
+      "bayHeld": "Bay held by an online request"
+    },
+    "inactiveBay": "{{name}} (deactivated)"
   }
 }

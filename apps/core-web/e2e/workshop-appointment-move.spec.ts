@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { PlannerBooking } from '../src/api/workshop'
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -60,6 +61,11 @@ type Setup = {
   employeesAway?: unknown[]
   patchStatus?: number
   plannerStatus?: number
+  onlineRequests?: unknown[]
+  /** Code of the refused PATCH; defaults to the occupied bay. */
+  patchCode?: string
+  /** The booked bay is deactivated: it is listed only for the booked week. */
+  bookedBayRetired?: boolean
 }
 
 /** Mocks planner, order and notice endpoints; returns what was sent and the unexpected browser errors. */
@@ -93,11 +99,11 @@ async function mockApi(page: Page, setup: Setup = {}) {
         timezone: 'Europe/Vienna',
         slotMinutes: 60,
         range: { from: START, to: END },
-        bays: [BAY, OTHER_BAY],
+        bays: setup.bookedBayRetired ? [...(bookedWeek ? [{ ...BAY, isActive: false }] : []), OTHER_BAY] : [BAY, OTHER_BAY],
         openings: OPENINGS,
         holidays: [],
         employeesAway: setup.employeesAway ?? [],
-        onlineRequests: [],
+        onlineRequests: bookedWeek ? [] : (setup.onlineRequests ?? []),
         bookings: bookedWeek ? [booking()] : (setup.targetBookings ?? []),
       },
     })
@@ -113,7 +119,7 @@ async function mockApi(page: Page, setup: Setup = {}) {
     if (setup.patchStatus) {
       return route.fulfill({
         status: setup.patchStatus,
-        json: { code: 'WORKSHOP_BAY_OCCUPIED', orderNumber: 'WO-2027-0007', startAt: TARGET_START, endAt: TARGET_END, message: 'occupied' },
+        json: { code: setup.patchCode ?? 'WORKSHOP_BAY_OCCUPIED', orderNumber: 'WO-2027-0007', startAt: TARGET_START, endAt: TARGET_END, message: 'occupied' },
       })
     }
     return route.fulfill({ json: order() })
@@ -214,6 +220,52 @@ test.describe('AUT-4118: move an appointment to any day', () => {
     expect(sent.patch).toBeNull()
     expect(errors).toEqual([])
     await testInfo.attach('aut-4118-bay-occupied-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN an online request holds the target bay THEN the move is blocked and nothing is sent', async ({ page }, testInfo) => {
+    const hold = { requestId: 'req-1', bayId: BAY.id, customerName: 'Max Muster', start: TARGET_START, end: TARGET_END }
+    const { sent, errors } = await mockApi(page, { onlineRequests: [hold] })
+    await openPlannerDialog(page)
+    await fillDate(page, '02.02.2027')
+
+    await expect(page.getByTestId('move-appointment-dialog').getByTestId('disabled-reason')).toHaveText(M.reason.bayHeld)
+    await expect(page.getByTestId('move-save')).toBeDisabled()
+    expect(sent.patch).toBeNull()
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-4118-bay-held-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the booked bay is deactivated THEN an active bay must be chosen before moving', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { sent, errors } = await mockApi(page, { bookedBayRetired: true })
+    await openPlannerDialog(page)
+    await fillDate(page, '02.02.2027')
+
+    const reason = page.getByTestId('move-appointment-dialog').getByTestId('disabled-reason')
+    await expect(reason).toHaveText(M.reason.selectBay)
+    await expect(page.getByTestId('move-bay')).toContainText(M.inactiveBay.replace('{{name}}', BAY.name))
+    await expect(page.getByTestId('move-save')).toBeDisabled()
+    await testInfo.attach('aut-4118-bay-deactivated-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByTestId('move-bay').click()
+    await expect(page.getByRole('option', { name: M.inactiveBay.replace('{{name}}', BAY.name) })).toHaveAttribute('aria-disabled', 'true')
+    await page.getByRole('option', { name: OTHER_BAY.name }).click()
+    await page.getByTestId('move-save').click()
+
+    await expect(page.getByTestId('planner-reschedule-notice-dialog')).toBeVisible()
+    expect(sent.patch).toMatchObject({ bayId: OTHER_BAY.id, scheduledStartAt: TARGET_START })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the server refuses because of an online hold THEN the dialog names that reason', async ({ page }, testInfo) => {
+    const { errors } = await mockApi(page, { patchStatus: 409, patchCode: 'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS' })
+    await openPlannerDialog(page)
+    await fillDate(page, '02.02.2027')
+    await page.getByTestId('move-save').click()
+
+    await expect(page.getByTestId('move-error')).toContainText(deErrors.codes.WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-4118-server-refused-hold-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the workshop is closed on the target day THEN the move is blocked', async ({ page }, testInfo) => {

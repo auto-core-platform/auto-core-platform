@@ -37,8 +37,12 @@ function DurationField({ form, currentMinutes }: { form: MoveAppointmentForm; cu
   )
 }
 
+/** Only active bays are targets; a deactivated booked bay is named but cannot be picked. */
 function BayField({ form }: { form: MoveAppointmentForm }) {
   const { t } = useTranslation('workshop')
+  const active = (form.planner.data?.bays ?? []).filter((bay) => bay.isActive)
+  const booked = form.bookedBay
+  const bookedMissing = booked && !active.some((bay) => bay.id === booked.id)
   return (
     <div className="space-y-1">
       <Label htmlFor="move-bay" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.bay')}</Label>
@@ -47,7 +51,12 @@ function BayField({ form }: { form: MoveAppointmentForm }) {
           <SelectValue placeholder={t('planner.createSheet.selectBay')} />
         </SelectTrigger>
         <SelectContent>
-          {(form.planner.data?.bays ?? []).map((bay) => (
+          {bookedMissing && (
+            <SelectItem value={booked.id} disabled={!booked.isActive} className="min-h-11">
+              {booked.isActive ? booked.name : t('moveAppointment.inactiveBay', { name: booked.name })}
+            </SelectItem>
+          )}
+          {active.map((bay) => (
             <SelectItem key={bay.id} value={bay.id} className="min-h-11">{bay.name}</SelectItem>
           ))}
         </SelectContent>
