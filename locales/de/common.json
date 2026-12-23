@@ -168,6 +168,8 @@
       "metricCount": "{{sourceLabel}} gesamt",
       "metricSum": "{{sourceLabel}} Summe"
     },
+    "dueOn": "fällig {{date}}",
+    "openAmount": "offen {{amount}}",
     "openFullList": "Alle anzeigen",
     "openSourceTitle": "Liste öffnen",
     "editWidgetTitle": "Widget bearbeiten",

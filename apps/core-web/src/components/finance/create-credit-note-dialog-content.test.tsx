@@ -506,3 +506,72 @@ describe('CreateCreditNoteDialog total discount and combined lines (AUT-2950)', 
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(texts.discountBlocked)
   })
 })
+
+describe('CreateCreditNoteDialog line cards on the phone (AUT-2953)', () => {
+  const desktopWidth = window.innerWidth
+  afterEach(() => {
+    cleanup()
+    window.innerWidth = desktopWidth
+    mocks.creditContext = undefined
+    vi.clearAllMocks()
+  })
+
+  const phoneInvoice = {
+    ...invoice,
+    items: [{ id: 'item-1', description: 'Bremsbeläge', unit_price: '50.00', tax_rate: 20 }],
+  } as unknown as Invoice
+
+  async function openOnPhone(mode: string, remainingLines: unknown[]) {
+    window.innerWidth = 390
+    mocks.creditContext = { remainingLines }
+    renderDialog(phoneInvoice)
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: mode }))
+  }
+
+  const remaining = [{ originalItemId: 'item-1', remainingQuantity: '2', remainingNet: '100.00', remainingTax: '20.00', remainingGross: '120.00' }]
+
+  it('WHEN partial credit is chosen THEN a card shows remaining, price, input and gross instead of a table', async () => {
+    await openOnPhone(deFinance.creditNotes.createDialog.modePartial, remaining)
+
+    const card = await screen.findByTestId('credit-line-card')
+    expect(card).toHaveTextContent(/Rest 2 · .*50,00/)
+    fireEvent.change(screen.getByRole('textbox', { name: /Bremsbeläge/ }), { target: { value: '1' } })
+    expect(screen.getByTestId('credit-line-gross')).toHaveTextContent('60,00')
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('WHEN too many units are typed THEN the card shows the error and no gross', async () => {
+    await openOnPhone(deFinance.creditNotes.createDialog.modePartial, remaining)
+
+    fireEvent.change(await screen.findByRole('textbox', { name: /Bremsbeläge/ }), { target: { value: '9' } })
+    expect(screen.getByRole('alert')).toBeVisible()
+    expect(screen.getByTestId('credit-line-gross')).not.toHaveTextContent('€')
+  })
+
+  it('WHEN price reduction is chosen THEN the card shows the remaining net and the gross of the typed amount', async () => {
+    await openOnPhone(deFinance.creditNotes.createDialog.modeAmount, remaining)
+
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Nachlass für Bremsbeläge' }), { target: { value: '20' } })
+    expect(screen.getByTestId('credit-line-card')).toHaveTextContent(/Rest netto .*100,00/)
+    expect(screen.getByTestId('credit-line-gross')).toHaveTextContent('24,00')
+  })
+
+  it('WHEN nothing has a quantity left THEN the empty state shows and no card', async () => {
+    await openOnPhone(deFinance.creditNotes.createDialog.modePartial, [])
+
+    expect(await screen.findByText(deFinance.creditNotes.createDialog.noPartialLines)).toBeVisible()
+    expect(screen.queryByTestId('credit-line-card')).toBeNull()
+  })
+
+  it('WHEN a returned quantity is too high THEN the card shows one error tied to the quantity field', async () => {
+    await openOnPhone(deFinance.creditNotes.createDialog.modeAmount, remaining)
+
+    const quantity = await screen.findByRole('textbox', { name: 'Gutschriftenmenge für Bremsbeläge' })
+    fireEvent.change(quantity, { target: { value: '9' } })
+
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(quantity).toHaveAccessibleDescription(screen.getByRole('alert').textContent!)
+    expect(screen.getByRole('textbox', { name: 'Nachlass für Bremsbeläge' })).not.toHaveAttribute('aria-invalid', 'true')
+  })
+})

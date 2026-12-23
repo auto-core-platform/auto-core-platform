@@ -350,7 +350,7 @@
       "pause": "Break",
       "doctor": "Doctor",
       "running": "Running since {{time}} ({{duration}})",
-      "breakMissing": "No break recorded after 6 h.",
+      "breakMissing": "Break too short: {{pause}} of 0:30 h",
       "leaveConflict": "Leave + work on this day.",
       "unavailable": "Daily totals unavailable."
     },
@@ -366,12 +366,14 @@
       "export": "Export CSV",
       "workDays": "Work days",
       "incompleteDays": "Incomplete",
+      "shortBreakDays": "Short break",
       "autoClosed": "Auto-closed",
       "corrections": "Corrections",
       "csv": {
         "in": "In",
         "out": "Out",
         "status": "Status",
+        "breakHint": "Break hint",
         "total": "Total",
         "incomplete": "Incomplete"
       },
