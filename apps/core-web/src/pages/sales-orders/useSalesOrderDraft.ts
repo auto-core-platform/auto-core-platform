@@ -192,12 +192,20 @@ function useLatestMutations() {
 }
 
 /**
- * Whether the autosave may send the form. Stable between renders: `triggerAutoSave` changes with it, and the autosave
- * effect would then send a failed save again after every status change, about once a second. It changes once, when the
- * new order is stored: lines that were removed while the create was running are sent then.
+ * The stored order (its id, set by the first save) and whether the autosave may send the form. `shouldSave` is stable
+ * between renders: `triggerAutoSave` changes with it, and the autosave effect would then send a failed save again after
+ * every status change, about once a second. It changes once, when the new order is stored: lines that were removed
+ * while the create was running are sent then.
  */
-function useShouldSave(isStored: boolean, isHeld?: () => boolean) {
-  return useCallback((snapshot: SalesOrderForm) => !isHeld?.() && canSave(snapshot, isStored), [isHeld, isStored])
+function useStoredOrder(existingOrderId: string | undefined, isHeld?: () => boolean) {
+  const orderIdRef = useRef<string | null>(existingOrderId ?? null)
+  const [isStored, setIsStored] = useState(Boolean(existingOrderId))
+  const shouldSave = useCallback(
+    (snapshot: SalesOrderForm) => !isHeld?.() && canSave(snapshot, isStored),
+    [isHeld, isStored],
+  )
+  const noteStored = useCallback(() => setIsStored(orderIdRef.current !== null), [])
+  return { orderIdRef, shouldSave, noteStored }
 }
 
 /** Debounced draft autosave for the sales order form, plus the "done" navigation. */
@@ -211,15 +219,13 @@ export function useSalesOrderDraft(
   isHeld?: () => boolean,
 ) {
   const navigate = useNavigate()
-  const orderIdRef = useRef<string | null>(existingOrderId ?? null)
+  const { orderIdRef, shouldSave, noteStored } = useStoredOrder(existingOrderId, isHeld)
   const pendingCreateRef = useRef<PendingCreate | null>(null)
   const lastSavedRef = useRef<string | null>(initialSaved(form, toPayload, existingOrderId))
   const mutationsRef = useLatestMutations()
 
   const { customer_id: customerId, vehicle_id: vehicleId, notes, items } = form.watch()
   const baselineRef = useRef<AutoSaveBaseline | null>(null)
-
-  const [isStored, setIsStored] = useState(Boolean(existingOrderId))
 
   // Saves run one after the other on the live form and are never aborted: leaving the page cannot cancel a
   // request halfway, a new line is not sent twice and a new order is created exactly once, however slow the line.
@@ -230,8 +236,8 @@ export function useSalesOrderDraft(
         toPayload,
         { orderIdRef, pendingCreateRef, lastSavedRef },
         guardedMutations(mutationsRef.current, wrapUpdate),
-      ).finally(() => setIsStored(orderIdRef.current !== null)),
-    [toPayload, form, mutationsRef, wrapUpdate],
+      ).finally(noteStored),
+    [toPayload, form, mutationsRef, wrapUpdate, orderIdRef, noteStored],
   )
 
   const saveDraft = useSerializedSave(saveDraftNow)
@@ -239,7 +245,7 @@ export function useSalesOrderDraft(
 
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
-    shouldSave: useShouldSave(isStored, isHeld),
+    shouldSave,
     // useSaveOnLeave saves a stored order; a new one is only created or discarded by the user.
     saveOnLeave: false,
   })
