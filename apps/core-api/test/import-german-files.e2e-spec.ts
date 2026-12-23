@@ -11,7 +11,7 @@ const SOURCE = 'synthetic-german';
 
 /** Field key to the German column of the downloadable template. */
 function germanColumns(entityType: ImportEntityType) {
-  const template = getImportTemplate(entityType as never);
+  const template = getImportTemplate(entityType);
   const headers = template.csv_header.split(';');
   return {
     headers,

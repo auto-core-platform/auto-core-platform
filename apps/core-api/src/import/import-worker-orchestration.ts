@@ -299,7 +299,7 @@ export class ImportWorkerOrchestration {
     if (!worker || !upload) {
       return;
     }
-    const handler = handlers[job.entity_type as ImplementedImportEntityType];
+    const handler = handlers[job.entity_type];
     const mapping = job.mapping_json as Record<string, string>;
     const totals = job.totals_json as ImportJobTotals;
     if (worker.dry_run_reconcile_active) {
