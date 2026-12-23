@@ -3949,6 +3949,10 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_INVOICED_MEANWHILE": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_ITEM_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": [
