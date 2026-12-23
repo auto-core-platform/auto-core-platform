@@ -28,9 +28,8 @@ export default defineConfig(({ mode }) => {
       emitVersionJsonPlugin(appVersion),
       emitServiceWorkerPlugin(appVersion, env),
       e2eShellApiDefaultsPlugin(process.env.E2E_SHELL_API_DEFAULTS === 'true'),
-      // After the shell defaults: what they answer is not unmocked. Left out otherwise, because Vite rebuilds its cached
-      // dependencies when the list of plugins changes.
-      ...(process.env.E2E_MARK_UNMOCKED_API === 'true' ? [e2eMarkUnmockedApiPlugin()] : []),
+      // After the shell defaults: what they answer is not unmocked.
+      e2eMarkUnmockedApiPlugin(process.env.E2E_MARK_UNMOCKED_API === 'true'),
       ...(hasSentryUploadCredentials
         ? [
             sentryVitePlugin({

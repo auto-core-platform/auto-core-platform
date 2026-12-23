@@ -24,4 +24,11 @@ export default defineConfig([
       'playwright/no-networkidle': 'error',
     },
   },
+  {
+    // Helpers too: they can pass the plain `test` on.
+    files: ['e2e/**/*.ts'],
+    // Screenshot and perf specs run in their own projects and answer the API themselves. The fixture wraps the plain `test`.
+    ignores: ['e2e/visual/**', 'e2e/perf/**', 'e2e/fixtures/test.ts'],
+    rules: { 'e2e-flake/strict-test-import': 'error' },
+  },
 ])
