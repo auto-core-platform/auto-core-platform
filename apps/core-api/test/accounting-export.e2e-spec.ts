@@ -1081,13 +1081,15 @@ describe('Accounting export (e2e)', () => {
   });
 
   it('AUT-2893: ACCOUNTING sees creator name, file name, profile, documents and sum; other tenants see nothing', async () => {
+    // Years ahead of the clock, so no other scenario's period holds documents here.
+    const month = `${new Date().getUTCFullYear() + 10}-10`;
     await openFinancePeriod();
-    const invoice = await finalizeSalesInvoice(1, 100, '2027-10-10');
-    await closeFinancePeriod(prisma, tenantA.tenantId, '2027-10-31');
+    const invoice = await finalizeSalesInvoice(1, 100, `${month}-10`);
+    await closeFinancePeriod(prisma, tenantA.tenantId, `${month}-31`);
     const period = {
       legalEntityId: deEntityId,
-      dateFrom: '2027-10-01',
-      dateTo: '2027-10-31',
+      dateFrom: `${month}-01`,
+      dateTo: `${month}-31`,
     };
     const preview = await previewExport(period).expect(200);
     const generated = await generateExport({
