@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate, formatQuantity } from '@/lib/format'
+import { alreadyOrderedLines, type AlreadyOrderedLine } from './already-ordered'
 import { ShortageSources } from './ShortageSources'
 import { ShortageReserveButton, ShortageStockLine } from './ShortageStockLine'
 import { ShortageVendorPicker } from './ShortageVendorPicker'
@@ -116,7 +117,7 @@ function orderBlockedReason(t: TFunction<'finance'>, state: { vendorId: string; 
   return state.costsValid ? null : t('shortages.reason.cost')
 }
 
-function useGroupOrder(group: ShortageGroup) {
+function useGroupOrder(group: ShortageGroup, onAlreadyOrdered: (lines: AlreadyOrderedLine[]) => void) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const order = useOrderShortages()
@@ -139,6 +140,7 @@ function useGroupOrder(group: ShortageGroup) {
   const submit = () => {
     if (!ready) return
     const lines = parsed.map(({ shortage, unitCost }) => ({ shortage, unitCost: unitCost ?? 0 }))
+    onAlreadyOrdered([])
     order.mutate(
       { vehicleMakeBrandId: group.brandId, vendorId, lines },
       {
@@ -147,7 +149,10 @@ function useGroupOrder(group: ShortageGroup) {
           void navigate(`/purchase-orders/${purchaseOrder.id}`)
         },
         onError: (error) => {
-          toast.error(getErrorMessage(error, t('shortages.orderFailed')))
+          const taken = alreadyOrderedLines(error)
+          onAlreadyOrdered(taken)
+          // The page notice names each existing order with its link, so no toast repeats it.
+          if (taken.length === 0) toast.error(getErrorMessage(error, t('shortages.orderFailed')))
         },
       },
     )
@@ -172,12 +177,14 @@ function useGroupOrder(group: ShortageGroup) {
 export function ShortageGroupCard({
   group,
   onTransfer,
+  onAlreadyOrdered,
 }: {
   onTransfer: StartShortageTransfer
+  onAlreadyOrdered: (lines: AlreadyOrderedLine[]) => void
   group: ShortageGroup
 }) {
   const { t } = useTranslation('finance')
-  const state = useGroupOrder(group)
+  const state = useGroupOrder(group, onAlreadyOrdered)
   const emptyHint =
     state.blockers.length > 0
       ? t('shortages.noVendorForParts', { parts: state.blockers.map((shortage) => shortage.catalogItemBrandName ? `${shortage.itemNo} (${shortage.catalogItemBrandName})` : shortage.itemNo).join(', ') })

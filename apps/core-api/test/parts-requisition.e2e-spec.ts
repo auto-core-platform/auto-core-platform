@@ -866,6 +866,49 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(reservation.purchase_order_item_id).toBe(ordered.body.items[0].id);
     });
 
+    it('names part, job and purchase order when a line was already ordered (AUT-2784)', async () => {
+      const order = () =>
+        request(app.getHttpServer())
+          .post('/api/parts-requisitions/order')
+          .set('Authorization', `Bearer ${fixture.authToken}`)
+          .send({
+            vehicleMakeBrandId: fixture.brandId,
+            vendorId: fixture.vendorId,
+            items: [
+              {
+                workshopTaskLineItemId: fixture.lineId,
+                quantity: 1,
+                unitCost: 10,
+              },
+            ],
+          });
+      const first = await order();
+      expect(first.status).toBe(201);
+
+      const second = await order();
+
+      const line = await fixture.prisma.workshopTaskLineItem.findFirstOrThrow({
+        where: { id: fixture.lineId },
+      });
+      const workshopOrder = await fixture.prisma.workshopOrder.findFirstOrThrow(
+        {
+          where: { id: fixture.orderId },
+        },
+      );
+      const expected = {
+        itemNo: line.item_no,
+        workshopOrderNumber: workshopOrder.order_number,
+        orderNumber: first.body.order_number,
+      };
+      expect(second.status).toBe(409);
+      expect(second.body).toMatchObject({
+        code: 'SHORTAGE_ALREADY_ORDERED',
+        ...expected,
+        alreadyOrdered: [{ ...expected, purchaseOrderId: first.body.id }],
+      });
+      expect(await fixture.prisma.partsRequisition.count()).toBe(1);
+    });
+
     it('rejects an unreasonable unit cost before anything is created (AUT-2758)', async () => {
       const response = await request(app.getHttpServer())
         .post('/api/parts-requisitions/order')

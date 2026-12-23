@@ -91,6 +91,17 @@ describe('WorkshopSettingsService', () => {
     expect(result.holidayCountryIso).toBe('AT');
   });
 
+  it('readSettings gives a tenant without a site defaults and creates nothing', async () => {
+    mockPrisma.site.findFirst.mockResolvedValue(null);
+    mockPrisma.legalEntity.findFirst.mockResolvedValue(null);
+
+    const settings = await service.readSettings(TENANT_ID);
+
+    expect(settings.openingHours).toHaveLength(7);
+    expect(mockPrisma.legalEntity.create).not.toHaveBeenCalled();
+    expect(mockPrisma.site.create).not.toHaveBeenCalled();
+  });
+
   it('selects the active site rather than the tenant MAIN site', async () => {
     mockPrisma.site.findFirst.mockResolvedValue({
       id: 'main',

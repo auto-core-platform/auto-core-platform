@@ -287,7 +287,11 @@
       "clear": "Reset search",
       "noMatches": "No matches for search or filter",
       "matches_one": "{{count}} match",
-      "matches_other": "{{count}} matches"
+      "matches_other": "{{count}} matches",
+      "ready": "ready for pickup",
+      "readySome": "{{count}} ready for pickup",
+      "searchAll": "Search all orders",
+      "plannedOn": "Planned on {{date}}"
     }
   },
   "mechanic": {
@@ -1178,6 +1182,11 @@
       "recordApproval": "Record approval",
       "recordRejection": "Record rejection",
       "closeClaim": "Close claim",
+      "deleteDraft": "Delete draft",
+      "deleteTitle": "Delete this draft?",
+      "deleteDescription": "The draft is removed for good.",
+      "draftDeleted": "Draft deleted",
+      "deleteFailed": "Draft not deleted",
       "claimType": "Claim type",
       "claimTypeAria": "Claim type",
       "complaint": "Complaint",
@@ -2453,7 +2462,23 @@
       "notANumber": "Enter a number, e.g. 2.5",
       "tooManyDecimals": "Too many decimal places",
       "tooLarge": "Value too high"
-    }
+    },
+    "timeChoice": {
+      "several": "Choose time",
+      "title": {
+        "SEVERAL_TIMES": "Several times – choose one",
+        "ENGINE_CODE_MISSING": "Engine code missing – choose time"
+      },
+      "general": "General time",
+      "fromYear": "from {{year}}",
+      "toYear": "up to {{year}}"
+    },
+    "timeSource": {
+      "VEHICLE": "Time: vehicle",
+      "GENERAL": "Time: general",
+      "CHOSEN": "Time: chosen"
+    },
+    "addNeedsTime": "Choose a time first"
   },
   "estimateCard": {
     "title": "Estimate",
@@ -2570,7 +2595,9 @@
     "workRunning": "In progress: {{done}} of {{total}} tasks done",
     "noTasks": "No tasks yet",
     "waitingForArrival": "Waiting for the vehicle",
-    "waitingToStart": "Waiting for work to start"
+    "waitingToStart": "Waiting for work to start",
+    "openDrafts_one": "{{count}} draft still open",
+    "openDrafts_other": "{{count}} drafts still open"
   },
   "checkout": {
     "discountLeave": {
@@ -3200,6 +3227,7 @@
     "warrantyApprove": "Record warranty claim approval",
     "warrantyReject": "Record warranty claim rejection",
     "warrantyClose": "Close warranty claim",
+    "warrantyDelete": "Delete warranty claim draft",
     "warrantyUseLinesTotal": "Use the lines total as the claimed amount",
     "warrantyNoLinesSelected": "Select the claimed lines first.",
     "loanerAddVehicle": "New loaner vehicle",
@@ -3785,6 +3813,19 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "This version is no longer open."
     },
     "infoText": "The customer signature counts as approval of this version."
+  },
+  "costBearers": {
+    "customerPays": "Customer pays",
+    "invoicesTitle": "Invoices",
+    "invoice": "Invoice {{number}}",
+    "noDraft": "No draft yet",
+    "payerMissing": "Payer missing in settings",
+    "internal": "Internal, no invoice",
+    "net": "{{amount}} net",
+    "loading": "Loading amounts",
+    "loadFailed": "Amounts per cost bearer unavailable",
+    "retry": "Reload",
+    "openDraft": "{{number}} ({{bearer}})"
   },
   "extraWork": {
     "title": "Extra work not confirmed (estimate {{number}})",

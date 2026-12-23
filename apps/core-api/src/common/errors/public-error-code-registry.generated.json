@@ -1830,6 +1830,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_JOB_UNDO_FAILED": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_LABOR_CODE_CONFLICT": {
       "public": true,
       "params": []
@@ -1847,6 +1851,10 @@
       "params": []
     },
     "IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_LABOR_FITMENT_OVERLAP": {
       "public": true,
       "params": []
     },
@@ -3945,6 +3953,10 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_INVOICED_MEANWHILE": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_ITEM_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": [
@@ -4112,6 +4124,14 @@
     "SETTLEMENT_NOT_IN_SLICE": {
       "public": true,
       "params": []
+    },
+    "SHORTAGE_ALREADY_ORDERED": {
+      "public": true,
+      "params": [
+        "itemNo",
+        "workshopOrderNumber",
+        "orderNumber"
+      ]
     },
     "SIGNATURE_CLIENT_REQUIRED": {
       "public": true,
@@ -5207,6 +5227,10 @@
       "public": true,
       "params": []
     },
+    "WARRANTY_CLAIM_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "WARRANTY_CLAIM_LINE_ALREADY_CLAIMED": {
       "public": true,
       "params": []
@@ -5220,6 +5244,10 @@
       "params": []
     },
     "WARRANTY_CLAIM_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_NOT_DELETABLE": {
       "public": true,
       "params": []
     },

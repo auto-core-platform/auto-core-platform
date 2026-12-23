@@ -387,6 +387,10 @@
       "reversalReason": "Reason: {{reason}}"
     },
     "fiscalOff": "Payment via bank reconciliation",
+    "blocked": {
+      "ACP_COUNTRY": "ACP register is available for Austria only.",
+      "ACP_VAT_RATE": "ACP register supports 20% VAT only."
+    },
     "adminOnly": "Payment by cashier/admin",
     "fiscalOffNext": "Book via bank reconciliation",
     "outstanding": "Outstanding: {{amount}}",
@@ -1667,6 +1671,8 @@
       "lines": "Select a line"
     },
     "ordered": "Purchase order {{orderNumber}} created",
+    "alreadyOrdered": "{{item}} for {{order}} is already ordered",
+    "ownOrderNotCreated": "Your order was not created.",
     "orderFailed": "Purchase order could not be created.",
     "otherSiteFree": "{{site}}: {{quantity}} free",
     "transfer": "Transfer",
