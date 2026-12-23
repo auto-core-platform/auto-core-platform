@@ -46,8 +46,8 @@ describe('PhonePunchSheet (AUT-3023)', () => {
 
   it('names the person in the heading', async () => {
     renderSheet()
-    expect(await screen.findByRole('heading', { name: 'Zeiterfassung – Lukas Hofer' })).toBeTruthy()
-    expect(screen.getByText('Nicht Sie?')).toBeTruthy()
+    expect((await screen.findByRole('heading')).textContent).toBe('Zeiterfassung – Lukas Hofer')
+    expect(screen.getByText('Nicht Sie?').nextElementSibling?.textContent).toBe('Abmelden')
   })
 
   it('names the person in the success message', async () => {
@@ -68,15 +68,14 @@ describe('PhonePunchSheet (AUT-3023)', () => {
   it('without a linked name keeps the plain heading and the sign-out', async () => {
     mockMe(undefined)
     renderSheet()
-    expect(await screen.findByRole('heading', { name: 'Zeiterfassung' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Abmelden' })).toBeTruthy()
+    expect((await screen.findByRole('heading')).textContent).toBe('Zeiterfassung')
+    expect(screen.getByText('Nicht Sie?').nextElementSibling?.textContent).toBe('Abmelden')
   })
 
   it('shows the heading and sign-out in English', async () => {
     await changeUiLanguage('en')
     renderSheet()
-    expect(await screen.findByRole('heading', { name: 'Time clock – Lukas Hofer' })).toBeTruthy()
-    expect(screen.getByText('Not you?')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
+    expect((await screen.findByRole('heading')).textContent).toBe('Time clock – Lukas Hofer')
+    expect(screen.getByText('Not you?').nextElementSibling?.textContent).toBe('Sign out')
   })
 })
