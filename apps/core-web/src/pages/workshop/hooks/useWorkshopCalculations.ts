@@ -13,6 +13,7 @@ import {
   computeCheckoutInvoiceTaxTotal,
   findInvoiceItemForWorkshopLine,
   resolveCheckoutLineTaxRate,
+  type CheckoutVatRates,
 } from '@/lib/workshop-checkout-billing'
 
 // ---------------------------------------------------------------------------
@@ -64,6 +65,8 @@ interface UseWorkshopCalculationsInput {
   lineDiscountOverrides: Record<string, DiscountState>
   /** The fetched invoice (if any) used for discount seeding and tax rates. */
   fetchedInvoice: Invoice | null | undefined
+  /** Server VAT rates per line type for lines that are on no draft yet. */
+  vatRates?: CheckoutVatRates
   /** Whether the checkout view is currently active (affects which totals to surface). */
   isCheckoutView: boolean
 }
@@ -157,6 +160,7 @@ export function createCheckoutLineSummary(
   lineDiscountOverrides: Record<string, DiscountState>,
   discountSeedFromInvoice: Record<string, DiscountState>,
   fetchedInvoice?: Invoice | null,
+  vatRates?: CheckoutVatRates,
 ): CheckoutLineSummary {
   const { rowKey, taskId, lineItem } = row
   const discount =
@@ -166,7 +170,7 @@ export function createCheckoutLineSummary(
   const invoiceItem = fetchedInvoice
     ? findInvoiceItemForWorkshopLine(fetchedInvoice.items, lineItem.id)
     : undefined
-  const lineTaxRate = resolveCheckoutLineTaxRate(invoiceItem)
+  const lineTaxRate = resolveCheckoutLineTaxRate(invoiceItem, lineItem.type, vatRates)
   const baseAmount = roundMoney(lineGrossAmount({ quantity: lineItem.qty, unitPrice: lineItem.unitPrice }))
   const lineNet = roundMoney(
     lineNetBeforeGlobalDiscount({
@@ -235,7 +239,8 @@ export function aggregateCheckoutSummaries(checkoutLineSummaries: CheckoutLineSu
       taxRatePercent: line.lineTaxRate,
     })),
   )
-  const checkoutGrossTotal = roundMoney(checkoutNetTotal + checkoutTaxTotal)
+  // Unknown rate: the gross is unknown too (rounding NaN would show it as 0).
+  const checkoutGrossTotal = Number.isFinite(checkoutTaxTotal) ? roundMoney(checkoutNetTotal + checkoutTaxTotal) : NaN
 
   return {
     checkoutPartsTotal,
@@ -258,6 +263,7 @@ export function useWorkshopCalculations({
   taskLineItemOverrides,
   lineDiscountOverrides,
   fetchedInvoice,
+  vatRates,
   isCheckoutView,
 }: UseWorkshopCalculationsInput) {
   // ── Normalize tasks with overrides ────────────────────────────────────
@@ -315,9 +321,10 @@ export function useWorkshopCalculations({
           lineDiscountOverrides,
           discountSeedFromInvoice,
           fetchedInvoice,
+          vatRates,
         ),
       ),
-    [checkoutLineRows, discountSeedFromInvoice, fetchedInvoice, lineDiscountOverrides],
+    [checkoutLineRows, discountSeedFromInvoice, fetchedInvoice, lineDiscountOverrides, vatRates],
   )
 
   // ── Lookup maps ───────────────────────────────────────────────────────

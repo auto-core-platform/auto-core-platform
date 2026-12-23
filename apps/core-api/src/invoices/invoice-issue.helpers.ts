@@ -31,6 +31,11 @@ import {
 } from './invoice-draft-staleness.helpers.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
+import {
+  allowedInvoiceTaxRates,
+  assertInvoiceLineTaxRateAllowed,
+  resolveInvoiceTaxCountry,
+} from '../sales/helpers/invoice-item-validation.helpers.js';
 
 export function assertInvoiceEligibleForIssue(invoice: {
   status: InvoiceStatus;
@@ -166,6 +171,13 @@ export async function executeIssueInvoice(
   assertInvoiceEligibleForIssue(invoice);
   assertInvoicePayerMatchesOrder(invoice);
   await assertDraftMatchesOrder(tx, tenantId, invoice, lockedOrder);
+  // AUT-4343: after the staleness check, so a draft with an outdated rate is told to regenerate first.
+  const allowedRates = allowedInvoiceTaxRates(
+    await resolveInvoiceTaxCountry(tx, tenantId, invoice),
+  );
+  invoice.items.forEach((item, index) =>
+    assertInvoiceLineTaxRateAllowed(item.tax_rate, index, allowedRates),
+  );
 
   if (invoice.customer) {
     await assertCustomerNotBlocked({

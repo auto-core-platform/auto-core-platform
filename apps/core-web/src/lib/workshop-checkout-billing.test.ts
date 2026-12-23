@@ -5,7 +5,6 @@ import {
   computeCheckoutInvoiceTaxTotal,
   findInvoiceItemForWorkshopLine,
   resolveCheckoutLineTaxRate,
-  WORKSHOP_CHECKOUT_DEFAULT_VAT_RATE,
 } from './workshop-checkout-billing'
 
 const laborLine = (
@@ -125,8 +124,16 @@ describe('workshop-checkout-billing', () => {
   })
 
   describe('resolveCheckoutLineTaxRate', () => {
-    it('defaults to workshop VAT when no invoice line', () => {
-      expect(resolveCheckoutLineTaxRate(undefined)).toBe(WORKSHOP_CHECKOUT_DEFAULT_VAT_RATE)
+    const germanRates = { PART: '19.00', LABOR: '7.00', FEE: '19.00' }
+
+    it('takes the server rate of the line type when no invoice line exists', () => {
+      expect(resolveCheckoutLineTaxRate(undefined, 'PART', germanRates)).toBe(19)
+      expect(resolveCheckoutLineTaxRate(undefined, 'LABOR', germanRates)).toBe(7)
+    })
+
+    it('has no rate while the server rates are not loaded, and no VAT total then', () => {
+      expect(resolveCheckoutLineTaxRate(undefined, 'PART', undefined)).toBeNaN()
+      expect(computeCheckoutInvoiceTaxTotal([{ lineNet: 100, taxRatePercent: Number.NaN }])).toBeNaN()
     })
 
     it('honours explicit 0% on the invoice line', () => {
@@ -137,7 +144,7 @@ describe('workshop-checkout-billing', () => {
           quantity: '1',
           unit_price: '1',
           tax_rate: 0,
-        }),
+        }, 'PART', germanRates),
       ).toBe(0)
     })
   })

@@ -70,6 +70,7 @@ function stub(
         .mockResolvedValue(ids.map((i) => order(`order-${i}`, unitPrice))),
     },
     financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     workshopEstimateOverrun: overrun,
     auditLog,
     $transaction: jest.fn(async (cb: (tx: unknown) => unknown) =>

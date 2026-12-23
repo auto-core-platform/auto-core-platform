@@ -16,7 +16,8 @@ import type { DraftBlockReason } from "../hooks/useWorkshopCheckout.logic";
 import { CheckoutOverrunHint } from "./CheckoutOverrunHint";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
 import { OrderPrimaryAction } from "./OrderMainAction";
-import { checkoutVatBuckets, type CheckoutFixedTotals } from "./checkout-vat";
+import { checkoutVatBuckets, formatCheckoutAmount, type CheckoutFixedTotals } from "./checkout-vat";
+import { CheckoutVatRatesError } from "./CheckoutVatRatesError";
 import { InvoiceIssueBlockControl } from "./InvoiceIssueBlockControl";
 import type { CustomerBlockOverridePayload } from "@/components/customers/CustomerBlockOverrideControl";
 
@@ -33,6 +34,8 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   draftBlockReason?: DraftBlockReason | null;
   /** Server totals of an issued invoice; the footer then shows them instead of the live checkout totals (AUT-2632). */
   fixedTotals?: CheckoutFixedTotals | null;
+  /** Set while the VAT rates could not be loaded (AUT-4343). */
+  onRetryVatRates?: () => void;
 }
 
 type FooterSummaryProps = CheckoutSummaryProps & CheckoutActionBindingProps
@@ -54,11 +57,11 @@ function footerTotalLines(
         text: formatCurrency(bucket.tax),
         testId: `checkout-vat-${bucket.rate}`,
       }))
-    : [{ id: 'vat', label: t('checkout.totals.vat'), text: formatCurrency(taxTotal), testId: 'checkout-vat' }]
+    : [{ id: 'vat', label: t('checkout.totals.vat'), text: formatCheckoutAmount(taxTotal), testId: 'checkout-vat' }]
   return {
     net: { id: 'net', label: t('checkout.totals.net'), text: formatCurrency(netTotal), testId: 'checkout-net' },
     vat,
-    gross: { id: 'gross', label: t('checkout.totals.gross'), text: formatCurrency(grossTotal), testId: 'checkout-gross' },
+    gross: { id: 'gross', label: t('checkout.totals.gross'), text: formatCheckoutAmount(grossTotal), testId: 'checkout-gross' },
   }
 }
 
@@ -127,6 +130,7 @@ export function CheckoutFooter({
   overrideKey,
   draftBlockReason,
   fixedTotals,
+  onRetryVatRates,
   checkInHref,
   acceptAction,
   ...summaryProps
@@ -144,7 +148,12 @@ export function CheckoutFooter({
       net={totals.net}
       vat={totals.vat}
       gross={totals.gross}
-      hint={<CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />}
+      hint={
+        <>
+          {onRetryVatRates && !fixedTotals ? <CheckoutVatRatesError onRetry={onRetryVatRates} /> : null}
+          <CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />
+        </>
+      }
       primaryAction={
         acceptAction ?? <OrderPrimaryAction
           orderId={record.id}

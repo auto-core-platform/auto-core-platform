@@ -1,9 +1,9 @@
+import { loadEstimatePricing } from './workshop-estimate-pricing.js';
 import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
 import {
   collectCustomerMissingFields,
   resolveBrandingSnapshot,
@@ -85,8 +85,7 @@ export async function buildEstimateSnapshotInTx(
   }
   const lines = buildWorkshopEstimateLines(
     sourceLines,
-    undefined,
-    await loadShopSuppliesSettings(tx, scope.tenantId, scope.siteId),
+    await loadEstimatePricing(tx, scope.tenantId, scope.siteId),
   );
   if (lines.length === 0) {
     throw new UnprocessableEntityException({

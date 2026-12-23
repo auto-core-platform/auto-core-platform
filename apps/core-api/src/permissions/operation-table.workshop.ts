@@ -137,6 +137,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'WorkshopOrdersController.vatRates': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'WorkshopOrdersController.updateOrder': op(
     'workshop.order.update',
     BACK_OFFICE_DEMO,

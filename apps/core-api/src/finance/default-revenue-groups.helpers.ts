@@ -21,7 +21,12 @@ export const DEFAULT_REVENUE_GROUP_SETTING_KEYS = {
 export const DEFAULT_REVENUE_GROUP_INVALID_CODE =
   'DEFAULT_REVENUE_GROUP_INVALID';
 
-export type RevenueGroupRef = { id: number; name: string };
+export type RevenueGroupRef = {
+  id: number;
+  name: string;
+  /** VAT rate of the group; lines without an own rate take it (AUT-4343). */
+  taxRate?: Prisma.Decimal;
+};
 export type DefaultRevenueGroups = Partial<
   Record<DefaultRevenueGroupSource, RevenueGroupRef>
 > & {
@@ -47,18 +52,23 @@ export async function loadDefaultRevenueGroups(
   });
   const groups = await db.revenueGroup.findMany({
     where: { tenant_id: tenantId },
-    select: { id: true, name: true, is_active: true },
+    select: { id: true, name: true, is_active: true, tax_rate: true },
   });
   const byId = new Map(groups.map((group) => [group.id, group]));
+  const toRef = (group: (typeof groups)[number]): RevenueGroupRef => ({
+    id: group.id,
+    name: group.name,
+    taxRate: group.tax_rate,
+  });
   const result: DefaultRevenueGroups = {
-    named: new Map(groups.map((group) => [group.name, group])),
+    named: new Map(groups.map((group) => [group.name, toRef(group)])),
   };
   if (!settings) return result;
   for (const source of DEFAULT_REVENUE_GROUP_SOURCES) {
     const id = settings[DEFAULT_REVENUE_GROUP_SETTING_KEYS[source]];
     const group = id === null ? undefined : byId.get(id);
     // A deactivated group is no longer assigned to new lines.
-    if (group?.is_active) result[source] = { id: group.id, name: group.name };
+    if (group?.is_active) result[source] = toRef(group);
   }
   return result;
 }

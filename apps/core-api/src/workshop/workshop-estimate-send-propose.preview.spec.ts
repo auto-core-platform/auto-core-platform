@@ -22,6 +22,8 @@ describe('WorkshopEstimateSendProposeService previewSend', () => {
       tenantMember: {
         findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
       },
+      financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+      revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
       site: {
         findFirst: jest.fn().mockResolvedValue({ id: SITE_ID }),
       },

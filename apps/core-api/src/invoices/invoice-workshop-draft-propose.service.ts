@@ -30,6 +30,7 @@ import {
   loadShopSuppliesSettings,
   type ShopSuppliesSettings,
 } from './shop-supplies.helpers.js';
+import { loadLineTaxContext, type LineTaxContext } from './line-tax-rate.js';
 import {
   proposeInvoiceDraftFromOrderInputSchema,
   type ProposeInvoiceDraftFromOrderInput,
@@ -250,13 +251,15 @@ export class InvoiceWorkshopDraftProposeService {
       tenantId,
       orderSiteId,
     );
+    const tax = await loadLineTaxContext(this.prisma, tenantId, orderSiteId);
     const preview = this.buildPreviewFromOrder(
       order,
       tenantId,
       siteId,
       shopSupplies,
+      tax,
     );
-    const digest = this.digestBillableLines(order, tenantId, shopSupplies);
+    const digest = this.digestBillableLines(order, tenantId, shopSupplies, tax);
     return { preview, digest };
   }
 
@@ -265,6 +268,7 @@ export class InvoiceWorkshopDraftProposeService {
     tenantId: string,
     siteId: string,
     shopSupplies: ShopSuppliesSettings | null,
+    tax: LineTaxContext,
   ): InvoiceDraftProposePreview {
     const customer = order.bill_to_customer ?? order.customer;
     if (!customer?.id) {
@@ -275,6 +279,7 @@ export class InvoiceWorkshopDraftProposeService {
       order,
       tenantId,
       shopSupplies,
+      tax,
     );
     const lines = lineItems.map((line) => mapLinePreview(line));
 
@@ -299,11 +304,13 @@ export class InvoiceWorkshopDraftProposeService {
     order: WorkshopOrderForDraftInvoice,
     tenantId: string,
     shopSupplies: ShopSuppliesSettings | null,
+    tax: LineTaxContext,
   ): string {
     const { lineItems } = buildDraftInvoiceLinesFromOrder(
       order,
       tenantId,
       shopSupplies,
+      tax,
     );
     const payload = lineItems.map((line) => ({
       description: line.description,

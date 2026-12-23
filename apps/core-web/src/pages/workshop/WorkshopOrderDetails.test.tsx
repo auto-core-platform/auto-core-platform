@@ -54,6 +54,10 @@ vi.mock("@/api/workshop", async (importOriginal) => {
   return {
     ...actual,
     useWorkshopOrder: vi.fn(),
+    useWorkshopOrderVatRates: vi.fn(() => ({
+      data: { PART: "20.00", LABOR: "20.00", FEE: "20.00" },
+      isError: false,
+    })),
     useUpdateWorkshopOrder: vi.fn(),
     useUpdateWorkshopOrderNotes: vi.fn(),
     useCreateWorkshopTask: vi.fn(),

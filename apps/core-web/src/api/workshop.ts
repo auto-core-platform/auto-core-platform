@@ -503,6 +503,19 @@ export function useWorkshopOrder(id: string) {
   })
 }
 
+/** VAT rates an invoice draft of this order gets; the checkout preview shows them (AUT-4343). */
+export function useWorkshopOrderVatRates(orderId: string | undefined) {
+  return useQuery({
+    queryKey: [...workshopKeys.all, 'vat-rates', orderId],
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/vat-rates`)
+      if (!response.ok) throw new Error('Failed to fetch VAT rates')
+      return (await response.json()) as components['schemas']['WorkshopOrderVatRatesResponseDto']
+    },
+    enabled: !!orderId,
+  })
+}
+
 export const useWorkshopSearch = (query: string) => {
   return useQuery<WorkshopSearchResponse>({
     queryKey: workshopKeys.search(query),

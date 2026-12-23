@@ -1,3 +1,4 @@
+import { loadLineTaxContext } from '../invoices/line-tax-rate.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { assertPickerlChecklistComplete } from './workshop-inspection-completion.gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from './workshop-domain-event.helpers.js';
@@ -584,11 +585,16 @@ export async function executeLineItemReplacement(
     tenantId,
     dto.items.map((item) => item.costBearer),
   );
+  // Only a gross price needs a VAT rate: the net price is worked back from it.
+  const tax = dto.items.some((item) => item.grossUnitPrice != null)
+    ? await loadLineTaxContext(tx, tenantId, siteId)
+    : undefined;
   const createdLines = await createNewTaskLineItems(
     tx,
     tenantId,
     taskId,
     dto.items,
+    tax,
   );
   await updateExistingTaskLineItems(
     {
@@ -599,6 +605,7 @@ export async function executeLineItemReplacement(
     },
     dto.items,
     new Map(existingItems.map((item) => [item.id, item.unit_price])),
+    tax,
   );
   if (atp) {
     await reserveNewPartLines(

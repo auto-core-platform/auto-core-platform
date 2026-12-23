@@ -21,6 +21,9 @@ vi.mock('react-router-dom', () => ({
 }))
 
 vi.mock('@/api/sales')
+vi.mock('@/api/workshop', () => ({
+  useWorkshopOrderVatRates: () => ({ data: { PART: '20.00', LABOR: '20.00', FEE: '20.00' }, isError: false }),
+}))
 vi.mock('@/api/invoices')
 vi.mock('sonner', () => ({
   toast: {

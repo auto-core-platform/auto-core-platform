@@ -38,7 +38,7 @@ export async function resolveInvoiceTaxCountry(
       where: { tenant_id: tenantId, id: invoice.site_id },
       select: { legal_entity: { select: { country_iso: true } } },
     });
-    return site?.legal_entity.country_iso ?? null;
+    return site?.legal_entity?.country_iso ?? null;
   }
   return null;
 }

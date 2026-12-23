@@ -29,9 +29,10 @@ import {
   type InternalSettlementSummary,
 } from './invoice-split.helpers.js';
 import {
-  loadDefaultRevenueGroups,
-  type DefaultRevenueGroups,
-} from '../finance/default-revenue-groups.helpers.js';
+  loadLineTaxContext,
+  withLineTaxRates,
+  type LineTaxContext,
+} from './line-tax-rate.js';
 import {
   loadShopSuppliesSettings,
   withShopSupplies,
@@ -51,8 +52,8 @@ type SplitParams = {
   tenantId: string;
   orderSiteId: string;
   shopSupplies: ShopSuppliesSettings | null;
-  /** AUT-2595: default revenue groups per fixed source, loaded once per draft creation. */
-  defaults?: DefaultRevenueGroups;
+  /** AUT-4343: VAT of the site's country and the revenue groups, loaded once per draft creation. */
+  tax: LineTaxContext;
 };
 
 /** The billable lines of the order, each tagged with its effective cost bearer and warranty claim. */
@@ -122,7 +123,7 @@ async function groupLinesAndPayer(
     group.costBearer === CostBearer.GOODWILL
       ? billable
       : applyPayerLaborRate(billable, payer.laborHourlyRate);
-  return { payer, lines };
+  return { payer, lines: withLineTaxRates(lines, params.tax) };
 }
 
 async function createDraftForGroup(
@@ -141,7 +142,7 @@ async function createDraftForGroup(
   return persistDraftInvoice(tx, {
     order,
     itemsData: lines.map((line, index) =>
-      buildDraftInvoiceLineItem(line, index, tenantId, params.defaults),
+      buildDraftInvoiceLineItem(line, index, tenantId, params.tax.defaults),
     ),
     totals: calculateInvoiceTotals(lines),
     tenantId,
@@ -256,21 +257,21 @@ export async function executeCreateDraftInvoice(
       tenantId,
       orderSiteId,
     );
-    const defaults = await loadDefaultRevenueGroups(tx, tenantId);
+    const tax = await loadLineTaxContext(tx, tenantId, orderSiteId);
     if (splitInvoicing) {
       return createSplitDraftInvoices(tx, {
         order,
         tenantId,
         orderSiteId,
         shopSupplies,
-        defaults,
+        tax,
       });
     }
     const { itemsData, totals } = buildDraftInvoiceLinesFromOrder(
       order,
       tenantId,
       shopSupplies,
-      defaults,
+      tax,
     );
     return persistDraftInvoice(tx, {
       order,
@@ -303,8 +304,12 @@ export async function buildCurrentDraftLines(
     !splitInvoicing &&
     (costBearer ?? CostBearer.CUSTOMER) === CostBearer.CUSTOMER
   ) {
-    return buildDraftInvoiceLinesFromOrder(order, tenantId, shopSupplies)
-      .lineItems;
+    return buildDraftInvoiceLinesFromOrder(
+      order,
+      tenantId,
+      shopSupplies,
+      params.tax,
+    ).lineItems;
   }
   const goodwillPayer = await resolveGoodwillPayer(tx, params, new Set());
   const { groups } = planSplit(order, goodwillPayer?.laborHourlyRate ?? null);

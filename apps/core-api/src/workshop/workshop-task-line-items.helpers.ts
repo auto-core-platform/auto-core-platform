@@ -12,7 +12,10 @@ import {
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
+import {
+  resolveLineTaxRate,
+  type LineTaxContext,
+} from '../invoices/line-tax-rate.js';
 import { convertGrossUnitPriceToNet } from '../invoices/invoice-snapshot-v2.js';
 import {
   isActiveSlice,
@@ -570,11 +573,17 @@ function toDecimalOrNull(
 function workshopLinePrice(
   item: SubmittedLineItem,
   previousPrice?: Prisma.Decimal,
+  tax?: LineTaxContext,
 ) {
   if (item.grossUnitPrice != null) {
+    if (!tax) throw new Error('A gross price needs the VAT rate of the line');
+    const rate = resolveLineTaxRate(
+      { type: resolveWorkshopLineItemType(item.type) },
+      tax,
+    );
     const gross = new Prisma.Decimal(item.grossUnitPrice);
     return {
-      unit_price: convertGrossUnitPriceToNet(gross, DEFAULT_VAT_RATE),
+      unit_price: convertGrossUnitPriceToNet(gross, rate),
       gross_unit_price: gross,
     };
   }
@@ -593,6 +602,7 @@ export function buildNewTaskLineItemRecord(
   taskId: string,
   item: ReplaceWorkshopTaskLineItemsDto['items'][number],
   createdAt?: Date,
+  tax?: LineTaxContext,
 ): Prisma.WorkshopTaskLineItemCreateManyInput {
   const lineType = resolveWorkshopLineItemType(item.type);
   const isLabor = lineType === WorkshopLineItemType.LABOR;
@@ -614,7 +624,7 @@ export function buildNewTaskLineItemRecord(
     item_no: item.itemNo,
     description: item.description,
     quantity: new Prisma.Decimal(item.qty),
-    ...workshopLinePrice(item),
+    ...workshopLinePrice(item, undefined, tax),
     labor_operation_id: isLabor ? (item.laborOperationId ?? null) : null,
     standard_aw: isLabor ? toDecimalOrNull(item.standardAw) : null,
     actual_hours: isLabor ? toDecimalOrNull(item.actualHours) : null,
@@ -632,6 +642,7 @@ export async function createNewTaskLineItems(
   tenantId: string,
   taskId: string,
   items: ReplaceWorkshopTaskLineItemsDto['items'],
+  tax?: LineTaxContext,
 ): Promise<NewPartLine[]> {
   const newItems = items.filter((item) => !item.id);
   if (newItems.length === 0) {
@@ -645,6 +656,7 @@ export async function createNewTaskLineItems(
       taskId,
       item,
       lineItemCreatedAt(batchStart, index),
+      tax,
     ),
   );
   await tx.workshopTaskLineItem.createMany({ data: records });
@@ -773,11 +785,12 @@ export function buildExistingLineItemUpdateData(
   item: ExistingLineItemToUpdate,
   partStatus?: WorkshopPartLineExecutionStatus,
   previousPrice?: Prisma.Decimal,
+  tax?: LineTaxContext,
 ): Prisma.WorkshopTaskLineItemUncheckedUpdateManyInput {
   const data: Prisma.WorkshopTaskLineItemUncheckedUpdateManyInput = {
     description: item.description,
     quantity: new Prisma.Decimal(item.qty),
-    ...workshopLinePrice(item, previousPrice),
+    ...workshopLinePrice(item, previousPrice, tax),
   };
   assignLaborLineFields(data, item);
   assignCostBearerLineFields(data, item);
@@ -792,6 +805,7 @@ export async function executeExistingLineItemUpdates(
   existingItems: ExistingLineItemToUpdate[],
   partExecutionStatusById: Map<string, WorkshopPartLineExecutionStatus>,
   previousPrices?: ReadonlyMap<string, Prisma.Decimal>,
+  tax?: LineTaxContext,
 ): Promise<void> {
   await Promise.all(
     existingItems.map((item) =>
@@ -806,6 +820,7 @@ export async function executeExistingLineItemUpdates(
           item,
           partExecutionStatusById.get(item.id),
           previousPrices?.get(item.id),
+          tax,
         ),
       }),
     ),
@@ -816,6 +831,7 @@ export async function updateExistingTaskLineItems(
   ctx: UpdateTaskLineItemsContext,
   items: ReplaceWorkshopTaskLineItemsDto['items'],
   previousPrices?: ReadonlyMap<string, Prisma.Decimal>,
+  tax?: LineTaxContext,
 ): Promise<void> {
   const existingItemsToUpdate = items.filter(
     (item): item is ExistingLineItemToUpdate => Boolean(item.id),
@@ -859,6 +875,7 @@ export async function updateExistingTaskLineItems(
     existingItemsToUpdate,
     partExecutionStatusById,
     previousPrices,
+    tax,
   );
 }
 

@@ -3,7 +3,6 @@ import {
   parseTrustedProxyCidrs,
   parseTrustedProxyHops,
 } from '../common/http/trusted-proxy.js';
-import { isValidDefaultVatRate } from './default-vat-rate.js';
 import { addSchedulerEnvValidationIssues } from './scheduler-env-validation.js';
 import { parseApprovalBaseUrl } from '../workshop/workshop-estimate-approval-token.helpers.js';
 import {
@@ -76,7 +75,6 @@ export const DOCUMENTED_ENV_KEYS = [
   'SCOPE_CONTEXT_HMAC_SECRET',
   'SCOPE_CONTEXT_HMAC_SECRET_PREVIOUS',
   'API_KEY_PEPPER',
-  'DEFAULT_VAT_RATE',
   'GOOGLE_CLOUD_PROJECT',
   'FIREBASE_PROJECT_ID',
   'GSM_MAPPING_PATH',
@@ -209,7 +207,6 @@ const envSchema = z
     SCOPE_CONTEXT_HMAC_SECRET: optionalString,
     SCOPE_CONTEXT_HMAC_SECRET_PREVIOUS: optionalString,
     API_KEY_PEPPER: optionalString,
-    DEFAULT_VAT_RATE: optionalString,
     GOOGLE_CLOUD_PROJECT: optionalString,
     FIREBASE_PROJECT_ID: optionalString,
     GSM_MAPPING_PATH: optionalString,
@@ -263,8 +260,6 @@ const envSchema = z
         });
       }
     }
-
-    addDefaultVatRateIssues(ctx, env.DEFAULT_VAT_RATE);
 
     if (env.NODE_ENV === 'test') {
       return;
@@ -342,20 +337,6 @@ function addInvalidIssue(ctx: z.RefinementCtx, key: string): void {
     message: 'invalid',
     continue: true,
   });
-}
-
-function addDefaultVatRateIssues(
-  ctx: z.RefinementCtx,
-  value: string | undefined,
-): void {
-  if (value !== undefined && !isValidDefaultVatRate(value)) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['DEFAULT_VAT_RATE'],
-      message: 'invalid',
-      continue: true,
-    });
-  }
 }
 
 export type AppEnv = z.infer<typeof envSchema>;

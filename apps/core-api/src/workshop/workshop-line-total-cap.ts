@@ -1,14 +1,18 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { Prisma, WorkshopPartLineExecutionStatus } from '@prisma/client';
-import { resolveDefaultVatRate } from '../config/default-vat-rate.js';
+import { resolveCountryPack } from '../common/country-pack/country-pack.registry.js';
 import {
   ESTIMATE_TOTAL_TOO_LARGE,
   MAX_ESTIMATE_TOTAL,
 } from './workshop-document-total-cap.js';
 import { lockWorkshopRows } from './workshop-task.helpers.js';
 
-const DEFAULT_VAT_RATE = new Prisma.Decimal(
-  resolveDefaultVatRate(process.env.DEFAULT_VAT_RATE),
+/**
+ * Upper bound for the pre-check while lines are entered: the highest standard rate of the supported countries (AT).
+ * The documents themselves are priced with the rate of their legal entity and checked against the cap again.
+ */
+const CAP_VAT_RATE = new Prisma.Decimal(
+  resolveCountryPack('AT').defaultVatRate,
 );
 
 /** Cancelled part lines keep their amounts but estimate and invoice leave them out, so the cap leaves them out too. */
@@ -27,12 +31,12 @@ type LineAmounts = {
   grossUnitPrice?: Prisma.Decimal.Value | null;
 };
 
-/** Net and gross sum of the lines at the default VAT rate; a line priced gross counts as entered in gross (as on the document). */
+/** Net and gross sum of the lines at the cap VAT rate; a line priced gross counts as entered in gross (as on the document). */
 export function sumLineTotals(lines: LineAmounts[]): {
   net: Prisma.Decimal;
   gross: Prisma.Decimal;
 } {
-  const factor = new Prisma.Decimal(1).plus(DEFAULT_VAT_RATE.div(100));
+  const factor = new Prisma.Decimal(1).plus(CAP_VAT_RATE.div(100));
   let net = new Prisma.Decimal(0);
   let gross = new Prisma.Decimal(0);
   for (const line of lines) {

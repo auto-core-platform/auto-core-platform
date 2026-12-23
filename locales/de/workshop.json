@@ -2574,6 +2574,8 @@
       "draftDiscardFailed": "Entwurf konnte nicht verworfen werden"
     },
     "totals": {
+      "vatRatesError": "MwSt.-Satz nicht geladen",
+      "vatRatesRetry": "Neu laden",
       "label": "Summen des Auftrags",
       "net": "Netto",
       "vat": "MwSt.",

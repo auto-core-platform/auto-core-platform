@@ -2574,6 +2574,8 @@
       "draftDiscardFailed": "Failed to discard draft"
     },
     "totals": {
+      "vatRatesError": "VAT rate not loaded",
+      "vatRatesRetry": "Reload",
       "label": "Order totals",
       "net": "Net",
       "vat": "VAT",

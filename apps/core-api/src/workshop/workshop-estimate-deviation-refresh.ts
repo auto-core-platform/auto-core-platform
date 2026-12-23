@@ -1,3 +1,5 @@
+import type { EstimatePricing } from './workshop-estimate-lines.helpers.js';
+import { loadEstimatePricing } from './workshop-estimate-pricing.js';
 import { Logger } from '@nestjs/common';
 import {
   AuditActorType,
@@ -7,10 +9,6 @@ import {
   WorkshopOrderStatus,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import {
-  loadShopSuppliesSettings,
-  type ShopSuppliesSettings,
-} from '../invoices/shop-supplies.helpers.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopEstimateOverrunWarning } from './workshop-estimate-overrun.helpers.js';
 import { isOverrunOpen } from './workshop-estimate-overrun-tracking.helpers.js';
@@ -87,7 +85,7 @@ async function refreshChunk(
     scope.tenantId,
     thresholdPct,
     new Date(),
-    await loadShopSuppliesSettings(prisma, scope.tenantId, scope.siteId),
+    await loadEstimatePricing(prisma, scope.tenantId, scope.siteId),
   );
   if (created.length > 0) {
     await recordFirstDetections(prisma, scope.tenantId, created);
@@ -171,7 +169,7 @@ function planChunk(
   tenantId: string,
   thresholdPct: string,
   detectedAt: Date,
-  shopSupplies: ShopSuppliesSettings | null,
+  pricing: EstimatePricing,
 ): { created: Detection[]; updates: StoredUpdate[] } {
   const orderById = new Map(chunk.orders.map((order) => [order.id, order]));
   const storedByVersion = new Map(
@@ -186,7 +184,7 @@ function planChunk(
       baseline,
       order,
       thresholdPct,
-      shopSupplies,
+      pricing,
     );
     const row = storedByVersion.get(baseline.id);
     if (!row) {

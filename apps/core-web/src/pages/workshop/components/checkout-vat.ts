@@ -1,6 +1,12 @@
 import type { Invoice } from '@/api/types'
 import { centsToMoney, computeMoneyTotals } from '@/lib/money'
+import { formatCurrency } from '@/lib/utils'
 import type { GroupedCheckoutTask } from '../hooks/useWorkshopCalculations'
+
+/** A checkout amount that depends on the VAT rate; a dash while the rate is unknown. */
+export function formatCheckoutAmount(amount: number): string {
+  return Number.isFinite(amount) ? formatCurrency(amount) : '—'
+}
 
 export interface CheckoutVatBucket {
   rate: number

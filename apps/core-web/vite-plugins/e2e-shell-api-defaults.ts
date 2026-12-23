@@ -12,6 +12,20 @@ export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/hr/leave/pending': [],
 }
 
+/**
+ * Defaults for paths with an id. The work order's checkout bar loads the VAT rates of every order it shows
+ * (AUT-4343); specs that are not about VAT get the Austrian ones.
+ */
+const PATTERN_DEFAULTS: ReadonlyArray<readonly [RegExp, unknown]> = [
+  [/^\/api\/workshop\/orders\/[^/]+\/vat-rates$/, { PART: '20.00', LABOR: '20.00', FEE: '20.00' }],
+]
+
+function defaultAnswer(path: string): { body: unknown } | undefined {
+  if (Object.hasOwn(E2E_SHELL_API_DEFAULTS, path)) return { body: E2E_SHELL_API_DEFAULTS[path] }
+  const match = PATTERN_DEFAULTS.find(([pattern]) => pattern.test(path))
+  return match ? { body: match[1] } : undefined
+}
+
 /** Serves {@link E2E_SHELL_API_DEFAULTS} from `vite preview`. Only playwright.config.ts enables it. */
 export function e2eShellApiDefaultsPlugin(enabled: boolean): Plugin {
   return {
@@ -21,12 +35,13 @@ export function e2eShellApiDefaultsPlugin(enabled: boolean): Plugin {
       // Registered in the hook body, so it runs before the /api proxy.
       server.middlewares.use((req, res, next) => {
         const path = (req.url ?? '').split('?')[0]
-        if (req.method !== 'GET' || !Object.hasOwn(E2E_SHELL_API_DEFAULTS, path)) {
+        const answer = req.method === 'GET' ? defaultAnswer(path) : undefined
+        if (!answer) {
           next()
           return
         }
         res.setHeader('Content-Type', 'application/json')
-        res.end(JSON.stringify(E2E_SHELL_API_DEFAULTS[path]))
+        res.end(JSON.stringify(answer.body))
       })
     },
   }

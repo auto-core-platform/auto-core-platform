@@ -7,6 +7,7 @@ import {
   useUpdateInvoiceDiscount,
 } from '@/api/invoices'
 import { useInvoice } from '@/api/sales'
+import { useWorkshopOrderVatRates } from '@/api/workshop'
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
 import { useWorkshopCalculations, type DiscountState } from './useWorkshopCalculations'
 import {
@@ -47,7 +48,9 @@ export function useWorkshopCheckout({
     isPending: isInvoicePending,
   } = useInvoice(activeInvoiceId ?? '')
 
+  const vatRates = useWorkshopOrderVatRates(order?.id)
   const calculations = useWorkshopCalculations({
+    vatRates: vatRates.data,
     orderTasks: order?.tasks,
     taskLineItemOverrides,
     lineDiscountOverrides: discounts.lineDiscountOverrides,
@@ -207,7 +210,7 @@ export function useWorkshopCheckout({
     handleLineDiscountTypeChange: handlers.handleLineDiscountTypeChange,
     handleLineDiscountValueChange: handlers.handleLineDiscountValueChange,
     handleReopenTask: handlers.handleReopenTask,
-    footerProps,
+    footerProps: { ...footerProps, onRetryVatRates: vatRates.isError ? () => void vatRates.refetch() : undefined },
   }
 }
 

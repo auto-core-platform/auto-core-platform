@@ -1,4 +1,5 @@
 import { stripLeadingNoBrand } from '@/lib/part-line-text'
+import { formatCheckoutAmount } from './checkout-vat'
 import { Fragment, type ReactNode } from 'react'
 import { useFocusIssueAfterDraft } from './use-focus-issue-after-draft'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -481,11 +482,11 @@ export function CheckoutSummary({
             </div>
             <div className='flex items-center justify-between text-sm'>
               <span className='text-muted-foreground'>{t('checkoutSummary.vat')}</span>
-              <span>{formatCurrency(checkoutTaxTotal)}</span>
+              <span>{formatCheckoutAmount(checkoutTaxTotal)}</span>
             </div>
             <div className='border-t pt-2 mt-2 flex items-center justify-between text-sm font-semibold'>
               <span>{t('checkoutSummary.total')}</span>
-              <span>{formatCurrency(checkoutGrossTotal)}</span>
+              <span>{formatCheckoutAmount(checkoutGrossTotal)}</span>
             </div>
           </div>
         </div>
