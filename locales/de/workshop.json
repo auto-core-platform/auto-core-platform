@@ -949,6 +949,7 @@
         "staging": "Kommissionierung"
       },
       "progress": {
+        "quantity": "{{picked}} von {{required}} bereitgelegt",
         "done": "{{done}}/{{total}} bereitgelegt",
         "shortage": "Fehlmenge",
         "tote": "Behälter {{code}}",
