@@ -101,8 +101,8 @@ function assertReservationEligibleForPoItem(
 ): void {
   if (
     reservation.kind !== PartsReservationKind.REQUISITION ||
-    !requisitionIds.includes(
-      reservation.requisition_line?.requisition_id ?? '',
+    !requisitionIds.some(
+      (id) => id === reservation.requisition_line?.requisition_id,
     )
   ) {
     throw new UnprocessableEntityException(

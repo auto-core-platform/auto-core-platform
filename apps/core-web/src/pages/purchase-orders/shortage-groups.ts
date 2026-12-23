@@ -89,44 +89,55 @@ export type VendorShortageGroup = {
 
 const fits = (vendor: Vendor, shortage: PartsShortage) => shortage.catalogItemBrandId == null || carriesBrand(vendor, shortage.catalogItemBrandId)
 
+type Proposals = { byLine: Map<string, string>; lineCounts: Map<string, number> }
+
+const assignedCount = (proposals: Proposals, vendor: Vendor) => proposals.lineCounts.get(vendor.id) ?? 0
+
+function assign(proposals: Proposals, shortages: PartsShortage[], vendor: Vendor) {
+  for (const shortage of shortages) proposals.byLine.set(shortage.workshopTaskLineItemId, vendor.id)
+  proposals.lineCounts.set(vendor.id, assignedCount(proposals, vendor) + shortages.length)
+}
+
+/** The server's first candidate that is offered here and carries the article brand. */
+function knownVendor(shortage: PartsShortage, vendors: Vendor[]): Vendor | undefined {
+  return (shortage.suggestedVendorIds ?? []).map((id) => vendors.find((vendor) => vendor.id === id && fits(vendor, shortage))).find(Boolean)
+}
+
+/** Greedy: the vendor that carries most of the remaining branded lines takes them, until no vendor fits any. */
+function assignByBrand(proposals: Proposals, lines: PartsShortage[], vendors: Vendor[]) {
+  let remaining = lines
+  while (remaining.length > 0) {
+    const covered = (vendor: Vendor) => remaining.filter((shortage) => fits(vendor, shortage)).length
+    const best = [...vendors].sort((a, b) => covered(b) - covered(a) || assignedCount(proposals, b) - assignedCount(proposals, a))[0]
+    if (!best || covered(best) === 0) return
+    assign(proposals, remaining.filter((shortage) => fits(best, shortage)), best)
+    remaining = remaining.filter((shortage) => !fits(best, shortage))
+  }
+}
+
+/** A part without a brand joins the vendor with most lines; it is never given to one of several vendors at random. */
+function assignUnbranded(proposals: Proposals, lines: PartsShortage[], vendors: Vendor[]) {
+  const main = [...vendors].sort((a, b) => assignedCount(proposals, b) - assignedCount(proposals, a))[0]
+  if (!main) return
+  if (assignedCount(proposals, main) > 0 || vendors.length === 1) assign(proposals, lines, main)
+}
+
 /**
  * One vendor per orderable line (AUT-2781), so that as few orders as possible arise: the server's candidates first
- * (last ordered from, article listing), then the vendor that carries most of the remaining branded parts. A part
- * without a brand joins the vendor with most lines; it is never assigned to one of several vendors at random.
+ * (last ordered from, article listing), then the article brand.
  */
 export function suggestVendors(shortages: PartsShortage[], vendors: Vendor[]): Map<string, string> {
   const active = vendors.filter((vendor) => vendor.is_active !== false).sort((a, b) => a.name.localeCompare(b.name))
-  const suggestions = new Map<string, string>()
-  const lineCounts = new Map<string, number>()
-  const assign = (shortage: PartsShortage, vendor: Vendor) => {
-    suggestions.set(shortage.workshopTaskLineItemId, vendor.id)
-    lineCounts.set(vendor.id, (lineCounts.get(vendor.id) ?? 0) + 1)
-  }
-  const assigned = (vendor: Vendor) => lineCounts.get(vendor.id) ?? 0
-  let open: PartsShortage[] = []
+  const proposals: Proposals = { byLine: new Map(), lineCounts: new Map() }
+  const open: PartsShortage[] = []
   for (const shortage of shortages.filter(isOrderable)) {
-    const known = (shortage.suggestedVendorIds ?? [])
-      .map((id) => active.find((vendor) => vendor.id === id && fits(vendor, shortage)))
-      .find(Boolean)
-    if (known) assign(shortage, known)
+    const known = knownVendor(shortage, active)
+    if (known) assign(proposals, [shortage], known)
     else open.push(shortage)
   }
-
-  let branded = open.filter((shortage) => shortage.catalogItemBrandId != null)
-  open = open.filter((shortage) => shortage.catalogItemBrandId == null)
-  while (branded.length > 0) {
-    const covered = (vendor: Vendor) => branded.filter((shortage) => fits(vendor, shortage)).length
-    const best = [...active].sort((a, b) => covered(b) - covered(a) || assigned(b) - assigned(a))[0]
-    if (!best || covered(best) === 0) break
-    for (const shortage of branded.filter((line) => fits(best, line))) assign(shortage, best)
-    branded = branded.filter((line) => !fits(best, line))
-  }
-
-  const main = [...active].sort((a, b) => assigned(b) - assigned(a))[0]
-  if (main && (assigned(main) > 0 || active.length === 1)) {
-    for (const shortage of open) assign(shortage, main)
-  }
-  return suggestions
+  assignByBrand(proposals, open.filter((shortage) => shortage.catalogItemBrandId != null), active)
+  assignUnbranded(proposals, open.filter((shortage) => shortage.catalogItemBrandId == null), active)
+  return proposals.byLine
 }
 
 /** One group per vendor in first-seen order; lines without a vendor come last. */
