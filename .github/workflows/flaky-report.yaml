@@ -8,7 +8,6 @@ on:
     # After the nightly full UI run (02:17).
     - cron: '43 4 * * *'
   workflow_dispatch:
-  pull_request:
 
 concurrency:
   # One at a time, so that there is never a second issue.
@@ -47,7 +46,7 @@ jobs:
           PUBLISH: ${{ github.ref == 'refs/heads/main' && '--publish' || '' }}
         run: |
           mkdir -p "$(dirname "$STATE_FILE")"
-          node tools/flaky-report.mjs --restore --state "$STATE_FILE" --max-runs 60 $PUBLISH
+          node tools/flaky-report.mjs --restore --state "$STATE_FILE" $PUBLISH
 
       - name: Keep the results for the next run
         # Also after a failure: the downloads are done, and the next run must not repeat them. --restore reads this artifact.
