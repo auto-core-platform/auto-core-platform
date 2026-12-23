@@ -2822,6 +2822,12 @@
         "partial": "Import partially undone ({{blockedCount}} records blocked).",
         "started": "Undo started.",
         "failed": "Failed to undo import."
+      },
+      "prices": {
+        "title": "Prices",
+        "cost": "Cost",
+        "retail": "Retail",
+        "removed": "New article will be removed"
       }
     }
   },
