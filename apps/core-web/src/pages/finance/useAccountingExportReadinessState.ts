@@ -20,9 +20,9 @@ const toSortDirection = (value: string | undefined) => (value === 'desc' || valu
 
 /** Filters, paging and the readiness query of the accounting export readiness page. */
 export function useAccountingExportReadinessState() {
-  const { setSelectedEntityId, setPeriod, setReason, setDocumentKind, clearReasonAndKind, legalEntitiesQuery, ...urlFilters } =
+  const { setSelectedEntityId, setPeriod, setReason, setDocumentKind, clearListFilters, showStatus, legalEntitiesQuery, ...urlFilters } =
     useReadinessUrlFilters()
-  const { legalEntities, legalEntityId, period, reason, documentKind } = urlFilters
+  const { legalEntities, legalEntityId, period, status, reason, documentKind } = urlFilters
   const periodReversed = isReversedPeriod(period)
   // A reversed period is never sent: the query keeps the last valid one, so the list stays visible.
   // A reversed period from the URL (reload, back, shared link) starts from Von up to its month end.
@@ -38,7 +38,8 @@ export function useAccountingExportReadinessState() {
 
   const { queryParams, setPagination, setGlobalFilter, ...tableState } = useDataTableQuery({
     defaultPageSize: 25,
-    initialSorting: [{ id: 'date', desc: false }],
+    // Blocked documents first; equal statuses stay in date order.
+    initialSorting: [{ id: 'status', desc: false }],
   })
 
   const resetToFirstPage = () =>
@@ -54,6 +55,7 @@ export function useAccountingExportReadinessState() {
           legalEntityId,
           dateFrom: queryPeriod.dateFrom,
           dateTo: queryPeriod.dateTo,
+          status: status || undefined,
           reason: reason || undefined,
           documentKind: documentKind || undefined,
           search: (queryParams.search ?? '').slice(0, MAX_SEARCH_LENGTH) || undefined,
@@ -79,9 +81,11 @@ export function useAccountingExportReadinessState() {
     period,
     changePeriod,
     periodReversed,
+    status,
+    showStatus,
     reason,
     setReason,
-    clearReasonAndKind,
+    clearListFilters,
     documentKind,
     setDocumentKind,
     resetToFirstPage,

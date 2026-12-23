@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.unmock('@/components/settings/accounting-export-settings-panel')
 
+import deFinance from '../../../../../locales/de/finance.json'
 import deErrors from '../../../../../locales/de/errors.json'
 import deSettings from '../../../../../locales/de/settings.json'
 import { AccountingExportSettingsPanel } from './accounting-export-settings-panel'
@@ -211,6 +212,43 @@ describe('AccountingExportSettingsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
 
     expect(await screen.findByText(deErrors.codes.CANCELLED_DOCUMENT)).toBeInTheDocument()
+  })
+
+  it('AUT-2889: groups preview blockers by reason with the count and a link to the filtered readiness list', async () => {
+    const margin = (id: string) => ({
+      code: 'UNSUPPORTED_EXPORT_TAX_MODE',
+      message: 'Margin scheme is not supported.',
+      documentId: id,
+      documentNumber: id.toUpperCase(),
+    })
+    previewMutateAsync.mockResolvedValue({
+      ...previewResult,
+      canGenerate: false,
+      blockers: [margin('re-1'), margin('re-2'), margin('re-2'), { code: 'EXPORT_PERIOD_NOT_CLOSED', message: 'open' }],
+    })
+    render(
+      <MemoryRouter
+        initialEntries={['/?legalEntityId=legal-entity-1&dateFrom=2026-01-01&dateTo=2026-01-31&preview=1']}
+      >
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    expect(
+      await screen.findByText(`${deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_TAX_MODE}: 2 Belege`),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText(deErrors.codes.UNSUPPORTED_EXPORT_TAX_MODE)).toHaveLength(1)
+    expect(screen.getByText('RE-1, RE-2')).toBeInTheDocument()
+    const links = screen.getAllByRole('link', { name: deSettings.accountingExport.leftOut.showInReadiness })
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAttribute(
+      'href',
+      '/finance/accounting-export-readiness?legalEntityId=legal-entity-1&dateFrom=2026-01-01&dateTo=2026-01-31&reason=UNSUPPORTED_EXPORT_TAX_MODE',
+    )
+    // A period blocker names no document: no count, no readiness link, only its settings link.
+    expect(
+      screen.getByRole('link', { name: deSettings.accountingExport.settingsLinks.finance }),
+    ).toHaveAttribute('href', '/?tab=finance')
   })
 
   it('AUT-2885: names the missing settings fields once per blocker and shows the assumed 19 % notice', async () => {

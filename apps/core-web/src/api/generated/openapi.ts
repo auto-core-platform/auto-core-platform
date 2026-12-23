@@ -31511,6 +31511,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
+                status?: "EXPORTABLE" | "BLOCKED";
             };
             header?: never;
             path?: never;

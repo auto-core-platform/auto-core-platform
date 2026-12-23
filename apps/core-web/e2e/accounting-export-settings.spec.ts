@@ -830,6 +830,46 @@ test.describe('Accounting export settings', () => {
     expect(generatePayload?.acknowledgeOverlap).toBe(true);
   });
 
+  for (const width of [1280, 375]) {
+    test(`AUT-2889: WHEN several documents share a blocker at ${width}px THEN the preview shows one box with count and a readiness link`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await installAccountingExportMocks(page, {
+        preview: {
+          canGenerate: false,
+          blockers: Array.from({ length: 9 }, (_, index) => ({
+            code: 'UNSUPPORTED_EXPORT_TAX_MODE',
+            message: 'Margin scheme is not supported.',
+            documentId: `inv-${index + 1}`,
+            documentNumber: `RE-2026-00${index + 10}`,
+          })),
+        },
+      });
+      await page.setViewportSize({ width, height: 800 });
+      await ensureDefaultScopeContextHandshake(page);
+      for (const [path, body] of [
+        ['/api/me/sites', '[]'],
+        ['/api/saved-views', '{"data":[]}'],
+      ]) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body }),
+        );
+      }
+      await openAccountingExportTab(page);
+
+      await page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.preview }).click();
+
+      const count = page.getByText('Nicht unterstützter Steuermodus: 9 Belege', { exact: true });
+      await expect(count).toBeVisible();
+      await expect(count).toHaveCount(1);
+      const link = page.getByRole('link', { name: DE_SETTINGS.accountingExport.leftOut.showInReadiness });
+      await expect(link).toHaveAttribute('href', /\/finance\/accounting-export-readiness\?.*reason=UNSUPPORTED_EXPORT_TAX_MODE/);
+      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await count.scrollIntoViewIfNeeded();
+      await testInfo.attach(`aut-2889-preview-grouped-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      expect(errors).toEqual([]);
+    });
+  }
+
   test('empty period preview disables generate', async ({ page }) => {
     await installAccountingExportMocks(page, {
       preview: {

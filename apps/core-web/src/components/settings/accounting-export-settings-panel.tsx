@@ -18,6 +18,7 @@ import { AutoPreview } from './auto-preview'
 import { RzlDraftFormatNotice } from './rzl-draft-format-notice'
 import { LeftOutNotice, LeftOutRunDetail, generatedToastDescription } from './accounting-export-left-out'
 import { ExportBackToReadinessLink } from './export-back-to-readiness-link'
+import { ExportPreviewBlockers } from './accounting-export-preview-blockers'
 import { readAccountingExportScope } from '@/pages/finance/accounting-export-links'
 import { toast } from 'sonner'
 
@@ -30,7 +31,6 @@ import {
   useGenerateAccountingExport,
   usePreviewAccountingExport,
 } from '@/api/useAccountingExports'
-import type { components } from '@/api/generated/openapi'
 import { useAccountingProfile, useLegalEntities } from '@/api/site-admin'
 import { useTenantMembers } from '@/api/tenant-members'
 import { SettingsSectionHeading, SettingsSubsectionIntro } from '@/components/settings/SettingsSectionHeading'
@@ -96,39 +96,6 @@ import { formatCurrency, formatDateTime, formatIsoDateOnly, formatNumber, format
 function truncateHash(value: string, visible = 10): string {
   if (value.length <= visible * 2 + 3) return value
   return `${value.slice(0, visible)}…${value.slice(-visible)}`
-}
-
-type AccountingExportBlockerDto =
-  components['schemas']['AccountingExportBlockerDto']
-
-function getBlockerSettingsTab(blocker: AccountingExportBlockerDto): string | null {
-  switch (blocker.code) {
-    case 'EXPORT_PERIOD_NOT_CLOSED':
-      return 'finance'
-    case 'ACCOUNTING_MAPPING_INCOMPLETE':
-    case 'PURCHASE_EXPORT_TAX_KEY_MISSING':
-    case 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING':
-    case 'EXPORT_PROFILE_NOT_READY':
-    case 'EXPORT_PROFILE_DISABLED':
-      return 'legal-entities'
-    case 'EXPORT_SCOPE_INCOMPLETE':
-      return 'sites'
-    default:
-      return null
-  }
-}
-
-function getBlockerSettingsLabel(tab: string, t: TFunction<'settings'>): string {
-  switch (tab) {
-    case 'finance':
-      return t('accountingExport.settingsLinks.finance')
-    case 'legal-entities':
-      return t('accountingExport.settingsLinks.legalEntities')
-    case 'sites':
-      return t('accountingExport.settingsLinks.sites')
-    default:
-      return t('accountingExport.settingsLinks.default')
-  }
 }
 
 const RZL_PROFILE_CODE = 'ACP-RZL-AT-EUR-1'
@@ -772,32 +739,7 @@ export function AccountingExportSettingsPanel({
                     {t('accountingExport.preview.blockersNote')}
                   </InfoHint>
               </div>
-              <ul className="space-y-2">
-                {preview.blockers.map((blocker, index) => {
-                  const settingsTab = getBlockerSettingsTab(blocker)
-                  return (
-                    <li
-                      key={`${blocker.code}-${blocker.documentId ?? 'period'}-${index}`}
-                      className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-                    >
-                      <p>{getErrorMessage({ data: blocker })}</p>
-                      {blocker.documentNumber ? (
-                        <p className="mt-1 font-mono text-xs">{blocker.documentNumber}</p>
-                      ) : null}
-                      {settingsTab ? (
-                        <Button
-                          type="button"
-                          variant="link"
-                          className="mt-1 h-auto px-0 text-destructive"
-                          onClick={() => openSettingsTab(settingsTab)}
-                        >
-                          {getBlockerSettingsLabel(settingsTab, t)}
-                        </Button>
-                      ) : null}
-                    </li>
-                  )
-                })}
-              </ul>
+              <ExportPreviewBlockers blockers={preview.blockers} scope={{ legalEntityId, dateFrom, dateTo }} />
             </div>
           ) : null}
 

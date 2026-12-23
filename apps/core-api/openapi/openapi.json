@@ -9260,7 +9260,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "default": "date",
+              "default": "status",
               "type": "string",
               "enum": [
                 "number",
@@ -9270,6 +9270,18 @@
                 "status",
                 "party",
                 "gross"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "EXPORTABLE",
+                "BLOCKED"
               ]
             }
           }
