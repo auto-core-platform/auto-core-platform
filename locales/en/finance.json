@@ -222,10 +222,19 @@
     "lockNoDate": "No lock date set",
     "lockExportRule": "Export only for a locked period",
     "lockHintLabel": "Period lock info",
-    "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. Set the lock date in the finance settings.",
+    "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. A lock date cannot be moved back.",
     "lockSettingsLink": "Set lock date",
     "pageHintLabel": "Page info",
-    "lockDateOnly": "Lock date: {{date}}"
+    "lockDateOnly": "Lock date: {{date}}",
+    "askOwnerOrAdmin": "Locking: ask the owner or an admin",
+    "profileOwnerHint": "Export profile: ask the owner or an admin.",
+    "closeMonth": {
+      "label": "Close previous month",
+      "action": "Close {{month}}",
+      "confirm": "Locks all bookings up to {{date}}. This cannot be undone.",
+      "confirmButton": "Close month",
+      "done": "{{month}} is closed"
+    }
   },
   "creditNotes": {
     "list": {

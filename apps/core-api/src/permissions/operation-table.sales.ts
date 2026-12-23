@@ -275,6 +275,13 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['fiscal_lock'],
   ),
+  // AUT-2891: forward only; every other finance setting stays with `finance.settings.update`.
+  'FinanceController.advanceLockDate': op(
+    'finance.lock_date.advance',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['fiscal_lock'],
+  ),
   'FinanceController.listCostBearerPayers': op(
     'finance.settings.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

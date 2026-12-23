@@ -10,6 +10,8 @@ test.describe('Accounting export readiness lock card (AUT-1307)', () => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page, undefined, {
         response: { periodClosed: true, lockDate: '2026-11-30T00:00:00.000Z' },
+        // Only roles that may edit the finance settings get the link to them (AUT-2891).
+        session: { role: 'ADMIN' },
       });
 
       await page.goto('/finance/accounting-export-readiness');
