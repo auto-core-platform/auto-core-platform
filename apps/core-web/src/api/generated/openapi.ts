@@ -15539,6 +15539,8 @@ export interface components {
         LegacyOpenItemOverdueFlagDto: {
             customer_id: string;
             has_overdue: boolean;
+            /** @description Snapshot date, set only when legacy items are overdue */
+            as_of: string | null;
         };
         BankMatchReasonDto: {
             /** @enum {string} */
