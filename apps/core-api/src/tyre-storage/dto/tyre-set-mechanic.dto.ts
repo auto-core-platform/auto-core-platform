@@ -40,6 +40,9 @@ export class TyreSetSearchHitDto {
 export class TyreSetSearchResponseDto {
   @ApiProperty({ type: [TyreSetSearchHitDto] })
   data!: TyreSetSearchHitDto[];
+
+  @ApiProperty({ description: 'More sets match than are listed.' })
+  hasMore!: boolean;
 }
 
 export class TyreRackDto {

@@ -1251,7 +1251,8 @@
       "empty": "No tyre set found.",
       "failed": "Search is not available.",
       "results": "Results",
-      "noPlate": "No plate"
+      "noPlate": "No plate",
+      "more": "More results, narrow the search."
     }
   },
   "unit": {

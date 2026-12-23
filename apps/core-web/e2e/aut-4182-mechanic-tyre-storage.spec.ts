@@ -54,7 +54,7 @@ async function mockApis(page: Page, rackList: unknown[] = racks) {
   )
   await page.route(api('/api/tyre-sets/search'), (route) => {
     const q = new URL(route.request().url()).searchParams.get('q')?.toLowerCase() ?? ''
-    return route.fulfill(json({ data: 'w-test-1'.includes(q) ? [hit] : [] }))
+    return route.fulfill(json({ data: 'w-test-1'.includes(q) ? [hit] : [], hasMore: false }))
   })
   await page.route(api('/api/tyre-sets/racks'), (route) => route.fulfill(json(rackList)))
   await page.route(api('/api/tyre-sets/bin-occupancy'), (route) => route.fulfill(json({ occupants: [], suggestedBinLabel: '' })))
@@ -171,7 +171,7 @@ test.describe('Mechanic tyre storage errors and palette (AUT-4182, 375px)', () =
     await mockApis(page)
     let failing = true
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/search'), (route) =>
-      route.fulfill(failing ? json({ message: 'boom' }, 500) : json({ data: [hit] })),
+      route.fulfill(failing ? json({ message: 'boom' }, 500) : json({ data: [hit], hasMore: false })),
     )
     await openSearch(page)
     await page.getByLabel(search.label).fill('W-TEST')
@@ -180,6 +180,17 @@ test.describe('Mechanic tyre storage errors and palette (AUT-4182, 375px)', () =
     failing = false
     await page.getByRole('button', { name: 'Erneut versuchen' }).click()
     await expect(page.getByRole('link', { name: /W-TEST-1/ })).toBeVisible()
+  })
+
+  test('WHEN more sets match than are listed THEN the page asks to narrow the search', async ({ page }, testInfo) => {
+    await mockApis(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/search'), (route) =>
+      route.fulfill(json({ data: [hit], hasMore: true })),
+    )
+    await openSearch(page)
+    await page.getByLabel(search.label).fill('W-TEST')
+    await expect(page.getByText(search.more)).toBeVisible()
+    await shot(page, testInfo, 'mechanic-tyre-search-more-de-375')
   })
 
   test('WHEN the site has no tyre rack THEN the mechanic sees the hint without a link to settings', async ({ page }, testInfo) => {

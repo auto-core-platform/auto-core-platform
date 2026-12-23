@@ -102,7 +102,7 @@ function textClause(term: string): { contains: string; mode: 'insensitive' } {
   return { contains: term, mode: 'insensitive' };
 }
 
-export function plateClauses(term: string): Prisma.VehicleWhereInput[] {
+function plateClauses(term: string): Prisma.VehicleWhereInput[] {
   // plate_normalized collapses spaces, hyphens and dots; a separator-only term matches no plate.
   const normalized = normalizePlate(term);
   return [

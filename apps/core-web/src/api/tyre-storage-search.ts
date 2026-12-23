@@ -7,7 +7,7 @@ export type TyreSetSearchHit = components['schemas']['TyreSetSearchHitDto']
 
 /** Workshop-floor search by plate, rack or bin and TS number; answers without customer data (AUT-4182). */
 export function useTyreSetSearch(term: string) {
-  return useQuery<{ data: TyreSetSearchHit[] }>({
+  return useQuery<components['schemas']['TyreSetSearchResponseDto']>({
     queryKey: tyreStorageKeys.search(term),
     enabled: term.length > 0,
     placeholderData: keepPreviousData,

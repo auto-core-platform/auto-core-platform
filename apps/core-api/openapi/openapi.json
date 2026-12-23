@@ -75852,10 +75852,15 @@
             "items": {
               "$ref": "#/components/schemas/TyreSetSearchHitDto"
             }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "More sets match than are listed."
           }
         },
         "required": [
-          "data"
+          "data",
+          "hasMore"
         ]
       },
       "TyreRackDto": {

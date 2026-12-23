@@ -1251,7 +1251,8 @@
       "empty": "Kein Reifensatz gefunden.",
       "failed": "Suche nicht möglich.",
       "results": "Treffer",
-      "noPlate": "Ohne Kennzeichen"
+      "noPlate": "Ohne Kennzeichen",
+      "more": "Weitere Treffer, Suche eingrenzen."
     }
   },
   "unit": {

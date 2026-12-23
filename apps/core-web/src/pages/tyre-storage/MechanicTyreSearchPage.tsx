@@ -38,7 +38,7 @@ function SearchHit({ hit }: { hit: TyreSetSearchHit }) {
 function SearchResults({ term }: { term: string }) {
   const { t } = useTranslation(['inventory', 'common'])
   const { data, isError, refetch } = useTyreSetSearch(term)
-  const note = (key: 'hint' | 'loading' | 'empty') => (
+  const note = (key: 'hint' | 'loading' | 'empty' | 'more') => (
     <p role="status" className="text-sm text-muted-foreground">{t(`inventory:tyreStorage.floorSearch.${key}`)}</p>
   )
   if (!term) return note('hint')
@@ -55,9 +55,12 @@ function SearchResults({ term }: { term: string }) {
   if (!data) return note('loading')
   if (data.data.length === 0) return note('empty')
   return (
-    <ul className="space-y-2" aria-label={t('inventory:tyreStorage.floorSearch.results')}>
-      {data.data.map((hit) => <SearchHit key={hit.id} hit={hit} />)}
-    </ul>
+    <div className="space-y-2">
+      <ul className="space-y-2" aria-label={t('inventory:tyreStorage.floorSearch.results')}>
+        {data.data.map((hit) => <SearchHit key={hit.id} hit={hit} />)}
+      </ul>
+      {data.hasMore && note('more')}
+    </div>
   )
 }
 

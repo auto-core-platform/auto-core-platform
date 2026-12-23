@@ -23420,6 +23420,8 @@ export interface components {
         };
         TyreSetSearchResponseDto: {
             data: components["schemas"]["TyreSetSearchHitDto"][];
+            /** @description More sets match than are listed. */
+            hasMore: boolean;
         };
         TyreRackDto: {
             id: string;
