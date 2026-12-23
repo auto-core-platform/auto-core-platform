@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import type { ColumnFiltersState } from '@tanstack/react-table'
+import type { ColumnFiltersState, OnChangeFn } from '@tanstack/react-table'
 import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
 import { purchaseInvoiceDetailQueryOptions } from '@/api/usePurchaseInvoices'
 import {
@@ -21,6 +21,7 @@ import { listOriginState } from '@/lib/list-origin'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PayablesDueFilter } from '@/components/finance/payables-due-filter'
 import { usePayablesColumns } from './payables-columns'
+import { usePageWithinList } from './use-page-within-list'
 
 const DEFAULT_PAGE_SIZE = 10
 
@@ -48,8 +49,19 @@ export default function PayablesPage() {
     ...queryParams,
     filters: [...queryParams.filters.filter((filter) => filter.field !== 'status'), { field: 'status', value: 'POSTED' }],
   })
+  usePageWithinList(queryParams.page, list.tableProps)
+  // Another set of bills starts on page 1 (due filter, vendor, search). A URL change (Back) keeps its own page.
+  const toFirstPage = () => tableState.setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+  const setColumnFilters: OnChangeFn<ColumnFiltersState> = (updater) => {
+    tableState.setColumnFilters(updater)
+    toFirstPage()
+  }
+  const setGlobalFilter: OnChangeFn<string> = (updater) => {
+    tableState.setGlobalFilter(updater)
+    toFirstPage()
+  }
   const setFilter = (id: string, value: string | undefined) =>
-    tableState.setColumnFilters((previous) => withColumnFilter(previous, id, value))
+    setColumnFilters((previous) => withColumnFilter(previous, id, value))
   const setDueFilter = (value: PurchaseInvoiceDueFilter | undefined) => {
     // "Pay this week" starts in the order of the next pay date, whatever column was sorted before.
     if (value === 'pay_week') tableState.setSorting([{ id: 'due_date', desc: false }])
@@ -97,6 +109,8 @@ export default function PayablesPage() {
           onRowPrefetch: (bill: PurchaseInvoice) => scheduleDetailPrefetch(queryClient, purchaseInvoiceDetailQueryOptions(bill.id)),
         }}
         {...tableState}
+        setColumnFilters={setColumnFilters}
+        setGlobalFilter={setGlobalFilter}
       />
     </>
   )
