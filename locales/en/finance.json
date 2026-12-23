@@ -109,6 +109,12 @@
     "overdueAmount": "Overdue"
   },
   "accountingExportReadiness": {
+    "drafts": {
+      "title_one": "{{count}} draft in this period is not booked yet",
+      "title_other": "{{count}} drafts in this period are not booked yet",
+      "purchaseInvoices": "Incoming invoices: {{count}}",
+      "creditNotes": "Credit notes: {{count}}"
+    },
     "title": "Accounting export readiness",
     "pageHint": "Which documents in a period can be exported, and why the rest are blocked.",
     "legalEntity": "Legal entity",
@@ -1571,6 +1577,7 @@
     "loadFailed": "Could not load open items.",
     "exportFailed": "Export failed.",
     "forbidden": "No access to open items.",
+    "snapshotLoaded": "New status of {{date}} loaded",
     "columns": {
       "customer": "Customer",
       "docType": "Type",

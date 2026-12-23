@@ -2976,6 +2976,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/accounting-export-readiness/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountingExportReadinessController_drafts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/accounting-export-readiness": {
         parameters: {
             query?: never;
@@ -15010,6 +15026,12 @@ export interface components {
             lock_date?: string | null;
             next_invoice_number: number;
             invoice_prefix: string;
+            /** @description Absent without legal entity. */
+            credit_note_prefix?: string;
+            /** @description Next credit note number of a prefix with {YYYY}. */
+            next_credit_note_number?: number;
+            /** @description Next credit note number of a prefix without {YYYY}. */
+            next_credit_note_number_without_year?: number;
             next_sales_order_number: number;
             sales_order_prefix: string;
             next_workshop_order_number: number;
@@ -15034,6 +15056,8 @@ export interface components {
             lock_date?: string | null;
             next_invoice_number?: number;
             invoice_prefix?: string;
+            /** @description AUT-2948: credit note number prefix of the legal entity. */
+            credit_note_prefix?: string;
             bank_reconciliation_enabled?: boolean;
             /** @description Split invoicing (AUT-640): one invoice per cost bearer and payer. OWNER only. */
             split_invoicing_enabled?: boolean;
@@ -15476,6 +15500,10 @@ export interface components {
             documentManifest: Record<string, never>;
             leftOutDocuments: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
             siteIds: string[];
+        };
+        AccountingExportDraftCountsDto: {
+            purchaseInvoices: number;
+            creditNotes: number;
         };
         AccountingExportReadinessProfileGapDto: {
             /** @enum {string} */
@@ -22245,6 +22273,8 @@ export interface components {
             pauseMinutes: number;
             /** @description Minutes at the doctor on this local day */
             doctorMinutes: number;
+            /** @description More than 6 h worked with less than 30 minutes break */
+            breakMissing: boolean;
             /** @description Past day whose last interval is never closed (a shift over midnight closed later is complete) */
             incomplete: boolean;
         };
@@ -32237,6 +32267,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    AccountingExportReadinessController_drafts: {
+        parameters: {
+            query: {
+                dateFrom?: string;
+                dateTo: string;
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingExportDraftCountsDto"];
+                };
             };
         };
     };

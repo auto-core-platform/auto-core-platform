@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
 import type { Access } from '@/access/access'
@@ -466,6 +467,8 @@ export type EntityActionConfirmPrompt = {
   title: string
   description: string
   reason?: EntityActionConfirmReason
+  /** Extra content under the description, e.g. a hint with links. */
+  details?: ReactNode
   confirmLabel?: string
   cancelLabel?: string
 }
