@@ -38,6 +38,7 @@ export const tyreStorageKeys = {
     [...tyreStorageKeys.all, 'by-vehicle', vehicleId] as const,
   due: () => [...tyreStorageKeys.all, 'due-for-swap'] as const,
   settings: () => [...tyreStorageKeys.all, 'settings'] as const,
+  disposal: (id: string) => [...tyreStorageKeys.all, 'disposal', id] as const,
   binOccupancy: (params: TyreBinOccupancyParams) =>
     [...tyreStorageKeys.all, 'bin-occupancy', params] as const,
 }

@@ -6,7 +6,7 @@ import type { TyreSet } from '@/api/tyre-storage'
 import { useAuth } from '@/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
@@ -134,14 +134,14 @@ export function TyreDisposeDialog({ tyreSet, onClose }: { tyreSet: TyreSet; onCl
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent fullScreenOnPhone
+      <DialogContent fullScreenOnPhone aria-describedby="tyre-disposal-subject"
         className="max-h-[90dvh] sm:max-w-xl max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px)+var(--kb-inset,0px))]">
         <form noValidate onSubmit={(event: FormEvent) => { event.preventDefault(); if (!blocked && !pending) void submit() }}>
           <DialogHeader>
             <DialogTitle>{t('inventory:tyreStorage.disposal.title')}</DialogTitle>
-            <DialogDescription>
+            <p id="tyre-disposal-subject" className="text-sm font-medium">
               {[tyreSet.label, tyreSet.number, tyreSet.customerName].filter(Boolean).join(' · ')}
-            </DialogDescription>
+            </p>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-2">
