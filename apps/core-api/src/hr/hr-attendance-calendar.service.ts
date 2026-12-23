@@ -136,35 +136,10 @@ export class HrAttendanceCalendarService {
     sites: ReadonlyMap<string, SiteCalendarData>,
   ): AttendanceCalendarDayDto[] {
     const current = schedules.filter((s) => isoDay(s.effective_from) <= day);
-    const siteId = current[current.length - 1]?.site_id;
-    const holidays: WorkshopHoliday[] =
-      (siteId ? sites.get(siteId) : undefined)?.holidays ?? fallback.holidays;
-    const scheduled =
-      current.length === 0
-        ? null
-        : this.workdays.sumChargeable(
-            [day],
-            current,
-            fallback.openingHours,
-            fallback.holidays,
-            sites,
-          ).minutes;
-
-    const absences: AttendanceDayAbsenceDto[] = leaves
-      .filter(
-        (leave) => isoDay(leave.start_on) <= day && day <= isoDay(leave.end_on),
-      )
-      .map((leave) => ({
-        type: leave.leave_type,
-        // A single-day booking (also a half day) stores exactly its minutes; a range is split by the schedule.
-        minutes:
-          isoDay(leave.start_on) === isoDay(leave.end_on)
-            ? leave.minutes_charged
-            : scheduled,
-      }));
-    const holidayName = findHoliday(day, holidays)?.name ?? null;
-    const hired = !employee.hired_on || isoDay(employee.hired_on) <= day;
-    const expectedWork = employee.is_active && hired && (scheduled ?? 0) > 0;
+    const scheduled = this.scheduledMinutes(day, current, fallback, sites);
+    const absences = absencesOn(day, leaves, scheduled);
+    const holidayName = holidayNameOn(day, current, fallback, sites);
+    const expectedWork = expectsWork(employee, day, scheduled);
 
     if (absences.length === 0 && !holidayName && !expectedWork) return [];
     return [
@@ -177,4 +152,62 @@ export class HrAttendanceCalendarService {
       },
     ];
   }
+
+  /** Minutes the schedule asks for on the day (0 on free days and holidays); null without a schedule. */
+  private scheduledMinutes(
+    day: string,
+    current: WorkScheduleRow[],
+    fallback: TenantCalendarData,
+    sites: ReadonlyMap<string, SiteCalendarData>,
+  ): number | null {
+    if (current.length === 0) return null;
+    return this.workdays.sumChargeable(
+      [day],
+      current,
+      fallback.openingHours,
+      fallback.holidays,
+      sites,
+    ).minutes;
+  }
+}
+
+/** Holiday of the site of the schedule valid on the day, else of the default site. */
+function holidayNameOn(
+  day: string,
+  current: readonly WorkScheduleRow[],
+  fallback: TenantCalendarData,
+  sites: ReadonlyMap<string, SiteCalendarData>,
+): string | null {
+  const siteId = current[current.length - 1]?.site_id;
+  const holidays: WorkshopHoliday[] =
+    (siteId ? sites.get(siteId) : undefined)?.holidays ?? fallback.holidays;
+  return findHoliday(day, holidays)?.name ?? null;
+}
+
+function absencesOn(
+  day: string,
+  leaves: readonly AbsenceRow[],
+  scheduled: number | null,
+): AttendanceDayAbsenceDto[] {
+  return leaves
+    .filter(
+      (leave) => isoDay(leave.start_on) <= day && day <= isoDay(leave.end_on),
+    )
+    .map((leave) => ({
+      type: leave.leave_type,
+      // A single-day booking (also a half day) stores exactly its minutes; a range is split by the schedule.
+      minutes:
+        isoDay(leave.start_on) === isoDay(leave.end_on)
+          ? leave.minutes_charged
+          : scheduled,
+    }));
+}
+
+function expectsWork(
+  employee: EmployeeRow,
+  day: string,
+  scheduled: number | null,
+): boolean {
+  const hired = !employee.hired_on || isoDay(employee.hired_on) <= day;
+  return employee.is_active && hired && (scheduled ?? 0) > 0;
 }
