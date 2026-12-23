@@ -121,6 +121,7 @@ export const ENTITY_ACTION_IDS = {
   warrantyClaimApprove: 'warrantyClaim.approve',
   warrantyClaimReject: 'warrantyClaim.reject',
   warrantyClaimClose: 'warrantyClaim.close',
+  warrantyClaimDelete: 'warrantyClaim.delete',
   warrantyClaimUseLinesTotal: 'warrantyClaim.useLinesTotal',
   loanerVehicleAdd: 'loanerVehicle.add',
   loanerVehicleBook: 'loanerVehicle.book',

@@ -134,6 +134,8 @@ export const CANONICAL_EN_MESSAGES = {
   RESOURCE_NOT_FOUND: "The record was not found.",
   IDEMPOTENCY_KEY_INVALID: "The Idempotency-Key is invalid. Use 1 to 128 printable characters.",
   IDEMPOTENCY_KEY_REUSED: "This Idempotency-Key was already used with different data.",
+  WARRANTY_CLAIM_IN_USE: "The claim is used by a task or invoice. Unassign it first.",
+  WARRANTY_CLAIM_NOT_DELETABLE: "Only a draft never submitted can be deleted.",
   IDEMPOTENCY_KEY_IN_PROGRESS: "The request with this Idempotency-Key is still running. Please wait a moment.",
   RATE_LIMITED: 'Too many requests. Please try again later.',
   TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
